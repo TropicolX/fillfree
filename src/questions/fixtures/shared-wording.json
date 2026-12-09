@@ -1,106 +1,116 @@
 [
   {
-    "sent": "1d6aa8f6a1b861b08194b625708a6070e88eb23fbd9659f288f6b901e57936b5",
+    "sent": "21c369811032b403ab8661509baf216db7dab0faadde086752c82cf743a13fe3",
     "name": "shared",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1073, "outputTokens": 10 }
+    "usage": { "inputTokens": 873, "outputTokens": 263 }
   },
   {
-    "sent": "488c9b215952877d7c7dcbdeb820946e09dd45fcf122121797d5e34a0b880ca5",
-    "name": "shared",
-    "value": {
-      "shared": [
-        { "wording": "don't let it", "in": ["A", "C", "D"] },
-        { "wording": "it doesn't know", "in": ["A", "D"] },
-        { "wording": "pretty good", "in": ["A", "C"] }
-      ]
-    },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 919, "outputTokens": 637 }
-  },
-  {
-    "sent": "20152feb31654440ccf750f367cbb4a898dc7cc59ffb6b28733cd03b5d29b64b",
+    "sent": "eb31e4b2ba581bce8fd235c178e6d7ee4d5674a8a5781e065e68076ed15d51e7",
     "name": "shared",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1017, "outputTokens": 657 }
+    "usage": { "inputTokens": 1137, "outputTokens": 338 }
   },
   {
-    "sent": "1fe2c19e7bf6577ae981084ff121b4b8115a3ed049ab842ec42a1a8c92cca74e",
+    "sent": "5b5bb5edefa8583d662b8b5e5c23770d2da7f1af46c3b4079cf747aff1dfca01",
     "name": "shared",
     "value": {
       "shared": [
-        { "wording": "the first link", "in": ["B", "D"] },
-        { "wording": "the same questions about", "in": ["B", "D"] }
+        { "wording": "the first link", "in": ["A", "C"] },
+        { "wording": "the same questions about", "in": ["A", "C"] }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1396, "outputTokens": 631 }
+    "usage": { "inputTokens": 1399, "outputTokens": 665 }
   },
   {
-    "sent": "79fdee1258dd67f11abd568d4145594f21154ef0f4c31e1766db7d163d30e16b",
+    "sent": "6fca13bed65b3f4f4a17fe01ae60b3c31b1199b9c3734a9ad97fc4903cb588d6",
     "name": "shared",
-    "value": { "shared": [{ "wording": "The product itself is a big part of", "in": ["B", "D"] }] },
+    "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 907, "outputTokens": 365 }
+    "usage": { "inputTokens": 1052, "outputTokens": 550 }
   },
   {
-    "sent": "06242d8603e5da1d3484056124784d9833fb1c354a6b0c075292b1b575450bb8",
+    "sent": "889f49c1fd211e056ac26337fb3838e7d9bca229b7213f7ae061d5d704405994",
     "name": "shared",
-    "value": { "shared": [{ "wording": "Outside work", "in": ["A", "C", "D"] }] },
+    "value": { "shared": [{ "wording": "outside work", "in": ["A", "C"] }] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 770, "outputTokens": 327 }
+    "usage": { "inputTokens": 747, "outputTokens": 391 }
   },
   {
-    "sent": "0525d1ec8cce6103ddefbdc812bfc07125908860bb2091a3d1267bf8df5e51e5",
+    "sent": "54c517e6d10bfb0412c54baa67ed5dd3665ab709b798ddc6bc7f69b974be59ec",
     "name": "shared",
     "value": {
       "shared": [
-        { "wording": "small team where", "in": ["C", "D"] },
-        { "wording": "the people", "in": ["B", "C", "D"] }
+        { "wording": "don't let it", "in": ["A", "B", "D"] },
+        { "wording": "it doesn't know", "in": ["A", "B"] }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 736, "outputTokens": 596 }
+    "usage": { "inputTokens": 927, "outputTokens": 526 }
   },
   {
-    "sent": "cf1ac235082470b3dd6ccaaecef863c5ef941bea96a313ab7d3e7ddedd32cfb3",
-    "name": "shared",
-    "value": { "shared": [{ "wording": "outside work", "in": ["B", "C"] }] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 773, "outputTokens": 483 }
-  },
-  {
-    "sent": "95d2cd6efc276d7e96301370bf261b1e5eb1052dda3c37383b149ffca97fd689",
-    "name": "shared",
-    "value": { "shared": [{ "wording": "A niche trend", "in": ["B", "C"] }] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 696, "outputTokens": 228 }
-  },
-  {
-    "sent": "31dc5da684f4e003595ad54108c632b35780d15e5b2004ec5a6919f2804716b5",
+    "sent": "0c12903649189e0002eb61e53aa44439fd6a7b5b187e78272e718fdcd5e0e041",
     "name": "shared",
     "value": {
       "shared": [
-        { "wording": "me llama la atención", "in": ["B", "C"] },
-        { "wording": "en una conversación", "in": ["C", "D"] },
-        { "wording": "Creo que encajo", "in": ["B", "D"] }
+        { "wording": "Outside work", "in": ["A", "B", "D"] },
+        { "wording": "it's taught me", "in": ["C", "D"] }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1101, "outputTokens": 865 }
+    "usage": { "inputTokens": 758, "outputTokens": 432 }
   },
   {
-    "sent": "207cd4c34f791bd76de55f362340925ee98bbb20672271b473f80c75051479fd",
+    "sent": "e426cfc860ea81d64e53a79217e4c3d45164389e8d070380c4996adb2ed561f9",
+    "name": "shared",
+    "value": { "shared": [] },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 903, "outputTokens": 485 }
+  },
+  {
+    "sent": "21b4dcd231ac16b7b093d64a357aed373c698a6a2f95fe24510c4851b1cea8dd",
     "name": "shared",
     "value": {
       "shared": [
-        { "wording": "I see this internship as the place where", "in": ["B", "D"] },
-        { "wording": "grow into the role", "in": ["B", "D"] }
+        { "wording": "grow into", "in": ["A", "B", "C"] },
+        { "wording": "a chance", "in": ["B", "C"] }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1042, "outputTokens": 771 }
+    "usage": { "inputTokens": 1025, "outputTokens": 639 }
+  },
+  {
+    "sent": "990c0934d230d34158a5d7eb562874f67c5daa5ab2ca253084c690c0cd4b6d53",
+    "name": "shared",
+    "value": { "shared": [] },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 707, "outputTokens": 737 }
+  },
+  {
+    "sent": "ecf7c18bf8c77e9867570b71df0b317fdda04d09bd81f3db1e655bcbbbd6466e",
+    "name": "shared",
+    "value": {
+      "shared": [
+        { "wording": "me atraen", "in": ["A", "B", "C"] },
+        { "wording": "forma de trabajar", "in": ["A", "B", "D"] }
+      ]
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1133, "outputTokens": 661 }
+  },
+  {
+    "sent": "c4fa153bf24e8bbd5e4a97176900becabb2ca60d8f8e01947ad66b77ebd723fa",
+    "name": "shared",
+    "value": {
+      "shared": [
+        { "wording": "the people", "in": ["A", "C", "D"] },
+        { "wording": "small team", "in": ["A", "D"] }
+      ]
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 782, "outputTokens": 540 }
   }
 ]

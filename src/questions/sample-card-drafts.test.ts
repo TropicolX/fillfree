@@ -51,10 +51,11 @@ const WHY: Readonly<Record<string, readonly string[]>> = {
  * capital.
  */
 const OPINION: Readonly<Record<string, string>> = {
-  Nell: 'A niche trend, turned into an IRL event. I’d rather show the real work than post about it.',
-  Dana: 'Creator collabs spanning podcast and IRL. Mostly because it makes people actually stop scrolling and try something.',
+  Nell: 'A viral trend, remade as a hands-on workshop. I’d rather show the real work than post about it.',
+  Dana: 'Short-form video, reworked as an in-depth series. Mostly because it makes people actually stop scrolling and try something.',
   Ines: 'I am following the debate on how language models should cite their sources.',
-  Tomás: 'A niche trend, built into an event. It is fun and people share it with their friends.',
+  Tomás:
+    'A short-video trend, turned into a live workshop. It is fun and people share it with their friends.',
 };
 
 const outcome = ({ checked }: WhyDrafted): string =>

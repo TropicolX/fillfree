@@ -161,12 +161,13 @@ describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)(
 /*
  * The phrases of five words or more one person's answers share with another's, beyond the
  * question's own words and theirs, as code finds them on this recording. SPEC 4.14's pass
- * mark is none. Dana and Tomás both tapped "The product", which their AI says in the same words,
- * and the other is five words of plain English, for the blind judges to weigh.
+ * mark is none. Both are in their why cards' drafts. Ines and Tomás both tapped "The people" for
+ * Practice Studio, which their AI says in the same words, and "what draws me to Northwind" is five
+ * words of plain English, for the blind judges to weigh.
  */
 const SHARED = [
-  { between: ['Dana', 'Tomás'], phrase: 'the product itself is a big part of' },
-  { between: ['Dana', 'Tomás'], phrase: 'and i see this internship' },
+  { between: ['Ines', 'Tomás'], phrase: 'what draws me to northwind' },
+  { between: ['Ines', 'Tomás'], phrase: 'the people at practice studio' },
 ];
 
 describe.runIf(RECORDED_ON_THIS_WORDING)(
