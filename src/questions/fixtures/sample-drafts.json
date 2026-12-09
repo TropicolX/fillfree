@@ -1,604 +1,597 @@
 {
   "Nell": [
     {
-      "sent": "f8ef19d8878b761682e6d85278160b271c0198dea35b1c16143faa17564c52ad",
+      "sent": "24dd26c889d8b8a50214e8c12c379809909fc0f21aa41294cb45463bfce7769d",
       "name": "answer",
       "value": {
         "parts": [
-          "Nobody owns the returns cage at Greyfield Freight. Stuff used to pile up there for weeks. It wasn't anyone's job, so I asked if I could sort it.",
+          "At Greyfield Freight, it was the returns cage. Nobody owned it. Stuff piled up for weeks because it wasn't anyone's job. So I asked if I could sort it.",
           "I set up a simple rota. I also gave each client its own colour code.",
-          "I accepted it would take a bit of fiddling to get right.",
-          "Returns now clear in two days, not two weeks."
+          "It took a bit of fiddling to get right.",
+          "I look at how long returns sit in the cage. They now clear in two days, not two weeks."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1470, "outputTokens": 519 }
+      "usage": { "inputTokens": 1468, "outputTokens": 486 }
     },
     {
-      "sent": "53bb88d9aadb97fcdaeba629a02cd542d4c1b5c1d4420be2d50f12d0cac439f1",
+      "sent": "3385470f169dab50cc3432974bc0e1983a705ebf4c0c6d3afedfa945ee3c873c",
       "name": "answer",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1529, "outputTokens": 19 }
+      "usage": { "inputTokens": 1555, "outputTokens": 19 }
     },
     {
-      "sent": "6fe25922dfcde2beff95bb1afd1cfb1e8c3ae209da0e4f867863e73b51ab144c",
+      "sent": "4fd288cae935b3e0879dba978115c962c90a0048282245258bcbe87b579f761e",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "Our door-booking sheet at Greyfield Freight, which I got moved onto the depot's booking system. I'd been typing the same slots in every night.",
-          "I owned the logic. I mapped every step and wrote down the odd cases. IT built it from my notes. I also did the checks, testing it on a quiet week first.",
+          "Door booking at Greyfield Freight now runs on the depot's booking system. It used to be a sheet I filled in by hand. I'd been typing the same slots in every night. I got it moved over.",
+          "The rules were mine. I mapped every step and wrote down the odd cases. IT built it from my notes. I checked it by testing it on a quiet week first.",
           "It saves me about an hour a shift."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1546, "outputTokens": 489 }
+      "usage": { "inputTokens": 1572, "outputTokens": 586 }
     },
     {
-      "sent": "f68aebfa9f4a15ae945f20311e48f550000b529d6fa743710270bd7b5bca9442",
-      "name": "rewrites",
-      "value": { "sentences": ["My part was the planning."] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 966, "outputTokens": 219 }
-    },
-    {
-      "sent": "a58d7d6bffb62b364272c739e79ebba391a383c8aeebdd34ccc0f5d93e72ccae",
+      "sent": "1c34bf2810b1322fac37f51d5ee5a08fb0bbd2d6271a47642f32c7dfc286f716",
       "name": "answer",
       "value": {
         "parts": [
-          "A one-page starter guide I wrote at Calder Parcel. New starters kept getting lost on the scanners. So I wrote a guide with a photo of each screen. I kept it really short, just one page. The managers put a copy in every locker. After that, new starters made far fewer mistakes in their first week."
+          "A one-page starter guide for the scanners at Calder Parcel. New starters kept getting lost on the scanners. So I wrote a one-page guide with a photo of each screen. I kept it really short on purpose. The managers put a copy in every locker. After that, new starters made far fewer mistakes in their first week."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1320, "outputTokens": 106 }
+      "usage": { "inputTokens": 1321, "outputTokens": 110 }
     },
     {
-      "sent": "ed5616a8a3f978c91ec002a2bac4dd92c66d49692a12a5d3fea07a7343f550f7",
+      "sent": "bb1cf6803645dea58fddffbb63bf0d8197ab38fb0008ed78acf02eeae3276edd",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "It happened on our busiest night of the week at Greyfield Freight.",
-          "I didn't want to hold any trailers back. I wanted them all out on time.",
-          "Two pickers rang in sick.",
-          "I moved myself onto picking to cover the gap. Then I asked the loaders to swap halves.",
-          "It was pretty tight, but every trailer left on time that night."
+          "Two pickers rang in sick on our busiest night at Greyfield Freight. I didn't see it coming.",
+          "I didn't want to hold any trailers back. My goal was to get every one out on time.",
+          "With two pickers gone, we were short on picking right when we needed it most.",
+          "I moved myself onto picking. Then I asked the loaders to swap halves.",
+          "It was pretty tight. Every trailer left on time that night."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1549, "outputTokens": 558 }
+      "usage": { "inputTokens": 1537, "outputTokens": 645 }
     },
     {
-      "sent": "80bfc5c56b8cb0c2910ccaf5594ee0098f186f9c5ed66d2d52af6c9500e5d7dd",
+      "sent": "e11d74c724bb2597c6fad6497dae751d33dfe0dd3f9b73f540fa9bec905f6011",
       "name": "answer",
       "value": { "fits": false, "parts": ["", "", "", "", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1555, "outputTokens": 127 }
+      "usage": { "inputTokens": 1572, "outputTokens": 120 }
     },
     {
-      "sent": "85250e2c0a9399ba9d5b06ab9bcaf438733b171f13456c8c1cf7faaa4c9f21ea",
+      "sent": "115f8d2b2997db9de92eb92a7fb41ee90899c2bf76db5a7454775073696ecef7",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "At Greyfield Freight, I wrote up our door-booking process so it could move onto the depot's booking system.",
-          "The goal was to stop typing the same slots in every night. I'd been doing it all by hand.",
-          "I used the door-booking sheet itself and how I work through it. That meant every step, plus the odd cases.",
-          "I mapped every step and wrote down the odd cases in a set of notes. IT built the new booking from them. I tested it on a quiet week first. It now saves me about an hour a shift.",
-          "My notes were for IT, so I set them out step by step. I wrote the odd cases down too, not just the usual run. That way they had what they needed to build it from my notes."
+          "At Greyfield Freight, I turned our door-booking sheet into notes IT could build a system from.",
+          "I wanted the sheet moved onto the depot's booking system. I'd been typing the same slots in every night.",
+          "I worked from the booking sheet and the steps I go through each night.",
+          "I mapped every step and wrote down the odd cases. IT built it from my notes. Now it saves me about an hour a shift.",
+          "The notes were for IT, so I put every step in, including the odd cases. Then I tested it on a quiet week first."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1572, "outputTokens": 717 }
+      "usage": { "inputTokens": 1589, "outputTokens": 572 }
     },
     {
-      "sent": "d3ee9e1d76c387fa917f6de3e9b3ca8098e7fcc2e46eae2aebb31fdc9e17d35f",
-      "name": "rewrites",
-      "value": { "sentences": ["I wrote down the odd cases too, as well as mapping every step."] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1075, "outputTokens": 131 }
-    },
-    {
-      "sent": "fb9c2ba7eb8923d9b3196f7399e3e83c4d5d1ac186265de516af688e4591524a",
+      "sent": "5947424a4ca8416b67b41e4a40fb680640be9e30cf3be93b1bd2fd2d5d70ead0",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1305, "outputTokens": 64 }
+      "usage": { "inputTokens": 1305, "outputTokens": 76 }
     },
     {
-      "sent": "ca7574704ca3b65656c4df77b807bd4bd6971845c77a56137278f83f611160d5",
+      "sent": "3c2ee47fc66ff134536528543dd0dc8023eaaa8758776d2ef0c93e4377ca89bf",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "It's saved me a bit of reading at the start of a shift. I use the depot's AI assistant to summarise long handover notes. It's quick, and I check it every time. It doesn't know the floor, so I don't let it decide anything."
+          "It's saved me a bit of reading at the start of a shift. I use the depot's AI assistant to summarise long handover notes. It's quick, and I check what it gives me every time. It doesn't know the floor, so I don't let it decide anything."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1316, "outputTokens": 89 }
+      "usage": { "inputTokens": 1316, "outputTokens": 93 }
     },
     {
-      "sent": "19e41a35856e23c085a0be6a49e6e2b1529c9eebacfdfff948ff6ac6fa22994e",
+      "sent": "552cd22ae6e1d79934ac22b46edffb30224853c4367c2518f3e17485364bec76",
       "name": "answer",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1419, "outputTokens": 68 }
+      "usage": { "inputTokens": 1410, "outputTokens": 18 }
     },
     {
-      "sent": "3e725515928b3117f0415de9bf4f0abdbec9dda155c7938de897006d4fe516c5",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1430, "outputTokens": 18 }
-    },
-    {
-      "sent": "c51f66ae83be752ed5b9b6ce40f5c0dfd937685bfd9a3285f85489968dd31377",
-      "name": "answer",
-      "value": {
-        "fits": true,
-        "parts": [
-          "I'd bring patience, and a habit of looking for the plan when something goes wrong. Outside work, I coach a kids' football team on Saturdays. It's taught me a lot about patience. I've also realised most problems are just someone not knowing the plan."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1300, "outputTokens": 509 }
-    },
-    {
-      "sent": "0dc0ee5fcfc3081fabea356b455b3b4e0462353b49a4a84e9cc86b8e692ac89a",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1348, "outputTokens": 17 }
-    },
-    {
-      "sent": "d071c9020e83c463396ee72dffe90011b6f35333e05ffde02114266fb7f68da1",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1340, "outputTokens": 17 }
-    },
-    {
-      "sent": "79585f8bbbc57105d751c8a2a9f1f72f310ec08b93ddd413f173cb6062722c66",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1347, "outputTokens": 17 }
-    },
-    {
-      "sent": "e3ee791ddbd9eba2d82fa418de14f4febc95277dcc73585b8f5b68436821dba7",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1339, "outputTokens": 79 }
-    },
-    {
-      "sent": "bf6a47d586be74a975c46cf83f1bb85aae1c18488787ab21d97af33a0217d8c1",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1403, "outputTokens": 19 }
-    },
-    {
-      "sent": "13a225d3755f4a49af877463bdc9e0a80c9989ca9e8fd6e43331c17b6862c587",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1395, "outputTokens": 19 }
-    },
-    {
-      "sent": "149b69efcf844003f85f665fc227de2bfe854f4e805ea6c50c8ecad20c0cd13b",
-      "name": "answer",
-      "value": {
-        "fits": true,
-        "parts": [
-          "I coach a kids’ football team on Saturdays. It’s taught me a lot about patience. I’ve also realised most problems are just someone not knowing the plan."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1302, "outputTokens": 68 }
-    },
-    {
-      "sent": "b0c5789636ee0bfc35c1a03ae1530c55dfa3a926f8f674956c864d3c436fa030",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1299, "outputTokens": 17 }
-    },
-    {
-      "sent": "74b730367e1eb42a6d4b3f1b1bc628eb15200d2608ffeb36cf1d3ca1a5c6bca9",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1291, "outputTokens": 17 }
-    },
-    {
-      "sent": "3354955fb23e672c5518eb14288feec4f05355a285e04380474e79d14645b078",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1320, "outputTokens": 17 }
-    },
-    {
-      "sent": "91cb05c24caf4cec0ca6a0a5dc778e0176d9a6991c7d47c39800024b6f48cd33",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1312, "outputTokens": 17 }
-    }
-  ],
-  "Dana": [
-    {
-      "sent": "eedd98af32a26efc2a1f8ef6ab278273e482628775fd9ff8eed8a6ff15b4938e",
-      "name": "answer",
-      "value": {
-        "parts": [
-          "At Lumen Ledger nobody really owned the failed-payment emails, so when support told us people were panicking and calling in, we pulled design, engineering and support into one room and spent a week mapping every message a customer could get after a payment bounced. That's when we realized half of those messages contradicted each other.",
-          "We decided to ship plain-text failed-payment emails first, rather than hold everything until the new branded templates were ready.",
-          "The trade-off we accepted was how the emails looked, since going out in plain text honestly felt a bit ugly at the time, but we've kept the plain versions because they just work.",
-          "Within a month, the calls about failed payments had dropped by about a third."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1560, "outputTokens": 852 }
-    },
-    {
-      "sent": "f97ed0ff037ce85ddbb354f3ed0e55b0ee605da38a2620ea5dd6609e62d65d90",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1582, "outputTokens": 19 }
-    },
-    {
-      "sent": "bbfee573b8569ef27d802fcb1e5721c1823134f02706f36a4be9ae7f402a1d13",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1570, "outputTokens": 289 }
-    },
-    {
-      "sent": "d872dad0543295deb8faedd5cfa75caedf2387b1b89ea5937630c7b536ceacdf",
-      "name": "answer",
-      "value": {
-        "parts": [
-          "A little color-contrast checker that I built for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun. It was just a plugin that flagged any text below the contrast we'd agreed on, but it caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1350, "outputTokens": 541 }
-    },
-    {
-      "sent": "fb9df64dfaa9c35b08f56168b88fde6d718b4b5b8215406e94ad350214046484",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", "", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1602, "outputTokens": 214 }
-    },
-    {
-      "sent": "de344b702d7056bcbbcda5c816ff6523e589dc22daf91c362ec82b7466fa8267",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", "", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1590, "outputTokens": 378 }
-    },
-    {
-      "sent": "7299988d96920bec09235a68cd46e8c987ad4463bd1096575a029ecfeac1ff2b",
-      "name": "answer",
-      "value": {
-        "fits": true,
-        "parts": [
-          "At Lumen Ledger, we wrote a short design guide together for our engineers, and it's now the first link we send to anyone who joins the team.",
-          "Our engineers kept asking us the same questions about spacing and type, so the goal was to answer those questions once in a way they could really use.",
-          "Instead of abstract rules, we used real screens from our own product to show how spacing and type actually work.",
-          "Since the guide went out, the questions in our design channel have gotten a lot quieter.",
-          "We tested drafts of it with two new engineers to make sure it made sense to someone who'd never opened a design file."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1608, "outputTokens": 1140 }
-    },
-    {
-      "sent": "597f8ff149a2a85663860ef5e4af4a3124eef99d75c4eb261ea205de09b0932f",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1307, "outputTokens": 87 }
-    },
-    {
-      "sent": "1692ea0ffe536f06b7602809e67192d494e0ee67bccf1f8f526e09423607f547",
-      "name": "answer",
-      "value": {
-        "fits": true,
-        "parts": [
-          "AI has mostly changed the way we start projects, because instead of staring at a blank file we'll ask it for twenty rough ideas and then throw away nineteen of them, which honestly is a pretty good way to get unstuck. We don't let it near the final screens, though, since it doesn't know our customers and it's really confident about things it hasn't checked."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1352, "outputTokens": 126 }
-    },
-    {
-      "sent": "978909330608046b47ec3d655b829a1c5c2985998c38e20ebcb02c807560fd3d",
+      "sent": "4263d040cfd2acb994faeac00f8eadc92e9873524d01b09507698040de06fd83",
       "name": "answer",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1421, "outputTokens": 18 }
     },
     {
-      "sent": "4653f70472a394dbfe35b982d0a5898c94761e599b286a157f8eda1dfb0414c8",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1466, "outputTokens": 18 }
-    },
-    {
-      "sent": "3c3677e98f5a21d8bb8810338e6ca6c7e32c3624ef9bf042d012e49c57e66099",
+      "sent": "e6797941343b981a393a24e2ddea18ea8a324e9c1dfa3ab2d0eb326131851e7b",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "I'd bring what running a small community darkroom has taught me, which is that people learn a tool faster when someone shows them once than when they read a manual, and it's something I really picked up from running it with a few friends outside work."
+          "I'd bring a lot of patience, learnt from coaching kids' football. I coach the team on Saturdays, outside work. It's taught me that most problems are just someone not knowing the plan."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1293, "outputTokens": 718 }
+      "usage": { "inputTokens": 1298, "outputTokens": 413 }
     },
     {
-      "sent": "82db709128598e3b6512530a889f19bd2d5c0159d98f8a406863e165e94fa0ea",
+      "sent": "bbefbd3e9df2b8d4f3bf3182fc92708a5f7271b4c1e3bdf71af8753bf23c5208",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1341, "outputTokens": 17 }
+      "usage": { "inputTokens": 1337, "outputTokens": 17 }
     },
     {
-      "sent": "2cbf6b1da5dcde284288086cb9a5e1fa7422766ebbe8d3094a4055e0e78000cb",
+      "sent": "82b2743a21c9b6b68b9f19f662fffbff397b46c756f5e78cc5be9f6f4e4becf3",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1351, "outputTokens": 17 }
+      "usage": { "inputTokens": 1329, "outputTokens": 17 }
     },
     {
-      "sent": "445024614ac23063f4b4145bd24cd617fb348322b2bebe1b0099f0f8a2b54ea0",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1340, "outputTokens": 17 }
-    },
-    {
-      "sent": "9f352630a2c1dcda9b322663696bd865c20f855b6ec4c6dafc8d855d9de2b14f",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1350, "outputTokens": 105 }
-    },
-    {
-      "sent": "aded6f76d91079b6aab07e919c7f385ea8887eb386f689191aa33eba24dc5d81",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1396, "outputTokens": 99 }
-    },
-    {
-      "sent": "c9cfeea3f8ade9bfd213a747c072e1604f34266396ec8ccef9a7afe1accca7b9",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1406, "outputTokens": 118 }
-    },
-    {
-      "sent": "e50dabac49dbcd19221b4fd6a717e60fd7e6eebd6181c07d92764460a556dcac",
-      "name": "answer",
-      "value": {
-        "fits": true,
-        "parts": [
-          "Outside work, we run a small community darkroom with a few friends, and it's really taught me that people pick up a tool a lot faster when someone shows them how it works once than when they're left to read a manual on their own."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1295, "outputTokens": 80 }
-    },
-    {
-      "sent": "5b9060d87f334526a77429e155ab6b1913698af4fa5e658b84a2ad498dd712c7",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1292, "outputTokens": 17 }
-    },
-    {
-      "sent": "3c1d924e050f288a72b0b420d94507e4b2396157481a9230677f61eec5a5ef2c",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1302, "outputTokens": 75 }
-    },
-    {
-      "sent": "289615c6f8b748d0006ccdc7dcab29519608ff3f6cdf4ea9334c69ee076ddba2",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1313, "outputTokens": 17 }
-    },
-    {
-      "sent": "bfe4bc6b96abb42a5304ad3031e461a616dd4b34b0e4f646e37aee36468a8b51",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1323, "outputTokens": 77 }
-    }
-  ],
-  "Ines": [
-    {
-      "sent": "15e229ec2755a377cb6d05bceaac836bb35e605e23fa4bab5bd22f75b63be56e",
-      "name": "answer",
-      "value": {
-        "parts": [
-          "At Tarnwell Labs, the cost of our data labelling had doubled in a year, and no team considered it their responsibility. I analysed where the labels were used and found that a third of them were never read by any model.",
-          "I proposed a single owner for labelling and a monthly review, which the research and product leads accepted.",
-          "The trade-off was a slower start for new projects, which now require approval prior to labelling.",
-          "We reduced the annual labelling cost by roughly a quarter."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1514, "outputTokens": 438 }
-    },
-    {
-      "sent": "4d282c2383a6e61544ee88c14dd42b4178d4f4de44874c36f27bb6f4120721a7",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1599, "outputTokens": 95 }
-    },
-    {
-      "sent": "2d5c71511a86887d948873833547591830814ae9c0f30e432b240b0dd79b381d",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1539, "outputTokens": 19 }
-    },
-    {
-      "sent": "1360be32ccb474716bac4e520ddfcd227782ea513c75d363ab770e79af619dff",
-      "name": "answer",
-      "value": {
-        "parts": [
-          "I am most proud of a short guide I wrote for new students in our group during my doctorate at the University of Wexmoor. Prior to the guide, new students spent their first month learning to use the computing cluster. I therefore organised the guide around the tasks a new student actually faces. I tested each section with two first-year students and rewrote the parts they did not follow. It is still the first document the group gives to new members."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1319, "outputTokens": 134 }
-    },
-    {
-      "sent": "b889bbaa86925562ed3f367fc05074a7d245ef61ccfeffdfd1d93a1d69dceeff",
-      "name": "answer",
-      "value": {
-        "fits": true,
-        "parts": [
-          "At Tarnwell Labs, the cost of our data labelling had doubled in a year.",
-          "The goal was to bring that labelling cost back under control.",
-          "No team considered the cost their responsibility, so there was nobody in a position to act on it.",
-          "I analysed where the labels were used and found that a third of them were never read by any model. I therefore proposed a single owner for labelling and a monthly review, which the research and product leads accepted.",
-          "We reduced the annual cost by roughly a quarter. The trade-off is a slower start for new projects, which now require approval prior to labelling."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1619, "outputTokens": 874 }
-    },
-    {
-      "sent": "3b0d9489f1a4de6448a160f9b3452250d13bd4682d364c380e26dbb3e5725b19",
-      "name": "answer",
-      "value": {
-        "fits": true,
-        "parts": [
-          "At Tarnwell Labs, I turned an analysis of our data labelling into a proposal that changed how the work is managed.",
-          "The goal was to bring the cost of our data labelling under control. It had doubled in a year, and no team considered it their responsibility.",
-          "I analysed where the labels were used and found that a third of them were never read by any model.",
-          "Based on that finding, I proposed a single owner for labelling and a monthly review.",
-          "I put the proposal to the research and product leads, and they accepted it. The trade-off is a slower start for new projects, which now require approval prior to labelling. Subsequently, we reduced the annual cost by roughly a quarter."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1625, "outputTokens": 889 }
-    },
-    {
-      "sent": "ebc5dfc1966681b35dc8a2b66c636afc89ddad23923e62447106e252fb936998",
-      "name": "rewrites",
-      "value": {
-        "sentences": [
-          "At Tarnwell Labs, I analysed where our data labelling was used and turned that into a proposal, which the research and product leads accepted."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1139, "outputTokens": 182 }
-    },
-    {
-      "sent": "54689d80a71af77b549c3104ed1bb66ccd8eb6a22e37d53df53b6b67f52bf5dd",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1315, "outputTokens": 111 }
-    },
-    {
-      "sent": "432a927c1416ee09b465219f4a12b1beb6ee2f795b945a9537c0bf9b95f990c7",
-      "name": "answer",
-      "value": {
-        "fits": true,
-        "parts": [
-          "I now use language models every day, principally to draft code and to summarise papers prior to reading them in full. However, I do not accept their output without checking it, as they are confident in a way the evidence often does not support. We therefore keep a record of the errors we find, and the team reviews it each month."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1326, "outputTokens": 102 }
-    },
-    {
-      "sent": "4195174dbc11a39f007ca25e266ce63b4f7629bfef28308ac94981ce11ca3745",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1429, "outputTokens": 18 }
-    },
-    {
-      "sent": "6bd8334f57e2acfc68d5d718f4cff5dbb8b316f09e9ab02c1cbaafe60aee99f0",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1440, "outputTokens": 18 }
-    },
-    {
-      "sent": "908d3693bacef0fe7482940b9570f10783376b404814322f2c2effd3db038bd8",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1286, "outputTokens": 207 }
-    },
-    {
-      "sent": "5e85e778a3dc4211711abe30f3dee9216e3a57a85b619846cafd08df8baced08",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1291, "outputTokens": 229 }
-    },
-    {
-      "sent": "b425feeb2f2d0fa90e4435955b57310a136a3976d6bee840d28970e64e222913",
-      "name": "answer",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1334, "outputTokens": 17 }
-    },
-    {
-      "sent": "0a164e8c1df152cd61bab946894a6185c0f4267df5f6d9a22c2e9bf0d923113e",
+      "sent": "ce9fd2028fee90cacb5f1d00110d7d4a171eff5c1459ef04e62142b88bb85ea2",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1339, "outputTokens": 17 }
     },
     {
-      "sent": "7fec486b75948f73a2a66f5a097ebf35e075ee7ffd731e1cb5116fcce7f8c724",
+      "sent": "122b4a413aedec705e0267589dd4462501bae07663c4469dd4ae0e375b8e97ca",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1333, "outputTokens": 17 }
+      "usage": { "inputTokens": 1331, "outputTokens": 110 }
     },
     {
-      "sent": "bc1472c03636db61de760ca4460ee4f2efcfa2b4d5a4e8628b3cd8f0ee711ce6",
+      "sent": "769ced28992aca3214cc5c3ef5bd6691890e3723e9cacf6187a80b26c1e48a1a",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1407, "outputTokens": 19 }
+    },
+    {
+      "sent": "54a307ec95404c5317bd065502cbe3194d65aa58ecdcda020fd338760f236cad",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1399, "outputTokens": 19 }
+    },
+    {
+      "sent": "9922d8a897d36adb0c759bd32c3a104ede621b812c486a65f02fe96195e4918e",
+      "name": "answer",
+      "value": {
+        "fits": true,
+        "parts": [
+          "I coach a kids' football team on Saturdays. It's taught me a lot about patience. I've realised most problems are just someone not knowing the plan."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1300, "outputTokens": 63 }
+    },
+    {
+      "sent": "8e416d3fbc804eafd5d552e704d94454346b74b3b5e20dbff16f0d3ca83c5695",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1338, "outputTokens": 119 }
+      "usage": { "inputTokens": 1298, "outputTokens": 17 }
     },
     {
-      "sent": "1e473b0898809e24712e61ad26516e142a39bfd1e3d71534cbc25a4afdaaa56f",
+      "sent": "3cab376035d4b5b9d17c1601f8ea7ca26d519d25608a0ed37dc4303ace82ea99",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1290, "outputTokens": 17 }
+    },
+    {
+      "sent": "4793374b34aea9450ade1a1cd8a932f2440079424afcc3c7141dc9aef0c7fb7f",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1316, "outputTokens": 17 }
+    },
+    {
+      "sent": "9955f42ca15556838ea39de24bc114e3fde7daf08e421d19a784097e770d7bae",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1308, "outputTokens": 17 }
+    }
+  ],
+  "Dana": [
+    {
+      "sent": "1b6de01a888b535fe417fe93bbb58b12e6306bc7a3fd3057ee2e2e8be4aa0961",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "Nobody really owned the failed-payment emails at Lumen Ledger, so when support told us people were panicking and calling in, we pulled design, engineering and support into one room and spent a week mapping every message a customer could get after a payment bounced, which is how we realized that half of them contradicted each other.",
+          "We decided to ship plain-text emails first instead of waiting for the new branded templates, because getting customers messages that didn't contradict each other mattered more than how those messages looked.",
+          "What we gave up was the polished, branded look, at least for a while, and honestly the plain-text versions felt a bit ugly to us at the time we shipped them.",
+          "We measured it by the calls support was getting about failed payments, and within a month those had dropped by about a third, so we've kept the plain versions ever since because they just work."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1558, "outputTokens": 615 }
+    },
+    {
+      "sent": "2796aab4f96bf90bc9d182b1e6f9ebf214e727e7ab170256548f4f0846a28fd8",
       "name": "answer",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1389, "outputTokens": 19 }
+      "usage": { "inputTokens": 1608, "outputTokens": 19 }
     },
     {
-      "sent": "4fe74cd74dc810a802f02e31fb793cde9ea76fbd8e9218663d53aab49a228da4",
+      "sent": "93f00eee5a081c1b5dcd29745c518130234e3f3fd9325f099a8c51b6d4c5c6bd",
       "name": "answer",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1394, "outputTokens": 93 }
+      "usage": { "inputTokens": 1596, "outputTokens": 335 }
     },
     {
-      "sent": "ad5c356dcbcbdca24c369654030bb3b67251bfc9600550169bbfb55027c7a7e1",
+      "sent": "6700d76a288790c30cd7b28c6621ffa695365313b631ce6faa34ba17f963d968",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "I built a little color-contrast checker for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun. It was just a plugin that flagged any text below the contrast we'd agreed on, but it caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1351, "outputTokens": 579 }
+    },
+    {
+      "sent": "cc665c1695b1c067f51f1e8e5b1d381ba3bfdb638248a2085d11d84b2fc52e4d",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", "", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1590, "outputTokens": 180 }
+    },
+    {
+      "sent": "afd7c1ab5ab7aaeff23c55e88f8f681995f37280a53498ba07c8532f9bb0ea52",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", "", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1578, "outputTokens": 146 }
+    },
+    {
+      "sent": "2b17d362780aa6625f00964b487163680a4933d12e57c2641d0589bb6fd43d8f",
+      "name": "answer",
+      "value": {
+        "fits": true,
+        "parts": [
+          "At Lumen Ledger, we wrote a short design guide for our engineers, and it's now the first link we send to anyone who joins the team, while the questions in our design channel have gotten a lot quieter.",
+          "Our engineers kept asking the same questions about spacing and type, so we were trying to give them one clear place to find the answers.",
+          "We worked from real screens in our own product instead of abstract rules.",
+          "We wrote the guide together and kept it short, building it around those screens.",
+          "We tested drafts of it with two new engineers to make sure it made sense to someone who'd never opened a design file."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1625, "outputTokens": 1084 }
+    },
+    {
+      "sent": "10c637897e7310ac071b90c7ab864c9d0fe6712a3bc112b9d47792cf6d846e36",
+      "name": "rewrites",
+      "value": {
+        "sentences": ["We wrote the guide together and kept it short, and it used those screens."]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1086, "outputTokens": 101 }
+    },
+    {
+      "sent": "f061526f0b8bc4c71629a1716c757debf6a539a7f05d17d0b4728213334b12c0",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1307, "outputTokens": 77 }
+    },
+    {
+      "sent": "88c05c1beff406d964fa9cedffcfdcffaa94aa6172b43fbd04f4ea76257f4028",
+      "name": "answer",
+      "value": {
+        "fits": true,
+        "parts": [
+          "Mostly it's changed the way we start projects, because instead of staring at a blank file we'll ask it for twenty rough ideas and then throw away nineteen of them, which honestly is a pretty good way to get unstuck. We don't let it near the final screens, though, since it doesn't know our customers and it's really confident about things it hasn't checked."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1352, "outputTokens": 126 }
+    },
+    {
+      "sent": "27db0cdacc875941b3d300a674c309c10c8e36ed039de16647315916b3748b55",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1412, "outputTokens": 18 }
+    },
+    {
+      "sent": "4bde0f5f097b16063f41afb6ff811b252d5a995ff9fb36da2b46c2084356cb6f",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1457, "outputTokens": 18 }
+    },
+    {
+      "sent": "5263967c08578a76cd18ebddf3fbe8e08f4418a8ec7699e916dabf9cf65608a6",
+      "name": "answer",
+      "value": {
+        "fits": true,
+        "parts": [
+          "Running a small community darkroom with a few friends outside work has taught me that people learn a tool a lot faster when someone shows them once than when they read a manual, and that's what I'd bring with me to Practice Studio."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1291, "outputTokens": 515 }
+    },
+    {
+      "sent": "8a7207dcae84fd42eab4405eccdb56388f3d07010f9c0aedda7dfdc08432fec3",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1330, "outputTokens": 17 }
+    },
+    {
+      "sent": "1d0b438bc10570ed7e1239334b03355b129e48f4a91942718f2f7b7fb99e40c5",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1340, "outputTokens": 73 }
+    },
+    {
+      "sent": "baf8a89365886e7646259ee5ecd05665c274ee8c20c5c3baeb33f7521e56559e",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1332, "outputTokens": 17 }
+    },
+    {
+      "sent": "91a31a5fae0d5ee270f10e35ced1af154e863b08eb343c2994b334608860bf32",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1342, "outputTokens": 121 }
+    },
+    {
+      "sent": "07f4a3436697b549f6ed595c86cfb14700acb552bd4f4d29b33d056adc2a96e4",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1400, "outputTokens": 96 }
+    },
+    {
+      "sent": "42acdc5139984fc354ca03abfb2309aef4c396e1d33fc91aa2f879a09127e0b2",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1410, "outputTokens": 138 }
+    },
+    {
+      "sent": "46e8f6278235407e390219d020424a09baa64ea9e1024826d626d0ead9c448b0",
+      "name": "answer",
+      "value": {
+        "fits": true,
+        "parts": [
+          "Outside work, we run a small community darkroom with a few friends, and it's taught me that people learn a tool faster when someone shows them how to use it once than when they sit down and read a manual."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1293, "outputTokens": 306 }
+    },
+    {
+      "sent": "765c9ca7b7e52ba65ce16b52af17346822b2eee1bbc3468a9342736b2b272aa9",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1291, "outputTokens": 17 }
+    },
+    {
+      "sent": "243c18ac3b9cebd955d4eb6c7ecab25e8abe9c34f911014df1bd0dc05b819482",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1301, "outputTokens": 73 }
+    },
+    {
+      "sent": "8084304cc230292b40c93ed161de4943c6ceff30ac1526d85056575e2672bff5",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1309, "outputTokens": 17 }
+    },
+    {
+      "sent": "84d10930424ebad21458cb4adfc1867ec7d901541778ab5fdf07e63a2e457fc5",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1319, "outputTokens": 74 }
+    }
+  ],
+  "Ines": [
+    {
+      "sent": "4b9e5c1bc1317f05b21b4979e5ec5ccf0ba49a0d072274fb23fc079d82939835",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "The cost of our data labelling at Tarnwell Labs had doubled in a year, and no team considered it their responsibility. I analysed where the labels were used and found that a third of them were never read by any model.",
+          "I decided to propose a single owner for labelling and a monthly review. The research and product leads accepted the proposal.",
+          "I gave up a quick start for new projects, as they now require approval prior to labelling.",
+          "I measured the result by our annual labelling cost, and we have since reduced it by roughly a quarter."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1512, "outputTokens": 599 }
+    },
+    {
+      "sent": "ccf7d6c3a0edc6cbbed9a38654805a706def995bfed49a8a39195991ec235527",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1625, "outputTokens": 94 }
+    },
+    {
+      "sent": "4aed73bd4dff3f08274190ab8f3a295473cd2b6ef8e599b5a530e4280e16d882",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1565, "outputTokens": 76 }
+    },
+    {
+      "sent": "23744a04f2492b77f06fb39bf43b65ba61304f693559dc37fa4aaf0cd5fe462e",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "I am proudest of a short guide I wrote during my doctorate at the University of Wexmoor for new students learning to use our group's computing cluster. Prior to the guide, new students in our group spent their first month simply learning to use the cluster. I therefore organised the guide around the tasks a new student actually faces, rather than around the system itself. I tested each section with two first-year students, and I rewrote the parts they did not follow. It is still the first document the group gives to new members."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1320, "outputTokens": 157 }
+    },
+    {
+      "sent": "939ce9bec8fdac420092cd44f59e1caa70c2fa57cc49d48b65179f58ee66e9dc",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", "", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1607, "outputTokens": 348 }
+    },
+    {
+      "sent": "fdafd3f56338da7d815bcb5efca3e7225b245c4dd9f4958bb57decc62cbef103",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", "", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1547, "outputTokens": 168 }
+    },
+    {
+      "sent": "e39bbee73eeda67b1c0aa874885bfc34ea87af207638ab61d960127304760bcb",
+      "name": "answer",
+      "value": {
+        "fits": true,
+        "parts": [
+          "At Tarnwell Labs, I turned an analysis of our data labelling into a proposal that changed how we manage it.",
+          "The cost of our data labelling had doubled in a year, and no team considered it their responsibility.",
+          "I analysed where the labels were used and found that a third were never read by any model.",
+          "I proposed a single owner and a monthly review, which the research and product leads accepted. We subsequently reduced the annual cost by roughly a quarter.",
+          "The proposal came with a trade-off for the people affected: new projects now start more slowly, because they require approval prior to labelling."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1642, "outputTokens": 1080 }
+    },
+    {
+      "sent": "38f12d25034dd8e5d5b81a1791287394dd5ad0282855c292b0734aa24db868fe",
+      "name": "rewrites",
+      "value": {
+        "sentences": [
+          "At Tarnwell Labs, I analysed our data labelling and turned that into a proposal for how it should be owned and reviewed, which our leads accepted."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1113, "outputTokens": 328 }
+    },
+    {
+      "sent": "8faa0605750ae3cb8eecbf07a0890c6370434294e9592ac3b37b73637ea7762b",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1315, "outputTokens": 92 }
+    },
+    {
+      "sent": "a97beef92508a8c4a0b6aafdf335b69d9dc6be0ebdeef92e218593d09c7bf5a1",
+      "name": "answer",
+      "value": {
+        "fits": true,
+        "parts": [
+          "I now use language models every day, principally to draft code and to summarise papers prior to reading them in full. I do not accept their output without checking it, however, as they are often confident in a way the evidence does not support. We also keep a record of the errors we find, and the team reviews it each month."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1326, "outputTokens": 100 }
+    },
+    {
+      "sent": "3f77393da5c06d61f49046d591c1ed17b9a1ee0e2a36a11ccb61956631c06eff",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1420, "outputTokens": 18 }
+    },
+    {
+      "sent": "6d652214613448c7a2e9476694e2f847da8c896ddd024dc77af1066152a83939",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1431, "outputTokens": 18 }
+    },
+    {
+      "sent": "1a4d996b35e5d6b04c79427ee296c92ef10e6d155e92fc93a7d010166dc68ad5",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1284, "outputTokens": 162 }
+    },
+    {
+      "sent": "fe3161f454a9900f995153503c71fff7a21419932d788f6b478514a35b9347b3",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1289, "outputTokens": 229 }
+    },
+    {
+      "sent": "3cb75ae644311592a12dde9bbb7311f0eccbd885ebffc52b6695ded271a1b8cd",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1323, "outputTokens": 17 }
+    },
+    {
+      "sent": "459f1495c392aa91b379a11056c84e124c1fdc90adf6d3bd7abf65af57905d15",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1328, "outputTokens": 17 }
+    },
+    {
+      "sent": "baa61f2cdab7661a72c17f1a90c092328a26d8fee211d9727b9fba91a0519ba8",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1325, "outputTokens": 17 }
+    },
+    {
+      "sent": "14390097fd27c3a1e4f06ba4c90b599013d3f86681435011948f543f1c20d306",
+      "name": "answer",
+      "value": { "fits": false, "parts": [""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1330, "outputTokens": 118 }
+    },
+    {
+      "sent": "b99dae90eae88398947b9db6d470961be2dba43d46d2c47065e35fc45ea7d24d",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1393, "outputTokens": 19 }
+    },
+    {
+      "sent": "d7a556f446afeb64ff7cc73470f9a0ac83f7b5f2a510a4988766977a1493db2f",
+      "name": "answer",
+      "value": { "fits": false, "parts": ["", "", ""] },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1398, "outputTokens": 109 }
+    },
+    {
+      "sent": "983951a40f1a27e36d7a580c302ad42bc3c8b1ecdea8ca534558a4cc147ef47d",
       "name": "answer",
       "value": {
         "fits": true,
@@ -607,249 +600,249 @@
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1288, "outputTokens": 54 }
+      "usage": { "inputTokens": 1286, "outputTokens": 54 }
     },
     {
-      "sent": "9605ec70ca60019b6e4587428380598314677eb305a8172141baabdf4748cc5d",
+      "sent": "179d72f6b654c23d075efc64ab8b3027ec789730afb559022ab6a6ec1d56281e",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1285, "outputTokens": 17 }
+      "usage": { "inputTokens": 1284, "outputTokens": 17 }
     },
     {
-      "sent": "a35e0f6b70a15dbf80fc6c044029b673d8794352060528e2009e09c15ab0acfe",
+      "sent": "b4d35f5c9317dcf08e938100389b9b2ed78481fa803d2a9e00b107c6ab6d2779",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1290, "outputTokens": 104 }
+      "usage": { "inputTokens": 1289, "outputTokens": 89 }
     },
     {
-      "sent": "ad8631b460d709c941a2624902fe7b7b89736dfb3aa37adc4e06f8982766aa77",
+      "sent": "878f0b6200e8acdeacab0345dbb144175a34c2562f131ad5a2ed54e1797d3091",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1306, "outputTokens": 17 }
+      "usage": { "inputTokens": 1302, "outputTokens": 81 }
     },
     {
-      "sent": "fad347c203855838ba518ae3d142e641665f6c266f99df217142d535224f4215",
+      "sent": "ef14a0ecacc8a1bd5bcd32500caf2f7593d81bc5ef003373487f85936bb44431",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1311, "outputTokens": 126 }
+      "usage": { "inputTokens": 1307, "outputTokens": 287 }
     }
   ],
   "Tomás": [
     {
-      "sent": "2b5e48e894210b4b6a7700367f18cb812be44bd47b5ebf3c0ca1a55c4dc114a8",
+      "sent": "07630f974ce4a593dc2854c66f160cd6872b31aacbe3e064d214e028b41f7631",
       "name": "answer",
       "value": {
         "parts": [
-          "At Pinemark Games in 2023, our cost per install basically doubled in two months, and nobody really owned the problem. We got marketing, product and data in one room and looked at every step from the ad to the first game. That is how we found the store page was still showing old screenshots, which meant a lot of lost installs.",
-          "We decided to ship new screenshots first.",
-          "We did not wait for the full redesign of the store page. We accepted that the rest of it would be fixed later.",
-          "Our cost per install went down by 40% in six weeks."
+          "In 2023 at Pinemark Games, our cost per install basically doubled in two months, and nobody really owned the problem. We got marketing, product and data in one room and looked at every step from the ad to the first game. That is how we found the store page was still showing old screenshots, and that was costing us a lot of installs.",
+          "We decided to ship new screenshots first instead of waiting for the full store page redesign. The rest of the fixes could come later.",
+          "We gave up doing the redesign all in one go. The other fixes to the page waited until after the screenshots were live.",
+          "We measured it by the cost per install, the same number that told us something was wrong. It went down by 40% in six weeks."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1497, "outputTokens": 535 }
+      "usage": { "inputTokens": 1495, "outputTokens": 542 }
     },
     {
-      "sent": "dadbf8ea653b007b2be8b1ffa16bcbc7c0410a1a6109f23f3c214266886ad114",
+      "sent": "4ec49b0d1f50dbac5dc8cceea0beb58b2751baa963f791a56abe8782cd684a88",
       "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
+      "value": {
+        "fits": true,
+        "parts": [
+          "At Pinemark Games, our team was answering the same questions about campaign results in chat every day. I built a simple dashboard that answers them, with the five numbers people really asked about.",
+          "The part that was mine was deciding what goes on it. I picked those five numbers and gave each one a color. We tested it with the sales team first, because they are the ones who ask the most.",
+          "Now the dashboard is the first link in our channel, and we get a lot fewer questions."
+        ]
+      },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1560, "outputTokens": 360 }
+      "usage": { "inputTokens": 1586, "outputTokens": 858 }
     },
     {
-      "sent": "045e4d3ad1f97b06a57604638bcbce98b855431aa1f984d22e8090d479cd3ab4",
-      "name": "answer",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1601, "outputTokens": 19 }
-    },
-    {
-      "sent": "7547dd56db3e3bf9aac7c203ca09be6991a70f4777aa6c325e173cd2cc761cde",
+      "sent": "3802dfc4b4d452a53f39574f4bc89bd8fc6b20df9f92493c7115736c61ef4388",
       "name": "answer",
       "value": {
         "parts": [
-          "I built a simple dashboard at Pinemark Games that shows the five numbers people really ask about. Before it, our team was answering the same questions about campaign results in chat every day. I gave each number a color, and we tested it with the sales team first, because they are the ones who ask the most. Now it is the first link in our channel, and we get a lot fewer questions."
+          "A simple dashboard I built at Pinemark Games with the five campaign numbers people really ask about. Our team was answering the same questions about campaign results every day in chat, so I put those five numbers in one place and gave each one a color. We tested it with the sales team first, because they are the ones who ask the most. Now it is the first link in our channel, and we get a lot fewer questions."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1340, "outputTokens": 517 }
+      "usage": { "inputTokens": 1341, "outputTokens": 568 }
     },
     {
-      "sent": "63351c82d4f2d320e5aedda27929e5bf0363a73109590e56898e7385f122ec10",
+      "sent": "6578c6040ff629fea11a38cf2f109a8ff377100c39a34459850327d35781f82a",
       "name": "answer",
       "value": { "fits": false, "parts": ["", "", "", "", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1580, "outputTokens": 193 }
+      "usage": { "inputTokens": 1568, "outputTokens": 177 }
     },
     {
-      "sent": "838b979bdac5c9394e117c6e244b013a1077d757506d736384e1e947030df0d9",
+      "sent": "21b3045baa93e461742d5c04f83d64634fbf92ebd9bb95bc1c188fbe425b64d3",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "At Pinemark Games, where I work now, we once had a launch put at risk just two weeks before it was due.",
-          "Our goal was to launch the game in Mexico before Christmas.",
+          "It happened at Pinemark Games, where I work now, when a store rejection we did not see coming put our holiday launch at risk.",
+          "The goal was to launch our game in Mexico before Christmas.",
           "Two weeks before the launch, the store rejected our version because of a problem with the payments.",
-          "We talked with the payments team every day, and we prepared a new version in five days.",
-          "In the end, we launched on December 18 and reached 200,000 downloads in the first month."
+          "We talked with the payments team every day, and we prepared a new version of the game in five days.",
+          "We launched on December 18, before Christmas, and we reached 200,000 downloads in the first month."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1621, "outputTokens": 573 }
+      "usage": { "inputTokens": 1609, "outputTokens": 714 }
     },
     {
-      "sent": "c4fcfd80fbdefeb913a73fd7122103e1b24b5efbabf1c3623524a23849224e2a",
+      "sent": "2ae8092506036d489cdc258ae676d058451f02ab5cffb92edbb65f2703ad8f60",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "At Pinemark Games, I built a simple dashboard for our campaign results.",
-          "Our team was answering the same questions about campaign results in chat every day, and we wanted a lot fewer of them.",
-          "I used the five numbers people really asked about.",
-          "The dashboard shows just those five numbers, and I gave each one a color. Now it is the first link in our channel, and we get a lot fewer questions.",
-          "We tested it with the sales team first, because they are the ones who ask the most."
+          "At Pinemark Games, I turned our campaign results into a simple dashboard, and now it is the first link in our team channel.",
+          "We were answering the same questions about campaign results every day in chat, and I wanted the answers to be easy to find.",
+          "I worked from the campaign results and from the questions themselves, which kept coming back to the same five numbers people really asked about.",
+          "I made a dashboard that shows just those five numbers, and I gave each one a color.",
+          "Keeping it to five numbers makes it simple to read, and the colors help each one stand out. We tested it with the sales team first, because they are the ones who ask the most. Now we get a lot fewer questions in chat."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1586, "outputTokens": 547 }
+      "usage": { "inputTokens": 1603, "outputTokens": 733 }
     },
     {
-      "sent": "0e26015afde62fc6bd0fd544daa4aae60387d97bc50cad2e4a31074b31edc3c4",
+      "sent": "869ff443d9a9c4b4b05f844dd7b9ec8fb14b101fdc74e125c01c1b60f4ae88c8",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1281, "outputTokens": 70 }
+      "usage": { "inputTokens": 1281, "outputTokens": 73 }
     },
     {
-      "sent": "988931daed08f1f5d8ba0806d0110ead9fca55c8d50184a4f2affb8b4d995c7e",
+      "sent": "65b94f873ac92ac2e11cc4e736c461dbd951a76b3712149693a85c3c11e3be89",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "We use AI tools a lot now for ad copy and for the first version of reports. It is pretty good for ideas, but we do not let it publish anything without a person checking it first. We also use it to translate our campaigns between English and Spanish, and then we fix the tone by hand."
+          "We now do our ad copy and the first version of our reports with AI tools, and we use them a lot. It is pretty good for ideas, but we do not let it publish anything without a person checking it first. We also use it to translate our campaigns between English and Spanish, and then we fix the tone by hand."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1321, "outputTokens": 343 }
+      "usage": { "inputTokens": 1321, "outputTokens": 107 }
     },
     {
-      "sent": "6533b0c0a0c2a40005200c3a14c9998edf176c2c2476b22585163ac4013c5634",
+      "sent": "aced97a74d8ed34d8bdde35a002643128a55905e5f457a642a3ac48a1a2c7e41",
       "name": "answer",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1395, "outputTokens": 18 }
+      "usage": { "inputTokens": 1386, "outputTokens": 95 }
     },
     {
-      "sent": "ab823b0fafa225c33c39abe939a1ecd4853aa5089fd7f621f73c783942127253",
+      "sent": "0764950e37e47d43c46787fd884170d53a8bdd33cfd2eb7de1a1831829514e97",
       "name": "answer",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1435, "outputTokens": 18 }
+      "usage": { "inputTokens": 1426, "outputTokens": 18 }
     },
     {
-      "sent": "a675501f90b52c9f5c4d5fdbe817db6e013d3e63a4b2718540f71cf84c02d845",
+      "sent": "3fb22b68589203c5c1c31d9459fb0ac48fddf0b1974ee4c94081b394a77839dc",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1286, "outputTokens": 172 }
+      "usage": { "inputTokens": 1284, "outputTokens": 190 }
     },
     {
-      "sent": "d2f16b94573f70df41c2ced95395be73aa4af24366c91dd3d27f19be0e0ef744",
+      "sent": "58c41f053c301d7524051de4f4e08287e84289072fab91cfe869496c7b66c46d",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "I will bring the idea that every customer counts, which I learned pretty early growing up in a small town on the coast of Spain, where my family runs a bakery. I moved to games after university, and that lesson came with me."
+          "I will bring something I learned really early from my family, which is that every customer counts. I grew up in a small town on the coast of Spain, where my family runs a bakery, and I moved into games after university."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1292, "outputTokens": 542 }
+      "usage": { "inputTokens": 1290, "outputTokens": 506 }
     },
     {
-      "sent": "6ddef9d11aa1d6d6dc7ff1cce7e8b49e1f2479b6df200993ffecf71f1a43ef9e",
+      "sent": "940d1ba2cf51f7d5b3f3dc434f2f06b4e97e85c47d10c17e735149bec905e155",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1334, "outputTokens": 17 }
+      "usage": { "inputTokens": 1323, "outputTokens": 17 }
     },
     {
-      "sent": "8c4279f70dd9442938f47f134792c596abf799fc7b3b1cd8ebdf139c7435d8f2",
+      "sent": "e6e801c9a44e73354b39cae6c35bde9713539601d0cc5c70d05c67611ce9cc4e",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1340, "outputTokens": 17 }
+      "usage": { "inputTokens": 1329, "outputTokens": 17 }
     },
     {
-      "sent": "936592249321c57d97678393a34c914637098760940fc00dab1f79a6d068f624",
+      "sent": "f9dadc1951533997f85bf21367320c0a020e90ef7cfef4c8e13551e02b8b6069",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1333, "outputTokens": 17 }
+      "usage": { "inputTokens": 1325, "outputTokens": 71 }
     },
     {
-      "sent": "cb38958ca4e77eb5b1aba99d625aba0e5212b82d6e621e92ce36e026c6cbd96b",
+      "sent": "c4bc2517e948c6b68547bf753ddcd91109c7ffd6d2d4489e164a5720c8ed1286",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1339, "outputTokens": 17 }
+      "usage": { "inputTokens": 1331, "outputTokens": 17 }
     },
     {
-      "sent": "13cc36335bd97f48aabb07cd5e207581b78e24549df0fe204724d1b34b575ba5",
+      "sent": "8bfd0e16a995fe3c0e8b5720f08829dbfaed27feed9157508f51149b3abe3550",
       "name": "answer",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1389, "outputTokens": 19 }
+      "usage": { "inputTokens": 1393, "outputTokens": 19 }
     },
     {
-      "sent": "955d5f9d93d5736daf66aedbbd81d4389e83e4c1b8ed7bc9474ed95784835dca",
+      "sent": "3167759d92625e95ac80e0ccad2d49e75bd22301d52c4c6155dcaddbc712ed47",
       "name": "answer",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1395, "outputTokens": 118 }
+      "usage": { "inputTokens": 1399, "outputTokens": 108 }
     },
     {
-      "sent": "e2589fe23250194ff488ccf30f172c75c292c353451a3ffc3970e35e6220fafe",
+      "sent": "aff9bcaccfa864d72d799910b04329a168b57fc8fd06ed3fbd485dba1cf0e4f2",
       "name": "answer",
       "value": {
         "fits": true,
         "parts": [
-          "Outside work, we play in a five-a-side football league with friends from the office. It is kind of chaotic, but it is the best part of my week."
+          "Outside of work, we play in a five-a-side football league with friends from the office. It is kind of chaotic, but it is the best part of my week."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1288, "outputTokens": 215 }
+      "usage": { "inputTokens": 1286, "outputTokens": 229 }
     },
     {
-      "sent": "d88818552f8ebab63291a2ed8fa48cbe6ef16d7904c20476ede360d606666c54",
+      "sent": "0103ac4b0adae9b56a830b0b31d9c81ece087f8df4015e32e5b2fc96dd9911a9",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1285, "outputTokens": 17 }
+      "usage": { "inputTokens": 1284, "outputTokens": 17 }
     },
     {
-      "sent": "b02ae1f4dd13bc6a5eae7afe91bcc5979787a2b0f415f994dd22901c448f13ab",
+      "sent": "32c202a5f7bb937f74c01e2f329e1bce9ac918e3020a330be86b854e0c8e7b86",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1291, "outputTokens": 17 }
+      "usage": { "inputTokens": 1290, "outputTokens": 17 }
     },
     {
-      "sent": "a40905deeb7befb117f4ad0d9f421cfc9208757fd2d1148e802e07a383218b29",
+      "sent": "fd6a004dfff493cc230d98f482760e142d51b02b4c8fe3aa3ec335037b7b6fd4",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1306, "outputTokens": 17 }
+      "usage": { "inputTokens": 1302, "outputTokens": 17 }
     },
     {
-      "sent": "a9d996263234673bfe035afb04d29e69c337f9c886883575f727247a0fb53fea",
+      "sent": "5968dd1e495502d4105b78065b03216c758fc0b0b54185d5a2725ae9252eb1e6",
       "name": "answer",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1312, "outputTokens": 17 }
+      "usage": { "inputTokens": 1308, "outputTokens": 17 }
     }
   ]
 }

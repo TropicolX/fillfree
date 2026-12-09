@@ -26,16 +26,16 @@ const PASS_MARK = 0.8;
 
 /*
  * How many of each person's answers the judge named them for when it was recorded, of how many:
- * 38 of 44. It took Dana and Tomás, who both write "we" in everyday American English, for each
- * other on their Spanish why answers, which their English writing can't show a voice in, and on
- * one short English why answer each; and their opinion answers, a line or two of fragments, for
- * Nell, who writes short.
+ * 41 of 44. The three it got wrong are Dana's: a story she tells with "we" in everyday American
+ * English, which it took for Tomás's, who writes the same way; her Spanish why answer, from two
+ * chips and no line of her own, which her English writing can't show a voice in, for Ines's; and
+ * her opinion answer, a line or two of fragments, for Nell's, who writes short.
  */
 const RIGHT: Readonly<Record<string, readonly [number, number]>> = {
   Nell: [12, 12],
   Dana: [8, 11],
-  Ines: [11, 11],
-  Tomás: [7, 10],
+  Ines: [10, 10],
+  Tomás: [11, 11],
 };
 
 describe.runIf(RECORDED_ON_THIS_WORDING)('the blind judge of whose writing each answer is', () => {

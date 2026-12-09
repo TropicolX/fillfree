@@ -26,23 +26,20 @@ const JUDGED = read('fixtures/shared-wording.json') as readonly Recorded[];
 
 /*
  * What the judge found when it was recorded, in the set's order, each with whose answers it's in,
- * in the order it read them. Of the 16 it gave, 7 were wording every one of them wrote themselves
- * (like "Outside work"), which isn't counted. Of these, two are code's own (Dana's and Tomás's "the
- * product itself is a big part of" and "I see this internship as"); three are in the Spanish why
- * answer: "en una conversación", the challenges offered for a conversation neither said they'd
- * have, and "Creo que encajo", the question's own words said back; and "A niche
- * trend" is the view their AI offered on the opinion card, which Tomás and Nell both picked.
+ * in the order it read them. Of the 13 it gave, 7 were wording every one of them wrote themselves
+ * (like "Outside work"), which isn't counted. Of these, "don't let it" is how three of them say what
+ * they keep their AI away from; "small team" is in Nell's and Tomás's own lines on the why card,
+ * his as "small teams"; two are in the internship's why answer, "grow into" and "a chance"; and two
+ * are in the Spanish why answer, where their AI says what they tapped with "me atraen" and how they
+ * work as a "forma de trabajar".
  */
 const FOUND: readonly Pick<Shared, 'between' | 'wording'>[] = [
-  { between: ['Dana', 'Tomás', 'Nell'], wording: "don't let it" },
-  { between: ['Tomás', 'Dana'], wording: 'The product itself is a big part of' },
-  { between: ['Tomás', 'Nell'], wording: 'small team where' },
-  { between: ['Dana', 'Tomás'], wording: 'I see this internship as the place where' },
-  { between: ['Dana', 'Tomás'], wording: 'grow into the role' },
-  { between: ['Nell', 'Dana'], wording: 'me llama la atención' },
-  { between: ['Dana', 'Ines'], wording: 'en una conversación' },
-  { between: ['Nell', 'Ines'], wording: 'Creo que encajo' },
-  { between: ['Tomás', 'Nell'], wording: 'A niche trend' },
+  { between: ['Nell', 'Dana', 'Tomás'], wording: "don't let it" },
+  { between: ['Nell', 'Tomás'], wording: 'small team' },
+  { between: ['Tomás', 'Nell', 'Dana'], wording: 'grow into' },
+  { between: ['Nell', 'Dana'], wording: 'a chance' },
+  { between: ['Ines', 'Tomás', 'Nell'], wording: 'me atraen' },
+  { between: ['Ines', 'Tomás', 'Dana'], wording: 'forma de trabajar' },
 ];
 
 describe.runIf(RECORDED_ON_THIS_WORDING)('the blind judge of wording the answers share', () => {
