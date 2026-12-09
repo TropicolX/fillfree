@@ -83,6 +83,10 @@ export function SettingsPage({
         <a href="/LICENSE.txt" target="_blank" rel="noreferrer">
           AGPL-3.0-or-later
         </a>
+        . Source code at{' '}
+        <a href="https://github.com/TropicolX/fillfree" target="_blank" rel="noreferrer">
+          github.com/TropicolX/fillfree
+        </a>
         .{' '}
         <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
           Third-party notices

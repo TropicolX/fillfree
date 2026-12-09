@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 
 /* Settings' about line, in the built extension. */
 
-test('ends with fillfree’s version and licence, each document opening in a tab of its own', async ({
+test('ends with fillfree’s version, licence and source, each opening in a tab of its own', async ({
   page,
   context,
   extensionId,
@@ -13,8 +13,12 @@ test('ends with fillfree’s version and licence, each document opening in a tab
   const about = page.getByText(/^fillfree \d/);
 
   await expect(about).toHaveText(
-    `fillfree ${version}, free software under the AGPL-3.0-or-later. Third-party notices.`,
+    `fillfree ${version}, free software under the AGPL-3.0-or-later. Source code at github.com/TropicolX/fillfree. Third-party notices.`,
   );
+
+  const source = about.getByRole('link', { name: 'github.com/TropicolX/fillfree' });
+  await expect(source).toHaveAttribute('href', 'https://github.com/TropicolX/fillfree');
+  await expect(source).toHaveAttribute('target', '_blank');
 
   for (const [link, opening] of [
     ['AGPL-3.0-or-later', 'GNU AFFERO GENERAL PUBLIC LICENSE'],
