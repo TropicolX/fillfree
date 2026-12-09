@@ -7,6 +7,8 @@
 # machine time a run, and three of them and Firefox's smoke tests fail on Linux only. A newer push
 # to a pull request cancels its older run, so no minutes go on a commit that's been replaced. Every
 # job is bounded, so a stuck one can't run up minutes.
+# One job checks that nothing `.gitignore` leaves out is committed, the notes' paths among them.
+# It reads every file on every run, as a change of only documents can be the one that adds one.
 name: CI
 
 on:
@@ -23,6 +25,14 @@ permissions:
   contents: read
 
 jobs:
+  ignored:
+    name: Nothing ignored is committed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - run: scripts/ci/ignored-committed.sh
+
   checks:
     name: Format, lint and types
     runs-on: ubuntu-latest
