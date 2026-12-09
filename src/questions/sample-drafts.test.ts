@@ -34,17 +34,17 @@ const NOT_IT = 'not an answer to it';
  * and Q14 ask what no note of theirs says (cold outreach, a senior role's scope, the Nordic
  * languages, design, a PhD or a Masters), so their AI says so of two notes and the capture card
  * asks. Of Ines's Q8, on how her experiences would make an impact, her AI says her
- * second note, on growing up bilingual, doesn't answer it. Her Q4
- * is drafted from her story on labelling costs, which has no obstacle in it: her AI takes "no team
- * considered it their responsibility" for the obstacle, where her story with one, "The overlapping
- * data", is never tried (the best fit). Her Q3 says "I therefore wrote", which the check on a job
- * she's left reads as past.
+ * second note, on growing up bilingual, doesn't answer it. Her Q4 is tried on her story on
+ * labelling costs and then on her guide to the cluster, and her AI says neither has an obstacle in
+ * it, where her story with one, "The overlapping data", is never tried (the best fit). Her Q3 says
+ * "I therefore organised", which the check on a job she's left reads as past. Tomás's Q2 is drafted
+ * from his dashboard, which answers the questions his team was asked in chat every day.
  */
 const OUTCOMES: Readonly<Record<string, readonly string[]>> = {
   Nell: [T, T, T, FIGURE, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
   Dana: [T, NOT_IT, T, NOT_IT, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
-  Ines: [T, NOT_IT, T, T, T, T, NOT_IT, NOT_IT, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
-  Tomás: [FIGURE, NOT_IT, T, FIGURE, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
+  Ines: [T, NOT_IT, T, NOT_IT, T, T, NOT_IT, NOT_IT, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
+  Tomás: [FIGURE, T, T, FIGURE, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
 };
 
 describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)('$name', (person) => {

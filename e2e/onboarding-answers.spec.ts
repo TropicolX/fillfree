@@ -18,6 +18,11 @@ async function atAnswers(page: Page, extensionId: string) {
   await putSetting(page, 'answersAskLater', ['elsewhere']);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  // The heading takes focus before the step has read what's saved, and the card, with the number
+  // keys its pills listen for, shows only once it has: a key pressed before then answers nothing.
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Would you move for a job?' }),
+  ).toBeVisible();
 }
 
 /** The standing answers the bank holds, with their words. */

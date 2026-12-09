@@ -114,13 +114,31 @@ const OPENINGS: readonly RegExp[] = [
 ];
 
 /**
+ * The question's premise said back before the answer, up to its "because": "I think I'd be a good
+ * fit for this role because I like clear data." is "I like clear data." (SPEC 4.14: the first
+ * sentence starts with the answer, not the question's words said back.) Only in the languages
+ * where what follows "because" reads as a sentence of its own: in German and Dutch it puts its
+ * verb last, and in Swedish, Norwegian and Danish its adverbs move, so there it stays.
+ */
+const FIT_SAID_BACK: readonly RegExp[] = [
+  /^(?:i (?:think|believe|feel) (?:that )?)?i(?:['’]d be| would be|['’]m| am) (?:a )?(?:really )?(?:good|great|strong|perfect|natural|right) (?:fit|match|choice|option)(?: for (?:this|the) (?:role|position|job|team))?,? because\s+(?!of\b)/iu,
+  /^(?:i (?:think|believe|feel) (?:that )?)?i(?:['’]d| would)? fit(?: in)?(?: really| very)? well(?: here| in this role)?,? because\s+(?!of\b)/iu,
+  /^(?:(?:creo|pienso|considero) que )?(?:(?:encajo|encajaría)(?: muy)? bien|(?:soy|sería) (?:una buena opción|una gran opción|un buen candidato|una buena candidata|la persona adecuada))(?: (?:en|para) (?:este|el) (?:puesto|rol|trabajo|cargo|equipo))?,? porque\s+/iu,
+  /^(?:je (?:pense|crois) (?:que )?)?(?:je (?:suis|serais) |être )(?:un bon candidat|une bonne candidate|un bon choix|le bon profil|la bonne personne)(?: pour (?:ce|le) (?:poste|rôle))?,? (?:car\s+|parce que\s+|parce qu['’]\s*)/iu,
+  /^(?:(?:acho|acredito|penso) que )?(?:me encaixo bem|(?:sou|seria) (?:uma boa opção|uma ótima opção|um bom candidato|uma boa candidata|a pessoa certa))(?: (?:nesta|neste|para esta|para este|para a|para o) (?:vaga|função|posição|cargo))?,? porque\s+/iu,
+  /^(?:(?:penso|credo|ritengo) (?:che |di )?)?(?:sarei|sono|essere) (?:la persona giusta|un buon candidato|una buona candidata|una buona scelta|adatt[oa])(?: (?:per|a) (?:questo|questa|il|la) (?:ruolo|posizione|lavoro))?,? perché\s+/iu,
+];
+
+/**
  * A stock lead-in to the answer's first sentence ("Of course,", "As an experienced deck officer,",
- * "With 10 years at sea,"): only it goes, as the answer is the rest of the sentence.
+ * "With 10 years at sea,", or the question's premise said back): only it goes, as the answer is
+ * the rest of the sentence.
  */
 const LEAD_INS: readonly RegExp[] = [
   /^(?:certainly|absolutely|of course|sure)[,!.]\s*/i,
   /^as an? (?:experienced|seasoned|passionate|dedicated|highly|motivated|results)\b[^,.!?\n]*,\s*/i,
   /^with (?:over |more than |nearly |almost )?\d+\+? years\b[^,.!?\n]*,\s*/i,
+  ...FIT_SAID_BACK,
 ];
 
 /** How a letter ends: a sign-off on a line of its own, its name after it, or thanks for reading. */

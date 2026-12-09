@@ -14,11 +14,11 @@ import type { MadeUpPerson } from './made-up-people';
  */
 
 /**
- * Whether `fixtures/` holds what their AI answered to the set as it's worded now. It was recorded
- * before the set was reworded, and a request is matched by what it sends, so every test that
- * replays it is off until `sample-drafts.live.test.ts` records it again.
+ * Whether `fixtures/` holds what their AI answered to the set as it's worded now. A request is
+ * matched by what it sends, so when the set is reworded this goes false, which turns off every test
+ * that replays it, until `sample-drafts.live.test.ts` records it again.
  */
-export const RECORDED_ON_THIS_WORDING = false;
+export const RECORDED_ON_THIS_WORDING = true;
 
 /** Each person's recorded requests, by name, as a fixture keeps them. */
 export type RecordedFor = Readonly<Record<string, readonly Recorded[]>>;

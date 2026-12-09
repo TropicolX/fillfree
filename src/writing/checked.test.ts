@@ -171,6 +171,57 @@ describe('a draft as code takes it', () => {
     }
   });
 
+  it('takes the question’s premise said back off the first sentence, where the rest reads alone', () => {
+    const saidBack: readonly (readonly [written: string, answer: string])[] = [
+      [
+        'I think I’d be a good fit for this role because I like clear data. I ran the reports.',
+        'I like clear data. I ran the reports.',
+      ],
+      ["I'm a great fit because I ran the handover.", 'I ran the handover.'],
+      ['I think I would fit in well here, because the team is small.', 'The team is small.'],
+      ['Creo que encajo bien porque aquí puedo seguir creciendo.', 'Aquí puedo seguir creciendo.'],
+      [
+        'Creo que encajo bien en este puesto porque me gusta trabajar con datos claros.',
+        'Me gusta trabajar con datos claros.',
+      ],
+      [
+        'Je pense être un bon candidat pour ce poste car j’ai mené la passation.',
+        'J’ai mené la passation.',
+      ],
+      ['Je suis la bonne personne parce qu’il faut du calme à bord.', 'Il faut du calme à bord.'],
+      [
+        'Acho que sou uma boa opção para esta vaga porque gosto de dados claros.',
+        'Gosto de dados claros.',
+      ],
+      [
+        'Penso di essere la persona giusta per questo ruolo perché amo i dati chiari.',
+        'Amo i dati chiari.',
+      ],
+    ];
+    for (const [written, answer] of saidBack) {
+      expect([written, check([written])]).toEqual([
+        written,
+        { ok: true, words: answer, broken: [] },
+      ]);
+    }
+    const kept = [
+      'I think the radar failed because nobody owned it.',
+      'I’d be a good fit for a smaller team, and this is one.',
+      // "Because of" is a preposition: what follows it isn't a sentence.
+      'I’m a great fit for this role because of my time at sea.',
+      'I think I’d fit in well here because of the small team.',
+      'Creo que el radar falló porque nadie lo revisaba.',
+      // German puts the verb last after "weil", so what follows can't stand alone.
+      'Ich glaube, ich passe gut zu dieser Stelle, weil ich gern mit Daten arbeite.',
+    ];
+    for (const written of kept) {
+      expect([written, check([written])]).toEqual([
+        written,
+        { ok: true, words: written, broken: [] },
+      ]);
+    }
+  });
+
   it('puts passages past the question’s parts on its last part, and drops none', () => {
     expect(check(['I ran the handover.', 'We sailed on time.'])).toEqual({
       ok: true,
