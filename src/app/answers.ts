@@ -1,0 +1,98 @@
+import type { BankRepository } from '../bank/repository';
+import { companyHere } from '../companies/here';
+import type { Theirs } from '../companies/leftover';
+import type { Answers } from '../engine/plan';
+import type { FilesRepository } from '../files/files-repository';
+import type { Profile } from '../profiles/profile';
+import type { ProfilesRepository } from '../profiles/profiles-repository';
+import { heardOn } from '../questions/heard';
+import type { SettingsRepository } from '../storage/settings';
+
+/** Where what the person has told fillfree is kept. */
+export interface AnswerSources {
+  settings: Pick<SettingsRepository, 'get'>;
+  profiles: Pick<ProfilesRepository, 'get'>;
+  bank: Pick<BankRepository, 'standingAnswers'>;
+  /** The files kept to attach to applications; left out where nothing is attached. */
+  files?: Pick<FilesRepository, 'resumeOf'>;
+}
+
+/** The profile their resume was read into, the one in use; none where it can't be read. */
+export const profileInUse = ({
+  settings,
+  profiles,
+}: Pick<AnswerSources, 'settings' | 'profiles'>): Promise<Profile | undefined> =>
+  settings
+    .get('resumeImport')
+    .then((summary) => (summary === null ? undefined : profiles.get(summary.profileId)))
+    .catch(() => undefined);
+
+/**
+ * What the person has told fillfree, for the engine to fill a form with: the profile their resume
+ * was read into, that resume's own file where it was kept, the answers they saved on "answer
+ * once", and where they can already work. What can't be read is left out, so a form still gets
+ * whatever there is.
+ */
+export async function answersOf({
+  settings,
+  profiles,
+  bank,
+  files,
+}: AnswerSources): Promise<Answers> {
+  const [profile, saved, workIn] = await Promise.all([
+    profileInUse({ settings, profiles }),
+    bank.standingAnswers().catch(() => []),
+    settings.get('workIn').catch(() => null),
+  ]);
+  // The profile's own resume, as the file it was read from, for a form that asks for one.
+  const kept =
+    profile === undefined ? undefined : await files?.resumeOf(profile.id).catch(() => undefined);
+  const resume =
+    kept === undefined ? {} : { resume: { name: kept.name, type: kept.type, data: kept.data } };
+  return { profile, saved, workIn, ...resume };
+}
+
+/**
+ * What the person has told fillfree, with the answers they kept from forms, for a queue's runs:
+ * the person answers what a queue will ask before it starts (SPEC 4.9), and a run fills those as
+ * their own rather than stopping to ask again (`Answers.kept`). The side panel leaves them out,
+ * to offer each on its question's card. What can't be read is left out.
+ */
+export async function queueAnswersOf(
+  sources: AnswerSources & { bank: Pick<BankRepository, 'standingAnswers' | 'keptAnswers'> },
+): Promise<Answers> {
+  const [answers, kept] = await Promise.all([
+    answersOf(sources),
+    sources.bank.keptAnswers().catch(() => []),
+  ]);
+  return { ...answers, kept };
+}
+
+/**
+ * A queued application's answers: what the person has told fillfree, with where fillfree found
+ * its job, where it came from the feed, and the company it's for (SPEC 4.14's company names):
+ * its job's, else only its board's own name for it. A kept answer that names another company has
+ * that name swapped, or is left for the person where this one's name isn't known.
+ */
+export function queuedAnswers(
+  told: Answers,
+  {
+    address,
+    job,
+    theirs,
+  }: {
+    address: string;
+    job?: { company: string; source: string } | undefined;
+    /** Whose names count, where they can be read, for the check before anything is sent. */
+    theirs?: Theirs | undefined;
+  },
+): Answers {
+  const heard = job === undefined ? undefined : heardOn(job.source);
+  const company = companyHere(address, { job: job?.company });
+  return {
+    ...told,
+    ...(heard === undefined ? {} : { heard }),
+    ...(company === undefined ? {} : { company }),
+    ...(theirs === undefined ? {} : { theirs }),
+  };
+}

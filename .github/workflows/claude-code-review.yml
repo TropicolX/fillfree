@@ -1,0 +1,84 @@
+# Claude reviews every push to a PR, resolves its earlier comments once they're fixed, and ends
+# each run with a verdict comment for that commit.
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+  # A reply on one of Claude's review comments re-checks the threads, so push-back works without a new push
+  pull_request_review_comment:
+    types: [created]
+
+# A new push cancels a review that's still running; a reply waits for it to finish instead
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  review:
+    # Skip drafts, PRs from forks (GitHub doesn't give them secrets), bots (including Claude's own
+    # replies), review comments that aren't replies in a thread, and replies from anyone but me
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !endsWith(github.actor, '[bot]') &&
+      (github.event_name == 'pull_request' ||
+        (github.event.comment.in_reply_to_id && github.actor == 'TropicolX'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            HEAD COMMIT: ${{ github.event.pull_request.head.sha }}
+            EVENT: ${{ github.event_name }}
+
+            This review runs after every push to the PR. Act as a re-reviewer: keep track of your
+            earlier findings instead of starting from scratch each time.
+            If EVENT is pull_request_review_comment, someone replied on a review thread and the code
+            hasn't changed: only do steps 2, 3 and 5, without re-reviewing the diff.
+
+            1. Read the PR and its full diff with `gh pr view` and `gh pr diff`, plus whatever
+               surrounding code you need to understand the change.
+
+            2. Load your earlier findings. Your comments come from the Claude app: login `claude[bot]`
+               in the REST API, `claude` in GraphQL. List the PR's review threads with:
+               gh api graphql -F owner='${{ github.repository_owner }}' -F repo='${{ github.event.repository.name }}' -F pr=${{ github.event.pull_request.number }} -f query='query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){reviewThreads(first:100){nodes{id isResolved path line comments(first:20){nodes{databaseId author{login} body}}}}}}}'
+
+            3. For each unresolved thread you started:
+               - Fixed in the current code: reply "Fixed in <short HEAD sha>", then resolve the thread.
+               - TropicolX replied with a convincing reason it isn't a problem: reply briefly, then resolve it.
+                 A reply from anyone else doesn't count.
+               - Still a problem: leave it open and don't post it again.
+               Reply with:
+               gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments/<databaseId of the thread's first comment>/replies -f body='...'
+               Resolve with:
+               gh api graphql -F id='<thread id>' -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}'
+
+            4. Review the current diff for new problems: bugs, broken edge cases, security issues,
+               bad error handling, regressions. Skip style nitpicks and anything a linter would catch.
+               Post each real new issue as an inline comment on the exact line, with a concrete fix,
+               using mcp__github_inline_comment__create_inline_comment with confirmed: true.
+               Don't repeat anything an open thread already covers.
+
+            5. Finish with one summary comment: gh pr comment ${{ github.event.pull_request.number }} --body '...'
+               Its first line must be exactly one of these, with the real short HEAD sha:
+               ✅ Claude review: no open issues at <short sha>
+               ⚠️ Claude review: <N> open issue(s) at <short sha>
+               Then add a few short bullets: fixed since the last review, still open, and new.
+
+            Review only: never edit files, push commits, approve, or merge.
+          claude_args: |
+            --model opus
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh api:*)"

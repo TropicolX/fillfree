@@ -1,0 +1,29 @@
+/* The side panel (DESIGN.md section 7): the reference's header, then the page. It works from its
+   narrowest width, about 320px, to 600px. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--panel);
+  color: var(--panel-text);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  height: var(--panel-header-height);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}

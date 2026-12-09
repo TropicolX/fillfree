@@ -1,0 +1,241 @@
+import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Readable } from 'node:stream';
+
+/** Stock Firefox. Playwright's patched Firefox can't open moz-extension:// pages, so it isn't used. */
+export const FIREFOX_BIN =
+  process.env['FIREFOX_BIN'] ?? '/Applications/Firefox.app/Contents/MacOS/firefox';
+
+const STARTUP_TIMEOUT_MS = 20_000;
+const EXIT_TIMEOUT_MS = 5_000;
+
+type FirefoxProcess = ChildProcessByStdio<null, null, Readable>;
+
+interface BidiReply {
+  id: number;
+  type: 'success' | 'error';
+  result?: unknown;
+  error?: string;
+  message?: string;
+}
+
+interface Pending {
+  resolve: (reply: BidiReply) => void;
+  reject: (error: Error) => void;
+}
+
+interface LaunchOptions {
+  /** about:config preferences written to the fresh profile before Firefox starts. */
+  prefs: Readonly<Record<string, string | number | boolean>>;
+}
+
+/**
+ * A small WebDriver BiDi client for stock Firefox: launch with a throwaway profile, install a
+ * temporary add-on, open pages and run script in them. https://w3c.github.io/webdriver-bidi/
+ */
+export class FirefoxBidi {
+  private nextId = 0;
+  private readonly pending = new Map<number, Pending>();
+
+  private constructor(
+    private readonly firefox: FirefoxProcess,
+    private readonly socket: WebSocket,
+    private readonly profileDir: string,
+  ) {
+    socket.addEventListener('message', (event: MessageEvent<string>) => {
+      const reply = JSON.parse(event.data) as Partial<BidiReply>;
+      if (typeof reply.id !== 'number') return; // an event, not a reply
+      this.pending.get(reply.id)?.resolve(reply as BidiReply);
+      this.pending.delete(reply.id);
+    });
+    // If Firefox goes away, fail every request in flight instead of leaving the test to time out.
+    socket.addEventListener('close', () => {
+      for (const { reject } of this.pending.values()) {
+        reject(new Error('Firefox closed the WebDriver BiDi connection'));
+      }
+      this.pending.clear();
+    });
+  }
+
+  static async launch({ prefs }: LaunchOptions): Promise<FirefoxBidi> {
+    const profileDir = await mkdtemp(join(tmpdir(), 'fillfree-firefox-'));
+    const userJs = Object.entries(prefs)
+      .map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});`)
+      .join('\n');
+    await writeFile(join(profileDir, 'user.js'), userJs);
+    const firefox = spawn(
+      FIREFOX_BIN,
+      ['--headless', '--no-remote', '--profile', profileDir, '--remote-debugging-port', '0'],
+      { stdio: ['ignore', 'ignore', 'pipe'] },
+    );
+    try {
+      const socket = await openSocket(`${await bidiUrl(firefox)}/session`);
+      const session = new FirefoxBidi(firefox, socket, profileDir);
+      await session.send('session.new', { capabilities: {} });
+      return session;
+    } catch (error) {
+      await stop(firefox, profileDir);
+      throw error;
+    }
+  }
+
+  async send(method: string, params: Record<string, unknown> = {}): Promise<unknown> {
+    if (this.socket.readyState !== WebSocket.OPEN) {
+      throw new Error(`${method} failed: the WebDriver BiDi connection is closed`);
+    }
+    const id = ++this.nextId;
+    const reply = await new Promise<BidiReply>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.socket.send(JSON.stringify({ id, method, params }));
+    });
+    if (reply.type === 'error') {
+      throw new Error(`${method} failed: ${reply.error ?? ''} ${reply.message ?? ''}`);
+    }
+    return reply.result;
+  }
+
+  /**
+   * Installs an add-on until Firefox closes, from an unpacked folder (`path`) or a zip or xpi
+   * (`archivePath`). Resolves with its add-on ID.
+   */
+  async installTemporaryAddon(
+    path: string,
+    type: 'path' | 'archivePath' = 'path',
+  ): Promise<string> {
+    const result = (await this.send('webExtension.install', {
+      extensionData: { type, path },
+    })) as { extension: string };
+    return result.extension;
+  }
+
+  /** Opens a new tab at `url` and waits for it to load. Resolves with the tab's context ID. */
+  async open(url: string): Promise<string> {
+    const { context } = (await this.send('browsingContext.create', { type: 'tab' })) as {
+      context: string;
+    };
+    await this.send('browsingContext.navigate', { context, url, wait: 'complete' });
+    return context;
+  }
+
+  /**
+   * Runs `expression` in the tab, awaits it if it is a promise, and returns the value, which must be
+   * JSON-serializable.
+   */
+  async evaluate<T>(context: string, expression: string): Promise<T> {
+    const result = (await this.send('script.evaluate', {
+      // Await first, then serialize: stringifying a pending promise would give "{}".
+      expression: `(async () => JSON.stringify(await (${expression})))()`,
+      target: { context },
+      awaitPromise: true,
+    })) as { type: string; result?: { value?: string }; exceptionDetails?: { text?: string } };
+    if (result.type !== 'success' || result.result?.value === undefined) {
+      throw new Error(`evaluate failed: ${result.exceptionDetails?.text ?? 'no value'}`);
+    }
+    return JSON.parse(result.result.value) as T;
+  }
+
+  /** The open tabs, each with its address. */
+  async tabs(): Promise<{ context: string; url: string }[]> {
+    const { contexts } = (await this.send('browsingContext.getTree', { maxDepth: 0 })) as {
+      contexts: { context: string; url: string }[];
+    };
+    return contexts.map(({ context, url }) => ({ context, url }));
+  }
+
+  /**
+   * Brings the tab to the front and presses the button with exactly these words, with a real
+   * pointer, so the page counts it as the person's input (as a browser's permission request needs).
+   */
+  async press(context: string, words: string): Promise<void> {
+    await this.send('browsingContext.activate', { context });
+    const { x, y } = await this.evaluate<{ x: number; y: number }>(
+      context,
+      `(() => {
+        const button = [...document.querySelectorAll('button')].find(
+          (each) => each.textContent.trim() === ${JSON.stringify(words)},
+        );
+        if (!button) throw new Error('no button says ' + ${JSON.stringify(words)});
+        button.scrollIntoView({ block: 'center' });
+        const box = button.getBoundingClientRect();
+        return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+      })()`,
+    );
+    await this.send('input.performActions', {
+      context,
+      actions: [
+        {
+          type: 'pointer',
+          id: 'mouse',
+          parameters: { pointerType: 'mouse' },
+          actions: [
+            { type: 'pointerMove', x, y },
+            { type: 'pointerDown', button: 0 },
+            { type: 'pointerUp', button: 0 },
+          ],
+        },
+      ],
+    });
+  }
+
+  async close(): Promise<void> {
+    await this.send('session.end').catch(() => undefined);
+    this.socket.close();
+    await stop(this.firefox, this.profileDir);
+  }
+}
+
+/** Resolves with the WebDriver BiDi URL Firefox prints once its remote agent is listening. */
+function bidiUrl(firefox: FirefoxProcess): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let log = '';
+    const fail = (error: Error): void => {
+      clearTimeout(timer);
+      reject(error);
+    };
+    const timer = setTimeout(() => {
+      fail(new Error(`Firefox did not start its WebDriver BiDi server:\n${log}`));
+    }, STARTUP_TIMEOUT_MS);
+    const onData = (chunk: Buffer): void => {
+      log += chunk.toString('utf8');
+      const url = /WebDriver BiDi listening on (ws:\/\/\S+)/.exec(log)?.[1];
+      if (!url) return;
+      clearTimeout(timer);
+      // Keep draining stderr so Firefox never blocks on a full pipe.
+      firefox.stderr.off('data', onData).resume();
+      resolve(url);
+    };
+    firefox.stderr.on('data', onData);
+    firefox.once('error', fail);
+    firefox.once('exit', (code) => {
+      fail(new Error(`Firefox exited (${String(code)}) before it was ready:\n${log}`));
+    });
+  });
+}
+
+function openSocket(url: string): Promise<WebSocket> {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(url);
+    socket.addEventListener('open', () => {
+      resolve(socket);
+    });
+    socket.addEventListener('error', () => {
+      reject(new Error(`Could not connect to ${url}`));
+    });
+  });
+}
+
+/** Stops Firefox (forcefully if it won't quit) and deletes its throwaway profile. */
+async function stop(firefox: FirefoxProcess, profileDir: string): Promise<void> {
+  if (firefox.exitCode === null && firefox.signalCode === null) {
+    const exited = new Promise((resolve) => firefox.once('exit', resolve));
+    firefox.kill();
+    const timedOut = await Promise.race([
+      exited.then(() => false),
+      new Promise<boolean>((resolve) => setTimeout(resolve, EXIT_TIMEOUT_MS, true)),
+    ]);
+    if (timedOut) firefox.kill('SIGKILL');
+  }
+  await rm(profileDir, { recursive: true, force: true });
+}

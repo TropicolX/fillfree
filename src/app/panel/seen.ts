@@ -1,0 +1,533 @@
+import type { BankEntry, Said, StoryFields } from '../../bank/entry';
+import type { Kept } from '../../bank/kept';
+import type { CompanyHere } from '../../companies/here';
+import type { NoAiChoice } from '../../companies/no-ai-choice';
+import type { Leftover, Theirs } from '../../companies/leftover';
+import type { Topic } from '../../engine/classify';
+import type { Answers, Step } from '../../engine/plan';
+import type { FormPage } from '../../engine/run';
+import type { FieldOption } from '../../page/snapshot/fields';
+import type { QuestionKind } from '../../questions/kind-names';
+import type { Broken } from '../../questions/rules';
+import type { Sorted } from '../../questions/sort';
+import type { Hook } from '../../research/hooks';
+import type { SearchReading } from '../../research/search-reading';
+import type { SiteReading } from '../../research/site-reading';
+import type { Answered } from '../../tracker/record';
+import type { Sent } from '../../tracker/told';
+import type { UsageApplication } from '../../ai/usage-log';
+import type { Checked } from '../../writing/checked';
+import type { DraftChange, NewDraftChange } from '../../writing/draft-change';
+import type { NotQuite } from '../../writing/not-quite';
+import type { Polish, VoiceChoice } from '../../writing/voice';
+import type { Answering, Told, Versions } from '../../writing/write';
+import type { Filled } from '../onboarding/narrate';
+import type { Beside, Turned } from './beside';
+import type { Proposed } from './proposed';
+import type { RunState } from './run-words';
+import type { Wheres } from './story';
+import type { AboutFacts } from './about-you';
+import type { SkillFacts } from './skill-check';
+import type { Hooks, SearchStep, SiteStep } from './HookTicks';
+import type { TapQuestion } from './TapCard';
+import type { OfferState } from './StoryOffer';
+import type { Typed } from './offering';
+
+/** The kinds of question a tap card asks. */
+export type TapKind = 'how-you-work' | 'about-you' | 'opinion' | 'skill-check' | 'why';
+
+/**
+ * The tap kinds whose answers have a shelf in the bank. An opinion or a skill check is kept only
+ * as its answer; so is why, at the question, until the panel knows the job it's for: on the why
+ * shelf without one, it would read as what they want next.
+ */
+export type KeptTapKind = Exclude<TapKind, 'opinion' | 'skill-check' | 'why'>;
+
+/*
+ * What the side panel's controller is given, and what it shows: its two ends, apart from what
+ * it does between them (`application.ts`).
+ */
+
+/** What the panel needs from the rest of fillfree, each a stand-in in tests. */
+export interface PanelServices {
+  /** What the panel is beside, now. */
+  look: (at: number, asked: (tabId: number, page: string) => boolean) => Promise<Beside>;
+  /**
+   * Calls back whenever that may have changed: with nothing for another tab chosen or a tab
+   * loaded, and with where it is for a form with another page at the same address. Returns a
+   * function that stops it.
+   */
+  watch: (changed: (turned?: Turned) => void) => () => void;
+  /** What the person has told fillfree: their profile and their saved answers. */
+  answers: () => Promise<Answers>;
+  /**
+   * Where the job at an address is posted, as country and region codes, from its employer's
+   * board; nothing where that can't be told. Left out, no question is answered for the job's place.
+   */
+  whereIs?: (address: string) => Promise<readonly string[] | undefined>;
+  /**
+   * The company the application at an address is for (SPEC 4.14's company names): its job's, as
+   * the tracker knows it, else its posting's; nothing where neither is known.
+   */
+  companyAt?: (address: string) => Promise<CompanyHere | undefined>;
+  /**
+   * The applications sent to a company before, the latest first, never the one at this page
+   * (`toldTo`): what they told it (SPEC 2.4). Left out, or failing, the panel says nothing of it.
+   */
+  told?: (company: CompanyHere, address: string) => Promise<readonly Sent[]>;
+  /** The form in one frame of a tab, for a run. */
+  formIn: (tabId: number, frame: string) => FormPage;
+  /** Loads a tab again. */
+  reload: (tabId: number) => void;
+  /** Keeps a profile's resume as a file, for the forms to come; left out where nothing is kept. */
+  keepResume?: (profileId: string, file: File) => Promise<unknown>;
+  /**
+   * Keeps an answer given on a card, under its question as the form words it, for the next form
+   * that asks the same (SPEC 4.2); left out where nothing is kept.
+   */
+  keepAnswer?: (given: {
+    question: string;
+    topic: Topic;
+    words: string;
+    /** Where the words name the company they were for, as they write it (`markedIn`). */
+    company: string | null;
+  }) => Promise<unknown>;
+  /**
+   * The answers kept from earlier forms, each for the card of the question it answers to offer;
+   * left out where nothing is kept.
+   */
+  kept?: () => Promise<readonly Kept[]>;
+  /**
+   * Whose names count where an answer is checked before it's put in (SPEC 4.14's company names):
+   * the companies they're applying to but the application at this address, and those they've
+   * worked at. Left out, none is checked.
+   */
+  theirs?: (address: string | undefined) => Promise<Theirs>;
+  /**
+   * The story card's side (SPEC 4.14): what the answer bank holds and the kinds the person turned
+   * off, to know which question gets the card, and keeping what it's told, as one entry made the
+   * first time and changed after (`id`). Left out, no question gets the card.
+   */
+  stories?: {
+    /**
+     * Also whether the person has an AI: to hear a story with, for the card's check of the facts,
+     * and to write a draft on a question's card with.
+     */
+    asking: () => Promise<{
+      entries: readonly BankEntry[];
+      notAsked: readonly QuestionKind[];
+      canHear: boolean;
+      /** What they chose in Settings of how fillfree writes as them, for a draft. */
+      chosen: VoiceChoice;
+      /** How much a draft changes their words, as Settings has it. */
+      polish: Polish;
+      /** How many cards have shown two versions to pick from: from three on, a draft is one. */
+      twoShown: number;
+    }>;
+    keep: (story: StoryFields, id?: string) => Promise<{ id: string }>;
+    /**
+     * What the person's AI hears in a story, held to its words (`hearStory`), with the people in it
+     * as they said who they are; none it can't. Its request is logged against the application the
+     * story is told at, where there's one (SPEC 4.14's request budget).
+     */
+    hear?: (
+      words: string,
+      told: readonly Said[],
+      application?: UsageApplication,
+    ) => Promise<readonly string[]>;
+  };
+  /**
+   * The tap cards' side (SPEC 4.14; DESIGN 6): keeping what a how-you-work card gave on the bank's
+   * how-I-work shelf, under the profile in use. Left out, no question gets a tap card. Which
+   * question does is chosen from what `stories.asking` reads, as the story card's is.
+   */
+  taps?: {
+    keep: (given: {
+      kind: KeptTapKind;
+      words: string;
+      taps: readonly string[];
+      profileId: string | null;
+    }) => Promise<unknown>;
+  };
+  /**
+   * Writes the answer to a question from one entry on the person's AI, checked in code
+   * (`writeAnswer`), for the draft on the question's card (SPEC 4.14; DESIGN 6, "A draft on the
+   * question's card"): nothing where the request fails, is given up or is stopped. Its request is
+   * logged against the application, where there's one. Left out, a question the bank covers is
+   * offered the entry's own words.
+   */
+  write?: (
+    answering: Answering,
+    asked: { signal: AbortSignal; application?: UsageApplication },
+  ) => Promise<Checked | undefined>;
+  /**
+   * The first three drafts' two versions (DESIGN 6, "Two versions, the first three times"):
+   * writing two from one entry on the person's AI, each checked (`writeTwo`), nothing where the
+   * request fails, is given up or is stopped; counting a card that showed its two; and keeping a
+   * pick as their choice of its trait. Left out, every draft is one.
+   */
+  two?: {
+    write: (
+      answering: Answering,
+      versions: Versions,
+      asked: { signal: AbortSignal; application?: UsageApplication },
+    ) => Promise<readonly [Checked, Checked] | undefined>;
+    shown: () => Promise<unknown>;
+    pick: (end: VoiceChoice) => Promise<unknown>;
+  };
+  /**
+   * The drafts they changed (DESIGN 6, "Their changes teach it"): one kept as they fill it in,
+   * and those kept under the profile in use, newest first, read before each draft is written,
+   * for how they write and as examples. Left out, none is kept and no request carries any.
+   */
+  changes?: {
+    /** Keeps one, giving it back with its ID. */
+    keep: (change: NewDraftChange) => Promise<DraftChange>;
+    /** Drops one kept before, by its ID, as its card is filled in again. */
+    drop: (id: string) => Promise<unknown>;
+    under: (profileId: string | null) => Promise<readonly DraftChange[]>;
+  };
+  /**
+   * What a "Not quite me" reason teaches, kept as their choice in Settings as a pick is (DESIGN 6):
+   * the end of a trait, or how much a draft changes their words. Left out, a reason still has the
+   * draft written again, as one that can't be kept does, and nothing is said of it.
+   */
+  reasons?: {
+    choose: (end: VoiceChoice) => Promise<unknown>;
+    polish: (polish: Polish) => Promise<unknown>;
+  };
+  /**
+   * The tracker's records (SPEC 4.11): a question's draft, as they fill it in, kept in its
+   * application's record; and how their answers to questions like it opened at other
+   * applications (`openingsFor`), read before its draft is written, so it opens otherwise (SPEC
+   * 4.14). Left out, nothing is kept and no draft is held to an opening.
+   */
+  records?: {
+    keep: (application: UsageApplication, answered: Answered) => Promise<unknown>;
+    openings: (
+      question: string,
+      address: string,
+      kind?: QuestionKind,
+    ) => Promise<readonly string[]>;
+  };
+  /**
+   * Turns a kind of question off, from any capture card's "Don't ask me this kind again" (SPEC
+   * 4.14): kept as a setting, so no capture card opens for it until Settings asks it again.
+   */
+  turnOffKind?: (kind: QuestionKind) => Promise<unknown>;
+  /**
+   * Views a person could hold on an opinion question, from their AI (`viewsFor`), for the opinion
+   * card to offer; none where there's no AI or it fails, and the card asks for their view in a
+   * line. Left out, it always does. Its request is logged against the application the card is at,
+   * where there's one (SPEC 4.14's request budget), as are the why card's below.
+   */
+  views?: (question: string, application?: UsageApplication) => Promise<readonly string[]>;
+  /**
+   * The kind of a question whose wording doesn't say it, and its taps, from their AI in one request
+   * (SPEC 4.14; `sortQuestion`): nothing where there's no AI, it's held, or the request fails, and
+   * the question then has no capture card. Left out, none is ever sorted. Its request is logged
+   * against the application, as the views' is.
+   */
+  sort?: (question: string, application?: UsageApplication) => Promise<Sorted | undefined>;
+  /**
+   * The company's hooks in the job's posting at this address (SPEC 4.14, "Company research for
+   * "why us""; `hooksFor`), for the why card to offer: its own words, or what their AI finds in
+   * it, checked. None where the posting can't be read. Left out, the why card offers none.
+   */
+  hooks?: (
+    address: string,
+    application?: UsageApplication,
+    /** Read in code alone, asking their AI nothing, where `withAi` is false (SPEC 2.4's hold). */
+    how?: { withAi: boolean },
+  ) => Promise<readonly Hook[]>;
+  /**
+   * An employer that asks applicants not to use AI (SPEC 2.4; DESIGN 6, "An employer that asks for
+   * no AI"): the sentence in the job's posting at this address that asks it, read in code
+   * (`noAiAsked`), none where it doesn't or can't be read; and what the person chose at a
+   * company, none where they haven't. Left out, only the form's own words are read for it, and
+   * what they choose holds for that application alone.
+   */
+  noAi?: {
+    asked: (address: string) => Promise<string | undefined>;
+    chosenAt: (company: string) => Promise<NoAiChoice | undefined>;
+    /**
+     * Keeps what they chose at a company, in place of what they chose there before: whether it
+     * was kept, as it isn't for a name with no words.
+     */
+    keep: (company: string, choice: NoAiChoice) => Promise<boolean>;
+  };
+  /**
+   * The company's own site, for the why card to read at a press (SPEC 4.14 with 2.7; `siteOf`,
+   * `readSite`). Left out, or with no `hooks`, the card never asks.
+   */
+  site?: {
+    /**
+     * Where the job's posting at this address links to the company's site, and an AI is connected
+     * to read it with: its domain, and whether the browser lets fillfree read it yet. None else.
+     */
+    find: (address: string) => Promise<{ domain: string; allowed: boolean } | undefined>;
+    /**
+     * Reads it: asks the browser first where it hasn't let fillfree yet, before anything is
+     * awaited, as a browser asks only while it handles the press. What reading it gave, or that
+     * the browser said no.
+     */
+    read: (address: string, application?: UsageApplication) => Promise<SiteReading | 'refused'>;
+  };
+  /**
+   * A web search for the company, for the why card to run at a press (SPEC 4.14;
+   * `searchCompany`). Left out, or with no `hooks`, the card never asks.
+   */
+  webSearch?: {
+    /**
+     * Where the job's posting at this address names the company and their AI's search quotes the
+     * pages it finds: the company's name as the posting writes it, whose account pays for the
+     * search by its provider's name, and about what, in US dollars (`searchPrice`). None else.
+     */
+    find: (
+      address: string,
+    ) => Promise<{ name: string; account: string; price?: number | undefined } | undefined>;
+    /** Runs it: the hooks it found and the lines it quoted written for an AI, or nothing read. */
+    run: (address: string, application?: UsageApplication) => Promise<SearchReading>;
+  };
+  /** Milliseconds between two fields of a run; none when left out. */
+  pace?: () => number;
+  now?: () => Date;
+  /** Waits that long, in milliseconds; a test's own clock in tests. */
+  wait?: (ms: number) => Promise<void>;
+}
+
+/** An employer's rule against AI at an application, and what the person chose (SPEC 2.4). */
+export interface NoAiHere {
+  /** The sentence that asks applicants not to use AI, as the posting or the form writes it. */
+  said: string;
+  /** The company, where it's known: what they choose is kept for it. */
+  company?: string;
+  /** What they chose there: to write the answers themselves, or to use their AI anyway. */
+  chose?: NoAiChoice;
+  /** They pressed "Change": the choices show again until they press one. */
+  changing?: true;
+}
+
+/** What they told this company before (SPEC 2.4; DESIGN 6, "What you told them"). */
+export interface ToldHere {
+  /** The company, by the name fillfree puts in answers here, else its record's. */
+  company: string;
+  /** Each application sent to it, the latest first. */
+  sent: readonly Sent[];
+}
+
+/** What the panel shows. */
+export type Seen =
+  /** Not looked yet: the panel has only just opened. */
+  | { is: 'looking' }
+  | { is: 'elsewhere' }
+  | { is: 'unread'; tabId: number }
+  /** A page fillfree reads only when the person asks, not asked yet. */
+  | { is: 'ask'; tabId: number; page: string }
+  /** The page's script answered, and it went wrong. */
+  | { is: 'failed' }
+  | {
+      is: 'application';
+      tabId: number;
+      /** The name the script in the form's frame answers under. */
+      frame: string;
+      title: string;
+      /** The form as it's planned now: as read, then as each fill and the run's end leave it. */
+      steps: readonly Step[];
+      /**
+       * What a run will put in, from the plan as it stands, for the person to see before they
+       * say "Fill it" (SPEC 4.7): before a run, or what's left of one after a stop.
+       */
+      proposed: readonly Proposed[];
+      run: RunState;
+      /** What fillfree filled on this visit to the page, for the log. */
+      filled: readonly Filled[];
+      /**
+       * The fields a run filled on this visit that it isn't sure of, by their IDs: a value bent to
+       * fit, as a year written as a whole date. They're marked on the page with what's left
+       * (`rings.ts`).
+       */
+      unsure: readonly string[];
+      /**
+       * The questions set aside on this visit, by their fields' IDs: skipped, refused by the
+       * page, or a list whose choices couldn't be read.
+       */
+      aside: readonly string[];
+      /**
+       * What just went wrong with a question, until the next answer or skip: the page didn't take
+       * its answer, or its list gave no choices when opened.
+       */
+      said: {
+        id: string;
+        what: 'refused' | 'unread' | 'unattached' | 'too-big' | 'unchanged';
+      } | null;
+      /**
+       * The question whose list is being opened on the page now, to read its choices. Its card
+       * waits until they're read.
+       */
+      opening: string | null;
+      /**
+       * The boxes that list only what's typed into them, by their fields' IDs: opened, they
+       * showed nothing. Their cards search them (`search`).
+       */
+      typed: readonly string[];
+      /** What the last search of such a box found: its field, the words searched, what it listed. */
+      found: { id: string; words: string; options: readonly FieldOption[] } | null;
+      /** Whether fillfree has the resume's own file: its card says so where it hasn't. */
+      resumeKept: boolean;
+      /**
+       * The answers kept from earlier forms, as they were when the page was looked at: a card
+       * offers the one to its question. A run puts none of them in.
+       */
+      kept: readonly Kept[];
+      /**
+       * What an answer on a card is checked against before it's put in (SPEC 4.14's company
+       * names): none where whose names count can't be read.
+       */
+      leftover: Leftover | null;
+      /** Whether a run on this visit filled anything that can be asked to be taken out again. */
+      undoable: boolean;
+      /** Whether an answer was given on a card on this visit, and so can be gone back to. */
+      changeable: boolean;
+      /**
+       * Whether a delicate question's card offers to say their answer again in a tone (SPEC 2.4):
+       * their AI writes here.
+       */
+      canTone: boolean;
+      /**
+       * Where the employer asks applicants not to use AI and they have an AI connected (SPEC 2.4):
+       * the sentence that asks it, as written; the company, where it's known; and what they chose
+       * there, where they have. Until they choose their AI, nothing here goes to it. None else.
+       */
+      noAi: NoAiHere | null;
+      /** Where they've sent an application to this company before, what they told it; else none. */
+      told: ToldHere | null;
+      /**
+       * The answer being gone back to: its question as it was asked, and what was answered. Its
+       * card is shown again in place of the next one, until it's changed or kept.
+       */
+      changing: { step: Step; was: string } | null;
+      /**
+       * The question that gets the story card (SPEC 4.14), by its field's ID and in the form's
+       * words, with what the card offers: its sparks and where it could have happened. Once the
+       * card is closed, what the person told it, which the question's own card offers to use.
+       * None where no question gets the card.
+       */
+      story: {
+        id: string;
+        question: string;
+        sparks: readonly string[];
+        wheres: Wheres;
+        /** Whether there's an AI to hear the story, and so a check of the facts on the card. */
+        canHear: boolean;
+        /** What the profile in use names, and its skills: no one the card asks who they are. */
+        known: readonly string[];
+        closed: boolean;
+        told: string;
+      } | null;
+      /**
+       * The question that gets the tap card for how you work (SPEC 4.14), by its field's ID and
+       * in the form's words, with its tap questions, its line's label, the tools it offered and
+       * the profile in use. Once it's closed, the question's own card asks it. None where no
+       * question gets it: an application has one capture card at most, this or the story card.
+       */
+      tap: {
+        id: string;
+        question: string;
+        kind: TapKind;
+        asks: readonly TapQuestion[];
+        lineLabel: string;
+        /** What "Write it" says with nothing to write from, where the kind says otherwise. */
+        emptyWords?: string;
+        /** How you work: the tools it offered, the first the question's own. */
+        offered: readonly string[];
+        /** About you: what the resume and the bank give its draft. */
+        about: AboutFacts;
+        /** A skill check: the skill, the months the resume gives it, and the stories showing it. */
+        skill?: SkillFacts;
+        /**
+         * Why: the company's hooks to tick, or that its job's posting is still read. None where
+         * there's no posting to read.
+         */
+        hooks?: Hooks;
+        /**
+         * Why: the company's own site, where the posting links to one and there's an AI to read
+         * it with, and how far reading it has come.
+         */
+        site?: SiteStep;
+        /**
+         * Why: a web search for the company, where the posting names it and their AI's search
+         * quotes the pages it finds, and how far it has come.
+         */
+        search?: SearchStep;
+        /** Why: their AI writes the draft (`writeTaps`), where they have one; code, where not. */
+        byAi?: true;
+        profileId: string | null;
+        closed: boolean;
+      } | null;
+      /**
+       * "Keep this as a story?" (SPEC 4.14's passive capture): the new facts in an answer they
+       * typed or a draft they changed, how they came, and where the offer stands. None where
+       * nothing is offered.
+       */
+      storyOffer: { facts: readonly string[]; source: Typed; state: OfferState } | null;
+      /**
+       * The open questions the answer bank covers (SPEC 4.14, "Ask only what's missing"), each with
+       * the draft its own card offers, written from one entry.
+       */
+      drafts: readonly Draft[];
+      /**
+       * What the last undo left in: the questions, in the form's words, whose answers it couldn't
+       * take out, for the person to change on the page. None, where all of it came out.
+       */
+      undone: readonly string[] | null;
+    };
+
+/**
+ * A question's draft (DESIGN 6, "A draft on the question's card"), by its field's ID: the entry
+ * it's written from, and how far it's come. One `waiting` is written once its card shows; `own` is
+ * the entry's own words, without an AI, or where writing failed or code didn't take the draft.
+ */
+export interface Draft {
+  id: string;
+  /** The entry, by its name as the Stories page shows it (`nameOf`): empty for one with none. */
+  from: { id: string; name: string; shelf: Told['shelf'] };
+  state: 'waiting' | 'writing' | 'written' | 'own' | 'two';
+  words: string;
+  /** The question's rules a written draft breaks, for the card to say (`brokenBy`). */
+  broken: readonly Broken[];
+  /**
+   * On the story card's payoff, what else the story just told covers: its themes other than the
+   * question's, by name ("helping someone").
+   */
+  covers?: readonly string[];
+  /**
+   * Where another ready story fits the question (DESIGN 6, "Another story"), for "Use another
+   * story": whether this draft is from the best fit, or from a story swapped to.
+   */
+  swap?: 'best' | 'another';
+  /**
+   * A story's draft swapped away from and back to: what was in its box as they left it, their
+   * changes too, apart from the draft's own words, so what they typed is still theirs.
+   */
+  box?: string;
+  /** Two versions to pick from (DESIGN 6, "Two versions…"), in the order shown, where it's `two`. */
+  two?: readonly [Version, Version];
+  /** What a pick taught fillfree, once it's kept as their choice: the end of the trait picked. */
+  learned?: VoiceChoice;
+  /**
+   * The reason they gave with "Not quite me" (DESIGN 6), from when they give it: the card has no
+   * more after it. What it taught is said once that's kept as their choice (`taught`).
+   */
+  notQuite?: { reason: NotQuite; taught: boolean };
+}
+
+/** One of two versions: its words as code took them, the rules it breaks, and the end it's at. */
+export interface Version {
+  words: string;
+  broken: readonly Broken[];
+  end: VoiceChoice;
+}
+
+/** The panel beside an application page: what every thing it does there starts from. */
+export type Applying = Extract<Seen, { is: 'application' }>;

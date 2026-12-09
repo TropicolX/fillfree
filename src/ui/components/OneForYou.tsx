@@ -1,0 +1,65 @@
+import { useId, type ReactNode } from 'react';
+import { Button } from './Button';
+import styles from './card.module.css';
+
+/**
+ * A question fillfree must not guess (SPEC 2.4: work authorization, sponsorship, salary, relocation,
+ * start date, demographics), put to the user with the form's own answers.
+ */
+export function OneForYou({
+  question,
+  answers,
+  onAnswer,
+  caption = 'fillfree never guesses this. Your answer is saved for next time.',
+}: {
+  /** The form's own words, in their own case. */
+  question: string;
+  answers: readonly string[];
+  onAnswer: (answer: string) => void;
+  caption?: string;
+}) {
+  const title = useId();
+  return (
+    <section className={styles['card']} aria-labelledby={title}>
+      <h3 id={title} className={styles['title']}>
+        One for you
+      </h3>
+      <p className={styles['question']}>{question}</p>
+      <div className={styles['answers']}>
+        {answers.map((answer) => (
+          <Button
+            key={answer}
+            variant="answer"
+            onPress={() => {
+              onAnswer(answer);
+            }}
+          >
+            {answer}
+          </Button>
+        ))}
+      </div>
+      <p className={styles['caption']}>{caption}</p>
+    </section>
+  );
+}
+
+/**
+ * Something the person should know before they go on, on the attention card's surface, without
+ * the card's answers: such as what Google's free tier does with what it's sent (SPEC 2.3).
+ */
+export function Notice({ title, children }: { title: string; children: ReactNode }) {
+  const heading = useId();
+  return (
+    <section className={styles['card']} aria-labelledby={heading}>
+      <h3 id={heading} className={styles['title']}>
+        {title}
+      </h3>
+      <p className={styles['question']}>{children}</p>
+    </section>
+  );
+}
+
+/** A value inside a notice that the person copies exactly, such as a server's setting. */
+export function Value({ children }: { children: string }) {
+  return <code className={styles['value']}>{children}</code>;
+}

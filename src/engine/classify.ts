@@ -1,0 +1,581 @@
+import type { Field, FieldKind } from '../page/snapshot/fields';
+import { asksHowHeard } from '../questions/heard';
+import { languageOf } from '../questions/language';
+import { NEVER_GUESSED_WORDINGS } from './never-guessed-languages';
+import { yearsAsked } from './years';
+
+/**
+ * A part of a job or a school asked about in a numbered group (`entries.ts`). The plan gives these
+ * from the field's group; the classifier never does.
+ */
+export const ENTRY_TOPICS = ['work-history', 'education-history'] as const;
+
+/** The fields code fills from the profile by itself, with no model call (SPEC 2.3). */
+export const PROFILE_TOPICS = [
+  'first-name',
+  'last-name',
+  'full-name',
+  'email',
+  'phone',
+  // The phone's country calling code, asked apart from its number: "Phone country code".
+  'phone-code',
+  'location',
+  'city',
+  'region',
+  'country',
+  'postal-code',
+  'address',
+  'linkedin',
+  'github',
+  'portfolio',
+  'website',
+  'current-company',
+  'current-title',
+  'school',
+  'degree',
+  'field-of-study',
+  'graduation-date',
+  ...ENTRY_TOPICS,
+  'resume',
+  'cover-letter',
+] as const;
+
+/**
+ * The questions fillfree never guesses (SPEC 2.4, with 4.14's wider list): a saved answer fills
+ * one, or the person does. No model is asked to answer them.
+ */
+export const NEVER_GUESSED = [
+  'work-authorization',
+  'visa-sponsorship',
+  'salary',
+  'relocation',
+  'start-date',
+  'gender',
+  'ethnicity',
+  'sexual-orientation',
+  'pronouns',
+  'disability',
+  'accommodation',
+  'veteran-status',
+  'age',
+  'criminal-record',
+  'background-check',
+  'drug-test',
+  'security-clearance',
+  'non-compete',
+  'ai-use',
+  'employment-gap',
+  'reason-for-leaving',
+  'weakness',
+  'health-caregiving',
+] as const;
+
+export type ProfileTopic = (typeof PROFILE_TOPICS)[number];
+export type NeverGuessed = (typeof NEVER_GUESSED)[number];
+/**
+ * What a field asks for; "how-heard" is where they found the job, which code answers from where
+ * fillfree did (SPEC 4.14); "years" their years with a skill, or of work, which code answers from
+ * the resume's dates (`years.ts`); "question" is an open one a draft can answer, "unknown"
+ * anything else.
+ */
+export type Topic = ProfileTopic | NeverGuessed | 'how-heard' | 'years' | 'question' | 'unknown';
+
+export interface Classification {
+  topic: Topic;
+  /** Filled only from a saved answer, or by the person (SPEC 2.4). */
+  neverGuessed: boolean;
+}
+
+/**
+ * How one topic is asked: the topic, and each way of wording it as a pattern of its own, so a new
+ * wording is a line added and never an edit to a long pattern that already matches something.
+ * Each wording has a question it matches in `question-set.ts`, and `classify.set.test.ts` runs
+ * that whole set, so a wording added here can't change what another question is read as unseen.
+ */
+type Asked<T extends Topic> = readonly [topic: T, wordings: readonly RegExp[]];
+
+/** The first topic, in a table's order, one of whose wordings is in the words. */
+const askedIn = <T extends Topic>(table: readonly Asked<T>[], words: string): T | undefined =>
+  table.find(([, wordings]) => wordings.some((wording) => wording.test(words)))?.[0];
+
+/**
+ * Leaving their job: "leave" or "quit" with their job after it, or nothing. "What motivates you to
+ * leave your comfort zone?" and "your plan to leave a legacy" ask something else.
+ */
+const LEAVE_THEIR_JOB = String.raw`(leave|quit)(?=\s*([?.!,;:*(]|$)| (your|the|my) ((current|last|previous|present) )?(job|role|position|employer|company|team|work)\b)`;
+
+/**
+ * How each never-guessed question is asked, checked before anything else, so a profile word in one
+ * ("phone number for your background check") can't hide it. In English; other languages follow
+ * (`NEVER_GUESSED_ELSEWHERE`). Their order is the order they're tried in: the first topic with a
+ * wording in the words is the one.
+ */
+export const NEVER_GUESSED_ASKED: readonly Asked<NeverGuessed>[] = [
+  // Whether AI wrote the application, not experience with AI: "did you use AI to write this?"
+  [
+    'ai-use',
+    [
+      /\b(use[ds]?|using|help of|generated|written)\b.*\b(ai|a\.i\.|artificial intelligence|chatgpt|gpt|generative)\b.*\b(appl(y|ying|ication)|answers?|responses?|this|cover letter|resume|cv)\b/,
+      /\b(ai|chatgpt)[- ](generated|written)\b/,
+    ],
+  ],
+  ['criminal-record', [/\b(criminal|convicted|conviction|felony|misdemeanou?r|offence|offense)\b/]],
+  ['background-check', [/\bbackground (check|screening|investigation)\b/]],
+  ['drug-test', [/\bdrug (test|screen)/]],
+  ['security-clearance', [/\b(security )?clearance\b/]],
+  ['non-compete', [/\bnon[- ]?compete\b/, /\brestrictive covenants?\b/]],
+  [
+    'employment-gap',
+    [/\bgaps? in (your )?(employment|work history|career|resume|cv)\b/, /\bemployment gaps?\b/],
+  ],
+  [
+    'reason-for-leaving',
+    [
+      /\breasons? for leaving\b/,
+      /\bleaving your (current|last|previous)\b/,
+      // Wanting or deciding to leave, changing jobs or looking for a new one: "Why do you want to
+      // leave Northwind?", "What made you decide to leave?", "Why are you looking for a new role?".
+      // Not considering this job, looking at it, a new challenge in it, a new career or where they'd
+      // go: "What made you consider Northwind?", "Why are you looking for a new challenge?", "Why
+      // are you switching careers to logistics?" and "What is your reason for the move to London?"
+      // are why they're applying, or where they'd live. And only they leave: "Why do you think
+      // customers leave a product?" asks about someone else.
+      /\bwhy (do|would|did|have|are|were) you( (want|wish|plan|intend|hope|need|decide|decided|choose|chose|wanting|planning|hoping|looking|deciding|choosing))?( to)? (leave|leaving|left|quit|quitting|(move|moving) on(?! (to|into)\b))\b/,
+      /\bwhat (made|makes|prompted|prompts|led|leads|caused|causes|is (making|prompting|leading|causing)) you (to |decide to )?(leave|quit|move on(?! (to|into)\b)|look for (a |an )?(new|another|different) (jobs?|roles?|positions?|opportunit(y|ies)|employers?|compan(y|ies))|(change|switch) (jobs|employers|companies))\b/,
+      // What moves them to leave, and their decision to: their job or nothing after "leave".
+      new RegExp(
+        String.raw`\bwhat (motivates|motivated|drives|drove|pushes|pushed|is (motivating|driving|pushing)) you (to |decide to )?(${LEAVE_THEIR_JOB}|move on(?! (to|into)\b)|look for (a |an )?(new|another|different) (jobs?|roles?|positions?|opportunit(y|ies)|employers?|compan(y|ies))|(change|switch) (jobs|employers|companies))\b`,
+      ),
+      new RegExp(
+        String.raw`\byour (decision|choice|wish|plan) to (${LEAVE_THEIR_JOB}|move on(?! (to|into)\b))\b`,
+      ),
+      /\b(why (do|would|did|have|are|were) you( (want|wish|plan|intend|hope|need|decide|decided|choose|chose|wanting|planning|hoping|looking|deciding|choosing))?( to)?|why are you (interested in|thinking (of|about)|considering)|reasons? for) (chang(e|ing)|switch(ing)?) (jobs|employers|companies|roles(?! (to|into|within)\b))\b/,
+      /\b(reasons?|motivation) for (the |a |this |your )?(job )?(change|move|switch)\b(?! (to|into)\b)/,
+      /\bwhy (are|were) you (looking for|searching for|seeking|open to)\b[^?.]{0,20}\b(new|another|other|different) (jobs?|roles?|positions?|opportunit(y|ies)|employers?|compan(y|ies))\b/,
+    ],
+  ],
+  ['weakness', [/\bweakness(es)?\b/]],
+  [
+    'health-caregiving',
+    [
+      /\b(health|medical) (condition|issue|problem|need)s?\b/,
+      /\bcar(ing|er) responsibilit/,
+      /\bcaregiv/,
+    ],
+  ],
+  [
+    'visa-sponsorship',
+    [
+      /\bsponsor(s|ship|ed|ing)?\b/,
+      // Not Swedish's "visa", to show ("visa upp", "visa oss"): no English visa is followed by these.
+      /\bvisa\b(?! (upp|oss|att|hur|vad|på|dig|er|ett|en|din|ditt|dina)(?![a-zåäö]))/,
+    ],
+  ],
+  [
+    // Citizenship too: a legal fact like the rest, never taken from where a resume says they live.
+    'work-authorization',
+    [
+      /\bauthori[sz](ed|ation) to work\b/,
+      /\bright to work\b/,
+      /\beligib(le|ility) to work\b/,
+      /\blegally (able|allowed|permitted|authori[sz]ed)\b/,
+      /\bwork permit\b/,
+      /\bwork authori[sz]ation\b/,
+      /\bcitizen(ship)?\b/,
+      /\bnationality\b/,
+    ],
+  ],
+  [
+    'salary',
+    [
+      // Salary, compensation and remuneration are HR's and payroll's too: not in an HR term
+      // ("compensation and benefits", "salary benchmarking", "workers' compensation").
+      /(?<!(workers['’]?|workmen['’]s|executive|deferred|unemployment) )\b(salary|compensation|remuneration)\b(?! ((and|&) benefits|analysts?|managers?|specialists?|consultants?|partners?|teams?|functions?|strateg(y|ies)|planning|plans?|programs?|programmes?|design|structures?|philosoph(y|ies)|benchmark(s|ing)?|surveys?|data|committees?|cycles?|reviews?|polic(y|ies)|administration|models?|frameworks?|bands?|practices|budgets?|scales?|grades?|reports?)\b)/,
+      // Pay all the same where the question makes it the person's: after "your", starting the
+      // label, or before "do you" ("Desired salary band", "your compensation and benefits
+      // package", "What salary band are you targeting?"), or with a word that asks for an amount
+      // ("your expectations regarding salary and benefits", "the minimum … you would accept").
+      /\byour( \w+)? (salary|compensation|remuneration)\b|^[^a-z]*((current|desired|expected|previous|minimum)( \w+)? )?(salary|compensation|remuneration)\b|\b(salary|compensation|remuneration)( \w+){0,2} (are|do|would|will) you\b/,
+      /\b(expectations?|requirements?|expect|accept|looking for|targeting|seeking|minimum)\b.*\b(salary|compensation|remuneration)\b|\b(salary|compensation|remuneration)\b.*\b(expectations?|requirements?|expect|accept|looking for|targeting|seeking|minimum)\b/,
+      /\b(pay expectations?|expected pay|desired pay|pay range|hourly rate|day rate|ctc)\b/,
+      // Income, earnings and wages are finance's, a company's and HR's too ("fixed income",
+      // "annual earnings", "wage and hour"): pay after "your", or where the label starts with
+      // them and a word of pay ("Current earnings", "Wage expectations"), as a company's income
+      // takes those words too ("the expected income from this launch").
+      /\byour( (current|expected|desired|previous|annual|monthly|yearly|hourly|base|target|gross|net|last)){0,2} (income|earnings|wages?)\b(?! (calls?|releases?|reports?|statements?|tax|growth|per share|estimates?|forecasts?|guidance))/,
+      /^[^a-z]*((current|expected|desired|previous)( (annual|monthly|yearly|hourly|base|target|gross|net))? (income|earnings|wages?)|(income|earnings|wages?) (expectations?|requirements?))\b(?! (calls?|releases?|reports?|statements?|tax|growth|per share|estimates?|forecasts?|guidance))/,
+    ],
+  ],
+  ['relocation', [/\breloca(te|tion|ting)\b/, /\b(willing|open) to move\b/]],
+  [
+    'start-date',
+    [
+      /\bstart date\b/,
+      /\b(earliest|available|availability) (date )?to start\b/,
+      /\bwhen (can|could|would) you start\b/,
+      /\bnotice period\b/,
+      /\bavailab(le|ility) to (start|begin|join)\b/,
+    ],
+  ],
+  ['sexual-orientation', [/\bsexual orientation\b/]],
+  ['pronouns', [/\bpronouns?\b/]],
+  ['gender', [/\bgender\b/, /\bsex\b/, /\btransgender\b/]],
+  ['ethnicity', [/\b(race|racial|ethnicity|ethnic|hispanic|latin[oax])\b/]],
+  ['disability', [/\bdisabilit(y|ies)\b/, /\bdisabled\b/]],
+  // What they'd need at the interview, for health or a disability. Without "reasonable", only the
+  // plural accommodation counts, as one is somewhere to live or stay in British English: "Do you
+  // need accommodation?" asks about relocating, and "accommodation for the interview" is a hotel.
+  [
+    'accommodation',
+    [
+      /\breasonable (accommodations?|adjustments?)\b/,
+      /\b(accommodations|adjustments?) (during|for|in|to) (the |our |your |any )?(interview|hiring|recruitment|application|selection|assessment)/,
+      /\b(need|require|request)s? (any )?(accommodations|adjustments)\b/,
+      /\b(accommodations|adjustments) (that )?you (may |might |will )?(need|require)\b/,
+    ],
+  ],
+  ['veteran-status', [/\bveteran\b/, /\bmilitary (service|status)\b/, /\barmed forces\b/]],
+  [
+    'age',
+    [
+      /\bage\b/,
+      /\bdate of birth\b/,
+      /\bbirth ?date\b/,
+      /\bhow old\b/,
+      /\b(over|at least|older than|under) (the age of )?1[68]\b/,
+      /\b1[68] (years|or older)\b/,
+    ],
+  ],
+];
+
+/**
+ * The never-guessed questions as forms in other languages ask them (`never-guessed-languages.ts`),
+ * in the English table's order of topics, and read after it.
+ */
+export const NEVER_GUESSED_ELSEWHERE: readonly Asked<NeverGuessed>[] = NEVER_GUESSED_ASKED.map(
+  ([topic]) => [topic, NEVER_GUESSED_WORDINGS.flatMap((wordings) => wordings[topic] ?? [])],
+);
+
+/**
+ * Whether a field asks in a language other than English: its question holds another language's
+ * never-guessed wording ("Geschlecht"), or else its words, its hint's too, are in another language.
+ * The wording first, as no wording of another language is an English word, and a long hint in
+ * English could outvote a short question. Such a question is the person's, never
+ * a saved answer's (SPEC 2.4: "or stop and ask"). A saved answer is in English words, fitted to
+ * English choices, and read in another language a question could turn it over: "Können Sie ohne
+ * Visa-Sponsoring arbeiten?" has sponsorship's words and asks the opposite.
+ */
+export function askedInAnotherLanguage(field: Field): boolean {
+  if (askedIn(NEVER_GUESSED_ELSEWHERE, `${field.label} ${field.group}`.toLowerCase())) return true;
+  return (languageOf([field.label, field.group, field.hint].join(' ')) ?? 'en') !== 'en';
+}
+
+/** How each profile field is asked, in order: email before address, a city before a name. */
+export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [
+  ['email', [/\be-?mail\b/]],
+  ['linkedin', [/\blinked ?in\b/]],
+  ['github', [/\bgit ?hub\b/]],
+  ['portfolio', [/\bportfolio\b/]],
+  ['website', [/\b(website|web site|personal site|homepage|url)\b/]],
+  ['phone', [/\b(phone|mobile|telephone|cell)\b/]],
+  // The whole name, before its parts: "First and Last Name" in one box asks for both, and read
+  // as the last name it took only that (a real Ashby form).
+  [
+    'full-name',
+    [
+      /^((full|your|legal|complete)\s+)*name$/,
+      /\b(first|given|fore)( ?name)?\s*(and|&|\+|\/|,)\s*(last|family|sur) ?name\b/,
+      /\b(last|family|sur) ?name\s*(and|&|\+|\/|,)\s*(first|given|fore) ?name\b/,
+      /\bname \((first|given)\b.*\b(last|family)\b/,
+    ],
+  ],
+  ['first-name', [/\b(first|given|fore) ?name\b/]],
+  ['last-name', [/\b(last|family|sur) ?name\b/]],
+  ['postal-code', [/\b(zip|postal|post) ?code\b/, /\bpostcode\b/]],
+  // Where they are, asked in one line, and before the city, since "City, State" asks for both.
+  // Only their own place: "Preferred location" and "Office location" ask which of the employer's.
+  // With a postcode in the same line it's more than the place, and is read as the city.
+  [
+    'location',
+    [
+      /^(your )?(current )?location$/,
+      /^where (are you|do you) (currently )?(based|located|live|living|reside)\??$/,
+      /^(your |current )?(city|town)\b[^a-z]{1,3}(and |or )?(state|province|region|country)\b(?!.*\b(zip|post(al)? ?code)\b)/,
+    ],
+  ],
+  ['city', [/\b(city|town)\b/]],
+  // Before the region, since "Country/Region" asks for the country, and not
+  // "country code", the phone's dial code.
+  ['country', [/\bcountry\b(?! (code|dial))/]],
+  // Not "state" as a verb: "state your reason for applying".
+  [
+    'region',
+    [
+      /\b(province|region|county)\b/,
+      /\bstate\b(?!\s+(your|the|why|how|what|any|if|whether|briefly|clearly)\b)/,
+    ],
+  ],
+  // Not its second or third line.
+  ['address', [/\baddress\b(?!\s*(line\s*)?[23]\b)/]],
+  [
+    'current-company',
+    [/\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b/],
+  ],
+  [
+    'current-title',
+    [/\b(current|present|most recent|latest) (job |role )?(title|position|role)\b/],
+  ],
+  ['field-of-study', [/\b(field of study|major|discipline|area of study)\b/]],
+  // Only with a date's words: "graduate degree" is a degree.
+  [
+    'graduation-date',
+    [/\bgraduation\b/, /\bgraduat(ed|e|ing) (on|in|date|year|when)\b/, /\bwhen did you graduate\b/],
+  ],
+  ['degree', [/\bdegree\b/, /\bqualification\b/]],
+  ['school', [/\b(school|university|college|institution)\b/]],
+];
+
+/** The autocomplete tokens a page can set (HTML's autofill names), and what each asks for. */
+const TOKENS: Readonly<Record<string, Topic>> = {
+  'given-name': 'first-name',
+  'family-name': 'last-name',
+  name: 'full-name',
+  email: 'email',
+  tel: 'phone',
+  'tel-national': 'phone',
+  // Parts of a phone number: not the whole number, and a dial code isn't the country. Unknown, and
+  // the label isn't read for them either.
+  'tel-country-code': 'phone-code',
+  'tel-area-code': 'unknown',
+  'tel-local': 'unknown',
+  'tel-local-prefix': 'unknown',
+  'tel-local-suffix': 'unknown',
+  'tel-extension': 'unknown',
+  // The address's further lines, a district, a middle name or a nickname: none is a profile value.
+  'address-line2': 'unknown',
+  'address-line3': 'unknown',
+  'address-level3': 'unknown',
+  'address-level4': 'unknown',
+  'additional-name': 'unknown',
+  nickname: 'unknown',
+  username: 'unknown',
+  'new-password': 'unknown',
+  'current-password': 'unknown',
+  'one-time-code': 'unknown',
+  // "Mr" or "Ms" says a gender: never guessed.
+  'honorific-prefix': 'gender',
+  'address-level2': 'city',
+  'address-level1': 'region',
+  country: 'country',
+  'country-name': 'country',
+  'postal-code': 'postal-code',
+  'street-address': 'address',
+  'address-line1': 'address',
+  organization: 'current-company',
+  'organization-title': 'current-title',
+  url: 'website',
+  bday: 'age',
+  'bday-day': 'age',
+  'bday-month': 'age',
+  'bday-year': 'age',
+  sex: 'gender',
+};
+
+export const isNeverGuessed = (topic: Topic): topic is NeverGuessed =>
+  (NEVER_GUESSED as readonly string[]).includes(topic);
+
+/**
+ * The never-guessed questions that ask for an account, where a tone helps say it (SPEC 2.4: "For
+ * the delicate ones, fillfree offers a tone"): a gap, leaving, a weakness, health or caring. Not a
+ * criminal record, an account best given as it is, nor whether AI was used, which fillfree never
+ * answers for them.
+ */
+export const DELICATE: readonly NeverGuessed[] = [
+  'employment-gap',
+  'reason-for-leaving',
+  'weakness',
+  'health-caregiving',
+];
+
+export const isDelicate = (topic: Topic): boolean =>
+  (DELICATE as readonly string[]).includes(topic);
+
+/** The topic a page's autocomplete names: its last token, past any section or address group. */
+function byToken(autocomplete: string | undefined): Topic | undefined {
+  const token = autocomplete?.trim().toLowerCase().split(/\s+/).at(-1);
+  return token === undefined ? undefined : TOKENS[token];
+}
+
+/** A question to answer in words: a long field, or a question in a sentence. */
+const isOpen = (field: Field, asked: string) =>
+  field.kind === 'longText' ||
+  (field.kind === 'text' && asked.endsWith('?') && asked.split(/\s+/).length >= 4);
+
+/**
+ * The kinds of field a profile value goes in: words, a pick from a list, a date. Never a yes or no,
+ * so "do you have a degree?" as two radio buttons isn't the degree, and never a long answer, so
+ * "state why you want to join us" isn't an address.
+ */
+const PROFILE_KINDS: ReadonlySet<FieldKind> = new Set([
+  'text',
+  'email',
+  'tel',
+  'url',
+  'number',
+  'date',
+  'month',
+  'select',
+  'combobox',
+  'listbox',
+  'editable',
+]);
+
+/**
+ * A question answered yes or no, or with how: "do you have experience running email campaigns?" asks
+ * about email, not for it. "What is your email address?" asks for it.
+ */
+const NOT_ASKING_FOR =
+  /^(how|do|does|did|am|are|is|was|were|have|has|had|will|would|can|could|should|may|might|shall)\b/;
+
+/**
+ * Words that ask for something other than the person's own current value, though they name a
+ * profile field: a part of a phone number or the kind of phone it is ("Phone Device Type"), an
+ * address's second or third line, a past or a second name, address or job, a middle name or a
+ * nickname, where they were born, high school, a password. The type's fallback
+ * doesn't apply either: a phone extension isn't the phone. An open question with one of these
+ * words is still a question.
+ */
+const NOT_THE_VALUE =
+  /\b(country|dial(l?ing)?|area)\s+(phone\s+)?code\b|\bphone\s+(country\s+)?code\b|\b(phone|device|number)\s+type\b|\btype\s+of\s+(phone|device|number)\b|\bext(ension)?\b|\baddress\s*(line\s*)?[23]\b|\b(previous|former|prior|past|maiden|alternate|alternative|secondary|second|middle)\b|\bnick ?names?\b|\bbirth\b|\bhigh school\b|\bpassword\b/;
+
+/** A phone's country calling code: "Phone country code", "Country code", "Dialling code". */
+const DIAL_CODE =
+  /^(?:(?:phone|mobile|telephone)\s+)?(?:country(?:\s+calling)?|dial(?:l?ing)?)\s+(?:phone\s+)?code$|^phone\s+(?:country\s+)?code$/;
+
+/**
+ * "Without sponsorship", however it's put: from "without" to the first word of sponsorship after
+ * it, in the same clause ("without requiring H-1B sponsorship", "without being sponsored",
+ * "without needing an employer to sponsor me").
+ */
+const WITHOUT_SPONSORSHIP = /\bwithout\b[^,;]*?\bsponsor\w*/g;
+
+/**
+ * Whether a question asks if they may work without sponsorship, however the work is put ("are
+ * you legally authorized to work", "the right to work", "can you work", "authorized for
+ * employment"): the right to work, where yes means no sponsorship is needed. It has sponsorship's
+ * words, so it's read before every table, or the answer would turn over: "Yes, I need
+ * sponsorship" read as "Yes, I'm authorised without it". Only its first sentence counts,
+ * and only where sponsorship isn't asked about once "without sponsorship" is taken out: "Will you
+ * require sponsorship? Select No if you can work without it" asks for sponsorship.
+ */
+export function asksWorkWithout(asked: string): boolean {
+  const first = asked.split('?')[0] ?? '';
+  if (!/\b(work|working|employment|employed)\b.*\bwithout\b.*\bsponsor/.test(first)) return false;
+  return !/\bsponsor/.test(first.replace(WITHOUT_SPONSORSHIP, ' '));
+}
+
+/**
+ * A file a site asks for so that it can fill its own form from it: "Autofill from resume",
+ * "Import your CV to prefill". It names a resume and isn't the resume question: a resume given
+ * there has the site write what it reads over what's been filled (Ashby's first file input is
+ * one). "Auto" and "pre" may be joined to their word, set apart from
+ * it, or hyphened with any dash: missing a reader costs the person their form, and catching one
+ * too many only leaves them a file to attach. Not "important".
+ */
+const SITE_READS_IT =
+  /\b((auto|pre)[\s\p{Pd}]*fill\w*|pre[\s\p{Pd}]*populat\w*|pars(e|es|ed|ing)|import(s|ed|ing)?)\b/u;
+
+/**
+ * The kinds of field a years question is answered in: a number, a range from a list, a yes or
+ * no. Never a long answer, where "my years with radar" is something to tell.
+ */
+const YEARS_KINDS: ReadonlySet<FieldKind> = new Set([
+  'text',
+  'number',
+  'select',
+  'choice',
+  'combobox',
+  'listbox',
+  'checkbox',
+  'switch',
+]);
+
+/** What a field's own type says it takes, when its words don't say. */
+const KIND_TOPICS: Partial<Record<FieldKind, ProfileTopic>> = { email: 'email', tel: 'phone' };
+
+/**
+ * A field about someone other than the person applying: an emergency contact, a reference, a
+ * manager, whoever referred them. The person's own details never go in one.
+ */
+const SOMEONE_ELSE =
+  /\b(emergency|references?|referees?|referr(al|er|ed)|next of kin|supervisor|manager|spouse|partner|parent|guardian|recruiter)\b/;
+
+/**
+ * What a field asks for. The never-guessed questions are checked first, by what the field and its
+ * group ask, then by the page's autocomplete token. A field about someone else is never the
+ * person's. Then the page's token for anything else; a file is the resume or the cover letter only
+ * when it says so, and never one the site asks for to fill its own form from; then the profile fields, by what they ask or else by their type, in a field of
+ * a kind that takes one; then an open question; else unknown. Reading too much as never guessed is
+ * the safe side: it only means the person is asked.
+ */
+export function classify(field: Field): Classification {
+  // Its words, less a colon or a mark after them: "Name:" asks for the name.
+  const asked = field.label
+    .toLowerCase()
+    .trim()
+    .replace(/[\s:*]+$/, '');
+  const topic = topicOf(field, asked, `${asked} ${field.group.toLowerCase()}`);
+  return { topic, neverGuessed: isNeverGuessed(topic) };
+}
+
+/**
+ * The file some words ask for: the resume, the cover letter, or one the site reads to fill its
+ * own form ("unknown"), or nothing where they say none.
+ */
+function fileAsked(words: string): Topic | undefined {
+  if (SITE_READS_IT.test(words)) return 'unknown';
+  if (/\bcover letter\b/.test(words)) return 'cover-letter';
+  // Letters past ASCII count as letters, so "résumé" is a word of its own.
+  return /(?<![\p{L}\p{N}])(resume|résumé|cv|curriculum vitae)(?![\p{L}\p{N}])/u.test(words)
+    ? 'resume'
+    : undefined;
+}
+
+function topicOf(field: Field, asked: string, context: string): Topic {
+  if (asksWorkWithout(asked)) return 'work-authorization';
+  const never = askedIn(NEVER_GUESSED_ASKED, context) ?? askedIn(NEVER_GUESSED_ELSEWHERE, context);
+  if (never !== undefined) return never;
+  const token = byToken(field.limits.autocomplete);
+  if (token !== undefined && isNeverGuessed(token)) return token;
+  // Before someone else's: its options can name a referral.
+  if (asksHowHeard(asked)) return 'how-heard';
+  if (SOMEONE_ELSE.test(context)) return isOpen(field, asked) ? 'question' : 'unknown';
+  if (token !== undefined) return token;
+  if (field.kind === 'file') {
+    // By its own label where that says which file, else by its group's question: a file input's
+    // own label can be only its button's word, as Greenhouse's newer form has "Attach" for it,
+    // inside a group "Resume/CV". A group that names both
+    // files ("Documents: resume and cover letter") doesn't decide for a label that says one.
+    return fileAsked(asked) ?? fileAsked(field.group.toLowerCase()) ?? 'unknown';
+  }
+  // Years with a skill, or of work, where the question says which: before the profile's topics,
+  // as "years of experience with GitHub" asks about GitHub, not for it. Read in its own case, as
+  // the skill's case matters (`years.ts`).
+  if (
+    YEARS_KINDS.has(field.kind) &&
+    /\byears?\b/.test(asked) &&
+    yearsAsked(field.label) !== undefined
+  ) {
+    return 'years';
+  }
+  // A phone's country calling code is the profile's phone's, though it's a part of the phone
+  // that the next rule rules out; its area code and extension aren't.
+  if (PROFILE_KINDS.has(field.kind) && DIAL_CODE.test(asked)) return 'phone-code';
+  // Only the profile is ruled out: "tell us about your previous experience" is still a question.
+  if (PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
+    const byWords = NOT_ASKING_FOR.test(asked) ? undefined : askedIn(PROFILE_ASKED, asked);
+    const profile = byWords ?? KIND_TOPICS[field.kind];
+    if (profile !== undefined) return profile;
+  }
+  return isOpen(field, asked) ? 'question' : 'unknown';
+}

@@ -1,0 +1,203 @@
+import type { Connection } from '../../ai/connection';
+import type { Provider } from '../../ai/provider';
+import { logged } from '../../ai/logged';
+import { movingOn } from '../../ai/moving';
+import type { UsageLog } from '../../ai/usage-log';
+import { yourAis, type YourConnections } from '../../ai/your-ai';
+import { drivenPage, type Driving, type Names, type Where } from '../../agent/driver';
+import type { AgentPage } from '../../agent/loop';
+import type { Policy } from '../../agent/policy';
+import type { NoAiChoice } from '../../companies/no-ai-choice';
+import type { Answers } from '../../engine/plan';
+import { companyKey } from '../../jobs/match';
+import { formLocator, navigator } from './agent-tab';
+import { recordOf, standsForForm, type LastSeen } from './agent-record';
+import type { AgentServices } from './agent-run';
+import type { RecordInput } from '../../tracker/record';
+import { pageOf } from '../../tracker/records-repository';
+import type { AgentRing } from './rings';
+
+/*
+ * The auto-apply agent's run, as the side panel gives it what it needs: the person's
+ * AI as the router picks it, their answers, the application's page in the tab beside the panel,
+ * the site-access check, and the ring on the page in the frame the form was found in.
+ */
+
+/** The agent's requests, as the usage log names them (Settings' "Usage" says it in words). */
+export const AGENT_TASK = 'apply';
+
+/** What the side panel has to give. */
+export interface AgentDeps {
+  /** The tab the application is in. */
+  tabId: number;
+  /** The person's connections, their default, and what's used up for now. */
+  connections: YourConnections;
+  /** The provider a connection stands for, with this page's browser pieces (`providerFor`). */
+  build: (connection: Connection) => Promise<Provider>;
+  answers: () => Promise<Answers>;
+  /** Whether fillfree may use a site yet: the access service's check (SPEC 2.7). */
+  mayUse: (address: string) => Promise<boolean>;
+  /** What the agent is acting on, in which frame of the tab, to ring; nothing once it's done. */
+  ring: (acting: AgentRing | undefined) => void;
+  /** How the page is driven; `drivenPage` unless a test says otherwise. */
+  drive?: (driving: Driving) => AgentPage;
+  /** Where the form is in the tab; `formLocator` unless a test says otherwise. */
+  locate?: () => Promise<Where | undefined>;
+  /** The application's title, as the panel shows it, for the tracker's record. */
+  title?: string;
+  /** The job the application is for, where the queue took it from the feed, for the record. */
+  jobId?: string;
+  /** Keeps the tracker's record of the application; left out where none is kept. */
+  keepRecord?: (input: RecordInput) => Promise<unknown>;
+  /**
+   * The company the application at an address is for, where it's known, for the record: so
+   * another application at the company finds what they were told (SPEC 2.4).
+   */
+  companyAt?: (address: string) => Promise<{ name?: string } | undefined>;
+  /** How far the agent goes by itself, as the person set it; the default if not. */
+  policy?: () => Promise<Policy>;
+  /**
+   * The usage log, where each of the agent's requests goes under its application (SPEC 4.9); left
+   * out, nothing is logged.
+   */
+  log?: Pick<UsageLog, 'record'>;
+  /**
+   * The page the application is known by in the usage log, where it's known before the run: a
+   * queued application's own page, so a run carried on later counts with the first. Otherwise,
+   * the page the run starts on.
+   */
+  startsAt?: string;
+  /** Where the job at an address is posted, as the panel's fill asks it (`Driving.whereIs`). */
+  whereIs?: (address: string) => Promise<readonly string[] | undefined>;
+  /** The company the application at an address is for, and whose names count (`Driving`). */
+  namesAt?: (address: string) => Promise<Names>;
+  /** The answers the record at an address holds, with where each came from (`Driving`). */
+  answeredAt?: Driving['answeredAt'];
+  /**
+   * An employer that asks for no AI (SPEC 2.4): the sentence in the job's posting at an address
+   * that says so, the company the application there is for, what the person chose at a company,
+   * and what they chose at the application at an address alone, where none is kept for its
+   * company. Left out, nothing holds the run.
+   */
+  noAi?: {
+    asked: (address: string) => Promise<string | undefined>;
+    companyAt: (address: string) => Promise<{ name?: string } | undefined>;
+    chosenAt: (company: string) => Promise<NoAiChoice | undefined>;
+    chosenHere?: (address: string) => NoAiChoice | undefined;
+  };
+}
+
+/** The agent's run's services, for one application in one tab. */
+export function agentServices({
+  tabId,
+  connections,
+  build,
+  answers,
+  mayUse,
+  ring,
+  drive = drivenPage,
+  locate = formLocator(tabId),
+  title = '',
+  jobId,
+  keepRecord,
+  companyAt,
+  policy,
+  whereIs,
+  namesAt,
+  answeredAt,
+  noAi,
+  log,
+  startsAt,
+}: AgentDeps): AgentServices {
+  // The frame the form was last found in, so the ring is asked of the frame the IDs are from.
+  let frame: string | undefined;
+  // The form as the run last read it, for the tracker's record once it's over.
+  let seen: LastSeen | undefined;
+  // The page the application is known by: the one it was queued with, or the first the run read.
+  // One page for the whole run, though it goes on to other pages or steps.
+  let at = startsAt;
+  // The profile the run fills from, for the record: the one in use as the run read its answers.
+  let profile: Answers['profile'];
+  const application = () =>
+    at === undefined ? undefined : { address: pageOf(at), title: title.slice(0, 300) };
+  return {
+    route: async (moved) => {
+      const ais = await yourAis(connections, build);
+      const connected =
+        log === undefined
+          ? ais.connected
+          : ais.connected.map((each) => logged(each, log, AGENT_TASK, application));
+      return movingOn({ strong: true, structured: true }, { ...ais, connected }, moved);
+    },
+    answers,
+    page: (given) => {
+      profile = given.profile;
+      const page = drive({
+        locate: async () => {
+          const where = await locate();
+          frame = where?.frame;
+          return where;
+        },
+        answers: given,
+        ...(whereIs === undefined ? {} : { whereIs }),
+        ...(namesAt === undefined ? {} : { namesAt }),
+        ...(answeredAt === undefined ? {} : { answeredAt }),
+        navigate: navigator(tabId),
+      });
+      return {
+        ...page,
+        read: async () => {
+          const read = await page.read();
+          at ??= read.address;
+          if (standsForForm(read)) seen = read;
+          return read;
+        },
+      };
+    },
+    ...(keepRecord === undefined
+      ? {}
+      : {
+          finished: async (ending) => {
+            if (seen === undefined) return;
+            const record = recordOf(seen, title, ending);
+            // Its company by the page the application started on, as a later step's page may
+            // not name it. One that can't be read is left out, as one not known is.
+            const started = at ?? seen.address;
+            const named = await companyAt?.(started).catch(() => undefined);
+            const company = named?.name?.trim() ?? '';
+            await keepRecord({
+              ...record,
+              ...(jobId === undefined ? {} : { jobId }),
+              ...(company === '' ? {} : { company: company.slice(0, 300) }),
+              ...(profile === undefined ? {} : { profile: { id: profile.id, name: profile.name } }),
+            });
+          },
+        }),
+    mayUse,
+    ...(policy === undefined ? {} : { policy }),
+    ...(noAi === undefined
+      ? {}
+      : {
+          // The form's sentence, else the posting's; then what they chose, at this application or
+          // at its company, as the panel reads it. A choice that can't be read holds the run.
+          heldBy: async (address: string, said: string | undefined) => {
+            const rule = said ?? (await noAi.asked(address).catch(() => undefined));
+            if (rule === undefined) return undefined;
+            const name = (await noAi.companyAt(address).catch(() => undefined))?.name;
+            const company = name === undefined || companyKey(name) === '' ? undefined : name;
+            const chose =
+              noAi.chosenHere?.(address) ??
+              (company === undefined
+                ? undefined
+                : await noAi.chosenAt(company).catch(() => undefined));
+            if (chose === 'their-ai') return undefined;
+            const held = company === undefined ? { said: rule } : { said: rule, company };
+            // Where they chose to write their own, the queue's row says so and asks nothing again.
+            return chose === 'myself' ? { ...held, chose } : held;
+          },
+        }),
+    acting: (acting) => {
+      ring(acting === undefined || frame === undefined ? undefined : { tabId, frame, ...acting });
+    },
+  };
+}

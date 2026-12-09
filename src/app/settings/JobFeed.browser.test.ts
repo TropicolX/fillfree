@@ -1,0 +1,150 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import type { Added } from '../../feed/add-employer';
+import type { Employer } from '../../feed/employer-board';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { JobFeed } from './JobFeed';
+
+/* Settings' "Job feed" on its own, over made-up employers and a stand-in for the boards. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const NORTHWIND: Employer = { board: 'greenhouse', name: 'northwind', company: 'Northwind' };
+const PIKE: Employer = { board: 'lever', name: 'pike-and-harrow', company: 'Pike And Harrow' };
+
+/** The section over these employers, with each list it kept, and boards that answer as said. */
+function show(
+  employers: readonly Employer[] | Error,
+  {
+    at = (): Promise<Added> => Promise.resolve({ is: 'not-a-board' }),
+    failing = false,
+  }: { at?: (address: string) => Promise<Added>; failing?: boolean } = {},
+) {
+  const kept: (readonly Employer[])[] = [];
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(
+      createElement(JobFeed, {
+        read: () =>
+          employers instanceof Error ? Promise.reject(employers) : Promise.resolve(employers),
+        keep: (list) => {
+          kept.push(list);
+          return failing ? Promise.reject(new Error('Database closed.')) : Promise.resolve();
+        },
+        employerAt: at,
+      }),
+    );
+  });
+  return { kept };
+}
+
+const listed = () =>
+  page.getByRole('list', { name: 'Employers in your feed' }).getByRole('listitem');
+const field = () => page.getByRole('textbox', { name: 'Add an employer' });
+
+describe('settings’ “Job feed”', () => {
+  it('lists the employers the feed reads, each on its board, and takes one off at its press', async () => {
+    const { kept } = show([NORTHWIND, PIKE]);
+
+    await expect.element(listed().first()).toHaveTextContent('Northwind · GreenhouseRemove');
+    await expect.element(listed()).toHaveLength(2);
+    await userEvent.click(page.getByRole('button', { name: 'Remove Northwind' }));
+
+    await expect.element(listed()).toHaveLength(1);
+    expect(kept).toEqual([[PIKE]]);
+  });
+
+  it('adds an employer from its jobs page, and says why where it can’t', async () => {
+    const answers: Record<string, Added> = {
+      'jobs.lever.co/tidewater': {
+        is: 'employer',
+        employer: { board: 'lever', name: 'tidewater', company: 'Tidewater' },
+      },
+      'northwind.example/careers': { is: 'not-a-board' },
+      'jobs.ashbyhq.com/nobody': { is: 'no-answer' },
+      'job-boards.greenhouse.io/northwind': { is: 'employer', employer: NORTHWIND },
+    };
+    const { kept } = show([NORTHWIND], {
+      at: (address) => Promise.resolve(answers[address] ?? { is: 'not-a-board' }),
+    });
+    const add = async (address: string) => {
+      await userEvent.fill(field(), address);
+      await userEvent.click(page.getByRole('button', { name: 'Add' }));
+    };
+
+    await add('northwind.example/careers');
+    await expect
+      .element(field())
+      .toHaveAccessibleDescription(
+        'That isn’t a jobs page on Greenhouse, Lever, Ashby or Workable.',
+      );
+    await add('jobs.ashbyhq.com/nobody');
+    await expect
+      .element(field())
+      .toHaveAccessibleDescription(
+        'No jobs board answered at that address. Check it, then try again.',
+      );
+    await add('job-boards.greenhouse.io/northwind');
+    await expect
+      .element(field())
+      .toHaveAccessibleDescription('That employer’s already in your feed.');
+    expect(kept).toEqual([]);
+
+    await add('jobs.lever.co/tidewater');
+    await expect.element(listed()).toHaveLength(2);
+    await expect.element(listed().nth(1)).toHaveTextContent('Tidewater · LeverRemove');
+    await expect.element(field()).toHaveValue('');
+    expect(kept).toEqual([
+      [NORTHWIND, { board: 'lever', name: 'tidewater', company: 'Tidewater' }],
+    ]);
+  });
+
+  it('keeps a remove, and what’s typed, made while an add waits on its board', async () => {
+    const answered = Promise.withResolvers<Added>();
+    const TIDEWATER: Employer = { board: 'lever', name: 'tidewater', company: 'Tidewater' };
+    const { kept } = show([NORTHWIND, PIKE], { at: () => answered.promise });
+
+    await userEvent.fill(field(), 'jobs.lever.co/tidewater');
+    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+    await userEvent.click(page.getByRole('button', { name: 'Remove Northwind' }));
+    await userEvent.fill(field(), 'jobs.lever.co/kelpline');
+    answered.resolve({ is: 'employer', employer: TIDEWATER });
+
+    await expect.element(listed()).toHaveLength(2);
+    expect(kept).toEqual([[PIKE], [PIKE, TIDEWATER]]);
+    await expect.element(field()).toHaveValue('jobs.lever.co/kelpline');
+  });
+
+  it('puts the list back and says so where a change doesn’t save', async () => {
+    show([NORTHWIND, PIKE], { failing: true });
+    await userEvent.click(page.getByRole('button', { name: 'Remove Pike And Harrow' }));
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expect.element(listed()).toHaveLength(2);
+  });
+
+  it('says so where there are none, or the list can’t be read', async () => {
+    show([]);
+    await expect.element(page.getByText('No employers yet.')).toBeVisible();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show(new Error('Database closed.'));
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read your job feed. Reload the page to try again.');
+  });
+});

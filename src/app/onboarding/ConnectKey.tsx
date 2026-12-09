@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import type { Connections } from '../../ai/connections';
+import { describeError } from '../../ai/error-messages';
+import { listModels } from '../../ai/models';
+import { PROVIDERS } from '../../ai/providers';
+import { Button } from '../../ui/components/Button';
+import { Field } from '../../ui/components/Field';
+import { Notice } from '../../ui/components/OneForYou';
+import { siteAccess, useConnectFlow } from './connect-flow';
+import { ChooseModel, Connected, Problem } from './ConnectSteps';
+import { KEY_PROVIDERS, type KeyKind } from './key-providers';
+import styles from './onboarding.module.css';
+
+/**
+ * Connecting an AI with the person's own key (SPEC 2.3, providers 2 and 5): the key, then the
+ * models that key can use, then one small request to show it works. Nothing is saved until it does.
+ */
+export function ConnectKey({
+  kind,
+  connections,
+  onDone,
+}: {
+  kind: KeyKind;
+  connections: Connections;
+  onDone: () => void;
+}) {
+  const { name } = PROVIDERS[kind];
+  const { site, host, keyStart, keyFrom } = KEY_PROVIDERS[kind];
+  const [key, setKey] = useState('');
+  // A refused key is shown on the key field, where it's fixed; anything else below the form.
+  const flow = useConnectFlow(kind, connections, (failure) =>
+    failure.kind === 'auth'
+      ? { field: `${name} didn't accept this key. Check that the whole key was copied.` }
+      : { problem: describeError(failure, { kind }) },
+  );
+
+  if (flow.phase === 'connected') {
+    return <Connected flow={flow} name={name} where={`your ${name} account`} onDone={onDone} />;
+  }
+  return (
+    <>
+      <h1 className={styles['title']}>Connect {name}</h1>
+      <p className={styles['lead']}>
+        Paste a key from {keyFrom}. It stays on this computer, and fillfree sends it only to {name}.
+      </p>
+      {kind === 'gemini' && (
+        <Notice title="Before you use a free key">
+          Google may use what you send on its free tier to improve its products, and human reviewers
+          may read it. Your resume is personal, so if that matters to you, use a paid key or another
+          option.
+        </Notice>
+      )}
+      <Field
+        label="Key"
+        type="password"
+        autoComplete="off"
+        spellCheck="false"
+        value={key}
+        onChange={(value) => {
+          setKey(value);
+          flow.edited();
+        }}
+        help={`${name} keys start with ${keyStart}.`}
+        {...(flow.fieldError === undefined ? {} : { error: flow.fieldError })}
+        isDisabled={flow.busy}
+      />
+      {flow.phase === 'details' || flow.phase === 'finding' ? (
+        <div className={styles['actions']}>
+          <Button
+            variant="secondary"
+            onPress={() => {
+              flow.findModels({
+                allow: siteAccess(site),
+                list: () => listModels(kind, { apiKey: key.trim() }),
+                denied: {
+                  title: `fillfree can't reach ${name} yet`,
+                  body: `Your browser asks before fillfree talks to ${host}. Try again, and choose Allow.`,
+                },
+                none: {
+                  title: `Your ${name} account has no models fillfree can use`,
+                  body: 'Check the key belongs to the account you meant, then try again.',
+                },
+              });
+            }}
+            isDisabled={flow.busy || key.trim() === ''}
+          >
+            {flow.phase === 'finding' ? 'Finding your models' : 'Find my models'}
+          </Button>
+        </div>
+      ) : (
+        <ChooseModel
+          flow={flow}
+          name={name}
+          onConnect={() => {
+            flow.connect({ id: kind }, key.trim());
+          }}
+        />
+      )}
+      <Problem flow={flow} />
+    </>
+  );
+}

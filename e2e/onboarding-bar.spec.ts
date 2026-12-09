@@ -1,0 +1,239 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
+
+/*
+ * The bar across onboarding's steps, "Skip setup", and "Finish setting up" on the dashboard and in
+ * the side panel (SPEC 4.1).
+ */
+
+const at = async (page: Page, extensionId: string, step: string) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/${step}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+};
+
+/** Where the six segments sit in the bar: the left of the first, the right of the last, the top. */
+const segmentsBox = async (page: Page) => {
+  const all = page.getByRole('banner').locator('[data-state]');
+  const first = await all.first().boundingBox();
+  const last = await all.last().boundingBox();
+  return [first?.x, (last?.x ?? 0) + (last?.width ?? 0), first?.y];
+};
+
+const segments = (page: Page) =>
+  page
+    .getByRole('banner')
+    .locator('[data-state]')
+    .evaluateAll((all) => all.map((segment) => segment.getAttribute('data-state')));
+
+test('screens 2 to 8 share the bar, with the logo and the step in words, and the welcome and “you’re set” have none', async ({
+  page,
+  extensionId,
+}) => {
+  for (const [step, words] of [
+    ['resume', 'Step 1 of 6 · Your resume'],
+    ['ai', 'Step 2 of 6 · Your AI'],
+    ['profile', 'Step 3 of 6 · Your profile'],
+    ['answers', 'Step 4 of 6 · Answer once'],
+    ['pin', 'Step 5 of 6 · Pin it'],
+    ['practice', 'Step 6 of 6 · Practice run'],
+    ['practice-done', 'Step 6 of 6 · Practice run'],
+  ] as const) {
+    await at(page, extensionId, step);
+    const bar = page.getByRole('banner');
+    await expect(bar.getByText('fillfree', { exact: true })).toBeVisible();
+    await expect(bar).toContainText(words);
+    await expect(bar.locator('[data-state]')).toHaveCount(6);
+    await expect(bar.getByRole('button', { name: 'Skip setup' })).toBeVisible();
+  }
+  for (const step of ['welcome', 'set'] as const) {
+    await at(page, extensionId, step);
+    await expect(page.locator('[data-state]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Skip setup' })).toHaveCount(0);
+  }
+});
+
+test('says where the person is, in words and six segments, with finished steps filled', async ({
+  page,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'resume');
+  await expect(page.getByRole('banner')).toContainText('Step 1 of 6 · Your resume');
+  expect(await segments(page)).toEqual([
+    'current',
+    'upcoming',
+    'upcoming',
+    'upcoming',
+    'upcoming',
+    'upcoming',
+  ]);
+
+  await giveResume(page);
+  await page.getByRole('button', { name: 'continue' }).click();
+
+  await expect(page).toHaveURL(/#\/ai$/);
+  await expect(page.getByRole('banner')).toContainText('Step 2 of 6 · Your AI');
+  expect(await segments(page)).toEqual([
+    'done',
+    'current',
+    'upcoming',
+    'upcoming',
+    'upcoming',
+    'upcoming',
+  ]);
+});
+
+test('marks the step on screen when the person comes back to it, though it is finished', async ({
+  page,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'resume');
+  await putSetting(page, 'onboardingDone', ['resume', 'ai', 'profile', 'answers', 'pin']);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+
+  await expect(page.getByRole('banner')).toContainText('Step 1 of 6 · Your resume');
+  expect(await segments(page)).toEqual(['current', 'done', 'done', 'done', 'done', 'upcoming']);
+
+  await at(page, extensionId, 'pin');
+  await expect(page.getByRole('banner')).toContainText('Step 5 of 6 · Pin it');
+  expect(await segments(page)).toEqual(['done', 'done', 'done', 'done', 'current', 'upcoming']);
+});
+
+test('keeps where the person is in one place on every step, with news beside it or none', async ({
+  page,
+  extensionId,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const places: (number | undefined)[][] = [];
+    for (const step of ['resume', 'ai', 'profile', 'answers', 'pin', 'practice']) {
+      await at(page, extensionId, step);
+      places.push(await segmentsBox(page));
+    }
+    // Step 2 with how the resume read went beside "skip setup".
+    await at(page, extensionId, 'resume');
+    await giveResume(page);
+    await page.getByRole('button', { name: 'continue' }).click();
+    const bar = page.getByRole('banner');
+    await expect(bar.getByRole('status')).toHaveText(/^Resume read/);
+    places.push(await segmentsBox(page));
+
+    expect(places.every((place) => place.join() === places[0]?.join())).toBe(true);
+    if (width === 1280) {
+      const news = await bar.locator('[data-status]').boundingBox();
+      const skip = await bar.getByRole('button', { name: 'Skip setup' }).boundingBox();
+      expect(news?.x).toBeGreaterThan(places[0]?.[1] ?? 0);
+      expect((news?.x ?? 0) + (news?.width ?? 0)).toBeLessThan(skip?.x ?? 0);
+    }
+  }
+});
+
+test('names each step once, in the bar, with its headline in the same place on every step', async ({
+  page,
+  extensionId,
+}) => {
+  const steps = [
+    ['resume', 'Your resume'],
+    ['ai', 'Your AI'],
+    ['profile', 'Your profile'],
+    ['answers', 'Answer once'],
+    ['pin', 'Pin it'],
+    ['practice', 'Practice run'],
+  ] as const;
+  const tops: (number | undefined)[] = [];
+  for (const [step, name] of steps) {
+    await at(page, extensionId, step);
+    await expect(page.getByRole('banner')).toContainText(name);
+    await expect(page.getByRole('main').getByText(name, { exact: true })).toHaveCount(0);
+    // Where it ends up, not where it is as the step rises in.
+    await settled(page);
+    tops.push((await page.getByRole('heading', { level: 1 }).boundingBox())?.y);
+  }
+  expect(new Set(tops).size).toBe(1);
+});
+
+test('skip setup lands on the dashboard, whose short list leads back to each step left', async ({
+  page,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'resume');
+  await giveResume(page);
+  await page.getByRole('button', { name: 'continue' }).click();
+  await expect(page).toHaveURL(/#\/ai$/);
+
+  await page.getByRole('button', { name: 'Skip setup' }).click();
+
+  await expect(page).toHaveURL(new RegExp(`chrome-extension://${extensionId}/dashboard.html`));
+  const left = page.getByRole('region', { name: 'Finish setting up' });
+  await expect(left.getByRole('link')).toHaveText([
+    'Your AI',
+    'Your profile',
+    'Answer once',
+    'Pin it',
+    'Practice run',
+  ]);
+  await left.getByRole('link', { name: 'Answer once' }).click();
+  await expect(page).toHaveURL(`chrome-extension://${extensionId}/onboarding.html#/answers`);
+});
+
+test('the side panel picks up at the step the person left', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'profile');
+
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  const finish = panel.getByRole('region', { name: 'Finish setting up' });
+  await expect(finish).toContainText('Step 3 of 6 · Your profile');
+  const opened = context.waitForEvent('page');
+  await finish.getByRole('button', { name: 'Pick up where you left off' }).click();
+
+  await expect(await opened).toHaveURL(
+    `chrome-extension://${extensionId}/onboarding.html#/profile`,
+  );
+});
+
+test('once onboarding is done, neither the dashboard nor the side panel asks again', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'set');
+  // "you're set" records the finish as it shows. Leaving before that lands, which no person can
+  // do, would leave "Finish setting up" asking.
+  await expect.poll(() => storedSetting(page, 'onboardingCompletedAt')).toEqual(expect.any(Number));
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jobs');
+  await expect(page.getByRole('region', { name: 'Finish setting up' })).toHaveCount(0);
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await expect(panel.getByRole('banner')).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'Finish setting up' })).toHaveCount(0);
+});
+
+test('two onboarding tabs each finishing a step keep both', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'resume');
+  const other = await context.newPage();
+  await at(other, extensionId, 'profile');
+  await other.getByRole('button', { name: 'continue' }).click();
+  await expect(other).toHaveURL(/#\/answers$/);
+
+  // The first tab loaded before the profile was finished; finishing the resume keeps it.
+  await giveResume(page);
+  await page.getByRole('button', { name: 'continue' }).click();
+  await expect(page).toHaveURL(/#\/ai$/);
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+  await expect(
+    page.getByRole('region', { name: 'Finish setting up' }).getByRole('link'),
+  ).toHaveText(['Your AI', 'Answer once', 'Pin it', 'Practice run']);
+});

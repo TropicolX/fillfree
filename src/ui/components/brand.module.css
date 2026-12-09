@@ -1,0 +1,236 @@
+/* The logo and the highlighter (DESIGN.md sections 3 and 6). Every value comes from tokens.css. */
+
+.mark {
+  flex: none;
+}
+
+.field {
+  fill: var(--mark-field);
+}
+
+.fill {
+  fill: var(--mark-fill);
+}
+
+.caret {
+  fill: var(--mark-caret);
+}
+
+/* On a brand ground: the mark at 40px and the wordmark at 32px, 12px apart. */
+.lockup {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  color: var(--brand-text);
+  font: var(--type-wordmark-lg);
+  letter-spacing: var(--type-wordmark-tracking);
+}
+
+.lockup .mark {
+  width: var(--logo-mark-lg);
+  height: var(--logo-mark-lg);
+}
+
+/* In a panel header: the mark at 24px on a 30px tile, the wordmark at 21px, 10px apart. */
+.panelLogo {
+  display: inline-flex;
+  gap: var(--space-2-5);
+  align-items: center;
+  color: var(--panel-text);
+  font: var(--type-wordmark-sm);
+  letter-spacing: var(--type-wordmark-tracking);
+}
+
+.tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--logo-tile-size);
+  height: var(--logo-tile-size);
+  border-radius: var(--radius-tile);
+  background: var(--logo-tile);
+}
+
+/* The app icon in a drawing of the browser: cobalt whatever the theme, its caret ink, as the
+   browser shows it (dark mode turns the product's caret cobalt). */
+.tile[data-app] {
+  --mark-caret: var(--app-icon-caret);
+
+  background: var(--app-icon-tile);
+}
+
+.tile .mark {
+  width: var(--logo-mark-sm);
+  height: var(--logo-mark-sm);
+}
+
+/* At a tab's or a menu's icon size, the mark in the tile's proportions, as the app's own icon is
+   drawn there. */
+.tile[data-size='favicon'] {
+  width: var(--pin-favicon);
+  height: var(--pin-favicon);
+  border-radius: var(--radius-favicon);
+}
+
+.tile[data-size='favicon'] .mark {
+  width: var(--logo-mark-favicon);
+  height: var(--logo-mark-favicon);
+}
+
+/* One word on the yellow highlighter, as the reference draws it. */
+.highlight {
+  padding: 0 var(--space-3-5) var(--space-1);
+  border-radius: var(--radius-highlight);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  box-decoration-break: clone;
+}
+
+/* On an onboarding step's title, as the onboarding reference draws it. */
+.highlight[data-size='step'] {
+  padding: 0 var(--space-2-5) var(--space-0-75);
+  border-radius: var(--radius-highlight-step);
+}
+
+/* In a title-sized line, in the proportions of the reference's fit badge. */
+.highlight[data-size='title'] {
+  padding: 0 var(--space-1-5) var(--space-0-5);
+  border-radius: var(--radius-highlight-title);
+}
+
+/* On a short label in a line of text, such as a connected card's "connected" (onboarding reference). */
+.highlight[data-size='label'] {
+  padding: var(--space-0-5) var(--space-2) var(--space-0-75);
+  border-radius: var(--radius-highlight-title);
+}
+
+/*
+ * The highlighter sweeping in behind its word from the left (SPEC 4.1's moments), at the moment its
+ * `data-at` says. The word reads all the way across: `.copies` draws it in the highlighter's ink
+ * where the yellow has reached and in the text's colour ahead of it, and the word's own letters are
+ * left clear, since a letter drawn twice comes out heavier at its edges. Its `color` stays the
+ * text's, for the copy ahead to take.
+ */
+.highlight[data-sweep] {
+  position: relative;
+  z-index: 0;
+  background: none;
+  color: inherit;
+  white-space: nowrap;
+  -webkit-text-fill-color: var(--on-highlighter);
+}
+
+.highlight[data-sweep]:has(> .copies) {
+  -webkit-text-fill-color: transparent;
+}
+
+.highlight[data-sweep]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--highlighter);
+  content: '';
+  transform-origin: left center;
+  animation: highlight-sweep var(--moment-sweep) var(--ease-out) var(--at, 0s) both;
+}
+
+@keyframes highlight-sweep {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/*
+ * The two copies of the word. Only transforms move: each copy sits in a window that slides with the
+ * yellow's edge, and slides back inside it as far, so the copy stays put while its window's edge
+ * follows the yellow's. Set out like the word (`padding: inherit`, the fonts' normal leading being
+ * their own height), each lands on its letters to the pixel.
+ */
+.copies {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  padding: inherit;
+  pointer-events: none;
+}
+
+.inked,
+.ahead {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  padding: inherit;
+}
+
+.inked::after,
+.ahead::after {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  content: attr(data-word);
+  line-height: normal;
+}
+
+/* What the yellow has reached, in its ink: it comes in from the left with it, and stays. */
+.inked {
+  animation: inked-window var(--moment-sweep) var(--ease-out) var(--at, 0s) backwards;
+}
+
+.inked::after {
+  -webkit-text-fill-color: var(--on-highlighter);
+  animation: inked-word var(--moment-sweep) var(--ease-out) var(--at, 0s) backwards;
+}
+
+/* What it hasn't, in the text's colour: it leaves to the right ahead of it, and is gone after. */
+.ahead {
+  opacity: 0;
+  animation: ahead-window var(--moment-sweep) var(--ease-out) var(--at, 0s) backwards;
+}
+
+.ahead::after {
+  -webkit-text-fill-color: currentcolor;
+  animation: ahead-word var(--moment-sweep) var(--ease-out) var(--at, 0s) backwards;
+}
+
+@keyframes inked-window {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes inked-word {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ahead-window {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ahead-word {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+/* Forced colours leave out the yellow, so there the word just draws itself, once, as any word. */
+@media (forced-colors: active) {
+  .highlight[data-sweep]:has(> .copies) {
+    -webkit-text-fill-color: currentcolor;
+  }
+
+  .copies {
+    display: none;
+  }
+}

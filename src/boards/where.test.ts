@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { Posting } from './posting';
+import { whereIsJob } from './where';
+
+/* Made-up employers' jobs, and answers shaped as each board's public API gives them. */
+
+const JOB = '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f';
+
+const addressOf = (input: Parameters<typeof fetch>[0]) =>
+  typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
+/** A stand-in for the network: an answer an address, 404 for any other. */
+function boards(answers: Record<string, unknown>): typeof fetch {
+  return (input, init) => {
+    // No cookie goes to a job board: nothing says who is looking.
+    expect(init?.credentials).toBe('omit');
+    const answer = answers[addressOf(input)];
+    return Promise.resolve(
+      answer === undefined
+        ? new Response('Not Found', { status: 404 })
+        : new Response(JSON.stringify(answer)),
+    );
+  };
+}
+
+const posting = (board: Posting['board'], more: Partial<Posting> = {}): Posting => ({
+  board,
+  company: 'practice-studio',
+  job: JOB,
+  applying: true,
+  ...more,
+});
+
+describe('where a job is posted, from its board', () => {
+  it('reads Ashby’s country for each of the job’s places, before the words it shows', async () => {
+    const send = boards({
+      'https://api.ashbyhq.com/posting-api/job-board/practice-studio': {
+        jobs: [
+          { id: 'other', location: 'Stockholm' },
+          {
+            id: JOB,
+            location: 'Bergen',
+            address: { postalAddress: { addressCountry: 'Norway' } },
+            secondaryLocations: [
+              { location: 'Gothenburg', address: { postalAddress: { addressCountry: 'Sweden' } } },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(await whereIsJob(posting('ashby'), send)).toEqual(['NO', 'SE']);
+  });
+
+  it('reads Greenhouse’s places, several in one line, and Lever’s list of them', async () => {
+    const send = boards({
+      [`https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/${JOB}`]: {
+        location: { name: 'Oslo, Norway; Remote, European Union' },
+      },
+      [`https://api.lever.co/v0/postings/practice-studio/${JOB}`]: {
+        categories: { location: 'Oslo, Norway', allLocations: ['Oslo, Norway', 'Nairobi, Kenya'] },
+      },
+      [`https://api.eu.lever.co/v0/postings/practice-studio/${JOB}`]: {
+        categories: { location: 'Copenhagen, Denmark' },
+      },
+    });
+
+    expect(await whereIsJob(posting('greenhouse'), send)).toEqual(['NO', 'EU']);
+    expect(await whereIsJob(posting('lever'), send)).toEqual(['NO', 'KE']);
+    expect(await whereIsJob(posting('lever', { eu: true }), send)).toEqual(['DK']);
+  });
+
+  it('knows nothing where any place names no country, so no question is answered for only some', async () => {
+    const send = boards({
+      [`https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/${JOB}`]: {
+        location: { name: 'Oslo, Norway; Remote' },
+      },
+      'https://api.ashbyhq.com/posting-api/job-board/practice-studio': {
+        jobs: [{ id: JOB, location: 'Bergen' }],
+      },
+    });
+
+    expect(await whereIsJob(posting('greenhouse'), send)).toBeUndefined();
+    // A town alone, with no address: no country can be told from it.
+    expect(await whereIsJob(posting('ashby'), send)).toBeUndefined();
+  });
+
+  it('takes no state for its country’s namesake, by name or code, and reads the country after it', async () => {
+    const at = (name: string) =>
+      whereIsJob(
+        posting('greenhouse'),
+        boards({
+          [`https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/${JOB}`]: {
+            location: { name },
+          },
+        }),
+      );
+
+    expect(await at('Atlanta, Georgia')).toBeUndefined();
+    // A town named for a country, in a state, isn't in that country either.
+    expect(await at('Panama City, Florida')).toBeUndefined();
+    expect(await at('Lebanon, Pennsylvania')).toBeUndefined();
+    // Greenhouse and Lever write most US places with the state's code.
+    expect(await at('Lebanon, PA')).toBeUndefined();
+    expect(await at('Panama City, FL')).toBeUndefined();
+    expect(await at('Jordan, MN')).toBeUndefined();
+    expect(await at('Austin, TX, United States')).toEqual(['US']);
+    expect(await at('Sydney, N.S.W., Australia')).toEqual(['AU']);
+    expect(await at('Atlanta, Georgia, United States')).toEqual(['US']);
+    expect(await at('Perth, Western Australia, Australia')).toEqual(['AU']);
+  });
+
+  it('knows nothing where the board doesn’t answer, doesn’t have the job, or isn’t read', async () => {
+    const send = boards({});
+
+    expect(await whereIsJob(posting('greenhouse'), send)).toBeUndefined();
+    expect(await whereIsJob(posting('lever', { job: undefined }), send)).toBeUndefined();
+    expect(await whereIsJob(posting('workday'), send)).toBeUndefined();
+  });
+});

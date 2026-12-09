@@ -1,0 +1,160 @@
+/* fillfree's side panel beside the practice application (SPEC 4.1, step 7), as DESIGN 5.3 and the
+   onboarding reference draw the panel: 24px corners, a 64px header, 16px in, floating over the
+   canvas. */
+
+/* Beside the form, it fills the height its column gives it, as a browser's side panel does. */
+.panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow: var(--panel-shadow);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--panel-header-height);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.heading {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4-5) var(--space-4) var(--space-1-5);
+}
+
+.eyebrow {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+/* Held to the window's height, what's under the header fits it: a card with more to offer than
+   there's room for gives up height and scrolls inside itself (tap-card.module.css), so its whole
+   outline and what fillfree did last, under it, stay in view. Only when even that isn't enough
+   (a very short window) does all of it scroll, on its own, never the page. */
+.scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.body {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-3-5);
+  min-height: 0;
+  padding: var(--space-3-5) var(--space-4) 0;
+}
+
+.body > * {
+  flex: none;
+}
+
+/* The body's foot is the last thing in it, not its padding: when the window is too short even for
+   the card at its least, what's in the body runs past it, and a box's padding isn't part of what
+   that scrolls to, so the log's line came to rest on the panel's edge. With the
+   gap above it, it makes the room the body's sides have. */
+.body::after {
+  flex: none;
+  height: calc(var(--space-4) - var(--space-3-5));
+  content: '';
+}
+
+/* The card's place. A card that can give up height (it says so with `data-fits`) does, before
+   anything else, down to its question, a couple of rows of what it holds, and its buttons. */
+.body > .cardRoom {
+  display: flex;
+  flex-direction: column;
+}
+
+.body > .cardRoom:has(> [data-fits]) {
+  flex: 0 1 auto;
+  min-height: 280px;
+}
+
+/* The segments, then the steps under them, the body's own gap apart. */
+.progress {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+}
+
+/*
+ * The steps making way for a card: out of the flow from the start, where they were, over the place
+ * the card rises into, so nothing moves; seen while the run's last check pops, then fading, gone
+ * before the card rises in (`at(5)`) so their words never cross its, and hidden after. With reduced
+ * motion there's no animation, so they're hidden at once.
+ */
+.steps[data-leaving] {
+  position: absolute;
+  top: calc(100% + var(--space-3-5));
+  visibility: hidden;
+  inset-inline: 0;
+  animation: steps-leave var(--moment-out) ease calc(3 * var(--moment-stagger)) backwards;
+}
+
+/* Back in the flow when the card goes (skipped), fading in. */
+.steps[data-back] {
+  animation: steps-back var(--moment-in) ease both;
+}
+
+@keyframes steps-back {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes steps-leave {
+  from {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  to {
+    visibility: visible;
+    opacity: 0;
+  }
+}
+
+.status {
+  margin: 0;
+  color: var(--status-text);
+  font: var(--type-body);
+}
+
+/* The log, under the steps, with a divider, as the reference sets it. It grows as the run goes, so
+   on a narrow window, where the panel sits over the form, it isn't shown: the steps say as much
+   without moving the form. */
+.log {
+  padding-top: var(--space-3-5);
+  border-top: var(--border-hairline) solid var(--panel-divider);
+}
+
+@media (width <= 960px) {
+  .log {
+    display: none;
+  }
+}

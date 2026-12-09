@@ -1,0 +1,123 @@
+import { useState, type ReactNode } from 'react';
+import { MOST_SEARCHED } from '../../page/contract';
+import type { FieldOption } from '../../page/snapshot/fields';
+import { Button } from '../../ui/components/Button';
+import card from '../../ui/components/card.module.css';
+import { Field } from '../../ui/components/Field';
+import { quoted } from './run-words';
+import styles from './ask-card.module.css';
+
+interface AskSearchProps {
+  /** The ID of the card's question, which names the box. */
+  asked: string;
+  /** Whether a search or a pick is on its way: the card takes no other meanwhile. */
+  going: boolean;
+  /** "Skip". */
+  skip: ReactNode;
+  /** What was answered the last time a form asked this, where fillfree kept it. */
+  last?: string;
+  /** What the last search of this box found: the words searched, and what the box listed. */
+  found?: { words: string; options: readonly FieldOption[] };
+  /** Searches the box on the page for these words. */
+  onSearch: (words: string) => void;
+  /** Puts in the one picked from what was found. */
+  onPick: (choice: FieldOption) => void;
+  /**
+   * What was answered, where this is an answer gone back to. Such a box can't be changed from
+   * here: the page refuses to type over what it holds, since a lookup that finds nothing would
+   * clear it. So the card says what was answered, and where to change it.
+   */
+  given?: string;
+}
+
+/**
+ * What a card for a box that lists only what's typed into it holds under its question (Ashby's
+ * location box, say). The person's words are searched in the form's own box, which the card says
+ * before they press, and what it lists comes back as answers to pick from, one a row, since
+ * places run long. A pick goes in by the same words. A search that finds nothing says so, with
+ * the words, so they can try others.
+ */
+export function AskSearch({
+  asked,
+  going,
+  skip,
+  last,
+  found,
+  onSearch,
+  onPick,
+  given,
+}: AskSearchProps) {
+  const [words, setWords] = useState(found?.words ?? last ?? '');
+  if (given !== undefined) {
+    return (
+      <>
+        <p className={card['caption']}>
+          You answered “{given}”. To change it, change it in the form’s own box on the page.
+        </p>
+        <div className={styles['foot']}>{skip}</div>
+      </>
+    );
+  }
+  const many = found?.options.length ?? 0;
+  // Under the box: what searching does, until it's done; then what it found.
+  const said =
+    found === undefined
+      ? last === undefined
+        ? 'fillfree types this into the form’s own box to search it.'
+        : 'What you answered last time is in the box. Search for it, or change it first.'
+      : many === 0
+        ? `Nothing found for “${quoted(found.words)}”. Try other words.`
+        : `Found ${String(many)}. Pick yours, or search again.`;
+
+  return (
+    <>
+      <form
+        className={styles['search']}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (words.trim() !== '') onSearch(words);
+        }}
+      >
+        <Field
+          aria-labelledby={asked}
+          value={words}
+          // As many as the page's box is searched for: past it the search would be refused.
+          maxLength={MOST_SEARCHED}
+          isDisabled={going}
+          onChange={setWords}
+        />
+        <Button variant="secondary" type="submit" isDisabled={going || words.trim() === ''}>
+          Search
+        </Button>
+      </form>
+      {many > 0 && (
+        <div
+          role="group"
+          aria-label={`What the form found for “${found?.words ?? ''}”`}
+          className={card['answers']}
+          data-stacked
+        >
+          {found?.options.map((choice, index) => (
+            <Button
+              // A form may word two results alike, so each is told apart by its place.
+              key={index}
+              variant="answer"
+              isDisabled={going}
+              onPress={() => {
+                onPick(choice);
+              }}
+            >
+              {choice.label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {/* Said aloud as it changes: a search's outcome comes back with no other sign. */}
+      <p className={card['caption']} aria-live="polite">
+        {said}
+      </p>
+      <div className={styles['foot']}>{skip}</div>
+    </>
+  );
+}

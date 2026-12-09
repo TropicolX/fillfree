@@ -1,0 +1,133 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { openGallery, settleInView } from './gallery';
+import { settled } from './onboarding-steps';
+
+/** A link button's look: its colour, its underline, and whether a veil is drawn over it. */
+const look = (button: Locator) =>
+  button.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      color: style.color,
+      underline: style.textDecorationThickness,
+      veil: getComputedStyle(element, '::after').display,
+      fill: style.backgroundColor,
+    };
+  });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`a link button answers the pointer with its words, never a grey pill, ${theme}`, async ({
+    page,
+    extensionId,
+  }) => {
+    await openGallery(page, extensionId, theme);
+    const link = page.getByRole('button', { name: 'Skip for now', exact: true });
+    await settleInView(link);
+    const resting = await look(link);
+    await link.hover();
+    const hovered = await look(link);
+
+    expect(hovered.veil).toBe('none');
+    expect(hovered.fill).toBe('rgba(0, 0, 0, 0)');
+    expect(hovered.color).not.toBe(resting.color);
+    expect(hovered.underline).toBe('2px');
+
+    // On the brand ground the words are white already: only the underline changes.
+    const brand = page.getByRole('button', { name: 'restore a backup', exact: true });
+    await settleInView(brand);
+    const brandResting = await look(brand);
+    await brand.hover();
+    const brandHovered = await look(brand);
+    expect(brandHovered.veil).toBe('none');
+    expect(brandHovered.color).toBe(brandResting.color);
+    expect(brandHovered.underline).toBe('2px');
+  });
+}
+
+test('text links and a card note answer the pointer too: their underline thickens', async ({
+  page,
+  extensionId,
+}) => {
+  const thickness = (target: Locator) =>
+    target.evaluate((element) => getComputedStyle(element).textDecorationThickness);
+
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  const basics = page.getByRole('link', { name: 'type the basics' });
+  const resting = await thickness(basics);
+  await basics.hover();
+  expect(await thickness(basics)).toBe('2px');
+  expect(resting).not.toBe('2px');
+
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/ai`);
+  const more = page.getByRole('button', { name: 'How this works' });
+  expect(await thickness(more)).not.toBe('2px');
+  await more.hover();
+  expect(await thickness(more)).toBe('2px');
+  // Open, it stays thick once the pointer has gone.
+  await more.click();
+  await page.mouse.move(0, 0);
+  expect(await thickness(more)).toBe('2px');
+});
+
+/** Where a focus ring is drawn: the box's height, and its outline and corners. */
+const ring = (target: Locator) =>
+  target.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      outline: `${style.outlineStyle} ${style.outlineColor}`,
+      corners: style.borderRadius,
+      height: element.getBoundingClientRect().height,
+    };
+  });
+
+/** Focus from the keyboard, as someone tabbing would, so the ring shows. */
+const tabTo = async (page: Page, target: Locator) => {
+  await target.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(target).toBeFocused();
+};
+
+/** A link standing alone keeps its 44px target, and its ring goes round its words only. */
+const ringsItsWords = async (link: Locator) => {
+  const target = await ring(link);
+  expect(target.outline).toBe('solid rgba(0, 0, 0, 0)');
+  expect(target.height).toBe(44);
+  const words = await ring(link.locator('span').first());
+  expect(words.outline).toMatch(/^solid rgb\(/);
+  expect(words.corners).toBe('3px');
+  expect(words.height).toBeLessThan(32);
+};
+
+test("every link's focus ring goes round its words, with small corners, and moves nothing", async ({
+  page,
+  extensionId,
+}) => {
+  const at = async (step: string) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/${step}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    // Measured in its own fonts, which swap in once loaded, once what rises in has stopped.
+    await settled(page);
+  };
+
+  await at('ai');
+  const skip = page.getByRole('button', { name: 'Skip setup' });
+  await tabTo(page, skip);
+  await ringsItsWords(skip);
+
+  // A link in a line of text takes the same corners, and focusing it moves nothing below it.
+  await at('resume');
+  const basics = page.getByRole('link', { name: 'type the basics' });
+  const below = page.getByRole('button', { name: 'Skip for now' });
+  const before = await below.boundingBox();
+  await tabTo(page, basics);
+  expect((await ring(basics)).corners).toBe('3px');
+  expect(await below.boundingBox()).toEqual(before);
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+  await settled(page);
+  const finish = page.getByRole('region', { name: 'Finish setting up' });
+  const yourAi = finish.getByRole('link', { name: 'Your AI' });
+  await tabTo(page, yourAi);
+  await ringsItsWords(yourAi);
+});

@@ -1,0 +1,140 @@
+import { browser } from 'wxt/browser';
+import { defineBackground } from 'wxt/utils/define-background';
+import { startOfDay } from '../app/panel/agent-policy';
+import { keepAwake, type PowerApi } from '../background/awake';
+import { startFeed } from '../background/feed';
+import { openOnboardingOnInstall } from '../background/first-run';
+import { QueueNews, queueAlarm, queueSession, queueWindows } from '../background/queue';
+import { allowanceBack, queueHold, resumeAlarm } from '../background/queue-allowance';
+import { notifyQueue, openQueueOnClick, sumUp } from '../background/queue-notices';
+import { queueServices } from '../background/queue-services';
+import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
+import { feedSources } from '../feed/feed';
+import { refresh } from '../feed/refresh';
+import { JobsRepository } from '../jobs/jobs-repository';
+import { listen } from '../messaging/transports';
+import { createSiteAccess } from '../permissions/access';
+import { pressUnderCap } from '../queue/cap';
+import { runQueued } from '../queue/queue-run';
+import { turnOffIfDone } from '../queue/switch';
+import { QueueRepository } from '../queue/queue-repository';
+import { queueRunner } from '../queue/runner';
+import { getDb } from '../storage/db';
+import { SettingsRepository } from '../storage/settings';
+
+/**
+ * Chrome and Edge have a side panel; Firefox has a sidebar instead. WXT's types are Chrome's, so
+ * each browser's API is described here as it may or may not be.
+ */
+const panels = browser as unknown as {
+  sidePanel?: { setPanelBehavior(options: { openPanelOnActionClick: boolean }): Promise<void> };
+  sidebarAction?: { toggle(): Promise<void> };
+};
+
+export default defineBackground(() => {
+  // The toolbar icon opens fillfree's side panel, or Firefox's sidebar.
+  if (panels.sidePanel) {
+    void panels.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+  } else if (panels.sidebarAction) {
+    const sidebar = panels.sidebarAction;
+    browser.action.onClicked.addListener(() => {
+      // Straight from the click: Firefox opens a sidebar only in answer to the user.
+      void sidebar.toggle();
+    });
+  }
+  browser.runtime.onInstalled.addListener(
+    openOnboardingOnInstall(() => {
+      void browser.tabs.create({ url: browser.runtime.getURL('/onboarding.html') });
+    }),
+  );
+  // The feed, refreshed every 20 minutes (SPEC 4.3).
+  const settings = new SettingsRepository(getDb());
+  const jobs = new JobsRepository(getDb());
+  void startFeed(browser.alarms, () =>
+    refresh({
+      sources: async () => feedSources(await settings.get('feedEmployers')),
+      keep: (listing) => jobs.keep(listing),
+      readAt: () => settings.get('feedReadAt'),
+      wasRead: async (key, at) => {
+        await settings.update('feedReadAt', (all) => ({ ...all, [key]: at }));
+      },
+    }),
+  );
+  // The agent's queue (SPEC 4.9): run from here, in a window of its own, two at a time. It
+  // looks at the queue as the background starts, carrying on what was running, as a page says
+  // it's changed, and at the alarm each minute while it has work.
+  const queue = new QueueRepository(getDb());
+  // A click on one of the queue's notifications opens the Applications page.
+  openQueueOnClick();
+  const servicesFor = queueServices();
+  // The computer kept awake while the queue has work, where the browser can and the person let
+  // it (SPEC 4.9). WXT's types are Chrome's; Firefox has no power API.
+  const stayAwake = keepAwake({
+    power: (browser as { power?: PowerApi['power'] }).power,
+    permissions: browser.permissions,
+  });
+  const awake = queueAlarm(
+    browser.alarms,
+    () => runner.tick(),
+    () => browser.runtime.getPlatformInfo(),
+  );
+  // Every free allowance used up, the queue is held till the first is back, and this alarm
+  // carries it on then (SPEC 4.9's "Running out").
+  const resumeAt = resumeAlarm(browser.alarms, () => runner.tick());
+  const runner = queueRunner({
+    queue,
+    windows: queueWindows(browser),
+    session: queueSession(browser.storage.session),
+    run: (item, tabId, stop) =>
+      runQueued(
+        item,
+        servicesFor(item, tabId),
+        {
+          newWords: () => queue.learned(item.id, { newWords: true }),
+          // Counted with today's sends and the presses under way, under the day's cap.
+          pressing: async () => {
+            const at = new Date();
+            const cap = await settings.get('agentDailyCap');
+            await pressUnderCap(getDb(), item.id, { at: at.getTime(), since: startOfDay(at), cap });
+          },
+        },
+        stop,
+      ),
+    busy: (busy) => {
+      awake(busy);
+      void stayAwake(busy);
+    },
+    mayUse: createSiteAccess().has,
+    // On from the person's Start (the Applications page) until their Stop, or nothing's left.
+    isOn: () => settings.get('queueOn'),
+    // As many at once as the person chose, read at each look, so a change takes from the next.
+    atOnce: () => settings.get('queueAtOnce'),
+    // Counted again as it's turned off, so a job added or a Start meanwhile isn't undone.
+    turnOff: () => turnOffIfDone(getDb()),
+    // Each pause that needs the person tells them, and the queue done sums up what it worked on
+    // since Start or the last summing up: an application that finishes sends nothing of its own
+    // (SPEC 4.9).
+    paused: (item) => {
+      const notice = pauseNotice(item, Date.now());
+      if (notice !== undefined) notifyQueue(notice);
+    },
+    done: () => {
+      sumUp(settings, queue, notifyQueue).catch(() => undefined);
+    },
+    allowanceBack: () => allowanceBack(settings),
+    hold: queueHold(settings),
+    // Told once as the hold begins: one notification, and the alarm for when it ends.
+    ranOut: (until) => {
+      resumeAt(until);
+      notifyQueue(heldNotice(until));
+    },
+  });
+  listen(QueueNews, {
+    queueChanged: () => {
+      void runner.tick();
+      return undefined;
+    },
+  });
+  void runner.tick();
+  // Feature modules register their listeners here.
+});

@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest';
+import type { Step } from '../../engine/plan';
+import type { Field } from '../../page/snapshot/fields';
+import type { Assessment } from '../../questions/assessment';
+import { leftFor, statusOf } from './run-words';
+
+/* What the panel says about a run, and about what the run leaves for the person. */
+
+describe('a run’s state in a sentence', () => {
+  it.each([
+    [{ state: 'empty' } as const, 'Nothing to fill this with yet.'],
+    [{ state: 'nothing', yours: 4 } as const, 'Nothing here fillfree can fill. 4 for you.'],
+    [{ state: 'nothing', yours: 0 } as const, 'Nothing left to fill here.'],
+    [{ state: 'ready', fillable: 6, total: 9 } as const, 'Ready to fill 6 of 9 fields.'],
+    [{ state: 'ready', fillable: 1, total: 1 } as const, 'Ready to fill 1 of 1 field.'],
+    [
+      { state: 'ready', fillable: 1, total: 1, adding: { jobs: 2, schools: 1 } } as const,
+      'Ready to fill 1 of 1 field, and add 2 jobs and a school.',
+    ],
+    [
+      { state: 'ready', fillable: 0, total: 0, adding: { jobs: 1, schools: 0 } } as const,
+      'Ready to add a job.',
+    ],
+    [
+      { state: 'ready', fillable: 3, total: 5, adding: { jobs: 0, schools: 2 } } as const,
+      'Ready to fill 3 of 5 fields, and add 2 schools.',
+    ],
+    [{ state: 'filling' } as const, 'Filling the form.'],
+    [{ state: 'stopped', filled: 2, total: 9 } as const, 'Stopped after 2 of 9 fields.'],
+    [
+      { state: 'filled', filled: 6, total: 9, yours: 3 } as const,
+      'Filled 6 of 9 fields. 3 for you.',
+    ],
+    [
+      { state: 'filled', filled: 9, total: 9, yours: 0 } as const,
+      'Filled all 9 fields. Check it before you go on.',
+    ],
+    [
+      { state: 'filled', filled: 6, total: 9, yours: 0 } as const,
+      'Filled 6 of 9 fields. Check it before you go on.',
+    ],
+  ])('%o', (run, words) => {
+    expect(statusOf(run)).toBe(words);
+  });
+});
+
+let ids = 0;
+const field = (label: string, more: Partial<Field> = {}): Field => ({
+  id: `e${String((ids += 1))}`,
+  kind: 'text',
+  label,
+  group: '',
+  hint: '',
+  value: '',
+  options: [],
+  required: false,
+  locked: false,
+  limits: {},
+  ...more,
+});
+const fit = { kind: 'text' as const, text: 'Linnea', sure: true };
+
+describe('what a form leaves for the person', () => {
+  it('names each field still to do by what it asks, in the form’s order, with why it’s theirs', () => {
+    const steps: Step[] = [
+      {
+        field: field('First name', { value: 'Linnea' }),
+        topic: 'first-name',
+        by: 'nobody',
+        why: 'filled',
+      },
+      { field: field('Preferred name'), topic: 'unknown', by: 'model' },
+      { field: field('Phone'), topic: 'phone', by: 'person', why: 'missing' },
+      { field: field('Country'), topic: 'country', by: 'person', why: 'no-fit' },
+      { field: field('Resume/CV', { kind: 'file' }), topic: 'resume', by: 'upload' },
+      {
+        field: field('Will you now or in the future require visa sponsorship?'),
+        topic: 'visa-sponsorship',
+        by: 'person',
+        why: 'never-guessed',
+      },
+      { field: field('Email'), topic: 'email', by: 'code', from: 'profile', fit },
+      {
+        field: field('Employee ID', { locked: true }),
+        topic: 'unknown',
+        by: 'nobody',
+        why: 'locked',
+      },
+    ];
+
+    expect(leftFor(steps).map(({ label, why }) => [label, why])).toEqual([
+      ['Preferred name', 'Yours to answer.'],
+      ['Phone', 'Not in your profile.'],
+      ['Country', 'What your profile has doesn’t fit this field.'],
+      ['Resume/CV', 'A file to attach.'],
+      ['Will you now or in the future require visa sponsorship?', 'fillfree never guesses this.'],
+      ['Email', 'fillfree couldn’t fill this one.'],
+    ]);
+  });
+
+  it('names a field with no words of its own by its group’s, or says it has none', () => {
+    const steps: Step[] = [
+      { field: field('', { group: 'Home address' }), topic: 'unknown', by: 'model' },
+      { field: field(''), topic: 'unknown', by: 'model' },
+    ];
+
+    expect(leftFor(steps).map(({ label }) => label)).toEqual([
+      'Home address',
+      'A field with no label',
+    ]);
+  });
+
+  it('leaves how they heard of the job theirs where fillfree didn’t find it, or no option says so', () => {
+    const steps: Step[] = [
+      {
+        field: field('How did you hear about us?'),
+        topic: 'how-heard',
+        by: 'person',
+        why: 'missing',
+      },
+      { field: field('Source'), topic: 'how-heard', by: 'person', why: 'no-fit' },
+    ];
+
+    expect(leftFor(steps).map(({ why }) => why)).toEqual([
+      'Yours to answer.',
+      'No option says where fillfree found it.',
+    ]);
+  });
+
+  it('leaves years with a skill theirs where the profile can’t date it, or can’t answer as asked', () => {
+    const steps: Step[] = [
+      {
+        field: field('How many years of experience do you have with sonar?'),
+        topic: 'years',
+        by: 'person',
+        why: 'missing',
+      },
+      {
+        field: field('Do you have 3+ years of experience with radar?'),
+        topic: 'years',
+        by: 'person',
+        why: 'no-fit',
+      },
+    ];
+
+    expect(leftFor(steps).map(({ why }) => why)).toEqual([
+      'Your profile doesn’t say how long.',
+      'Yours to answer.',
+    ]);
+  });
+
+  it('says what an assessment is, and that fillfree never does one (SPEC 2.4)', () => {
+    const kinds: [string, Assessment][] = [
+      ['How would you design a rate limiter?', 'test'],
+      ['Take-home task', 'take-home'],
+      ['Answer', 'timed'],
+      ['Video introduction', 'recorded'],
+    ];
+    const steps = kinds.map(([label, assessment]): Step => ({
+      field: field(label),
+      topic: 'question',
+      by: 'person',
+      why: 'assessment',
+      assessment,
+    }));
+
+    expect(leftFor(steps).map(({ why }) => why)).toEqual([
+      'A test of what you know. fillfree never does these for you.',
+      'A take-home task. fillfree never does these for you.',
+      'A timed test. fillfree never does these for you.',
+      'An answer to record. fillfree never does these for you.',
+    ]);
+  });
+
+  it('keeps each field’s ID, to point at it on the page', () => {
+    const phone = field('Phone');
+
+    expect(leftFor([{ field: phone, topic: 'phone', by: 'person', why: 'missing' }])).toEqual([
+      { id: phone.id, label: 'Phone', why: 'Not in your profile.' },
+    ]);
+  });
+});

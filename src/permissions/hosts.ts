@@ -1,0 +1,100 @@
+/**
+ * The sites fillfree may use without asking (SPEC 2.7), each with what it's for, as Settings lists
+ * them: only the job boards and ATS domains the spec supports. SPEC 2.7 lists the same patterns,
+ * and hosts.test.ts keeps the two the same. A required site added after the first store release
+ * would disable fillfree for existing users until they approve it, so sites added after that
+ * release are optional instead.
+ */
+export const REQUIRED_HOSTS = [
+  // The feed: public job-board APIs (SPEC 4.3).
+  { pattern: 'https://boards-api.greenhouse.io/*', use: 'Greenhouse job boards, for the feed' },
+  { pattern: 'https://api.lever.co/*', use: 'Lever job boards, for the feed' },
+  { pattern: 'https://api.eu.lever.co/*', use: 'Lever job boards in the EU, for the feed' },
+  { pattern: 'https://api.ashbyhq.com/*', use: 'Ashby job boards, for the feed' },
+  {
+    pattern: 'https://apply.workable.com/*',
+    use: 'Workable job boards, for the feed and applying',
+  },
+  {
+    pattern: 'https://hacker-news.firebaseio.com/*',
+    use: 'Hacker News’ “Who is hiring” and Y Combinator’s jobs, for the feed',
+  },
+  {
+    pattern: 'https://hn.algolia.com/*',
+    use: 'Finding each month’s “Who is hiring” thread, for the feed',
+  },
+  { pattern: 'https://remoteok.com/*', use: 'RemoteOK jobs, for the feed' },
+  { pattern: 'https://himalayas.app/*', use: 'Himalayas jobs, for the feed' },
+  // Applying: autofill, Ask AI, the agent and spotting a finished application (SPEC 4.7 to 4.11).
+  { pattern: 'https://*.myworkdayjobs.com/*', use: 'Applying on Workday' },
+  { pattern: 'https://*.myworkdaysite.com/*', use: 'Applying on Workday' },
+  { pattern: 'https://boards.greenhouse.io/*', use: 'Applying on Greenhouse' },
+  { pattern: 'https://job-boards.greenhouse.io/*', use: 'Applying on Greenhouse' },
+  { pattern: 'https://boards.eu.greenhouse.io/*', use: 'Applying on Greenhouse in the EU' },
+  { pattern: 'https://job-boards.eu.greenhouse.io/*', use: 'Applying on Greenhouse in the EU' },
+  { pattern: 'https://jobs.lever.co/*', use: 'Applying on Lever' },
+  { pattern: 'https://jobs.eu.lever.co/*', use: 'Applying on Lever in the EU' },
+  { pattern: 'https://jobs.ashbyhq.com/*', use: 'Applying on Ashby' },
+  {
+    pattern: 'https://www.linkedin.com/*',
+    use: 'Easy Apply, Ask AI and saving a job or person, each when you start it',
+  },
+] as const;
+
+/**
+ * Where fillfree's page reader runs and the side panel reads the form by itself: the application
+ * pages of the applicant-tracking sites. With `ASK_FIRST_PAGES` it is the content script's match
+ * list. A site the person allows later is read through a script put in at that moment, not
+ * through this list.
+ */
+export const APPLICATION_PAGES = [
+  'https://boards.greenhouse.io/*',
+  'https://job-boards.greenhouse.io/*',
+  'https://boards.eu.greenhouse.io/*',
+  'https://job-boards.eu.greenhouse.io/*',
+  'https://jobs.lever.co/*',
+  'https://jobs.eu.lever.co/*',
+  'https://jobs.ashbyhq.com/*',
+  'https://apply.workable.com/*',
+  'https://*.myworkdayjobs.com/*',
+  'https://*.myworkdaysite.com/*',
+] as const;
+
+/** Whether a pattern as they're written here (a host, or `*.` and a domain, with any path) covers a URL. */
+function covers(pattern: string, url: URL): boolean {
+  const [scheme = '', rest = ''] = pattern.split('://');
+  const host = rest.slice(0, rest.indexOf('/'));
+  if (url.protocol !== `${scheme}:`) return false;
+  // `*.example.com` is example.com and everything under it, as the browser reads it.
+  return host.startsWith('*.')
+    ? url.hostname === host.slice(2) || url.hostname.endsWith(host.slice(1))
+    : url.hostname === host;
+}
+
+/** Whether the side panel reads the form at this address by itself: one of `APPLICATION_PAGES`. */
+export function isApplicationPage(address: string): boolean {
+  if (!URL.canParse(address)) return false;
+  const url = new URL(address);
+  return APPLICATION_PAGES.some((pattern) => covers(pattern, url));
+}
+
+/**
+ * Where fillfree's page reader runs, but reads a form only when the person asks, a page at a time:
+ * LinkedIn, where it fills Easy Apply (SPEC 2.4). Its script there adds nothing to the page and
+ * reads nothing until the side panel asks, and the panel asks only at the person's press (SPEC
+ * 2.6).
+ */
+export const ASK_FIRST_PAGES = ['https://www.linkedin.com/*'] as const;
+
+/** Whether the side panel reads the form at this address only when the person asks. */
+export function isAskFirstPage(address: string): boolean {
+  if (!URL.canParse(address)) return false;
+  const url = new URL(address);
+  return ASK_FIRST_PAGES.some((pattern) => covers(pattern, url));
+}
+
+/**
+ * A browser only lets an extension ask for a site its manifest lists as optional, so these cover every
+ * site. They grant nothing until the user allows one site (SPEC 2.7).
+ */
+export const OPTIONAL_HOSTS = ['https://*/*', 'http://*/*'] as const;

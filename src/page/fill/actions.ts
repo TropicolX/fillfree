@@ -1,0 +1,165 @@
+import { assessmentStartedBy } from '../../questions/assessment';
+import { isLinkedIn } from '../layer/layer';
+import { isControl } from '../snapshot/controls';
+import type { ElementIds } from '../snapshot/ids';
+import { rendered } from '../snapshot/rendered';
+import { shown } from '../snapshot/shown';
+import { nameOf } from './adds';
+import { locked, type FillResult } from './basics';
+
+/*
+ * The buttons and links the auto-apply agent may press on a page, read and pressed by fillfree's
+ * script there. Each is named by its short ID, as the agent names everything; the
+ * agent's policy decides whether one is pressed (src/agent/policy.ts).
+ */
+
+/** A button or link the agent may press. */
+export interface PageAction {
+  id: string;
+  role: 'button' | 'link';
+  /** Its name, as a person using a screen reader hears it. */
+  label: string;
+  /** Whether a person couldn't press it either: a submit the form holds back until it's done. */
+  locked: boolean;
+  /**
+   * Whether pressing it may send the application. Read wide on purpose: a submit taken for
+   * something else would be pressed outside the agent's policy, where anything taken for a
+   * submit only stops the run for the person.
+   */
+  submits: boolean;
+}
+
+/** Where a button changes what's shown, not the form. */
+const NOT_THE_FORM = '[role="toolbar"], [role="menubar"], [role="menu"], [role="tablist"], nav';
+/** Words that send an application, on a button or a link. */
+const SENDS = /\b(submit|send|finish|complete)\b/i;
+/** "Apply" sends an application from inside its form, and opens one from a posting. */
+const APPLIES = /\bapply\b/i;
+/** The whole of what a button says when it only moves a form of several steps on, or back. */
+const A_STEP = /^(next|continue|save and continue|review|back|previous)( step)?$/i;
+/** A link's words that move an application on, where it isn't in a form or a dialog. */
+const MOVES_ON = /\b(apply|continue|next)\b/i;
+const IN_THE_FORM = 'form, [role="dialog"], dialog';
+/**
+ * How far up a question's own button sits from the box it shares with the question's control:
+ * measured on real Greenhouse forms, a list's toggle is 2 up and a file field's "Enter manually"
+ * 3.
+ */
+const BOX_UP = 3;
+
+const isButtonLike = (element: Element) =>
+  element instanceof HTMLButtonElement ||
+  (element instanceof HTMLInputElement && ['submit', 'button', 'image'].includes(element.type)) ||
+  element.getAttribute('role') === 'button';
+
+const isLink = (element: Element) =>
+  (element instanceof HTMLAnchorElement && element.hasAttribute('href')) ||
+  element.getAttribute('role') === 'link';
+
+/**
+ * An input's name where it's a button, as a screen reader hears it: its label, its value, its
+ * alternative text, or else the words the browser draws on a submit with no value ("Submit"),
+ * which an image button is too.
+ */
+const inputName = (input: HTMLInputElement) =>
+  [nameOf(input), input.value, input.alt, input.type === 'button' ? '' : 'Submit']
+    .map((words) => words.replace(/\s+/g, ' ').trim())
+    .find((words) => words !== '') ?? '';
+
+/** Whether pressing a button sends the form it's in, as a submit button does. */
+function sendsItsForm(element: Element): boolean {
+  if (element instanceof HTMLButtonElement)
+    return element.type === 'submit' && element.form !== null;
+  return element instanceof HTMLInputElement && element.type !== 'button' && element.form !== null;
+}
+
+/**
+ * Whether a button is part of one question, not a step of the application: it shares a small box
+ * with that question's one control, as a list's own button to open it does ("Toggle flyout", on
+ * Greenhouse) or a file field's "Attach". The field is the
+ * agent's to fill as a field, so these only crowd its view. A form or a dialog is never such a
+ * box, and a box holding two controls is a section's, as "Add another" is.
+ */
+function partOfAQuestion(element: Element): boolean {
+  let box = element.parentElement;
+  for (let up = 0; up < BOX_UP && box !== null; up += 1, box = box.parentElement) {
+    if (box.matches(IN_THE_FORM)) return false;
+    const controls = [...rendered(box)].filter(isControl).length;
+    if (controls > 0) return controls === 1;
+  }
+  return false;
+}
+
+/**
+ * Whether pressing it may send the application: its words say so, wherever it is ("Submit
+ * application", a link too, as a script can send from one); "Apply" inside its form; or it sends
+ * its form, unless all it says is a step's word ("Next", "Save and continue"): a form of several
+ * steps may send each step, which doesn't send the application.
+ */
+function submits(element: Element, label: string, link: boolean): boolean {
+  if (SENDS.test(label)) return true;
+  if (link) return false;
+  if (APPLIES.test(label) && element.closest(IN_THE_FORM) !== null) return true;
+  return sendsItsForm(element) && !A_STEP.test(label);
+}
+
+/**
+ * The buttons and links under `root` the agent may press, as a person sees them, in order: not
+ * the ones that are part of a question (a list asked as a button, a yes or no asked as two), nor
+ * a menu's, a toolbar's or the site's own navigation. A link counts only in a form or a dialog,
+ * or where its words move an application on ("Apply for this job", "Continue") or send it, so
+ * a page's footer doesn't fill the agent's view.
+ */
+export function actionsOf(root: Document | Element, ids: ElementIds): PageAction[] {
+  const start = root instanceof Document ? root.documentElement : root;
+  return [...rendered(start)].flatMap((element): PageAction[] => {
+    const link = isLink(element) && !isButtonLike(element);
+    if (!link && !isButtonLike(element)) return [];
+    // A question's own control (a list asked as a button, a yes or no asked as two) is a field.
+    if (isControl(element)) return [];
+    if (element.closest(NOT_THE_FORM) !== null || !shown(element)) return [];
+    const label = element instanceof HTMLInputElement ? inputName(element) : nameOf(element);
+    if (label === '') return [];
+    const away = link && element.closest(IN_THE_FORM) === null;
+    if (away && !MOVES_ON.test(label) && !SENDS.test(label)) return [];
+    const sending = submits(element, label, link);
+    // Never one that may send, or one that moves a step on, though a step holds one question.
+    const onward = sending || MOVES_ON.test(label) || A_STEP.test(label);
+    if (!onward && partOfAQuestion(element)) return [];
+    return [
+      {
+        id: ids.idOf(element),
+        role: link ? 'link' : 'button',
+        label,
+        locked: locked(element),
+        submits: sending,
+      },
+    ];
+  });
+}
+
+/**
+ * Presses a button or link `actionsOf` gives, named by its ID, as a person's click does: done
+ * with its name, or why not. Never on LinkedIn, where the agent never works (SPEC 2.4), and never
+ * one that starts an assessment, which is the person's to do (also 2.4), whatever asks.
+ */
+export function pressAction(root: Document | Element, id: string, ids: ElementIds): FillResult {
+  const page = root instanceof Document ? root : root.ownerDocument;
+  if (isLinkedIn(page.location.hostname)) return { done: false, why: 'refused' };
+  const action = actionsOf(root, ids).find((each) => each.id === id);
+  const element = ids.elementOf(id);
+  if (action === undefined || !(element instanceof HTMLElement))
+    return { done: false, why: 'gone' };
+  if (action.locked) return { done: false, why: 'locked' };
+  if (assessmentStartedBy(action.label) !== undefined) return { done: false, why: 'refused' };
+  element.click();
+  return { done: true, value: action.label };
+}
+
+/** Scrolls the page most of a window's height, as a person would to see more of it. */
+export function scrollPage(root: Document | Element, direction: 'up' | 'down'): boolean {
+  const view = (root instanceof Document ? root : root.ownerDocument).defaultView;
+  if (view === null || isLinkedIn(view.location.hostname)) return false;
+  view.scrollBy(0, (direction === 'down' ? 1 : -1) * Math.round(view.innerHeight * 0.8));
+  return true;
+}

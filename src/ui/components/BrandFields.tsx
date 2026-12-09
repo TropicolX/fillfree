@@ -1,0 +1,58 @@
+import brand from './brand-fields.module.css';
+import { at, type Stagger } from './moment';
+import moment from './moment.module.css';
+
+/**
+ * The three form fields on the brand ground (DESIGN 8's moment 1, measured from the onboarding
+ * reference's 1440 by 900 frame): they rise from the bottom edge one after another as the screen
+ * appears. With `celebrating` (you're set, SPEC 4.1's biggest moment), the middle one also fills
+ * like the logo, its caret moving across, and the top one's check pops.
+ */
+export function BrandFields({ celebrating = false }: { celebrating?: boolean }) {
+  // Celebrating, the headline leads and the fields follow it, rather than rising in the corner
+  // before any words show.
+  const after = celebrating ? 2 : 0;
+  const rise = (stagger: 1 | 2 | 3) => at((stagger + after) as Stagger);
+  return (
+    <svg className={brand['fields']} viewBox="0 0 560 416" aria-hidden="true">
+      <rect
+        className={`${brand['bottom'] ?? ''} ${moment['rise'] ?? ''}`}
+        {...rise(1)}
+        x="0"
+        y="246"
+        width="560"
+        height="170"
+        rx="34"
+      />
+      <g className={moment['rise']} {...rise(2)}>
+        <rect className={brand['field']} x="70" y="106" width="420" height="120" rx="28" />
+        <rect
+          className={`${brand['fill'] ?? ''} ${celebrating ? (moment['grow'] ?? '') : ''}`}
+          {...(celebrating ? at(6) : {})}
+          x="98"
+          y="136"
+          width="250"
+          height="60"
+          rx="14"
+        />
+        <rect
+          className={`${brand['caret'] ?? ''} ${celebrating ? (moment['caret'] ?? '') : ''}`}
+          {...(celebrating ? at(6) : {})}
+          x="362"
+          y="128"
+          width="8"
+          height="76"
+          rx="4"
+        />
+      </g>
+      <g className={moment['rise']} {...rise(3)}>
+        <rect className={brand['top']} x="150" y="0" width="260" height="84" rx="22" />
+        <path
+          className={`${brand['check'] ?? ''} ${celebrating ? (moment['pop'] ?? '') : ''}`}
+          {...(celebrating ? at(10) : {})}
+          d="M362 42l7 7 14-14"
+        />
+      </g>
+    </svg>
+  );
+}

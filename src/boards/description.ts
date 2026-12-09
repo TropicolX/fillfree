@@ -1,0 +1,239 @@
+import { z } from 'zod';
+import { ask } from './lookup';
+import type { Posting } from './posting';
+import { unseenIn } from './unseen';
+
+/*
+ * A posting's own words, as its employer's board gives them, for the hooks a "why us" answer can
+ * draw on: in parts, each
+ * under its headings, so the company's own parts can be told from the role's. What a page
+ * wouldn't show is left out (`unseenIn`; SPEC 2.4: hidden text never reaches a model).
+ */
+
+/**
+ * A part of a posting: the headings it's under, outermost first (none for the words before the
+ * first), its lines, and where its links go, where it has any.
+ */
+export interface PostingPart {
+  headings: readonly string[];
+  lines: readonly string[];
+  /**
+   * Where its links go, in order, each as often as it's linked: only links whose words a page
+   * shows, to a whole `http` or `https` address (the company's site is found among them).
+   */
+  links?: readonly string[];
+}
+
+const GreenhouseJob = z.object({ content: z.string() });
+const LeverPosting = z.object({
+  description: z.string().nullish(),
+  lists: z.array(z.object({ text: z.string(), content: z.string() })).nullish(),
+  additional: z.string().nullish(),
+});
+const AshbyBoard = z.object({
+  jobs: z.array(z.object({ id: z.string(), descriptionHtml: z.string().nullish() })),
+});
+
+/** Elements whose words a line runs on from: anything else is laid out inline. */
+const BLOCK =
+  'address,article,aside,blockquote,dd,div,dl,dt,figcaption,figure,footer,h1,h2,h3,h4,h5,h6,' +
+  'header,li,main,nav,ol,p,pre,section,table,td,th,tr,ul';
+/** The longest bold line taken as a heading: measured headings were under 80 characters. */
+const HEADING_LENGTH = 80;
+/** A bold line alone, as a heading, sits below every numbered heading. */
+const BOLD_LEVEL = 7;
+
+/** How deep a numbered heading is; nothing for any other block. */
+const levelOf = (block: Element): number | undefined => {
+  const numbered = /^H([1-6])$/.exec(block.tagName);
+  return numbered?.[1] === undefined ? undefined : Number(numbered[1]);
+};
+
+interface Line {
+  text: string;
+  /** Where it's a heading, how deep. */
+  level?: number;
+  /** The addresses its links go to. */
+  links: string[];
+}
+
+/** Where a link goes, where that's a whole web address: a relative one has no page to be from. */
+const addressOf = (link: Element): string | undefined => {
+  const href = link.getAttribute('href')?.trim() ?? '';
+  if (!URL.canParse(href)) return undefined;
+  const { protocol } = new URL(href);
+  return protocol === 'https:' || protocol === 'http:' ? href : undefined;
+};
+
+/**
+ * The lines a person reads in some markup, in order: a line a block, and a break within one
+ * starts another. A numbered heading is a heading; so is a paragraph whose words are all bold and
+ * short, as postings often mark one. A link belongs to the line its first shown words are in.
+ */
+function linesOf(markup: string): Line[] {
+  const page = new DOMParser().parseFromString(markup, 'text/html');
+  const { body } = page;
+  const unseen = unseenIn(page);
+  const walker = page.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (unseen(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const lines: Line[] = [];
+  let text = '';
+  let block: Element | null = null;
+  let bold = true;
+  let links: string[] = [];
+  const linked = new Set<Element>();
+  const end = () => {
+    const said = text.replace(/\s+/g, ' ').trim();
+    if (said !== '' && block !== null) {
+      const numbered = levelOf(block);
+      const boldAlone =
+        bold && ['P', 'DIV'].includes(block.tagName) && said.length <= HEADING_LENGTH;
+      lines.push(
+        numbered !== undefined
+          ? { text: said, level: numbered, links }
+          : boldAlone
+            ? { text: said, level: BOLD_LEVEL, links }
+            : { text: said, links },
+      );
+    }
+    text = '';
+    bold = true;
+    links = [];
+  };
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if (node instanceof Element) {
+      if (node.tagName === 'BR') end();
+      continue;
+    }
+    const words = node.textContent ?? '';
+    const here = node.parentElement?.closest(BLOCK) ?? body;
+    if (words.trim() === '') {
+      if (here === block) text += ' ';
+      continue;
+    }
+    if (here !== block) {
+      end();
+      block = here;
+    }
+    text += words;
+    if (node.parentElement?.closest('strong, b') == null) bold = false;
+    const link = node.parentElement?.closest('a[href]');
+    if (link != null && !linked.has(link)) {
+      linked.add(link);
+      const address = addressOf(link);
+      if (address !== undefined) links.push(address);
+    }
+  }
+  end();
+  return lines;
+}
+
+/**
+ * Some markup's lines, in parts under their headings. A heading's links go to the first part
+ * under it that has lines, or to the last part where none comes after it.
+ */
+export function partsOf(markup: string, under: readonly string[] = []): PostingPart[] {
+  const parts: PostingPart[] = [];
+  const path: { text: string; level: number }[] = [];
+  let lines: string[] = [];
+  let links: string[] = [];
+  const headings = () => [...under, ...path.map(({ text }) => text)];
+  const close = () => {
+    if (lines.length > 0) {
+      parts.push({ headings: headings(), lines, ...(links.length > 0 ? { links } : {}) });
+      links = [];
+    }
+    lines = [];
+  };
+  for (const line of linesOf(markup)) {
+    if (line.level === undefined) {
+      lines.push(line.text);
+      links.push(...line.links);
+      continue;
+    }
+    close();
+    const level = line.level;
+    while (path.length > 0 && (path.at(-1)?.level ?? 0) >= level) path.pop();
+    path.push({ text: line.text.replace(/:\s*$/, ''), level });
+    links.push(...line.links);
+  }
+  close();
+  const last = parts.at(-1);
+  if (last !== undefined && links.length > 0) {
+    parts[parts.length - 1] = { ...last, links: [...(last.links ?? []), ...links] };
+  }
+  return parts;
+}
+
+/** Markup Greenhouse gives escaped, as the markup's own text; markup as it is otherwise. */
+const unescaped = (content: string): string =>
+  content.includes('<')
+    ? content
+    : new DOMParser().parseFromString(content, 'text/html').documentElement.textContent;
+
+/** A piece of a posting's markup, with the headings its parts go under. Greenhouse's is escaped. */
+export interface Markup {
+  markup: string;
+  under?: readonly string[];
+  escaped?: true;
+}
+
+/** Pieces of a posting's markup, read into parts in order, here: it takes a page's parser. */
+export const partsHere = (pieces: readonly Markup[]): PostingPart[] =>
+  pieces.flatMap(({ markup, under = [], escaped }) =>
+    partsOf(escaped === true ? unescaped(markup) : markup, under),
+  );
+
+/**
+ * A posting's words in parts, as its employer's board gives them: Greenhouse's content, Lever's
+ * description with each of its lists under its own title and its closing part, Ashby's
+ * description. Nothing where the board doesn't answer, answers in a shape it doesn't know, hasn't
+ * the job, or is one fillfree reads no posting from: Workday's and Workable's aren't measured,
+ * nor Greenhouse's EU boards, as `listedOn` has it. Its markup is read where `parse` reads it:
+ * here, unless there's no parser here, as in Chrome's background.
+ */
+export async function postingParts(
+  posting: Posting,
+  send: typeof fetch = fetch,
+  parse: (pieces: readonly Markup[]) => PostingPart[] | Promise<PostingPart[]> = partsHere,
+): Promise<PostingPart[] | undefined> {
+  const { board, job } = posting;
+  if (posting.company === undefined || job === undefined) return undefined;
+  const company = encodeURIComponent(posting.company);
+  const id = encodeURIComponent(job);
+  switch (board) {
+    case 'greenhouse': {
+      if (posting.eu === true) return undefined;
+      const answer = GreenhouseJob.safeParse(
+        await ask(`https://boards-api.greenhouse.io/v1/boards/${company}/jobs/${id}`, send),
+      ).data;
+      return answer === undefined ? undefined : parse([{ markup: answer.content, escaped: true }]);
+    }
+    case 'lever': {
+      const host = posting.eu === true ? 'api.eu.lever.co' : 'api.lever.co';
+      const answer = LeverPosting.safeParse(
+        await ask(`https://${host}/v0/postings/${company}/${id}`, send),
+      ).data;
+      if (answer === undefined) return undefined;
+      return parse([
+        { markup: answer.description ?? '' },
+        ...(answer.lists ?? []).map(({ text, content }) => {
+          const title = text.replace(/\s+/g, ' ').trim().replace(/:$/, '');
+          return { markup: content, under: title === '' ? [] : [title] };
+        }),
+        { markup: answer.additional ?? '' },
+      ]);
+    }
+    case 'ashby': {
+      const answer = AshbyBoard.safeParse(
+        await ask(`https://api.ashbyhq.com/posting-api/job-board/${company}`, send),
+      ).data;
+      const found = answer?.jobs.find((each) => each.id === job);
+      return found === undefined ? undefined : parse([{ markup: found.descriptionHtml ?? '' }]);
+    }
+    case 'workable':
+    case 'workday':
+      return undefined;
+  }
+}

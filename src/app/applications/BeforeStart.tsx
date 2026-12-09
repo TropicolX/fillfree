@@ -1,0 +1,174 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { questionOf, type Standing } from '../../bank/standing';
+import type { Topic } from '../../engine/classify';
+import type { QueueItem } from '../../queue/item';
+import { AnswerCard, choicesOf } from '../onboarding/AnswerCard';
+import styles from './applications.module.css';
+import { OwnCard } from './OwnCard';
+import type { CardAsked, OwnAsked, StartAsks } from './start-questions';
+
+/*
+ * What the queue asks before it starts (SPEC 4.9), above "Start applying" while the
+ * queue is off with jobs up next: the questions only the person can answer that the waiting
+ * applications ask, all at once, so the queue can run without stopping to ask. Each is a card
+ * at a time, as on "answer once", with the applications asking it. Any can wait for its form,
+ * and "Start applying" goes on at any point: what isn't answered is asked as it comes up.
+ */
+
+/** What the step needs: what's asked, read again after each answer, and keeping an answer. */
+export interface StartAsking {
+  asks: (waiting: readonly QueueItem[]) => Promise<StartAsks>;
+  /** Saves an "answer once" answer, as "answer once" saves it. */
+  save: (standing: Standing) => Promise<unknown>;
+  /** Keeps an answer under a form's words, for the runs to fill (SPEC 4.2). */
+  keep: (answer: { question: string; topic: Topic; words: string }) => Promise<unknown>;
+}
+
+/** A question the step asks: on its "answer once" card, or in a form's own words. */
+type Asking =
+  | { key: string; card: CardAsked; from: readonly string[] }
+  | { key: string; own: OwnAsked; from: readonly string[] };
+
+/** The step's questions in the order it asks them: "answer once"'s cards, then the forms'. */
+const askingOf = ({ cards, asked }: StartAsks): Asking[] => [
+  ...cards.map((card) => ({ key: card.topic, card, from: card.from })),
+  ...asked.map((own) => ({ key: `own ${own.keptAs}`, own, from: own.from })),
+];
+
+/** Which applications ask a question: "Fleet Planner", "… and Dock Scheduler", "… and 3 more". */
+export function askedBy(from: readonly string[], titles: ReadonlyMap<string, string>): string {
+  const named = from.map((id) => titles.get(id)).filter((title) => title !== undefined);
+  const [first, second] = named;
+  if (first === undefined) return '';
+  if (second === undefined) return `Asked by ${first}.`;
+  return named.length === 2
+    ? `Asked by ${first} and ${second}.`
+    : `Asked by ${first} and ${String(named.length - 1)} more.`;
+}
+
+export function BeforeStart({
+  waiting,
+  asking,
+  onChecking,
+}: {
+  waiting: readonly QueueItem[];
+  asking: StartAsking;
+  /**
+   * Told whether it's still reading what the applications ask. The section says so beside
+   * "Start applying", not here above it, so the button doesn't move as the reading ends.
+   */
+  onChecking?: (checking: boolean) => void;
+}) {
+  const heading = useId();
+  const [asks, setAsks] = useState<StartAsks>();
+  // Read again after each answer, so a question it answers, in any form's words, goes.
+  const [answered, setAnswered] = useState(0);
+  // Answered or left on this visit, by their keys: not asked again here, though a form may
+  // still ask one, as its run will.
+  const [done, setDone] = useState<readonly string[]>([]);
+  const [picking, setPicking] = useState<{ key: string; choice: string }>();
+  const question = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  // Read again as the waiting applications change, as the queue is read again: the section keeps
+  // the same list between.
+  useEffect(() => {
+    let gone = false;
+    asking.asks(waiting).then(
+      (found) => {
+        if (gone) return;
+        setAsks(found);
+        setPicking(undefined);
+      },
+      // Unread, nothing is asked here: each application asks as it comes up.
+      () => {
+        if (!gone) setAsks({ cards: [], asked: [] });
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [asking, waiting, answered]);
+  const checking = asks === undefined;
+  useEffect(() => {
+    onChecking?.(checking);
+  }, [onChecking, checking]);
+  // Gone, it isn't reading for anyone any more.
+  useEffect(
+    () => () => {
+      onChecking?.(false);
+    },
+    [onChecking],
+  );
+  const open = asks === undefined ? [] : askingOf(asks).filter(({ key }) => !done.includes(key));
+  const [now] = open;
+  // Once one is answered or left, the next card's question takes focus, as on "answer once".
+  useEffect(() => {
+    if (moved.current) question.current?.focus();
+  }, [now?.key]);
+  if (now === undefined) return null;
+  const titles = new Map(waiting.map(({ id, title }) => [id, title]));
+  const picked = picking?.key === now.key ? picking.choice : undefined;
+  // Kept, the questions are read again, and what it answers goes; not, it can be picked again.
+  // A form whose choices the answer doesn't fit still asks it in the same words: it's not asked
+  // again here, where a second answer would only take the first's place.
+  const keeping = (choice: string, kept: Promise<unknown>) => {
+    moved.current = true;
+    const { key } = now;
+    setPicking({ key, choice });
+    kept.then(
+      () => {
+        setDone((then) => [...then, key]);
+        setAnswered((times) => times + 1);
+      },
+      () => {
+        setPicking(undefined);
+      },
+    );
+  };
+  const later = () => {
+    moved.current = true;
+    setDone((then) => [...then, now.key]);
+  };
+  return (
+    <section className={styles['before']} aria-labelledby={heading}>
+      <h3 id={heading} className={styles['groupTitle']}>
+        Before fillfree starts
+        <span className={styles['count']}>{open.length.toLocaleString()}</span>
+      </h3>
+      <p className={styles['beforeLine']}>
+        Only you can answer these. Answer them now and fillfree won’t stop to ask.
+      </p>
+      <div className={styles['ask']}>
+        {'card' in now ? (
+          <AnswerCard
+            key={now.key}
+            topic={now.card.topic}
+            face={{ ...questionOf(now.card.topic), note: undefined }}
+            choices={choicesOf(now.card.topic)}
+            picked={picked}
+            question={question}
+            heading="h4"
+            onAnswer={(standing) => {
+              keeping(standing.choice, asking.save(standing));
+            }}
+            onLater={later}
+            onDeclineAll={undefined}
+          />
+        ) : (
+          <OwnCard
+            key={now.key}
+            asked={now.own}
+            question={question}
+            picked={picked}
+            onAnswer={(words, pill) => {
+              const { keptAs, topic } = now.own;
+              keeping(pill ?? words, asking.keep({ question: keptAs, topic, words }));
+            }}
+            onLater={later}
+          />
+        )}
+        <p className={styles['asked']}>{askedBy(now.from, titles)}</p>
+      </div>
+    </section>
+  );
+}

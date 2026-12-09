@@ -1,0 +1,548 @@
+import { ProviderError } from '../ai/errors';
+import { buildMessages } from '../ai/prompt';
+import type { Message, Provider } from '../ai/provider';
+import { postingAt } from '../boards/posting';
+import { checked, Turn, type Action, type AgentElement, type Refused } from './action';
+import {
+  DEFAULT_POLICY,
+  judged,
+  mayStart,
+  type Blocker,
+  type Found,
+  type NoAiHold,
+  type Pause,
+  type Policy,
+} from './policy';
+import { oneLine, pageView, shownAs } from './view';
+
+/*
+ * The auto-apply agent's loop (SPEC 3): one action a turn. Code goes first on each
+ * page, the model is shown the page and the run's memory and picks one action, code checks it and
+ * does it, and the model sees what came of it next turn. Code, not the model, decides when a run
+ * is stuck or looping, or has used its budget, and stops it.
+ */
+
+/** What came of an action on the page. */
+export type Outcome = { done: true } | { done: false; why: string };
+
+/** The page the agent works on, through fillfree's script there. */
+export interface AgentPage {
+  /**
+   * The page now: its address, every element the model may act on, what it puts in the way that
+   * only the person gets past (a bot check, making an account, an email to verify), and the
+   * form's own sentence asking applicants not to use AI, where it has one (`noAiAsked`).
+   */
+  read(): Promise<{
+    address: string;
+    elements: AgentElement[];
+    blocker?: Blocker;
+    asksNoAi?: string;
+    /** The assessments on it still to do, the person's, in the page's order (SPEC 2.4). */
+    assessments?: readonly Found[];
+  }>;
+  /** Code first: fills what the profile and the saved answers cover here, and says how many. */
+  codeFirst(): Promise<number>;
+  click(id: string): Promise<Outcome>;
+  fill(id: string, value: string): Promise<Outcome>;
+  scroll(direction: 'up' | 'down'): Promise<Outcome>;
+  goTo(url: string): Promise<Outcome>;
+  /**
+   * Whether the application went, as the page shows it after a submit: a confirmation page or
+   * message, or the address it moved to ('sent'); the form back with its errors ('not-sent'); or
+   * nothing that says ('unknown').
+   */
+  sent(): Promise<'sent' | 'not-sent' | 'unknown'>;
+}
+
+/** How much a run may take: turns, and milliseconds. */
+export interface Budget {
+  turns: number;
+  ms: number;
+}
+
+/** How a run ended. */
+export type Ending =
+  | { why: 'stopped'; reason: string }
+  | { why: 'asked'; question: string }
+  | { why: 'stuck'; reason: string }
+  | { why: 'budget' }
+  | { why: 'cancelled' }
+  /**
+   * Stopped for the person by the policy, before the action it names (SPEC 4.9), with the
+   * element that action is on as the page showed it, for the person to see what it was.
+   */
+  | { why: 'paused'; pause: Pause; element?: AgentElement }
+  /** On a page the agent never works on: LinkedIn (SPEC 2.4). */
+  | { why: 'refused'; reason: string }
+  /** The application went, once, as the page confirmed it. */
+  | { why: 'sent' };
+
+/**
+ * What the runs in one tab remember between them: whether any page of the application there held
+ * new words (`newWords`), so auto-submit never sends a draft from a step the form has moved past,
+ * in this run or an earlier one, and the job those words were for.
+ */
+export interface Remembered {
+  newWords: boolean;
+  /**
+   * The assessments the person was stopped for, done or left, by `toldOf`, or a page of more than
+   * `PAGE_MOST` by its address: the run never stops for one again (DESIGN 6, "An assessment").
+   */
+  toldOf?: string[];
+  /** The job the tab's application is for, by its board's address, once a page named one. */
+  job?: string;
+}
+
+/**
+ * An assessment as the run remembers telling the person of it: its kind and its words, cut to
+ * what the queue's row keeps of them (`QueueItem.toldOf`).
+ */
+const toldOf = ({ assessment, label }: Found) => `${assessment}|${oneLine(label).slice(0, 200)}`;
+
+/**
+ * The most assessments on a page the run remembers one by one. A page with more is remembered by
+ * its address, so a row that keeps only so many (`QueueItem.toldOf`, which keeps at least this
+ * many) never loses some of the page it stopped on, and carrying on always goes on.
+ */
+export const PAGE_MOST = 50;
+
+/** A page of more than `PAGE_MOST` assessments, as the run remembers telling the person of it. */
+const toldOfPage = (address: string) => `*|${oneLine(address).slice(0, 200)}`;
+
+/**
+ * The job a page's address names on a board fillfree knows, or nothing: a page that names none,
+ * such as an employer's own site, never starts the memory afresh, so it fails safe.
+ */
+function jobAt(address: string): string | undefined {
+  const posting = postingAt(address);
+  if (posting?.job === undefined) return undefined;
+  return [posting.board, posting.company ?? '', posting.job].join('|');
+}
+
+/** One turn, as the run's log keeps it. */
+export interface TurnLog {
+  turn: number;
+  address: string;
+  /** What code filled before the model was asked. */
+  codeFilled: number;
+  /** The action done, or, where the answer was a wait, why. */
+  action?: Action;
+  waited?: string;
+  outcome?: Outcome;
+  /** A page's fills code refused, each with why. */
+  refused?: readonly Refused[];
+}
+
+/** An action done to the page itself: a page's fills are each told as one of these. */
+export type OneAction = Exclude<Action, { action: 'fill_page' | 'ask_user' | 'stop' }>;
+
+/**
+ * One thing the run does, told as it happens, so the person can watch it work (SPEC 4.9):
+ * what code filled, each action as it's about to be done on the element it names, and
+ * what came of it. Waits stay inside the harness.
+ */
+export type RunEvent =
+  | { is: 'code'; filled: number }
+  | { is: 'doing'; action: OneAction; element?: AgentElement }
+  | { is: 'done'; action: OneAction; element?: AgentElement; outcome: Outcome };
+
+/** What a model's answer is taken as when the run was stopped while it answered. */
+const STOPPED = Symbol('stopped');
+
+/** The same action on the same page this many times is a loop. */
+const SAME_ACTION = 3;
+/** This many waits in a row is a run that can't go on. */
+const WAITS_IN_A_ROW = 3;
+/** The page unchanged for this many turns is a run making no progress. */
+const NO_PROGRESS = 5;
+
+const SYSTEM =
+  'You move a job application forward, one action a turn, on the page you are shown. Each ' +
+  'element has a short ID such as e12: act on elements only by their IDs. Answer with exactly ' +
+  'one action; to fill several fields at once, fill the page in one call. Fields fillfree ' +
+  'already filled are done; never change them, nor answer a question or press a button marked ' +
+  "as the person's: where one is all that's left, ask the person. " +
+  'Ask the person when something needs them, and stop when the form is filled up to its ' +
+  'submit button. The goal and what has been done so far are in the block for this run; the ' +
+  'page is in its own block.';
+
+/** The marked block code's memory of the run goes in: it holds page text, so it's data too. */
+const THIS_RUN = 'fillfree: this run';
+
+/** What came of something done, in words. */
+const said = (outcome: Outcome) => (outcome.done ? 'done' : `didn't take (${outcome.why})`);
+
+/** What the page shows, to tell one turn's page from the next. */
+const shapeOf = ({ address, elements }: { address: string; elements: AgentElement[] }) =>
+  JSON.stringify([address, elements.map(({ id, label, value }) => [id, label, value ?? ''])]);
+
+/**
+ * Code's memory of the run, shown to the model every turn: the goal, what's done, what's left on
+ * the page, and what came of its last answer. Its labels and what the model sent back can hold
+ * page text, so the memory goes to the model as a marked block, never in its instructions, and
+ * each of those is on one line and quoted, as in the page's view.
+ */
+function memoryOf(goal: string, done: readonly string[], elements: AgentElement[], last: string) {
+  const left = elements
+    .filter(
+      ({ role, value, locked, guarded, assessment }) =>
+        !['button', 'link'].includes(role) &&
+        locked !== true &&
+        guarded !== true &&
+        assessment !== true &&
+        !value,
+    )
+    .map(({ id, label }) => `${id} ${JSON.stringify(shownAs(label))}`);
+  return [
+    `Goal: ${oneLine(goal)}`,
+    `Done so far: ${done.length === 0 ? 'nothing yet.' : done.map(oneLine).join('; ')}`,
+    `Still empty on this page: ${left.length === 0 ? 'nothing.' : left.join(', ')}`,
+    last === '' ? '' : `Your last answer: ${oneLine(last)}`,
+  ]
+    .filter((line) => line !== '')
+    .join('\n');
+}
+
+/**
+ * Does one action the page can take, and says what came of it for the run's memory. A page's
+ * fills go in one at a time, each said, with those code refused and why (SPEC 4.9); the person's
+ * stop is heard between them, and the fills left are said.
+ */
+async function perform(
+  page: AgentPage,
+  action: Action,
+  refused: readonly Refused[],
+  signal?: AbortSignal,
+  tell: (action: OneAction, outcome?: Outcome) => void = () => undefined,
+): Promise<{ outcome: Outcome; told: string }> {
+  /** Does one action, told as it begins and as it ends. */
+  const one = async (single: OneAction, doing: () => Promise<Outcome>) => {
+    tell(single);
+    const outcome = await doing();
+    tell(single, outcome);
+    return outcome;
+  };
+  switch (action.action) {
+    case 'click': {
+      const outcome = await one(action, () => page.click(action.id));
+      return { outcome, told: `click ${action.id}: ${said(outcome)}` };
+    }
+    case 'fill': {
+      const outcome = await one(action, () => page.fill(action.id, action.value));
+      return { outcome, told: `fill ${action.id} with "${action.value}": ${said(outcome)}` };
+    }
+    case 'fill_page': {
+      const each: string[] = [];
+      let any = false;
+      for (const [at, { id, value }] of action.fills.entries()) {
+        if (signal?.aborted === true) {
+          const left = action.fills.slice(at).map((fill) => fill.id);
+          each.push(`stopped by the person before ${left.join(', ')}`);
+          break;
+        }
+        const outcome = await one({ action: 'fill', id, value }, () => page.fill(id, value));
+        any ||= outcome.done;
+        each.push(`${id} ${said(outcome)}`);
+      }
+      const notDone = refused.map(({ id, why }) => `${id} not filled (${why})`);
+      const outcome: Outcome = any ? { done: true } : { done: false, why: 'no fill took' };
+      return { outcome, told: `fill the page: ${[...each, ...notDone].join(', ')}` };
+    }
+    case 'scroll': {
+      const outcome = await one(action, () => page.scroll(action.direction));
+      return { outcome, told: `scroll ${action.direction}: ${said(outcome)}` };
+    }
+    case 'go_to': {
+      const outcome = await one(action, () => page.goTo(action.url));
+      return { outcome, told: `go to ${action.url}: ${said(outcome)}` };
+    }
+    case 'ask_user':
+    case 'stop':
+      return { outcome: { done: true }, told: action.action };
+  }
+}
+
+/**
+ * Runs the agent on a page until it stops, asks the person, gets stuck, uses its budget or is
+ * cancelled. An answer that isn't a valid action is a wait, and a model that can't answer in a
+ * known shape answers nothing; any other failure of the model ends the run with it.
+ */
+export async function runAgent({
+  goal,
+  page,
+  model,
+  budget,
+  policy = DEFAULT_POLICY,
+  mayUse = () => Promise.resolve(true),
+  approved,
+  remembered = { newWords: false },
+  now = Date.now,
+  signal,
+  onEvent = () => undefined,
+  heldBy = () => Promise.resolve(undefined),
+}: {
+  goal: string;
+  page: AgentPage;
+  model: Provider;
+  budget: Budget;
+  policy?: Policy;
+  /** Whether fillfree may use a site already (SPEC 2.7): asked before the agent goes to one. */
+  mayUse?: (address: string) => Promise<boolean>;
+  /**
+   * The one action the person approved where "review every step" stopped before it: done once,
+   * if the model answers it again, with no stop for review. Anything else still stops.
+   */
+  approved?: Action;
+  /** What earlier runs on this application remembered, kept up to date for the next. */
+  remembered?: Remembered;
+  now?: () => number;
+  signal?: AbortSignal;
+  /** Hears each thing the run does as it happens; one that fails never stops the run. */
+  onEvent?: (event: RunEvent) => void;
+  /**
+   * Where the employer asks for no AI and the person hasn't chosen to use theirs there (SPEC
+   * 2.4): what it said, its company where known, and whether they chose to write their own.
+   * Asked of each page before the model is, with the form's own sentence where it has one;
+   * nothing where the run may go on.
+   */
+  heldBy?: (address: string, said: string | undefined) => Promise<NoAiHold | undefined>;
+}): Promise<{ ending: Ending; log: TurnLog[] }> {
+  let approval = approved === undefined ? undefined : JSON.stringify(approved);
+  const announce = (event: RunEvent) => {
+    try {
+      onEvent(event);
+    } catch {
+      // The person's view of the run failing is no reason to stop it, or to act differently.
+    }
+  };
+  const log: TurnLog[] = [];
+  const done: string[] = [];
+  const seen = new Map<string, number>();
+  const started = now();
+  let last = '';
+  let waits = 0;
+  let unchanged = 0;
+  let before = '';
+  for (let turn = 1; ; turn += 1) {
+    if (signal?.aborted === true) return { ending: { why: 'cancelled' }, log };
+    if (turn > budget.turns || now() - started >= budget.ms) {
+      return { ending: { why: 'budget' }, log };
+    }
+    // Where the run is, before anything is done on the page: code never fills a LinkedIn page in
+    // a run either, whether the run starts there or is sent there.
+    let shown = await page.read();
+    const start = mayStart(shown.address);
+    if (!start.ok) return { ending: { why: 'refused', reason: start.why }, log };
+    // Only the person gets past a bot check, making an account or verifying an email: the run
+    // stops for them before anything is filled or the model asked, and nothing tries to get
+    // round it.
+    if (shown.blocker !== undefined) {
+      return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
+    }
+    const codeFilled = await page.codeFirst();
+    if (codeFilled > 0) {
+      announce({ is: 'code', filled: codeFilled });
+      done.push(`fillfree filled ${String(codeFilled)} field${codeFilled === 1 ? '' : 's'} itself`);
+      shown = await page.read();
+      // Filling a form can bring a bot check up.
+      if (shown.blocker !== undefined) {
+        return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
+      }
+    }
+    // Where the employer asks for no AI and they haven't chosen to use theirs here, the run stops
+    // for them once code has filled what it knows, as the panel does without AI, before its
+    // model is asked anything of the page (SPEC 2.4).
+    const held = await heldBy(shown.address, shown.asksNoAi);
+    if (held !== undefined) {
+      return {
+        ending: { why: 'paused', pause: { why: 'asks-no-ai', ...held, address: shown.address } },
+        log,
+      };
+    }
+    // Another job's application in the tab starts afresh; a new title or a new step doesn't.
+    const job = jobAt(shown.address);
+    if (job !== undefined) {
+      if (remembered.job !== undefined && remembered.job !== job) {
+        remembered.newWords = false;
+        delete remembered.toldOf;
+      }
+      remembered.job = job;
+    }
+    remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
+    // An assessment is the person's: the run stops for every one the page holds that they
+    // weren't told of, once code has filled what it knows, before its model is asked anything
+    // of the page, so nothing about one goes to it (SPEC 2.4; DESIGN 6, "An assessment").
+    const toldBefore = remembered.toldOf ?? [];
+    const onPage = shown.assessments ?? [];
+    const whole = toldOfPage(shown.address);
+    const found = toldBefore.includes(whole)
+      ? []
+      : onPage.filter((each) => !toldBefore.includes(toldOf(each)));
+    if (found.length > 0) {
+      // All of the page goes last, told before or not, so a row that keeps the latest never cuts
+      // the page it stopped on, and carrying on goes past it.
+      const told = onPage.length > PAGE_MOST ? [whole] : [...new Set(onPage.map(toldOf))];
+      remembered.toldOf = [...toldBefore.filter((each) => !told.includes(each)), ...told];
+      return { ending: { why: 'paused', pause: { why: 'assessment', found } }, log };
+    }
+    const shape = shapeOf(shown);
+    unchanged = shape === before ? unchanged + 1 : 0;
+    before = shape;
+    if (unchanged >= NO_PROGRESS) {
+      return { ending: { why: 'stuck', reason: 'The page has not changed in five turns.' }, log };
+    }
+    const messages: Message[] = buildMessages({
+      system: SYSTEM,
+      task: 'Answer with the next action.',
+      pages: [
+        { source: THIS_RUN, text: memoryOf(goal, done, shown.elements, last) },
+        { source: shown.address, text: pageView(shown.elements) },
+      ],
+    });
+    const answer = await model
+      .structured({ messages, name: 'next_step', schema: Turn, ...(signal ? { signal } : {}) })
+      .then(({ value }) => value as unknown)
+      .catch((error: unknown) => {
+        if (error instanceof ProviderError && error.kind === 'invalid-output') return undefined;
+        // Stopped while the model was answering: the run ends as cancelled, with its log.
+        if (
+          signal?.aborted === true ||
+          (error instanceof ProviderError && error.kind === 'cancelled')
+        ) {
+          return STOPPED;
+        }
+        throw error;
+      });
+    if (answer === STOPPED) return { ending: { why: 'cancelled' }, log };
+    const check = checked(answer, shown.elements);
+    if (!check.ok) {
+      log.push({ turn, address: shown.address, codeFilled, waited: check.why });
+      // Pressing what starts an assessment: the way on is the person's, so the run hands the
+      // application over to them, as at a submit with a question of theirs (SPEC 2.4).
+      if (check.handOver !== undefined) {
+        return { ending: { why: 'asked', question: shownAs(check.handOver.label) }, log };
+      }
+      last = `it was a wait: ${check.why}`;
+      waits += 1;
+      if (waits >= WAITS_IN_A_ROW) {
+        return { ending: { why: 'stuck', reason: 'Three answers in a row were waits.' }, log };
+      }
+      continue;
+    }
+    const { action } = check;
+    if (action.action === 'stop') {
+      log.push({ turn, address: shown.address, codeFilled, action });
+      return { ending: { why: 'stopped', reason: action.reason }, log };
+    }
+    if (action.action === 'ask_user') {
+      log.push({ turn, address: shown.address, codeFilled, action });
+      return { ending: { why: 'asked', question: action.question }, log };
+    }
+    // The policy, in code, before anything is done: a wait, a stop for the person, or go on.
+    const element =
+      'id' in action ? shown.elements.find((each) => each.id === action.id) : undefined;
+    // A question fillfree never guesses with no saved answer is the person's (SPEC 2.4): as the
+    // run comes to the submit, in every mode, it hands the application over and asks them, rather
+    // than send it with that question unanswered.
+    if (action.action === 'click' && element?.submits === true) {
+      const unanswered = shown.elements.find(({ theirs }) => theirs === true);
+      if (unanswered !== undefined) {
+        log.push({ turn, address: shown.address, codeFilled, action });
+        return { ending: { why: 'asked', question: shownAs(unanswered.label) }, log };
+      }
+    }
+    let verdict = judged(action, element, shown.address, policy, remembered.newWords);
+    // The person's approval of this very action, given where the run stopped for review: it
+    // passes the review once, and only the review.
+    if (
+      'pause' in verdict &&
+      verdict.pause.why === 'review' &&
+      approval !== undefined &&
+      JSON.stringify(action) === approval
+    ) {
+      approval = undefined;
+      verdict = { allow: true };
+    }
+    if ('pause' in verdict) {
+      log.push({ turn, address: shown.address, codeFilled, action });
+      const on = element === undefined ? {} : { element };
+      return { ending: { why: 'paused', pause: verdict.pause, ...on }, log };
+    }
+    if (!verdict.allow) {
+      log.push({ turn, address: shown.address, codeFilled, waited: verdict.why });
+      last = `it was a wait: ${verdict.why}`;
+      waits += 1;
+      if (waits >= WAITS_IN_A_ROW) {
+        return { ending: { why: 'stuck', reason: 'Three answers in a row were waits.' }, log };
+      }
+      continue;
+    }
+    // A site fillfree may not use yet is the person's to allow, or to skip the job over. Asked
+    // only once the policy allows going there, so the person is never asked to allow LinkedIn.
+    if (action.action === 'go_to' && !(await mayUse(action.url))) {
+      log.push({ turn, address: shown.address, codeFilled, action });
+      const { host } = new URL(action.url);
+      return {
+        ending: { why: 'paused', pause: { why: 'site-access', host, url: action.url } },
+        log,
+      };
+    }
+    // Counted only once an action passes the policy too: a policy wait is a wait.
+    waits = 0;
+    // The same page by what it shows, not its address: a form of several steps at one address
+    // presses the same "Next" on each.
+    const key = JSON.stringify([shape, action]);
+    const times = (seen.get(key) ?? 0) + 1;
+    seen.set(key, times);
+    if (times >= SAME_ACTION) {
+      log.push({ turn, address: shown.address, codeFilled, action });
+      return {
+        ending: { why: 'stuck', reason: 'The same action on the same page three times.' },
+        log,
+      };
+    }
+    const refused = check.refused ?? [];
+    const submitting = action.action === 'click' && element?.submits === true;
+    // Each action told as it begins and ends, on the element it names as the page showed it.
+    const tell = (single: OneAction, outcome?: Outcome) => {
+      const on = 'id' in single ? shown.elements.find((each) => each.id === single.id) : undefined;
+      const about = { action: single, ...(on === undefined ? {} : { element: on }) };
+      announce(
+        outcome === undefined ? { is: 'doing', ...about } : { is: 'done', ...about, outcome },
+      );
+    };
+    const { outcome, told } = await perform(page, action, refused, signal, tell).catch(
+      (error: unknown) => {
+        // A submit press that fails outright (a timeout, the page torn down) is still followed
+        // by asking whether the application went, below: an error out of the run would leave a
+        // retry to press it again.
+        if (!submitting) throw error;
+        const failed: Outcome = {
+          done: false,
+          why: error instanceof Error ? error.message : String(error),
+        };
+        tell(action, failed);
+        return { outcome: failed, told: `click ${action.id}: ${said(failed)}` };
+      },
+    );
+    log.push({
+      turn,
+      address: shown.address,
+      codeFilled,
+      action,
+      outcome,
+      ...(refused.length === 0 ? {} : { refused }),
+    });
+    done.push(told);
+    last = told;
+    // A submit is never pressed twice (SPEC 3): whatever came of the press, done or timed out,
+    // the page is asked whether the application went. It went, and the run ends there; anything
+    // else is the person's to tell, never a reason to press again.
+    if (submitting) {
+      const went = await page.sent().catch(() => 'unknown' as const);
+      return went === 'sent'
+        ? { ending: { why: 'sent' }, log }
+        : { ending: { why: 'paused', pause: { why: 'submit-unclear' } }, log };
+    }
+  }
+}

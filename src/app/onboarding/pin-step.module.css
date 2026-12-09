@@ -1,0 +1,90 @@
+/* "Pin it" (SPEC 4.1, step 6), as the onboarding reference draws its steps: each with its number,
+   or once pinned its check, in a 22px disc. Every value comes from tokens.css. */
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  font: var(--type-row);
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: center;
+}
+
+.marker {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-pill);
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* The checked disc over the number, edge and all, in its place. */
+.disc {
+  position: absolute;
+  inset: calc(-1 * var(--border-control));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.check {
+  width: var(--icon-check);
+  height: var(--icon-check);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.listening {
+  flex: none;
+  width: var(--step-dot);
+  height: var(--step-dot);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
+}
+
+/* Said to screen readers; the title shows it to everyone else. */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

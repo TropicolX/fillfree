@@ -1,0 +1,183 @@
+/* The story card's own parts (DESIGN 6), inside the "one for you" card: one step at a time, its
+   prompt, its answers, and "Skip" at the foot. */
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.step > button {
+  align-self: flex-start;
+}
+
+/* What the step asks, as the why card asks its own (its field label), so the form's question
+   above stays the card's main words. */
+.prompt {
+  margin: 0;
+  color: var(--status-text);
+  font: var(--type-field-label);
+}
+
+.hint {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* The told story's box, the card's width, as tall as the story (`grow`) up to most of the window,
+   past which it scrolls; it can still be dragged, as the panel's other text areas can. */
+.box {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--textarea-min-height);
+  max-height: 60vh;
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--border-control) solid var(--input-border);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-question);
+  resize: vertical;
+}
+
+.box::placeholder {
+  color: var(--panel-muted);
+}
+
+.skip {
+  align-self: flex-start;
+}
+
+.closed {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+/* The strength bar (DESIGN 6): four segments as the progress bar draws them, each labelled under
+   it, filled for what the story has, with room under its labels before the question. */
+.strength {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1-5);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.piece {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.piece[data-has] {
+  color: var(--panel-text);
+}
+
+.bar {
+  height: var(--segment-height);
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
+}
+
+.piece[data-has] > .bar {
+  background: var(--done);
+}
+
+/* The check's chips (DESIGN 6): what was heard, side by side, as the removable tags are drawn
+   (tags.module.css), on the panel's own colour so they read on the card's. Each chip's words open
+   a box to fix them; its × removes it. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fact {
+  display: flex;
+  max-width: 100%;
+}
+
+/* A chip opened to fix takes the whole row. */
+.fact[data-fixing] {
+  flex: 1 1 100%;
+}
+
+.chip {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--chip-height);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+.chipWords {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chipWords[data-hovered] {
+  text-decoration: underline;
+}
+
+.chipWords[data-focus-visible],
+.remove[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--space-0-5);
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fixed-check);
+  height: var(--fixed-check);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--panel-muted);
+  cursor: pointer;
+}
+
+.remove svg {
+  width: var(--fixed-check-mark);
+  height: var(--fixed-check-mark);
+}
+
+.remove[data-hovered],
+.remove[data-pressed] {
+  background: var(--upcoming-segment);
+  color: var(--panel-text);
+}
+
+/* A chip opened to fix: its box the row's width, with "Done" after it. */
+.fixing {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.fixing > :first-child {
+  flex: 1;
+}

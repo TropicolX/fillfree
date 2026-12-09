@@ -1,0 +1,77 @@
+/*
+ * What they told this company before (DESIGN 6): one quiet line, as the no-AI choice's is, with
+ * its link after it, under it where there's no room; opened, each application sent, its answers
+ * as a ready row lists what's the same.
+ */
+.told {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.words {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.sent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-bottom: var(--space-2);
+}
+
+.application {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  margin: 0;
+  font: var(--type-small-strong);
+  overflow-wrap: anywhere;
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.question {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  font: var(--type-small-wrap);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A blank line in an answer, closer than the next answer, as a ready row keeps it. */
+.paragraph {
+  margin: 0;
+}

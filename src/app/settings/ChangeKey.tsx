@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState } from 'react';
+import { pastedKey } from '../../ai/change-key';
+import type { Connection } from '../../ai/connection';
+import { toProviderError } from '../../ai/errors';
+import { Button } from '../../ui/components/Button';
+import { Field } from '../../ui/components/Field';
+import { Dialog, OverlayActions } from '../../ui/components/Overlay';
+import { isKeyKind, KEY_PROVIDERS } from '../onboarding/key-providers';
+import { connectionName } from './connection-name';
+import { failureWords } from './failure-words';
+import styles from './your-ai.module.css';
+
+/** What "Change key" asks of the AI layer. */
+export interface KeyChange {
+  /**
+   * Tries the connection with `key` in place of the one it has, with one small request, and keeps
+   * it once that answers; with no key, for a server that asks for none, drops the old one.
+   */
+  changeKey: (
+    connection: Connection,
+    key: string | undefined,
+    signal: AbortSignal,
+  ) => Promise<void>;
+}
+
+interface PasteProps extends KeyChange {
+  connection: Connection;
+  /** How long a try may take, in milliseconds. */
+  limit: number;
+  /** The key is changed: `kept` is false when the connection now sends none. */
+  onChanged: (connection: Connection, kept: boolean) => void;
+  onClose: () => void;
+}
+
+/**
+ * Settings' "Change key": where a refused key's message sends people. The key
+ * pasted is tried with one small request to the model the connection uses, in place of the key it
+ * has, and kept only once that answers, so a key that doesn't work never replaces one that might.
+ * A server that may ask for no key can be left with none. Closing it stops a try under way.
+ * `connection` stays as it was while the dialog closes, so its words don't change under it.
+ */
+export function ChangeKey({
+  connection,
+  isOpen,
+  ...rest
+}: Omit<PasteProps, 'connection'> & { connection: Connection | undefined; isOpen: boolean }) {
+  return (
+    <Dialog
+      title="Change the key"
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        if (!open) rest.onClose();
+      }}
+    >
+      {connection !== undefined && <Paste connection={connection} {...rest} />}
+    </Dialog>
+  );
+}
+
+function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps) {
+  const [key, setKey] = useState('');
+  const [trying, setTrying] = useState(false);
+  // A key the provider refused shows on the field that fixes it; anything else, under it.
+  const [refused, setRefused] = useState<string>();
+  const [problem, setProblem] = useState<string>();
+  // A try still under way when the dialog goes is stopped: nothing is kept from it.
+  const running = useRef(new Set<AbortController>());
+  useEffect(() => {
+    const all = running.current;
+    return () => {
+      for (const controller of all) controller.abort();
+    };
+  }, []);
+
+  const optional = pastedKey(connection) === 'maybe';
+  const pasted = key.trim();
+  const ready = optional || pasted !== '';
+  const use = async () => {
+    if (!ready || trying) return;
+    const controller = new AbortController();
+    running.current.add(controller);
+    // A provider that takes the request and never answers would leave it "Trying…" for good.
+    const late = AbortSignal.timeout(limit);
+    setRefused(undefined);
+    setProblem(undefined);
+    setTrying(true);
+    try {
+      await changeKey(
+        connection,
+        pasted === '' ? undefined : pasted,
+        AbortSignal.any([controller.signal, late]),
+      );
+      // Called off while it was trying: whatever came back, it isn't theirs to hear about.
+      if (controller.signal.aborted) return;
+      onChanged(connection, pasted !== '');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const words = failureWords(error, connection, late.aborted, 'pasting');
+      if (!late.aborted && toProviderError(error).kind === 'auth') setRefused(words);
+      else setProblem(words);
+    } finally {
+      running.current.delete(controller);
+      setTrying(false);
+    }
+  };
+
+  return (
+    <>
+      <p className={styles['which']}>
+        <span className={styles['name']}>{connectionName(connection)}</span>
+        <span className={styles['model']}>The model {connection.model}</span>
+      </p>
+      <Field
+        label={optional ? 'Key, if it needs one' : 'Key'}
+        type="password"
+        autoComplete="off"
+        spellCheck="false"
+        // The dialog opens for this one field, on the person's own press, so they can paste at once.
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into a dialog they opened, not on page load
+        autoFocus
+        value={key}
+        onChange={(value) => {
+          setKey(value);
+          setRefused(undefined);
+        }}
+        help={
+          isKeyKind(connection.kind)
+            ? `Paste a key from ${KEY_PROVIDERS[connection.kind].keyFrom}. It stays on this computer.`
+            : 'Leave it empty if the server asks for none. It stays on this computer.'
+        }
+        {...(refused === undefined ? {} : { error: refused })}
+        isDisabled={trying}
+      />
+      {problem !== undefined && (
+        <p role="alert" className={styles['failed']}>
+          {problem}
+        </p>
+      )}
+      <OverlayActions>
+        <Button variant="primary" onPress={() => void use()} isDisabled={!ready}>
+          {trying ? 'Trying it…' : 'Test and keep it'}
+        </Button>
+        <Button variant="secondary" onPress={onClose}>
+          Cancel
+        </Button>
+      </OverlayActions>
+    </>
+  );
+}

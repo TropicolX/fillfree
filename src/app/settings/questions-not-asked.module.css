@@ -1,0 +1,32 @@
+/* Settings' "Questions fillfree leaves to you": the kinds turned off, each with "Ask again", as
+   "Job feed" lists its employers. */
+
+.kinds {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--measure-list);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kind {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.name {
+  min-width: 0;
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

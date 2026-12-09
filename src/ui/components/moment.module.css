@@ -1,0 +1,135 @@
+/*
+ * Onboarding's moments (SPEC 4.1), the onboarding reference's motion: things rise in, checks pop,
+ * the highlighter sweeps, fields fill. Only transform and opacity move, nothing loops, and with
+ * reduced motion every moment is an instant change with the same words and numbers.
+ *
+ * When a moment starts, after its screen appears, is `data-at` (base.css): `data-at="3"` is three
+ * staggers (300 ms) in. base.css also turns every animation off for reduced motion.
+ */
+
+.up {
+  animation: up var(--moment-up) var(--ease-out) var(--at, 0s) both;
+}
+
+.in {
+  animation: in var(--moment-in) ease var(--at, 0s) both;
+}
+
+/* Fading out, as a count's old number does while its new one comes in: gone at the end, and gone
+   from the start with reduced motion. */
+.out {
+  opacity: 0;
+  animation: out var(--moment-out) ease var(--at, 0s) both;
+}
+
+.drop {
+  animation: drop var(--moment-drop) var(--ease-out) var(--at, 0s) both;
+}
+
+.rise {
+  animation: rise var(--moment-rise) var(--ease-out) var(--at, 0s) both;
+}
+
+.pop {
+  animation: pop var(--moment-pop) var(--ease-out) var(--at, 0s) both;
+}
+
+/* A ring pulsing out once from where something landed, then gone; with reduced motion, never seen. */
+.pulse {
+  opacity: 0;
+  animation: pulse var(--moment-pulse) ease-out var(--at, 0s) both;
+}
+
+/* A shape filling from the left, as a field fills. */
+.grow {
+  transform-origin: left center;
+  animation: sweep var(--moment-grow) var(--ease-out) var(--at, 0s) both;
+}
+
+/* A step's segment filling from the left as the step finishes. */
+.fill {
+  transform-origin: left center;
+  animation: sweep var(--moment-segment) var(--ease-out) var(--at, 0s) both;
+}
+
+/* A caret travelling with the fill: it starts where `--from` says, and ends where it is. */
+.caret {
+  animation: caret var(--moment-grow) var(--ease-out) var(--at, 0s) both;
+}
+
+@keyframes up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes out {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+
+  70% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(140%);
+  }
+}
+
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  60% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes caret {
+  from {
+    transform: translateX(var(--from, 0));
+  }
+}

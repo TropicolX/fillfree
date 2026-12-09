@@ -1,0 +1,196 @@
+import { ProviderError, type ProviderErrorKind } from '../../ai/errors';
+import type { Moved } from '../../ai/moving';
+import type { NoRoute, Route } from '../../ai/router';
+import type { Action } from '../../agent/action';
+import {
+  runAgent,
+  type AgentPage,
+  type Ending,
+  type Remembered,
+  type RunEvent,
+} from '../../agent/loop';
+import { DEFAULT_POLICY, type NoAiHold, type Policy } from '../../agent/policy';
+import { actingOf, lineOf, type RunLine } from '../../agent/words';
+import type { Answers } from '../../engine/plan';
+import type { LogEntry } from '../../ui/components/ActivityLog';
+import { movedLine } from './agent-words';
+
+/*
+ * The auto-apply agent's run on the application beside the panel (SPEC 4.9): started
+ * at the person's press, it drives the page with their AI, tells each thing it does as a line in
+ * the activity log, rings what it's acting on, and stops the moment they say. The page itself is
+ * the panel's to give (`drivenPage` on the tab); what's shown of all this is the panel's to draw.
+ */
+
+/** What the agent's run needs from the rest of fillfree, each a stand-in in tests. */
+export interface AgentServices {
+  /**
+   * The person's AI for the agent: a strong model that answers in a fixed shape, or why none. It
+   * moves to the next free one as one's allowance is used up, and tells `moved` (`movingOn`).
+   */
+  route: (moved?: Moved) => Promise<Route>;
+  /** What the person has told fillfree: the profile and the saved answers. */
+  answers: () => Promise<Answers>;
+  /** The application's page, driven through fillfree's script on the tab. */
+  page: (answers: Answers) => AgentPage;
+  /** Whether fillfree may use a site yet (SPEC 2.7): asked before the agent goes to one. */
+  mayUse: (address: string) => Promise<boolean>;
+  /** How far the agent goes by itself; "review before submit" until settings say otherwise. */
+  policy?: () => Promise<Policy>;
+  /**
+   * Told once a run that worked on the page is over, however it ended (nothing where the AI
+   * failed): the tracker keeps its record. One that fails never changes how the run ended.
+   */
+  finished?: (ending: Ending | undefined) => Promise<unknown>;
+  /** What the agent is acting on now, to ring on the page, or nothing once it's done. */
+  acting?: (acting: { id: string; doing: 'filling' | 'pressing' } | undefined) => void;
+  /**
+   * Where the employer asks for no AI and the person hasn't chosen to use theirs there, what it
+   * said and its company, for the run to stop before its model is asked (SPEC 2.4; `runAgent`).
+   */
+  heldBy?: (address: string, said: string | undefined) => Promise<NoAiHold | undefined>;
+  now?: () => Date;
+}
+
+/** Where the agent's run is, for the panel to show. */
+export type AgentState =
+  /** Not started: the person can start it. */
+  | { is: 'ready' }
+  /** Starting: finding the person's AI and the page. */
+  | { is: 'starting' }
+  /** No AI of theirs can drive a page, and why: none connected, or none strong enough. */
+  | { is: 'no-ai'; why: NoRoute }
+  /** At work: what it has done, newest last, the one under way marked "Now". */
+  | { is: 'working'; lines: readonly LogEntry[] }
+  /** Over, and how: stopped, handed over, sent, or stuck (`Ending`), with what it did. */
+  | { is: 'ended'; ending: Ending; lines: readonly LogEntry[] }
+  /** Over because the AI failed, and how (a rate limit, a refused key), with what it did. */
+  | { is: 'failed'; kind: ProviderErrorKind | 'unknown'; lines: readonly LogEntry[] };
+
+/**
+ * What the agent is asked to do on an application, by its title. The title is page text, or a
+ * job board's: it reaches the model inside the run's own marked block, never in fillfree's
+ * instructions.
+ */
+export const goalFor = (title: string) =>
+  `Fill the application titled "${title}" up to its submit button, and stop there.`;
+
+/** How much one application may take: turns of the model, and time. */
+const BUDGET = { turns: 60, ms: 15 * 60_000 };
+
+/** A time as the activity log shows it: hours and minutes, on the person's clock. */
+const clock = (at: Date) =>
+  `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+
+/** The agent's run on one application, by its goal; `changed` hears every new state. */
+export function agentRun(
+  services: AgentServices,
+  goal: string,
+  changed: (state: AgentState) => void,
+  /** What earlier runs on this application remembered (`Remembered`). */
+  remembered: Remembered = { newWords: false },
+) {
+  const now = services.now ?? (() => new Date());
+  let lines: LogEntry[] = [];
+  let made = 0;
+  let stopping: AbortController | undefined;
+  let state: AgentState = { is: 'ready' };
+  const set = (next: AgentState) => {
+    state = next;
+    changed(state);
+  };
+
+  /** A line into the log, at `time`. */
+  const add = (line: RunLine, time: string) => {
+    made += 1;
+    lines = [...lines, { id: `line-${String(made)}`, ...line, time }];
+  };
+
+  /** A thing the run did, into the log and onto the page. */
+  const heard = (event: RunEvent) => {
+    services.acting?.(actingOf(event));
+    const line = lineOf(event);
+    // What was under way is done, or didn't take: its "Now" line goes either way.
+    lines = lines.filter(({ time }) => time !== 'Now');
+    if (line !== undefined) add(line, event.is === 'doing' ? 'Now' : clock(now()));
+    set({ is: 'working', lines });
+  };
+
+  /** The work moved to another AI as one's allowance was used up: the log says which, and why. */
+  const moved: Moved = (to, from, until) => {
+    add(movedLine(to, from, clock(new Date(until))), clock(now()));
+    if (state.is === 'working') set({ is: 'working', lines });
+  };
+
+  return {
+    /** Where the run is now. */
+    state: () => state,
+    /**
+     * Starts the run, unless one is under way already; resolves once it's over. `approved` is
+     * the one action the person approved where the last run stopped for review.
+     */
+    start: async (approved?: Action) => {
+      if (state.is === 'starting' || state.is === 'working') return;
+      lines = [];
+      // The stop is there from the first moment: a press while the run is still starting
+      // starts nothing.
+      const stop = new AbortController();
+      stopping = stop;
+      let worked = false;
+      const stopped = () => {
+        if (!stop.signal.aborted) return false;
+        set({ is: 'ended', ending: { why: 'cancelled' }, lines });
+        return true;
+      };
+      set({ is: 'starting' });
+      // Whatever fails, starting included (storage, a tab gone), ends the run as failed, so a
+      // press after it starts a new one.
+      try {
+        const route = await services.route(moved);
+        if (stopped()) return;
+        if (!route.ok) {
+          set({ is: 'no-ai', why: route.reason });
+          return;
+        }
+        const answers = await services.answers();
+        const policy = (await services.policy?.()) ?? DEFAULT_POLICY;
+        if (stopped()) return;
+        const page = services.page(answers);
+        worked = true;
+        set({ is: 'working', lines });
+        const { ending } = await runAgent({
+          goal,
+          page,
+          model: route.provider,
+          budget: BUDGET,
+          policy,
+          mayUse: services.mayUse,
+          signal: stop.signal,
+          onEvent: heard,
+          remembered,
+          ...(approved === undefined ? {} : { approved }),
+          ...(services.heldBy === undefined ? {} : { heldBy: services.heldBy }),
+        });
+        lines = lines.filter(({ time }) => time !== 'Now');
+        set({ is: 'ended', ending, lines });
+        await services.finished?.(ending).catch(() => undefined);
+      } catch (error) {
+        lines = lines.filter(({ time }) => time !== 'Now');
+        set({
+          is: 'failed',
+          kind: error instanceof ProviderError ? error.kind : 'unknown',
+          lines,
+        });
+        // A run that worked on the page before the AI failed still leaves its record.
+        if (worked) await services.finished?.(undefined).catch(() => undefined);
+      } finally {
+        services.acting?.(undefined);
+        if (stopping === stop) stopping = undefined;
+      }
+    },
+    /** Stops the run at once: nothing more is done, and what's under way is the last. */
+    stop: () => {
+      stopping?.abort();
+    },
+  };
+}

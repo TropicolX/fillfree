@@ -1,0 +1,178 @@
+import { ProviderError } from './errors';
+import type {
+  Capabilities,
+  Provider,
+  Request,
+  StreamEvent,
+  StructuredRequest,
+  Usage,
+} from './provider';
+import type { ProviderRef } from './providers';
+
+/*
+ * Live answers kept, for checks that run on them with no key: every request a live run sends is
+ * kept as a fixture, so the checks run in every `pnpm verify`, and recorded again with
+ * LIVE_CHECKS=1. A recording passes each request through to a real provider and keeps
+ * what came back; a replay gives each back once, to a request sent the same way, in whatever order
+ * they're sent. A request is known by a hash of what it sends, so the fixture holds no prompt, and
+ * a request the code now sends differently gets no answer: what was recorded isn't an answer to it.
+ */
+
+/** One request a live run sent, by a hash of what it sent, and what came back. */
+export interface Recorded {
+  /** A SHA-256 of the request: its kind, its messages and its cap on the answer. */
+  readonly sent: string;
+  /** A structured request's name for its shape ("answer"), or "text". */
+  readonly name: string;
+  /** A structured answer's value, as the model gave it. */
+  readonly value?: unknown;
+  /** A text answer's words. */
+  readonly text?: string;
+  readonly model: string;
+  readonly usage?: Usage;
+}
+
+/** A provider that passes each request on, and keeps every one it answered. */
+export interface Recording extends Provider {
+  readonly recorded: readonly Recorded[];
+}
+
+/** A provider that answers from a recording. */
+export interface Replay extends Provider {
+  /**
+   * What went wrong: a request no answer left was recorded for, as it's sent otherwise now, or
+   * once more. Each also fails its request, but the code that sent it may take that as any failed
+   * request.
+   */
+  readonly problems: readonly string[];
+  /** How many recorded requests haven't been sent. */
+  remaining(): number;
+}
+
+/** A hash of what a request sends, as a hex string. */
+async function sentOf(name: string, { messages, maxOutputTokens }: Request): Promise<string> {
+  const key = JSON.stringify([
+    name,
+    messages.map(({ role, content }) => [role, content]),
+    maxOutputTokens ?? null,
+  ]);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** A stream, which a recording doesn't keep: it fails when it's read. */
+const none = (): AsyncIterable<StreamEvent> => ({
+  [Symbol.asyncIterator]: () => ({
+    next: () => Promise.reject(new ProviderError('unavailable', 'A recording keeps no streams.')),
+  }),
+});
+
+/** `provider`, keeping each request it answers: what a live run sends and gets. */
+export function recording(provider: Provider): Recording {
+  const recorded: Recorded[] = [];
+  return {
+    id: provider.id,
+    ref: provider.ref,
+    capabilities: provider.capabilities,
+    recorded,
+    async text(request) {
+      const sent = await sentOf('text', request);
+      const answer = await provider.text(request);
+      recorded.push({
+        sent,
+        name: 'text',
+        text: answer.text,
+        model: answer.model,
+        ...usageOf(answer),
+      });
+      return answer;
+    },
+    async structured<T>(request: StructuredRequest<T>) {
+      const sent = await sentOf(request.name, request);
+      const answer = await provider.structured(request);
+      recorded.push({
+        sent,
+        name: request.name,
+        value: answer.value,
+        model: answer.model,
+        ...usageOf(answer),
+      });
+      return answer;
+    },
+    stream: () => none(),
+  };
+}
+
+const usageOf = ({ usage }: { usage?: Usage }): { usage?: Usage } =>
+  usage === undefined ? {} : { usage };
+
+export interface ReplayOptions {
+  id?: string;
+  ref?: ProviderRef;
+  capabilities?: Partial<Capabilities>;
+}
+
+/**
+ * The answers `recorded` holds, each given back once to a request sent as the one that got it was,
+ * in whatever order they're sent: requests sent at once, as two versions' rewrites are, come back
+ * in either order. A request that matches none left fails, and is said in
+ * `problems`; a structured answer is checked against the request's shape, as a real adapter's is.
+ */
+export function replaying(
+  recorded: readonly Recorded[],
+  {
+    id = 'recorded',
+    ref = { kind: 'anthropic', label: 'recorded' },
+    capabilities,
+  }: ReplayOptions = {},
+): Replay {
+  const used = new Set<number>();
+  let asked = 0;
+  const problems: string[] = [];
+
+  /** The recorded answer to the request sent now, or a failure where none left was sent so. */
+  async function next(name: string, request: Request): Promise<Recorded> {
+    asked += 1;
+    const number = asked;
+    const sent = await sentOf(name, request);
+    const at = recorded.findIndex(
+      (step, index) => !used.has(index) && step.sent === sent && step.name === name,
+    );
+    const step = recorded[at];
+    if (step !== undefined) {
+      used.add(at);
+      return step;
+    }
+    const problem = `Request ${String(number)} (${name}) wasn’t recorded: record again.`;
+    problems.push(problem);
+    throw new ProviderError('invalid-output', problem);
+  }
+
+  return {
+    id,
+    ref,
+    capabilities: {
+      strong: true,
+      structured: true,
+      streaming: false,
+      contextTokens: 200_000,
+      ...capabilities,
+    },
+    problems,
+    remaining: () => recorded.length - used.size,
+    async text(request) {
+      const step = await next('text', request);
+      return { text: step.text ?? '', model: step.model, ...usageOf(step) };
+    },
+    async structured<T>(request: StructuredRequest<T>) {
+      const step = await next(request.name, request);
+      const parsed = request.schema.safeParse(step.value);
+      if (!parsed.success) {
+        problems.push(`The answer recorded for ${request.name} doesn’t fit its shape now.`);
+        throw new ProviderError('invalid-output', `The answer didn’t match ${request.name}.`);
+      }
+      return { value: parsed.data, model: step.model, ...usageOf(step) };
+    },
+    stream: () => none(),
+  };
+}

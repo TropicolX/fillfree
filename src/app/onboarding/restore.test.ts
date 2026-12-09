@@ -1,0 +1,50 @@
+import 'fake-indexeddb/auto';
+import { Dexie } from 'dexie';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CURRENT_SCHEMA_VERSION } from '../../storage/backup';
+import { AppDb } from '../../storage/db';
+import { SettingsRepository } from '../../storage/settings';
+import { restoreBackup } from './restore';
+
+const backup = (contents: object) =>
+  new File([JSON.stringify(contents)], 'fillfree-backup.json', { type: 'application/json' });
+
+const valid = (schemaVersion = CURRENT_SCHEMA_VERSION) => ({
+  format: 'fillfree-export',
+  version: 1,
+  schemaVersion,
+  exportedAt: '2026-11-28T10:00:00.000Z',
+  tables: { settings: [{ key: 'theme', value: 'dark' }] },
+});
+
+describe('restoring a backup from the welcome', () => {
+  let db: AppDb;
+  beforeEach(() => {
+    db = new AppDb(crypto.randomUUID());
+  });
+  afterEach(async () => {
+    db.close();
+    await Dexie.delete(db.name);
+  });
+
+  it('restores what the backup holds', async () => {
+    await restoreBackup(db, backup(valid()));
+
+    expect(await new SettingsRepository(db).get('theme')).toBe('dark');
+  });
+
+  it("says, in fillfree's voice, why a file can't be restored, and changes nothing", async () => {
+    await new SettingsRepository(db).set('theme', 'light');
+
+    await expect(restoreBackup(db, new File(['not json'], 'notes.txt'))).rejects.toThrow(
+      "that file isn't a fillfree backup. nothing changed.",
+    );
+    await expect(restoreBackup(db, backup({ format: 'something else' }))).rejects.toThrow(
+      "that file isn't a fillfree backup. nothing changed.",
+    );
+    await expect(restoreBackup(db, backup(valid(CURRENT_SCHEMA_VERSION + 1)))).rejects.toThrow(
+      'that backup comes from a newer fillfree. update fillfree, then try again.',
+    );
+    expect(await new SettingsRepository(db).get('theme')).toBe('light');
+  });
+});

@@ -1,0 +1,135 @@
+/* "Say it" beside a box (SPEC 4.14's "talk instead of type"): the button, then where the person
+   would be heard, what's happening, or what went wrong. */
+
+.say {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+/* "Say it" and "Stop" in one cell, one of them seen, so the button is always the wider's width. */
+.labels {
+  display: grid;
+}
+
+.label {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+}
+
+.label:not([data-shown]) {
+  visibility: hidden;
+}
+
+.icon {
+  width: var(--icon-mic);
+  height: var(--icon-mic);
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+/* The microphone alone, in the end of the box it fills, as tall as the box so it's a full target:
+   where a card is too narrow for the button's words beside the box, which squeezed the box to 22
+   characters. The box keeps room for it. */
+.inside {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-input);
+  background: none;
+  color: var(--panel-muted);
+  cursor: pointer;
+}
+
+.inside[data-hovered] {
+  color: var(--panel-text);
+}
+
+.inside[data-pressed] {
+  transform: scale(var(--press-scale));
+}
+
+/* Inside the box's edge, so the ring isn't cut by the box round it. */
+.inside[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-width) - var(--border-control));
+}
+
+/* "Stop", as the stop pill marks it: a small square in the stop colour, still, never pulsing. */
+.stopMark {
+  width: var(--stop-mark);
+  height: var(--stop-mark);
+  border-radius: var(--radius-stop);
+  background: var(--stop);
+}
+
+/* Scrolled to as it's said, with room under it: in a card that scrolls, down to the card's end. */
+.ask,
+.status,
+.problem,
+.refused {
+  scroll-margin-bottom: var(--space-2);
+}
+
+/* A refused microphone, and the way to allow it elsewhere, under it. */
+.refused {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.words {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+/* What's happening, seen under the box; heard from `.spoken`, a live region there even when quiet,
+   so what it says next is heard, though nothing is seen. */
+.status {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-small);
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

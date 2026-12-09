@@ -1,0 +1,700 @@
+import { typedOf } from '../../bank/new-facts';
+import { leftoverFor, workedFor } from '../../companies/leftover';
+import { wordsFor } from '../../companies/here';
+import { namedOn } from '../../writing/people';
+import { jobsOf } from '../../writing/tense';
+import { plan } from '../../engine/plan';
+import { runOn, stepsLeft } from '../../engine/run';
+import { answering } from './answering';
+import type { Desk } from './desk';
+import type { Field, FieldOption } from '../../page/snapshot/fields';
+import { companyKey } from '../../jobs/match';
+import { noAiAsked } from '../../research/no-ai';
+import { holding } from './holding';
+import { opening } from './opening';
+import { offering, type Typed } from './offering';
+import { placing } from './places';
+import { proposedOf } from './proposed';
+import type { Applying, NoAiHere, PanelServices, Seen, ToldHere } from './seen';
+import type { NoAiChoice } from '../../companies/no-ai-choice';
+import { ticking } from './ticking';
+import { searching } from './searching';
+import { capturing } from './capturing';
+import { cardNow, cardsFor } from './cards';
+import { drafting } from './drafting';
+import { done, startOf } from './start';
+import { noting } from './noting';
+import { tapping } from './tapping';
+import { telling } from './telling';
+import { undoing } from './undoing';
+
+export type { PanelServices, Seen } from './seen';
+
+/*
+ * What the side panel knows about the page beside it, and what it does there: it looks, plans the
+ * form with what the person has told fillfree, and fills it when they say. Plain code with no
+ * screen of its own, so the panel's view only draws what this says. Looking and running are
+ * here; answering a card, opening a list and undoing a run are each in a file of their own, and
+ * share what's held of the page through a `Desk`.
+ */
+
+/**
+ * How many more times the panel looks by itself at an application that shows no question, and
+ * how far apart: about three seconds in all. Some pages draw their form after they load
+ * (Ashby's does), and a panel that looked too soon would say there was no form and stay that
+ * way.
+ */
+const LOOKS_FOR_A_FORM = 5;
+const BETWEEN_LOOKS = 600;
+
+/**
+ * The panel's side of an application (SPEC 4.7): what's beside it, the form planned, and a run
+ * when the person asks for one. A run fills only; nothing is ever submitted. While a run is on,
+ * the page is left to it: a change of tab is looked at once the run is over.
+ */
+export function createApplication({
+  look,
+  watch,
+  answers,
+  formIn,
+  reload,
+  keepResume,
+  keepAnswer,
+  kept,
+  theirs,
+  whereIs,
+  companyAt,
+  told,
+  stories,
+  taps,
+  turnOffKind,
+  views,
+  sort,
+  hooks,
+  site,
+  webSearch,
+  noAi,
+  write,
+  two,
+  changes,
+  reasons,
+  records,
+  pace = () => 0,
+  now = () => new Date(),
+  wait = (ms) =>
+    new Promise<void>((over) => {
+      setTimeout(over, ms);
+    }),
+}: PanelServices) {
+  let seen: Seen = { is: 'looking' };
+  const placesOf = placing(whereIs, now);
+  // The pages the person asked fillfree to read where it waits to be asked (SPEC 2.4), by tab.
+  const askedPages = new Set<string>();
+  const listeners = new Set<() => void>();
+  const show = (next: Seen) => {
+    // With what came for the tap card meanwhile, which what waited on the page didn't see.
+    seen = tap.latest(next);
+    for (const listener of listeners) listener();
+  };
+  // The latest look is the only one that counts: an older one that answers late is dropped.
+  let looks = 0;
+  let running = false;
+  // Asked afresh each time: a run can start while a look waits on the page.
+  const busy = () => running;
+  let stopping = false;
+  let changedMeanwhile = false;
+  // What's being done on the page now, over when it is. A press that comes meanwhile and can
+  // wait its turn (an undo, going back to an answer) is done once the page is free, and never
+  // dropped: after a card's answer the panel may be reading the next list for half a second,
+  // and whoever presses "Undo the fill" then has still pressed it. Not during a run, though:
+  // neither is offered while one is on, and a run has "Stop".
+  let under: Promise<void> = Promise.resolve();
+  let inRun = false;
+  /**
+   * Waits until the page is free, then does `then` at once: never while a run is on. The look
+   * and the doing are one step. With a tick between them, the answer just finished would start
+   * reading the next card's list in it, and the press would find the page busy again and be
+   * dropped after all.
+   */
+  const whenFree = async (then: () => unknown): Promise<void> => {
+    while (running && !inRun) await under;
+    if (!running) await then();
+  };
+  const desk: Desk = {
+    formIn,
+    keepResume,
+    keepAnswer,
+    now,
+    wait,
+    seen: () => seen,
+    show,
+    busy,
+    alone,
+    lookNow: () => lookNow(),
+    held: undefined,
+    total: 0,
+    began: false,
+    known: new Map(),
+    put: [],
+    answered: [],
+    adds: [],
+  };
+  // Nothing of an application whose employer asks for no AI goes to their AI until they choose to
+  // use it (SPEC 2.4): set at each look, for the application it's of.
+  let aiHeld = false;
+  const ai = holding(() => aiHeld, {
+    stories,
+    views,
+    sort,
+    hooks,
+    site,
+    webSearch,
+    write,
+    two,
+  });
+  const { open, settle } = opening(desk);
+  const { answer, attach } = answering(desk, settle);
+  const { tick, untick } = ticking(desk, settle);
+  const undo = undoing(desk);
+  const search = searching(desk);
+  const story = telling(desk, ai.stories, turnOffKind);
+  const offer = offering(desk, ai.stories);
+  // The bank and their choices of how it writes as them, read afresh before a draft is written:
+  // an entry made private since is never sent, and a change in Settings reaches the next draft.
+  const draft = drafting(desk, () => story.asking(), {
+    write: ai.write,
+    two: ai.two,
+    changes,
+    reasons,
+    records,
+  });
+  /**
+   * A card's answer into the form, with what's new in their words offered to keep as a story
+   * once it went in: their words as typed, or what they typed of a draft.
+   */
+  const answerThen = (
+    id: string,
+    given: string | FieldOption,
+    typed = typeof given === 'string' ? given : undefined,
+    source: Typed = 'typed',
+  ): Promise<void> => offer.answer(seen, id, typed, source, () => answer(id, given));
+  // A why card's draft, on their AI, read afresh as a question's draft is.
+  const note =
+    ai.write === undefined ? undefined : noting(desk, ai.write, () => story.asking(), changes);
+  const tap = tapping(
+    desk,
+    taps,
+    answerThen,
+    turnOffKind,
+    ai.views,
+    ai.hooks,
+    ai.site,
+    ai.webSearch,
+    note,
+    () => aiHeld,
+  );
+  /**
+   * The question whose card the panel shows now at this application, by its field's ID, as
+   * `ApplicationView` finds it: none until the run is done with what it can fill, while an answer
+   * gone back to has the card, or where the panel is beside another application.
+   */
+  const cardShown = (tabId: number, title: string): string | undefined => {
+    if (seen.is !== 'application' || seen.tabId !== tabId || seen.title !== title) return undefined;
+    if (seen.changing !== null) return undefined;
+    if (seen.run.state !== 'filled' && seen.run.state !== 'nothing') return undefined;
+    const { steps, aside, resumeKept, typed } = seen;
+    return cardNow(steps, aside, { resumeKept, typed })?.id;
+  };
+  const capturesOf = capturing(
+    story,
+    tap,
+    { stories: ai.stories, taps, sort: ai.sort },
+    () => {
+      void lookNow();
+    },
+    cardShown,
+  );
+
+  /**
+   * The sentence asking applicants not to use AI (SPEC 2.4): the form's own, in its questions and
+   * their hints, else its job's posting's; none where neither asks, or the posting can't be read.
+   */
+  const noAiRule = async (address: string | undefined, fields: readonly Field[]) =>
+    noAiAsked(fields.flatMap(({ group, label, hint }) => [group, label, hint])) ??
+    (address === undefined ? undefined : await noAi?.asked(address).catch(() => undefined));
+
+  // What they chose where an employer asks for no AI, for one application: where its company
+  // isn't known, or keeping the choice for it failed (DESIGN 6). By the application's key.
+  const chosenHere = new Map<string, NoAiChoice>();
+  // The application whose employer asks for no AI, as the last look found it, and the one whose
+  // choice they're changing: the choices show again there until they press one.
+  let noAiAt: { key: string; company?: string } | undefined;
+  let changingAt: string | undefined;
+
+  /**
+   * What they chose where an employer asks for no AI: at this application, where it was kept for
+   * it alone, else at its company; nothing where they haven't.
+   */
+  const chosenAt = async (company: string | undefined, key: string) => {
+    const kept =
+      company === undefined ? undefined : await noAi?.chosenAt(company).catch(() => undefined);
+    const chose = chosenHere.get(key) ?? kept;
+    return chose === undefined ? {} : { chose };
+  };
+
+  /**
+   * Keeps what they chose where an employer asks for no AI at an application: for its company,
+   * else for the application alone, by its key. Writing their own holds their AI at once, and a
+   * look begun before the press says nothing over it; the page is looked at again.
+   */
+  const chooseAt = async (at: { key: string; company?: string }, choice: NoAiChoice) => {
+    looks += 1;
+    changingAt = undefined;
+    if (choice === 'myself') aiHeld = true;
+    chosenHere.set(at.key, choice);
+    if (at.company !== undefined && noAi !== undefined) {
+      const kept = await noAi.keep(at.company, choice).catch(() => false);
+      if (kept) chosenHere.delete(at.key);
+    }
+    await lookNow();
+  };
+
+  /** One thing done on the page at a time, and a fresh look if the page changed under it. */
+  async function alone(work: () => Promise<void>): Promise<boolean> {
+    running = true;
+    let over: () => void = () => undefined;
+    under = new Promise<void>((done) => {
+      over = done;
+    });
+    try {
+      await work();
+    } catch {
+      // The page went from under it (closed, or loaded again): look at what's there now.
+      changedMeanwhile = true;
+    } finally {
+      running = false;
+      over();
+    }
+    if (!changedMeanwhile) return true;
+    changedMeanwhile = false;
+    await lookNow();
+    return false;
+  }
+
+  /** Looks at what's beside the panel; `sooner` is how many of its own looks came just before. */
+  async function lookNow(sooner = 0): Promise<void> {
+    if (busy()) {
+      changedMeanwhile = true;
+      return;
+    }
+    const mine = ++looks;
+    /**
+     * Whether this look's answer is still wanted: it's the latest, and no run began while it
+     * waited. One a run overtook says nothing over the run, a failure included, and is made
+     * again once the run is over.
+     */
+    const wanted = () => {
+      if (mine !== looks) return false;
+      if (busy()) changedMeanwhile = true;
+      return !busy();
+    };
+    try {
+      const [beside, answered, earlier, theirAi] = await Promise.all([
+        // When this look began, said with its reads: one a newer look overtakes may read the
+        // page after it, and the page's script then knows to keep measuring from the newer.
+        look(now().getTime(), (tabId, page) => askedPages.has(`${String(tabId)} ${page}`)),
+        answers(),
+        // What can't be read is left out: the form is still read and filled without it.
+        kept?.().catch(() => []) ?? [],
+        // As it is, not as a hold on the last application left it: whether they have an AI.
+        stories?.asking().catch(() => undefined),
+      ]);
+      if (!wanted()) return;
+      if (beside.is !== 'application') {
+        aiHeld = false;
+        noAiAt = undefined;
+        show(beside);
+        return;
+      }
+      // Where the job is posted, from its board, for a question about the right to work that
+      // names no country (`placesOf`); the company it's for, for an answer kept from it to mark;
+      // and whose names count, but this application's, for the check before an answer goes in
+      // (SPEC 4.14's company names). A look that waited for them may be overtaken.
+      const address = beside.address;
+      const [jobIn, company, named, rule] = await Promise.all([
+        address === undefined ? undefined : placesOf(address),
+        address === undefined ? undefined : companyAt?.(address).catch(() => undefined),
+        theirs?.(address).catch(() => undefined),
+        noAiRule(address, beside.fields),
+      ]);
+      if (!wanted()) return;
+      // Where the employer asks for no AI and they have one, what they chose at the company; and
+      // until they chose their AI, it's held for this application, before anything is drafted.
+      // An application is known by its address, else by its tab and title.
+      const key = address ?? `${String(beside.tabId)} ${beside.title}`;
+      // A company is named, and its choice kept, only where its name has a word to key it by.
+      const name = company?.name;
+      const at = {
+        key,
+        ...(name === undefined || companyKey(name) === '' ? {} : { company: name }),
+      };
+      // What they told this company before, where they've sent it an application (SPEC 2.4).
+      const sent =
+        company === undefined || address === undefined
+          ? []
+          : ((await told?.(company, address).catch(() => [])) ?? []);
+      const [latest] = sent;
+      const toldHere: ToldHere | null =
+        latest === undefined ? null : { company: company?.name ?? latest.company, sent };
+      const here: NoAiHere | null =
+        rule === undefined || theirAi?.canHear !== true
+          ? null
+          : {
+              said: rule,
+              ...(at.company === undefined ? {} : { company: at.company }),
+              ...(await chosenAt(at.company, key)),
+              ...(changingAt === key ? { changing: true as const } : {}),
+            };
+      if (!wanted()) return;
+      noAiAt = here === null ? undefined : at;
+      aiHeld = here !== null && here.chose !== 'their-ai';
+      const asking = aiHeld && theirAi !== undefined ? { ...theirAi, canHear: false } : theirAi;
+      const read = {
+        ...answered,
+        ...(jobIn === undefined ? {} : { jobIn }),
+        ...(company === undefined ? {} : { company }),
+        ...(named === undefined ? {} : { theirs: named }),
+      };
+      const steps = plan(beside.fields, read);
+      desk.held = read;
+      desk.adds = beside.adds ?? [];
+      desk.total = steps.length;
+      desk.began = false;
+      desk.known = new Map();
+      desk.put = [];
+      desk.answered = [];
+      const { tabId, frame, title } = beside;
+      const writing = {
+        profileId: read.profile?.id ?? null,
+        ...(read.profile === undefined
+          ? {}
+          : { jobs: jobsOf(read.profile), named: namedOn(read.profile) }),
+      };
+      // No story twice in one application, nor one their AI said doesn't answer its question
+      // (SPEC 4.14's fit check): the capture card knows which are taken.
+      // A question's kind here: its wording's, or their AI's where it sorted it.
+      const kindOf = capturesOf.kindsAt({ tabId, title });
+      const notFor = draft.notFor(
+        { tabId, title },
+        cardsFor(steps),
+        asking?.entries ?? [],
+        writing,
+        kindOf,
+      );
+      const captures = capturesOf(
+        { tabId, title, address: beside.address },
+        steps,
+        read,
+        asking,
+        notFor,
+        earlier,
+      );
+      show({
+        is: 'application',
+        tabId,
+        frame,
+        title,
+        steps,
+        proposed: proposedOf(steps, read, desk.adds),
+        run: startOf(steps, read, desk.adds),
+        filled: [],
+        unsure: [],
+        aside: [],
+        said: null,
+        opening: null,
+        typed: [],
+        found: null,
+        resumeKept: read.resume !== undefined,
+        // Each with this company's name in place of another's it names, where that's known and
+        // isn't one they've worked at, else as it was, for them to put right on its card (SPEC
+        // 4.14's company names).
+        kept: earlier.map((each) => ({
+          question: each.question,
+          words: wordsFor(each, company, workedFor(read)) ?? each.words,
+        })),
+        leftover: leftoverFor(read) ?? null,
+        undoable: false,
+        undone: null,
+        changeable: false,
+        canTone: write !== undefined && asking?.canHear === true,
+        noAi: here,
+        told: toldHere,
+        changing: null,
+        storyOffer: null,
+        ...captures,
+        // The questions the bank covers, each drafted on its own card from one entry (SPEC 4.14);
+        // the story card's question only from the story told there, as the card closes.
+        drafts: draft.draftsOf(
+          { tabId, title, address: beside.address },
+          cardsFor(steps),
+          asking?.entries ?? [],
+          writing,
+          asking?.canHear === true,
+          captures.story?.id,
+          kindOf,
+        ),
+      });
+      // No form there yet is said at once, and looked at again without being asked: the look
+      // counts only if nothing else has looked meanwhile, and no run is on.
+      if (steps.length === 0 && sooner < LOOKS_FOR_A_FORM) {
+        void wait(BETWEEN_LOOKS).then(() =>
+          mine === looks && !busy() ? lookNow(sooner + 1) : undefined,
+        );
+      }
+    } catch {
+      if (wanted()) show({ is: 'failed' });
+    }
+  }
+
+  async function fill(): Promise<void> {
+    const answers = desk.held;
+    if (seen.is !== 'application' || busy() || answers === undefined) return;
+    desk.began = true;
+    stopping = false;
+    // The application as the run leaves it, step by step: while a run is on, nothing else is shown.
+    let filling: Applying = { ...seen, run: { state: 'filling' }, undone: null };
+    inRun = true;
+    const stands = await alone(async () => {
+      show(filling);
+      const result = await runOn(formIn(filling.tabId, filling.frame), answers, {
+        pace: pace(),
+        stopped: () => stopping,
+        onAttached: (step, name) => {
+          desk.put.push([step.field.id, name]);
+          filling = {
+            ...filling,
+            steps: filling.steps.map((each) =>
+              each.field.id === step.field.id ? done(each) : each,
+            ),
+            filled: [...filling.filled, { topic: step.topic, from: 'file', at: now() }],
+          };
+          show(filling);
+        },
+        onFilled: (step, value) => {
+          desk.put.push([step.field.id, value]);
+          filling = {
+            ...filling,
+            steps: filling.steps.map((each) =>
+              each.field.id === step.field.id ? done(each) : each,
+            ),
+            filled: [...filling.filled, { topic: step.topic, from: step.from, at: now() }],
+            unsure: step.fit.sure ? filling.unsure : [...filling.unsure, step.field.id],
+          };
+          show(filling);
+        },
+      });
+      const filled = filling.filled.length;
+      // Counted against the form as the run left it, as an answer on a card is: the page may
+      // ask more than when the panel looked, as a form's own "Add" makes it.
+      desk.total = result.after.length;
+      const { total } = desk;
+      show({
+        ...filling,
+        undoable: desk.put.length > 0,
+        undone: null,
+        steps: result.after,
+        proposed: proposedOf(result.after, answers, desk.adds),
+        run: result.stopped
+          ? { state: 'stopped', filled, total }
+          : { state: 'filled', filled, total, yours: stepsLeft(result.after).length },
+      });
+    }).finally(() => {
+      inRun = false;
+    });
+    if (stands) await settle();
+  }
+
+  /** Sets questions aside, or brings them all back, unless a run or an answer is under way. */
+  const setAside = (aside: (now: readonly string[]) => readonly string[]) => {
+    if (seen.is !== 'application' || busy()) return;
+    desk.began = true;
+    show({ ...seen, aside: aside(seen.aside), said: null });
+    void settle();
+  };
+
+  // Each a function of its own, not a method, so the view can be handed one as it is.
+  return {
+    /** What the panel shows now: the same object until it changes. */
+    seen: () => seen,
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    /** Looks now, and again whenever the tab beside may have changed. Returns a function that stops. */
+    start: (): (() => void) => {
+      void lookNow();
+      return watch((turned) => {
+        // A form's next page counts only where it's the form shown. Another window's tab, or
+        // another frame of this one (a cookie box drawn on an employer's page around a board's
+        // form), would put the panel back to its start for nothing.
+        const shown =
+          turned === undefined ||
+          (seen.is === 'application' && seen.tabId === turned.tabId && seen.frame === turned.frame);
+        if (shown) void lookNow();
+      });
+    },
+    /** Fills what code can: the whole form, or the rest of it after a stop. */
+    fill,
+    /**
+     * Takes out of the page what the runs on this visit put in, where it's still as they left
+     * it: once whatever is being done there now is over.
+     */
+    undo: (): Promise<void> => whenFree(undo),
+    /** Stops a run before its next field. */
+    stop: () => {
+      stopping = true;
+    },
+    /**
+     * Puts the person's answer to a card into the form: a choice of the form's, or their words,
+     * whose new facts are then offered to keep as a story.
+     */
+    answer: (id: string, given: string | FieldOption) => answerThen(id, given),
+    /**
+     * A question's draft filled in, as they left it: what they typed of it is offered to keep as a
+     * story, as a tap card's is, and the draft's own words never are. A draft their AI wrote that
+     * they changed is kept as a change, to learn how they write from.
+     */
+    fillDraft: (id: string, words: string) => {
+      draft.filled(id, words);
+      const drafted =
+        seen.is === 'application' ? (seen.drafts.find((each) => each.id === id)?.words ?? '') : '';
+      return answerThen(
+        id,
+        words,
+        typedOf(words, drafted, ''),
+        words === drafted.trim() ? 'typed' : 'edited-draft',
+      );
+    },
+    /** Puts a file the person chose on a card into the form's file input. */
+    attach,
+    /** Ticks a card's box on the page, or the boxes named of its group. */
+    tick,
+    /** Reads what a box that lists only what's typed into it offers for the person's words. */
+    search,
+    /** Unticks the tick being gone back to, so its question is asked afresh. */
+    untick,
+    /**
+     * Goes back to the last answer given on a card, to change it: its card is shown again. At
+     * once where the page is free, and else once the answer on its way there is in, which is
+     * then the last.
+     */
+    change: () => {
+      const goBack = () => {
+        const last = desk.answered.at(-1);
+        if (seen.is === 'application' && !busy() && last !== undefined) {
+          show({ ...seen, changing: last, said: null });
+        }
+      };
+      if (busy()) void whenFree(goBack);
+      else goBack();
+    },
+    /** Keeps the answer gone back to as it is, and carries on from where the cards were. */
+    keep: () => {
+      if (seen.is === 'application' && !busy()) show({ ...seen, changing: null });
+    },
+    /** Sets a card's question aside, to be answered on the page, letting its draft's request go. */
+    skip: (id: string) => {
+      draft.stop(id);
+      setAside((now) => (now.includes(id) ? now : [...now, id]));
+    },
+    /** Brings back every question set aside, to be asked again, a list that gave nothing too. */
+    askAgain: () => {
+      for (const [id, choices] of desk.known) if (choices.length === 0) desk.known.delete(id);
+      setAside(() => []);
+    },
+    /** Opens a card's list on the page to read its choices, when the person asks to see them. */
+    open: async (id: string): Promise<void> => {
+      if (await open(id, true)) await settle();
+    },
+    /** Keeps what the story card has been told so far, as one entry in the answer bank. */
+    keepStory: story.keep,
+    /** Closes the story card, its question's card drafted from the story kept (the payoff). */
+    closeStory: (): Promise<void> => story.close(draft.payoff),
+    /** "Don't ask me this kind again" on the story card. */
+    turnOffStory: story.turnOff,
+    /** What the person's AI hears in a story, for the story card's check of the facts. */
+    hearStory: story.hear,
+    /** Writes the draft of a question the bank covers, once its card shows. */
+    writeDraft: draft.write,
+    /** "Make it brief and positive" on a delicate question's card, with their words in its box. */
+    tone: draft.tone,
+    /** "Use another story" on a question's card, with what's in its box as they left it. */
+    swapDraft: draft.swap,
+    /** "Use this one" under one of a card's two versions: the first (0) or the second (1). */
+    pickVersion: draft.pick,
+    /** "Not quite me" on a draft their AI wrote, with the one reason they gave. */
+    notQuite: draft.notQuite,
+    /** The tap card's answer: into the form, then kept on the how-I-work shelf. */
+    useTaps: tap.use,
+    /** The why card's draft on their AI, where it has one. */
+    writeTaps: tap.writeWhy,
+    /** They'd rather type the tap card's question themselves. */
+    typeTaps: tap.type,
+    /** The why card's press on its company's site: asks the browser where needed, then reads it. */
+    readSite: tap.readSite,
+    /** The why card's press on its web search: runs it on their AI. */
+    searchWeb: tap.searchWeb,
+    /** "Don't ask me this kind again" on the tap card. */
+    turnOffTaps: tap.turnOff,
+    /**
+     * "Write my own answers" or "Use my AI anyway" where an employer asks for no AI (DESIGN 6):
+     * kept for its company, else for this application alone, and the page looked at again with
+     * it. Writing their own holds their AI at once, before the look, and a look begun before the
+     * press says nothing over it: one at another of the company's applications would read the
+     * company's old choice while the new one is being kept.
+     */
+    chooseNoAi: async (choice: NoAiChoice): Promise<void> => {
+      const at = noAiAt;
+      if (at === undefined) return;
+      await chooseAt(at, choice);
+    },
+    /**
+     * The same, where the agent's run stopped for it (SPEC 2.4): for the company it named, else
+     * for the application at the address it stopped at alone.
+     */
+    chooseNoAiFor: (address: string, company: string | undefined, choice: NoAiChoice) =>
+      chooseAt({ key: address, ...(company === undefined ? {} : { company }) }, choice),
+    /**
+     * What they chose where an employer asks for no AI, at the application at this address alone:
+     * where its company isn't known, or keeping it for the company failed. For the agent's run,
+     * held as the panel is.
+     */
+    noAiChosenHere: (address: string): NoAiChoice | undefined => chosenHere.get(address),
+    /** "Change" by what they chose: both choices again, their AI as it was until they press one. */
+    changeNoAi: (): void => {
+      if (noAiAt === undefined || seen.is !== 'application' || seen.noAi === null) return;
+      changingAt = noAiAt.key;
+      show({ ...seen, noAi: { ...seen.noAi, changing: true } });
+    },
+    /** "Keep it" on "Keep this as a story?". */
+    keepOffer: offer.keep,
+    /** "No thanks" on "Keep this as a story?". */
+    dropOffer: offer.drop,
+    /** Looks at the page again, when asked. */
+    again: () => lookNow(),
+    /** Reads a page fillfree reads only when asked: the person asked, for this page. */
+    readHere: () => {
+      if (seen.is !== 'ask') return Promise.resolve();
+      askedPages.add(`${String(seen.tabId)} ${seen.page}`);
+      return lookNow();
+    },
+    /** Loads the page beside the panel again, which puts fillfree's script there. */
+    reload: () => {
+      if (seen.is === 'unread' || seen.is === 'application') reload(seen.tabId);
+    },
+  };
+}
+
+export type Application = ReturnType<typeof createApplication>;

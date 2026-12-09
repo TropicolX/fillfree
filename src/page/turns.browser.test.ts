@@ -1,0 +1,225 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { snapshotOf } from './snapshot/fields';
+import { ElementIds } from './snapshot/ids';
+import { watchTurns } from './turns';
+
+/*
+ * A form of several pages at one address, watched on a real page: another page of it in place of
+ * the one read is told of, and nothing else that changes in a form is.
+ */
+
+const STILL = 20;
+
+const FIRST = `
+  <label for="first">First name</label><input id="first">
+  <label for="last">Last name</label><input id="last">
+  <label for="email">Email</label><input id="email" type="email">`;
+const SECOND = `
+  <label for="phone">Phone</label><input id="phone" type="tel">
+  <label for="why">Why us?</label><textarea id="why"></textarea>`;
+
+const stopping: (() => void)[] = [];
+
+afterEach(() => {
+  for (const stop of stopping.splice(0)) stop();
+  document.body.replaceChildren();
+});
+
+/** A form on the page, read as the panel reads it, and watched; `turns` counts what's told. */
+function watched(html: string, { read = true } = {}) {
+  const form = document.createElement('form');
+  form.innerHTML = html;
+  document.body.append(form);
+  const ids = new ElementIds();
+  let turns = 0;
+  const watch = watchTurns(document, ids, () => (turns += 1), { still: STILL, atMost: 200 });
+  stopping.push(watch.stop);
+  // The panel's look, begun at time 10 by its clock.
+  if (read) watch.read(snapshotOf(document, ids), 10);
+  return { form, ids, watch, turns: () => turns };
+}
+
+/** Long enough for the page to be still and read again, several times over. */
+const settled = () => new Promise((done) => setTimeout(done, STILL * 6));
+
+describe('another page of the form in place of the one read', () => {
+  it('is told of once, when “Next” swaps the questions', async () => {
+    const { form, turns } = watched(FIRST);
+
+    form.innerHTML = SECOND;
+    await settled();
+
+    expect(turns()).toBe(1);
+  });
+
+  it('is told of once the next page is there, when the form empties first while it loads', async () => {
+    const { form, turns } = watched(FIRST);
+
+    form.replaceChildren();
+    await settled();
+    expect(turns()).toBe(0);
+
+    form.innerHTML = SECOND;
+    await settled();
+    expect(turns()).toBe(1);
+  });
+
+  it('is told of when the page read is hidden and the next one shown', async () => {
+    const { form, turns } = watched(
+      `<div id="one">${FIRST}</div><div id="two" hidden>${SECOND}</div>`,
+    );
+
+    form.querySelector('#one')?.setAttribute('hidden', '');
+    form.querySelector('#two')?.removeAttribute('hidden');
+    await settled();
+
+    expect(turns()).toBe(1);
+  });
+
+  it('is told of each time, back and forth', async () => {
+    const { form, watch, ids, turns } = watched(FIRST);
+
+    form.innerHTML = SECOND;
+    await settled();
+    // The panel looks again, as the turn makes it.
+    watch.read(snapshotOf(document, ids), 20);
+    form.innerHTML = FIRST;
+    await settled();
+
+    expect(turns()).toBe(2);
+  });
+
+  it('is told of when the next page shows beside the last for a moment before the last goes, as in a slide', async () => {
+    const { form, turns } = watched(FIRST);
+
+    form.insertAdjacentHTML('beforeend', SECOND);
+    await settled();
+    expect(turns()).toBe(0);
+
+    for (const id of ['first', 'last', 'email']) {
+      form.querySelector(`[for="${id}"]`)?.remove();
+      form.querySelector(`#${id}`)?.remove();
+    }
+    await settled();
+    expect(turns()).toBe(1);
+  });
+
+  it('is told of when a form comes where the page read had none', async () => {
+    const { form, turns } = watched('<p>Apply for this job</p>');
+
+    form.innerHTML = FIRST;
+    await settled();
+
+    expect(turns()).toBe(1);
+  });
+});
+
+describe('reads that come late, and reads that come since', () => {
+  it('a read of the next page by a look the panel dropped doesn’t hide the change', async () => {
+    // As a page loads the panel looks several times, keeps the newest look and drops the
+    // others; one begun before the newest may read the page after it turned.
+    const { form, watch, ids, turns } = watched(FIRST);
+
+    form.innerHTML = SECOND;
+    watch.read(snapshotOf(document, ids), 5);
+    await settled();
+
+    expect(turns()).toBe(1);
+  });
+
+  it('a form the panel has read since it came, after a first read found none, is no turn', async () => {
+    // A board's frame can be read before its form is drawn; the panel's newer look reads it.
+    const { form, watch, ids, turns } = watched('<p>Loading…</p>');
+
+    form.innerHTML = FIRST;
+    watch.read(snapshotOf(document, ids), 20);
+    await settled();
+    // A run fills it, and the page changes as it does.
+    form.querySelector('#first')?.setAttribute('class', 'filled');
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+
+  it('a read that says no time, as a run’s does, isn’t a look and doesn’t hide the change', async () => {
+    // The person presses "Next" while a run is reading the page.
+    const { form, watch, ids, turns } = watched(FIRST);
+
+    form.innerHTML = SECOND;
+    watch.read(snapshotOf(document, ids));
+    await settled();
+
+    expect(turns()).toBe(1);
+  });
+});
+
+describe('what changes in a form and isn’t another page', () => {
+  it('a question added under an answer, as a follow-up', async () => {
+    const { form, turns } = watched(FIRST);
+
+    form.insertAdjacentHTML('beforeend', '<label for="more">Tell us more</label><input id="more">');
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+
+  it('a list opened, its choices drawn', async () => {
+    const { form, turns } = watched(
+      `${FIRST}<label for="where">Where?</label><input id="where" role="combobox" aria-controls="places">`,
+    );
+
+    form.insertAdjacentHTML(
+      'beforeend',
+      '<ul id="places" role="listbox"><li role="option">Oslo</li><li role="option">Bergen</li></ul>',
+    );
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+
+  it('fields gone with nothing in their place', async () => {
+    const { form, turns } = watched(FIRST);
+
+    form.replaceChildren();
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+
+  it('half the fields swapped, as a question changed for another by an answer', async () => {
+    const { form, turns } = watched(
+      '<label for="a">Country</label><input id="a"><label for="b">State</label><input id="b">',
+    );
+
+    form.querySelector('[for="b"]')?.replaceWith(document.createElement('span'));
+    form
+      .querySelector('#b')
+      ?.replaceWith(
+        Object.assign(document.createElement('input'), { id: 'c', ariaLabel: 'Province' }),
+      );
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+});
+
+describe('when nothing is told', () => {
+  it('before fillfree has read the page', async () => {
+    const { form, turns } = watched(FIRST, { read: false });
+
+    form.innerHTML = SECOND;
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+
+  it('once the watch is stopped', async () => {
+    const { form, watch, turns } = watched(FIRST);
+
+    watch.stop();
+    form.innerHTML = SECOND;
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+});

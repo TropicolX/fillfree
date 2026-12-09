@@ -1,0 +1,269 @@
+import type { Provider } from '../../ai/provider';
+import type { Action, AgentElement } from '../../agent/action';
+import type { Ending } from '../../agent/loop';
+import { oneLine } from '../../agent/view';
+import type { RunLine } from '../../agent/words';
+import { connectionNameInSentence } from '../settings/connection-name';
+import type { AgentState } from './agent-run';
+import { stoppedFor } from './assessment-words';
+
+/*
+ * What the side panel says of the auto-apply agent's run: where it is, how it
+ * ended, and what's the person's to do next, in fillfree's voice (DESIGN 3: say what happened
+ * and what happens next, short, warm and plain). Each is the status line screen readers hear as
+ * the run changes. The model's own words show only where they're for the person, a question or
+ * why it stopped, quoted, on one line; the harness's reasons stay inside it.
+ */
+
+/** The longest a question of the agent's is shown, in characters. */
+const LONGEST = 160;
+
+/** The model's own words, quoted on one line, at most `LONGEST` characters. */
+export const quoted = (words: string) => {
+  const line = oneLine(words);
+  return `“${line.length > LONGEST ? `${line.slice(0, LONGEST - 1).trimEnd()}…` : line}”`;
+};
+
+/** Ready to submit, and in "Submit for me", why it didn't go by itself, as they chose it would. */
+function readyWords(held: 'not-a-board' | 'new-words' | undefined): string {
+  switch (held) {
+    case 'not-a-board':
+      return 'Ready to submit. fillfree only submits for you on job boards it knows, so check it, then submit it yourself.';
+    case 'new-words':
+      return 'Ready to submit. An answer here isn’t from your profile or saved answers, so check it, then submit it yourself.';
+    case undefined:
+      return 'Ready to submit. Check it, then submit it yourself.';
+  }
+}
+
+/** How a run ended, in a sentence or two: what happened, and what's the person's now. */
+function endingWords(ending: Ending): string {
+  switch (ending.why) {
+    case 'stopped':
+      // The model's own choice, for its own reason: nothing in code says the form is done, so
+      // the panel never says it is. Its reason, quoted, and the page is theirs.
+      return `It stopped, saying ${quoted(ending.reason)} Check the page before you submit it yourself.`;
+    case 'sent':
+      return 'Sent. The page said it went through.';
+    case 'asked':
+      return `It needs you for this: ${quoted(ending.question)}`;
+    case 'stuck':
+      return 'It got stuck, so it stopped. The rest is yours.';
+    case 'budget':
+      return 'It ran out of time on this one. The rest is yours.';
+    case 'cancelled':
+      return 'Stopped. Nothing more will be done.';
+    case 'refused':
+      return 'fillfree doesn’t apply for you on LinkedIn. Fill it from here instead.';
+    case 'paused':
+      switch (ending.pause.why) {
+        case 'ready-to-submit':
+          return readyWords(ending.pause.held);
+        case 'daily-cap':
+          return 'That’s today’s limit of applications fillfree sends for you. Check this one, then submit it yourself.';
+        case 'review':
+          return 'Waiting for your OK on the next step.';
+        case 'bot-check':
+          return 'There’s a check on the page only you can do. Do it, then carry on.';
+        case 'account':
+          return 'This site wants you to sign in or make an account. That’s yours to do.';
+        case 'verify-email':
+          return 'This site wants you to confirm your email first. Do that, then carry on.';
+        case 'site-access':
+          return `fillfree can’t work on ${ending.pause.host} yet. That’s your call.`;
+        case 'submit-unclear':
+          return 'fillfree pressed submit but can’t tell if it went. Check the page before you do anything else.';
+        case 'asks-no-ai':
+          return `${ending.pause.company ?? 'This employer'} asks you not to use AI, so fillfree stopped before asking yours.`;
+        case 'assessment':
+          return stoppedFor(ending.pause.found);
+      }
+  }
+}
+
+/** Why no AI of theirs can drive a page, and what to do about it. */
+function noAiWords(why: Extract<AgentState, { is: 'no-ai' }>['why']): string {
+  switch (why) {
+    case 'none-connected':
+      return 'Connect an AI first. fillfree answers the open questions with it.';
+    case 'needs-stronger':
+      return 'Your AI is for small tasks. Connect a stronger one to let fillfree apply.';
+    case 'needs-structured':
+    case 'needs-search':
+    case 'too-large':
+      return 'None of your AIs can do this yet. Connect another one to let fillfree apply.';
+    case 'all-spent':
+      return 'Your free AIs have used up today’s allowance. Connect another one, or try again once one comes back.';
+  }
+}
+
+/** How the AI failed, and what to do about it. */
+function failedWords(kind: Extract<AgentState, { is: 'failed' }>['kind']): string {
+  switch (kind) {
+    case 'rate-limit':
+      return 'Your AI asked fillfree to slow down. Try again in a minute.';
+    case 'quota':
+      return 'Your AI’s allowance is used up for now. Try again later, or connect another.';
+    case 'auth':
+      return 'Your AI turned fillfree down. Check it in settings.';
+    case 'network':
+    case 'timeout':
+    case 'overloaded':
+      return 'Your AI couldn’t be reached. Try again.';
+    case 'bad-request':
+    case 'cancelled':
+    case 'invalid-output':
+    case 'model-not-found':
+    case 'refused':
+    case 'too-large':
+    case 'unavailable':
+    case 'unknown':
+      return 'Your AI couldn’t answer. Try again.';
+  }
+}
+
+/** Where the agent's run is, in a sentence, as the panel says it and screen readers hear it. */
+export function agentStatus(state: AgentState): string {
+  switch (state.is) {
+    case 'ready':
+      return 'fillfree can apply for you, up to the submit button.';
+    case 'starting':
+      return 'Getting ready.';
+    case 'working':
+      return 'Applying for you. Stop it at any time.';
+    case 'ended':
+      return endingWords(state.ending);
+    case 'no-ai':
+      return noAiWords(state.why);
+    case 'failed':
+      return failedWords(state.kind);
+  }
+}
+
+/** A hand-over's card: what it asks the person, the way on, the way back if any, and a line. */
+export interface HandOver {
+  question: string;
+  /** Goes on: carries on, allows the site, or does the step reviewed. */
+  go: string;
+  /** Goes back to the form, where the person may also say no. */
+  back?: string;
+  caption: string;
+}
+
+/** The step a review stopped before, as the person would do it, by the element's label. */
+function stepWords(action: Action, element: AgentElement | undefined): string {
+  const named =
+    element === undefined || oneLine(element.label) === '' ? 'a field' : quoted(element.label);
+  switch (action.action) {
+    case 'fill':
+      return `Fill ${named} with ${quoted(action.value)}`;
+    case 'fill_page':
+      return `Fill ${String(action.fills.length)} fields on the page`;
+    case 'click':
+      return `Press ${element === undefined ? 'a button' : named}`;
+    case 'scroll':
+      return `Scroll ${action.direction}`;
+    case 'go_to':
+      return `Open ${URL.canParse(action.url) ? new URL(action.url).hostname : 'another page'}`;
+    case 'ask_user':
+    case 'stop':
+      return 'Go on';
+  }
+}
+
+const CARRY_ON = 'Carry on';
+
+/**
+ * The card for a run that has stopped for the person, where there's something they can do and
+ * then go on: nothing for a run that's under way, over for good, or ready for their own submit.
+ */
+export function handOverOf(state: AgentState): HandOver | undefined {
+  if (state.is !== 'ended') return undefined;
+  const { ending } = state;
+  if (ending.why === 'asked') {
+    return {
+      question: 'Answered it on the page?',
+      go: CARRY_ON,
+      caption: 'fillfree goes on from where the page is now.',
+    };
+  }
+  if (ending.why !== 'paused') return undefined;
+  const { pause } = ending;
+  switch (pause.why) {
+    case 'bot-check':
+      return {
+        question: 'Done the check on the page?',
+        go: CARRY_ON,
+        caption: 'fillfree never gets past these itself.',
+      };
+    case 'account':
+      return {
+        question: 'Signed in, or made your account?',
+        go: CARRY_ON,
+        caption: 'fillfree never signs in or makes an account for you.',
+      };
+    case 'verify-email':
+      return {
+        question: 'Confirmed your email?',
+        go: CARRY_ON,
+        caption: 'fillfree never opens your email.',
+      };
+    case 'site-access':
+      return {
+        question: `Let fillfree work on ${pause.host}?`,
+        go: 'Allow it',
+        back: 'Skip this job',
+        caption: 'fillfree asks before it works on a new site.',
+      };
+    case 'review':
+      return {
+        question: `${stepWords(pause.action, ending.element)}?`,
+        go: 'Do it',
+        back: 'Stop here',
+        caption: 'You check each step before fillfree does it.',
+      };
+    case 'asks-no-ai':
+      // The panel's two choices, in its words (DESIGN 6), with the employer's own sentence.
+      return {
+        question: 'Use your AI here anyway?',
+        go: 'Use my AI anyway',
+        back: 'Write my own answers',
+        caption: `“${pause.said}”${pause.company === undefined ? '' : ` fillfree remembers this for ${pause.company}.`}`,
+      };
+    case 'assessment': {
+      // One card for every one the page holds (DESIGN 6, "An assessment"): no way to skip, as
+      // one they leave is left by carrying on.
+      const one = pause.found.length === 1;
+      return {
+        question: one ? 'Done it on the page?' : 'Done them on the page?',
+        go: CARRY_ON,
+        caption: `fillfree goes on with the rest, and never does ${one ? 'it' : 'these'} for you.`,
+      };
+    }
+    case 'ready-to-submit':
+    case 'daily-cap':
+    case 'submit-unclear':
+      return undefined;
+  }
+}
+
+/** An AI as a sentence names it: "your Gemini key", "the free AI with OpenRouter". */
+const aiName = ({ id, ref }: Pick<Provider, 'id' | 'ref'>) =>
+  connectionNameInSentence({
+    id,
+    kind: ref.kind,
+    ...(ref.label === undefined ? {} : { label: ref.label }),
+  });
+
+/**
+ * The log's line as the work moves to another AI (SPEC 2.3: "shows which one is in use"): the one
+ * it uses now, and the one used up, until `back` on the person's clock.
+ */
+export function movedLine(to: Provider, from: Provider, back: string): RunLine {
+  const usedUp = aiName(from);
+  return {
+    icon: 'done',
+    text: `Using ${aiName(to)}`,
+    detail: `${usedUp.charAt(0).toUpperCase()}${usedUp.slice(1)} is used up until ${back}`,
+  };
+}

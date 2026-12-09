@@ -1,0 +1,308 @@
+/* A tap card's parts (DESIGN 6), inside the "one for you" card: chips to tap, a line of the
+   person's own, then the draft. First made for onboarding's why card (SPEC 4.1, step 7); the side
+   panel's tap cards (SPEC 4.14) share them, so the two read alike. */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A chip is a pill, as the card's answers are; tapped, it fills with the colour a chosen answer
+   takes on "answer once" and shows a check, so a tap shows by more than colour. Untapped, it keeps
+   the check's room, half each side, so a tap never widens it and the chips after it never move. */
+.chip {
+  display: inline-flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--target);
+  padding: var(--space-2) calc(var(--space-3-5) + (var(--icon-check) + var(--space-1-5)) / 2);
+  border: var(--border-control) solid var(--attention-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-button);
+  cursor: pointer;
+  transition: transform var(--duration-quick) var(--ease-out);
+}
+
+.chip[data-hovered] {
+  border-color: var(--panel-muted);
+}
+
+.chip[data-pressed] {
+  transform: scale(var(--press-scale));
+}
+
+.chip[data-selected] {
+  padding-inline: var(--space-3-5);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.chip[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.check {
+  flex: none;
+  width: var(--icon-check);
+  height: var(--icon-check);
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+/* The one follow-up a mission or an impact asks: what it's about, as the card's second step. */
+.follow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  color: var(--status-text);
+  font: var(--type-field-label);
+}
+
+.box {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--border-control) solid var(--input-border);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-question);
+}
+
+textarea.box {
+  resize: vertical;
+}
+
+/* The line's box, the card's width, with the microphone in its end where the browser can hear.
+   What's typed stops short of it. */
+.line {
+  position: relative;
+  display: flex;
+}
+
+.line > .box {
+  flex: 1;
+  min-width: 0;
+}
+
+.line:has(> button) > .box {
+  padding-right: var(--target);
+}
+
+/* The draft's box sizes with the card, so it has no grip of its own to drag: dragging it shoved
+   the card about in a panel held to the window. */
+textarea.box.gives {
+  max-height: 60vh;
+  resize: none;
+}
+
+/* Who wrote the draft, and that it's theirs to change: the card's weightiest line, so in the type
+   a connect card's note is in, not the caption's 12 pixels. */
+.note {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-choice-line);
+  text-wrap: balance;
+}
+
+/* Where a choice picked already comes from, under its chips ("2 years on your resume"): the muted
+   small type of a field's help (DESIGN 6's skill check). */
+.from {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.error {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
+/*
+ * The card fits the room it's given (the practice panel, held to the window), and says it can with
+ * `data-fits`. Its question stays at its top and its buttons at its foot, inside its own edge, and
+ * what's between them gives: the chips scroll, the draft's box gets shorter. Held at the panel's
+ * foot instead, the buttons cut the chips mid-row and the card ran on past the panel's edge.
+ */
+.fits {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* What the card offers, edge to edge of the card, so the hairline at an edge with more past it
+   runs the card's width. There's room round what it holds for a chip's focus ring, which a
+   scrolling box would cut, kept as focus scrolls a chip into view too, and with nothing to scroll
+   all of it is taken back, so the card is spaced as it is anywhere else. */
+.choices {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  min-height: 0;
+  margin: calc(-1 * var(--space-1) - var(--border-hairline)) calc(-1 * var(--space-3-5));
+  padding: var(--space-1) var(--space-3-5);
+  border-block: var(--border-hairline) solid transparent;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--space-1);
+  scrollbar-width: thin;
+}
+
+/* Scrolling, the buttons keep the card's own gap from the box's foot, where its hairline shows.
+   It goes by whether the box scrolls at all, not by where it's scrolled to, so nothing moves as
+   it's scrolled. */
+.choices[data-scrolls] {
+  margin-bottom: 0;
+}
+
+.choices[data-above] {
+  border-top-color: var(--attention-border);
+}
+
+.choices[data-below] {
+  border-bottom-color: var(--attention-border);
+}
+
+/* The draft's box gives up height, down to two lines, and scrolls its own words. */
+.gives {
+  flex: 0 1 auto;
+  min-height: calc(2lh + 2 * var(--space-2-5) + 2 * var(--border-control));
+}
+
+/* The card's buttons, and what they answer with, at its foot. */
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.actions > * {
+  flex: 1 1 auto;
+}
+
+/* Side by side, the draft's two buttons are one height, the primary's, as the reference draws its
+   pair: "Change my taps" doesn't sit lower and smaller beside "Use this". */
+.actions > button {
+  min-height: var(--button-primary-height);
+}
+
+.actions > .error {
+  flex-basis: 100%;
+}
+
+/* Skipping the question is the quieter choice: a link at its own width, beside "Write it", which
+   is its own width too, as a step's main button and its link are. */
+.actions > .skip {
+  display: flex;
+  flex: none;
+  justify-content: center;
+}
+
+.actions:has(> .skip) > button {
+  flex: none;
+}
+
+/* Its answer saved: a line, with the check that pops as the small moment does (SPEC 4.1). */
+.saved {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-question);
+}
+
+.savedMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+/* While the person's AI writes the draft: words, not a spinner (DESIGN 6), where the button was,
+   and the way to stop waiting beside them. */
+.writing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--button-primary-height);
+  color: var(--attention-caption);
+  font: var(--type-question);
+}
+
+.writing p {
+  margin: 0;
+}
+
+/* A tap card's questions in the side panel (SPEC 4.14): each prompt over its chips, the line
+   after them. */
+.taps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tapQuestion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+/* The why card's hooks to tick (DESIGN 6), one a row: each row is a target of its own, so they
+   sit with no gap between, as a form's boxes do. Their note under them stays nearer them than the
+   line below, past the space at the foot of the last row's target. */
+.hooks {
+  display: flex;
+  flex-direction: column;
+}
+
+.tapQuestion:has(.hooks, .source) {
+  margin-block-end: var(--space-2);
+}
+
+/* The company's site and a web search as sources (DESIGN 6): each its question over a line and its
+   button, then, pressed, its line, its hooks over where they're from, and any line written for an
+   AI. Under the posting's note or its reading line, or the source before it, each is a question of
+   its own, so it stands apart from them. */
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.from + .source,
+.source + .source {
+  margin-block-start: var(--space-2);
+}
+
+/* A line written for an AI is a notice of its own, not the source's line above it: set apart from
+   that, its words kept with what introduces them. */
+.planted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin-block-start: var(--space-1-5);
+}

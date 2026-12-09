@@ -1,0 +1,188 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import type { Connection } from '../../ai/connection';
+import { DEFAULT_CAPABILITIES } from '../../ai/connections';
+import { ProviderError } from '../../ai/errors';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { ChangeKey, type KeyChange } from './ChangeKey';
+
+/*
+ * Settings' "Change key" on its own, as a person uses it: a key pasted, tried in place of the one
+ * the connection has, and kept only once the provider answers.
+ */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const connection = (id: string, kind: Connection['kind'], model: string): Connection => ({
+  id,
+  kind,
+  model,
+  capabilities: DEFAULT_CAPABILITIES[kind],
+});
+
+const NEW = 'key-for-a-test-not-real';
+
+/**
+ * The dialog, open for `changing`, over a stand-in for the AI layer's `changeKey`. It closes as
+ * settings closes it, and what it was asked and what it said back are kept.
+ */
+function show(
+  changing: Connection,
+  {
+    changeKey = () => Promise.resolve(),
+    limit = 60_000,
+  }: Partial<KeyChange> & { limit?: number } = {},
+) {
+  const seen = {
+    tried: [] as { key: string | undefined; signal: AbortSignal }[],
+    changed: [] as [string, boolean][],
+    closed: 0,
+  };
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const render = (isOpen: boolean) => {
+    flushSync(() => {
+      shown.render(
+        createElement(ChangeKey, {
+          connection: changing,
+          isOpen,
+          changeKey: (asked: Connection, key: string | undefined, signal: AbortSignal) => {
+            seen.tried.push({ key, signal });
+            return changeKey(asked, key, signal);
+          },
+          limit,
+          onChanged: (changed: Connection, kept: boolean) => {
+            seen.changed.push([changed.id, kept]);
+            render(false);
+          },
+          onClose: () => {
+            seen.closed += 1;
+            render(false);
+          },
+        }),
+      );
+    });
+  };
+  render(true);
+  return seen;
+}
+
+const dialog = () => page.getByRole('dialog', { name: 'Change the key' });
+const field = () => dialog().getByRole('textbox');
+const keep = () => dialog().getByRole('button', { name: 'Test and keep it' });
+
+describe('settings’ “Change key”', () => {
+  it('takes a pasted key, hidden as it’s typed, and says it’s changed once the provider answers', async () => {
+    const seen = show(connection('openai', 'openai', 'gpt-sol'));
+
+    await expect.element(dialog()).toMatchTextContent(/Your OpenAI key/);
+    await expect.element(dialog()).toMatchTextContent(/The model gpt-sol/);
+    await expect.element(field()).toHaveAccessibleName('Key');
+    expect(field().element().getAttribute('type')).toBe('password');
+    await expect.element(field()).toHaveFocus();
+    // Nothing to try until there's a key.
+    await expect.element(keep()).toBeDisabled();
+    await userEvent.fill(field(), `  ${NEW} `);
+    await userEvent.click(keep());
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    // As pasted, less the space round it.
+    expect(seen.tried.map(({ key }) => key)).toEqual([NEW]);
+    expect(seen.changed).toEqual([['openai', true]]);
+  });
+
+  it('says on the field when the provider refuses the key, and says nothing is changed', async () => {
+    const seen = show(connection('openai', 'openai', 'gpt-sol'), {
+      changeKey: () => Promise.reject(new ProviderError('auth', 'Incorrect API key.')),
+    });
+    await userEvent.fill(field(), NEW);
+    await userEvent.click(keep());
+
+    // The AI layer's words send them "to settings", which is where they are.
+    await expect
+      .element(field())
+      .toHaveAccessibleDescription(
+        "OpenAI didn't accept the key. Check that the whole key was copied, then paste it again.",
+      );
+    expect(seen.changed).toEqual([]);
+    // Typing again clears what the last try said.
+    await userEvent.fill(field(), `${NEW}-again`);
+    await expect.element(field()).not.toHaveAccessibleDescription(/didn't accept/);
+  });
+
+  it('says what else went wrong under the field', async () => {
+    show(connection('gemini', 'gemini', 'gemini-fixture'), {
+      changeKey: () => Promise.reject(new ProviderError('overloaded', 'Busy')),
+    });
+    await userEvent.fill(field(), NEW);
+    await userEvent.click(keep());
+
+    await expect
+      .element(dialog().getByRole('alert'))
+      .toHaveTextContent(
+        "Gemini is busy right now. This is on Gemini's side. Try again in a few minutes.",
+      );
+  });
+
+  it('lets a server that may ask for no key be left with none', async () => {
+    const seen = show(connection('compatible', 'compatible', 'llama-far'));
+
+    await expect.element(field()).toHaveAccessibleName('Key, if it needs one');
+    await expect.element(keep()).toBeEnabled();
+    await userEvent.click(keep());
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(seen.tried.map(({ key }) => key)).toEqual([undefined]);
+    expect(seen.changed).toEqual([['compatible', false]]);
+  });
+
+  it('closing it stops a try under way, and a late answer says nothing', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    // A stand-in that pays no heed to the signal, as the worst caller would.
+    const seen = show(connection('openai', 'openai', 'gpt-sol'), {
+      changeKey: () => answer.promise,
+    });
+    await userEvent.fill(field(), NEW);
+    await userEvent.click(keep());
+    await expect.element(dialog().getByRole('button', { name: 'Trying it…' })).toBeVisible();
+
+    await userEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(seen.tried[0]?.signal.aborted).toBe(true);
+    answer.resolve(undefined);
+    await answer.promise;
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(seen.changed).toEqual([]);
+    expect(seen.closed).toBe(1);
+  });
+
+  it('gives up on a provider that never answers, and says so', async () => {
+    show(connection('anthropic', 'anthropic', 'claude-stand-in'), {
+      changeKey: (_, __, signal) =>
+        new Promise<undefined>((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(signal.reason as Error);
+          });
+        }),
+      limit: 50,
+    });
+    await userEvent.fill(field(), NEW);
+    await userEvent.click(keep());
+
+    await expect
+      .element(dialog().getByRole('alert'))
+      .toHaveTextContent('Anthropic didn’t answer within a minute. Try again in a moment.');
+  });
+});

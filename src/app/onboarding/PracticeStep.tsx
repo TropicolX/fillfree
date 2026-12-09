@@ -1,0 +1,402 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { BankRepository } from '../../bank/repository';
+import type { Answers, Step } from '../../engine/plan';
+import { sectionsOf, type RunPhase } from '../../engine/sections';
+import { fill } from '../../page/fill/fill';
+import type { ProfilesRepository } from '../../profiles/profiles-repository';
+import type { SettingsRepository } from '../../storage/settings';
+import { Highlighter } from '../../ui/components/Brand';
+import { fillPace } from '../../ui/components/moment';
+import { answersOf } from '../answers';
+import { PRACTICE_EMPLOYER, PRACTICE_POSTING, practiceJob } from './practice';
+import { narrate, type Filled } from './narrate';
+import { secondsBetween, sentRows, type PracticeOutcome } from './practice-done';
+import { fillable, fillPractice, planPractice } from './practice-run';
+import { PracticeForm } from './PracticeForm';
+import { PracticePanel, type PracticeRun } from './PracticePanel';
+import { StepPage } from './StepPage';
+import { useSpeech } from '../../ui/components/use-speech';
+import { whichBrowser } from './pin-words';
+import { sentenceOf } from './why';
+import { draftWords, historyOf, type WhyDraft, type WhyRequest } from './why-draft';
+import { WhyCard, type WhyAnswer } from './WhyCard';
+
+interface Sources {
+  settings: Pick<SettingsRepository, 'get'>;
+  profiles: Pick<ProfilesRepository, 'get'>;
+  bank: Pick<BankRepository, 'standingAnswers' | 'saveNextRole'>;
+}
+
+/** The open question the why card answers: a long answer, left for a model to write. */
+const isWhy = (step: Step) => step.by === 'model' && step.field.kind === 'longText';
+
+/** The kinds of control a practice form has. */
+type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+const isControl = (element: Element | null): element is Control =>
+  element instanceof HTMLInputElement ||
+  element instanceof HTMLTextAreaElement ||
+  element instanceof HTMLSelectElement;
+
+/** Empties a control as a person would, so the form hears it. */
+function empty(control: Control) {
+  control.value = '';
+  control.dispatchEvent(new Event('input', { bubbles: true }));
+  control.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** The form as the engine plans it now, and the control its why question is, for the card's ring. */
+function planOf(shown: HTMLFormElement, read: Answers) {
+  const { ids, steps } = planPractice(shown, read);
+  const why = steps.find(isWhy);
+  return { steps, whyControl: why === undefined ? undefined : ids.elementOf(why.field.id)?.id };
+}
+
+/** A time as the person's clock shows it: "2:04 PM", or "14:04". */
+const clockTime = (at: Date) =>
+  new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at);
+
+/**
+ * "watch it work." (SPEC 4.1, step 7): the practice run, a made-up employer's application for the
+ * job the person does, with fillfree's side panel beside it. "Fill it" runs the real engine on it
+ * with what the person has told fillfree. It all shows once that's read, so the job title and the
+ * panel's count never change under them.
+ */
+export function PracticeStep({
+  bar,
+  settings,
+  profiles,
+  bank,
+  onSubmit,
+  onAddResume,
+  draftWhy,
+}: Sources & {
+  bar: ReactNode;
+  /** The practice application was submitted. */
+  onSubmit: (outcome: PracticeOutcome) => void;
+  /** With nothing to fill the form with, the person goes to add their resume. */
+  onAddResume: () => void;
+  /**
+   * The person's AI writing the why card's draft, if one can (SPEC 4.1, step 7); nothing when none
+   * is connected or it fails, and the card's own sentence stands.
+   */
+  draftWhy?: (request: WhyRequest, signal: AbortSignal) => Promise<WhyDraft | undefined>;
+}) {
+  const [answers, setAnswers] = useState<Answers>();
+  const [run, setRun] = useState<PracticeRun>();
+  // The form as the engine plans it now, planned again whenever anything in it changes.
+  const [planned, setPlanned] = useState<readonly Step[]>([]);
+  const [whyControl, setWhyControl] = useState<string>();
+  const form = useRef<HTMLFormElement>(null);
+  // The controls filled on this visit, each shown filling as it's added.
+  const [filled, setFilled] = useState<ReadonlySet<string>>(new Set());
+  // The field being written now, which alone has fillfree's ring (DESIGN 7).
+  const [writing, setWriting] = useState<string>();
+  // What fillfree put in each of them, so an undo takes out only what's still as it left it.
+  const putIn = useRef(new Map<string, string>());
+  const remember = (element: Element) => {
+    if (isControl(element)) putIn.current.set(element.id, element.value);
+  };
+  const running = useRef(false);
+  const stopping = useRef(false);
+  // What was filled on this visit, for the panel's log.
+  const [log, setLog] = useState<readonly Filled[]>([]);
+  // The why card takes focus as it arrives when it's the first thing left for the person.
+  const [cardFocus, setCardFocus] = useState(false);
+  // The why card's question once it's answered: the card stays to say the answer was saved.
+  const [answered, setAnswered] = useState<{ question: string; saved?: boolean | 'form' }>();
+  // They'd rather type the answer into the form themselves: the card stays away for the visit.
+  const [skipped, setSkipped] = useState(false);
+  // How many times the card has asked, so each new asking starts afresh.
+  const [asks, setAsks] = useState(0);
+  // Where this browser would hear the person, for the why card's spoken line, and their yes to that,
+  // kept for the visit: a card that asks again doesn't ask again.
+  const speech = useSpeech(whichBrowser());
+  // When "Fill it" was first pressed, and the fields filled from each source, each once: one cleared
+  // and filled again by "Fill the rest" is still one field.
+  const startedAt = useRef<number>(undefined);
+  const counts = useRef({
+    profile: new Set<string>(),
+    saved: new Set<string>(),
+    job: new Set<string>(),
+  });
+  /** Fields filled on this visit, across runs, a stop and "Fill the rest" included. */
+  const filledSoFar = () =>
+    counts.current.profile.size + counts.current.saved.size + counts.current.job.size;
+  // Leaving the step stops the run.
+  useEffect(
+    () => () => {
+      stopping.current = true;
+    },
+    [],
+  );
+  useEffect(() => {
+    let shown = true;
+    void answersOf({ settings, profiles, bank }).then((read) => {
+      if (shown) setAnswers(read);
+    });
+    return () => {
+      shown = false;
+    };
+  }, [settings, profiles, bank]);
+  // What code can fill, read from the form once it's on the page and before it's painted, so the
+  // panel arrives with it.
+  useLayoutEffect(() => {
+    if (answers === undefined || form.current === null) return;
+    const { steps, whyControl: control } = planOf(form.current, answers);
+    setPlanned(steps);
+    setWhyControl(control);
+    const count = fillable(steps);
+    setRun(
+      count === 0 ? { state: 'empty' } : { state: 'ready', fillable: count, total: steps.length },
+    );
+  }, [answers]);
+  const replan = () => {
+    if (answers === undefined || form.current === null) return;
+    const { steps, whyControl: control } = planOf(form.current, answers);
+    setPlanned(steps);
+    setWhyControl(control);
+    // The card takes focus once, as it arrives; after that the person is working in the form, and
+    // a card that comes back (its field emptied) leaves focus where they are.
+    setCardFocus(false);
+    // Its answer taken out of the form, the card asks again, afresh; answering again replaces what
+    // was saved.
+    if (answered !== undefined && steps.some(isWhy)) {
+      setAnswered(undefined);
+      setAsks((count) => count + 1);
+    }
+    // Before the run, the count follows what the person types first.
+    const count = fillable(steps);
+    setRun((now) =>
+      now?.state === 'ready' && count > 0 ? { ...now, fillable: count, total: steps.length } : now,
+    );
+  };
+  const phase: RunPhase =
+    run?.state === 'filling'
+      ? 'filling'
+      : run?.state === 'stopped' || run?.state === 'filled'
+        ? 'over'
+        : 'ready';
+  const fillIt = () => {
+    const shown = form.current;
+    if (shown === null || answers === undefined || running.current) return;
+    running.current = true;
+    stopping.current = false;
+    startedAt.current ??= performance.now();
+    setRun({ state: 'filling' });
+    void fillPractice(shown, answers, {
+      pace: fillPace(),
+      onFilling: (element) => {
+        setWriting(element.id);
+      },
+      onFilled: (element, step) => {
+        remember(element);
+        setFilled((ids) => new Set(ids).add(element.id));
+        if (step.by === 'code') {
+          const at = new Date();
+          setLog((now) => [...now, { topic: step.topic, from: step.from, at }]);
+          counts.current[step.from].add(element.id);
+        }
+      },
+      stopped: () => stopping.current,
+    }).then(({ firstYours, stopped, total, yours }) => {
+      running.current = false;
+      setWriting(undefined);
+      const sum = filledSoFar();
+      if (stopped) {
+        setRun({ state: 'stopped', filled: sum, total });
+        return;
+      }
+      setRun({ state: 'filled', filled: sum, total, yours });
+      // Its button has gone, so focus goes where the person goes next: the why card when that's
+      // first, else the first field left, else the form's own button.
+      const after = planPractice(shown, answers);
+      const first = after.steps.find((step) => step.by !== 'nobody');
+      if (first !== undefined && isWhy(first)) {
+        setCardFocus(true);
+        return;
+      }
+      const next = firstYours ?? shown.querySelector('[type="submit"]');
+      if (next instanceof HTMLElement) next.focus();
+    });
+  };
+  // Undoing the fill: each field still holding what fillfree put in is emptied, and one the person
+  // changed since is theirs, so it stays. The run starts again from the top, the card and the
+  // counts with it.
+  const undoFill = () => {
+    const shown = form.current;
+    if (shown === null || answers === undefined || running.current) return;
+    for (const [id, value] of putIn.current) {
+      const control = shown.ownerDocument.getElementById(id);
+      if (isControl(control) && control.value === value) empty(control);
+    }
+    putIn.current.clear();
+    setFilled(new Set());
+    setLog([]);
+    counts.current = { profile: new Set(), saved: new Set(), job: new Set() };
+    startedAt.current = undefined;
+    setAnswered(undefined);
+    setSkipped(false);
+    setCardFocus(false);
+    setAsks((count) => count + 1);
+    const { steps, whyControl: control } = planOf(shown, answers);
+    setPlanned(steps);
+    setWhyControl(control);
+    const count = fillable(steps);
+    setRun(
+      count === 0 ? { state: 'empty' } : { state: 'ready', fillable: count, total: steps.length },
+    );
+  };
+  // The why card's answer goes in as fillfree puts in any other: the real fill, with its ring.
+  const putWhy = ({ words, keep, taps, edited }: WhyAnswer) => {
+    const shown = form.current;
+    if (shown === null || answers === undefined) return;
+    const { ids, steps } = planPractice(shown, answers);
+    const why = steps.find(isWhy);
+    if (why === undefined) return;
+    const question = why.field.label;
+    setAnswered({ question });
+    void fill(why.field, { kind: 'text', text: words, sure: true }, ids).then((result) => {
+      if (!result.done) {
+        setAnswered(undefined);
+        return;
+      }
+      const element = ids.elementOf(why.field.id);
+      if (element !== undefined) {
+        remember(element);
+        setFilled((now) => new Set(now).add(element.id));
+      }
+      // Saved as what they want next, for the profile in use (SPEC 4.14's why shelf); with only this
+      // job's line left, it's in the form and nothing of theirs is kept. Either way focus moves on
+      // below.
+      if (keep === undefined) {
+        setAnswered({ question, saved: 'form' });
+      } else {
+        void bank
+          .saveNextRole({
+            profileId: answers.profile?.id ?? null,
+            words: keep,
+            taps,
+            source: edited ? 'edited-draft' : 'typed',
+          })
+          .then(
+            () => {
+              setAnswered({ question, saved: true });
+            },
+            () => {
+              setAnswered({ question, saved: false });
+            },
+          );
+      }
+      // The card has done its asking, so focus goes on to what's left.
+      const after = planPractice(shown, answers);
+      const next = after.steps.find((step) => step.by !== 'nobody');
+      const target =
+        (next === undefined ? undefined : after.ids.elementOf(next.field.id)) ??
+        shown.querySelector('[type="submit"]');
+      if (target instanceof HTMLElement) target.focus();
+    });
+  };
+  const why = run?.state === 'filled' && !skipped ? planned.find(isWhy) : undefined;
+  // The question the card asks is ringed in the form while it asks, as the reference rings it.
+  const asked = why !== undefined && answered === undefined ? whyControl : undefined;
+  const asking = answered?.question ?? why?.field.label;
+  const left = planned.filter((step) => step.by !== 'nobody').length;
+  const job = answers === undefined ? undefined : practiceJob(answers.profile);
+  return (
+    <StepPage
+      bar={bar}
+      // The step's display headline, lowercase (DESIGN 4).
+      title={
+        <>
+          watch it{' '}
+          <Highlighter size="step" sweepAt={0}>
+            work.
+          </Highlighter>
+        </>
+      }
+      wide
+      asideAs="panel"
+      aside={
+        job === undefined || run === undefined ? undefined : (
+          <PracticePanel
+            job={job}
+            // What's left is counted as it stands: an answer given in the card or the form counts.
+            run={run.state === 'filled' ? { ...run, yours: left } : run}
+            sections={sectionsOf(planned, phase)}
+            card={
+              asking === undefined ? undefined : (
+                <WhyCard
+                  key={asks}
+                  question={asking}
+                  speech={speech}
+                  write={
+                    draftWhy &&
+                    (async (taps, line, signal) => {
+                      // Their work and the job, so the answer can say where a want comes from.
+                      const byAi = await draftWhy(
+                        {
+                          taps,
+                          line,
+                          history:
+                            answers?.profile === undefined
+                              ? undefined
+                              : historyOf(answers.profile.experience),
+                          job,
+                          company: PRACTICE_EMPLOYER,
+                          posting: PRACTICE_POSTING,
+                        },
+                        signal,
+                      );
+                      return byAi === undefined
+                        ? { words: sentenceOf(taps, line), byAi: false }
+                        : { words: draftWords(byAi), byAi: true, forJob: byAi.forJob };
+                    })
+                  }
+                  takeFocus={cardFocus}
+                  saved={answered?.saved}
+                  onUse={putWhy}
+                  onSkip={() => {
+                    setSkipped(true);
+                    if (whyControl !== undefined) document.getElementById(whyControl)?.focus();
+                  }}
+                />
+              )
+            }
+            entries={narrate(log, clockTime)}
+            onFill={fillIt}
+            onStop={() => {
+              stopping.current = true;
+            }}
+            onUndo={undoFill}
+            onAddResume={onAddResume}
+          />
+        )
+      }
+    >
+      {job !== undefined && (
+        <PracticeForm
+          ref={form}
+          job={job}
+          filled={filled}
+          writing={writing}
+          asked={asked}
+          onInput={replan}
+          onSubmit={() => {
+            const started = startedAt.current;
+            onSubmit({
+              seconds:
+                started === undefined ? undefined : secondsBetween(started, performance.now()),
+              filled: filledSoFar(),
+              fromYou: answered?.saved === true ? 1 : 0,
+              sent: {
+                job,
+                rows: form.current === null ? [] : sentRows(form.current),
+              },
+            });
+          }}
+        />
+      )}
+    </StepPage>
+  );
+}

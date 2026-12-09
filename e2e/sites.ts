@@ -1,0 +1,367 @@
+import { readFile } from 'node:fs/promises';
+import { basename, resolve } from 'node:path';
+import {
+  expect,
+  type BrowserContext,
+  type Frame,
+  type Locator,
+  type Page,
+  type Worker,
+} from '@playwright/test';
+import { BOARD_APIS } from './fixtures';
+
+/*
+ * Stand-ins for real applicant-tracking sites: pages written from scratch in the real sites'
+ * shapes, served by a test under the real hostname. So
+ * the manifest's own match patterns and host permissions are what's tested, and nothing reaches
+ * the real site.
+ */
+
+const SITES = resolve(import.meta.dirname, 'sites');
+
+/** A real host, the page that stands in for it, and an address on it where that page shows. */
+export interface StandIn {
+  origin: string;
+  file: string;
+  address: string;
+  /** Another site's stand-in this page holds in a frame, served under its own host too. */
+  embeds?: StandIn;
+}
+
+export const GREENHOUSE: StandIn = {
+  origin: 'https://job-boards.greenhouse.io',
+  file: 'greenhouse/application.html',
+  address: 'https://job-boards.greenhouse.io/practice-studio/jobs/4100',
+};
+
+/** Another posting on the same board, whose form has an education section as well. */
+export const GREENHOUSE_EDUCATION: StandIn = {
+  ...GREENHOUSE,
+  address: 'https://job-boards.greenhouse.io/practice-studio/jobs/4200',
+};
+
+/** Another posting on the same board, whose form asks about a time, for the story card. */
+export const GREENHOUSE_STORY: StandIn = {
+  ...GREENHOUSE,
+  address: 'https://job-boards.greenhouse.io/practice-studio/jobs/4300',
+};
+
+/** Another posting on the same board, whose form asks about a time four times. */
+export const GREENHOUSE_STORIES: StandIn = {
+  ...GREENHOUSE,
+  address: 'https://job-boards.greenhouse.io/practice-studio/jobs/4500',
+};
+
+/** Another posting on the same board, whose question on taking the lead is put another way. */
+export const GREENHOUSE_LEAD: StandIn = {
+  ...GREENHOUSE,
+  address: 'https://job-boards.greenhouse.io/practice-studio/jobs/4600',
+};
+
+export const LEVER: StandIn = {
+  origin: 'https://jobs.lever.co',
+  file: 'lever/application.html',
+  address: 'https://jobs.lever.co/practice-studio/4c1d9a7e-52b3-4f60-8e1a-7d3c2b1a0f9e/apply',
+};
+
+export const ASHBY: StandIn = {
+  origin: 'https://jobs.ashbyhq.com',
+  file: 'ashby/application.html',
+  address:
+    'https://jobs.ashbyhq.com/practice-studio/9e1f2a3b-4c5d-4e6f-8a7b-0c1d2e3f4a5b/application',
+};
+
+/**
+ * A Workday careers site's application, a run of steps at one address. Not measured: it's built
+ * from what's public, since the real site stops a visit at a bot check.
+ */
+export const WORKDAY: StandIn = {
+  origin: 'https://practice-studio.wd3.myworkdayjobs.com',
+  file: 'workday/application.html',
+  address:
+    'https://practice-studio.wd3.myworkdayjobs.com/en-US/careers/job/Bergen/Harbour-Pilot_R-4100/apply/applyManually',
+};
+
+/**
+ * A job on linkedin.com, whose "Easy Apply" opens its application in a dialog of steps. Not
+ * measured: Easy Apply is behind a sign-in.
+ */
+export const LINKEDIN: StandIn = {
+  origin: 'https://www.linkedin.com',
+  file: 'linkedin/easy-apply.html',
+  address: 'https://www.linkedin.com/jobs/view/4100000000/',
+};
+
+/**
+ * An employer's own careers page, on a host fillfree has no access to, with the Greenhouse
+ * stand-in in a frame from the board's host.
+ */
+export const EMBEDDED: StandIn = {
+  origin: 'https://careers.practice-studio.example',
+  file: 'employer/careers.html',
+  address: 'https://careers.practice-studio.example/jobs/harbour-pilot',
+  embeds: GREENHOUSE,
+};
+
+/** Serves the stand-in for every address on its host, and any it embeds, in this page, and opens it. */
+export async function openStandIn(page: Page, site: StandIn): Promise<void> {
+  for (const each of [site, ...(site.embeds === undefined ? [] : [site.embeds])]) {
+    const body = await readFile(resolve(SITES, each.file), 'utf8');
+    await page.route(`${each.origin}/**`, (route) =>
+      route.fulfill({ contentType: 'text/html; charset=utf-8', body }),
+    );
+  }
+  await page.goto(site.address);
+}
+
+/**
+ * What answers one of fillfree's own messages in the tab that's showing, whichever of its frames
+ * holds fillfree's script; nothing when none answers. With an address, the message is for one
+ * frame's script by name (`to`), or for every one but some (`notTo`).
+ */
+export const askShowingTab = (
+  worker: Worker,
+  type: string,
+  payload: unknown = {},
+  address: { to?: string; notTo?: string[] } = {},
+): Promise<unknown> =>
+  worker.evaluate(
+    async ({ type, payload, address }) => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      if (tab?.id === undefined) throw new Error('No tab is showing.');
+      try {
+        const reply: unknown = await chrome.tabs.sendMessage(tab.id, {
+          fillfree: 1,
+          type,
+          payload,
+          ...address,
+        });
+        return reply;
+      } catch (error) {
+        if (String(error).includes('Receiving end does not exist')) return undefined;
+        throw error;
+      }
+    },
+    { type, payload, address },
+  );
+
+/** What fillfree's script in the tab on `site` answers to one of fillfree's own messages. */
+export const askPage = (
+  worker: Worker,
+  site: StandIn,
+  type: string,
+  payload: unknown = {},
+): Promise<unknown> =>
+  worker.evaluate(
+    async ({ pattern, type, payload }) => {
+      const [tab] = await chrome.tabs.query({ url: pattern });
+      if (tab?.id === undefined) throw new Error(`No tab is open at ${pattern}.`);
+      const reply: unknown = await chrome.tabs.sendMessage(tab.id, { fillfree: 1, type, payload });
+      return reply;
+    },
+    { pattern: `${site.origin}/*`, type, payload },
+  );
+
+/** A question as fillfree's script reads it. */
+export interface ReadField {
+  id: string;
+  kind: string;
+  label: string;
+  value: string | boolean | string[];
+  required: boolean;
+  options: { id?: string; label: string; value: string; chosen: boolean }[];
+}
+
+/** The page's questions as fillfree's script reads them now. */
+export async function readFields(worker: Worker, site: StandIn): Promise<ReadField[]> {
+  const reply = (await askPage(worker, site, 'readPage')) as { value: { fields: ReadField[] } };
+  return reply.value.fields;
+}
+
+/** What happened to a fill, as fillfree's script answers. */
+export type Filled = { done: true; value: string } | { done: false; why: string };
+
+/** The question that starts with `label`, as fillfree's script reads the page now. */
+async function fieldCalled(worker: Worker, site: StandIn, label: string): Promise<ReadField> {
+  const fields = await readFields(worker, site);
+  const field =
+    fields.find((each) => each.label === label) ??
+    fields.find((each) => each.label.startsWith(label));
+  if (field === undefined) throw new Error(`The page has no question "${label}".`);
+  return field;
+}
+
+/**
+ * Asks fillfree's script to type `text` into the question labelled `label`; with a `place`, as
+ * the engine sends where the person is to a list of a site's own places.
+ */
+export async function typeInto(
+  worker: Worker,
+  site: StandIn,
+  label: string,
+  text: string,
+  place?: { city: string; region: string; country: string },
+): Promise<Filled> {
+  const field = await fieldCalled(worker, site, label);
+  const reply = (await askPage(worker, site, 'fillField', {
+    id: field.id,
+    fit: { kind: 'text', text, sure: true, ...(place === undefined ? {} : { place }) },
+  })) as { value: Filled };
+  return reply.value;
+}
+
+/**
+ * The choices fillfree's script finds for the question labelled `label`: its options as read, or
+ * for a custom list that holds none until it's opened, the ones it shows when the script opens it.
+ */
+export async function readChoices(
+  worker: Worker,
+  site: StandIn,
+  label: string,
+): Promise<ReadField['options']> {
+  const field = await fieldCalled(worker, site, label);
+  const reply = (await askPage(worker, site, 'readChoices', { id: field.id })) as {
+    value: { options: ReadField['options'] };
+  };
+  return reply.value.options;
+}
+
+/** Asks fillfree's script to choose the option called `choice` for the question labelled `label`. */
+export async function chooseIn(
+  worker: Worker,
+  site: StandIn,
+  label: string,
+  choice: string,
+): Promise<Filled> {
+  const field = await fieldCalled(worker, site, label);
+  const options = field.options.length > 0 ? field.options : await readChoices(worker, site, label);
+  const option = options.find((each) => each.label === choice);
+  if (option === undefined) throw new Error(`"${label}" has no choice "${choice}".`);
+  const reply = (await askPage(worker, site, 'fillField', {
+    id: field.id,
+    fit: { kind: 'option', option, sure: true },
+  })) as { value: Filled };
+  return reply.value;
+}
+
+/**
+ * Asks fillfree's script to attach the file at `path` to the question labelled `label`, as its
+ * name, its media type and its bytes in base64.
+ */
+export async function attachTo(
+  worker: Worker,
+  site: StandIn,
+  label: string,
+  path: string,
+  type = 'application/pdf',
+): Promise<Filled> {
+  const field = await fieldCalled(worker, site, label);
+  const data = (await readFile(path)).toString('base64');
+  const reply = (await askPage(worker, site, 'attachFile', {
+    id: field.id,
+    file: { name: basename(path), type, data },
+  })) as { value: Filled };
+  return reply.value;
+}
+
+/** What the stand-in's own script saw: every submit, and each field's value in the site's own state. */
+export const siteSaw = (
+  page: Page | Frame,
+): Promise<{ submissions: number; state: Record<string, string> }> =>
+  page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          practiceStudio: { submissions: number; state: Record<string, string> };
+        }
+      ).practiceStudio,
+  );
+
+/**
+ * fillfree's side panel at a side panel's width, with the stand-in showing in the same window: the
+ * tab opened last is the one showing, so it's the one the panel is beside, as in a browser.
+ */
+export async function panelBeside(
+  context: BrowserContext,
+  extensionId: string,
+  site: StandIn,
+): Promise<{ panel: Page; job: Page }> {
+  const panel = await context.newPage();
+  await panel.setViewportSize({ width: 380, height: 800 });
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  const job = await context.newPage();
+  await openStandIn(job, site);
+  return { panel, job };
+}
+
+/** The card the side panel asks a question in. */
+export const cardIn = (panel: Page) => panel.getByRole('region', { name: /^One for you/ });
+
+/**
+ * The side panel's own status line, what a run is doing. A card with "Say it" has a status of its
+ * own under its box, for what it hears; the panel's comes first.
+ */
+export const runStatus = (panel: Page | Locator) => panel.getByRole('status').first();
+
+/**
+ * The way past an application's capture card (a story or a tap card, SPEC 4.14) that someone
+ * who'd rather type it takes: the question's own card then asks it, with its Skip.
+ */
+const typeItMyself = (panel: Page) =>
+  cardIn(panel).getByRole('button', { name: 'I’ll type it myself' });
+
+/** Skips the question the panel asks now, past its capture card first where it has one. */
+export async function skipCard(panel: Page): Promise<void> {
+  const typeIt = typeItMyself(panel);
+  if (await typeIt.isVisible()) {
+    await typeIt.click();
+    await expect(typeIt).toHaveCount(0);
+  }
+  await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
+}
+
+/**
+ * Skips each card in turn until the panel asks no more and lists what's left for the page. Says
+ * how many it skipped. A list is read before its card shows, so each press is followed by a wait
+ * for the next card or for the list. A capture card is passed to its question's own card, which
+ * is then skipped: one question, one skip.
+ */
+export async function skipEvery(panel: Page): Promise<number> {
+  const skip = panel.getByRole('button', { name: 'Skip' });
+  const typeIt = typeItMyself(panel);
+  const left = panel.getByRole('region', { name: 'Still to do on the page' });
+  let skipped = 0;
+  for (;;) {
+    await expect(skip.or(typeIt).or(left)).toBeVisible();
+    if (await left.isVisible()) return skipped;
+    await skipCard(panel);
+    skipped += 1;
+  }
+}
+
+/**
+ * The applications Settings' "Usage" lists, each with the requests made for it in the usage log,
+ * the one worked on last first (SPEC 4.14's request budget), opened in `page`.
+ */
+export async function applicationsWorkedOn(page: Page, extensionId: string): Promise<Locator> {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  return page
+    .getByRole('region', { name: 'Usage' })
+    .getByRole('list', { name: 'Applications fillfree worked on' })
+    .getByRole('listitem');
+}
+
+/**
+ * Answers the job boards' public APIs as the stand-ins' employer's board would, an answer an
+ * address; any other stays "Not Found", as every test has it (`BOARD_APIS` in fixtures.ts).
+ */
+export async function answerBoards(
+  context: BrowserContext,
+  answers: Record<string, unknown>,
+): Promise<void> {
+  await context.route(BOARD_APIS, async (route) => {
+    const answer = answers[route.request().url()];
+    if (answer === undefined) await route.fallback();
+    else await route.fulfill({ contentType: 'application/json', body: JSON.stringify(answer) });
+  });
+}

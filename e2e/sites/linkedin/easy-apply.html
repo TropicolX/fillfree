@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harbour Pilot | Practice Studio | LinkedIn</title>
+    <!--
+      A stand-in for a job on linkedin.com and its Easy Apply, written from scratch for fillfree's
+      tests. It isn't measured on a real page: Easy Apply is behind a sign-in, so this is built from
+      what's public about it. What it takes from that: the job's page has an "Easy Apply" button
+      that opens the application over the page in a dialog, at the same address; the dialog is a run
+      of steps ("Contact info", "Resume", "Additional questions", "Review"), each put where the last
+      was by "Next", with "Back", a bar that says how far along it is, and "Submit application" only
+      on the last; the account's name and email come filled in; a list starts at "Select an option".
+      The site's own attribute and class names aren't here, since none was read. The employer, the
+      job and every question are made up. Tests serve it under the real hostname; nothing reaches
+      the real site.
+    -->
+    <style>
+      body {
+        margin: 0;
+        color: #1d2226;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        background: #f4f2ee;
+      }
+      main {
+        max-width: 720px;
+        margin: 24px auto;
+        padding: 24px;
+        background: #fff;
+        border-radius: 8px;
+      }
+      .open {
+        padding: 8px 20px;
+        border: 0;
+        border-radius: 20px;
+        color: #fff;
+        background: #0a66c2;
+        font: inherit;
+        font-weight: 600;
+      }
+      .backdrop {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgb(0 0 0 / 60%);
+      }
+      [role='dialog'] {
+        width: min(560px, 92vw);
+        max-height: 86vh;
+        overflow: auto;
+        padding: 16px 24px 24px;
+        border-radius: 8px;
+        background: #fff;
+      }
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: #e8e8e8;
+      }
+      .bar span {
+        display: block;
+        height: 100%;
+        border-radius: 3px;
+        background: #0a66c2;
+      }
+      .question {
+        display: grid;
+        gap: 4px;
+        margin: 16px 0;
+        border: 0;
+        padding: 0;
+      }
+      input[type='text'],
+      input[type='tel'],
+      select {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 6px 8px;
+        border: 1px solid #666;
+        border-radius: 4px;
+        font: inherit;
+      }
+      .foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 24px;
+      }
+      .foot button {
+        padding: 6px 16px;
+        border-radius: 16px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>Practice Studio · Bergen, Norway</p>
+      <h1>Harbour Pilot</h1>
+      <p>Bring ships into Bergen's harbour safely, in every weather.</p>
+      <button type="button" class="open" id="open">Easy Apply</button>
+    </main>
+
+    <template id="contact">
+      <h3>Contact info</h3>
+      <div class="question">
+        <label for="firstName">First name</label>
+        <input type="text" id="firstName" required />
+      </div>
+      <div class="question">
+        <label for="lastName">Last name</label>
+        <input type="text" id="lastName" required />
+      </div>
+      <div class="question">
+        <label for="dialCode">Phone country code</label>
+        <select id="dialCode" required>
+          <option value="">Select an option</option>
+          <option>Norway (+47)</option>
+          <option>Sweden (+46)</option>
+          <option>United States (+1)</option>
+        </select>
+      </div>
+      <div class="question">
+        <label for="phone">Mobile phone number</label>
+        <input type="tel" id="phone" required />
+      </div>
+      <div class="question">
+        <label for="email">Email address</label>
+        <select id="email" required>
+          <option value="">Select an option</option>
+          <option>alex.rivera@example.com</option>
+        </select>
+      </div>
+    </template>
+
+    <template id="resume">
+      <h3>Resume</h3>
+      <p>Attach your latest resume.</p>
+      <div class="question">
+        <label for="resumeFile">Upload resume</label>
+        <input type="file" id="resumeFile" accept=".pdf,.doc,.docx" />
+        <p>DOC, DOCX, PDF (2 MB)</p>
+      </div>
+    </template>
+
+    <template id="questions">
+      <h3>Additional questions</h3>
+      <div class="question">
+        <label for="years">How many years of work experience do you have at sea?</label>
+        <input type="text" id="years" inputmode="numeric" required />
+      </div>
+      <fieldset class="question">
+        <legend>Are you legally authorized to work in Norway?</legend>
+        <label><input type="radio" name="authorized" value="Yes" required /> Yes</label>
+        <label><input type="radio" name="authorized" value="No" /> No</label>
+      </fieldset>
+      <div class="question">
+        <label for="sponsorship"
+          >Will you now or in the future require sponsorship to work in Norway?</label
+        >
+        <select id="sponsorship" required>
+          <option value="">Select an option</option>
+          <option>Yes</option>
+          <option>No</option>
+        </select>
+      </div>
+    </template>
+
+    <template id="review">
+      <h3>Review your application</h3>
+      <p>Your profile goes to the employer with your answers.</p>
+    </template>
+
+    <script>
+      (() => {
+        'use strict';
+        const STEPS = ['contact', 'resume', 'questions', 'review'];
+        /** The answers as the site holds them, kept across steps; the account fills the name and email. */
+        const held = { firstName: 'Alex', lastName: 'Rivera', email: 'alex.rivera@example.com' };
+        const site = {
+          submissions: 0,
+          get state() {
+            return { ...held };
+          },
+        };
+        window.practiceStudio = site;
+
+        let dialog = null;
+        let at = 0;
+        const step = () => dialog.querySelector('.step');
+
+        const show = (index) => {
+          at = index;
+          const name = STEPS[at];
+          step().replaceChildren(document.getElementById(name).content.cloneNode(true));
+          const done = Math.round((at / (STEPS.length - 1)) * 100);
+          const bar = dialog.querySelector('[role="progressbar"]');
+          bar.setAttribute('aria-valuenow', String(done));
+          bar.querySelector('span').style.width = `${done}%`;
+          for (const input of step().querySelectorAll('input[type=text], input[type=tel]')) {
+            input.value = held[input.id] ?? '';
+          }
+          for (const list of step().querySelectorAll('select')) list.value = held[list.id] ?? '';
+          for (const radio of step().querySelectorAll('input[type=radio]')) {
+            radio.checked = held[radio.name] === radio.value;
+          }
+          dialog.querySelector('#back').hidden = at === 0;
+          dialog.querySelector('#next').hidden = at >= STEPS.length - 2;
+          dialog.querySelector('#toReview').hidden = at !== STEPS.length - 2;
+          dialog.querySelector('#submit').hidden = at !== STEPS.length - 1;
+        };
+
+        const open = () => {
+          if (dialog !== null) return;
+          const backdrop = document.createElement('div');
+          backdrop.className = 'backdrop';
+          backdrop.innerHTML = `
+            <div role="dialog" aria-modal="true" aria-labelledby="apply-title">
+              <div class="head">
+                <h2 id="apply-title">Apply to Practice Studio</h2>
+                <button type="button" id="dismiss" aria-label="Dismiss">×</button>
+              </div>
+              <div class="bar" role="progressbar" aria-label="Your application progress"
+                aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+              <div class="step"></div>
+              <div class="foot">
+                <button type="button" id="back">Back</button>
+                <button type="button" id="next">Next</button>
+                <button type="button" id="toReview">Review</button>
+                <button type="button" id="submit">Submit application</button>
+              </div>
+            </div>`;
+          document.body.append(backdrop);
+          dialog = backdrop.querySelector('[role="dialog"]');
+          dialog.addEventListener('input', ({ target }) => {
+            if (target.matches('input[type=text], input[type=tel], select'))
+              held[target.id] = target.value;
+          });
+          dialog.addEventListener('change', ({ target }) => {
+            if (target.type === 'radio') held[target.name] = target.value;
+            if (target.matches('select')) held[target.id] = target.value;
+            if (target.type === 'file') {
+              held[target.id] = [...target.files].map((file) => file.name).join(', ');
+            }
+          });
+          dialog.querySelector('#next').addEventListener('click', () => show(at + 1));
+          dialog.querySelector('#toReview').addEventListener('click', () => show(at + 1));
+          dialog.querySelector('#back').addEventListener('click', () => show(at - 1));
+          dialog.querySelector('#submit').addEventListener('click', () => {
+            site.submissions += 1;
+          });
+          dialog.querySelector('#dismiss').addEventListener('click', () => {
+            backdrop.remove();
+            dialog = null;
+          });
+          show(0);
+        };
+        document.getElementById('open').addEventListener('click', open);
+      })();
+    </script>
+  </body>
+</html>

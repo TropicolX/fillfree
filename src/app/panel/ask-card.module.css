@@ -1,0 +1,99 @@
+/* A question the panel asks (DESIGN 6's "One for you" card), with what the card's own styles
+   don't cover: what a question is part of, the form's hint, the list or box that takes an answer,
+   and the card's foot. */
+
+/* What the question is part of, where the form groups it: "Home address" over "Line 2". */
+.about {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-label);
+  overflow-wrap: anywhere;
+}
+
+/* The form's own line about the question, under it. */
+.hint {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-caption-wrap);
+  overflow-wrap: anywhere;
+}
+
+/* fillfree's own line under the question: what was answered the last time a form asked it. */
+.last {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-caption-wrap);
+  overflow-wrap: anywhere;
+}
+
+/* The list or the box, and what goes with it, the card's own gap apart. */
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  margin: 0;
+}
+
+/* A group's boxes, one a row: each row is a target of its own, so they sit with no gap between. */
+.boxes {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A search: the box, and the button that searches it, on one row. */
+.search {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+}
+
+.search > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The box for words, with what "Say it" says under it where it listens. */
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+/* The card's foot: the button that puts the answer in, where there is one, then "Skip". */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* "Use another story" and "Skip", together at the foot's end. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* A tone's links, under "Fill it in" at every width, whether they offer the tone or go back. */
+.toneLinks {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* Heard, not seen: what a pick taught, said as it's kept, while the line the eye reads sits with
+   the card's others. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

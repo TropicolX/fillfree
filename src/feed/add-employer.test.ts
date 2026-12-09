@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { employerAt } from './add-employer';
+
+/* Employers added from made-up jobs pages, over a stand-in for the boards. */
+
+/** Boards that answer these addresses, and 404 for any other. */
+function boards(answering: string[]) {
+  const send: typeof fetch = (input) => {
+    const address =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    return Promise.resolve(
+      answering.includes(address)
+        ? new Response(JSON.stringify(address.includes('lever') ? [] : { jobs: [] }))
+        : new Response('Not Found', { status: 404 }),
+    );
+  };
+  return send;
+}
+
+describe('an employer added from its jobs page', () => {
+  it('is the board and the employer the address names, its name as words, where the board answers', async () => {
+    const send = boards([
+      'https://api.lever.co/v0/postings/northwind-freight?mode=json',
+      'https://boards-api.greenhouse.io/v1/boards/pike-and-harrow/jobs',
+      'https://api.eu.lever.co/v0/postings/tidewater?mode=json',
+      'https://apply.workable.com/api/v1/widget/accounts/kelpline',
+    ]);
+
+    expect(await employerAt('jobs.lever.co/northwind-freight', send)).toEqual({
+      is: 'employer',
+      employer: { board: 'lever', name: 'northwind-freight', company: 'Northwind Freight' },
+    });
+    // One of its jobs' pages names it too.
+    expect(
+      await employerAt('https://job-boards.greenhouse.io/pike-and-harrow/jobs/4417702', send),
+    ).toMatchObject({ employer: { board: 'greenhouse', name: 'pike-and-harrow' } });
+    expect(await employerAt(' https://jobs.eu.lever.co/tidewater ', send)).toMatchObject({
+      employer: { board: 'lever', name: 'tidewater', eu: true },
+    });
+    expect(await employerAt('https://apply.workable.com/kelpline/', send)).toMatchObject({
+      employer: { board: 'workable', name: 'kelpline', company: 'Kelpline' },
+    });
+  });
+
+  it('is nothing from an address that isn’t a jobs page fillfree reads, or a board that doesn’t answer', async () => {
+    const send = boards([]);
+
+    expect(await employerAt('https://northwind.example/careers', send)).toEqual({
+      is: 'not-a-board',
+    });
+    expect(await employerAt('https://northwind.wd3.myworkdayjobs.com/en-US/careers', send)).toEqual(
+      { is: 'not-a-board' },
+    );
+    expect(await employerAt('not an address at all', send)).toEqual({ is: 'not-a-board' });
+    // Greenhouse's EU boards aren't measured, so the feed reads none: no use trying again.
+    expect(await employerAt('https://job-boards.eu.greenhouse.io/northwind', send)).toEqual({
+      is: 'not-a-board',
+    });
+    expect(await employerAt('https://jobs.ashbyhq.com/nobody-here', send)).toEqual({
+      is: 'no-answer',
+    });
+  });
+});

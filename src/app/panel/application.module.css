@@ -1,0 +1,138 @@
+/* The side panel beside an application (DESIGN 6's job heading, progress, steps and log, and
+   DESIGN 8's second moment): the practice panel's look, on the real panel's own body. */
+
+.application {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.eyebrow {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* The page's own title, which can be long: it wraps, at any width. */
+.title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+.status {
+  margin: 0;
+  color: var(--status-text);
+  font: var(--type-body);
+}
+
+/* The segments, then the steps under them, the body's own gap apart. */
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+}
+
+/* What's left for the person: rows on the panel separated by dividers (DESIGN 6's lists), each a
+   field's question in the form's own words, then why it's theirs. */
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.leftTitle {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.leftList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leftItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-2-5) 0;
+  border-top: var(--border-hairline) solid var(--panel-divider);
+}
+
+.question {
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+/* A value fillfree isn't sure of: on the highlighter, as "check your profile" marks a doubt. */
+.doubt {
+  position: relative;
+  z-index: 0;
+  color: var(--on-highlighter);
+}
+
+.doubt::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--space-0-5) * -1) calc(var(--space-1) * -1);
+  border-radius: var(--radius-mark);
+  background: var(--highlighter);
+  content: '';
+}
+
+.why {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* While a list is read ahead of its card, in the card's place. */
+.reading {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* An answer the page didn't take, said where the card was: what happened and what to do. */
+.refused {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
+/* The ways to take something back, under the log: each a link of its own, apart from the next. */
+.takeBack {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.takeBack:empty {
+  display: none;
+}
+
+/* The log, under a divider. */
+.log {
+  padding-top: var(--space-3-5);
+  border-top: var(--border-hairline) solid var(--panel-divider);
+}
+
+/* The agent's way in, beside the fill: its button, with what it will do in a line under it. */
+.apply {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.applyCaption {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-caption-wrap);
+}

@@ -1,0 +1,41 @@
+name: Report a problem
+description: Something in fillfree went wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling me. Please leave out your answers, your resume, anything from the page and its address: a report needs none of them.
+  - type: input
+    id: version
+    attributes:
+      label: fillfree version
+      description: In Settings, at the bottom.
+      placeholder: '0.1.0'
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      placeholder: Chrome 150 on macOS 26
+  - type: input
+    id: site
+    attributes:
+      label: Application site
+      description: Workday, Greenhouse, Lever, Ashby, LinkedIn, or “another site”. Never the company’s own address.
+  - type: input
+    id: step
+    attributes:
+      label: Step
+      description: What fillfree was doing when it went wrong.
+  - type: input
+    id: code
+    attributes:
+      label: Error code
+      description: Shown with the error.
+  - type: textarea
+    id: note
+    attributes:
+      label: What happened
+      description: Anything you’d like to add.

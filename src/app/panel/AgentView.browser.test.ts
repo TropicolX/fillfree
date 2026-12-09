@@ -1,0 +1,239 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import type { LogEntry } from '../../ui/components/ActivityLog';
+import type { AgentShown } from './agent-panel';
+import { AgentView } from './AgentView';
+
+/* The agent's run in the side panel, as a person sees it in each state, in a real browser. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const TITLE = 'Harbour Pilot at Practice Studio';
+const line = (id: string, text: string, time: string): LogEntry => ({
+  id,
+  icon: time === 'Now' ? 'writing' : 'done',
+  text,
+  time,
+});
+
+/** The run over, in a way. */
+const ended = (ending: Extract<AgentShown['state'], { is: 'ended' }>['ending']): AgentShown => ({
+  title: TITLE,
+  state: { is: 'ended', ending, lines: [] },
+});
+
+/** The view in a state, drawn again in place as `draw` is called; what was pressed is kept. */
+function show(first: AgentShown) {
+  const pressed: string[] = [];
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const draw = (shown: AgentShown) => {
+    flushSync(() => {
+      root?.render(
+        createElement(AgentView, {
+          shown,
+          onBack: () => pressed.push('back'),
+          onAgain: () => pressed.push('again'),
+          onConnect: () => pressed.push('connect'),
+          onCarryOn: () => pressed.push('carry on'),
+          onAllow: (host) => pressed.push(`allow ${host}`),
+          onNoAi: (choice, { address, company }) =>
+            pressed.push(`${choice} at ${company ?? address}`),
+        }),
+      );
+    });
+  };
+  draw(first);
+  return { pressed, draw };
+}
+
+describe('the agent’s run in the side panel', () => {
+  it('while it works: the application, where it is, and its lines, with no way on but the stop', async () => {
+    show({
+      title: TITLE,
+      state: {
+        is: 'working',
+        lines: [
+          line('a', 'Filled 6 fields for you', '14:02'),
+          line('b', 'Writing “Why Northwind?”', 'Now'),
+        ],
+      },
+    });
+
+    await expect.element(page.getByRole('heading', { name: TITLE })).toBeVisible();
+    await expect.element(page.getByText('Applying', { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Applying for you. Stop it at any time.');
+    await expect.element(page.getByText('Writing “Why Northwind?”')).toBeVisible();
+    expect(page.getByRole('button').elements()).toHaveLength(0);
+  });
+
+  it('once over: how it ended, focus on the application, and back to the form', async () => {
+    const lines = [line('a', 'Pressed “Next”', '14:03')];
+    const { pressed, draw } = show({ title: TITLE, state: { is: 'working', lines } });
+
+    draw({
+      title: TITLE,
+      state: {
+        is: 'ended',
+        ending: {
+          why: 'paused',
+          pause: { why: 'ready-to-submit', action: { action: 'click', id: 'e9' } },
+        },
+        lines,
+      },
+    });
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Ready to submit. Check it, then submit it yourself.');
+    await expect.element(page.getByRole('heading', { name: TITLE })).toHaveFocus();
+    // Over, it's no longer applying: the page again.
+    await expect.element(page.getByText('On this page', { exact: true })).toBeVisible();
+    expect(page.getByText('Applying', { exact: true }).elements()).toHaveLength(0);
+    await page.getByRole('button', { name: 'Back to the form' }).click();
+    expect(pressed).toEqual(['back']);
+    expect(page.getByRole('button').elements()).toHaveLength(1);
+  });
+
+  it('with no AI that can drive a page, offers to connect one; where the AI failed, to try again', async () => {
+    const { pressed, draw } = show({ title: TITLE, state: { is: 'no-ai', why: 'none-connected' } });
+    await page.getByRole('button', { name: 'Connect an AI' }).click();
+
+    draw({ title: TITLE, state: { is: 'failed', kind: 'rate-limit', lines: [] } });
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Your AI asked fillfree to slow down. Try again in a minute.');
+    await page.getByRole('button', { name: 'Try again' }).click();
+
+    expect(pressed).toEqual(['connect', 'again']);
+  });
+
+  it('asks for what only the person can do on a card, and goes on, allows the site or goes back', async () => {
+    const { pressed, draw } = show(ended({ why: 'paused', pause: { why: 'bot-check' } }));
+
+    await expect.element(page.getByText('Done the check on the page?')).toBeVisible();
+    await page.getByRole('button', { name: 'Carry on' }).click();
+
+    // Reached over http, on a port: allowed by exactly that, not rebuilt from its name.
+    draw(
+      ended({
+        why: 'paused',
+        pause: {
+          why: 'site-access',
+          host: 'careers.northwind.example:8080',
+          url: 'http://careers.northwind.example:8080/apply',
+        },
+      }),
+    );
+    await expect
+      .element(page.getByText('Let fillfree work on careers.northwind.example:8080?'))
+      .toBeVisible();
+    await page.getByRole('button', { name: 'Allow it' }).click();
+    await page.getByRole('button', { name: 'Skip this job' }).click();
+
+    draw(
+      ended({
+        why: 'paused',
+        pause: { why: 'review', action: { action: 'fill', id: 'e7', value: 'The routes.' } },
+        element: { id: 'e7', role: 'longText', label: 'Why Northwind?' },
+      }),
+    );
+    await expect.element(page.getByText('Fill “Why Northwind?” with “The routes.”?')).toBeVisible();
+    await page.getByRole('button', { name: 'Do it' }).click();
+    await page.getByRole('button', { name: 'Stop here' }).click();
+
+    expect(pressed).toEqual([
+      'carry on',
+      'allow http://careers.northwind.example:8080/apply',
+      'back',
+      'carry on',
+      'back',
+    ]);
+  });
+
+  it('stops for the assessments on a page, naming each, with no way to skip: carrying on goes past them (DESIGN 6)', async () => {
+    const found = [
+      { assessment: 'timed', label: 'Start the 30-minute test' },
+      { assessment: 'recorded', label: 'Record your answer' },
+    ] as const;
+    const { pressed } = show(ended({ why: 'paused', pause: { why: 'assessment', found } }));
+
+    await expect
+      .element(
+        page.getByText(
+          'This page has a timed test and an answer to record. Do them, then carry on.',
+        ),
+      )
+      .toBeVisible();
+    await expect.element(page.getByText('Done them on the page?')).toBeVisible();
+    await expect
+      .element(page.getByText('fillfree goes on with the rest, and never does these for you.'))
+      .toBeVisible();
+    expect(page.getByRole('button', { name: /skip/i }).elements()).toHaveLength(0);
+    await page.getByRole('button', { name: 'Carry on' }).click();
+
+    expect(pressed).toEqual(['carry on']);
+  });
+
+  it('asks where an employer asks for no AI, in the panel’s words, and keeps what they choose (SPEC 2.4)', async () => {
+    const said = 'Please do not use AI tools to write your answers.';
+    const address = 'https://job-boards.greenhouse.io/harbourferries/jobs/4100';
+    const { pressed, draw } = show(
+      ended({
+        why: 'paused',
+        pause: { why: 'asks-no-ai', said, company: 'Harbour Ferries', address },
+      }),
+    );
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent(
+        'Harbour Ferries asks you not to use AI, so fillfree stopped before asking yours.',
+      );
+    await expect.element(page.getByText('Use your AI here anyway?')).toBeVisible();
+    await expect
+      .element(page.getByText(`“${said}” fillfree remembers this for Harbour Ferries.`))
+      .toBeVisible();
+    await page.getByRole('button', { name: 'Use my AI anyway' }).click();
+    await page.getByRole('button', { name: 'Write my own answers' }).click();
+
+    // Where the company isn't known: kept for the page alone, and nothing promised.
+    draw(ended({ why: 'paused', pause: { why: 'asks-no-ai', said, address } }));
+    await expect.element(page.getByText(`“${said}”`, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Write my own answers' }).click();
+
+    expect(pressed).toEqual([
+      'their-ai at Harbour Ferries',
+      'myself at Harbour Ferries',
+      `myself at ${address}`,
+    ]);
+  });
+
+  it('shows no card where the run is over for good or the submit is the person’s', async () => {
+    show({
+      title: TITLE,
+      state: {
+        is: 'ended',
+        ending: { why: 'paused', pause: { why: 'submit-unclear' } },
+        lines: [],
+      },
+    });
+
+    await expect.element(page.getByRole('button', { name: 'Back to the form' })).toBeVisible();
+    expect(page.getByText('One for you').elements()).toHaveLength(0);
+  });
+});

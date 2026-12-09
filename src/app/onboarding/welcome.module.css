@@ -1,0 +1,111 @@
+/* Onboarding's welcome (SPEC 4.1), as the onboarding reference lays it out on the brand ground. */
+
+.welcome {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: var(--space-14);
+  overflow: hidden;
+  background: var(--brand-ground);
+  color: var(--brand-text);
+}
+
+.header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tag {
+  color: var(--brand-tag);
+  font: var(--type-tag);
+}
+
+.main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  max-width: var(--welcome-copy);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.hero {
+  margin: 0;
+  font: var(--type-hero);
+  letter-spacing: var(--type-hero-tracking);
+}
+
+.line {
+  display: block;
+}
+
+.lead {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-lead);
+  text-wrap: pretty;
+}
+
+.promises {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  font: var(--type-promise);
+  letter-spacing: var(--type-promise-tracking);
+}
+
+.key {
+  color: var(--highlighter);
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+  align-items: flex-start;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.note,
+.problem {
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-tag-regular);
+}
+
+/* A window too narrow to set the drawing beside the copy gets it after the copy, still on the
+   right and still rising from the bottom edge, so it never covers the words or the buttons. Wider,
+   it sits beside them, as the reference draws it. */
+@media (width < 840px) {
+  .welcome > svg {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    order: 1;
+    align-self: flex-end;
+    margin-top: auto;
+    margin-right: calc(var(--brand-fields-right) - var(--space-14));
+    margin-bottom: calc(-1 * (var(--space-14) + var(--brand-fields-overhang)));
+  }
+}

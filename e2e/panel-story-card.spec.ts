@@ -1,0 +1,208 @@
+import type { BrowserContext, Page, Route } from '@playwright/test';
+import { API_SITES } from '../src/ai/sites';
+import { connectAnthropic, message } from './anthropic-stand-in';
+import { expect, test } from './fixtures';
+import { giveResume, putSetting, storedSetting } from './onboarding-steps';
+import { cardIn, GREENHOUSE_STORY, panelBeside, runStatus, skipCard } from './sites';
+import { hears, speechStandIn } from './speech-stand-in';
+
+/*
+ * The story card, end to end (SPEC 4.14's capture cards: "The story card, for 'a time when'"),
+ * beside the Greenhouse stand-in's posting that asks about a time. The story is told by talking,
+ * to the speech stand-in, and their AI is an Anthropic key's stand-in that hears its facts and
+ * writes its answer. Nothing reaches a real AI.
+ */
+
+const LED = 'Tell us about a time you took the lead on a crossing.';
+/** Told with no "I", no ending and no number: three pieces missing. */
+const TOLD = 'The crew was short on the night run and the skipper was stuck';
+const PART = 'I ran the handover';
+/** What their AI hears in it: the last is more than the story says, for them to take out. */
+const HEARD = ['crew short on the night run', 'ran the handover', 'saved the crossing'];
+const WRITTEN =
+  'When the crew was short on the night run, I ran the handover, and we sailed on time.';
+
+/**
+ * Their Anthropic key's stand-in as the side panel asks it: the facts it hears in a story, and
+ * the answer it writes from one. Gives back the body of each request to write an answer.
+ */
+async function serveAnthropic(panel: Page) {
+  const writings: string[] = [];
+  await panel.route('https://api.anthropic.com/**', async (route: Route) => {
+    const body = JSON.stringify(route.request().postDataJSON());
+    const format = JSON.stringify(
+      (route.request().postDataJSON() as { output_config?: unknown }).output_config ?? {},
+    );
+    if (format.includes('"parts"')) writings.push(body);
+    const answer = format.includes('"facts"')
+      ? { facts: HEARD }
+      : format.includes('"parts"')
+        ? { parts: [WRITTEN] }
+        : {};
+    await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
+  });
+  return writings;
+}
+
+/**
+ * The side panel beside the posting, with Alex Rivera's resume and their AI, at the story card;
+ * `before` is what they do in fillfree's own pages first.
+ */
+async function atTheStoryCard(
+  context: BrowserContext,
+  page: Page,
+  extensionId: string,
+  before: () => Promise<void> = () => Promise.resolve(),
+) {
+  await speechStandIn(context);
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  await connectAnthropic(page, extensionId);
+  // Past the first three cards that show two versions to pick from (DESIGN 6), as these are
+  // about the story card: its question's draft is one.
+  await putSetting(page, 'twoVersionsShown', 3);
+  await before();
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE_STORY);
+  const writings = await serveAnthropic(panel);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(runStatus(panel)).toHaveText(/^Filled/);
+  const heading = cardIn(panel).getByRole('heading');
+  while ((await heading.textContent()) !== LED) await skipCard(panel);
+  return { panel, job, writings, card: cardIn(panel) };
+}
+
+test.use({ grantedSites: [API_SITES.anthropic] });
+
+/** Tells the card the story, from its spark to the end of its gaps. */
+async function tell(panel: Page) {
+  const card = cardIn(panel);
+  await card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
+  await card.getByRole('button', { name: 'Parcel' }).click();
+  await card.getByRole('button', { name: 'Say it' }).click();
+  await hears(panel, TOLD);
+  await card.getByRole('button', { name: 'Stop' }).click();
+  await card.getByRole('button', { name: 'Next' }).click();
+  await card.getByRole('textbox', { name: 'What was your part?' }).fill(PART);
+  await card.getByRole('button', { name: 'Next' }).click();
+  await card.getByRole('button', { name: 'Shipped on time' }).click();
+}
+
+test('tells a story on the story card, checks its facts, and fills in its question with the answer written from it', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const { panel, job, writings, card } = await atTheStoryCard(context, page, extensionId);
+
+  // Sparks for taking the lead, never the question again, and the places from the resume: each
+  // with the number that picks it.
+  await expect(
+    card.getByRole('group', { name: 'Which comes to mind?' }).getByRole('button'),
+  ).toHaveText([
+    '1You took charge when no one else did',
+    '2You got people behind a plan',
+    '3Someone was stuck and you stepped in',
+    '4Something else',
+  ]);
+  await card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
+  await expect(card.getByRole('group', { name: 'Where was it?' }).getByRole('button')).toHaveText([
+    '1Parcel',
+    '2Tessel',
+    '3School',
+    '4Volunteering',
+    '5A side project',
+    '6Outside work',
+  ]);
+  await card.getByRole('button', { name: 'Parcel' }).click();
+
+  // Told by talking, with no part, no ending and no number in it.
+  await card.getByRole('button', { name: 'Say it' }).click();
+  await hears(panel, TOLD);
+  await expect(card.getByLabel('Tell me what happened, like you’d tell a friend.')).toHaveValue(
+    TOLD,
+  );
+  await card.getByRole('button', { name: 'Stop' }).click();
+  await card.getByRole('button', { name: 'Next' }).click();
+
+  // Two follow-ups, and no more: their part, then how it ended. The number isn't asked.
+  await card.getByRole('textbox', { name: 'What was your part?' }).fill(PART);
+  await card.getByRole('button', { name: 'Next' }).click();
+  await expect(card.getByText('How did it end?')).toBeVisible();
+  await card.getByRole('button', { name: 'Shipped on time' }).click();
+  await expect(card.getByText('Step 5 of 5: the facts')).toBeVisible();
+  await expect(card.getByText('Roughly how much?')).toHaveCount(0);
+
+  // What their AI heard, with the one it added taken out.
+  await card.getByRole('button', { name: 'Remove saved the crossing' }).click();
+  await card.getByRole('button', { name: 'These are right' }).click();
+
+  // The payoff: its question's card, with the answer written from the story and named by it.
+  const box = card.getByRole('textbox', { name: LED });
+  await expect(box).toHaveValue(WRITTEN);
+  await expect(card.getByText('From your story: Crew short on the night run.')).toBeVisible();
+  await expect(card.getByText('It also covers: helping someone.')).toBeVisible();
+  // Written from what they kept: the fact taken out never reached their AI.
+  expect(writings).toHaveLength(1);
+  expect(writings[0]).toContain('crew short on the night run');
+  expect(writings[0]).toContain('ran the handover');
+  expect(writings[0]).toContain('Shipped on time');
+  expect(writings[0]).not.toContain('saved the crossing');
+
+  await card.getByRole('button', { name: 'Fill it in' }).click();
+  await expect(job.getByLabel(LED)).toHaveValue(WRITTEN);
+});
+
+test('keeps none of what their AI heard where the facts are left unchecked, so none reaches the answer', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const { panel, writings, card } = await atTheStoryCard(context, page, extensionId);
+
+  await tell(panel);
+  await expect(card.getByText('Step 5 of 5: the facts')).toBeVisible();
+  await card.getByRole('button', { name: 'Skip' }).click();
+
+  await expect(card.getByRole('textbox', { name: LED })).toHaveValue(WRITTEN);
+  expect(writings).toHaveLength(1);
+  expect(writings[0]).toContain('ran the handover');
+  for (const fact of ['crew short on the night run', 'saved the crossing']) {
+    expect(writings[0]).not.toContain(fact);
+  }
+});
+
+test('writes the answer as they chose in Settings: the spelling they picked, kept close to how they said it', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const { panel, writings, card } = await atTheStoryCard(context, page, extensionId, async () => {
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+    const section = page.getByRole('region', { name: 'How fillfree writes as you' });
+    await section.getByText('American', { exact: true }).click();
+    await section.getByText('Keep it close to how I said it', { exact: true }).click();
+    // Each is kept as it's made, without waiting on the screen: the test waits for the writes.
+    await expect.poll(() => storedSetting(page, 'voiceChosen')).toEqual({ spelling: 'american' });
+    await expect.poll(() => storedSetting(page, 'writingPolish')).toBe('close');
+    // Kept: a fresh load of settings shows both as theirs.
+    await page.reload();
+    await expect(section.getByRole('radio', { name: 'American', exact: true })).toBeChecked();
+    await expect(section.getByRole('radiogroup', { name: 'Spelling' })).toHaveAccessibleDescription(
+      'Your choice.',
+    );
+    await expect(
+      section.getByRole('radio', { name: 'Keep it close to how I said it' }),
+    ).toBeChecked();
+  });
+
+  await tell(panel);
+  await card.getByRole('button', { name: 'Skip' }).click();
+  await expect(card.getByRole('textbox', { name: LED })).toHaveValue(WRITTEN);
+
+  // The one request that wrote it carries both, as Settings has them.
+  expect(writings).toHaveLength(1);
+  expect(writings[0]).toContain('how they write, from their own writing and their choices');
+  expect(writings[0]).toContain('American spelling.');
+  expect(writings[0]).toContain('Keep it close to how they said it');
+  expect(writings[0]).not.toContain('Polish it');
+});

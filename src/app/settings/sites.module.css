@@ -1,0 +1,64 @@
+/* Settings' "Sites fillfree may use": the sites allowed since install, each with "Remove", then
+   the ones it came with, shown on a press. Every value is a token. */
+
+/* Quieter than the section's title, as "Usage" heads its parts. */
+.subTitle {
+  margin: var(--space-2) 0 0;
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
+}
+
+.sites {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--measure-list);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--target);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.name {
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+.use {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+/* What the last press did, under the list. With nothing to say it takes no room. */
+.said {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+.said:empty {
+  display: none;
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

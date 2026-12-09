@@ -1,0 +1,166 @@
+/* Checkbox, radio and switch (DESIGN.md section 6, added), in the steps' language: 22px markers,
+   a 1.5px ring when off, the done fill when on. The whole row is the 44px target. */
+
+.choice {
+  display: inline-flex;
+  gap: var(--space-2-5);
+  align-items: center;
+  min-height: var(--target);
+  color: var(--panel-text);
+  font: var(--type-body);
+  cursor: pointer;
+}
+
+.box,
+.dot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  border: var(--border-control) solid var(--input-border);
+  background: var(--panel);
+  transition: transform var(--duration-quick) var(--ease-out);
+}
+
+.box {
+  border-radius: var(--radius-checkbox);
+}
+
+.dot {
+  border-radius: var(--radius-pill);
+}
+
+.check {
+  width: var(--icon-check);
+  height: var(--icon-check);
+  fill: none;
+  stroke: var(--on-done);
+  opacity: 0;
+}
+
+.dot::after {
+  content: '';
+  width: var(--step-dot);
+  height: var(--step-dot);
+  border-radius: var(--radius-pill);
+  background: var(--on-done);
+  opacity: 0;
+}
+
+.track {
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  border-radius: var(--radius-pill);
+  background: var(--input-border);
+}
+
+.thumb {
+  position: absolute;
+  top: var(--switch-inset);
+  left: var(--switch-inset);
+  width: var(--switch-thumb);
+  height: var(--switch-thumb);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.choice[data-hovered] :is(.box, .dot) {
+  border-color: var(--accent);
+}
+
+.choice[data-pressed] :is(.box, .dot, .track) {
+  transform: scale(var(--press-scale));
+}
+
+.choice[data-selected] :is(.box, .dot) {
+  border-color: var(--done);
+  background: var(--done);
+}
+
+.choice[data-selected] .check,
+.choice[data-selected] .dot::after {
+  opacity: 1;
+}
+
+.choice[data-selected] .track {
+  background: var(--done);
+}
+
+.choice[data-selected] .thumb {
+  background: var(--on-done);
+  transform: translateX(calc(var(--switch-width) - var(--switch-thumb) - 2 * var(--switch-inset)));
+}
+
+.choice[data-focus-visible] :is(.box, .dot, .track) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.choice[data-disabled] {
+  color: var(--panel-muted);
+  cursor: not-allowed;
+}
+
+.choice[data-disabled] :is(.box, .dot) {
+  border-color: var(--upcoming-ring);
+  background: var(--upcoming-segment);
+}
+
+.choice[data-disabled] .track {
+  background: var(--upcoming-ring);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Words that may run to more than a line (the why card's hooks): the box stays level with the
+   first, and one line still sits in the middle of the row's target, where a short one would. */
+.long {
+  align-items: flex-start;
+  padding-block: var(--target-line-inset);
+}
+
+.long > .box {
+  margin-block-start: var(--box-first-line);
+}
+
+/* A radio and the line on what it means, under its words and in line with them. */
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
+.description {
+  max-width: var(--measure);
+  margin-block-end: var(--space-2);
+  padding-inline-start: calc(var(--step-marker) + var(--space-2-5));
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* A long one's line, often a passage of two or three lines, sits nearer its own words than the
+   next row's; the last row's sits close over a list's note, as a note sits under its chips. */
+.long + .description {
+  margin-block-end: var(--space-4);
+}
+
+.field:last-child > .long + .description {
+  margin-block-end: 0;
+}
+
+/* A switch's line starts under its words, past the track. */
+.besideSwitch {
+  padding-inline-start: calc(var(--switch-width) + var(--space-2-5));
+}
+
+.groupLabel {
+  color: var(--panel-text);
+  font: var(--type-field-label);
+}

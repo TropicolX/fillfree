@@ -1,0 +1,197 @@
+/* The practice run's application (SPEC 4.1, step 7): a card of plain fields, the employer's, with
+   fillfree's tag saying it's practice. It's someone else's page, so it isn't drawn in fillfree's
+   look: its title in the text face, not fillfree's display face, and its corners a plain form's,
+   not the panel's. Its colours are a site's own too, neutral greys with no navy in them. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4-5);
+  box-sizing: border-box;
+  padding: var(--space-6) var(--space-7) var(--space-7);
+  border: var(--border-hairline) solid var(--site-edge);
+  border-radius: var(--radius-input);
+  background: var(--site);
+  color: var(--site-text);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.job {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.employer {
+  color: var(--site-muted);
+  font: var(--type-label);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-employer-title);
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  padding: var(--space-1-5) var(--space-3);
+  border: var(--border-control) solid var(--attention-border);
+  border-radius: var(--radius-pill);
+  background: var(--attention);
+  color: var(--attention-title);
+  font: var(--type-label);
+}
+
+.posting {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--site-muted);
+  font: var(--type-choice-line);
+}
+
+/* Two boxes a row, never more, so a pair stays a pair; one under another where two won't fit. */
+.pairs {
+  --pair-gap: var(--space-4);
+
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(200px, calc((100% - var(--pair-gap)) / 2))), 1fr)
+  );
+  gap: var(--space-3-5) var(--pair-gap);
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.label {
+  color: var(--site-label);
+  font: var(--type-field-label);
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--target);
+  padding: 0 var(--space-3-5);
+  border: var(--border-control) solid var(--site-input-border);
+  border-radius: var(--radius-input);
+  background: var(--site);
+  color: var(--site-text);
+  font: var(--type-row);
+  text-overflow: ellipsis;
+}
+
+.input:hover {
+  border-color: var(--site-muted);
+}
+
+select.input {
+  padding: 0 var(--space-3);
+}
+
+textarea.input {
+  height: auto;
+  padding: var(--space-2-5) var(--space-3-5);
+  resize: vertical;
+}
+
+/* A control's place, a grid so the control is a block and the slot exactly its size. As fillfree
+   writes it, fillfree's ring is round it, the one DESIGN 7 gives the field the agent is filling on a
+   job site, and on that one field alone, so where it's working is never lost among the rest. As
+   its value lands, the highlighter flashes over it at full and fades, so the flash covers the
+   arrival. Only opacity moves; with reduced motion, base.css stops the flash and the value simply
+   appears. */
+.slot {
+  position: relative;
+  display: grid;
+  border-radius: var(--radius-input);
+}
+
+.slot[data-writing]::before,
+.slot[data-asked]::before,
+.slot[data-filled]::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.slot[data-writing]::before,
+.slot[data-asked]::before {
+  inset: calc(-1 * var(--space-1));
+  border: var(--border-fill-ring) solid var(--accent);
+  border-radius: calc(var(--radius-input) + var(--space-1));
+}
+
+/* The one the panel's card asks about is marked in the card's yellow, the highlighter that marks
+   what needs the person everywhere else: a band hugging the field, where cobalt says fillfree is
+   writing. In the fill's cobalt it read as a second kind of focus, and nothing tied it to its
+   card. It comes into view with its label above it
+   and room under it, about as much as the panel beside it keeps from the window's foot. */
+.slot[data-asked] {
+  scroll-margin-block: var(--space-10) var(--space-8);
+}
+
+.slot[data-asked]::before {
+  border-width: var(--space-1);
+  border-color: var(--highlighter);
+}
+
+.slot[data-filled]::after {
+  inset: 0;
+  border-radius: var(--radius-input);
+  background: var(--highlighter);
+  opacity: 0;
+  animation: flash var(--moment-flash) var(--ease-out) both;
+}
+
+@keyframes flash {
+  from {
+    opacity: 0.5;
+  }
+}
+
+/* Its tag, on the band's top edge at the right, in the highlighter's ink on its yellow. */
+.askedTag {
+  position: absolute;
+  top: calc(-1 * var(--space-1));
+  right: var(--space-3);
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-stop);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-micro);
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+/* The employer's own button, square-cornered like its fields, so it reads as the form's, not
+   fillfree's. */
+.submit {
+  align-self: flex-start;
+  height: var(--target);
+  margin-top: var(--space-1-5);
+  padding: 0 var(--space-5);
+  border: none;
+  border-radius: var(--radius-input);
+  background: var(--site-text);
+  color: var(--site);
+  font: var(--type-button);
+  cursor: pointer;
+}
+
+.submit:hover {
+  background: var(--site-label);
+}

@@ -1,0 +1,86 @@
+/**
+ * Onboarding's screens, in order (SPEC 4.1), each at its own address (`#/resume`), so the browser's
+ * back button goes back a step. Screens 2 to 8 are the six numbered steps of the top bar; the
+ * practice run and its result share step 6.
+ */
+export const STEPS = [
+  { id: 'welcome' },
+  { id: 'resume', number: 1, name: 'Your resume' },
+  { id: 'ai', number: 2, name: 'Your AI' },
+  { id: 'profile', number: 3, name: 'Your profile' },
+  { id: 'answers', number: 4, name: 'Answer once' },
+  { id: 'pin', number: 5, name: 'Pin it' },
+  { id: 'practice', number: 6, name: 'Practice run' },
+  { id: 'practice-done', number: 6, name: 'Practice run' },
+  { id: 'set' },
+] as const;
+
+export type Step = (typeof STEPS)[number];
+export type StepId = Step['id'];
+
+/** How many numbered steps the top bar shows. */
+export const NUMBERED = 6;
+
+/** The step an address names (`#/ai`), if it names one. */
+export function stepOf(hash: string): StepId | undefined {
+  const name = hash.replace(/^#\/?/, '');
+  return STEPS.find(({ id }) => id === name)?.id;
+}
+
+export const addressOf = (step: StepId): string => `#/${step}`;
+
+/**
+ * In onboarding's address when settings opened it to connect an AI: "pick your ai" then leads back
+ * to settings, not on through setup.
+ */
+export const FROM_SETTINGS = 'from=settings';
+
+/** Whether an address's query says settings opened onboarding. */
+export const cameFromSettings = (search: string): boolean =>
+  new URLSearchParams(search).get('from') === 'settings';
+
+/** The step after `step`, or undefined after the last. */
+export function nextStep(step: StepId): StepId | undefined {
+  return STEPS[STEPS.findIndex(({ id }) => id === step) + 1]?.id;
+}
+
+/** The six numbered steps, once each, in order. */
+export const NUMBERED_STEPS = STEPS.filter(
+  (step): step is Extract<Step, { number: number }> =>
+    'number' in step && step.id !== 'practice-done',
+);
+
+export type NumberedStep = (typeof NUMBERED_STEPS)[number];
+
+/**
+ * The top bar's six segments on `current`: current for this one, finished or not, so the bar always
+ * shows where the person is; done for each other finished step; and upcoming for the rest.
+ */
+export function segmentsOn(
+  current: StepId,
+  done: readonly string[],
+): ('done' | 'current' | 'upcoming')[] {
+  const here = STEPS.find(({ id }) => id === current);
+  const number = here && 'number' in here ? here.number : 0;
+  return NUMBERED_STEPS.map((step) =>
+    step.number === number ? 'current' : done.includes(step.id) ? 'done' : 'upcoming',
+  );
+}
+
+/** Where a numbered step's segment sits in the bar, counting from 0. */
+export function segmentOf(step: StepId): number | undefined {
+  const here = STEPS.find(({ id }) => id === step);
+  return here && 'number' in here ? here.number - 1 : undefined;
+}
+
+/** The numbered steps not finished yet, for "finish setting up". */
+export const unfinished = (done: readonly string[]) =>
+  NUMBERED_STEPS.filter(({ id }) => !done.includes(id));
+
+/** Where a numbered step is, in words for the top bar ("Step 2 of 6 · Your AI"). */
+export function stepWords(step: StepId): string | undefined {
+  const found = STEPS.find(({ id }) => id === step);
+  return found && 'number' in found
+    ? `Step ${String(found.number)} of ${String(NUMBERED)} · ${found.name}`
+    : undefined;
+}

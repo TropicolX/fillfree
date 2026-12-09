@@ -1,0 +1,24 @@
+# The Playwright browsers a job needs, cached by Playwright's version. A job installs them only
+# once it knows it has tests to run in them (`pnpm ci:changed <browser> --plan`).
+name: Browsers
+description: The named Playwright browsers, from cache.
+
+inputs:
+  browsers:
+    description: The Playwright browsers to install, space-separated.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Read Playwright's version, which names its browsers' cache
+      id: playwright
+      shell: bash
+      run: echo "version=$(pnpm exec playwright --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ inputs.browsers }}
+    - name: Install ${{ inputs.browsers }}, where the cache didn't have them
+      shell: bash
+      run: pnpm exec playwright install ${{ inputs.browsers }}

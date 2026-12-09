@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Job Application for Harbour Pilot at Practice Studio</title>
+    <!--
+      A stand-in for an application page on job-boards.greenhouse.io, written from scratch for
+      fillfree's tests. It has the real page's shapes: one form; fields a framework controls; no
+      native select, every list a text input marked as a combobox whose options exist only while
+      it's open; a hidden required input beside each list; a phone with a country picker of its own;
+      two file inputs beside the site's own buttons; a self-identification block; a bot check tied
+      to the submit; and, once a submit goes through, a line that says so. On one posting (job
+      4200), a place search that takes a while to answer, and an education section whose lists load
+      their choices as they open and search them by the words typed. On another (job 4300), a
+      question about a time, before the one about the water, and on another (job 4500), four of
+      them; on another (job 4600), one more on taking the lead, put another way; and on another (job
+      4700), after the one about the water, an open question no other posting asks. The employer,
+      the job and every question are made up, and so are the words and styles, but for the page's
+      title, set out as the real one is, and the class names the page reader keys on. Tests serve it
+      under the real hostname; nothing reaches the real site.
+    -->
+    <style>
+      body {
+        max-width: 640px;
+        margin: 32px auto;
+        padding: 0 16px;
+        color: #1c1f24;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 28px;
+      }
+      h2 {
+        margin-top: 32px;
+        font-size: 20px;
+      }
+      .field {
+        margin: 16px 0;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+      }
+      input[type='text'],
+      input[type='tel'],
+      textarea,
+      .control {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 40px;
+        padding: 8px;
+        border: 1px solid #8a9099;
+        border-radius: 4px;
+        font: inherit;
+      }
+      .field {
+        position: relative;
+      }
+      .select {
+        position: relative;
+      }
+      .control {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      /* The choice (or the placeholder) and the input's box share one cell, as on the real page. */
+      .value {
+        position: relative;
+        display: grid;
+        flex: 1;
+        align-items: center;
+      }
+      .value > * {
+        grid-area: 1 / 1 / 2 / 3;
+      }
+      /* The input is as wide as what's typed in it: a few pixels when empty. */
+      .input-box {
+        display: inline-grid;
+        grid-template-columns: 0 min-content;
+      }
+      .input-box::after {
+        grid-area: 1 / 2;
+        visibility: hidden;
+        white-space: pre;
+        content: attr(data-value) ' ';
+      }
+      .input-box input {
+        grid-area: 1 / 2;
+        width: 100%;
+        min-width: 2px;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        outline: 0;
+        background: none;
+        font: inherit;
+      }
+      .placeholder {
+        color: #6b727c;
+      }
+      .menu {
+        max-height: 200px;
+        margin-top: 4px;
+        overflow-y: auto;
+        border: 1px solid #8a9099;
+        border-radius: 4px;
+        background: #fff;
+      }
+      .option {
+        padding: 8px;
+      }
+      .option[data-focused] {
+        background: #e8eef7;
+      }
+      /*
+       * Beside each required list, for the browser's own validation only. As on the real page it's
+       * drawn at the list's full width, a line tall, see-through and out of reach: not zero-sized.
+       */
+      .required-input {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        box-sizing: border-box;
+        width: 100%;
+        opacity: 0;
+        pointer-events: none;
+      }
+      /* The file input itself is drawn but not seen: the site's own button stands for it. */
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .phone {
+        display: inline-block;
+        width: 100%;
+      }
+      .phone-country,
+      .closed {
+        display: none;
+      }
+      button {
+        min-height: 40px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Harbour Pilot</h1>
+    <p>Practice Studio · Harbourtown</p>
+    <p>Bring ships in safely, in every weather, with a crew that looks out for each other.</p>
+
+    <form id="application-form" novalidate>
+      <h2>Apply for this job</h2>
+      <p><span aria-hidden="true">*</span> indicates a required field</p>
+
+      <div class="field">
+        <label id="first_name-label" for="first_name">First Name<span>*</span></label>
+        <input
+          id="first_name"
+          type="text"
+          aria-required="true"
+          aria-invalid="false"
+          autocomplete="given-name"
+          data-controlled
+        />
+      </div>
+      <div class="field">
+        <label id="last_name-label" for="last_name">Last Name<span>*</span></label>
+        <input
+          id="last_name"
+          type="text"
+          aria-required="true"
+          aria-invalid="false"
+          autocomplete="family-name"
+          data-controlled
+        />
+      </div>
+      <div class="field">
+        <label id="email-label" for="email">Email<span>*</span></label>
+        <input
+          id="email"
+          type="text"
+          aria-required="true"
+          aria-invalid="false"
+          autocomplete="email"
+          data-controlled
+        />
+      </div>
+
+      <div class="field" data-select="country" data-required>
+        <label id="country-label" for="country">Country<span>*</span></label>
+        <script type="application/json">
+          [
+            "Australia",
+            "Canada",
+            "Germany",
+            "Ireland",
+            "Nigeria",
+            "Sweden",
+            "United Kingdom",
+            "United States"
+          ]
+        </script>
+      </div>
+
+      <div class="field">
+        <label id="phone-label" for="phone">Phone</label>
+        <div class="phone">
+          <!--
+            The site's own country picker for the dialling code, as the real page has it: in a
+            container that isn't drawn at all, so nothing in it is a question. Its search box
+            says it's expanded even so.
+          -->
+          <div class="phone-country">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-controls="phone-country-dialog"
+              aria-label="Phone country"
+            >
+              +1
+            </button>
+            <div id="phone-country-dialog" role="dialog" aria-label="Phone country" class="closed">
+              <div>
+                <input
+                  type="search"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="true"
+                  aria-controls="phone-country-list"
+                  aria-label="Search for a country"
+                  autocomplete="off"
+                />
+                <button type="button" class="closed" aria-label="Clear search">×</button>
+              </div>
+              <ul id="phone-country-list" role="listbox" aria-label="Phone country">
+                <li role="option" aria-selected="true">United States +1</li>
+                <li role="option" aria-selected="false">Ireland +353</li>
+                <li role="option" aria-selected="false">Sweden +46</li>
+              </ul>
+            </div>
+          </div>
+          <input id="phone" type="tel" aria-invalid="false" autocomplete="tel" data-controlled />
+        </div>
+      </div>
+      <!--
+        On job 4200, a place search: no choices until words are typed, and its answer takes 1.8
+        seconds, near the slowest of the real one's, 0.6 to 2 seconds.
+      -->
+      <div data-posting="4200">
+        <div
+          class="field"
+          data-select="candidate-location"
+          data-required
+          data-loads="1800"
+          data-search-only
+        >
+          <label id="candidate-location-label" for="candidate-location"
+            >Location (City)<span aria-hidden="true">*</span></label
+          >
+          <script type="application/json">
+            [
+              "Portland, Oregon, United States",
+              "Portland, Maine, United States",
+              "South Portland, Maine, United States",
+              "Oslo, Norway",
+              "Bergen, Norway"
+            ]
+          </script>
+        </div>
+        <button type="button">Locate me</button>
+      </div>
+
+      <!--
+        A file's question is the group's, named by a div; the input's own label is its button's
+        word, hidden, as on the real form.
+      -->
+      <div class="field" role="group" aria-labelledby="upload-label-resume">
+        <div id="upload-label-resume" class="label">Resume/CV<span>*</span></div>
+        <div>
+          <button type="button">Attach</button>
+          <label class="visually-hidden" for="resume">Attach</label>
+          <input
+            id="resume"
+            class="visually-hidden"
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,.rtf"
+          />
+          <button type="button">Enter manually</button>
+        </div>
+        <p>Files we take: pdf, doc, docx, txt or rtf</p>
+      </div>
+      <div class="field" role="group" aria-labelledby="upload-label-cover_letter">
+        <div id="upload-label-cover_letter" class="label">Cover Letter</div>
+        <div>
+          <button type="button">Attach</button>
+          <label class="visually-hidden" for="cover_letter">Attach</label>
+          <input
+            id="cover_letter"
+            class="visually-hidden"
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,.rtf"
+          />
+          <button type="button">Enter manually</button>
+        </div>
+      </div>
+
+      <!-- On one posting only (job 4200): each employer's form is its own. -->
+      <div class="education--container" data-posting="4200">
+        <div class="field" data-select="school--0" data-loads>
+          <label id="school--0-label" for="school--0">School</label>
+          <script type="application/json">
+            [
+              "Fjordside University",
+              "Kestrel Bay College",
+              "Northbay Institute of Technology",
+              "Saltmarsh University"
+            ]
+          </script>
+        </div>
+        <div class="field" data-select="degree--0" data-loads>
+          <label id="degree--0-label" for="degree--0">Degree</label>
+          <script type="application/json">
+            [
+              "Associate's",
+              "Bachelor's",
+              "Master of Business Administration (M.B.A.)",
+              "Master's",
+              "Doctor of Medicine (M.D.)",
+              "Doctor of Philosophy (Ph.D.)",
+              "Other"
+            ]
+          </script>
+        </div>
+        <div class="field" data-select="discipline--0" data-loads>
+          <label id="discipline--0-label" for="discipline--0">Discipline</label>
+          <script type="application/json">
+            [
+              "Agronomy",
+              "Classics",
+              "Economics",
+              "Graphic Design",
+              "Industrial Design",
+              "Mathematics",
+              "Oceanography"
+            ]
+          </script>
+        </div>
+        <button type="button" class="add-another-button">Add another</button>
+      </div>
+
+      <div class="field">
+        <label id="question_4101-label" for="question_4101">LinkedIn Profile</label>
+        <input id="question_4101" type="text" aria-invalid="false" data-controlled />
+      </div>
+      <div class="field" data-select="question_4102" data-required>
+        <label id="question_4102-label" for="question_4102"
+          >Are you legally authorised to work in the country this job is based in?<span
+            >*</span
+          ></label
+        >
+        <script type="application/json">
+          ["Yes", "No"]
+        </script>
+      </div>
+      <div class="field" data-select="question_4103" data-required>
+        <label id="question_4103-label" for="question_4103"
+          >Will you now or in the future need sponsorship to work there?<span>*</span></label
+        >
+        <script type="application/json">
+          ["Yes", "No"]
+        </script>
+      </div>
+      <div class="field" data-select="question_4104">
+        <label id="question_4104-label" for="question_4104">How did you hear about this job?</label>
+        <script type="application/json">
+          ["A friend or colleague", "A job board", "Practice Studio's own site", "Somewhere else"]
+        </script>
+      </div>
+      <!-- On one posting only (job 4500): four questions about a time, each a story answers. -->
+      <div class="field" data-posting="4500">
+        <label id="question_4107-label" for="question_4107"
+          >Tell us about a time you took the lead on a crossing.<span>*</span></label
+        >
+        <textarea
+          id="question_4107"
+          aria-required="true"
+          aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+      <div class="field" data-posting="4500">
+        <label id="question_4108-label" for="question_4108"
+          >Tell us about a time you disagreed with a crew mate.<span>*</span></label
+        >
+        <textarea
+          id="question_4108"
+          aria-required="true"
+          aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+      <div class="field" data-posting="4500">
+        <label id="question_4109-label" for="question_4109"
+          >Tell us about a time something went wrong on a crossing.<span>*</span></label
+        >
+        <textarea
+          id="question_4109"
+          aria-required="true"
+          aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+      <div class="field" data-posting="4500">
+        <label id="question_4110-label" for="question_4110"
+          >Tell us about a time you helped someone new find their feet.<span>*</span></label
+        >
+        <textarea
+          id="question_4110"
+          aria-required="true"
+          aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+      <!-- On one posting only (job 4600): taking the lead again, in other words than job 4500's. -->
+      <div class="field" data-posting="4600">
+        <label id="question_4111-label" for="question_4111"
+          >Tell us about a time you took charge of a crew.<span>*</span></label
+        >
+        <textarea
+          id="question_4111"
+          aria-required="true"
+          aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+      <!-- On one posting only (job 4300): a question about a time, which gets the story card. -->
+      <div class="field" data-posting="4300">
+        <label id="question_4106-label" for="question_4106"
+          >Tell us about a time you took the lead on a crossing.<span>*</span></label
+        >
+        <textarea
+          id="question_4106"
+          aria-required="true"
+          aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+      <div class="field">
+        <label id="question_4105-label" for="question_4105"
+          >What draws you to working on the water?<span>*</span></label
+        >
+        <textarea
+          id="question_4105"
+          aria-required="true"
+          aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+      <!-- On one posting only (job 4700): an open question no other posting asks. -->
+      <div class="field" data-posting="4700">
+        <label id="question_4112-label" for="question_4112"
+          >Which of our crossings would you most like to work on, and why?<span>*</span></label
+        >
+        <textarea
+          id="question_4112"
+          aria-required="true"
+          aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+
+      <h2>Voluntary Self-Identification</h2>
+      <p>Answering these is up to you, and no answer affects your application.</p>
+      <div class="field" data-select="gender">
+        <label id="gender-label" for="gender">Gender</label>
+        <script type="application/json">
+          ["Male", "Female", "Decline To Self Identify"]
+        </script>
+      </div>
+      <div class="field" data-select="hispanic_ethnicity">
+        <label id="hispanic_ethnicity-label" for="hispanic_ethnicity"
+          >Are you Hispanic/Latino?</label
+        >
+        <script type="application/json">
+          ["Yes", "No", "Decline To Self Identify"]
+        </script>
+      </div>
+      <div class="field" data-select="veteran_status">
+        <label id="veteran_status-label" for="veteran_status">Veteran Status</label>
+        <script type="application/json">
+          [
+            "I am not a protected veteran",
+            "I identify as one or more of the classifications of a protected veteran",
+            "I don't wish to answer"
+          ]
+        </script>
+      </div>
+      <div class="field" data-select="disability_status">
+        <label id="disability_status-label" for="disability_status">Disability Status</label>
+        <script type="application/json">
+          [
+            "Yes, I have a disability, or have had one in the past",
+            "No, I do not have a disability and have not had one in the past",
+            "I do not want to answer"
+          ]
+        </script>
+      </div>
+
+      <!-- A stand-in for the bot check tied to the submit: fillfree never touches either. -->
+      <div data-bot-check>
+        <textarea name="g-recaptcha-response" style="display: none"></textarea>
+      </div>
+      <button type="submit">Submit application</button>
+    </form>
+
+    <script>
+      (() => {
+        'use strict';
+
+        /** What the site saw: every submit, and what each field holds as the site's own state has it. */
+        const site = { submissions: 0, state: {} };
+        window.practiceStudio = site;
+
+        // A section that's on another posting isn't on this one.
+        for (const section of document.querySelectorAll('[data-posting]')) {
+          if (!location.pathname.endsWith(`/jobs/${section.dataset.posting}`)) section.remove();
+        }
+
+        /**
+         * An input as a framework controls one: the site keeps the value, and hears of a change
+         * only through an input event that follows a real change to the element. A value put in
+         * through the element's own `value` is tracked as already known, so the event after it
+         * says nothing new and the site's state stays as it was; then the site draws the field
+         * again from its state, and the value put in is gone.
+         */
+        function controlled(input, onChange) {
+          const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value');
+          let tracked = own.get.call(input);
+          let state = tracked;
+          Object.defineProperty(input, 'value', {
+            configurable: true,
+            get() {
+              return own.get.call(this);
+            },
+            set(next) {
+              tracked = String(next);
+              own.set.call(this, next);
+            },
+          });
+          const redraw = () => {
+            if (own.get.call(input) !== state) own.set.call(input, state);
+            tracked = state;
+          };
+          input.addEventListener('input', () => {
+            const now = own.get.call(input);
+            if (now !== tracked) {
+              tracked = now;
+              state = now;
+              onChange(now);
+            }
+            redraw();
+          });
+          return {
+            /** Sets the value as the site itself does, from its state. */
+            set(next) {
+              state = next;
+              redraw();
+            },
+          };
+        }
+
+        for (const input of document.querySelectorAll('[data-controlled]')) {
+          site.state[input.id] = '';
+          controlled(input, (value) => {
+            site.state[input.id] = value;
+          });
+        }
+
+        /** A list as this kind of site draws one: a text input marked as a combobox, and a menu while open. */
+        function select(field) {
+          const name = field.dataset.select;
+          const options = JSON.parse(field.querySelector('script').textContent);
+          const required = 'required' in field.dataset;
+          field.querySelector('script').remove();
+
+          const make = (tag, className, attributes = {}) => {
+            const element = document.createElement(tag);
+            if (className) element.className = className;
+            for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+            return element;
+          };
+          // The list as the real page nests it: live regions, then the control, and inside it
+          // the choice (or the placeholder) sharing a cell with the input's own box.
+          const container = make('div', 'select');
+          const live = make('span', 'visually-hidden', { id: `react-select-${name}-live-region` });
+          const log = make('span', 'visually-hidden', {
+            role: 'log',
+            'aria-live': 'polite',
+            'aria-atomic': 'false',
+            'aria-relevant': 'additions text',
+          });
+          const control = make('div', 'control');
+          const value = make('div', 'value');
+          const shown = make('div', 'placeholder', { id: `react-select-${name}-placeholder` });
+          shown.textContent = 'Select...';
+          const box = make('div', 'input-box', { 'data-value': '' });
+          const input = make('input', '', {
+            id: name,
+            type: 'text',
+            role: 'combobox',
+            tabindex: '0',
+            value: '',
+            'aria-autocomplete': 'list',
+            'aria-expanded': 'false',
+            'aria-haspopup': 'true',
+            'aria-invalid': 'false',
+            'aria-labelledby': `${name}-label`,
+            'aria-describedby': shown.id,
+            autocapitalize: 'none',
+            autocomplete: 'off',
+            autocorrect: 'off',
+            enterkeyhint: 'done',
+            spellcheck: 'false',
+          });
+          if (required) input.setAttribute('aria-required', 'true');
+          const indicator = make('div', '', { 'aria-hidden': 'true' });
+          indicator.textContent = '▾';
+          box.append(input);
+          value.append(shown, box);
+          control.append(value, indicator);
+          container.append(live, log, control);
+          field.append(container);
+          // Beside a required list, for the browser's own validation: not a question.
+          const hidden = make('input', 'required-input', {
+            tabindex: '-1',
+            'aria-hidden': 'true',
+            value: '',
+          });
+          if (required) {
+            hidden.required = true;
+            field.append(hidden);
+          }
+
+          let menu = null;
+          let focused = 0;
+          let chosen = null;
+          site.state[name] = '';
+          // A list that loads its choices asks its site for them as it opens and as the words
+          // change, searched by the words, and shows them a moment later (300 ms unless it says):
+          // "Loading..." till then. One that only searches shows nothing for no words.
+          const loads = 'loads' in field.dataset;
+          const loading = Number(field.dataset.loads) || 300;
+          const searchOnly = 'searchOnly' in field.dataset;
+          let asked = 0;
+          /** A notice in the menu, as react-select draws one on the real page. */
+          const notice = (kind, words) =>
+            Object.assign(make('div', `select__menu-notice select__menu-notice--${kind}`), {
+              textContent: words,
+            });
+
+          // Words alone don't open a list that loads its choices: a key coming up does (below).
+          const typed = controlled(input, (words) => {
+            box.dataset.value = words;
+            if (!loads || menu !== null) open();
+          });
+          const matching = () => {
+            const words = input.value.trim().toLowerCase();
+            if (searchOnly && words === '') return [];
+            return options.filter((option) => option.toLowerCase().includes(words));
+          };
+          function draw() {
+            if (menu === null) return;
+            const found = matching();
+            focused = Math.min(focused, Math.max(found.length - 1, 0));
+            menu.replaceChildren(
+              ...found.map((label, index) => {
+                const option = document.createElement('div');
+                option.className = 'option';
+                option.id = `react-select-${name}-option-${index}`;
+                option.setAttribute('role', 'option');
+                option.setAttribute('aria-selected', String(label === chosen));
+                option.tabIndex = -1;
+                option.textContent = label;
+                if (index === focused) option.dataset.focused = '';
+                option.addEventListener('click', () => {
+                  choose(label);
+                });
+                return option;
+              }),
+            );
+            if (found.length === 0) menu.replaceChildren(notice('no-options', 'No options'));
+            const active = menu.querySelector('[data-focused]');
+            if (active) input.setAttribute('aria-activedescendant', active.id);
+            else input.removeAttribute('aria-activedescendant');
+          }
+          function open() {
+            if (menu === null) {
+              menu = document.createElement('div');
+              menu.className = 'menu';
+              menu.id = `react-select-${name}-listbox`;
+              menu.setAttribute('role', 'listbox');
+              // The menu never takes focus from the input.
+              menu.addEventListener('mousedown', (event) => {
+                event.preventDefault();
+              });
+              control.after(menu);
+              input.setAttribute('aria-expanded', 'true');
+              input.setAttribute('aria-controls', menu.id);
+              focused = 0;
+            }
+            if (loads) load();
+            else draw();
+          }
+          function load() {
+            const ask = (asked += 1);
+            menu.replaceChildren();
+            menu.replaceChildren(notice('loading', 'Loading...'));
+            input.removeAttribute('aria-activedescendant');
+            setTimeout(() => {
+              if (ask === asked) draw();
+            }, loading);
+          }
+          function close() {
+            menu?.remove();
+            menu = null;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-controls');
+            input.removeAttribute('aria-activedescendant');
+          }
+          function choose(label) {
+            chosen = label;
+            site.state[name] = label;
+            hidden.value = label;
+            // The choice shows beside the input, which is emptied: its value is never the answer.
+            shown.className = 'single-value';
+            shown.removeAttribute('id');
+            shown.textContent = label;
+            input.removeAttribute('aria-describedby');
+            typed.set('');
+            box.dataset.value = '';
+            close();
+          }
+
+          control.addEventListener('mousedown', (event) => {
+            if (event.target !== input) event.preventDefault();
+            input.focus();
+            if (menu === null) open();
+            else close();
+          });
+          input.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault();
+              if (menu === null) open();
+              else {
+                const count = matching().length;
+                focused =
+                  (focused + (event.key === 'ArrowDown' ? 1 : count - 1)) % Math.max(count, 1);
+                draw();
+              }
+            } else if (event.key === 'Enter' && menu !== null) {
+              event.preventDefault();
+              const label = matching()[focused];
+              if (label !== undefined) choose(label);
+            } else if (event.key === 'Escape') {
+              // Measured on a list that loads its choices: a person's Escape shuts it and takes
+              // the words out; one a script sends does nothing.
+              if (!loads) close();
+              else if (event.isTrusted) {
+                typed.set('');
+                box.dataset.value = '';
+                close();
+              }
+            }
+          });
+          // Measured: a list that loads its choices opens as a key comes up, a script's Escape
+          // too; a person's Escape, which shut it, doesn't open it again.
+          input.addEventListener('keyup', (event) => {
+            if (loads && menu === null && !(event.key === 'Escape' && event.isTrusted)) open();
+          });
+          // Leaving the list drops what was typed and not chosen.
+          input.addEventListener('blur', () => {
+            typed.set('');
+            box.dataset.value = '';
+            close();
+          });
+        }
+
+        for (const field of document.querySelectorAll('[data-select]')) select(field);
+
+        // Taken, the form makes way for a line that says so, as a board's confirmation does.
+        document.getElementById('application-form').addEventListener('submit', (event) => {
+          event.preventDefault();
+          site.submissions += 1;
+          const taken = document.createElement('h1');
+          taken.textContent = 'Your application has been submitted.';
+          event.currentTarget.replaceWith(taken);
+        });
+      })();
+    </script>
+  </body>
+</html>

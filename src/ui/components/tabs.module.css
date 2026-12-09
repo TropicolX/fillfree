@@ -1,0 +1,72 @@
+/* Tabs and segmented controls (DESIGN.md section 6): pills, the selected one ink on the
+   highlighter in light and dark. Every pill is a 44px target. */
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* A segmented control keeps its pills in one hairline track, so they read as one control. */
+.track {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-self: flex-start;
+  padding: var(--space-1);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-pill);
+}
+
+.pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target);
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--panel-text);
+  font: var(--type-button);
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease-out);
+}
+
+/* Hover and press veil the pill with its own text colour, as the pill buttons do. */
+.pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.pill[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.pill[data-pressed]::after {
+  opacity: var(--veil-press);
+}
+
+.pill[data-selected] {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+/* A radio's focus is on its hidden input, so the pill draws the ring itself. */
+.pill[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}

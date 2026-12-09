@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Pilot | Careers at Practice Studio</title>
+    <!--
+      A stand-in for an employer's own careers page with a job board's application form embedded in
+      it, written from scratch for fillfree's tests. The form isn't this page's: it loads in a frame
+      from the board's host, as Greenhouse's embedded form does. fillfree has no access to this
+      page's own site, and needs none: its script runs in the frame, which is on a host it already
+      requires (SPEC 2.7). The employer and the job are made up. Tests serve both pages; nothing
+      reaches a real site.
+    -->
+    <style>
+      body {
+        max-width: 760px;
+        margin: 32px auto;
+        padding: 0 16px;
+        color: #1c1f24;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      iframe {
+        width: 100%;
+        height: 1900px;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="/">Practice Studio</a> · <a href="/careers">Careers</a></header>
+    <h1>Harbour Pilot</h1>
+    <p>Bring ships in safely, in every weather, with a crew that looks out for each other.</p>
+    <!-- The site's own newsletter box: not part of the application, and not fillfree's to read. -->
+    <form id="newsletter">
+      <label for="newsletter-email">Get our news</label>
+      <input id="newsletter-email" type="email" />
+      <button type="submit">Sign up</button>
+    </form>
+    <h2>Apply</h2>
+    <iframe
+      id="grnhse_iframe"
+      title="Job application"
+      src="https://job-boards.greenhouse.io/embed/job_app?for=practicestudio&amp;token=4100"
+    ></iframe>
+  </body>
+</html>

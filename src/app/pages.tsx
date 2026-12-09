@@ -1,0 +1,142 @@
+import type { ReactNode } from 'react';
+import type { Connection } from '../ai/connection';
+import type { Connections } from '../ai/connections';
+import type { UsageLog } from '../ai/usage-log';
+import type { SitesInUse } from '../permissions/sites-in-use';
+import { Highlighter } from '../ui/components/Brand';
+import { EmptyState } from '../ui/components/States';
+import type { AllowanceToday } from './applications/allowance-words';
+import { ApplicationsPage } from './applications/ApplicationsPage';
+import type { StartAsking } from './applications/BeforeStart';
+import type { QueueActions } from './applications/queue-actions';
+import type { QueueControl } from './applications/queue-control';
+import type { Lined } from './applications/queue-view';
+import { JobsPage, type FeedServices } from './feed/JobsPage';
+import type { Live } from './live';
+import type { Route } from './router';
+import type { AgentSettingsServices } from './settings/ApplyingForYou';
+import type { KeyChange } from './settings/ChangeKey';
+import type { HowYouWriteServices } from './settings/HowYouWrite';
+import type { NotAskedServices } from './settings/QuestionsNotAsked';
+import type { JobFeedServices } from './settings/JobFeed';
+import type { ModelChange } from './settings/ChangeModel';
+import type { DataServices } from './settings/YourData';
+import { SettingsPage } from './SettingsPage';
+import type { Stocking } from './stories/AddStory';
+import { StoriesPage } from './stories/StoriesPage';
+import type { StoryChanges } from './stories/changes';
+import type { Applications } from './stories/used-in';
+import type { BankEntry } from '../bank/entry';
+import type { Microphone } from '../speech/microphone';
+
+/** Each page's name in the rail and its heading, in sentence case as a working surface's words are. */
+export const TITLES: Readonly<Record<Route, string>> = {
+  jobs: 'Jobs',
+  applications: 'Applications',
+  interviews: 'Interviews',
+  profiles: 'Profiles',
+  stories: 'Stories',
+  documents: 'Documents',
+  settings: 'Settings',
+};
+
+const yet = <Highlighter size="title">yet.</Highlighter>;
+
+/** What the dashboard's pages work with. */
+export interface PageServices {
+  connections: Pick<Connections, 'list' | 'default' | 'makeDefault'>;
+  /** Asks a connection one small question, as settings' "Test it" does. */
+  test: (connection: Connection, signal: AbortSignal) => Promise<void>;
+  /**
+   * Removes a connection and its key, as settings' "Remove" does; the ChatGPT plan's sign-in is
+   * ended at OpenAI first, and `confirmed` says whether OpenAI confirmed it.
+   */
+  remove: (connection: Connection) => Promise<{ confirmed: boolean }>;
+  /** A connection's other models, and a change to one of them, as settings' "Change model" does. */
+  modelChange: ModelChange;
+  /** A new key for a connection, tried before it's kept, as settings' "Change key" does. */
+  keyChange: KeyChange;
+  /** A backup of everything fillfree keeps, as settings' "Your data" offers it. */
+  data: DataServices;
+  /** Opens setup's "pick your ai" from settings, which leads back to settings. */
+  connectAi: () => void;
+  /** What fillfree asked each AI for, as settings' "Usage" lists it. */
+  usage: Pick<UsageLog, 'summary' | 'recent' | 'applications'>;
+  /** How far the agent goes, and its daily limit, as settings' "Applying for you" sets them. */
+  agent: AgentSettingsServices;
+  /** The kinds of question turned off on a card, as settings lists them to ask again. */
+  notAsked: NotAskedServices;
+  /** How fillfree writes as them, as settings' "How fillfree writes as you" shows and changes it. */
+  voice: HowYouWriteServices;
+  /** The employers whose boards the feed reads, as settings' "Job feed" edits them. */
+  employers: JobFeedServices;
+  /** The sites fillfree may use, as settings lists them, each allowed one removable. */
+  sites: SitesInUse;
+  /** The microphone, for settings' "Microphone": where it stands, and asking for it. */
+  microphone: Microphone;
+  /**
+   * The Settings section the page was opened for, where its address names one
+   * ("?focus=microphone", from the side panel's "Allow the microphone").
+   */
+  opensAt?: 'microphone';
+  /** This build's version, for settings' about line. */
+  version: string;
+  /** The feed's jobs, and its new ones (SPEC 4.3). */
+  feed: FeedServices;
+  /** The agent's queue, as it works through it (SPEC 4.9). */
+  queue: Live<readonly Lined[] | undefined>;
+  /** Starting and stopping the queue. */
+  queueControl: QueueControl;
+  /** The stories in the answer bank, newest first, as the Stories page lists them (SPEC 4.14). */
+  stories: Live<readonly BankEntry[] | undefined>;
+  /** Stocking up's ways to add a story there (SPEC 4.14). */
+  stocking: Stocking;
+  /** What names the applications a story was used in (SPEC 4.14). */
+  applications: Applications;
+  /** Saves what the person changes in a story on the Stories page (SPEC 4.14). */
+  storyChanges: StoryChanges;
+  /** The person's ways on with a queued application that needs them. */
+  queueActions: QueueActions;
+  /** What the queue asks before it starts (SPEC 4.9). */
+  queueAsking: StartAsking;
+  /** What's left of today's free allowance, beside the queue's Start (SPEC 4.9). */
+  queueAllowance: () => Promise<AllowanceToday>;
+}
+
+/** What each page shows. */
+export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNode>> => ({
+  jobs: <JobsPage {...services.feed} />,
+  applications: (
+    <ApplicationsPage
+      queue={services.queue}
+      control={services.queueControl}
+      actions={services.queueActions}
+      asking={services.queueAsking}
+      allowance={services.queueAllowance}
+    />
+  ),
+  interviews: (
+    <EmptyState title={<>no interviews {yet}</>}>
+      add your calendar’s private link, and interviews show up here.
+    </EmptyState>
+  ),
+  profiles: (
+    <EmptyState title={<>no profile {yet}</>}>
+      import your resume, and fillfree builds your first profile from it.
+    </EmptyState>
+  ),
+  stories: (
+    <StoriesPage
+      stories={services.stories}
+      stocking={services.stocking}
+      applications={services.applications}
+      changes={services.storyChanges}
+    />
+  ),
+  documents: (
+    <EmptyState title={<>no documents {yet}</>}>
+      the resumes and cover letters you tailor show up here.
+    </EmptyState>
+  ),
+  settings: <SettingsPage {...services} />,
+});

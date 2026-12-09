@@ -1,0 +1,75 @@
+/* Empty and error states (DESIGN.md section 6). */
+
+/* A small brand surface: the brand ground, one line, one sentence, one white pill. It fills the
+   width it's given; a wide page keeps it to the lead's measure (shell.module.css). */
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--brand-ground);
+  color: var(--brand-text);
+}
+
+.emptyTitle {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+.emptyText {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-question);
+  overflow-wrap: anywhere;
+}
+
+/* A little more room before the pill, when there is one. */
+.emptyText:not(:last-child) {
+  margin-bottom: var(--space-2);
+}
+
+.error {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+/* The field error's icon at the state's size. Its font is the title's, so 1lh is the title's line
+   and the icon sits centred on its first line. */
+.errorIcon {
+  flex: none;
+  width: var(--icon-state);
+  height: var(--icon-state);
+  margin-block-start: var(--icon-state-first-line);
+  fill: none;
+  stroke: var(--error-text);
+  font: var(--type-card-title);
+}
+
+.errorBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.errorTitle {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-card-title);
+  overflow-wrap: anywhere;
+}
+
+.errorText {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-2);
+  color: var(--panel-muted);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,73 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import field from './field.module.css';
+import styles from './date-field.module.css';
+
+/**
+ * A date, picked with the browser's own date control and set out as a text field is (DESIGN.md
+ * section 6): label above, 44px, the field's ring, and its error under it with an icon. The value is
+ * `YYYY-MM-DD`, or empty.
+ */
+export function DateField({
+  label,
+  value,
+  onChange,
+  min,
+  error,
+  focusOnShow = false,
+  action,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** The earliest date it takes, `YYYY-MM-DD`. */
+  min?: string;
+  /** What's wrong and what to do; it marks the field invalid. */
+  error?: string | undefined;
+  /** Takes focus when it appears, after the press that opened it. */
+  focusOnShow?: boolean;
+  /** A button beside the input, such as "Save", so an error under them doesn't move it. */
+  action?: ReactNode;
+}) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focusOnShow) input.current?.focus();
+  }, [focusOnShow]);
+  return (
+    <div className={field['field']}>
+      <label htmlFor={id} className={field['label']}>
+        {label}
+      </label>
+      <div className={styles['row']}>
+        <input
+          ref={input}
+          id={id}
+          type="date"
+          className={`${field['input'] ?? ''} ${styles['date'] ?? ''}`}
+          value={value}
+          min={min}
+          aria-invalid={error === undefined ? undefined : true}
+          aria-describedby={error === undefined ? undefined : `${id}-error`}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        />
+        {action}
+      </div>
+      {error !== undefined && (
+        <p id={`${id}-error`} className={`${field['error'] ?? ''} ${styles['message'] ?? ''}`}>
+          <svg
+            className={field['errorIcon']}
+            viewBox="0 0 24 24"
+            strokeWidth="2.2"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M12 7.5v5.5M12 16.5v.01" strokeLinecap="round" />
+          </svg>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

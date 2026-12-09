@@ -1,0 +1,80 @@
+# Privacy
+
+fillfree keeps your job search in your browser. It has no account, it has no server of mine, and it
+sends me nothing. This page says what stays on your device, what goes where and why, and what you
+can do about it. It describes fillfree as it's built now, and changes with it.
+
+## What stays on your device
+
+Everything fillfree keeps is in your browser, in storage only fillfree can read: your profile and
+resume, the answers and stories you give it, the jobs it finds, your applications and what each
+one sent, and your settings. The keys and sign-ins for your AI are kept in a database of their own,
+which a backup never includes.
+
+## What goes where
+
+**Your AI.** What a task needs goes to the AI you connected, and only there: for example, a form's
+questions with the parts of your profile and your saved answers that answer them, a job posting's
+text, or your resume's text where fillfree can't read part of it by itself. Before one of your
+stories goes, the people in it are named by who they are to you ("my manager"), not by name, and
+sums of money by how big they are, unless you choose to send them exactly. A story you keep private
+is never sent. Settings, "Usage", lists what fillfree has asked your AI to do. With Chrome's
+built-in AI, or a model server on your own computer, nothing leaves your device.
+
+**Signing in to your AI.** "Continue with ChatGPT" signs in on OpenAI's own site, and "Connect with
+OpenRouter" on OpenRouter's. What they give back is kept with your other keys.
+
+**The job sites you apply on.** fillfree fills in the application form on the page you have open,
+in your browser, as you would type it. An application is sent only when you send it, or when
+you've turned on auto-submit, which works only on applicant-tracking sites, with a daily limit. On
+LinkedIn, fillfree fills Easy Apply only when you ask it to.
+
+**Job boards.** To find jobs, fillfree reads public job listings from the boards listed in
+Settings, "Sites fillfree may use". Those requests ask only for listings. To find a job's own
+page, fillfree asks a board for the company by name.
+
+**A company's own website.** For a "why us" answer, fillfree reads a company's website only after
+you've allowed it on that site.
+
+**Web search.** When you ask fillfree to look a company up, the search runs through your AI's own
+web search, on providers that have one. It's part of your request to your AI, under your
+provider's policy.
+
+**Your voice.** When you talk on a card, your browser turns your speech into words. Firefox does it
+on your device, and so does Chrome where it can, after a one-time download it asks you about.
+Where it can't, Google's servers do it, or Microsoft's in Edge, and fillfree says so before it
+listens.
+
+## Your AI provider's policy
+
+What you send your AI is handled under its provider's policy:
+
+- A ChatGPT plan, or an OpenAI key:
+  [OpenAI's privacy policy](https://openai.com/policies/privacy-policy/).
+- A Gemini key: [Google's terms for the Gemini API](https://ai.google.dev/gemini-api/terms) and
+  [Google's privacy policy](https://policies.google.com/privacy).
+- OpenRouter: [OpenRouter's privacy policy](https://openrouter.ai/privacy), and that of the
+  provider whose model answers.
+- An Anthropic key: [Anthropic's privacy policy](https://www.anthropic.com/legal/privacy).
+- Any other server you connect: the policy of whoever runs it.
+
+### Google's free tier
+
+On a free Gemini key, Google may use what you send to improve its products, and human reviewers may
+read it. fillfree says so where you add the key. Google asks people not to send personal
+information that way, and a resume is personal information, so if it matters to you, use a paid key
+or another kind of AI.
+
+## What you can do
+
+- **Settings, "Your AI"**: remove a connection, and its key or sign-in goes with it.
+- **Settings, "Your data"**: download a backup (without your keys), restore one, or "Delete all my
+  data", which deletes everything fillfree keeps, keys and sign-ins included.
+- **Settings, "Sites fillfree may use"**: take back a site you allowed.
+- **Settings, "How fillfree writes as you"**: "Forget them" clears the changes it learns your
+  writing from.
+- **Your stories**: "Keep private" keeps one out of every answer and every request; "Send exact
+  sums" sends a story's sums as you told them.
+- Removing fillfree from your browser deletes everything it kept there.
+
+Questions about any of this are welcome as an issue on fillfree's GitHub.

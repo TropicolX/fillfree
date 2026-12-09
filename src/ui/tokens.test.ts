@@ -1,0 +1,224 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (path: string) => readFileSync(resolve(here, path), 'utf8');
+
+/** Custom properties declared in each block of tokens.css: light on :root, dark under the attribute. */
+function parseTokens(css: string) {
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const block = (selector: string) => {
+    const start = clean.indexOf(`${selector} {`);
+    if (start === -1) throw new Error(`tokens.css has no ${selector} block`);
+    const body = clean.slice(start, clean.indexOf('\n}', start));
+    return [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(
+      (m) => [m[1] ?? '', m[2]?.trim() ?? ''] as const,
+    );
+  };
+  return { light: block(':root'), dark: block("[data-theme='dark']") };
+}
+
+const tokens = parseTokens(read('tokens.css'));
+const light = new Map(tokens.light);
+const dark = new Map([...tokens.light, ...tokens.dark]);
+
+/**
+ * The design reference's colour table (DESIGN.md section 5.1), role by role: the token that
+ * carries the role, then its light and dark values. Kept here so that changing a colour takes an
+ * edit to this list in the same PR.
+ */
+const REFERENCE: [role: string, token: string, light: string, dark: string][] = [
+  ['Brand ground (welcome, empty states, store art)', '--brand-ground', '#2b3bff', '#0e0f1a'],
+  ['Text on brand ground', '--brand-text', '#ffffff', '#ffffff'],
+  ['Muted text on brand ground', '--brand-muted', '#e3e6ff', '#b8bcd6'],
+  ['Highlighter (key word, fit score, current step)', '--highlighter', '#ffe45c', '#ffe45c'],
+  ['Text on highlighter', '--on-highlighter', '#0e0f1a', '#0e0f1a'],
+  ['Brand call-to-action button', '--brand-cta', '#ffffff', '#ffffff'],
+  ['Text on brand call-to-action', '--on-brand-cta', '#0e0f1a', '#0e0f1a'],
+  ['Panel / working surface', '--panel', '#ffffff', '#171a2b'],
+  ['Panel text', '--panel-text', '#0e0f1a', '#f3f5ff'],
+  ['Panel muted text', '--panel-muted', '#5b5f7a', '#a9b0d6'],
+  ['Panel dividers', '--panel-divider', '#eef0f6', '#262a42'],
+  ['Control borders', '--control-border', '#e3e5f0', '#343954'],
+  ['Primary button', '--primary', '#2b3bff', '#ffe45c'],
+  ['Text on primary button', '--on-primary', '#ffffff', '#0e0f1a'],
+  ['Done state fill', '--done', '#2b3bff', '#6e86ff'],
+  ['Icon / text on done fill', '--on-done', '#ffffff', '#0e0f1a'],
+  ['Current step ring', '--current-ring', '#0e0f1a', '#f3f5ff'],
+  ['Accent text and icons in panels', '--accent', '#2b3bff', '#8ea0ff'],
+  ['Upcoming progress segment', '--upcoming-segment', '#e8eaf3', '#2a2f4a'],
+  ['Upcoming step ring', '--upcoming-ring', '#c9ccdc', '#4a5070'],
+  ['Status text', '--status-text', '#2b2e45', '#daddf5'],
+  ['Timestamps', '--timestamp', '#6a6e88', '#a9b0d6'],
+  ["Attention card ('one for you')", '--attention', '#fff8d6', '#2e2914'],
+  ['Attention card border', '--attention-border', '#f2dc6a', '#5c5124'],
+  ['Attention card title', '--attention-title', '#5c4a00', '#ffe45c'],
+  ['Attention card caption', '--attention-caption', '#5c5338', '#cfc79e'],
+  ['Mark caret and bottom field', '--mark-caret', '#0e0f1a', '#2b3bff'],
+  ['Mark field', '--mark-field', '#ffffff', '#ffffff'],
+  ['Mark fill and top field', '--mark-fill', '#ffe45c', '#ffe45c'],
+  ['App icon / logo tile', '--logo-tile', '#2b3bff', '#05060c'],
+  ['Stop / destructive', '--stop', '#e5484d', '#e5484d'],
+];
+
+describe('tokens.css', () => {
+  it('matches every colour in the design reference, in both themes', () => {
+    for (const [role, token, lightHex, darkHex] of REFERENCE) {
+      expect(light.get(token), `${token} (${role}) in light`).toBe(lightHex);
+      expect(dark.get(token), `${token} (${role}) in dark`).toBe(darkHex);
+    }
+  });
+
+  it('declares each token once per theme', () => {
+    for (const declared of [tokens.light, tokens.dark]) {
+      const names = declared.map(([name]) => name);
+      expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+    }
+  });
+
+  it('only overrides tokens in dark that exist in light', () => {
+    expect(tokens.dark.map(([name]) => name).filter((name) => !light.has(name))).toEqual([]);
+  });
+
+  it('points at font files that exist', () => {
+    const fonts = read('fonts.css');
+    const files = [...fonts.matchAll(/url\('([^']+)'\)/g)].map((m) => m[1] ?? '');
+    expect(files).toHaveLength(6);
+    for (const file of files) expect(existsSync(resolve(here, file)), file).toBe(true);
+  });
+
+  it('covers Latin Extended and Vietnamese letters in both families, so no name switches font', () => {
+    const faces = [
+      ...read('fonts.css').matchAll(/font-family: '([^']+)';[\s\S]*?unicode-range:([^;]+);/g),
+    ];
+    const covers = (range: string, code: number) =>
+      range.split(',').some((part) => {
+        const [start = '', end = start] = part.trim().replace('U+', '').split('-');
+        return code >= parseInt(start, 16) && code <= parseInt(end, 16);
+      });
+    for (const family of ['fillfree display', 'fillfree text']) {
+      const ranges = faces.filter((face) => face[1] === family).map((face) => face[2] ?? '');
+      for (const letter of 'ŁśőžčĞạễ') {
+        const code = letter.codePointAt(0) ?? 0;
+        expect(
+          ranges.some((range) => covers(range, code)),
+          `${family} has ${letter}`,
+        ).toBe(true);
+      }
+    }
+  });
+});
+
+/** WCAG 2.2 AA: 4.5:1 for text (1.4.3), 3:1 for the parts of controls and graphics that carry meaning (1.4.11). */
+const TEXT = 4.5;
+const NON_TEXT = 3;
+
+/** Every pairing DESIGN.md section 5.1 uses: [foreground, background, minimum]. */
+const PAIRS: [string, string, number][] = [
+  ['--brand-text', '--brand-ground', TEXT],
+  ['--brand-muted', '--brand-ground', TEXT],
+  ['--brand-tag', '--brand-ground', TEXT],
+  ['--highlighter', '--brand-ground', TEXT],
+  ['--on-highlighter', '--highlighter', TEXT],
+  ['--on-brand-cta', '--brand-cta', TEXT],
+  ['--on-chatgpt-button', '--chatgpt-button', TEXT],
+  ['--focus-on-brand', '--brand-ground', NON_TEXT],
+  ...['--panel', '--canvas'].flatMap((ground): [string, string, number][] => [
+    ['--panel-text', ground, TEXT],
+    ['--panel-muted', ground, TEXT],
+    ['--status-text', ground, TEXT],
+    ['--timestamp', ground, TEXT],
+    ['--accent', ground, TEXT],
+    ['--error-text', ground, TEXT],
+    ['--input-border', ground, NON_TEXT],
+    ['--focus', ground, NON_TEXT],
+    ['--done', ground, NON_TEXT],
+    ['--current-ring', ground, NON_TEXT],
+    ['--stop', ground, NON_TEXT],
+  ]),
+  ['--on-primary', '--primary', TEXT],
+  ['--on-accent', '--accent', TEXT],
+  ['--on-agent-mark', '--agent-mark', TEXT],
+  ['--on-agent-mark-dark-page', '--agent-mark-dark-page', TEXT],
+  ['--on-done', '--done', NON_TEXT],
+  ['--panel-text', '--attention', TEXT],
+  ['--attention-title', '--attention', TEXT],
+  ['--attention-caption', '--attention', TEXT],
+  ['--focus', '--attention', NON_TEXT],
+  ['--panel', '--panel-text', TEXT],
+  ['--focus-on-inverse', '--panel-text', NON_TEXT],
+  // The practice run's made-up employer's page, and fillfree's marks on it.
+  ['--site-text', '--site', TEXT],
+  ['--site-label', '--site', TEXT],
+  ['--site-muted', '--site', TEXT],
+  ['--site', '--site-text', TEXT],
+  ['--site-input-border', '--site', NON_TEXT],
+  ['--focus', '--site', NON_TEXT],
+  ['--accent', '--site', NON_TEXT],
+];
+
+/** Colours below 3:1 on purpose, and why that's allowed (DESIGN.md section 5.1, "Contrast"). */
+const EXEMPT: Record<string, string> = {
+  '--panel-divider': 'hairlines only separate sections',
+  '--control-border': 'every pill button is named by its label',
+  '--card-edge': 'a card is told apart by its fill and named by its title',
+  '--site-edge': 'the practice form is told apart by its fill and named by its title',
+  '--attention-border': 'the card is known by its fill and its "one for you" title',
+  '--upcoming-segment': 'progress always says its state in words',
+  '--upcoming-ring': 'every step says its state in words',
+  '--panel-edge': 'panels are told apart by their fill',
+  '--scrim': 'the dim layer behind a dialog is decoration',
+  '--mark-caret': 'part of the logo and the decorative brand fields',
+  '--mark-field': 'part of the logo',
+  '--mark-fill': 'part of the logo and the decorative brand fields',
+  '--logo-tile': 'part of the logo',
+  '--app-icon-tile': 'the app icon, drawn as the browser shows it',
+  '--app-icon-caret': 'the app icon, drawn as the browser shows it',
+};
+
+const channel = (hex: string, index: number) => {
+  const value = Number.parseInt(hex.slice(1 + 2 * index, 3 + 2 * index), 16) / 255;
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+};
+const luminance = (hex: string) =>
+  0.2126 * channel(hex, 0) + 0.7152 * channel(hex, 1) + 0.0722 * channel(hex, 2);
+function contrast(a: string, b: string) {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
+}
+
+describe('contrast, WCAG 2.2 AA', () => {
+  it('computes ratios the way WCAG does', () => {
+    expect(contrast('#ffffff', '#000000')).toBeCloseTo(21, 5);
+    expect(contrast('#767676', '#ffffff')).toBeCloseTo(4.54, 2);
+  });
+
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])('passes for every pair in %s', (theme, values) => {
+    for (const [foreground, background, minimum] of PAIRS) {
+      const [fg, bg] = [values.get(foreground), values.get(background)];
+      expect(fg, `${foreground} in ${theme}`).toMatch(/^#[0-9a-f]{6}$/);
+      expect(bg, `${background} in ${theme}`).toMatch(/^#[0-9a-f]{6}$/);
+      const ratio = contrast(fg ?? '', bg ?? '');
+      expect(
+        ratio,
+        `${foreground} on ${background} in ${theme}: ${ratio.toFixed(2)}:1, needs ${minimum}:1`,
+      ).toBeGreaterThanOrEqual(minimum);
+    }
+  });
+
+  it('checks every colour token, or says why it is exempt', () => {
+    const isColour = (value: string) =>
+      /^(#[0-9a-f]{3,8}|transparent|(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(.*\))$/i.test(
+        value,
+      );
+    const colours = [...dark].filter(([, value]) => isColour(value)).map(([name]) => name);
+    const checked = new Set([...PAIRS.flatMap(([fg, bg]) => [fg, bg]), ...Object.keys(EXEMPT)]);
+    expect(colours.filter((name) => !checked.has(name))).toEqual([]);
+    expect(Object.keys(EXEMPT).filter((name) => !light.has(name))).toEqual([]);
+  });
+});

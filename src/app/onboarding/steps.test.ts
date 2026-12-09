@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addressOf,
+  cameFromSettings,
+  FROM_SETTINGS,
+  nextStep,
+  segmentOf,
+  segmentsOn,
+  stepOf,
+  STEPS,
+  stepWords,
+  unfinished,
+} from './steps';
+
+describe('onboarding steps', () => {
+  it('runs from the welcome to "you\'re set", with six numbered steps between', () => {
+    expect(STEPS.map(({ id }) => id)).toEqual([
+      'welcome',
+      'resume',
+      'ai',
+      'profile',
+      'answers',
+      'pin',
+      'practice',
+      'practice-done',
+      'set',
+    ]);
+    expect(nextStep('welcome')).toBe('resume');
+    expect(nextStep('practice-done')).toBe('set');
+    expect(nextStep('set')).toBeUndefined();
+  });
+
+  it('says where a step is as the top bar does, and nothing for the brand screens', () => {
+    expect(stepWords('resume')).toBe('Step 1 of 6 · Your resume');
+    expect(stepWords('ai')).toBe('Step 2 of 6 · Your AI');
+    expect(stepWords('practice-done')).toBe('Step 6 of 6 · Practice run');
+    expect(stepWords('welcome')).toBeUndefined();
+    expect(stepWords('set')).toBeUndefined();
+  });
+
+  it('knows when settings opened onboarding, from its address', () => {
+    expect(cameFromSettings(`?${FROM_SETTINGS}`)).toBe(true);
+    expect(cameFromSettings('')).toBe(false);
+    expect(cameFromSettings('?from=elsewhere')).toBe(false);
+  });
+
+  it('reads a step from its address, and nothing from an address that names none', () => {
+    expect(stepOf(addressOf('profile'))).toBe('profile');
+    expect(stepOf('#/connect/gemini')).toBeUndefined();
+    expect(stepOf('')).toBeUndefined();
+  });
+
+  it("fills the top bar's segments with what's finished, and marks the step on screen", () => {
+    expect(segmentsOn('ai', ['resume'])).toEqual([
+      'done',
+      'current',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ]);
+    // A step finished out of order shows as done wherever the person is, and the step on screen as
+    // where they are, finished or not.
+    expect(segmentsOn('ai', ['resume', 'ai', 'pin'])).toEqual([
+      'done',
+      'current',
+      'upcoming',
+      'upcoming',
+      'done',
+      'upcoming',
+    ]);
+    // The practice run and its result share the last segment.
+    expect(segmentsOn('practice-done', []).at(-1)).toBe('current');
+  });
+
+  it("finds a step's own segment, for its moment, and none for the brand screens", () => {
+    expect(segmentOf('resume')).toBe(0);
+    expect(segmentOf('ai')).toBe(1);
+    expect(segmentOf('practice-done')).toBe(5);
+    expect(segmentOf('welcome')).toBeUndefined();
+  });
+
+  it('lists the numbered steps left to finish, once each, in order', () => {
+    expect(unfinished(['resume', 'pin']).map(({ id }) => id)).toEqual([
+      'ai',
+      'profile',
+      'answers',
+      'practice',
+    ]);
+  });
+});

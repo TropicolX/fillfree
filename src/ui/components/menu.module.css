@@ -1,0 +1,80 @@
+/* Menus and tooltips. A menu is a floating panel, the only kind of thing that floats (DESIGN.md
+   section 5); a tooltip is the toast's inverted pill, small. Both appear in 200ms on transitions,
+   so with reduced motion they only fade. */
+
+.popover {
+  box-sizing: border-box;
+  min-width: var(--menu-min-width);
+  max-width: min(var(--menu-max-width), calc(100vw - 2 * var(--space-4)));
+  overflow: auto;
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow: var(--panel-shadow);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.popover[data-entering],
+.popover[data-exiting] {
+  opacity: 0;
+  transform: translateY(calc(var(--space-1) * -1));
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1-5);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- focus is on an item, which shows the ring */
+  outline: none;
+}
+
+/* A group of items under its heading; groups sit a little apart. */
+.group + .group {
+  margin-top: var(--space-1-5);
+  padding-top: var(--space-1-5);
+  border-top: var(--border-hairline) solid var(--panel-divider);
+}
+
+.heading {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* Each item is a 44px target. The one under the pointer or keyboard takes the list's selection
+   fill (DESIGN.md section 6), and keyboard focus also rings it. */
+.item {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-item);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.item[data-focused],
+.item[data-hovered] {
+  background: var(--canvas);
+}
+
+.tooltip {
+  max-width: var(--tooltip-max-width);
+  padding: var(--space-1-5) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--panel-text);
+  color: var(--panel);
+  font: var(--type-small);
+  text-align: center;
+  text-wrap: balance;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.tooltip[data-entering],
+.tooltip[data-exiting] {
+  opacity: 0;
+}

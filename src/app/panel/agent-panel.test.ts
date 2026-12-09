@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest';
+import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
+import type { AgentPage } from '../../agent/loop';
+import { agentPanel } from './agent-panel';
+import type { AgentServices } from './agent-run';
+
+/* The agent's run as the side panel holds it: one at a time, from the press to back again. */
+
+const step = (action: object): ScriptStep => ({ value: { step: action } });
+
+/** A page with nothing on it, which a held press can keep busy. */
+const blank = (): AgentPage => ({
+  read: () => Promise.resolve({ address: 'https://jobs.lever.co/a/b/apply', elements: [] }),
+  codeFirst: () => Promise.resolve(0),
+  click: () => Promise.resolve({ done: true }),
+  fill: () => Promise.resolve({ done: true }),
+  scroll: () => Promise.resolve({ done: true }),
+  goTo: () => Promise.resolve({ done: true }),
+  sent: () => Promise.resolve('unknown'),
+});
+
+/** Services whose model plays these steps, with each tab a run was made for kept. */
+function servicesFor(steps: ScriptStep[], tabs: number[]) {
+  const model = scriptedProvider(steps);
+  return (tabId: number): AgentServices => {
+    tabs.push(tabId);
+    return {
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: blank,
+      mayUse: () => Promise.resolve(true),
+    };
+  };
+}
+
+describe('the agent’s run in the side panel', () => {
+  it('runs on the application pressed for, then goes back to the form', async () => {
+    const tabs: number[] = [];
+    const panel = agentPanel(servicesFor([step({ action: 'stop', reason: 'Done.' })], tabs));
+    const seen: string[] = [];
+    panel.subscribe(() => seen.push(panel.shown().state.is));
+
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    panel.back();
+
+    expect(tabs).toEqual([7]);
+    expect(seen).toEqual(['starting', 'working', 'ended', 'ready']);
+    expect(panel.shown()).toEqual({ state: { is: 'ready' }, title: '' });
+  });
+
+  it('runs one at a time: a press while one works, or back, does nothing; again runs the same one', async () => {
+    const tabs: number[] = [];
+    const panel = agentPanel(
+      servicesFor(
+        [step({ action: 'stop', reason: 'Done.' }), step({ action: 'stop', reason: 'Done.' })],
+        tabs,
+      ),
+    );
+
+    panel.apply(7, 'Harbour Pilot');
+    panel.apply(9, 'Deck Hand');
+    panel.back();
+    expect(panel.shown()).toMatchObject({ state: { is: 'starting' }, title: 'Harbour Pilot' });
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    panel.again();
+    await expect.poll(() => tabs.length).toBe(2);
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+
+    expect(tabs).toEqual([7, 7]);
+    expect(panel.shown().title).toBe('Harbour Pilot');
+  });
+
+  it('carries on after a review with the person’s OK on that one step, then reviews the next', async () => {
+    const filled: string[] = [];
+    const page: AgentPage = {
+      ...blank(),
+      read: () =>
+        Promise.resolve({
+          address: 'https://jobs.lever.co/a/b/apply',
+          elements: [
+            { id: 'e2', role: 'longText', label: 'Why Northwind?' },
+            { id: 'e4', role: 'button', label: 'Next' },
+          ],
+        }),
+      fill: (_id, value) => {
+        filled.push(value);
+        return Promise.resolve({ done: true });
+      },
+    };
+    const answer = { action: 'fill', id: 'e2', value: 'The routes.' };
+    const model = scriptedProvider([
+      step(answer),
+      step(answer),
+      step({ action: 'click', id: 'e4' }),
+    ]);
+    const panel = agentPanel(() => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => page,
+      mayUse: () => Promise.resolve(true),
+      policy: () => Promise.resolve({ mode: 'review-every-step', sentToday: 0, dailyCap: 10 }),
+    }));
+
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(filled).toEqual([]);
+    panel.carryOn();
+    await expect.poll(() => filled).toEqual(['The routes.']);
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+
+    expect(panel.shown().state).toMatchObject({
+      ending: { why: 'paused', pause: { why: 'review', action: { action: 'click', id: 'e4' } } },
+    });
+  });
+
+  it('carries on past the assessments it stopped for, done or left, as the tab remembers them (DESIGN 6)', async () => {
+    const found = [{ assessment: 'timed', label: 'Start the 30-minute test' }] as const;
+    const page: AgentPage = {
+      ...blank(),
+      read: async () => ({ ...(await blank().read()), assessments: found }),
+    };
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Done.' })]);
+    const panel = agentPanel(() => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => page,
+      mayUse: () => Promise.resolve(true),
+    }));
+
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(panel.shown().state).toMatchObject({
+      ending: { why: 'paused', pause: { why: 'assessment', found } },
+    });
+    expect(model.requests).toHaveLength(0);
+    panel.carryOn();
+    await expect.poll(() => model.requests.length).toBe(1);
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+
+    expect(panel.shown().state).toMatchObject({ ending: { why: 'stopped', reason: 'Done.' } });
+  });
+
+  it('remembers new words in a tab through its runs, retitled or come back to, and keeps each tab’s apart', async () => {
+    const job = (id: number) => `https://job-boards.greenhouse.io/northwind/jobs/${String(id)}`;
+    // Tab 7's form drafts an answer on its first step; tab 9's is on its last, with none.
+    const steps = new Map([
+      [7, 1],
+      [9, 2],
+    ]);
+    const pageIn = (tabId: number): AgentPage => ({
+      ...blank(),
+      read: () =>
+        Promise.resolve({
+          address: job(tabId),
+          elements:
+            steps.get(tabId) === 1
+              ? [
+                  {
+                    id: 'e1',
+                    role: 'longText',
+                    label: 'Why?',
+                    value: 'The routes.',
+                    newWords: true,
+                  },
+                  { id: 'e2', role: 'button', label: 'Next' },
+                ]
+              : [{ id: 'e9', role: 'button', label: 'Submit application', submits: true }],
+        }),
+      click: (id) => {
+        if (id === 'e2') steps.set(tabId, 2);
+        return Promise.resolve({ done: true });
+      },
+      sent: () => Promise.resolve('sent'),
+    });
+    const model = scriptedProvider([
+      step({ action: 'click', id: 'e2' }),
+      step({ action: 'ask_user', question: 'Which office?' }),
+      step({ action: 'click', id: 'e9' }),
+      step({ action: 'click', id: 'e9' }),
+      step({ action: 'click', id: 'e9' }),
+    ]);
+    const panel = agentPanel((tabId) => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => pageIn(tabId),
+      mayUse: () => Promise.resolve(true),
+      policy: () => Promise.resolve({ mode: 'auto-submit', sentToday: 0, dailyCap: 10 }),
+    }));
+    const ended = async (left: number) => {
+      await expect.poll(() => model.remaining()).toBe(left);
+      await expect.poll(() => panel.shown().state.is).toBe('ended');
+      const { state } = panel.shown();
+      return state.is === 'ended' ? state.ending : undefined;
+    };
+    const held = { why: 'paused', pause: { why: 'ready-to-submit' } };
+
+    panel.apply(7, 'Harbour Pilot');
+    expect(await ended(3)).toMatchObject({ why: 'asked' });
+    panel.carryOn();
+    expect(await ended(2)).toMatchObject(held);
+    // Another tab's application, with nothing drafted: it goes.
+    panel.apply(9, 'Deck Hand');
+    expect(await ended(1)).toEqual({ why: 'sent' });
+    // Back to tab 7, its page retitled on its last step: the draft a step behind still holds it.
+    panel.apply(7, 'Harbour Pilot: step 3 of 3');
+
+    expect(await ended(0)).toMatchObject(held);
+  });
+});

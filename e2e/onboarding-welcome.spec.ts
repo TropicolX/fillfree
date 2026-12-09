@@ -1,0 +1,136 @@
+import type { Locator, Page } from '@playwright/test';
+import { CURRENT_SCHEMA_VERSION } from '../src/storage/backup';
+import { expect, test } from './fixtures';
+import { settled } from './onboarding-steps';
+
+/*
+ * Onboarding's welcome (SPEC 4.1, screen 1): DESIGN 8's signature moment 1, the way in, and
+ * "restore a backup".
+ */
+
+const open = async (page: Page, extensionId: string) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+};
+
+/** What the FileTrigger hands the browser's file picker. */
+const backupInput = (page: Page) => page.locator('input[type="file"]');
+
+test('opens on the brand moment, with the way in and a way back to a backup', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('never fill a job form again.');
+  await expect(page.getByRole('button', { name: 'start applying' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'restore a backup' })).toBeVisible();
+  // How long setup takes.
+  await expect(page.getByText('about 3 minutes. no account, no email.')).toBeVisible();
+});
+
+/** Where something is on the page, which it must be. */
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error('Not on the page');
+  return box;
+}
+
+test('is DESIGN 8’s moment 1, with "restore a backup" beside the button and one line under it', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await settled(page);
+  // "again." on the highlighter, and the three promises.
+  const again = page.getByText('again.', { exact: true });
+  expect(await again.evaluate((word) => getComputedStyle(word, '::before').backgroundColor)).toBe(
+    'rgb(255, 228, 92)',
+  );
+  for (const promise of ['applies for you.', 'sounds like you.', 'stays true to you.']) {
+    await expect(page.getByText(promise, { exact: true })).toBeVisible();
+  }
+  // The three fields, cropped off the bottom edge of the brand ground.
+  const ground = await boxOf(page.locator('[data-surface="brand"]'));
+  const fields = await boxOf(page.locator('svg[viewBox="0 0 560 416"]'));
+  expect(fields.y + fields.height).toBeGreaterThan(ground.y + ground.height);
+  // "restore a backup" beside "start applying" and level with it, and one line under the two.
+  const start = await boxOf(page.getByRole('button', { name: 'start applying' }));
+  const restore = await boxOf(page.getByRole('button', { name: 'restore a backup' }));
+  const line = await boxOf(page.getByText('about 3 minutes. no account, no email.'));
+  expect(restore.x).toBeGreaterThanOrEqual(start.x + start.width);
+  expect(restore.y + restore.height / 2).toBeCloseTo(start.y + start.height / 2, 0);
+  expect(line.y).toBeGreaterThanOrEqual(
+    Math.max(start.y + start.height, restore.y + restore.height),
+  );
+  expect(line.x).toBeCloseTo(start.x, 0);
+});
+
+test('start applying, or Enter, goes on to the resume step, and back comes back', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await page.getByRole('button', { name: 'start applying' }).click();
+  await expect(page).toHaveURL(/#\/resume$/);
+  // The resume step on screen, not only in the address: going back before it renders leaves the
+  // welcome as it was, with focus still on the button just pressed, which no person can do.
+  await expect(page.getByRole('heading', { level: 1, name: 'drop your resume.' })).toBeFocused();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/welcome$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/resume$/);
+});
+
+test("restores a backup and opens the dashboard, or says why a file isn't one", async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+
+  await backupInput(page).setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('not a backup'),
+  });
+  await expect(page.getByRole('alert')).toHaveText(
+    "that file isn't a fillfree backup. nothing changed.",
+  );
+
+  await backupInput(page).setInputFiles({
+    name: 'fillfree-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'fillfree-export',
+        version: 1,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        exportedAt: '2026-11-28T10:00:00.000Z',
+        tables: { settings: [{ key: 'theme', value: 'dark' }] },
+      }),
+    ),
+  });
+  await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
+  // What the backup held is what the dashboard now shows.
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('its moment plays once and settles, and reduced motion shows the same screen at once', async ({
+  page,
+  extensionId,
+}) => {
+  const running = () =>
+    page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+  await open(page, extensionId);
+  expect(await running()).toBeGreaterThan(0);
+  // Nothing loops: every animation has finished well after the last one starts.
+  await expect.poll(running, { timeout: 3000 }).toBe(0);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  expect(await running()).toBe(0);
+  await expect(page.getByText('again.')).toBeVisible();
+});

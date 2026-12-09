@@ -1,0 +1,24 @@
+/* Settings' "Applying for you": the modes, and under "Submit for me", its daily limit. */
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The daily limit, in line with the words of the choice it belongs to: a short box for a number,
+   with its help or error on one line beside the rest of the section's words. */
+.cap {
+  max-width: var(--measure);
+  padding-inline-start: calc(var(--step-marker) + var(--space-2-5));
+}
+
+.cap input {
+  width: var(--field-short-width);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

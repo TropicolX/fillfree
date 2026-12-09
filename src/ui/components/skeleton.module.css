@@ -1,0 +1,58 @@
+/* Loading skeletons (DESIGN.md section 6): still shapes in --upcoming-segment, no shimmer, so
+   nothing depends on an animation. */
+
+/* A line of the given type: one line tall, with the bar inset so lines keep their rhythm. */
+.skeleton {
+  display: block;
+  box-sizing: border-box;
+  height: 1lh;
+  padding-block: var(--skeleton-inset);
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
+  background-clip: content-box;
+}
+
+.skeleton[data-type='label'] {
+  font: var(--type-label);
+}
+
+.skeleton[data-type='small'] {
+  font: var(--type-small);
+}
+
+.skeleton[data-type='body'] {
+  font: var(--type-body);
+}
+
+.skeleton[data-type='title'] {
+  font: var(--type-title);
+}
+
+/* The fit score's badge: the real badge's box (.fitNumber in progress.module.css) with its two
+   figures hidden, so it takes exactly the same space. */
+.skeleton[data-type='badge'] {
+  height: auto;
+  padding: var(--space-1) var(--space-3) var(--space-1-5);
+  border-radius: var(--radius-highlight);
+  background-clip: border-box;
+  color: transparent;
+  font: var(--type-fit);
+  letter-spacing: var(--type-display-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.skeleton[data-width='full']:not([data-type='badge']) {
+  width: 100%;
+}
+
+.skeleton[data-width='long'] {
+  width: 80%;
+}
+
+.skeleton[data-width='medium'] {
+  width: 55%;
+}
+
+.skeleton[data-width='short'] {
+  width: 30%;
+}

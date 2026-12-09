@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harbour Pilot @ Practice Studio</title>
+    <!--
+      A stand-in for an application page on jobs.ashbyhq.com, written from scratch for fillfree's
+      tests. It has the real page's skeleton: no form element at all; the site's own "autofill from
+      resume" pane first, with a file input of its own, set before the pane's words; each question a
+      block holding a label with its words, sometimes a line or two about it, and then its control;
+      a star for "required" that is drawn by a class on the label and is in no text; a yes or no as
+      two buttons over a checkbox that isn't drawn; a typeahead whose label names nothing and whose
+      list is drawn elsewhere in the page once it's typed in; radio buttons and boxes that are
+      see-through over the site's own drawing, in a fieldset with no legend; one button to send, in
+      no form; and a bot check out of sight. The employer, the job and every question are made up,
+      and so are the words and styles, but for the reader pane's title, "Autofill from resume",
+      which fillfree has to know, and one class name on that pane, the only steady handle the real
+      page gives for it. Tests serve it under the real hostname; nothing reaches the real site.
+
+      Two things are modelled and not measured, since they'd mean attaching a file to a real form:
+      what the autofill pane does with a resume (here, a moment later, it writes what it "read" over
+      the name and the email), and what the resume's own box shows once it holds one.
+    -->
+    <style>
+      body {
+        max-width: 700px;
+        margin: 32px auto 120px;
+        padding: 0 16px;
+        color: #1c1f24;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      [role='tablist'] {
+        display: flex;
+        gap: 24px;
+        border-bottom: 1px solid #c9ced6;
+      }
+      [role='tab'] {
+        padding: 8px 0;
+        border: 0;
+        background: none;
+        font: inherit;
+      }
+      [role='tab'][aria-selected='true'] {
+        border-bottom: 2px solid #1c1f24;
+        font-weight: 600;
+      }
+      .entry {
+        margin: 24px 0;
+        padding: 0;
+        border: 0;
+      }
+      .title {
+        display: block;
+        font-weight: 600;
+      }
+      /* The star: drawn here, and in no text. */
+      .required::after {
+        content: '*';
+        margin-left: 4px;
+        color: #b3261e;
+      }
+      .description {
+        color: #5b6470;
+      }
+      .description p {
+        margin: 2px 0 6px;
+      }
+      input[type='text'],
+      input[type='email'],
+      textarea {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 54px;
+        padding: 12px;
+        border: 1px solid #8a9099;
+        border-radius: 6px;
+        font: inherit;
+      }
+      textarea {
+        min-height: 132px;
+      }
+      /* A box to drop a file on: the real input is a pixel square inside it. */
+      .drop {
+        position: relative;
+        padding: 16px;
+        border: 1px dashed #8a9099;
+        border-radius: 6px;
+      }
+      .drop input[type='file'] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+      .drop button {
+        display: inline-flex;
+        min-width: 105px;
+        height: 38px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #8a9099;
+        border-radius: 6px;
+        background: #fff;
+        font: inherit;
+      }
+      .layer {
+        display: none;
+      }
+      .layer.on {
+        display: block;
+      }
+      .autofill {
+        margin: 24px 0;
+        padding: 16px;
+        border-radius: 6px;
+        background: #f1f3f6;
+      }
+      .yesno {
+        display: inline-flex;
+        gap: 8px;
+      }
+      .yesno button {
+        width: 80px;
+        height: 56px;
+        border: 1px solid #8a9099;
+        border-radius: 6px;
+        background: #fff;
+        font: inherit;
+      }
+      .yesno button.active {
+        border-color: #1c1f24;
+        background: #1c1f24;
+        color: #fff;
+      }
+      .yesno input {
+        display: none;
+      }
+      .inputContainer {
+        position: relative;
+      }
+      .inputContainer .toggle {
+        position: absolute;
+        top: 12px;
+        right: 8px;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        background: none;
+      }
+      .option {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin: 6px 0;
+      }
+      /* A circle or a square of the site's own, with the real control see-through over it. */
+      .mark {
+        position: relative;
+        display: inline-block;
+        width: 24px;
+        height: 24px;
+      }
+      .mark .drawn {
+        position: absolute;
+        inset: 0;
+        border: 1px solid #8a9099;
+        border-radius: 50%;
+      }
+      .mark .drawn.square {
+        border-radius: 4px;
+      }
+      .mark input {
+        position: absolute;
+        inset: 0;
+        width: 24px;
+        height: 24px;
+        margin: 0;
+        opacity: 0;
+      }
+      .floating {
+        position: absolute;
+        z-index: 10;
+        box-sizing: border-box;
+        border: 1px solid #8a9099;
+        border-radius: 6px;
+        background: #fff;
+      }
+      .floating [role='option'] {
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+      .floating [aria-selected='true'] {
+        background: #e4e8ee;
+      }
+      .send {
+        width: 100%;
+        height: 52px;
+        border: 0;
+        border-radius: 6px;
+        background: #1c1f24;
+        color: #fff;
+        font: inherit;
+      }
+      .botcheck {
+        visibility: hidden;
+        width: 256px;
+        height: 60px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Harbour Pilot</h1>
+    <div role="tablist">
+      <button type="button" role="tab" aria-selected="false">Overview</button>
+      <button type="button" role="tab" aria-selected="true">Application</button>
+    </div>
+
+    <div role="tabpanel" id="form">
+      <!-- The input is the first thing in its box, and the pane's words come after it. -->
+      <div class="autofill ashby-application-form-autofill-pane">
+        <div
+          role="presentation"
+          class="drop ashby-application-form-autofill-input-root"
+          data-autofill
+        >
+          <input
+            type="file"
+            tabindex="-1"
+            accept="application/pdf,.pdf,application/msword,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,text/plain,.txt"
+          />
+          <div>
+            <div>
+              <b>Autofill from resume</b>
+              <div>Add a resume and this form fills in what it can from it.</div>
+            </div>
+            <button>Upload file</button>
+          </div>
+          <div class="layer" data-layer="drag"><span>Drop your resume here!</span></div>
+          <div class="layer" data-layer="pending">
+            <span role="progressbar"></span><span>Reading your resume…</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="entry">
+        <label class="title required" for="_systemfield_name">Name</label>
+        <input type="text" id="_systemfield_name" name="_systemfield_name" required />
+      </div>
+      <div class="entry">
+        <label class="title required" for="_systemfield_email">Email</label>
+        <input type="email" id="_systemfield_email" name="_systemfield_email" required />
+      </div>
+      <div class="entry">
+        <label class="title required" for="_systemfield_resume">Resume</label>
+        <div role="presentation" class="drop">
+          <input
+            type="file"
+            id="_systemfield_resume"
+            tabindex="-1"
+            accept="application/pdf,.pdf,application/msword,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,text/plain,.txt,image/*,video/*,audio/*"
+          />
+          <div>
+            <button>Upload File</button>
+            <span>or drag and drop here</span>
+          </div>
+          <div class="layer" data-layer="held"></div>
+        </div>
+      </div>
+      <div class="entry">
+        <label class="title required" for="0b6f2c1d-7a3e-4c59-9d18-5e4a3b2c1d0f"
+          >LinkedIn profile</label
+        >
+        <input
+          type="text"
+          id="0b6f2c1d-7a3e-4c59-9d18-5e4a3b2c1d0f"
+          name="0b6f2c1d-7a3e-4c59-9d18-5e4a3b2c1d0f"
+          required
+        />
+      </div>
+      <div class="entry">
+        <label class="title" for="1c7a3d2e-8b4f-4d6a-ae29-6f5b4c3d2e1a">Current company</label>
+        <input
+          type="text"
+          id="1c7a3d2e-8b4f-4d6a-ae29-6f5b4c3d2e1a"
+          name="1c7a3d2e-8b4f-4d6a-ae29-6f5b4c3d2e1a"
+        />
+      </div>
+
+      <!-- A typeahead: its label names no element, and the input has no name of any kind. -->
+      <div class="entry">
+        <label class="title required" for="2d8b4e3f-9c5a-4e7b-bf3a-7a6c5d4e3f2b"
+          >Which country will you work from?</label
+        >
+        <div class="description"><p>Start typing to search.</p></div>
+        <div class="inputContainer">
+          <input
+            role="combobox"
+            class="input"
+            placeholder="Start typing…"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-haspopup="listbox"
+          />
+          <button class="toggle">
+            <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- A yes or no: two buttons, and a checkbox that isn't drawn. The label names nothing. -->
+      <div class="entry">
+        <label class="title required" for="3e9c5f4a-ad6b-4f8c-8a4b-8b7d6e5f4a3c"
+          >Will you now or in the future need sponsorship to work in the United Kingdom?</label
+        >
+        <!-- Advice between a question and its buttons, as real forms put it. -->
+        <div class="description">
+          <ul>
+            <li>Choose "Yes" if you can work there now but will need sponsorship later.</li>
+            <li>Choose "No" only if you will never need it.</li>
+          </ul>
+        </div>
+        <div class="yesno">
+          <button aria-pressed="false" data-option="yes">Yes</button>
+          <button aria-pressed="false" data-option="no">No</button>
+          <input type="checkbox" tabindex="-1" name="3e9c5f4a-ad6b-4f8c-8a4b-8b7d6e5f4a3c" />
+        </div>
+      </div>
+      <div class="entry">
+        <label class="title required" for="4fad6a5b-be7c-4a9d-9b5c-9c8e7f6a5b4d"
+          >Have you worked on the water before?</label
+        >
+        <div class="yesno">
+          <button aria-pressed="false" data-option="yes">Yes</button>
+          <button aria-pressed="false" data-option="no">No</button>
+          <input type="checkbox" tabindex="-1" name="4fad6a5b-be7c-4a9d-9b5c-9c8e7f6a5b4d" />
+        </div>
+      </div>
+
+      <div class="entry">
+        <label class="title required" for="5abe7b6c-cf8d-4bae-ac6d-ad9f8a7b6c5e"
+          >What draws you to working on the water?</label
+        >
+        <textarea
+          id="5abe7b6c-cf8d-4bae-ac6d-ad9f8a7b6c5e"
+          name="5abe7b6c-cf8d-4bae-ac6d-ad9f8a7b6c5e"
+          rows="4"
+          required
+        ></textarea>
+      </div>
+      <div class="entry">
+        <label class="title" for="6bcf8c7d-da9e-4cbf-bd7e-beaa9b8c7d6f"
+          >Anything else we should know?</label
+        >
+        <textarea
+          id="6bcf8c7d-da9e-4cbf-bd7e-beaa9b8c7d6f"
+          name="6bcf8c7d-da9e-4cbf-bd7e-beaa9b8c7d6f"
+          rows="4"
+        ></textarea>
+      </div>
+
+      <!-- A group: a fieldset with no legend, whose first label is the question. -->
+      <div>
+        <fieldset class="entry">
+          <label class="title">When could you start?</label>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input
+                type="radio"
+                id="start-1"
+                name="7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1"
+                value="Right away"
+            /></span>
+            <label for="start-1">Right away</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input
+                type="radio"
+                id="start-2"
+                name="7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1"
+                value="In two weeks"
+            /></span>
+            <label for="start-2">In two weeks</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input
+                type="radio"
+                id="start-3"
+                name="7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1"
+                value="In a month"
+            /></span>
+            <label for="start-3">In a month</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input
+                type="radio"
+                id="start-4"
+                name="7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1"
+                value="Later than that"
+            /></span>
+            <label for="start-4">Later than that</label>
+          </div>
+        </fieldset>
+      </div>
+      <div>
+        <fieldset class="entry">
+          <label class="title">Which languages do you work in?</label>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn square"></span
+              ><input type="checkbox" id="language-1" name="English"
+            /></span>
+            <label for="language-1">English</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn square"></span
+              ><input type="checkbox" id="language-2" name="French"
+            /></span>
+            <label for="language-2">French</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn square"></span
+              ><input type="checkbox" id="language-3" name="Swedish"
+            /></span>
+            <label for="language-3">Swedish</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn square"></span
+              ><input type="checkbox" id="language-4" name="Another language"
+            /></span>
+            <label for="language-4">Another language</label>
+          </div>
+        </fieldset>
+      </div>
+      <div>
+        <fieldset class="entry">
+          <label class="title">How do you describe your gender?</label>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input
+                type="radio"
+                id="gender-1"
+                name="8deb0e9f-fcba-4edb-df9a-daccbd0e9f8b_2"
+                value="Woman"
+            /></span>
+            <label for="gender-1">Woman</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input
+                type="radio"
+                id="gender-2"
+                name="8deb0e9f-fcba-4edb-df9a-daccbd0e9f8b_2"
+                value="Man"
+            /></span>
+            <label for="gender-2">Man</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input
+                type="radio"
+                id="gender-3"
+                name="8deb0e9f-fcba-4edb-df9a-daccbd0e9f8b_2"
+                value="Non-binary"
+            /></span>
+            <label for="gender-3">Non-binary</label>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input
+                type="radio"
+                id="gender-4"
+                name="8deb0e9f-fcba-4edb-df9a-daccbd0e9f8b_2"
+                value="I prefer not to answer"
+            /></span>
+            <label for="gender-4">I prefer not to answer</label>
+          </div>
+        </fieldset>
+      </div>
+
+      <!-- A consent, as a real form asks one: a radio group of one, its
+           question a sentence, a description with the notice's link, then one radio. -->
+      <div>
+        <fieldset class="entry">
+          <label class="title" for="9f0e1d2c-3b4a-4c5d-8e6f-7a8b9c0d1e2f"
+            >I understand the information I submit will be used as Practice Studio's applicant
+            privacy notice says.</label
+          >
+          <div class="description">
+            <p><a href="https://practice-studio.example/privacy">Applicant privacy notice</a></p>
+          </div>
+          <div class="option">
+            <span class="mark"
+              ><span class="drawn"></span
+              ><input type="radio" id="consent-0" name="9f0e1d2c-3b4a-4c5d-8e6f-7a8b9c0d1e2f"
+            /></span>
+            <label for="consent-0"
+              >I have read and acknowledge Practice Studio's applicant privacy notice.</label
+            >
+          </div>
+        </fieldset>
+      </div>
+
+      <button class="send">Submit Application</button>
+    </div>
+
+    <div>
+      <div class="botcheck"></div>
+      <textarea
+        id="g-recaptcha-response"
+        name="g-recaptcha-response"
+        style="display: none"
+      ></textarea>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+        const panel = document.getElementById('form');
+        const named = (name) => panel.querySelector(`[name="${name}"]`);
+        const files = { autofill: '', resume: '' };
+
+        /** What the site saw: every try at sending, and the answers as the site holds them. */
+        const site = {
+          submissions: 0,
+          get state() {
+            const held = {};
+            for (const input of panel.querySelectorAll(
+              'input[type=text], input[type=email], textarea',
+            )) {
+              if (input.value !== '') held[input.name] = input.value;
+            }
+            const combo = panel.querySelector('[role=combobox]');
+            if (combo.value !== '') held.country = combo.value;
+            // A yes or no is answered only once one of its buttons is pressed.
+            for (const group of panel.querySelectorAll('.yesno')) {
+              const pressed = group.querySelector('button[aria-pressed="true"]');
+              if (pressed !== null)
+                held[group.querySelector('input').name] = pressed.dataset.option;
+            }
+            for (const radio of panel.querySelectorAll('input[type=radio]:checked')) {
+              held[radio.name] = radio.value;
+            }
+            for (const set of panel.querySelectorAll('fieldset')) {
+              const ticked = [...set.querySelectorAll('input[type=checkbox]:checked')];
+              if (ticked.length > 0) {
+                held[set.querySelector('label').textContent] = ticked
+                  .map((box) => box.name)
+                  .join(', ');
+              }
+            }
+            if (files.autofill !== '') held.autofill = files.autofill;
+            if (files.resume !== '') held._systemfield_resume = files.resume;
+            return held;
+          },
+        };
+        window.practiceStudio = site;
+
+        // Sending is one button in no form.
+        panel.querySelector('.send').addEventListener('click', () => {
+          site.submissions += 1;
+        });
+
+        // A yes or no: the pressed button says so, and the unseen box is ticked for yes alone.
+        for (const group of panel.querySelectorAll('.yesno')) {
+          const box = group.querySelector('input');
+          for (const button of group.querySelectorAll('button')) {
+            button.addEventListener('click', () => {
+              // As a page that draws from its own state does, the press shows a moment after
+              // the click has returned, never during it.
+              queueMicrotask(() => {
+                for (const each of group.querySelectorAll('button')) {
+                  each.setAttribute('aria-pressed', String(each === button));
+                  each.classList.toggle('active', each === button);
+                }
+                box.checked = button.dataset.option === 'yes';
+              });
+            });
+          }
+        }
+
+        // The typeahead. Typed in, its list is drawn at the end of the page, outside the
+        // question's block; a result is taken on a click, never on mouse-down alone.
+        const PLACES = [
+          'Sweden',
+          'Swedesboro, New Jersey, United States',
+          'United Kingdom',
+          'United States',
+          'Portland, Oregon, United States',
+          'Ireland',
+        ];
+        const combo = panel.querySelector('[role=combobox]');
+        let list = null;
+        const shut = () => {
+          list?.remove();
+          list = null;
+          combo.removeAttribute('aria-controls');
+          combo.setAttribute('aria-expanded', 'false');
+        };
+        combo.addEventListener('input', () => {
+          const words = combo.value.trim().toLowerCase();
+          list?.remove();
+          list = null;
+          const found =
+            words === '' ? [] : PLACES.filter((place) => place.toLowerCase().includes(words));
+          if (found.length === 0) return shut();
+          list = document.createElement('div');
+          list.id = 'floating-list-1';
+          list.className = 'floating';
+          list.setAttribute('role', 'listbox');
+          list.setAttribute('aria-orientation', 'vertical');
+          list.tabIndex = -1;
+          const box = combo.getBoundingClientRect();
+          list.style.cssText = `left:${box.left + scrollX}px;top:${box.bottom + scrollY}px;width:${box.width}px`;
+          for (const [index, place] of found.entries()) {
+            const option = document.createElement('div');
+            option.id = `floating-option-${index}`;
+            option.setAttribute('role', 'option');
+            // The first is marked before anything is pressed.
+            option.setAttribute('aria-selected', String(index === 0));
+            option.textContent = place;
+            option.addEventListener('click', () => {
+              combo.value = place;
+              shut();
+            });
+            list.append(option);
+          }
+          document.body.append(list);
+          combo.setAttribute('aria-controls', list.id);
+          combo.setAttribute('aria-expanded', 'true');
+        });
+
+        // The two file inputs. The first is the site's own reader: a moment after it's given a
+        // resume it writes what it "read" over the name and the email, whatever they held.
+        const autofill = panel.querySelector('[data-autofill] input');
+        autofill.addEventListener('change', () => {
+          if (autofill.files.length === 0) return;
+          files.autofill = autofill.files[0].name;
+          const pending = panel.querySelector('[data-layer="pending"]');
+          pending.classList.add('on');
+          setTimeout(() => {
+            named('_systemfield_name').value = 'Name From The Resume';
+            named('_systemfield_email').value = 'from.the.resume@example.com';
+            pending.classList.remove('on');
+          }, 400);
+        });
+        const resume = document.getElementById('_systemfield_resume');
+        resume.addEventListener('change', () => {
+          if (resume.files.length === 0) return;
+          files.resume = resume.files[0].name;
+          const held = panel.querySelector('[data-layer="held"]');
+          held.textContent = files.resume;
+          held.classList.add('on');
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import type { Connection } from '../connection';
+import { SignInError } from './authorize';
+import { connectChatGpt } from './connect';
+
+const SAM = { subject: 'user-sam', email: 'sam@example.com' };
+
+/** A model's answer to the test request, streamed as the Responses API does on a plan. */
+const answered = (model: string) =>
+  new Response(
+    [
+      { type: 'response.output_text.delta', delta: 'ready' },
+      {
+        type: 'response.completed',
+        response: {
+          model,
+          status: 'completed',
+          output: [{ type: 'message', content: [{ type: 'output_text', text: 'ready' }] }],
+        },
+      },
+    ]
+      .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+      .join(''),
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
+
+/**
+ * OpenAI's API on a plan: the models it lists, and each model's answer to the test request: its
+ * status and OpenAI's code when it refuses. Records the order of what happened.
+ */
+function setUp(
+  models: string[],
+  refusals: Readonly<Record<string, { status: number; code?: string }>> = {},
+  signIn: () => Promise<typeof SAM> = () => Promise.resolve(SAM),
+) {
+  const happened: string[] = [];
+  const saved: Connection[] = [];
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith('/v1/models')) {
+      happened.push('listed models');
+      return Promise.resolve(
+        Response.json({
+          models: models.map((slug) => ({ slug, display_name: slug, visibility: 'list' })),
+        }),
+      );
+    }
+    const { model } = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      model: string;
+    };
+    happened.push(`tried ${model}`);
+    const refusal = refusals[model];
+    return Promise.resolve(
+      refusal === undefined
+        ? answered(model)
+        : Response.json(
+            { error: { message: 'refused', ...(refusal.code ? { code: refusal.code } : {}) } },
+            { status: refusal.status },
+          ),
+    );
+  };
+  const account = {
+    signIn: () =>
+      signIn().then((identity) => {
+        happened.push('signed in');
+        return identity;
+      }),
+    accessToken: () => Promise.resolve('plan-token-not-real'),
+  };
+  const connections = {
+    save: (connection: Connection) => {
+      saved.push(connection);
+      return Promise.resolve();
+    },
+  };
+  return { happened, saved, fetch, account, connections };
+}
+
+describe('connecting a ChatGPT plan', () => {
+  it("signs in, then saves the plan's first model that answers, and says who signed in", async () => {
+    const { happened, saved, fetch, account, connections } = setUp(['gpt-sol', 'gpt-luna']);
+    const told: string[] = [];
+
+    const { connection, identity } = await connectChatGpt(account, {
+      connections,
+      fetch,
+      onSignedIn: ({ email }) => told.push(`signed in as ${String(email)}`),
+    });
+
+    expect(identity).toEqual(SAM);
+    expect(connection).toMatchObject({ id: 'chatgpt', kind: 'chatgpt', model: 'gpt-sol' });
+    expect(saved).toEqual([connection]);
+    expect(told).toEqual(['signed in as sam@example.com']);
+    expect(happened).toEqual(['signed in', 'listed models', 'tried gpt-sol']);
+  });
+
+  it('moves past a model the plan refuses to the next, and stops at once on a used-up plan', async () => {
+    const past = setUp(['gpt-sol', 'gpt-luna'], { 'gpt-sol': { status: 404 } });
+    await expect(
+      connectChatGpt(past.account, { connections: past.connections, fetch: past.fetch }),
+    ).resolves.toMatchObject({ connection: { model: 'gpt-luna' } });
+    expect(past.happened.filter((step) => step.startsWith('tried'))).toEqual([
+      'tried gpt-sol',
+      'tried gpt-luna',
+    ]);
+
+    // OpenAI's code for a plan whose usage is used up: no other model on it would answer.
+    const usedUp = setUp(['gpt-sol', 'gpt-luna'], {
+      'gpt-sol': { status: 429, code: 'subscription_sharing_usage_limit_exceeded' },
+    });
+    await expect(
+      connectChatGpt(usedUp.account, { connections: usedUp.connections, fetch: usedUp.fetch }),
+    ).rejects.toMatchObject({ kind: 'quota' });
+    expect(usedUp.happened.filter((step) => step.startsWith('tried'))).toEqual(['tried gpt-sol']);
+    expect(usedUp.saved).toEqual([]);
+  });
+
+  it('says the plan has nothing to use when it lists no models', async () => {
+    const { saved, fetch, account, connections } = setUp([]);
+
+    await expect(connectChatGpt(account, { connections, fetch })).rejects.toMatchObject({
+      reason: 'no-plan',
+    });
+    expect(saved).toEqual([]);
+  });
+
+  it("lists nothing when the sign-in doesn't finish", async () => {
+    const { happened, saved, fetch, account, connections } = setUp(['gpt-sol'], {}, () =>
+      Promise.reject(new SignInError('denied', "The person declined on OpenAI's page.")),
+    );
+
+    await expect(connectChatGpt(account, { connections, fetch })).rejects.toMatchObject({
+      reason: 'denied',
+    });
+    expect(happened).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+});

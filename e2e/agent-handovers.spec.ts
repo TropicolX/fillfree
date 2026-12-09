@@ -1,0 +1,97 @@
+import type { Page } from '@playwright/test';
+import { expect } from './fixtures';
+import { idsOn, QUESTION, setUp, test } from './agent-setup';
+import { GREENHOUSE, panelBeside, runStatus, siteSaw, type StandIn } from './sites';
+
+/*
+ * The agent hands over what only the person gets past (SPEC 4.9 and 2.4): a bot check, a site
+ * that wants an account, an email to verify, and a question it never guesses with no saved
+ * answer. From the side panel, with the real extension and driver, and the stand-in for
+ * OpenRouter playing the model.
+ */
+
+/** A hand-over page, served under the Greenhouse host, where fillfree may work without asking. */
+const handover = (file: string, job: number, embeds?: StandIn): StandIn => ({
+  origin: GREENHOUSE.origin,
+  file: `handovers/${file}.html`,
+  address: `${GREENHOUSE.origin}/practice-studio/jobs/${String(job)}`,
+  ...(embeds === undefined ? {} : { embeds }),
+});
+
+/** Presses "Let fillfree apply" and waits for the run to stop, saying why. */
+async function applyOn(panel: Page, says: string) {
+  await expect(panel.getByRole('button', { name: 'Let fillfree apply' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await expect(runStatus(panel)).toHaveText(says);
+}
+
+const CHALLENGE: StandIn = {
+  origin: 'https://www.google.com',
+  file: 'handovers/challenge.html',
+  address: 'https://www.google.com/recaptcha/api2/bframe',
+};
+
+for (const [name, site, says] of [
+  [
+    'a bot check drawn over the form',
+    handover('bot-check', 4301, CHALLENGE),
+    'There’s a check on the page only you can do. Do it, then carry on.',
+  ],
+  [
+    'a site that wants an account first',
+    handover('account', 4302),
+    'This site wants you to sign in or make an account. That’s yours to do.',
+  ],
+  [
+    'an email to verify first',
+    handover('verify', 4303),
+    'This site wants you to confirm your email first. Do that, then carry on.',
+  ],
+] as const) {
+  test(`stops for the person at ${name}, before anything is filled or the model asked`, async ({
+    context,
+    page,
+    extensionId,
+    openRouter,
+  }) => {
+    await setUp(page, extensionId);
+    const { panel, job } = await panelBeside(context, extensionId, site);
+
+    await applyOn(panel, says);
+
+    // Nothing filled on the page, and the model never asked.
+    expect(openRouter.seen.agentRequests).toHaveLength(0);
+    const typed = await job
+      .locator('input:not([type=hidden])')
+      .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    expect(typed.every((value) => value === '')).toBe(true);
+  });
+}
+
+test('hands an application over at its submit where a question it never guesses has no saved answer', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  // No board says where the job is, so the saved answers don't say whether the person may work
+  // there: the question is theirs (SPEC 2.4).
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  const { why, submit } = await idsOn(serviceWorker, GREENHOUSE);
+  openRouter.agentSteps.push(
+    { action: 'fill', id: why, value: 'The harbour at first light.' },
+    { action: 'click', id: submit },
+  );
+
+  await applyOn(
+    panel,
+    'It needs you for this: “Are you legally authorised to work in the country this job is based in?”',
+  );
+
+  // Everything else went in first; nothing was sent.
+  await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
+  expect((await siteSaw(job)).submissions).toBe(0);
+  expect(openRouter.seen.agentRequests).toHaveLength(2);
+});

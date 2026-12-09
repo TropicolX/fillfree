@@ -1,0 +1,281 @@
+/* "Answer once" (SPEC 4.1, step 5), as the onboarding reference lays it out: the saved answers in a
+   column beside one question's card. Every value comes from tokens.css. */
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  align-items: flex-start;
+}
+
+.saved {
+  display: flex;
+  flex: 1 1 var(--answers-saved-min);
+  flex-direction: column;
+  gap: var(--space-2-5);
+  max-width: var(--answers-saved-max);
+}
+
+/* What's saved, its count over its rows; what's still to come follows it in the same rhythm. */
+.savedGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.count {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: center;
+  min-height: var(--answers-saved-row);
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--control-border);
+  border-radius: var(--radius-highlight);
+  background: var(--panel);
+  font: var(--type-body);
+}
+
+/* An answer's words stay together: a row too long for one line breaks before them, never inside
+   them ("No / sponsorship needed"), unless they alone are wider than the row. */
+.row strong {
+  display: inline-block;
+  max-width: 100%;
+  font-weight: 600;
+}
+
+/*
+ * What's still to come on this step, under what's saved: a row a question, the saved rows' size and
+ * its words where theirs start, so each answer lands where its question was. The rest are quiet
+ * words, no box and no marker. The one the card asks now is a row as a saved one is, its words on
+ * the highlighter, as the step's own key words are.
+ */
+.pending {
+  position: relative;
+  display: flex;
+  isolation: isolate;
+  align-items: center;
+  min-height: var(--answers-saved-row);
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-4) var(--space-2)
+    calc(var(--space-3) + var(--step-marker) + var(--space-2-5));
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-highlight);
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* The one asked now: its row drawn behind it, so it can come in by its opacity alone as the next
+   card does (`data-at`), its words swept onto the highlighter at the same time. */
+.pending[aria-current]::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--border-hairline));
+  border: var(--border-hairline) solid var(--control-border);
+  border-radius: var(--radius-highlight);
+  background: var(--panel);
+  content: '';
+}
+
+.pending[aria-current][data-at]::before {
+  animation: row-in var(--moment-in) ease var(--at) both;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The highlighter reaches out before the words, so they start where every row's words do. */
+.pending[aria-current] > span {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+/* A saved row's way to change it: a pencil at the row's end, quiet as the countries card's ×, its
+   target the full 44px. It reaches into the row's padding rather than adding to its height, so a
+   saved row is as tall as a row still to answer, and each answer lands where its question was. */
+.change {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-inner);
+  height: var(--target-inner);
+  margin-block: calc(-1 * var(--space-2));
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--panel-muted);
+  cursor: pointer;
+}
+
+.change::after {
+  position: absolute;
+  inset: calc((var(--target-inner) - var(--target)) / 2);
+  content: '';
+}
+
+.change svg {
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.change[data-hovered],
+.change[data-pressed] {
+  background: var(--upcoming-segment);
+  color: var(--panel-text);
+}
+
+.change[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* The check in a filled disc, as a finished step's marker is drawn. */
+.check {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  padding: calc((var(--step-marker) - var(--icon-check)) / 2);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  fill: none;
+  stroke: var(--on-done);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Said to screen readers when an answer is saved; the list shows it to everyone else. */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.card {
+  display: grid;
+  flex: 2 1 var(--answers-card-min);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-7);
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* What the card shows: one question, or, for a moment as an answer lands, the one just answered
+   fading over the next as it comes in, both in the card's one place. */
+.face {
+  display: flex;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  gap: var(--space-4-5);
+  min-width: 0;
+}
+
+/* The count's old number fading over its new one, in one place, so the line doesn't move. */
+.turn {
+  display: inline-grid;
+}
+
+.turn > * {
+  grid-area: 1 / 1;
+}
+
+.label {
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
+}
+
+.question {
+  margin: 0;
+  font: var(--type-card-question);
+  letter-spacing: var(--type-card-question-tracking);
+  overflow-wrap: anywhere;
+}
+
+.sectionQuestion {
+  margin: 0;
+  font: var(--type-choice-title);
+  letter-spacing: var(--type-choice-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* A choice's fields, such as a date to start from, with "Save" beside them. */
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+/* A salary range's fields: the currency, the two amounts side by side, the period, "Save". */
+.range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+}
+
+.amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* "Ask me when it comes up" and the keys, as the reference sets them under the pills: the keys on
+   the right, with the link or without it. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.keys {
+  margin-left: auto;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}

@@ -1,0 +1,109 @@
+import 'fake-indexeddb/auto';
+import { Dexie } from 'dexie';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ZodError } from 'zod';
+import { STARTER_EMPLOYERS } from '../feed/starter';
+import { AppDb } from './db';
+import { isValidSetting, SETTING_KEYS, settingDefault, SettingsRepository } from './settings';
+
+let db: AppDb;
+let settings: SettingsRepository;
+
+beforeEach(() => {
+  db = new AppDb(crypto.randomUUID());
+  settings = new SettingsRepository(db);
+});
+afterEach(async () => {
+  db.close();
+  await Dexie.delete(db.name);
+});
+
+describe('SettingsRepository', () => {
+  it.each(SETTING_KEYS)('has a default for %s that its own schema accepts', (key) => {
+    expect(isValidSetting(key, settingDefault(key))).toBe(true);
+  });
+
+  it('returns the defaults before anything is saved', async () => {
+    expect(await settings.get('theme')).toBe('system');
+    expect(await settings.get('onboardingCompletedAt')).toBeNull();
+  });
+
+  it('remembers the kinds of question not to ask about again, after a restart too', async () => {
+    await settings.set('notAskedKinds', ['opinion']);
+    db.close();
+    const reopened = new AppDb(db.name);
+    expect(await new SettingsRepository(reopened).get('notAskedKinds')).toEqual(['opinion']);
+    reopened.close();
+  });
+
+  it('saves and reads a value', async () => {
+    await settings.set('theme', 'dark');
+    await settings.set('onboardingCompletedAt', 1_764_268_800_000);
+    expect(await settings.get('theme')).toBe('dark');
+    expect(await settings.getAll()).toEqual({
+      theme: 'dark',
+      onboardingCompletedAt: 1_764_268_800_000,
+      onboardingStep: null,
+      onboardingDone: [],
+      aiConnections: [],
+      answersAskLater: [],
+      workIn: null,
+      defaultConnection: null,
+      aiSpent: {},
+      aiLimits: {},
+      chatGptPlanNoticeShown: false,
+      resumeImport: null,
+      resumeText: null,
+      feedEmployers: STARTER_EMPLOYERS,
+      feedSeenAt: 0,
+      feedReadAt: {},
+      agentMode: 'review-before-submit',
+      queueOn: false,
+      queueCountsFrom: 0,
+      queueHeldUntil: 0,
+      notAskedKinds: [],
+      queueAtOnce: 2,
+      agentDailyCap: 10,
+      voiceChosen: {},
+      writingPolish: 'polish',
+      twoVersionsShown: 0,
+      noAiChoices: {},
+    });
+  });
+
+  it('keeps what they chose of how fillfree writes as them, a trait at a time', async () => {
+    await settings.set('voiceChosen', { spelling: 'american', self: 'we' });
+    await settings.set('writingPolish', 'close');
+    expect(await settings.get('voiceChosen')).toEqual({ spelling: 'american', self: 'we' });
+    expect(await settings.get('writingPolish')).toBe('close');
+    // @ts-expect-error: the type already forbids this; the check is for callers outside TypeScript.
+    await expect(settings.set('voiceChosen', { spelling: 'canadian' })).rejects.toBeInstanceOf(
+      ZodError,
+    );
+  });
+
+  it('rejects a value of the wrong shape and keeps the old one', async () => {
+    await settings.set('theme', 'light');
+    // @ts-expect-error: the type already forbids this; the check is for callers outside TypeScript.
+    await expect(settings.set('theme', 'sepia')).rejects.toBeInstanceOf(ZodError);
+    expect(await settings.get('theme')).toBe('light');
+  });
+
+  it('falls back to the default when a stored value is no longer valid', async () => {
+    await db.settings.put({ key: 'theme', value: 'sepia' });
+    expect(await settings.get('theme')).toBe('system');
+    expect((await settings.getAll()).theme).toBe('system');
+  });
+
+  it('changes a setting from what is stored, so two pages changing it at once both count', async () => {
+    const settings = new SettingsRepository(db);
+    const other = new SettingsRepository(db);
+
+    await Promise.all([
+      settings.update('onboardingDone', (done) => [...done, 'resume']),
+      other.update('onboardingDone', (done) => [...done, 'ai']),
+    ]);
+
+    expect([...(await settings.get('onboardingDone'))].sort()).toEqual(['ai', 'resume']);
+  });
+});

@@ -1,0 +1,200 @@
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useSpeech } from '../ui/components/use-speech';
+import { whichBrowser } from './onboarding/pin-words';
+import { browser } from 'wxt/browser';
+import { Highlighter, PanelLogo } from '../ui/components/Brand';
+import { Button } from '../ui/components/Button';
+import { EmptyState } from '../ui/components/States';
+import type { AgentPanel, AgentShown } from './panel/agent-panel';
+import { AgentView } from './panel/AgentView';
+import type { Application } from './panel/application';
+import { ApplicationView } from './panel/ApplicationView';
+import styles from './panel.module.css';
+
+/**
+ * The side panel (DESIGN.md section 7): the reference panel's header, with the logo and its one
+ * control, and under it what the panel is beside. Beside an application page it's the form's
+ * run (SPEC 4.7), with "Stop" as the header's control while a run is on (DESIGN 6's panel
+ * header); beside anything else, a way to start. On LinkedIn it holds everything fillfree shows
+ * (SPEC 2.6).
+ */
+const NO_AGENT: AgentShown = { state: { is: 'ready' }, title: '' };
+const unsubscribed = () => () => undefined;
+
+export function SidePanel({
+  notice,
+  application,
+  agent,
+  onAddResume,
+  onConnectAi = () => undefined,
+  onAllowSite = () => Promise.resolve(false),
+  onAllowMicrophone,
+}: {
+  notice?: ReactNode;
+  /** The panel's side of the page beside it. */
+  application: Application;
+  /** fillfree's agent, applying on the page beside it (SPEC 4.9); left out where it can't. */
+  agent?: AgentPanel;
+  /** With nothing to fill a form with, the person goes to add their resume. */
+  onAddResume: () => void;
+  /** With no AI that can drive a page, the person goes to connect one. */
+  onConnectAi?: () => void;
+  /**
+   * Asks the browser to let fillfree work on the site at an address, at the person's press: asked at once, as
+   * browsers only ask while handling the press. Says whether they allowed it.
+   */
+  onAllowSite?: (url: string) => Promise<boolean>;
+  /**
+   * Opens where the microphone is allowed (Settings' "Microphone", in a fillfree tab), as the
+   * browser can't ask in the side panel. Left out where there's nowhere to send them.
+   */
+  onAllowMicrophone?: () => void;
+}) {
+  const seen = useSyncExternalStore(application.subscribe, application.seen);
+  // Where this browser would hear the person, for the capture cards' "Say it", and their yes to
+  // that, kept for the panel's visit (SPEC 4.14's talking).
+  const heard = useSpeech(whichBrowser());
+  const speech =
+    heard === undefined || onAllowMicrophone === undefined
+      ? heard
+      : { ...heard, allow: onAllowMicrophone };
+  const applying = useSyncExternalStore(
+    agent?.subscribe ?? unsubscribed,
+    agent?.shown ?? (() => NO_AGENT),
+  );
+  useEffect(() => application.start(), [application]);
+  const filling = seen.is === 'application' && seen.run.state === 'filling';
+  const working = applying.state.is === 'starting' || applying.state.is === 'working';
+  // "Stop" comes as "Fill it" or "Let fillfree apply" goes, and takes focus, so the keyboard
+  // never loses its place.
+  const stop = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (filling || working) stop.current?.focus();
+  }, [filling, working]);
+  return (
+    <div className={styles['panel']}>
+      <header className={styles['header']}>
+        <PanelLogo />
+        {filling || working ? (
+          <Button variant="stop" onPress={working ? agent?.stop : application.stop} ref={stop}>
+            Stop
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            onPress={() => {
+              void browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') });
+            }}
+          >
+            Dashboard
+          </Button>
+        )}
+      </header>
+      <main className={styles['body']}>
+        {notice}
+        {/* While the agent's run shows, it's all the body holds: the page it drives moves on,
+            and what the panel then sees beside it never shows over the run, nor starts a read
+            of its own. */}
+        {applying.state.is === 'ready' && seen.is === 'elsewhere' && (
+          <EmptyState
+            title={
+              <>
+                open a job to <Highlighter size="title">start.</Highlighter>
+              </>
+            }
+          >
+            on a job page, fillfree reads the form when you ask, and fills it in with you.
+          </EmptyState>
+        )}
+        {applying.state.is === 'ready' && seen.is === 'ask' && (
+          <EmptyState
+            title={
+              <>
+                on LinkedIn, you <Highlighter size="title">start</Highlighter> it.
+              </>
+            }
+            action={{ label: 'Read this form', onPress: () => void application.readHere() }}
+          >
+            {/* The name held together: "Easy" never ends a line without "Apply". */}
+            fillfree reads a form here only when you ask, so open Easy{'\u00a0'}Apply first.
+          </EmptyState>
+        )}
+        {agent !== undefined && applying.state.is !== 'ready' && (
+          <AgentView
+            shown={applying}
+            onBack={agent.back}
+            onAgain={agent.again}
+            onConnect={onConnectAi}
+            onCarryOn={agent.carryOn}
+            onAllow={(url) => {
+              void onAllowSite(url).then((allowed) => {
+                if (allowed) agent.carryOn();
+              });
+            }}
+            onNoAi={(choice, { address, company }) => {
+              void application.chooseNoAiFor(address, company, choice).then(() => {
+                if (choice === 'their-ai') agent.carryOn();
+                else agent.back();
+              });
+            }}
+          />
+        )}
+        {applying.state.is === 'ready' &&
+          seen.is !== 'elsewhere' &&
+          seen.is !== 'looking' &&
+          seen.is !== 'ask' && (
+            <ApplicationView
+              seen={seen}
+              onFill={() => void application.fill()}
+              {...(agent !== undefined &&
+              seen.is === 'application' &&
+              // The agent is their AI at work, so it's offered only where their AI isn't held:
+              // where an employer asks for no AI, once they choose to use it (SPEC 2.4).
+              (seen.noAi === null || seen.noAi.chose === 'their-ai')
+                ? {
+                    onApply: () => {
+                      agent.apply(seen.tabId, seen.title);
+                    },
+                  }
+                : {})}
+              onAgain={() => void application.again()}
+              onReload={application.reload}
+              onAddResume={onAddResume}
+              onAnswer={application.answer}
+              onSkip={application.skip}
+              onAskAgain={application.askAgain}
+              onOpen={application.open}
+              onAttach={application.attach}
+              onTick={application.tick}
+              onUntick={application.untick}
+              onSearch={application.search}
+              onUndo={application.undo}
+              onChange={application.change}
+              onKeep={application.keep}
+              onKeepStory={(told) => void application.keepStory(told)}
+              onCloseStory={() => void application.closeStory()}
+              speech={speech}
+              onTurnOffStory={application.turnOffStory}
+              onHearStory={application.hearStory}
+              onWriteDraft={(id) => void application.writeDraft(id)}
+              onSwapDraft={application.swapDraft}
+              onPickVersion={application.pickVersion}
+              onNotQuite={(id, reason) => void application.notQuite(id, reason)}
+              onTone={application.tone}
+              onFillDraft={application.fillDraft}
+              onUseTaps={application.useTaps}
+              onWriteTaps={application.writeTaps}
+              onTypeTaps={application.typeTaps}
+              onReadSite={application.readSite}
+              onSearchWeb={application.searchWeb}
+              onTurnOffTaps={application.turnOffTaps}
+              onKeepOffer={application.keepOffer}
+              onDropOffer={application.dropOffer}
+              onChooseNoAi={application.chooseNoAi}
+              onChangeNoAi={application.changeNoAi}
+            />
+          )}
+      </main>
+    </div>
+  );
+}

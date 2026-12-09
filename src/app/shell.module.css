@@ -1,0 +1,154 @@
+/* The dashboard (DESIGN.md section 7): a canvas with panels. A left rail with the logo and the
+   pages; the page on a panel beside it. Works from 1024px to 2560px. */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--panel-text);
+}
+
+/* Hidden until keyboard focus reaches it, first on the page. */
+.skip {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: var(--layer-overlay);
+  min-height: var(--target);
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--panel-text);
+  color: var(--panel);
+  font: var(--type-button);
+  translate: 0 calc(-100% - var(--space-6));
+}
+
+.skip:focus-visible {
+  translate: 0 0;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  padding: var(--space-6) var(--space-4);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Pages are 44px pills on the canvas, in regular weight. The current one is a panel chip with bold
+   text: the list's selection, the other way round, since the rail sits on the canvas. */
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  color: var(--panel-text);
+  font: var(--type-body);
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.link:hover::after {
+  opacity: var(--veil-hover);
+}
+
+/* The feed's new jobs beside "Jobs": a small count on the highlighter, at the pill's end. */
+.count {
+  margin-inline-start: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-label);
+  line-height: var(--count-height);
+}
+
+.link[aria-current='page'] {
+  background: var(--panel);
+  font: var(--type-body-strong);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  margin: var(--space-4) var(--space-4) var(--space-4) 0;
+  padding: var(--space-7);
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* An empty state keeps to the lead's measure here, rather than stretching into a banner. */
+.page > [data-surface='brand'] {
+  max-width: var(--measure-lead);
+}
+
+.heading {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+}
+
+/* A page of sections, as settings is, one under another. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+/* A section of a page: a card title, a line on what it's for, then its controls. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.sectionTitle {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.sectionText {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* Settings' last line, on fillfree itself: quiet, as a page's footnote is, its links as every
+   link in a line of text is. */
+.about {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.about a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: var(--link-underline-offset);
+}

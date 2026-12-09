@@ -1,0 +1,475 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { hookKey } from '../../research/ai-hooks';
+import { Button } from '../../ui/components/Button';
+import card from '../../ui/components/card.module.css';
+import type { PillChoice } from '../../ui/components/pill-choices';
+import { SayIt, type Speech } from '../../ui/components/SayIt';
+import styles from '../../ui/components/tap-card.module.css';
+import { useGrow } from '../../ui/grow';
+import {
+  HookTicks,
+  searchHooks,
+  siteHooks,
+  type Hooks,
+  type SearchStep,
+  type SiteStep,
+} from './HookTicks';
+import { HOOKS } from './why-here';
+
+/** One tap question on a tap card: its prompt, its chips, and whether more than one is picked. */
+export interface TapQuestion {
+  id: string;
+  prompt: string;
+  choices: readonly PillChoice[];
+  many: boolean;
+  /**
+   * The choices picked as the card opens, by ID, where fillfree knows the answer already: the
+   * skill check's span from the resume. They can tap it off, or pick another.
+   */
+  picked?: readonly string[];
+  /**
+   * A line under the chips, in the muted small type: where what's picked comes from ("2 years on
+   * your resume"), or what a chip does ("The pay stays out of your answer.").
+   */
+  note?: string;
+}
+
+/** What was tapped, by question, as each chip's words. */
+export type Tapped = Readonly<Record<string, readonly string[]>>;
+
+const check = (
+  <svg className={styles['check']} viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+
+/**
+ * A tap card (SPEC 4.14's capture cards that aren't a story; DESIGN 6): one to three tap
+ * questions, the company's hooks to tick on a why card, an optional line, and "Write it", which
+ * turns them into a draft they can change and then use. Onboarding's why card is its pattern,
+ * with its styles and words: on a why card their AI writes the draft where they have one, with
+ * "Writing it…" meanwhile and the way to stop waiting. A question that takes one answer gives the
+ * keyboard to the next as it's tapped. "I'll type it myself" is its way out: the question's own
+ * card then asks it.
+ */
+export function TapCard({
+  question,
+  asks,
+  lineLabel = 'In your own words (optional)',
+  longLine = false,
+  emptyWords = 'Tap one, or write a line.',
+  write,
+  writeByAi,
+  takeFocus = false,
+  onUse,
+  onType,
+  onNotAsked,
+  speech,
+  hooks,
+  site,
+  onSite,
+  search,
+  onSearch,
+}: {
+  /** The form's own words, in their own case. */
+  question: string;
+  asks: readonly TapQuestion[];
+  /** What the line asks for, where the kind wants something other than their own words. */
+  lineLabel?: string;
+  /** Whether the line is the answer's heart, in a box of two lines that grows, not one. */
+  longLine?: boolean;
+  /** What "Write it" says with nothing to write from. */
+  emptyWords?: string;
+  /** The draft from the taps and the line, in code: empty where they say nothing to write from. */
+  write: (tapped: Tapped, line: string) => string;
+  /**
+   * Their AI's draft, where it writes the card's (a why card's): the words, or nothing where it
+   * can't, and the card shows its own from `write`. `signal` aborts it, as they'd rather not wait
+   * or the card goes.
+   */
+  writeByAi?:
+    | ((tapped: Tapped, line: string, signal: AbortSignal) => Promise<string | undefined>)
+    | undefined;
+  /** Whether its question takes the keyboard as it's shown, after a card just answered. */
+  takeFocus?: boolean;
+  /**
+   * The draft, as they left it, with what they tapped, their line, and the draft as it was
+   * written, so what they changed of it is known.
+   */
+  onUse: (answer: { words: string; tapped: Tapped; line: string; drafted: string }) => void;
+  /** They'd rather write it themselves. */
+  onType: () => void;
+  /** "Don't ask me this kind again"; left out where the kind can't be turned off. */
+  onNotAsked?: () => void;
+  /**
+   * Where the browser would hear them, for saying the line rather than typing it (SPEC 4.14's
+   * talking); left out where it can't, and the line is typed.
+   */
+  speech?: Speech | undefined;
+  /**
+   * The company's hooks, for a why card (DESIGN 6): ticked between the taps and the line, and put
+   * in what was tapped under `HOOKS`. Left out on every other kind.
+   */
+  hooks?: Hooks | undefined;
+  /**
+   * Reading the company's own site for more hooks, on a why card where fillfree knows the site and
+   * an AI is connected (DESIGN 6); its hooks are ticked as the posting's are, after them.
+   */
+  site?: SiteStep | undefined;
+  /** Pressed on the site's question. */
+  onSite?: (() => void) | undefined;
+  /**
+   * A web search for the company, on a why card where their AI's search quotes the pages it finds
+   * (DESIGN 6); its hooks are ticked as the others are, after the site's.
+   */
+  search?: SearchStep | undefined;
+  /** Pressed on the search's question. */
+  onSearch?: (() => void) | undefined;
+}) {
+  const title = useId();
+  const asked = useId();
+  const lineId = useId();
+  const draftId = useId();
+  const prefix = useId();
+  // What each question opens with picked, as the card first shows: never put back as they tap.
+  const [picked, setPicked] = useState<Readonly<Record<string, ReadonlySet<Key>>>>(() =>
+    Object.fromEntries(
+      asks.flatMap(({ id, picked: already }) =>
+        already === undefined ? [] : [[id, new Set<Key>(already)]],
+      ),
+    ),
+  );
+  // The hooks they ticked, by their key (`hookKey`), kept as they go to the draft and back.
+  const [ticks, setTicks] = useState<ReadonlySet<string>>(new Set());
+  const [line, setLine] = useState('');
+  const lineBox = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  // A long line is typed in a box that grows with it; a short one is a one-line input.
+  useGrow(lineBox, longLine ? line : undefined);
+  const [draft, setDraft] = useState<string>();
+  // The draft as "Write it" wrote it, before any change of theirs, and whether their AI did.
+  const written = useRef('');
+  const [byAi, setByAi] = useState(false);
+  // A draft their AI is writing: the card says so in words, and they can stop waiting.
+  const [writing, setWriting] = useState(false);
+  const stopWriting = useRef<() => void>(undefined);
+  useEffect(
+    () => () => {
+      stopWriting.current?.();
+    },
+    [],
+  );
+  const [empty, setEmpty] = useState(false);
+  const asking = useRef<HTMLHeadingElement>(null);
+  const draftBox = useRef<HTMLTextAreaElement>(null);
+  // Their AI's draft runs to a few sentences: all of it shows, without scrolling the box.
+  useGrow(draftBox, draft);
+  const body = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+
+  useEffect(() => {
+    if (takeFocus) asking.current?.focus();
+  }, [takeFocus]);
+  // The draft, and the taps again, take the keyboard as they come, once the person has moved on.
+  const showing = draft === undefined ? 'taps' : 'draft';
+  useEffect(() => {
+    if (!moved.current) return;
+    if (showing === 'draft') draftBox.current?.focus();
+    else body.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [showing]);
+
+  /**
+   * What was tapped, as the chips' words, in the order each question offers them, and the hooks
+   * ticked, in the card's order, where it offers them.
+   */
+  const tapped: Tapped = {
+    ...Object.fromEntries(
+      asks.map(({ id, choices }) => [
+        id,
+        choices.filter((choice) => picked[id]?.has(choice.id) === true).map(({ words }) => words),
+      ]),
+    ),
+    ...(hooks === undefined
+      ? {}
+      : {
+          [HOOKS]: [
+            ...(hooks === 'reading' ? [] : hooks),
+            ...siteHooks(hooks, site),
+            ...searchHooks(hooks, site, search),
+          ].flatMap(({ words }) => (ticks.has(hookKey(words)) ? [words] : [])),
+        }),
+  };
+
+  const heading = (
+    <>
+      <p id={title} className={card['title']}>
+        One for you
+      </p>
+      <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
+        {question}
+      </h2>
+    </>
+  );
+  /** Shows a draft to change, as it was written. */
+  const showDraft = (words: string, ai: boolean) => {
+    written.current = words;
+    setByAi(ai);
+    setDraft(words);
+  };
+  /**
+   * "Write it": the draft from the taps and the line, their AI's where it writes it, else code's.
+   * Whichever comes first, their AI's words, a failure or their stopping it, settles it; all but
+   * the words leave code's draft, and stop the request.
+   */
+  const writeIt = () => {
+    const words = write(tapped, line.trim());
+    if (words === '') {
+      setEmpty(true);
+      return;
+    }
+    moved.current = true;
+    if (writeByAi === undefined) {
+      showDraft(words, false);
+      return;
+    }
+    const stop = new AbortController();
+    let settled = false;
+    const settle = (wrote: string | undefined) => {
+      if (settled) return;
+      settled = true;
+      stopWriting.current = undefined;
+      setWriting(false);
+      const theirs = wrote?.trim() ?? '';
+      showDraft(theirs === '' ? words : theirs, theirs !== '');
+    };
+    stop.signal.addEventListener('abort', () => {
+      settle(undefined);
+    });
+    stopWriting.current = () => {
+      stop.abort();
+    };
+    setWriting(true);
+    // The keyboard stays on the card, at its question, while the button it pressed is gone.
+    asking.current?.focus();
+    void writeByAi(tapped, line.trim(), stop.signal).then(settle, () => {
+      settle(undefined);
+    });
+  };
+
+  const notAsked = onNotAsked !== undefined && (
+    <span className={styles['skip']}>
+      <Button variant="link" onPress={onNotAsked}>
+        Don’t ask me this kind again
+      </Button>
+    </span>
+  );
+
+  if (draft !== undefined) {
+    return (
+      <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
+        {heading}
+        <label htmlFor={draftId} className={styles['label']}>
+          The answer
+        </label>
+        <textarea
+          ref={draftBox}
+          id={draftId}
+          className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''}`}
+          rows={4}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setEmpty(false);
+          }}
+        />
+        <p className={styles['note']}>
+          {byAi
+            ? 'Your AI wrote this from your taps. Change anything before you use it.'
+            : 'From your taps. Change anything before you use it.'}
+        </p>
+        <div className={styles['actions']}>
+          {empty && (
+            <p role="alert" className={styles['error']}>
+              Write something, or change your taps.
+            </p>
+          )}
+          <Button
+            variant="primary"
+            onPress={() => {
+              const words = draft.trim();
+              if (words === '') {
+                setEmpty(true);
+                return;
+              }
+              onUse({ words, tapped, line: line.trim(), drafted: written.current });
+            }}
+          >
+            Use this
+          </Button>
+          <Button
+            variant="secondary"
+            onPress={() => {
+              moved.current = true;
+              setDraft(undefined);
+              setEmpty(false);
+            }}
+          >
+            Change my taps
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
+      {heading}
+      <div ref={body} className={styles['taps']}>
+        {asks.map(({ id, prompt, choices, many, note }, at) => (
+          <div key={id} className={styles['tapQuestion']}>
+            <p id={`${prefix}-${id}`} className={styles['label']}>
+              {prompt}
+            </p>
+            <ToggleButtonGroup
+              selectionMode={many ? 'multiple' : 'single'}
+              selectedKeys={picked[id] ?? new Set()}
+              onSelectionChange={(keys) => {
+                setPicked({ ...picked, [id]: keys });
+                setEmpty(false);
+                // One answer taken: the next question has the keyboard.
+                const next = asks[at + 1];
+                if (!many && keys.size > 0 && next !== undefined) {
+                  requestAnimationFrame(() => {
+                    body.current
+                      ?.querySelector<HTMLElement>(`[data-asks="${next.id}"] button`)
+                      ?.focus();
+                  });
+                }
+              }}
+              aria-labelledby={`${prefix}-${id}`}
+              {...(note === undefined ? {} : { 'aria-describedby': `${prefix}-${id}-note` })}
+              className={styles['chips']}
+              data-asks={id}
+            >
+              {choices.map((choice) => (
+                <ToggleButton key={choice.id} id={choice.id} className={styles['chip']}>
+                  {({ isSelected }) => (
+                    <>
+                      {isSelected && check}
+                      {choice.words}
+                    </>
+                  )}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+            {note !== undefined && (
+              <p id={`${prefix}-${id}-note`} className={styles['from']}>
+                {note}
+              </p>
+            )}
+          </div>
+        ))}
+        {hooks !== undefined && (
+          <HookTicks
+            hooks={hooks}
+            site={site}
+            onSite={onSite}
+            search={search}
+            onSearch={onSearch}
+            ticked={ticks}
+            onTick={(key, on) => {
+              const next = new Set(ticks);
+              if (on) next.add(key);
+              else next.delete(key);
+              setTicks(next);
+              setEmpty(false);
+            }}
+          />
+        )}
+        <label htmlFor={lineId} className={styles['label']}>
+          {lineLabel}
+        </label>
+        {/* The line said rather than typed: the microphone in the end of the box it fills, and
+            what it says under the box, as onboarding's why card has it. */}
+        <SayIt
+          speech={speech}
+          look="icon"
+          value={line}
+          onChange={(said) => {
+            setLine(said);
+            setEmpty(false);
+          }}
+          onType={() => {
+            lineBox.current?.focus();
+          }}
+        >
+          {({ trigger, states }) => (
+            <>
+              <div className={styles['line']}>
+                {longLine ? (
+                  <textarea
+                    ref={lineBox}
+                    id={lineId}
+                    className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''}`}
+                    rows={2}
+                    value={line}
+                    onChange={(event) => {
+                      setLine(event.target.value);
+                      setEmpty(false);
+                    }}
+                  />
+                ) : (
+                  <input
+                    ref={lineBox}
+                    id={lineId}
+                    className={styles['box']}
+                    value={line}
+                    onChange={(event) => {
+                      setLine(event.target.value);
+                      setEmpty(false);
+                    }}
+                  />
+                )}
+                {trigger}
+              </div>
+              {states}
+            </>
+          )}
+        </SayIt>
+      </div>
+      <div className={styles['actions']}>
+        {empty && (
+          <p role="alert" className={styles['error']}>
+            {emptyWords}
+          </p>
+        )}
+        {writing ? (
+          // While their AI writes: words where the button was, and the way to stop waiting.
+          <div className={styles['writing']}>
+            <p role="status">Writing it…</p>
+            <Button
+              variant="link"
+              onPress={() => {
+                stopWriting.current?.();
+              }}
+            >
+              Write it without AI
+            </Button>
+          </div>
+        ) : (
+          <>
+            <Button variant="primary" onPress={writeIt}>
+              Write it
+            </Button>
+            <span className={styles['skip']}>
+              <Button variant="link" onPress={onType}>
+                I’ll type it myself
+              </Button>
+            </span>
+          </>
+        )}
+      </div>
+      {notAsked}
+    </section>
+  );
+}

@@ -1,0 +1,254 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { Connection } from '../../ai/connection';
+import type { Connections } from '../../ai/connections';
+import { sitesOf } from '../../ai/sites';
+import { REQUIRED_HOSTS } from '../../permissions/hosts';
+import type { SitesInUse } from '../../permissions/sites-in-use';
+import { Button } from '../../ui/components/Button';
+import shell from '../shell.module.css';
+import { connectionNameInSentence } from './connection-name';
+import { siteName } from './site-words';
+import styles from './sites.module.css';
+
+/*
+ * Settings' "Sites fillfree may use" (SPEC 2.5, "explain why in the UI"): the sites
+ * the person allowed since install, each with the AI that uses it where one does, and "Remove";
+ * then the sites it came with: any turned off in the browser's settings, each with "Allow again",
+ * and on a press all of them, each with what it's for. It follows the browser's list as it
+ * changes.
+ */
+
+interface Read {
+  granted: ReadonlySet<string>;
+  connections: readonly Connection[];
+}
+
+/** What the section has said of the last press: how it went. */
+interface Said {
+  words: string;
+  problem: boolean;
+}
+
+const REQUIRED = new Set<string>(REQUIRED_HOSTS.map(({ pattern }) => pattern));
+
+/** "For your Gemini key", where a connection asks its AI at that site. */
+function usedBy(pattern: string, connections: readonly Connection[]): string | undefined {
+  const names = connections
+    .filter((connection) => sitesOf(connection).includes(pattern))
+    .map(connectionNameInSentence);
+  return names.length === 0 ? undefined : `For ${names.join(' and ')}`;
+}
+
+export function Sites({
+  sites,
+  connections,
+}: {
+  sites: SitesInUse;
+  connections: Pick<Connections, 'list'>;
+}) {
+  const id = useId();
+  const [read, setRead] = useState<Read | 'unread'>();
+  const [open, setOpen] = useState(false);
+  const [said, setSaid] = useState<Said>();
+  // How the last "Allow again" went, said under the list it's in.
+  const [asked, setAsked] = useState<Said>();
+  const allowedTitle = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    let gone = false;
+    let asked = 0;
+    const load = () => {
+      asked += 1;
+      const now = asked;
+      // Without the connections, the sites still show, only without the AI each is for.
+      const connected = connections.list().catch((): Connection[] => []);
+      Promise.all([sites.allowed(), connected]).then(
+        ([granted, all]) => {
+          if (!gone && now === asked) setRead({ granted: new Set(granted), connections: all });
+        },
+        () => {
+          if (!gone && now === asked) setRead('unread');
+        },
+      );
+    };
+    load();
+    const stop = sites.onChange(load);
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, [sites, connections]);
+
+  const remove = (pattern: string) => {
+    const name = siteName(pattern);
+    sites.remove(pattern).then(
+      () => {
+        setSaid({
+          words: `Removed ${name}. fillfree asks before it uses it again.`,
+          problem: false,
+        });
+        allowedTitle.current?.focus();
+      },
+      () => {
+        setSaid({
+          words: `fillfree couldn’t remove ${name}. Try again, or remove it in your browser’s settings.`,
+          problem: true,
+        });
+      },
+    );
+  };
+
+  /**
+   * Asks the browser for a site again. Called straight from the press, so the browser counts it
+   * as the person's; where they say no, or it can't ask, the list says so.
+   */
+  const allowAgain = (pattern: string) => {
+    const name = siteName(pattern);
+    sites.request(pattern).then(
+      (allowed) => {
+        setAsked(allowed ? undefined : { words: `${name} is still turned off.`, problem: false });
+      },
+      () => {
+        setAsked({
+          words: `fillfree couldn’t ask your browser for ${name}. Try again, or allow it in your browser’s settings.`,
+          problem: true,
+        });
+      },
+    );
+  };
+
+  const shown = typeof read === 'object' ? read : undefined;
+  const mine = shown
+    ? [...shown.granted]
+        .filter((pattern) => !REQUIRED.has(pattern))
+        .sort((one, other) => siteName(one).localeCompare(siteName(other)))
+    : [];
+  const off = shown ? REQUIRED_HOSTS.filter(({ pattern }) => !shown.granted.has(pattern)) : [];
+
+  return (
+    <section className={shell['section']} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className={shell['sectionTitle']}>
+        Sites fillfree may use
+      </h2>
+      <p className={shell['sectionText']}>
+        These are the only sites fillfree may read or send to. For any other, it asks you first.
+      </p>
+      {read === 'unread' && (
+        <p className={styles['problem']} role="alert">
+          fillfree couldn’t read which sites it may use. Reload the page to try again.
+        </p>
+      )}
+      {shown && (
+        <>
+          <h3 id={`${id}-allowed`} ref={allowedTitle} tabIndex={-1} className={styles['subTitle']}>
+            Sites you allowed
+          </h3>
+          {mine.length === 0 ? (
+            <p className={shell['sectionText']}>
+              None yet. When an application is on a site that isn’t listed here, fillfree asks you
+              there.
+            </p>
+          ) : (
+            <ul className={styles['sites']} aria-labelledby={`${id}-allowed`}>
+              {mine.map((pattern) => {
+                const use = usedBy(pattern, shown.connections);
+                return (
+                  <li key={pattern} className={styles['site']}>
+                    <span className={styles['what']}>
+                      <span className={styles['name']}>{siteName(pattern)}</span>
+                      {use !== undefined && <span className={styles['use']}>{use}</span>}
+                    </span>
+                    <Button
+                      variant="link"
+                      aria-label={`Remove ${siteName(pattern)}`}
+                      onPress={() => {
+                        remove(pattern);
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p role="status" className={styles['said']}>
+            {said?.problem === false ? said.words : ''}
+          </p>
+          {said?.problem === true && (
+            <p role="alert" className={styles['problem']}>
+              {said.words}
+            </p>
+          )}
+          <h3 id={`${id}-came`} className={styles['subTitle']}>
+            Sites it came with
+          </h3>
+          <p className={shell['sectionText']}>
+            The job boards and application sites fillfree supports. They go when you remove fillfree
+            from your browser.
+          </p>
+          {off.length > 0 && (
+            <>
+              <p id={`${id}-off`} className={shell['sectionText']}>
+                Turned off in your browser’s settings:
+              </p>
+              <ul className={styles['sites']} aria-labelledby={`${id}-off`}>
+                {off.map(({ pattern, use }) => (
+                  <li key={pattern} className={styles['site']}>
+                    <span className={styles['what']}>
+                      <span className={styles['name']}>{siteName(pattern)}</span>
+                      <span className={styles['use']}>{use}</span>
+                    </span>
+                    <Button
+                      variant="link"
+                      aria-label={`Allow ${siteName(pattern)} again`}
+                      onPress={() => {
+                        allowAgain(pattern);
+                      }}
+                    >
+                      Allow again
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <p role="status" className={styles['said']}>
+                {asked?.problem === false ? asked.words : ''}
+              </p>
+              {asked?.problem === true && (
+                <p role="alert" className={styles['problem']}>
+                  {asked.words}
+                </p>
+              )}
+            </>
+          )}
+          <Button
+            variant="link"
+            aria-expanded={open}
+            {...(open && { 'aria-controls': `${id}-came-list` })}
+            onPress={() => {
+              setOpen(!open);
+            }}
+          >
+            {open ? 'Hide them' : `Show all ${String(REQUIRED_HOSTS.length)}`}
+          </Button>
+          {open && (
+            <ul id={`${id}-came-list`} className={styles['sites']} aria-labelledby={`${id}-came`}>
+              {REQUIRED_HOSTS.map(({ pattern, use }) => (
+                <li key={pattern} className={styles['site']}>
+                  <span className={styles['what']}>
+                    <span className={styles['name']}>{siteName(pattern)}</span>
+                    <span className={styles['use']}>
+                      {shown.granted.has(pattern)
+                        ? use
+                        : `${use}. Turned off in your browser’s settings`}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

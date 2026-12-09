@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harbour Pilot</title>
+    <!--
+      A stand-in for an application on a Workday careers site (<tenant>.wd<n>.myworkdayjobs.com),
+      written from scratch for fillfree's tests. It isn't measured on a real page: it's built from
+      what employers' own guides to applying through Workday say. What it takes from them: the
+      application is a run of steps at one address ("My Information", "My Experience", "Application
+      Questions", "Voluntary Disclosures" and a "Review" before anything is sent), each step's
+      questions put where the last step's were when "Save and Continue" is pressed, with "Back" to
+      return; a list is a button that shows its choice, "Select One" until there is one, and opens
+      its choices in a list drawn at the end of the page; the country comes chosen; required
+      questions carry a star; work experience and education are entered a job or a school at a time,
+      each with "Add", and dates as "MM/YYYY"; the resume goes in a box to drop files on or "Select
+      files". Not modelled: the sign-in before the form, the site's own checks on "Save and
+      Continue", and whatever the site does with a resume once it's given one. The site's own
+      attribute names aren't here either, since none was read. The employer, the job and every
+      question are made up. Tests serve it under the real hostname; nothing reaches the real site.
+    -->
+    <style>
+      body {
+        max-width: 720px;
+        margin: 24px auto 120px;
+        padding: 0 16px;
+        color: #1f2a37;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      .steps {
+        display: flex;
+        gap: 16px;
+        padding: 0;
+        list-style: none;
+        border-bottom: 1px solid #ccd3db;
+      }
+      .steps li {
+        padding: 8px 0;
+        color: #5b6672;
+      }
+      .steps li[aria-current='step'] {
+        color: #1f2a37;
+        font-weight: 600;
+        border-bottom: 3px solid #0b5cad;
+      }
+      .question {
+        display: grid;
+        gap: 4px;
+        margin: 16px 0;
+        border: 0;
+        padding: 0;
+      }
+      .question legend {
+        padding: 0;
+        margin-bottom: 4px;
+      }
+      abbr {
+        color: #b3261e;
+        text-decoration: none;
+      }
+      input[type='text'],
+      textarea,
+      button.list {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 6px 8px;
+        border: 1px solid #8a96a3;
+        border-radius: 4px;
+        font: inherit;
+        text-align: left;
+        background: #fff;
+      }
+      .popup {
+        position: absolute;
+        margin: 0;
+        padding: 4px 0;
+        list-style: none;
+        background: #fff;
+        border: 1px solid #8a96a3;
+        border-radius: 4px;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+      }
+      .popup li {
+        padding: 6px 12px;
+        cursor: pointer;
+      }
+      .popup li:hover {
+        background: #e8eef5;
+      }
+      .bottom {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        margin-top: 32px;
+      }
+      .bottom button {
+        padding: 8px 16px;
+        font: inherit;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0 0 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p>Practice Studio</p>
+      <h1>Harbour Pilot</h1>
+    </header>
+    <ol class="steps" aria-label="Application steps">
+      <li data-step="info">My Information</li>
+      <li data-step="experience">My Experience</li>
+      <li data-step="questions">Application Questions</li>
+      <li data-step="disclosures">Voluntary Disclosures</li>
+      <li data-step="review">Review</li>
+    </ol>
+    <main>
+      <h2 id="title"></h2>
+      <div id="step"></div>
+      <div class="bottom">
+        <button type="button" id="back">Back</button>
+        <button type="button" id="next">Save and Continue</button>
+        <button type="button" id="submit">Submit</button>
+      </div>
+    </main>
+
+    <template id="info">
+      <fieldset class="question">
+        <legend>
+          Have you previously worked for Practice Studio?<abbr title="required">*</abbr>
+        </legend>
+        <label><input type="radio" name="previousWorker" value="Yes" /> Yes</label>
+        <label><input type="radio" name="previousWorker" value="No" /> No</label>
+      </fieldset>
+      <div class="question">
+        <label for="country">Country<abbr title="required">*</abbr></label>
+        <button
+          type="button"
+          class="list"
+          id="country"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          data-options="Denmark|Finland|Iceland|Norway"
+        ></button>
+      </div>
+      <div class="question">
+        <label for="firstName">First Name<abbr title="required">*</abbr></label>
+        <input type="text" id="firstName" />
+      </div>
+      <div class="question">
+        <label for="lastName">Last Name<abbr title="required">*</abbr></label>
+        <input type="text" id="lastName" />
+      </div>
+      <div class="question">
+        <label for="addressLine1">Address Line 1<abbr title="required">*</abbr></label>
+        <input type="text" id="addressLine1" />
+      </div>
+      <div class="question">
+        <label for="city">City<abbr title="required">*</abbr></label>
+        <input type="text" id="city" />
+      </div>
+      <div class="question">
+        <label for="postalCode">Postal Code<abbr title="required">*</abbr></label>
+        <input type="text" id="postalCode" />
+      </div>
+      <div class="question">
+        <label for="email">Email Address<abbr title="required">*</abbr></label>
+        <input type="text" id="email" />
+      </div>
+      <div class="question">
+        <label for="phoneDeviceType">Phone Device Type<abbr title="required">*</abbr></label>
+        <button
+          type="button"
+          class="list"
+          id="phoneDeviceType"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          data-options="Mobile|Home|Work"
+        ></button>
+      </div>
+      <div class="question">
+        <label for="phoneNumber">Phone Number<abbr title="required">*</abbr></label>
+        <input type="text" id="phoneNumber" />
+      </div>
+    </template>
+
+    <template id="experience">
+      <section class="block" aria-labelledby="jobs-heading">
+        <h3 id="jobs-heading">Work Experience</h3>
+        <div data-group="job"></div>
+        <button type="button" class="add" data-adds="job" aria-label="Add Work Experience">
+          Add
+        </button>
+      </section>
+      <section class="block" aria-labelledby="schools-heading">
+        <h3 id="schools-heading">Education</h3>
+        <div data-group="school"></div>
+        <button type="button" class="add" data-adds="school" aria-label="Add Education">Add</button>
+      </section>
+      <section class="block" aria-labelledby="resume-heading">
+        <h3 id="resume-heading">Resume/CV<abbr title="required">*</abbr></h3>
+        <div class="drop">
+          <p>Drop files here, or</p>
+          <button type="button" class="pick">Select files</button>
+          <input
+            type="file"
+            id="resume"
+            aria-labelledby="resume-heading"
+            accept=".pdf,.doc,.docx"
+          />
+          <p class="chosen"></p>
+        </div>
+      </section>
+    </template>
+
+    <template id="job">
+      <fieldset class="group">
+        <legend>Work Experience <span class="number"></span></legend>
+        <div class="question">
+          <label data-for="jobTitle">Job Title<abbr title="required">*</abbr></label>
+          <input type="text" data-name="jobTitle" />
+        </div>
+        <div class="question">
+          <label data-for="company">Company<abbr title="required">*</abbr></label>
+          <input type="text" data-name="company" />
+        </div>
+        <div class="question">
+          <label data-for="jobLocation">Location</label>
+          <input type="text" data-name="jobLocation" />
+        </div>
+        <div class="question">
+          <label><input type="checkbox" data-name="currentJob" /> I currently work here</label>
+        </div>
+        <div class="question">
+          <label data-for="jobFrom">From<abbr title="required">*</abbr></label>
+          <input type="text" data-name="jobFrom" placeholder="MM/YYYY" />
+        </div>
+        <div class="question">
+          <label data-for="jobTo">To</label>
+          <input type="text" data-name="jobTo" placeholder="MM/YYYY" />
+        </div>
+        <div class="question">
+          <label data-for="roleDescription">Role Description</label>
+          <textarea data-name="roleDescription" rows="3"></textarea>
+        </div>
+      </fieldset>
+    </template>
+
+    <template id="school">
+      <fieldset class="group">
+        <legend>Education <span class="number"></span></legend>
+        <div class="question">
+          <label data-for="school">School or University<abbr title="required">*</abbr></label>
+          <input type="text" data-name="school" />
+        </div>
+        <div class="question">
+          <label data-for="degree">Degree</label>
+          <button
+            type="button"
+            class="list"
+            data-name="degree"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            data-options="Associate's|Bachelor's|Master's|Doctorate"
+          ></button>
+        </div>
+        <div class="question">
+          <label data-for="fieldOfStudy">Field of Study</label>
+          <input type="text" data-name="fieldOfStudy" />
+        </div>
+      </fieldset>
+    </template>
+
+    <template id="questions">
+      <div class="question">
+        <label for="authorized"
+          >Are you legally authorized to work in Norway?<abbr title="required">*</abbr></label
+        >
+        <button
+          type="button"
+          class="list"
+          id="authorized"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          data-options="Yes|No"
+        ></button>
+      </div>
+      <div class="question">
+        <label for="sponsorship"
+          >Will you now or in the future require sponsorship to work in Norway?<abbr
+            title="required"
+            >*</abbr
+          ></label
+        >
+        <button
+          type="button"
+          class="list"
+          id="sponsorship"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          data-options="Yes|No"
+        ></button>
+      </div>
+      <div class="question">
+        <label for="why">What draws you to working on the water?</label>
+        <textarea id="why" rows="4"></textarea>
+      </div>
+    </template>
+
+    <template id="disclosures">
+      <div class="question">
+        <label for="gender">Gender</label>
+        <button
+          type="button"
+          class="list"
+          id="gender"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          data-options="Woman|Man|Non-binary|I'd rather not say"
+        ></button>
+      </div>
+      <div class="question">
+        <label for="veteran">Veteran Status</label>
+        <button
+          type="button"
+          class="list"
+          id="veteran"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          data-options="I am a veteran|I am not a veteran|I'd rather not say"
+        ></button>
+      </div>
+      <div class="question">
+        <label
+          ><input type="checkbox" id="terms" /> I have read and agree to Practice Studio's privacy
+          notice<abbr title="required">*</abbr></label
+        >
+      </div>
+    </template>
+
+    <template id="review">
+      <p>Check your answers before you submit them.</p>
+      <dl id="answers"></dl>
+    </template>
+
+    <script>
+      (() => {
+        'use strict';
+        const STEPS = {
+          info: 'My Information',
+          experience: 'My Experience',
+          questions: 'Application Questions',
+          disclosures: 'Voluntary Disclosures',
+          review: 'Review',
+        };
+        const order = Object.keys(STEPS);
+        const step = document.getElementById('step');
+        const title = document.getElementById('title');
+        const back = document.getElementById('back');
+        const next = document.getElementById('next');
+        const submit = document.getElementById('submit');
+
+        /** The answers as the site holds them, kept across steps; the country comes chosen. */
+        const held = { country: 'Norway' };
+        /** What the site saw: every try at sending, and the answers it holds. */
+        const site = {
+          submissions: 0,
+          get state() {
+            return { ...held };
+          },
+        };
+        window.practiceStudio = site;
+
+        // What's typed, picked or ticked is held as it changes.
+        step.addEventListener('input', ({ target }) => {
+          if (target.matches('input[type=text], textarea')) {
+            if (target.value === '') delete held[target.id];
+            else held[target.id] = target.value;
+          }
+        });
+        step.addEventListener('change', ({ target }) => {
+          if (target.type === 'radio') held[target.name] = target.value;
+          if (target.type === 'file') {
+            const names = [...target.files].map((file) => file.name).join(', ');
+            if (names === '') delete held[target.id];
+            else held[target.id] = names;
+            step.querySelector('.chosen').textContent = names;
+          }
+          if (target.type === 'checkbox') {
+            if (target.checked) held[target.id] = 'Yes';
+            else delete held[target.id];
+          }
+        });
+
+        // A list: a button that shows its choice, and its choices in a list drawn at the end of
+        // the page, shut by a choice, by Escape, or by a press anywhere else.
+        let open = null;
+        const shut = () => {
+          if (open === null) return;
+          open.list.remove();
+          open.button.setAttribute('aria-expanded', 'false');
+          open.button.removeAttribute('aria-controls');
+          open = null;
+        };
+        step.addEventListener('click', ({ target }) => {
+          const button = target.closest('button.list');
+          if (button === null) return;
+          const was = open?.button === button;
+          shut();
+          if (was) return;
+          const list = document.createElement('ul');
+          list.id = `${button.id}-choices`;
+          list.className = 'popup';
+          list.setAttribute('role', 'listbox');
+          const box = button.getBoundingClientRect();
+          list.style.cssText = `left:${box.left + scrollX}px;top:${box.bottom + scrollY}px;width:${box.width}px`;
+          for (const choice of button.dataset.options.split('|')) {
+            const option = document.createElement('li');
+            option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', String(held[button.id] === choice));
+            option.textContent = choice;
+            option.addEventListener('click', () => {
+              held[button.id] = choice;
+              button.textContent = choice;
+              shut();
+              button.focus();
+            });
+            list.append(option);
+          }
+          document.body.append(list);
+          button.setAttribute('aria-expanded', 'true');
+          button.setAttribute('aria-controls', list.id);
+          open = { button, list };
+        });
+        document.addEventListener('keydown', ({ key }) => {
+          if (key === 'Escape') shut();
+        });
+        document.addEventListener('click', ({ target }) => {
+          if (open !== null && !open.list.contains(target) && !open.button.contains(target)) shut();
+        });
+
+        // Work Experience and Education hold no questions until "Add" is pressed: each press puts
+        // a numbered group of them under the heading. The site keeps how many there are.
+        const groups = { job: 0, school: 0 };
+        const addGroup = (kind) => {
+          groups[kind] += 1;
+          const number = groups[kind];
+          const piece = document.getElementById(kind).content.cloneNode(true);
+          piece.querySelector('.number').textContent = String(number);
+          for (const control of piece.querySelectorAll('[data-name]')) {
+            control.id = `${control.dataset.name}-${number}`;
+          }
+          for (const label of piece.querySelectorAll('label[data-for]')) {
+            label.htmlFor = `${label.dataset.for}-${number}`;
+          }
+          // A list says "Select One" from the moment it's there, until it has a choice.
+          for (const button of piece.querySelectorAll('button.list')) {
+            button.textContent = held[button.id] ?? 'Select One';
+          }
+          step.querySelector(`[data-group="${kind}"]`).append(piece);
+        };
+        step.addEventListener('click', ({ target }) => {
+          const add = target.closest('button.add');
+          if (add !== null) addGroup(add.dataset.adds);
+          if (target.closest('button.pick') !== null) step.querySelector('#resume').click();
+        });
+
+        /** Shows a step: its questions where the last step's were, with what's held in them. */
+        const show = (name) => {
+          shut();
+          step.replaceChildren(document.getElementById(name).content.cloneNode(true));
+          title.textContent = STEPS[name];
+          for (const kind of Object.keys(groups)) {
+            const kept = groups[kind];
+            groups[kind] = 0;
+            if (step.querySelector(`[data-group="${kind}"]`) !== null) {
+              for (let each = 0; each < kept; each += 1) addGroup(kind);
+            } else groups[kind] = kept;
+          }
+          const chosen = step.querySelector('.chosen');
+          if (chosen !== null) chosen.textContent = held.resume ?? '';
+          for (const item of document.querySelectorAll('.steps li')) {
+            if (item.dataset.step === name) item.setAttribute('aria-current', 'step');
+            else item.removeAttribute('aria-current');
+          }
+          for (const input of step.querySelectorAll('input[type=text], textarea')) {
+            input.value = held[input.id] ?? '';
+          }
+          for (const radio of step.querySelectorAll('input[type=radio]')) {
+            radio.checked = held[radio.name] === radio.value;
+          }
+          for (const box of step.querySelectorAll('input[type=checkbox]')) {
+            box.checked = held[box.id] === 'Yes';
+          }
+          for (const button of step.querySelectorAll('button.list')) {
+            button.textContent = held[button.id] ?? 'Select One';
+          }
+          const answers = step.querySelector('#answers');
+          if (answers !== null) {
+            for (const [name, value] of Object.entries(held)) {
+              const term = document.createElement('dt');
+              term.textContent = name;
+              const detail = document.createElement('dd');
+              detail.textContent = value;
+              answers.append(term, detail);
+            }
+          }
+          const at = order.indexOf(name);
+          back.hidden = at === 0;
+          next.hidden = name === 'review';
+          submit.hidden = name !== 'review';
+          current = name;
+        };
+        let current = 'info';
+        next.addEventListener('click', () => show(order[order.indexOf(current) + 1]));
+        back.addEventListener('click', () => show(order[order.indexOf(current) - 1]));
+        submit.addEventListener('click', () => {
+          site.submissions += 1;
+        });
+        show('info');
+      })();
+    </script>
+  </body>
+</html>

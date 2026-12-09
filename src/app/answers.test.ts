@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import type { Standing } from '../bank/standing';
+import type { KeptFile } from '../files/kept-file';
+import { Profile } from '../profiles/profile';
+import { heardOn } from '../questions/heard';
+import { answersOf, queuedAnswers, queueAnswersOf } from './answers';
+
+/* What the engine is given to fill a form with, read from where a made-up person's answers are kept. */
+
+const profile = Profile.parse({
+  id: 'p1',
+  createdAt: 1,
+  updatedAt: 1,
+  name: 'Harbour work',
+  contact: { fullName: 'Linnea Haverkamp' },
+});
+const saved: Standing[] = [{ topic: 'moving', choice: 'yes' }];
+const kept: KeptFile = {
+  id: 'f1',
+  createdAt: 1,
+  updatedAt: 1,
+  kind: 'resume',
+  profileId: 'p1',
+  name: 'linnea-haverkamp.pdf',
+  type: 'application/pdf',
+  size: 8,
+  data: 'JVBERgD/gAo=',
+};
+
+/** The places answers are kept, with a profile read from a resume unless `read` says otherwise. */
+const sources = ({ read = true } = {}) => ({
+  settings: {
+    get: ((key: string) =>
+      Promise.resolve(
+        key === 'resumeImport'
+          ? read
+            ? { profileId: 'p1' }
+            : null
+          : key === 'workIn'
+            ? ['SE']
+            : null,
+      )) as never,
+  },
+  profiles: { get: (id: string) => Promise.resolve(id === 'p1' ? profile : undefined) },
+  bank: { standingAnswers: () => Promise.resolve(saved) },
+});
+
+describe('what the person has told fillfree', () => {
+  it('is their profile, their saved answers, where they can work, and their resume’s file where it’s kept', async () => {
+    const asked: string[] = [];
+    const files = {
+      resumeOf: (profileId: string) => {
+        asked.push(profileId);
+        return Promise.resolve(kept);
+      },
+    };
+
+    expect(await answersOf({ ...sources(), files })).toEqual({
+      profile,
+      saved,
+      workIn: ['SE'],
+      resume: { name: 'linnea-haverkamp.pdf', type: 'application/pdf', data: 'JVBERgD/gAo=' },
+    });
+    expect(asked).toEqual(['p1']);
+  });
+
+  it('has no file where none was kept, none can be read, or nowhere keeps them', async () => {
+    const none = { resumeOf: () => Promise.resolve(undefined) };
+    const broken = { resumeOf: () => Promise.reject(new Error('The database is shut.')) };
+
+    for (const files of [none, broken, undefined]) {
+      const answers = await answersOf({ ...sources(), ...(files === undefined ? {} : { files }) });
+      expect(answers).toEqual({ profile, saved, workIn: ['SE'] });
+    }
+  });
+
+  it('asks for no file when no resume was read', async () => {
+    let asked = 0;
+    const files = {
+      resumeOf: () => {
+        asked += 1;
+        return Promise.resolve(kept);
+      },
+    };
+
+    expect(await answersOf({ ...sources({ read: false }), files })).toEqual({
+      profile: undefined,
+      saved,
+      workIn: ['SE'],
+    });
+    expect(asked).toBe(0);
+  });
+
+  it('has the answers they kept from forms too, for a queue’s runs, and none where those can’t be read', async () => {
+    const kept = [{ question: 'Have you ever been convicted of a criminal offence?', words: 'No' }];
+    const keeping = { ...sources().bank, keptAnswers: () => Promise.resolve(kept) };
+    const broken = {
+      ...sources().bank,
+      keptAnswers: () => Promise.reject(new Error('The database is shut.')),
+    };
+
+    expect(await queueAnswersOf({ ...sources(), bank: keeping })).toEqual({
+      profile,
+      saved,
+      workIn: ['SE'],
+      kept,
+    });
+    expect(await queueAnswersOf({ ...sources(), bank: broken })).toMatchObject({ kept: [] });
+  });
+});
+
+describe('a queued application’s answers', () => {
+  const told = { profile, saved, workIn: ['SE'] };
+  const LEVER = 'https://jobs.lever.co/harbour-ferries/abc/apply';
+
+  it('say where its job was found and the company it’s for, by its job', () => {
+    expect(
+      queuedAnswers(told, {
+        address: LEVER,
+        job: { company: 'Coastal Crossings', source: 'lever' },
+      }),
+    ).toMatchObject({
+      ...told,
+      heard: heardOn('lever'),
+      company: { name: 'Coastal Crossings', names: ['Coastal Crossings', 'harbour-ferries'] },
+    });
+  });
+
+  it('know it by its board’s name alone with no job, its job’s alone off a board, else not', () => {
+    expect(queuedAnswers(told, { address: LEVER })).toEqual({
+      ...told,
+      company: { names: ['harbour-ferries'] },
+    });
+    expect(
+      queuedAnswers(told, {
+        address: 'https://example.com/careers/deckhand',
+        job: { company: 'Pier Cafe', source: 'somewhere-else' },
+      }),
+    ).toEqual({ ...told, company: { name: 'Pier Cafe', names: ['Pier Cafe'] } });
+    expect(queuedAnswers(told, { address: 'https://example.com/careers/deckhand' })).toEqual(told);
+  });
+
+  it('carry whose names count, where they could be read', () => {
+    const theirs = { applying: ['Harbour Ferries'], worked: ['Pier Cafe'] };
+    expect(queuedAnswers(told, { address: LEVER, theirs })).toMatchObject({ theirs });
+  });
+});

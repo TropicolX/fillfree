@@ -1,0 +1,69 @@
+/* "finish setting up" on the dashboard: a short list of the onboarding steps left (SPEC 4.1). */
+
+.finish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--accent);
+  font: var(--type-button);
+  text-underline-offset: var(--link-underline-offset);
+}
+
+/* Its ring hugs its words, as a link button's does, and the 44px target keeps a ring with no
+   colour for forced-colour modes. */
+.step:focus-visible {
+  outline-color: transparent;
+}
+
+/* The words' box, with room under them for the underline inside the ring. */
+.words {
+  padding-block: var(--space-0-75);
+}
+
+.step:focus-visible .words {
+  border-radius: var(--radius-stop);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* In the side panel: the step left, in words, and the way back to it. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-4);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-card);
+}
+
+.where {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

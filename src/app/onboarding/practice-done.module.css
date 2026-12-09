@@ -1,0 +1,177 @@
+/* Practice done (SPEC 4.1, step 8), as the onboarding reference lays it out: the numbers, the line,
+   then on. */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: var(--space-5);
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.number {
+  font: var(--type-stat);
+  letter-spacing: var(--type-display-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The words, and unseen in the same place, the words they end on, keeping their room. Their lines
+   are evened out, so a line never ends on a word that starts the next thought ("sent anywhere:
+   it / was practice."). */
+.words {
+  display: grid;
+  color: var(--panel-muted);
+  font: var(--type-choice-line);
+  text-wrap: balance;
+}
+
+.words > * {
+  grid-area: 1 / 1;
+}
+
+.room {
+  visibility: hidden;
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.line {
+  max-width: var(--measure-step);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-step-lead);
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+}
+
+/* The practice application as it went, tilted a little, with the stamp landing on its corner. */
+.stamped {
+  position: relative;
+  padding: var(--space-8) var(--space-8) 0 0;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: var(--space-6);
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  rotate: -1.5deg;
+}
+
+/* The heading keeps clear of the stamp: its width into the sheet, less the sheet's own padding. */
+.employer,
+.job {
+  padding-inline-end: calc(var(--stamp-size) - var(--space-8) - var(--space-6));
+}
+
+.employer {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* The picture is of the employer's form, so its title is in the form's face. */
+.job {
+  margin-bottom: var(--space-1);
+  font: var(--type-employer-title);
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* A value as its box showed it: one line, or the start of a longer answer. */
+.value {
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-control) solid var(--input-border);
+  border-radius: var(--radius-input);
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+/* Cut at two lines inside the box's padding, not at its edge, where the top of a third would show. */
+.text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The stamp: a yellow tile with the check, cut out of the page by a ring of the canvas. */
+.stamp {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--stamp-size);
+  height: var(--stamp-size);
+  border-radius: var(--radius-stamp);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  box-shadow: 0 0 0 var(--space-1-5) var(--canvas);
+  rotate: -4deg;
+  animation: stamp var(--moment-stamp) var(--ease-out) var(--at, 0s) both;
+}
+
+.stamp svg {
+  width: 50%;
+  height: 50%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+/* It lands: there at full in 90 ms, large and turned, pressing down past its size and settling, never
+   fading in pale. The numbers beside it finish as it lands. */
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-6deg);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  55% {
+    transform: scale(0.94);
+  }
+
+  100% {
+    transform: none;
+  }
+}

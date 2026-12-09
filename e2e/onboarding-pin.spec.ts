@@ -1,0 +1,299 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { storedSetting } from './onboarding-steps';
+
+/*
+ * Onboarding's "pin it" (SPEC 4.1, step 6): where the extensions menu is, in the browser's own
+ * words, and the moment fillfree is pinned, noticed with nothing to click. No test can pin to the
+ * browser's own toolbar, so the browser's `action.getUserSettings()` is stood in for, pinned when
+ * the test says.
+ */
+
+async function atPin(
+  page: Page,
+  extensionId: string,
+  { pinned = false, says = true, brand = '' } = {},
+) {
+  await page.addInitScript(
+    (given: { pinned: boolean; says: boolean; brand: string }) => {
+      const state = { pinned: given.pinned };
+      Object.assign(globalThis, {
+        pinNow: () => {
+          state.pinned = true;
+        },
+      });
+      const { action } = (globalThis as unknown as { chrome: { action: Record<string, unknown> } })
+        .chrome;
+      action['getUserSettings'] = given.says
+        ? () => Promise.resolve({ isOnToolbar: state.pinned })
+        : undefined;
+      if (given.brand !== '') {
+        Object.defineProperty(navigator, 'userAgentData', {
+          value: { brands: [{ brand: 'Chromium' }, { brand: given.brand }] },
+        });
+      }
+    },
+    { pinned, says, brand },
+  );
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/pin`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+}
+
+const title = (page: Page) => page.getByRole('heading', { level: 1 });
+const steps = (page: Page) =>
+  page.getByRole('list', { name: 'How to pin fillfree' }).getByRole('listitem');
+const finished = async (page: Page) =>
+  ((await storedSetting(page, 'onboardingDone')) ?? []) as string[];
+
+test('names where the extensions menu is, and notices the moment fillfree is pinned', async ({
+  page,
+  extensionId,
+}) => {
+  await atPin(page, extensionId);
+  await expect(title(page)).toHaveText('pin it to your toolbar.');
+  await expect(steps(page)).toHaveText([
+    /Open Extensions, the puzzle piece in your toolbar$/,
+    /Click the pin next to fillfree$/,
+  ]);
+  await expect(
+    page.getByText('This page notices the moment it’s pinned, with nothing more to click.'),
+  ).toBeVisible();
+
+  await page.evaluate(() => {
+    (globalThis as unknown as { pinNow: () => void }).pinNow();
+  });
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  await expect(page.getByRole('status').filter({ hasText: 'pinned' })).toHaveText(
+    'fillfree is pinned.',
+  );
+  await expect.poll(() => finished(page)).toContain('pin');
+  await page.getByRole('button', { name: 'Try it on a practice form' }).click();
+  await expect(page).toHaveURL(/#\/practice$/);
+});
+
+test('before it’s pinned, the drawing opens the extensions menu and rings what pins fillfree', async ({
+  page,
+  extensionId,
+}) => {
+  await atPin(page, extensionId);
+  // Step 2: fillfree's row in the menu, and what pins it ringed.
+  const menu = page.locator('[data-menu]');
+  await expect(menu).toContainText('Extensions');
+  await expect(menu).toContainText('fillfree');
+  const control = menu.locator('[data-control]');
+  await expect(control).toHaveAttribute('data-control', 'pin');
+  expect(await control.evaluate((element) => getComputedStyle(element).boxShadow)).toContain(
+    'rgb(43, 59, 255)',
+  );
+  // Pinned, the menu has done its work, and fillfree's button is in the toolbar.
+  await page.evaluate(() => {
+    (globalThis as unknown as { pinNow: () => void }).pinNow();
+  });
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  await expect(menu).toHaveCount(0);
+});
+
+test('in Edge, the drawing rings the eye that shows fillfree in the toolbar', async ({
+  page,
+  extensionId,
+}) => {
+  await atPin(page, extensionId, { brand: 'Microsoft Edge' });
+  await expect(page.locator('[data-menu] [data-control]')).toHaveAttribute('data-control', 'eye');
+});
+
+test('draws fillfree’s icon as the browser shows it, cobalt in dark mode too', async ({
+  page,
+  extensionId,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await atPin(page, extensionId, { pinned: true });
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  // The drawing's toolbar button and its tab's icon: the app icon's cobalt, not the product's
+  // dark logo tile.
+  const background = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+  const cobalt = 'rgb(43, 59, 255)';
+  expect(await background('[data-app]:not([data-size])')).toBe(cobalt);
+  expect(await background('[data-app][data-size="favicon"]')).toBe(cobalt);
+  // Its mark as the icon files draw it: the caret ink, never the product's dark-mode cobalt.
+  const fills = await page
+    .locator('[data-app] svg *')
+    .evaluateAll((parts) => parts.map((part) => getComputedStyle(part).fill));
+  expect(fills).toContain('rgb(14, 15, 26)');
+  expect(fills).not.toContain(cobalt);
+  // The product's own logo tile is still dark in dark mode.
+  expect(
+    await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--logo-tile').trim(),
+    ),
+  ).toBe('#05060c');
+});
+
+test('says so at once when fillfree is pinned already, and Enter goes on', async ({
+  page,
+  extensionId,
+}) => {
+  await atPin(page, extensionId, { pinned: true });
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  await expect.poll(() => finished(page)).toContain('pin');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/practice$/);
+});
+
+test('going on without pinning leaves the step for later', async ({ page, extensionId }) => {
+  await atPin(page, extensionId);
+  await page.getByRole('button', { name: 'Continue without pinning' }).click();
+  await expect(page).toHaveURL(/#\/practice$/);
+  expect(await finished(page)).not.toContain('pin');
+});
+
+test("where the browser can't say, continue finishes the step", async ({ page, extensionId }) => {
+  await atPin(page, extensionId, { says: false });
+  await expect(title(page)).toHaveText('pin it to your toolbar.');
+  await expect(
+    page.getByText('This browser doesn’t say when it’s pinned, so continue once it is.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page).toHaveURL(/#\/practice$/);
+  await expect.poll(() => finished(page)).toContain('pin');
+});
+
+test('in Edge, says what Edge calls it: Show in toolbar', async ({ page, extensionId }) => {
+  await atPin(page, extensionId, { brand: 'Microsoft Edge' });
+  await expect(steps(page)).toHaveText([
+    /Open Extensions, the puzzle piece in your toolbar$/,
+    /Click “Show in toolbar”, the eye next to fillfree$/,
+  ]);
+});
+
+/** How many of the page's animations, by the names their keyframes are given, match `pattern`. */
+const playing = (page: Page, pattern: string) =>
+  page.evaluate(
+    (source) =>
+      document
+        .getAnimations()
+        .filter((animation) => new RegExp(source).test((animation as CSSAnimation).animationName))
+        .length,
+    pattern,
+  );
+
+const pinNow = (page: Page) =>
+  page.evaluate(() => {
+    (globalThis as unknown as { pinNow: () => void }).pinNow();
+  });
+
+test('pinned while the step is open, the medium moment plays', async ({ page, extensionId }) => {
+  await atPin(page, extensionId);
+  expect(await playing(page, '_drop_|_pulse_|_pop_|sweep')).toBe(0);
+  await pinNow(page);
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+
+  // SPEC 4.1: fillfree's button drops into the toolbar and a ring pulses from it, the key word
+  // gets the highlighter, the step's segment fills, and the checks pop: the button's and each
+  // step's.
+  expect(await playing(page, '_drop_')).toBe(1);
+  expect(await playing(page, '_pulse_')).toBe(1);
+  expect(await playing(page, 'highlight-sweep')).toBe(1);
+  expect(await playing(page, '_sweep_')).toBe(1);
+  expect(await playing(page, '_pop_')).toBe(3);
+});
+
+/** Holds the moment's animations `ms` after they began; the screen's own entrance stays done. */
+const momentAt = (page: Page, ms: number) =>
+  page.evaluate((time) => {
+    const moment = /_drop_|_pulse_|_pop_|sweep|inked|ahead|_fill_/;
+    for (const animation of document.getAnimations()) {
+      if (!moment.test((animation as CSSAnimation).animationName)) continue;
+      animation.pause();
+      animation.currentTime = time;
+    }
+  }, ms);
+
+const opacityOf = (locator: Locator) =>
+  locator.evaluate((element) => Number(getComputedStyle(element).opacity));
+
+test('pinned, the drawing shows it first, the steps check off, then the title says it', async ({
+  page,
+  extensionId,
+}) => {
+  await atPin(page, extensionId);
+  // When fillfree's button first drops into the drawing, and when the title first says it's pinned.
+  await page.evaluate(() => {
+    const marks: { icon?: number; title?: number } = {};
+    Object.assign(globalThis, { marks });
+    new MutationObserver(() => {
+      if (marks.icon === undefined && document.querySelector('[class*="_drop_"]') !== null) {
+        marks.icon = performance.now();
+      }
+      if (
+        marks.title === undefined &&
+        document.querySelector('h1')?.textContent === 'fillfree is pinned.'
+      ) {
+        marks.title = performance.now();
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await pinNow(page);
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  const marks = await page.evaluate(
+    () => (globalThis as unknown as { marks: { icon?: number; title?: number } }).marks,
+  );
+  // The icon, then the checks (100 and 200 ms), then the title, 400 ms in.
+  expect((marks.title ?? 0) - (marks.icon ?? Number.NaN)).toBeGreaterThanOrEqual(350);
+});
+
+test('pinned, it pays off within 300 ms, each step’s number turning to its check in place', async ({
+  page,
+  extensionId,
+}) => {
+  await atPin(page, extensionId);
+  await pinNow(page);
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  const button = page.locator('[class*="_drop_"]');
+  const checks = page
+    .getByRole('list', { name: 'How to pin fillfree' })
+    .locator('[class*="_pop_"]');
+  await expect(checks).toHaveCount(2);
+
+  // As it starts, each step still shows its number, under where its check comes: never nothing.
+  await momentAt(page, 0);
+  await expect(steps(page)).toHaveText([/^1/, /^2/]);
+  for (const check of await checks.all()) expect(await opacityOf(check)).toBe(0);
+  // fillfree's button is in the toolbar by 150 ms.
+  await momentAt(page, 150);
+  expect(await opacityOf(button)).toBeGreaterThanOrEqual(0.75);
+  // By 300 ms, both checks are in, and the highlighter, 300 ms into its own sweep (it starts as
+  // the title says it), is most of the way across "pinned.".
+  await momentAt(page, 300);
+  for (const check of await checks.all()) {
+    expect(await opacityOf(check)).toBeGreaterThanOrEqual(0.75);
+  }
+  const highlight = await title(page)
+    .locator('[data-sweep]')
+    .evaluate((word) => new DOMMatrix(getComputedStyle(word, '::before').transform).a);
+  expect(highlight).toBeGreaterThanOrEqual(0.5);
+});
+
+test('pinned already as the step opens, it says so with no moment', async ({
+  page,
+  extensionId,
+}) => {
+  await atPin(page, extensionId, { pinned: true });
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  expect(await playing(page, '_drop_|_pulse_|_pop_|sweep')).toBe(0);
+});
+
+test('with reduced motion the pin lands at once, with the same words', async ({
+  page,
+  extensionId,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await atPin(page, extensionId);
+  await pinNow(page);
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  await expect(page.getByRole('button', { name: 'Try it on a practice form' })).toBeVisible();
+  expect(await playing(page, '_drop_|_pulse_|_pop_|sweep')).toBe(0);
+});

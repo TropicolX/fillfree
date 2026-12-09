@@ -1,0 +1,167 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Added } from '../../feed/add-employer';
+import type { Employer } from '../../feed/employer-board';
+import { sourceName } from '../../feed/names';
+import { Button } from '../../ui/components/Button';
+import { Field } from '../../ui/components/Field';
+import shell from '../shell.module.css';
+import styles from './job-feed.module.css';
+
+/*
+ * Settings' "Job feed" (SPEC 4.3: "company list is editable, with a sensible starter list"): the
+ * employers whose own boards the feed reads, each removable, and one added from its
+ * jobs page's address, which is where a board's name for an employer is.
+ */
+
+/** What the section reads and keeps. */
+export interface JobFeedServices {
+  read: () => Promise<readonly Employer[]>;
+  keep: (employers: readonly Employer[]) => Promise<void>;
+  /** The employer at a jobs page's address, where its board answers there. */
+  employerAt: (address: string) => Promise<Added>;
+}
+
+const NOT_A_BOARD = 'That isn’t a jobs page on Greenhouse, Lever, Ashby or Workable.';
+const NO_ANSWER = 'No jobs board answered at that address. Check it, then try again.';
+const ALREADY = 'That employer’s already in your feed.';
+
+const same = (one: Employer, other: Employer) =>
+  one.board === other.board && one.name === other.name;
+
+export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
+  const [employers, setShown] = useState<readonly Employer[] | 'unread'>();
+  // The list as it is now, for what's done after a wait: an add waits on a board for up to 20
+  // seconds, and a remove meanwhile mustn't be undone by it.
+  const latest = useRef<readonly Employer[] | undefined>(undefined);
+  const setEmployers = (next: readonly Employer[] | 'unread') => {
+    latest.current = next === 'unread' ? undefined : next;
+    setShown(next);
+  };
+  const [typed, setTyped] = useState('');
+  const typing = useRef('');
+  const [wrong, setWrong] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+
+  useEffect(() => {
+    const gone = new AbortController();
+    read().then(
+      (kept) => {
+        if (!gone.signal.aborted) setEmployers(kept);
+      },
+      () => {
+        if (!gone.signal.aborted) setEmployers('unread');
+      },
+    );
+    return () => {
+      gone.abort();
+    };
+  }, [read]);
+
+  /**
+   * Keeps the list, showing it at once. Where it doesn't save, it's put back, unless another
+   * change has come since, which stands.
+   */
+  const change = (next: readonly Employer[]) => {
+    const before = latest.current;
+    if (before === undefined) return;
+    setEmployers(next);
+    setUnsaved(false);
+    keep(next).catch(() => {
+      if (latest.current === next) setEmployers(before);
+      setUnsaved(true);
+    });
+  };
+
+  const add = async () => {
+    const asked = typed;
+    if (latest.current === undefined || asked.trim() === '') return;
+    setAdding(true);
+    const found = await employerAt(asked).catch((): Added => ({ is: 'no-answer' }));
+    setAdding(false);
+    const now = latest.current;
+    const why =
+      found.is === 'not-a-board'
+        ? NOT_A_BOARD
+        : found.is === 'no-answer'
+          ? NO_ANSWER
+          : now.some((each) => same(each, found.employer))
+            ? ALREADY
+            : undefined;
+    setWrong(why);
+    if (why !== undefined || found.is !== 'employer') return;
+    // What they've typed since stays.
+    if (typing.current === asked) setTyped('');
+    change([...now, found.employer]);
+  };
+
+  return (
+    <section className={shell['section']} aria-labelledby="settings-feed">
+      <h2 id="settings-feed" className={shell['sectionTitle']}>
+        Job feed
+      </h2>
+      <p className={shell['sectionText']}>
+        fillfree reads these employers’ job boards every 20 minutes, with Hacker News and Remote OK.
+      </p>
+      {employers === 'unread' && (
+        <p className={styles['problem']} role="alert">
+          fillfree couldn’t read your job feed. Reload the page to try again.
+        </p>
+      )}
+      {employers !== undefined && employers !== 'unread' && (
+        <>
+          {employers.length === 0 ? (
+            <p className={shell['sectionText']}>No employers yet.</p>
+          ) : (
+            <ul className={styles['employers']} aria-label="Employers in your feed">
+              {employers.map((employer) => (
+                <li key={`${employer.board}:${employer.name}`} className={styles['employer']}>
+                  <span className={styles['name']}>
+                    {employer.company}
+                    <span className={styles['board']}> · {sourceName(employer.board)}</span>
+                  </span>
+                  <Button
+                    variant="link"
+                    aria-label={`Remove ${employer.company}`}
+                    onPress={() => {
+                      change(employers.filter((each) => !same(each, employer)));
+                    }}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form
+            className={styles['add']}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void add();
+            }}
+          >
+            <Field
+              label="Add an employer"
+              help="Their jobs page on Greenhouse, Lever, Ashby or Workable."
+              value={typed}
+              onChange={(value) => {
+                typing.current = value;
+                setTyped(value);
+                setWrong(undefined);
+              }}
+              {...(wrong === undefined ? {} : { error: wrong })}
+            />
+            <Button variant="secondary" type="submit" isDisabled={adding}>
+              {adding ? 'Adding…' : 'Add'}
+            </Button>
+          </form>
+          {unsaved && (
+            <p className={styles['problem']} role="alert">
+              That didn’t save. Try again.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

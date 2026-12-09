@@ -1,0 +1,74 @@
+/* The activity log (DESIGN.md section 6). */
+
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-25);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Aligned to the top, so an entry that wraps keeps its icon and time on its first line. */
+.entry {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: flex-start;
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+/* Folded away: out of the flow and unseen, but still on the page, so it never rises in again. */
+.entry[data-folded] {
+  position: absolute;
+  visibility: hidden;
+}
+
+.entry[data-now] {
+  color: var(--accent);
+  font: var(--type-small-strong);
+}
+
+/* The icons' ink starts 2px inside their box. Moving the icon alone lines its ink up with the steps
+   above and leaves the text where the reference puts it. It sits centred on the first line. */
+.icon {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  margin-block-start: var(--icon-log-first-line);
+  translate: calc(var(--space-0-5) * -1) 0;
+  fill: none;
+  stroke: var(--accent);
+}
+
+/* Details such as an email address or a file name may have no spaces to break at. */
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.time {
+  color: var(--timestamp);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Show all" at the end of a folded log's one entry, where its time was, in the entry's own small
+   type: a link with the 44px target every link has, overhanging the line above and below so the
+   entry stays one line tall. */
+.more {
+  display: flex;
+  flex: none;
+  margin-block: var(--log-link-overhang);
+  font: var(--type-small);
+}
+
+.more button {
+  font: inherit;
+}

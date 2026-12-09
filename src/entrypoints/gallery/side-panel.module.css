@@ -1,0 +1,91 @@
+/* The reference's side panel, built from components, for comparing with the reference. The panel's
+   own layout here is the gallery's. */
+
+.stage {
+  min-height: 100vh;
+  padding: var(--space-14);
+  background: var(--brand-ground);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: var(--panel-width);
+  height: 828px;
+  overflow: hidden;
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow: var(--panel-shadow);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--panel-header-height);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.heading {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--space-4-5) var(--space-4) var(--space-1-5);
+}
+
+.headingText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.eyebrow {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.title {
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+}
+
+.meta {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3-5) var(--space-4) var(--space-4);
+}
+
+.card {
+  margin: 0 var(--space-4);
+}
+
+.log {
+  padding: var(--space-4);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  margin-top: auto;
+  padding: var(--space-4);
+  border-top: var(--border-hairline) solid var(--panel-divider);
+}
+
+.caption {
+  color: var(--panel-muted);
+  font: var(--type-caption);
+  text-align: center;
+}

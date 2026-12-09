@@ -1,0 +1,431 @@
+import { browser } from 'wxt/browser';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { jobReads } from '../../app/job-reads';
+import { answersOf, profileInUse } from '../../app/answers';
+import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
+import { addressOf } from '../../app/onboarding/steps';
+import { browserLanguageModel, readyOnDevice } from '../../ai/adapters/chrome-ai';
+import { chatGptAccount } from '../../ai/chatgpt/browser-account';
+import { Connections, forWork, providerFor } from '../../ai/connections';
+import { UsageLog } from '../../ai/usage-log';
+import { runOnYourAi, yourAis } from '../../ai/your-ai';
+import { hearStory } from '../../questions/facts';
+import { sortQuestion } from '../../questions/sort';
+import { viewsFor } from '../../questions/views';
+import { followAgent } from '../../app/panel/agent-notice';
+import { agentPanel } from '../../app/panel/agent-panel';
+import { agentPolicy } from '../../app/panel/agent-policy';
+import { agentServices } from '../../app/panel/agent-services';
+import { createApplication } from '../../app/panel/application';
+import { siteService } from '../../app/panel/site-service';
+import { webSearchService } from '../../app/panel/web-search-service';
+import type { AgentRing } from '../../app/panel/rings';
+import { createSiteAccess } from '../../permissions/access';
+import { SecretStore } from '../../secrets/secret-store';
+import { RecordsRepository } from '../../tracker/records-repository';
+import { toldTo } from '../../tracker/told';
+import { formIn, lookBeside, ringLine, watchBeside } from '../../app/panel/beside';
+import { holdRings } from '../../app/panel/rings';
+import { SidePanel } from '../../app/SidePanel';
+import { ThemeProvider } from '../../app/theme';
+import { categoryOf } from '../../bank/kept';
+import { defaultScope } from '../../bank/entry';
+import { BankRepository } from '../../bank/repository';
+import { FilesRepository } from '../../files/files-repository';
+import { ProfilesRepository } from '../../profiles/profiles-repository';
+import { getDb } from '../../storage/db';
+import { ChangesRepository } from '../../writing/changes-repository';
+import { SettingsRepository } from '../../storage/settings';
+import { fillPace } from '../../ui/components/moment';
+import { applyTheme, resolveTheme } from '../../ui/theme';
+import '../../ui/fonts.css';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { postingAt } from '../../boards/posting';
+import { keepNoAiChoice, noAiChoiceAt, type NoAiChoice } from '../../companies/no-ai-choice';
+import { theirsIn } from '../../companies/applying';
+import { JobsRepository } from '../../jobs/jobs-repository';
+import { QueueRepository } from '../../queue/queue-repository';
+import { hooksFor } from '../../research/ai-hooks';
+import { whereIsJob } from '../../boards/where';
+import { writeAnswer, writeTwo } from '../../writing/checked';
+import { openingsFor } from '../../writing/openings';
+import { namedOn } from '../../writing/people';
+
+/** How long a capture card waits for the person's AI (to hear a story, or suggest views), in ms. */
+const HEARING_TAKES_AT_MOST = 20_000;
+/**
+ * How long each request of the why card's web search waits for their AI, in ms: its searches and
+ * the pages they read take longer than a request on a posting, and the card says it's searching.
+ */
+const SEARCHING_TAKES_AT_MOST = 60_000;
+/**
+ * How long the draft on a question's card waits for their AI, in ms (DESIGN 6): the card says it's
+ * writing meanwhile, and offers their own words after.
+ */
+const WRITING_TAKES_AT_MOST = 20_000;
+
+/** The side panel (the sidebar in Firefox). Its theme is set before the first paint, as the dashboard's is. */
+async function start() {
+  const settings = new SettingsRepository(getDb());
+  // Where the job at an address is posted, from its board: for the panel's fill and the agent's.
+  const whereIs = (address: string) => {
+    const posting = postingAt(address);
+    return posting === undefined ? Promise.resolve(undefined) : whereIsJob(posting);
+  };
+  const theme = await settings.get('theme').catch(() => 'system' as const);
+  applyTheme(
+    document.documentElement,
+    resolveTheme(theme, matchMedia('(prefers-color-scheme: dark)').matches),
+  );
+  const openOnboarding = (address: string) => {
+    void browser.tabs.create({ url: browser.runtime.getURL(`/onboarding.html${address}`) });
+  };
+  // The page beside the panel: read through fillfree's script there, planned with what the person
+  // has told fillfree (read afresh at each look, so an answer saved a moment ago counts), and
+  // filled a field at a time when they ask.
+  const sources = {
+    settings,
+    profiles: new ProfilesRepository(getDb()),
+    bank: new BankRepository(getDb()),
+    files: new FilesRepository(getDb()),
+  };
+  // The person's AIs, for hearing a story here and for the agent below, each request logged.
+  const secrets = new SecretStore();
+  const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
+  const connections = new Connections(settings, secrets);
+  const working = forWork(deps, connections);
+  const usage = new UsageLog(getDb());
+  // The drafts they changed (DESIGN 6, "Their changes teach it"), kept apart from the bank.
+  const changed = new ChangesRepository(getDb());
+  // The tracker's records (SPEC 4.11): the agent's runs, and each answer filled from a draft.
+  const records = new RecordsRepository(getDb());
+  // The feed's jobs, for the company an application the tracker keeps is for.
+  const jobs = new JobsRepository(getDb());
+  // The queue's applications, for whose names count where an answer is checked.
+  const queue = new QueueRepository(getDb());
+  // Site access (SPEC 2.7): for the agent's run, and for the why card to read a company's own site.
+  const access = createSiteAccess();
+  // Each job's posting, read from its board once while the panel is open: for the why card's
+  // hooks, and the company's own site it links to; the company an application is for (SPEC
+  // 4.14's company names); and the posting's sentence asking for no AI (SPEC 2.4).
+  const { postingFor, companyAt, noAiAskedAt } = jobReads({
+    recordAt: (address) => records.at(address),
+    jobAt: (jobId) => jobs.get(jobId),
+  });
+  // Whose names count where an answer is checked before it's put in (SPEC 4.14), but the
+  // application at an address.
+  const theirsAt = (address: string | undefined) =>
+    theirsIn({ records, queue, jobs, profiles: sources.profiles, bank: sources.bank }, address);
+  // An employer that asks for no AI (SPEC 2.4): the sentence in its posting that says so, read in
+  // code, and what the person chose at the company, kept in settings. For the panel and the agent.
+  const noAi = {
+    asked: noAiAskedAt,
+    chosenAt: (company: string) => noAiChoiceAt(settings, company),
+    keep: (company: string, choice: NoAiChoice) => keepNoAiChoice(settings, company, choice),
+  };
+  const application = createApplication({
+    look: (at, asked) => lookBeside({ at, asked }),
+    watch: (changed) => watchBeside(changed),
+    answers: () => answersOf(sources),
+    formIn: (tabId, frame) => formIn(tabId, frame),
+    reload: (tabId) => void browser.tabs.reload(tabId),
+    keepResume: (profileId, file) => sources.files.keepResume(profileId, file),
+    keepAnswer: ({ question, topic, words, company }) =>
+      sources.bank.keepAnswer({ question, category: categoryOf(topic), words, company }),
+    kept: () => sources.bank.keptAnswers(),
+    theirs: theirsAt,
+    stories: {
+      asking: async () => ({
+        entries: await sources.bank.list(),
+        notAsked: await settings.get('notAskedKinds'),
+        // With no AI of theirs, nothing hears the story, and the card has no check.
+        canHear: (await connections.list()).length > 0,
+        // Read with the bank before each draft, so a change in Settings reaches the next one.
+        chosen: await settings.get('voiceChosen'),
+        polish: await settings.get('writingPolish'),
+        twoShown: await settings.get('twoVersionsShown'),
+      }),
+      keep: (story, id) => sources.bank.keepStory(story, id),
+      // What the profile in use names isn't a person (SPEC 4.14): "Harbour Ferries asked me" stays.
+      // Who the people in it are goes as the person said on the card.
+      // Its request is logged against the application the story is told at.
+      hear: async (words, told, application) =>
+        hearStory(
+          words,
+          (task) =>
+            runOnYourAi(task, {
+              connections,
+              build: (connection) => providerFor(connection, working),
+              onDevice: () => readyOnDevice(deps.languageModel),
+              log: usage,
+              ...(application === undefined ? {} : { application }),
+              // The AI layer sets no deadline of its own: one that hasn't heard by then is let go,
+              // and the card goes on without its check.
+              signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
+            }),
+          { known: namedOn(await profileInUse(sources)), told },
+        ),
+    },
+    // What a how-you-work card gave, kept on the how-I-work shelf under the profile in use until
+    // they share it (SPEC 4.14).
+    taps: {
+      keep: ({ kind, words, taps, profileId }) => {
+        // How you work on its shelf, under the profile in use; what's true about them on the
+        // about-me shelf, for every profile (SPEC 4.14).
+        const shelf = kind === 'about-you' ? 'about-me' : 'how-i-work';
+        return sources.bank.create({
+          shelf,
+          profileId: defaultScope(shelf, profileId),
+          words,
+          taps: [...taps],
+          questionKinds: [kind],
+          source: 'typed',
+        });
+      },
+    },
+    // Views on an opinion question from their AI, for the opinion card to offer (SPEC 4.14). Its
+    // request is logged against the application, as each of the why card's below is.
+    views: (question, application) =>
+      viewsFor(question, (task) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          ...(application === undefined ? {} : { application }),
+          // As hearing a story: the card asks for their view in a line meanwhile, and after.
+          signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
+        }),
+      ),
+    // The kind of a question its wording doesn't say, and its taps, in one request logged against
+    // the application, for its capture card (SPEC 4.14).
+    sort: (question, application) =>
+      sortQuestion(question, (task) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          ...(application === undefined ? {} : { application }),
+          // Its question's own card asks it meanwhile, so it never waits on this.
+          signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
+        }),
+      ),
+    // The company's hooks in the job's posting, for the why card to offer (SPEC 4.14): what their
+    // AI finds in it, checked, or with none, or where it fails, the posting's own words.
+    hooks: async (address, application, { withAi } = { withAi: true }) => {
+      const posting = await postingFor(address);
+      if (posting === undefined) return [];
+      return hooksFor(posting.parts, posting.company, (task) =>
+        // Held where the employer asks for no AI (SPEC 2.4): the posting's own hooks, in code.
+        !withAi
+          ? Promise.reject(new Error('Their AI is held for this application.'))
+          : runOnYourAi(task, {
+              connections,
+              build: (connection) => providerFor(connection, working),
+              onDevice: () => readyOnDevice(deps.languageModel),
+              log: usage,
+              ...(application === undefined ? {} : { application }),
+              // As hearing a story: the card offers its taps and the line meanwhile.
+              signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
+            }),
+      );
+    },
+    noAi,
+    // The company's own site the posting links to, for the why card to read at a press (SPEC 4.14
+    // with 2.7): only with an AI of theirs to read it with, and only the pages `siteOf` picks.
+    site: siteService({
+      hasAi: async () => (await connections.list()).length > 0,
+      posting: postingFor,
+      access,
+      ask: (task, application) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          ...(application === undefined ? {} : { application }),
+          // As the posting's hooks: the card says it's reading meanwhile.
+          signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
+        }),
+    }),
+    // A web search for the company the posting names, for the why card to run at a press (SPEC
+    // 4.14): only on an AI whose own search quotes its pages, saying first what it costs.
+    webSearch: webSearchService({
+      ais: () =>
+        yourAis(
+          connections,
+          (connection) => providerFor(connection, working),
+          () => readyOnDevice(deps.languageModel),
+        ),
+      posting: postingFor,
+      ask: (task, application) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          ...(application === undefined ? {} : { application }),
+          signal: AbortSignal.timeout(SEARCHING_TAKES_AT_MOST),
+        }),
+    }),
+    // A question the bank covers, written from one entry on their AI and checked in code, with one
+    // more request where a sentence trips a tell-tale (SPEC 4.14): each let go when its card is
+    // skipped, or after 20 seconds, and logged against the application it's for.
+    write: (answering, { signal, application }) =>
+      writeAnswer(answering, (task) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          ...(application === undefined ? {} : { application }),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(WRITING_TAKES_AT_MOST)]),
+        }),
+      ),
+    // The first three drafts as two versions to pick from (DESIGN 6, "Two versions…"): one request,
+    // as a draft is, let go and logged as one is; a card that showed its two counted once, and a
+    // pick kept as their choice of its trait, as Settings keeps one.
+    two: {
+      write: (answering, versions, { signal, application }) =>
+        writeTwo(answering, versions, (task) =>
+          runOnYourAi(task, {
+            connections,
+            build: (connection) => providerFor(connection, working),
+            onDevice: () => readyOnDevice(deps.languageModel),
+            log: usage,
+            ...(application === undefined ? {} : { application }),
+            signal: AbortSignal.any([signal, AbortSignal.timeout(WRITING_TAKES_AT_MOST)]),
+          }),
+        ),
+      shown: () => settings.update('twoVersionsShown', (shown) => shown + 1),
+      pick: (end) => settings.update('voiceChosen', (chosen) => ({ ...chosen, ...end })),
+    },
+    // What "Not quite me" teaches, kept as Settings keeps their choices.
+    reasons: {
+      choose: (end) => settings.update('voiceChosen', (chosen) => ({ ...chosen, ...end })),
+      polish: (polish) => settings.set('writingPolish', polish),
+    },
+    changes: {
+      keep: (change) => changed.create(change),
+      drop: (id) => changed.delete(id),
+      under: (profileId) => changed.under(profileId),
+    },
+    // What they filled in at each application, and how it opened, so a draft elsewhere opens
+    // otherwise (SPEC 4.14).
+    records: {
+      keep: (at, answered) => records.keepAnswered(at, answered),
+      openings: async (question, address, kind) =>
+        openingsFor(await records.list(), question, address, kind),
+    },
+    // A kind of question they said not to ask about again, from any capture card.
+    turnOffKind: (kind) =>
+      settings.update('notAskedKinds', (kinds) =>
+        kinds.includes(kind) ? kinds : [...kinds, kind],
+      ),
+    whereIs,
+    companyAt,
+    // What they told the company before, from the tracker's records (SPEC 2.4).
+    told: async (company, address) => toldTo(await records.list(), company, address),
+    pace: fillPace,
+  });
+  // The fields a run left for the person, ringed on the page while the panel is open.
+  // The agent (SPEC 4.9): on the person's AI, as every other task is, and its ring on the page
+  // over the panel's one line, with the person's rings.
+  let ring: AgentRing | undefined;
+  const ringListeners = new Set<() => void>();
+  const agent = agentPanel((tabId, title) =>
+    agentServices({
+      tabId,
+      title,
+      keepRecord: (input) => records.keep(input),
+      companyAt,
+      answeredAt: async (address) => (await records.at(address))?.answers,
+      log: usage,
+      policy: () => agentPolicy(settings, records),
+      whereIs,
+      // The company of the page the agent fills, and whose names count but its own (SPEC 4.14).
+      namesAt: async (address) => {
+        const [company, theirs] = await Promise.all([
+          companyAt(address).catch(() => undefined),
+          theirsAt(address).catch(() => undefined),
+        ]);
+        return {
+          ...(company === undefined ? {} : { company }),
+          ...(theirs === undefined ? {} : { theirs }),
+        };
+      },
+      // Held as the panel is where an employer asks for no AI, till they choose their AI there.
+      noAi: {
+        asked: noAi.asked,
+        companyAt,
+        chosenAt: noAi.chosenAt,
+        chosenHere: (address) => application.noAiChosenHere(address),
+      },
+      connections,
+      build: (connection) => providerFor(connection, working),
+      answers: () => answersOf(sources),
+      mayUse: access.has,
+      ring: (acting) => {
+        ring = acting;
+        for (const listener of ringListeners) listener();
+      },
+    }),
+  );
+  // When the run needs the person or ends: one notification, and the toolbar icon marked in the
+  // highlighter's yellow until they start again or go back (SPEC 4.9).
+  followAgent(agent, {
+    notify: ({ title, message }) => {
+      void browser.notifications.create({
+        type: 'basic',
+        // The manifest's own icon, by its path in the build: drawn there from the brand's SVGs.
+        iconUrl: browser.runtime.getManifest().icons?.['128'] ?? '',
+        title,
+        message,
+      });
+    },
+    mark: (on) => {
+      const yellow = getComputedStyle(document.documentElement).getPropertyValue('--highlighter');
+      void browser.action.setBadgeBackgroundColor({ color: yellow.trim() });
+      void browser.action.setBadgeText({ text: on ? ' ' : '' });
+    },
+  });
+  holdRings(application, ringLine, {
+    acting: () => ring,
+    subscribe: (listener) => {
+      ringListeners.add(listener);
+      return () => ringListeners.delete(listener);
+    },
+  });
+  const root = document.getElementById('root');
+  if (root) {
+    createRoot(root).render(
+      <StrictMode>
+        <ThemeProvider initial={theme} settings={settings}>
+          <SidePanel
+            notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
+            application={application}
+            agent={agent}
+            onAddResume={() => {
+              openOnboarding(addressOf('resume'));
+            }}
+            onConnectAi={() => {
+              openOnboarding(addressOf('ai'));
+            }}
+            onAllowSite={(url) => access.request(url)}
+            onAllowMicrophone={() => {
+              // Settings, at its "Microphone": the browser can ask there, as it can't here.
+              void browser.tabs.create({
+                url: browser.runtime.getURL('/dashboard.html?focus=microphone#/settings'),
+              });
+            }}
+          />
+        </ThemeProvider>
+      </StrictMode>,
+    );
+  }
+}
+
+void start();

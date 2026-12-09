@@ -1,0 +1,64 @@
+import type { Locator, Page } from '@playwright/test';
+
+/** Opens the component gallery (src/entrypoints/gallery) in one theme, fonts loaded. */
+export async function openGallery(page: Page, extensionId: string, theme: 'light' | 'dark') {
+  await page.goto(`chrome-extension://${extensionId}/gallery.html?theme=${theme}`);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** WCAG contrast of two computed `rgb(...)` colours. */
+export function contrast(a: string, b: string): number {
+  const luminance = (rgb: string) => {
+    const [r = 0, g = 0, b = 0] = (rgb.match(/[\d.]+/g) ?? []).map(Number).map((value) => {
+      const channel = value / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [high = 0, low = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/**
+ * What spills: every element inside `root` that pokes out of it, or whose content is wider than
+ * itself (whether that shows or is cut off). Text kept only for screen readers (a 1px box) is left out.
+ */
+export function spills(root: Locator): Promise<string[]> {
+  return root.evaluate((container) => {
+    const edge = container.getBoundingClientRect();
+    const found: string[] = [];
+    for (const element of container.querySelectorAll('*')) {
+      const box = element.getBoundingClientRect();
+      if (box.width <= 1 && box.height <= 1) continue;
+      const outside =
+        box.left < edge.left - 0.5 ||
+        box.right > edge.right + 0.5 ||
+        box.top < edge.top - 0.5 ||
+        box.bottom > edge.bottom + 0.5;
+      if (outside || element.scrollWidth > element.clientWidth + 1) {
+        found.push(`${element.tagName}: ${element.textContent.slice(0, 30)}`);
+      }
+    }
+    return found;
+  });
+}
+
+/** The gallery's line that reports which button was pressed ("pressed: stop"). */
+export function pressed(page: Page): Locator {
+  return page.getByRole('status').filter({ hasText: /^pressed:/ });
+}
+
+/**
+ * Centres an element and lets the scroll's event land (two frames). Overlays close when the page
+ * scrolls, as they should, so a test opens one only once the page is still.
+ */
+export async function settleInView(target: Locator): Promise<void> {
+  await target.evaluate((element) => {
+    element.scrollIntoView({ block: 'center' });
+  });
+  await target
+    .page()
+    .evaluate(
+      () => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))),
+    );
+}

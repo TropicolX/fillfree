@@ -1,0 +1,424 @@
+/* Onboarding's profile step (SPEC 4.1, step 3), as its reference lays it out. Every value is a token. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-7);
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* A label and what was read under it, on the label's baseline. */
+.row {
+  display: grid;
+  grid-template-columns: var(--profile-label) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-4-5) 0;
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.label {
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
+}
+
+/* Each entry takes the row's width, so a fix's fields keep theirs when an error appears. */
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  align-items: stretch;
+  color: var(--panel-text);
+  font: var(--type-row);
+}
+
+.entry {
+  overflow-wrap: anywhere;
+}
+
+/* One part of an entry, kept whole on its line: a line breaks between parts, never inside one,
+   so a phone number or a date stays together. */
+.part {
+  display: inline-block;
+}
+
+/* Prose, as the summary's start is, runs on over lines as text does: its first line lines up with
+   the row's label, and "Edit" follows its last word. */
+.prose {
+  display: inline;
+}
+
+/* Room enough either side for a highlight's overhang beside it and the reference's 4 pixels
+   past it, so a part takes the same room highlighted, fixed or plain, and a line never changes
+   width as a highlight comes or goes. */
+.dot {
+  margin: 0 var(--space-2);
+}
+
+/* What fillfree doubts: on the highlighter, standing a little proud of the line, as the
+   reference marks it, its overhang in the room the dots beside it keep. */
+.mark {
+  position: relative;
+  z-index: 0;
+  color: var(--on-highlighter);
+}
+
+.mark::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--space-0-5) * -1) calc(var(--space-1) * -1);
+  border-radius: var(--radius-mark);
+  background: var(--highlighter);
+  content: '';
+}
+
+/* As its fix lands, the highlight wipes away to the right (SPEC 4.1's small moment), and with
+   reduced motion it's simply gone. */
+.clearing {
+  position: relative;
+  z-index: 0;
+  animation: cleared-text var(--moment-wipe) ease both;
+}
+
+.clearing::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--space-0-5) * -1) calc(var(--space-1) * -1);
+  border-radius: var(--radius-mark);
+  background: var(--highlighter);
+  content: '';
+  transform: scaleX(0);
+  transform-origin: right center;
+  animation: cleared-wipe var(--moment-wipe) var(--ease-in-out) both;
+}
+
+@keyframes cleared-text {
+  from {
+    color: var(--on-highlighter);
+  }
+}
+
+@keyframes cleared-wipe {
+  from {
+    transform: scaleX(1);
+  }
+}
+
+/* Prose on the highlighter is marked line by line, each line its own highlight, as the brand's
+   highlighter is: one box under the whole of it would cover parts of lines. Once fixed it keeps
+   that room, so nothing moves, and as the fix lands each line's highlight wipes away to the
+   right. */
+.prose .mark,
+.prose .cleared {
+  margin: 0;
+  padding: var(--space-0-5) var(--space-1);
+  border-radius: var(--radius-mark);
+  box-decoration-break: clone;
+}
+
+.prose .mark {
+  background: var(--highlighter);
+}
+
+.prose .mark::before,
+.prose .clearing::before {
+  content: none;
+}
+
+.prose .clearing {
+  background: linear-gradient(var(--highlighter), var(--highlighter)) right / 0 100% no-repeat;
+  animation:
+    cleared-text var(--moment-wipe) ease both,
+    cleared-lines var(--moment-wipe) var(--ease-in-out) both;
+}
+
+@keyframes cleared-lines {
+  from {
+    background-size: 100% 100%;
+  }
+}
+
+/* The title's count changing: the old number and the new in one place. */
+.count {
+  display: inline-grid;
+}
+
+.count > * {
+  grid-area: 1 / 1;
+}
+
+/*
+ * What fillfree doubts on a line, under it and close to what's highlighted: a reason a line, each
+ * with its "Fix" beside it and never parted from it, at a size that doesn't chop the line above.
+ */
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-1-5);
+}
+
+.chips > .reasons {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+/* What a reason is about, when a line has more than one: its words, in the text's colour. */
+.about {
+  color: var(--panel-text);
+}
+
+.reason {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* A part fixed on this visit: a check in the done colour, then "fixed". */
+.fixed {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-left: var(--space-2);
+  color: var(--panel-muted);
+  font: var(--type-caption);
+  vertical-align: middle;
+}
+
+.fixedCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fixed-check);
+  height: var(--fixed-check);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.fixedCheck svg {
+  width: var(--fixed-check-mark);
+  height: var(--fixed-check-mark);
+}
+
+/* "Fix", after a doubt's reason, and "Edit", after a line: open its fields in place. The same
+   small link as "2 more", the reference's, so links side by side on a row look alike. */
+.fix {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: var(--type-small-strong);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+
+.fix[data-hovered],
+.fix[data-pressed] {
+  text-decoration-thickness: var(--link-underline-active);
+}
+
+.fix[data-focus-visible] {
+  border-radius: var(--radius-stop);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* Beside its reason, "Fix" is the reason's size, so the two sit on one line as a pair. */
+.reason .fix {
+  flex: none;
+  margin-left: 0;
+  font: var(--type-button);
+}
+
+/* What fillfree found none of, each an "Add" link: the small link's look, from the line's start. */
+
+/* What fillfree found none of: a quiet line, then its one "Add". */
+.missing {
+  color: var(--panel-muted);
+}
+
+/* A doubt's fix, in place of its line: its fields side by side, then "done" and "cancel". */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.narrow {
+  flex: 1 1 var(--fix-field-min);
+}
+
+.wide {
+  flex: 1 1 100%;
+}
+
+/* A long value, such as an email address, takes twice a field's room. */
+.long {
+  flex: 2 1 calc(var(--fix-field-min) * 2);
+}
+
+/* A date is short: its field stays the size of one. */
+.date {
+  flex: 0 1 var(--fix-field-min);
+}
+
+/* A line's dates, "from" and "to", side by side: a wrap takes them to a row of their own together,
+   and they part only where the window is too narrow for both. */
+.dates {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.tagsHelp {
+  margin: var(--space-2) 0 0;
+  color: var(--panel-muted);
+  font: var(--type-caption);
+}
+
+/* A fix that couldn't be saved, said under its fields. */
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
+/* "I still work here", on its own line under the dates. */
+.still {
+  display: flex;
+  flex: 1 1 100%;
+}
+
+/* A role's, degree's or project's points in its editor: their label as a field's, each point with
+   "Remove" beside it, then "Add a point". */
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.pointList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* "Remove" sits by the point's first line, however many lines the point runs to. */
+.point {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+/* A field's height for one line, and taller as the point wraps: all of it shows, with no scrollbar
+   and no handle, since the box grows by itself. */
+.pointText {
+  height: auto;
+  min-height: var(--target);
+  padding: var(--space-2-5) var(--space-3);
+  overflow: hidden;
+  resize: none;
+}
+
+/* On a narrow window the row wraps, "Remove this role" to a line of its own. */
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+}
+
+/* "Remove this role" stands apart from keeping and leaving, at the far end of the row. */
+.removeEntry {
+  margin-left: auto;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--chip-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+.chip[data-doubted='true'] {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+/* "2 more": unfolds the rest of a row, and folds it away again. */
+.more {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: var(--type-small-strong);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+
+.more[data-hovered],
+.more[data-pressed] {
+  text-decoration-thickness: var(--link-underline-active);
+}
+
+.more[data-focus-visible] {
+  border-radius: var(--radius-stop);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* Among chips, "17 more" takes a chip's room and sits on their middle, as the reference draws it. */
+.chips .more {
+  align-self: auto;
+  padding: 0 var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
+}
+
+/* A narrow window: each label sits over what was read. */
+@media (width <= 700px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}

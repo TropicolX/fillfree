@@ -1,0 +1,395 @@
+/*
+ * fillfree's design tokens: the only place raw colours, sizes and timings live (DESIGN.md section 5).
+ * Values come from the design reference; "added" marks the few the reference has no answer for.
+ * Light (C1 Cobalt) is the default; dark (C5 Night) applies under
+ * [data-theme='dark'], which theme.ts sets from the user's choice or the system's.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Colour: brand surfaces. */
+  --brand-ground: #2b3bff;
+  --brand-text: #ffffff;
+  --brand-muted: #e3e6ff;
+  --brand-tag: #dce0ff; /* the small tag on the welcome screen */
+  --brand-cta: #ffffff;
+  --on-brand-cta: #0e0f1a;
+  --chatgpt-button: #000000; /* added: OpenAI's sign-in button, black on a light page */
+  --on-chatgpt-button: #ffffff;
+  --highlighter: #ffe45c;
+  --on-highlighter: #0e0f1a;
+
+  /* Colour: working surfaces. */
+  --canvas: #f4f5fa; /* added */
+  --panel: #ffffff;
+  --panel-text: #0e0f1a;
+  --panel-muted: #5b5f7a;
+  --panel-divider: #eef0f6;
+  --control-border: #e3e5f0;
+  --card-edge: #e3e5f0; /* added: a card's edge on onboarding's steps, as its reference draws it */
+  --input-border: #80849e; /* added: 3:1 or better */
+  --primary: #2b3bff;
+  --on-primary: #ffffff;
+  --accent: #2b3bff;
+  --on-accent: #ffffff; /* added: words on the accent, as on the agent's tag */
+
+  /* The ring and tag round what the agent is acting on, on a job site (DESIGN 7): set by the page
+     under them, not the person's theme, so neither changes with it. All added. */
+  --agent-mark: #2b3bff;
+  --on-agent-mark: #ffffff;
+  --agent-mark-dark-page: #8ea0ff;
+  --on-agent-mark-dark-page: #0e0f1a;
+  --status-text: #2b2e45;
+
+  /* Colour: someone else's page. The practice run's made-up employer's form is drawn as an
+     ordinary site's own, in neutral greys with none of fillfree's navy in them, so the job site
+     is told from fillfree beside it. All added: the reference has no such page. */
+  --site: #ffffff;
+  --site-edge: #dedee3;
+  --site-text: #17171b;
+  --site-label: #2e2e35;
+  --site-muted: #5d5d66;
+  --site-input-border: #85858f; /* 3:1 or better */
+  --timestamp: #6a6e88;
+  --error-text: #c7252b; /* added */
+  --stop: #e5484d;
+
+  /* Colour: progress and steps. */
+  --done: #2b3bff;
+  --on-done: #ffffff;
+  --current-ring: #0e0f1a;
+  --upcoming-segment: #e8eaf3;
+  --upcoming-ring: #c9ccdc;
+
+  /* Colour: the "one for you" card. */
+  --attention: #fff8d6;
+  --attention-border: #f2dc6a;
+  --attention-title: #5c4a00;
+  --attention-caption: #5c5338;
+
+  /* Colour: the mark (a filled form field) and the three stacked fields on brand grounds. */
+  --mark-caret: #0e0f1a; /* also the bottom field */
+  --mark-field: #ffffff;
+  --mark-fill: #ffe45c; /* also the top field */
+  --logo-tile: #2b3bff;
+
+  /* Added: the app icon's tile, cobalt in every theme, as the browser shows it (DESIGN.md section 3).
+     Drawings of the browser use it; the product's own logo tile turns dark in dark mode. */
+  --app-icon-tile: #2b3bff;
+  --app-icon-caret: #0e0f1a; /* its caret, ink in every theme, as the icon files draw it */
+
+  /* Focus (added). */
+  --focus: #2b3bff;
+  --focus-on-brand: #ffe45c;
+  --focus-on-inverse: #ffe45c; /* added: a ring on the ink toast */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* Elevation. */
+  --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
+  --pin-menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu drawn small, on "pin it" */
+  --panel-edge: transparent;
+  --panel-edge-width: 0; /* the light panel has no edge, as in the reference */
+  --scrim: rgb(43 59 255 / 40%);
+
+  /* Type. Families are bundled (fonts.css) under fillfree-only names. Line heights are the
+     reference's: "normal" wherever it sets none, which is the font's own spacing. */
+  --font-display: 'fillfree display', 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-text: 'fillfree text', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* added: values to copy */
+  --type-hero: 800 clamp(56px, 7.7vw, 112px) / 0.95 var(--font-display);
+  --type-hero-tracking: -0.05em;
+  --type-step: 800 64px / 1 var(--font-display); /* onboarding step titles */
+  --type-step-tracking: -0.045em;
+  --type-step-lead: 400 18px / 1.5 var(--font-text); /* added: the onboarding reference's lead */
+  --type-choice-title: 700 19px / normal var(--font-display); /* added: a card on the AI step */
+  --type-choice-title-tracking: -0.01em;
+  --type-choice-line: 400 14px / 1.45 var(--font-text); /* added: what the card offers */
+  --type-promise: 700 27px / 1.25 var(--font-display);
+  --type-promise-tracking: -0.02em;
+  --type-wordmark-lg: 800 32px / 1 var(--font-display);
+  --type-wordmark-sm: 800 21px / normal var(--font-display);
+  --type-wordmark-tracking: -0.04em;
+  --type-fit: 800 30px / 1 var(--font-display);
+  --type-stat: 800 48px / 1 var(--font-display); /* added: a number on practice done, as its reference sets it */
+  --type-title: 800 26px / 1.05 var(--font-display);
+  --type-employer-title: 600 24px / 1.2 var(--font-text); /* added: an employer's own form's title, not fillfree's face */
+  --type-display-tracking: -0.03em;
+  --type-cta: 700 18px / normal var(--font-display);
+  --type-button-primary: 700 17px / normal var(--font-display);
+  --type-button-tracking: -0.01em;
+  --type-card-title: 700 15px / normal var(--font-display);
+  --type-lead: 400 19px / 1.5 var(--font-text);
+  --type-link: 600 16px / normal var(--font-text);
+  --type-tag: 600 14px / normal var(--font-text);
+  --type-tag-regular: 400 14px / normal var(--font-text); /* added: a note on the brand ground */
+  --type-question: 400 15px / 1.45 var(--font-text);
+  --type-row: 400 15px / 1.5 var(--font-text); /* added: a row on onboarding's profile step */
+  --type-answer: 600 16px / 1.3 var(--font-text); /* added: a pill answer on "answer once" */
+  --type-card-question: 700 30px / 1.15 var(--font-display); /* added: "answer once"'s question */
+  --type-card-question-tracking: -0.02em;
+  --type-body: 400 14px / normal var(--font-text);
+  --type-body-strong: 700 14px / normal var(--font-text);
+  --type-button: 600 14px / normal var(--font-text);
+  --type-small: 400 13px / normal var(--font-text);
+  --type-small-strong: 600 13px / normal var(--font-text);
+  --type-small-wrap: 400 13px / 1.65 var(--font-text); /* added: a ready row's answer, room for its highlighter line by line */
+  --type-label: 600 12px / normal var(--font-text);
+  --type-field-label: 600 13px / normal var(--font-text);
+  --type-caption: 400 12px / normal var(--font-text);
+  --type-caption-wrap: 400 12px / 1.4 var(--font-text);
+  --type-micro: 600 11px / normal var(--font-text);
+  --type-code: 500 13px / normal var(--font-code);
+  --measure: 66ch;
+  --measure-lead: 540px;
+  --measure-step: 560px; /* added: an onboarding step's lead, as its reference sets it */
+  --measure-list: 720px; /* added: a list in settings, with room for a model's name beside its row's links */
+  --step-column: 1120px; /* added: the onboarding column */
+  --step-column-wide: 1280px; /* added: the practice run's, as its reference sets it: a 788px form, the 380px panel */
+  --step-title-rise: 7px; /* added: how far a step title's highlighter rises above the title's line */
+  --profile-label: 150px; /* added: the label column on onboarding's profile step */
+  --chip-height: 32px; /* added: a skill on onboarding's profile step */
+  --fix-field-min: 180px; /* added: a field in a fix on the profile step, before they wrap */
+  --fixed-check: 20px; /* added: the check by a part fixed on the profile step */
+  --fixed-check-mark: 12px;
+  --step-bar-height: 76px; /* added: the bar across onboarding's steps */
+  --step-segments-width: 270px; /* its six 40px segments */
+  --welcome-copy: 780px; /* added: the welcome's copy, as its reference sets it */
+
+  /* The brand ground's three fields, measured from the onboarding reference's 1440px frame. */
+  --brand-fields-width: clamp(360px, 39vw, 560px);
+  --brand-fields-right: clamp(40px, 5.5vw, 80px);
+  --brand-fields-overhang: clamp(45px, 4.9vw, 70px);
+  --brand-fields-caret-travel: -264px; /* the caret starts where the fill starts */
+  --link-underline-offset: 5px;
+  --link-underline-active: 2px; /* added: a link's underline under the pointer or pressed */
+
+  /* Space: the gaps the reference uses. */
+  --space-0-5: 2px;
+  --space-0-75: 3px; /* added: the step title's highlighter, under its word */
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-25: 9px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-4-5: 18px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px; /* added: the onboarding reference's column padding */
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+
+  /* Size. Every target is at least 44px. */
+  --target: 44px;
+  --stamp-size: 132px; /* added: practice done's stamp */
+  --target-inner: 36px; /* a button inside a 44px field, whose box is the target */
+  --button-primary-height: 52px;
+  --cta-height: 56px;
+  --answer-height: 56px; /* added: a pill answer on "answer once", as its reference draws it */
+  --answer-number: 28px; /* added: the ring holding a pill answer's number */
+  --answer-check: 18px; /* added: the check on the picked pill answer */
+  --answers-saved-min: 300px; /* added: "answer once"'s columns, as its reference sets them */
+  --answers-saved-max: 380px;
+  --answers-card-min: 440px;
+  --answers-saved-row: 48px; /* added: a saved answer's row */
+  --panel-header-height: 64px;
+  --panel-width: 380px;
+  --rail-width: 240px;
+  --dialog-width: 440px;
+  --sheet-width: 600px;
+  --menu-min-width: 200px;
+  --field-short-width: 200px; /* added: a field for a short answer, such as a number */
+  --count-height: 20px; /* added: a count beside a page's name in the dashboard's rail */
+  --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
+  --feed-sources-width: 240px; /* added: the sources a job is on, beside it in the feed */
+  --menu-max-width: 320px;
+  --tooltip-max-width: 240px;
+  --toast-max-width: 480px;
+  --step-marker: 22px;
+  --step-dot: 6px;
+  --switch-width: 44px;
+  --switch-height: 26px;
+  --switch-thumb: 20px;
+  --switch-inset: 3px;
+  --textarea-min-height: 120px;
+  --paste-min-height: 240px; /* added: the box a letter or review is pasted into, on Stories */
+  --segment-height: 10px;
+  --logo-tile-size: 30px;
+  --logo-mark-lg: 40px;
+  --logo-mark-sm: 24px;
+  --logo-mark-favicon: 13px; /* added: the mark on a 16px tile, in the 30px tile's proportions */
+
+  /* The toolbar drawn on "pin it" (added), as the onboarding reference draws it. */
+  --pin-window-max: 820px;
+  --pin-tabs: 44px;
+  --pin-tab-height: 34px;
+  --pin-tab-width: 230px;
+  --pin-toolbar: 64px;
+  --pin-address: 36px;
+  --pin-slot: 40px;
+  --pin-page: 96px;
+  --pin-icon: 20px;
+  --pin-puzzle: 22px;
+  --pin-avatar: 28px;
+  --pin-favicon: 16px;
+  --pin-badge: 20px;
+  --pin-badge-check: 11px;
+  --pin-badge-offset: -7px;
+  --pin-ring: 3px;
+  --pin-menu-width: 232px;
+  --pin-control: 28px;
+  --pin-control-icon: 16px;
+  --icon-log: 14px;
+
+  /* Centres a log icon on the first line of its text. */
+  --icon-log-first-line: calc((1lh - var(--icon-log)) / 2);
+  --log-link-overhang: calc(
+    (1lh - var(--target)) / 2
+  ); /* added: a 44px link in a log's line, overhanging it */
+  --icon-state: 20px;
+
+  /* Centres an error state's icon on the first line of its title. */
+  --icon-state-first-line: calc((1lh - var(--icon-state)) / 2);
+
+  /* Insets a skeleton's bar inside its line, so skeleton lines keep the text's rhythm. */
+  --skeleton-inset: calc(1lh * 0.2);
+
+  /* Holds one line in the middle of a 44px target, where words may run to more lines; and a
+     checkbox level with the first of them. */
+  --target-line-inset: calc((var(--target) - 1lh) / 2);
+  --box-first-line: calc((1lh - var(--step-marker)) / 2);
+
+  --icon-check: 12px;
+  --icon-mic: 16px; /* added: the microphone on "Say it" */
+  --connect-badge: 26px; /* added: the check on a connected card */
+  --connect-badge-check: 14px;
+  --connect-card-min: 300px; /* added: the narrowest a card gets before the cards wrap */
+  --theme-min: 200px; /* added: the narrowest a common question gets before they wrap */
+  --icon-chatgpt: 18px;
+  --icon-chatgpt-mark: 32px; /* added: the logo above OpenAI's welcome title */
+  --stop-mark: 11px; /* the icon's box; its square is 10/12 of it, as in the reference */
+
+  /* Radius and borders. */
+  --radius-pill: 999px;
+  --radius-highlight: 14px;
+  --radius-highlight-title: 8px;
+  --radius-highlight-step: 12px; /* added: on an onboarding step's title */
+  --radius-card: 16px;
+  --radius-panel: 24px;
+  --radius-stamp: 30px; /* added: practice done's stamp, as its reference draws it */
+  --radius-input: 12px;
+  --radius-item: 10px; /* a menu item: the card's 16px less the menu's 6px padding */
+  --radius-checkbox: 6px;
+  --radius-tile: 9px;
+  --radius-stop: 3px;
+  --radius-mark: 7px; /* added: what fillfree doubts, on the highlighter, on the profile step */
+  --radius-window: 18px; /* added: the browser window drawn on "pin it" */
+  --radius-tab: 12px; /* added: its tab */
+  --radius-favicon: 5px; /* added: its tab's icon */
+  --border-hairline: 1px;
+  --border-control: 1.5px;
+  --border-fill-ring: 2px; /* added: the ring round the field fillfree is filling (DESIGN 7) */
+
+  /* Control states (added): hover and press lay a veil of the control's own text colour over its
+     fill, so they work on every fill in both themes. */
+  --veil-hover: 0.08;
+  --veil-press: 0.14;
+  --press-scale: 0.98;
+
+  /* Motion (added): quick, transform and opacity only. */
+  --layer-overlay: 10; /* dialogs and sheets sit over the page */
+  --layer-toast: 20; /* and toasts over them */
+  --duration-quick: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Onboarding's moments (SPEC 4.1), as its reference times them. */
+  --moment-stagger: 100ms; /* between things that arrive one after another */
+  --moment-up: 520ms; /* a screen's parts rising in */
+  --moment-in: 320ms;
+  --moment-drop: 500ms; /* a saved answer dropping into its list */
+  --moment-rise: 800ms; /* the brand fields rising from the bottom edge */
+  --moment-pop: 440ms; /* a check popping: 0.4 to 1.14 to 1 */
+  --moment-out: 240ms; /* a number fading out as the next one comes in */
+  --moment-wipe: 420ms; /* a fixed part's highlight wiping away */
+  --moment-stamp: 600ms; /* the practice run's stamp landing */
+  --moment-sweep: 560ms; /* the highlighter sweeping in behind its word */
+  --moment-grow: 700ms; /* a field filling, and its caret */
+  --moment-segment: 480ms; /* a progress segment filling */
+  --moment-pick: 360ms; /* a chosen answer filling from the left */
+  --moment-count: 900ms; /* a number rolling up from zero */
+  --moment-count-quick: 500ms; /* added: practice done's numbers, done as its stamp lands */
+  --moment-pulse: 900ms; /* added: a ring pulsing out once from where something landed */
+  --moment-flash: 300ms; /* added: the highlighter's flash over a field as the practice run fills it */
+
+  /* Layers. UI on job sites sits above the page's own layers. */
+  --z-sticky: 10;
+  --z-dropdown: 100;
+  --z-overlay: 200;
+  --z-modal: 300;
+  --z-toast: 400;
+  --z-page-overlay: 2147483000;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --brand-ground: #0e0f1a;
+  --chatgpt-button: #ffffff; /* white on a dark one */
+  --on-chatgpt-button: #000000;
+  --brand-muted: #b8bcd6;
+  --brand-tag: #b8bcd6;
+
+  --canvas: #0e0f1a;
+  --panel: #171a2b;
+  --panel-text: #f3f5ff;
+  --panel-muted: #a9b0d6;
+  --panel-divider: #262a42;
+  --control-border: #343954;
+  --card-edge: #262a42;
+  --input-border: #6e7491;
+  --primary: #ffe45c;
+  --on-primary: #0e0f1a;
+  --accent: #8ea0ff;
+  --on-accent: #0e0f1a;
+  --status-text: #daddf5;
+  --site: #1d1d20;
+  --site-edge: #323237;
+  --site-text: #f2f2f4;
+  --site-label: #dcdce1;
+  --site-muted: #adadb6;
+  --site-input-border: #74747e;
+  --timestamp: #a9b0d6;
+  --error-text: #ff8a8f;
+
+  --done: #6e86ff;
+  --on-done: #0e0f1a;
+  --current-ring: #f3f5ff;
+  --upcoming-segment: #2a2f4a;
+  --upcoming-ring: #4a5070;
+
+  --attention: #2e2914;
+  --attention-border: #5c5124;
+  --attention-title: #ffe45c;
+  --attention-caption: #cfc79e;
+
+  --mark-caret: #2b3bff;
+  --logo-tile: #05060c;
+
+  --focus: #8ea0ff;
+  --focus-on-inverse: #2b3bff; /* added: a ring on the light toast */
+
+  --panel-shadow: 0 30px 70px rgb(0 0 0 / 50%);
+  --pin-menu-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  --panel-edge: #262a42;
+  --panel-edge-width: var(--border-hairline);
+  --scrim: rgb(5 6 12 / 60%);
+}

@@ -1,0 +1,96 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { browserLanguageModel, readyOnDevice } from '../../ai/adapters/chrome-ai';
+import { chatGptAccount } from '../../ai/chatgpt/browser-account';
+import { Connections, forWork, providerFor } from '../../ai/connections';
+import { UsageLog } from '../../ai/usage-log';
+import { NoRouteError } from '../../ai/run-task';
+import { runOnYourAi } from '../../ai/your-ai';
+import { browser } from 'wxt/browser';
+import { Onboarding } from '../../app/onboarding/Onboarding';
+import { whichBrowser } from '../../app/onboarding/pin-words';
+import { restoreBackup } from '../../app/onboarding/restore';
+import { checkedDraft, whyDraftTask } from '../../app/onboarding/why-draft';
+import { BankRepository } from '../../bank/repository';
+import { FilesRepository } from '../../files/files-repository';
+import { ProfilesRepository } from '../../profiles/profiles-repository';
+import { fillWithAi } from '../../resume/fill-with-ai';
+import { importResume } from '../../resume/import';
+import { ThemeProvider } from '../../app/theme';
+import { SecretStore } from '../../secrets/secret-store';
+import { logger } from '../../lib/logger';
+import { getDb } from '../../storage/db';
+import { SettingsRepository } from '../../storage/settings';
+import { applyTheme, resolveTheme } from '../../ui/theme';
+import '../../ui/fonts.css';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+
+/** Onboarding. The saved theme is applied before the first paint, as on the dashboard. */
+async function start() {
+  const settings = new SettingsRepository(getDb());
+  const theme = await settings.get('theme').catch(() => 'system' as const);
+  applyTheme(
+    document.documentElement,
+    resolveTheme(theme, matchMedia('(prefers-color-scheme: dark)').matches),
+  );
+  const db = getDb();
+  const secrets = new SecretStore();
+  const connections = new Connections(settings, secrets);
+  const profiles = new ProfilesRepository(db);
+  const files = new FilesRepository(db);
+  const bank = new BankRepository(db);
+  const log = new UsageLog(db);
+  const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
+  const working = forWork(deps, connections);
+  const root = document.getElementById('root');
+  if (root) {
+    createRoot(root).render(
+      <StrictMode>
+        <ThemeProvider initial={theme} settings={settings}>
+          <Onboarding
+            connections={connections}
+            settings={settings}
+            restore={(file) => restoreBackup(db, file)}
+            importResume={(file) => importResume(file, { profiles, settings, files })}
+            profiles={profiles}
+            bank={bank}
+            toolbar={browser.action}
+            browserName={whichBrowser()}
+            draftWhy={(request, signal) =>
+              runOnYourAi(whyDraftTask(request), {
+                connections,
+                build: (connection) => providerFor(connection, working),
+                onDevice: () => readyOnDevice(deps.languageModel),
+                log,
+                signal,
+              }).then(checkedDraft, (error: unknown) => {
+                // No AI connected, or the card stopped waiting, is no failure: the card writes the
+                // draft itself.
+                if (!(error instanceof NoRouteError) && !signal.aborted) {
+                  logger.warn('Onboarding: the AI could not write the why card draft', error);
+                }
+                return undefined;
+              })
+            }
+            fillResume={(onSending) =>
+              fillWithAi({
+                profiles,
+                settings,
+                run: (task) =>
+                  runOnYourAi(task, {
+                    connections,
+                    build: (connection) => providerFor(connection, working),
+                    log,
+                    onSending,
+                  }),
+              })
+            }
+          />
+        </ThemeProvider>
+      </StrictMode>,
+    );
+  }
+}
+
+void start();

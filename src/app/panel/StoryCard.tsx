@@ -1,0 +1,307 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { useGrow } from '../../ui/grow';
+import { Button } from '../../ui/components/Button';
+import card from '../../ui/components/card.module.css';
+import { Pills } from '../../ui/components/Pills';
+import type { PillChoice } from '../../ui/components/pill-choices';
+import { Progress } from '../../ui/components/Progress';
+import { SayIt, type Speech } from '../../ui/components/SayIt';
+import type { Said, Where } from '../../bank/entry';
+import { asksAboutFailure, followUps } from '../../questions/gaps';
+import { stepLine, stepsFor, storyFields, type StoryDraft, type StoryStep } from './story';
+import { StoryCheck } from './StoryCheck';
+import { StoryGaps } from './StoryGaps';
+import { StoryWho } from './StoryWho';
+import { unplaced, type Unplaced } from '../../writing/people';
+import styles from './story-card.module.css';
+
+/** The spark that's none of the card's own: the person has another moment in mind. */
+const ELSE = 'else';
+
+/** The shape of a told story, in the grey of the box before anything is typed. */
+/** The most people the card asks about: as the gaps, two at most. */
+const MOST_ASKED = 2;
+
+/** The story with each of these said as "someone", where they haven't said who they are. */
+function someone(story: StoryDraft, asks: readonly Unplaced[]): StoryDraft {
+  const people = story.people ?? [];
+  const rest = asks.filter(({ name }) => !people.some((one) => one.name === name));
+  return rest.length === 0
+    ? story
+    : { ...story, people: [...people, ...rest.map(({ name }) => ({ name, as: 'someone' }))] };
+}
+
+const EXAMPLE =
+  'Two of the crew left in launch week, so I ran the handover, and we sailed on time.';
+
+/**
+ * The story card (SPEC 4.14; DESIGN 6), for a "time when" question the person has no story for:
+ * a spark to think of a moment, where it was, what happened, in their own words, and what the
+ * story's missing, found in code. Every step can be skipped, and what they gave is kept as they
+ * go (`onKeep`), so leaving half way still helps the next draft.
+ */
+export function StoryCard({
+  question,
+  sparks,
+  wheres,
+  onKeep,
+  onClose,
+  takeFocus = false,
+  hear,
+  known = [],
+  onNotAsked,
+  speech,
+}: {
+  /** The form's own words, in their own case. */
+  question: string;
+  /** Three sparks tuned to the question (`sparksFor`); "Something else" is added after them. */
+  sparks: readonly string[];
+  /** Where it could have been (`wheresFrom`). */
+  wheres: { choices: readonly PillChoice[]; whereOf: (id: string) => Where | undefined };
+  /** Keeps the story so far: called after each step with all of it. */
+  onKeep: (story: StoryDraft) => void;
+  /** The card is done with: `kept` says whether anything was. */
+  onClose: (kept: boolean) => void;
+  /** Whether its question takes the keyboard as it's shown, after a card just answered. */
+  takeFocus?: boolean;
+  /**
+   * What the person's AI hears in the story, held to their words, for the check of the facts.
+   * Left out with no AI, and the step is too.
+   */
+  hear?: (words: string, told: readonly Said[]) => Promise<readonly string[]>;
+  /**
+   * What the profile in use names, and its skills: never asked about as someone, as "Harbour
+   * Ferries asked me" and "I used Python" aren't.
+   */
+  known?: readonly string[];
+  /** "Don't ask me this kind again"; left out where the kind can't be turned off. */
+  onNotAsked?: () => void;
+  /**
+   * Where the browser would hear them, for telling the story out loud (SPEC 4.14's talking); left
+   * out where it can't, and it's typed.
+   */
+  speech?: Speech | undefined;
+}) {
+  const title = useId();
+  const asked = useId();
+  const prompt = useId();
+  const told = useId();
+  const steps = stepsFor(hear !== undefined);
+  const [step, setStep] = useState<StoryStep | 'closed'>('spark');
+  const [story, setStory] = useState<StoryDraft>({});
+  const [words, setWords] = useState('');
+  // Who to ask about, once they've told it and before it's heard, where there's someone to ask.
+  const [who, setWho] = useState<readonly Unplaced[]>();
+  const body = useRef<HTMLDivElement>(null);
+  const tellBox = useRef<HTMLTextAreaElement>(null);
+  useGrow(tellBox, words);
+  const asking = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  // The story as last kept, so moving on never keeps it twice, whatever the state has caught up to.
+  const latest = useRef<StoryDraft>(story);
+  // Its question takes the keyboard as it's shown where the card before it was just answered, as
+  // the question's own card does (AskCard).
+  useEffect(() => {
+    if (takeFocus) asking.current?.focus();
+  }, [takeFocus]);
+  // Each step takes the keyboard as it comes, once the person has moved on from the first.
+  useEffect(() => {
+    if (!moved.current) return;
+    body.current?.querySelector<HTMLElement>('button, textarea, input')?.focus();
+  }, [step]);
+
+  const kept = (next: StoryDraft) => Object.values(next).some((value) => value !== undefined);
+
+  /** Keeps the story as it now is, and says so. */
+  const keep = (next: StoryDraft) => {
+    latest.current = next;
+    setStory(next);
+    onKeep(next);
+  };
+
+  /** Keeps what this step gave, if anything, and moves to the next step or closes. */
+  const onward = (next: StoryDraft) => {
+    moved.current = true;
+    if (next !== latest.current) keep(next);
+    let at = step === 'closed' ? steps.length : steps.indexOf(step) + 1;
+    // A story that has every piece, or says nothing, has no gaps to ask about.
+    if (steps[at] === 'gaps' && followUps(next.words ?? '').length === 0) at += 1;
+    // A story not told has nothing to hear.
+    if (steps[at] === 'check' && storyFields(next).words === '') at += 1;
+    const following = steps[at];
+    if (following !== undefined) {
+      setStep(following);
+      return;
+    }
+    setStep('closed');
+    onClose(kept(next));
+  };
+
+  // As the question's own card has them (AskCard), so the panel's headings and the question's
+  // lines stay as they were when one card takes the other's place.
+  const heading = (
+    <>
+      <p id={title} className={card['title']}>
+        One for you
+      </p>
+      <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
+        {question}
+      </h2>
+    </>
+  );
+
+  if (step === 'closed') {
+    return (
+      <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
+        {heading}
+        <p role="status" className={styles['closed']}>
+          {kept(story)
+            ? 'Saved what you told me. It helps the next draft.'
+            : 'Nothing saved. You can answer it on the form.'}
+        </p>
+      </section>
+    );
+  }
+
+  const line = stepLine(step, steps);
+  const at = steps.indexOf(step);
+  return (
+    <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
+      {heading}
+      <Progress
+        headline={line.headline}
+        detail={line.detail}
+        segments={steps.map((_, index) =>
+          index < at ? 'done' : index === at ? 'current' : 'upcoming',
+        )}
+      />
+      <div ref={body} key={step} className={styles['step']}>
+        {step === 'spark' && (
+          <>
+            <p id={prompt} className={styles['prompt']}>
+              Which comes to mind?
+            </p>
+            <Pills
+              choices={[
+                ...sparks.map((spark, index) => ({ id: String(index), words: spark })),
+                { id: ELSE, words: 'Something else' },
+              ]}
+              labelledBy={prompt}
+              onPick={(id) => {
+                const spark = id === ELSE ? undefined : sparks[Number(id)];
+                onward(spark === undefined ? story : { ...story, spark });
+              }}
+            />
+          </>
+        )}
+        {step === 'where' && (
+          <>
+            <p id={prompt} className={styles['prompt']}>
+              Where was it?
+            </p>
+            <Pills
+              choices={wheres.choices}
+              labelledBy={prompt}
+              onPick={(id) => {
+                const where = wheres.whereOf(id);
+                onward(where === undefined ? story : { ...story, where });
+              }}
+            />
+          </>
+        )}
+        {step === 'tell' && who !== undefined && (
+          <StoryWho
+            asks={who}
+            story={story}
+            onGive={keep}
+            onDone={(next) => {
+              setWho(undefined);
+              onward(next);
+            }}
+          />
+        )}
+        {step === 'tell' && who === undefined && (
+          <>
+            <label htmlFor={told} className={styles['prompt']}>
+              Tell me what happened, like you’d tell a friend.
+            </label>
+            <p className={styles['hint']}>30 seconds is plenty, and rough numbers are fine.</p>
+            {asksAboutFailure(question) && (
+              <p className={styles['hint']}>
+                It’s fine if it went wrong. How you handled it is the point.
+              </p>
+            )}
+            {/* Telling it out loud is the big button, and the box under it an equal way in
+                (DESIGN 6's story card). */}
+            <SayIt
+              speech={speech}
+              prominent
+              value={words}
+              onChange={setWords}
+              onType={() => {
+                tellBox.current?.focus();
+              }}
+            />
+            <textarea
+              ref={tellBox}
+              id={told}
+              className={styles['box']}
+              placeholder={EXAMPLE}
+              value={words}
+              onChange={(event) => {
+                setWords(event.target.value);
+              }}
+            />
+            <Button
+              variant="secondary"
+              onPress={() => {
+                const said = words.trim();
+                const next = said === '' ? story : { ...story, words: said };
+                // Who the people in it are, before their AI hears it: none asked with no AI.
+                const asks = hear === undefined ? [] : unplaced([said], known, next.people);
+                if (asks.length === 0) onward(next);
+                else {
+                  // Past the second, a name nothing marks as someone's is said as "someone".
+                  keep(
+                    someone(
+                      next,
+                      asks.slice(MOST_ASKED).filter(({ sure }) => !sure),
+                    ),
+                  );
+                  setWho(asks.slice(0, MOST_ASKED));
+                }
+              }}
+            >
+              Next
+            </Button>
+          </>
+        )}
+        {step === 'gaps' && <StoryGaps story={story} onGive={keep} onDone={onward} />}
+        {step === 'check' && hear !== undefined && (
+          <StoryCheck words={storyFields(story).words} hear={hear} story={story} onDone={onward} />
+        )}
+      </div>
+      <span className={styles['skip']}>
+        <Button
+          variant="link"
+          onPress={() => {
+            // Who's who skipped: each name not yet answered is said as "someone".
+            if (step === 'tell' && who !== undefined) {
+              setWho(undefined);
+              onward(someone(latest.current, who));
+            } else onward(story);
+          }}
+        >
+          Skip
+        </Button>
+      </span>
+      {onNotAsked !== undefined && (
+        <span className={styles['skip']}>
+          <Button variant="link" onPress={onNotAsked}>
+            Don’t ask me this kind again
+          </Button>
+        </span>
+      )}
+    </section>
+  );
+}

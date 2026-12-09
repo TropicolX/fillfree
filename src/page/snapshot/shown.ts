@@ -1,0 +1,151 @@
+/*
+ * Whether a person can see a control. A field hidden from people is never filled: it may be a
+ * honeypot, set out of sight to catch bots, so filling it would flag the application.
+ */
+
+/** The element's parent, or its shadow root's host. */
+function above(element: Element): Element | null {
+  if (element.parentElement) return element.parentElement;
+  const root = element.getRootNode();
+  return root instanceof ShadowRoot ? root.host : null;
+}
+
+/** How far two boxes overlap, the lesser of across and down: under 2px, one hides the other. */
+const overlap = (one: DOMRect, other: DOMRect) =>
+  Math.min(
+    Math.min(one.right, other.right) - Math.max(one.left, other.left),
+    Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top),
+  );
+
+/** A length in px from a computed CSS value: a length as it is, a percentage of `size`. */
+function lengthOf(value: string, size: number): number {
+  const number = Number.parseFloat(value);
+  if (Number.isNaN(number)) return 0;
+  return value.endsWith('%') ? (number * size) / 100 : number;
+}
+
+/** Whether a `clip-path` shape leaves nothing of a box: under 2px across or down, or 4px² in all. */
+function shapeLeavesNothing(kind: string, args: string, width: number, height: number): boolean {
+  if (kind === 'inset') {
+    const [top = '0', right = top, bottom = top, left = right] = (
+      args.split(/\s+round\s+/)[0] ?? ''
+    )
+      .trim()
+      .split(/\s+/);
+    const across = width - lengthOf(left, width) - lengthOf(right, width);
+    const down = height - lengthOf(top, height) - lengthOf(bottom, height);
+    return across < 2 || down < 2;
+  }
+  if (kind === 'circle' || kind === 'ellipse') {
+    // A keyword radius (closest-side…) always leaves something; a length under 1px leaves nothing.
+    const radii = (args.split(/\s*\bat\b/)[0] ?? '').trim().split(/\s+/).filter(Boolean);
+    const sizes = kind === 'circle' ? [Math.hypot(width, height) / Math.SQRT2] : [width, height];
+    return radii.some(
+      (radius, index) => /^[\d.]/.test(radius) && lengthOf(radius, sizes[index] ?? 0) < 1,
+    );
+  }
+  // A polygon: its area, by the shoelace formula.
+  const points = args
+    .replace(/^(nonzero|evenodd),\s*/, '')
+    .split(',')
+    .map((point) => point.trim().split(/\s+/))
+    .map(([x = '0', y = '0']) => [lengthOf(x, width), lengthOf(y, height)] as const);
+  const twice = points.reduce((sum, [x, y], index) => {
+    const [nextX, nextY] = points[(index + 1) % points.length] ?? [0, 0];
+    return sum + x * nextY - nextX * y;
+  }, 0);
+  return Math.abs(twice) / 2 < 4;
+}
+
+/**
+ * Whether a box's `clip` (on a box set out of the flow) or its `clip-path` leaves almost none of it,
+ * so nothing in it can be seen: "rect(0 0 0 0)", "inset(50%)", "circle(0)", a polygon with no area.
+ */
+function clippedAway(element: Element): boolean {
+  const style = getComputedStyle(element);
+  const { width, height } = element.getBoundingClientRect();
+  const clip = style.getPropertyValue('clip');
+  if ((style.position === 'absolute' || style.position === 'fixed') && clip.startsWith('rect(')) {
+    const [top = 'auto', right = 'auto', bottom = 'auto', left = 'auto'] = clip
+      .slice(5, -1)
+      .split(/,\s*|\s+/);
+    const edge = (value: string, otherwise: number) =>
+      value === 'auto' ? otherwise : lengthOf(value, 0);
+    if (edge(right, width) - edge(left, 0) < 2 || edge(bottom, height) - edge(top, 0) < 2) {
+      return true;
+    }
+  }
+  const shape = /^(inset|circle|ellipse|polygon)\((.*)\)$/.exec(style.clipPath);
+  return shape !== null && shapeLeavesNothing(shape[1] ?? '', shape[2] ?? '', width, height);
+}
+
+/** Inside something the page took out of reach: `inert`, or hidden from assistive technology. */
+function outOfReach(element: Element): boolean {
+  for (let at: Element | null = element; at !== null; at = above(at)) {
+    if (at.hasAttribute('inert') || at.getAttribute('aria-hidden') === 'true') return true;
+  }
+  return false;
+}
+
+/** Drawn on the page: not `display: none` or `visibility: hidden`, itself or above. */
+const drawn = (element: Element) =>
+  element.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
+
+/**
+ * Seen: drawn, not see-through, at least 2px each way (a 1px box is the visually-hidden pattern),
+ * not set off the page, not clipped to nothing (itself or by a box above it), and not cut out of
+ * sight by a box above it that hides its overflow. In a box that scrolls, a person scrolls to it, so from there up it's that box
+ * that must be seen; and the page itself scrolls, so its root and body don't cut anything.
+ */
+export function seen(element: Element): boolean {
+  if (!drawn(element) || !element.checkVisibility({ checkOpacity: true, opacityProperty: true })) {
+    return false;
+  }
+  let box = element.getBoundingClientRect();
+  if (box.width < 2 || box.height < 2) return false;
+  const view = element.ownerDocument.defaultView;
+  if (box.right + (view?.scrollX ?? 0) <= 0 || box.bottom + (view?.scrollY ?? 0) <= 0) return false;
+  if (clippedAway(element)) return false;
+  const { body, documentElement } = element.ownerDocument;
+  for (
+    let at = above(element);
+    at !== null && at !== body && at !== documentElement;
+    at = above(at)
+  ) {
+    if (clippedAway(at)) return false;
+    const { overflowX, overflowY } = getComputedStyle(at);
+    const overflows = [overflowX, overflowY];
+    if (overflows.some((value) => value === 'auto' || value === 'scroll')) {
+      box = at.getBoundingClientRect();
+    } else if (
+      overflows.some((value) => value === 'hidden' || value === 'clip') &&
+      overlap(box, at.getBoundingClientRect()) < 2
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * A control a person acts on through something else they see: a checkbox or a radio button styled
+ * through its label, a file input opened by the drop zone around it, a combo box's text field
+ * inside the box drawn for it.
+ */
+function standIn(control: Element): Element[] {
+  if (control instanceof HTMLInputElement) {
+    const labels = [...(control.labels ?? [])];
+    if (control.type === 'checkbox' || control.type === 'radio') return labels;
+    if (control.type === 'file')
+      return [...labels, ...(control.parentElement ? [control.parentElement] : [])];
+  }
+  if (control.getAttribute('role') === 'combobox' && control.parentElement)
+    return [control.parentElement];
+  return [];
+}
+
+/** Whether a person can see this control, or what stands in for it. */
+export function shown(control: Element): boolean {
+  if (outOfReach(control)) return false;
+  return seen(control) || standIn(control).some((other) => !outOfReach(other) && seen(other));
+}

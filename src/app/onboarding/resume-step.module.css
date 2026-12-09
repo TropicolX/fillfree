@@ -1,0 +1,293 @@
+/* Onboarding's resume step (SPEC 4.1, step 2), as the onboarding reference draws it. */
+
+.zone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-10);
+  align-items: center;
+  box-sizing: border-box;
+
+  /* One height before a file, while it's read and after, so the box stays put as a file lands. */
+  min-height: 256px;
+  padding: var(--space-8);
+  border: 2px dashed var(--upcoming-ring);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* A file that's been read sits in a panel like any other: dashed is for a place to drop one. */
+.zone[data-status='read'] {
+  border-style: solid;
+  border-color: var(--panel-edge);
+}
+
+.zone[data-dragging] {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+/* The brand's form field, filling as fillfree reads the file. Decoration: the words say it all. */
+.field {
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 300px;
+  height: 96px;
+  overflow: hidden;
+  border: var(--border-control) solid var(--input-border);
+  border-radius: var(--radius-panel);
+  background: var(--mark-field);
+}
+
+/* The fill, with its caret a gap ahead of it. While the file is read it grows to the mark's own
+   two-thirds (190 pixels) and rests there. Once it's read, it runs on to the field's end, with as
+   much room after it as before it, and the caret leaves, so the picture says done when the words
+   do. From wherever it has got to: a quick read finishes it in one run. */
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 16px;
+  width: 190px;
+  transition: width 1.6s var(--ease-out) calc(3 * var(--moment-stagger));
+}
+
+@starting-style {
+  .fill {
+    width: 0;
+  }
+}
+
+.zone[data-status='read'] .fill {
+  width: calc(100% - 32px);
+  transition: width var(--moment-grow) var(--ease-out);
+}
+
+.ink {
+  position: absolute;
+  top: 17px;
+  left: 0;
+  width: 100%;
+  height: 58px;
+  border-radius: var(--radius-highlight);
+  background: var(--mark-fill);
+}
+
+.caret {
+  position: absolute;
+  top: 11px;
+  left: calc(100% + 12px);
+  width: 8px;
+  height: 70px;
+  border-radius: var(--radius-checkbox);
+  background: var(--mark-caret);
+  transition: opacity var(--moment-grow) ease;
+}
+
+.zone[data-status='read'] .caret {
+  opacity: 0;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3-5);
+  align-items: flex-start;
+  min-width: 260px;
+}
+
+.prompt,
+.message {
+  margin: 0;
+  color: var(--status-text);
+  font: var(--type-question);
+}
+
+.zone[data-status='error'] .message {
+  color: var(--error-text);
+}
+
+.file {
+  display: flex;
+  gap: var(--space-3-5);
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-highlight);
+  background: var(--canvas);
+  color: var(--accent);
+}
+
+.check {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--panel);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: start;
+}
+
+.name {
+  color: var(--panel-text);
+  font: var(--type-link);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* Without the brand's field beside them, the box's parts sit in its middle: before a file, a drop
+   area, its tile over its prompt; and after a file it couldn't read, that file over the reason. */
+.zone:is([data-status='empty'], [data-status='error']) .body {
+  align-items: center;
+  text-align: center;
+}
+
+.zone[data-status='empty'] .file {
+  flex-direction: column;
+}
+
+/* Before a file: a resume as fillfree reads one, set down at a slant, with what matters on the
+   highlighter. Decoration: the prompt under it says what to do. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  width: 64px;
+  padding: var(--space-3) var(--space-2-5);
+  border: var(--border-hairline) solid var(--upcoming-ring);
+  border-radius: var(--radius-highlight);
+  background: var(--canvas);
+  transform: rotate(-6deg);
+}
+
+.rule,
+.marked {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-ring);
+}
+
+.marked {
+  width: 62%;
+  height: 9px;
+  border-radius: var(--radius-checkbox);
+  background: var(--mark-fill);
+}
+
+.rule:nth-child(3) {
+  width: 82%;
+}
+
+.marked:nth-child(4) {
+  width: 74%;
+}
+
+.rule:nth-child(5) {
+  width: 54%;
+}
+
+.hint {
+  max-width: 700px;
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-question);
+}
+
+.hint a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: center;
+}
+
+/* Heard, not seen: the live region that announces each change. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/* A file dragged over the page: the whole page takes it. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: in var(--moment-in) ease both;
+}
+
+.overlay::before {
+  position: absolute;
+  inset: 0;
+  background: var(--canvas);
+  opacity: 0.92;
+  content: '';
+}
+
+.overlayText {
+  position: relative;
+  margin: 0;
+  padding: var(--space-8) var(--space-10);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Too narrow for the field beside the file: the words carry it. */
+@media (width <= 600px) {
+  .field {
+    display: none;
+  }
+}

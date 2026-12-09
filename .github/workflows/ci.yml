@@ -1,0 +1,93 @@
+# The checks `pnpm check` runs, on GitHub's machines rather than locally, and the release builds,
+# split into jobs that run side by side: the fast checks, the unit tests in Node, the unit tests in
+# each browser, split over runners, and the builds for Chrome, Edge and Firefox. On a pull request,
+# formatting, lint and the unit tests look only at what the change reaches, or at everything when it
+# touches what they read themselves (`scripts/ci/changed.ts`); on main they run in full after each
+# merge. The end-to-end tests don't run here: on a two-core runner they took about 50 minutes of
+# machine time a run, and three of them and Firefox's smoke tests fail on Linux only. A newer push
+# to a pull request cancels its older run, so no minutes go on a commit that's been replaced. Every
+# job is bounded, so a stuck one can't run up minutes.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  # A pull request's runs share its branch's group; main's each get their own and are never cut.
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Format, lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # On a pull request, the commit it merges onto as well, which `pnpm ci:changed` compares with.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      - uses: ./.github/actions/setup
+      - run: pnpm ci:changed format
+      - run: pnpm ci:changed lint
+      - run: pnpm lint:css
+      - run: pnpm typecheck
+
+  unit:
+    name: Unit tests in Node
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # On a pull request, the commit it merges onto as well, which `pnpm ci:changed` compares with.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      - uses: ./.github/actions/setup
+      - run: pnpm ci:changed node
+
+  unit-browser:
+    name: Unit tests in ${{ matrix.browser }} (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # A runner's two cores are what the browser tests wait for, so Firefox's, the slowest job,
+        # are split over three runners. Chromium's took as long split in two as whole, Vitest's
+        # halves being uneven, so they run whole.
+        include:
+          - { browser: chromium, shard: 1/1 }
+          - { browser: firefox, shard: 1/3 }
+          - { browser: firefox, shard: 2/3 }
+          - { browser: firefox, shard: 3/3 }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # On a pull request, the commit it merges onto as well, which `pnpm ci:changed` compares with.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      - uses: ./.github/actions/setup
+      - id: plan
+        run: pnpm ci:changed ${{ matrix.browser }} --shard ${{ matrix.shard }} --plan
+      - if: steps.plan.outputs.run == 'true'
+        uses: ./.github/actions/browsers
+        with:
+          browsers: ${{ matrix.browser }}
+      - if: steps.plan.outputs.run == 'true'
+        run: pnpm ci:changed ${{ matrix.browser }} --shard ${{ matrix.shard }}
+
+  builds:
+    name: Builds for Chrome, Edge and Firefox
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: pnpm build:edge
+      - run: pnpm build:firefox
+      - run: pnpm lint:firefox

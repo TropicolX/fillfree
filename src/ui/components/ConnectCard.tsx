@@ -1,0 +1,86 @@
+import { useId, type ReactNode } from 'react';
+import { Highlighter } from './Brand';
+import styles from './connect-card.module.css';
+import { at } from './moment';
+import moment from './moment.module.css';
+
+/**
+ * How a connect card looks: open to connect, connected, not something this device can use, or quiet,
+ * for the ways in after the main ones.
+ */
+export type ConnectLook = 'open' | 'connected' | 'unavailable' | 'quiet';
+
+/**
+ * One way to give fillfree an AI, as onboarding's AI step lays them out (its reference): a title,
+ * one plain line on what it is and what it costs, then its action. Once connected, a check sits in
+ * the corner and "Connected" says how it's in use. One this device can't use is drawn dashed, with
+ * no action, and its line says why. A quiet one is drawn on the page itself, with its action.
+ * Connected just now, its check pops and "Connected" sweeps in on the highlighter (SPEC 4.1's
+ * medium moment, timed as the onboarding reference times it).
+ */
+export function ConnectCard({
+  title,
+  line,
+  look = 'open',
+  inUse,
+  action,
+  note,
+  celebrate = false,
+  level = 2,
+}: {
+  title: string;
+  /** What it is and what it costs, in one plain line (SPEC 4.1), or why it can't be used here. */
+  line: ReactNode;
+  look?: ConnectLook;
+  /** Once connected, how it's in use: "using its free models". */
+  inUse?: ReactNode;
+  /** The card's button, or a line on what's happening now. */
+  action?: ReactNode;
+  /** A small line at the foot, such as what happens to what's sent. */
+  note?: ReactNode;
+  /** Connected just now, on this visit: the check pops and "Connected" sweeps in. */
+  celebrate?: boolean;
+  /** Its title's heading level: 3 where the cards sit under a section's own title. */
+  level?: 2 | 3;
+}) {
+  const id = useId();
+  const Title = level === 3 ? 'h3' : 'h2';
+  return (
+    <div className={styles['card']} data-look={look} role="group" aria-labelledby={id}>
+      <div className={styles['head']}>
+        <Title id={id} className={styles['title']}>
+          {title}
+        </Title>
+        <p className={styles['line']}>{line}</p>
+      </div>
+      {look === 'connected' ? (
+        <p className={styles['inUse']}>
+          <Highlighter size="label" {...(celebrate ? { sweepAt: 1 as const } : {})}>
+            Connected
+          </Highlighter>{' '}
+          {inUse}
+        </p>
+      ) : (
+        note !== undefined && <div className={styles['note']}>{note}</div>
+      )}
+      {/* At the card's foot, so the buttons of a row of cards stand on one line, whatever each
+          says above them; what happens to what's sent is said
+          before the button that sends it. */}
+      {(look === 'open' || look === 'quiet') && action !== undefined && (
+        <div className={styles['action']}>{action}</div>
+      )}
+      {look === 'connected' && note !== undefined && <div className={styles['note']}>{note}</div>}
+      {look === 'connected' && (
+        <span
+          className={`${styles['badge'] ?? ''} ${celebrate ? (moment['pop'] ?? '') : ''}`}
+          aria-hidden="true"
+          {...(celebrate ? at(0) : {})}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+            <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      )}
+    </div>
+  );
+}

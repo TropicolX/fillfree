@@ -1,0 +1,966 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import greenhouse from '../../e2e/sites/greenhouse/application.html?raw';
+import lever from '../../e2e/sites/lever/application.html?raw';
+import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
+import { formIn } from '../app/panel/beside';
+import type { Answers } from '../engine/plan';
+import { createListener, type Transport } from '../messaging/protocol';
+import { pageHandlers } from '../page/answer';
+import { PageContract } from '../page/contract';
+import { ElementIds } from '../page/snapshot/ids';
+import { Profile } from '../profiles/profile';
+import { heardOn } from '../questions/heard';
+import type { AgentElement } from './action';
+import { drivenPage, type Answered, type Where } from './driver';
+import { runAgent, type AgentPage } from './loop';
+
+/*
+ * The agent's loop driving a real page: the Lever stand-in in a frame of its own,
+ * its scripts running, fillfree's script's handlers on it, and a model that plays back a script.
+ * Messages go to the handlers as the browser would carry them, checked both ways.
+ */
+
+const EXTENSION = 'fillfree-test';
+const FRAME = 'lever-frame';
+const BUDGET = { turns: 10, ms: 60_000 };
+const GOAL = 'Fill the application for Harbour Pilot at Practice Studio up to its submit button.';
+const LEVER = 'https://jobs.lever.co/practice-studio/4c1d9a7e-52b3-4f60-8e1a-7d3c2b1a0f9e/apply';
+const AUTO = { mode: 'auto-submit' as const, sentToday: 0, dailyCap: 10 };
+const GREENHOUSE = 'https://job-boards.greenhouse.io/practicestudio/jobs/4100';
+
+/** A made-up person, with a start date saved on "answer once" and nothing on sponsorship. */
+const PERSON: Answers = {
+  profile: Profile.parse({
+    id: 'p1',
+    createdAt: 1,
+    updatedAt: 1,
+    name: 'Harbour work',
+    contact: { fullName: 'Linnea Haverkamp', email: 'linnea.h@example.com' },
+  }),
+  saved: [{ topic: 'start', choice: 'two-weeks', date: null }],
+  workIn: null,
+};
+
+afterEach(() => {
+  document.body.replaceChildren();
+  for (const style of document.head.querySelectorAll('style[data-copied-style]')) style.remove();
+});
+
+/**
+ * A stand-in's page as this page, its styles and its scripts running. It goes into this page
+ * itself, not a frame: the page reader knows a field by its kind of element, and a frame's
+ * elements are another window's kinds.
+ */
+function show(html: string) {
+  for (const style of document.head.querySelectorAll('style[data-copied-style]')) style.remove();
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  for (const style of parsed.head.querySelectorAll('style')) {
+    const kept = document.createElement('style');
+    kept.dataset['copiedStyle'] = '';
+    kept.textContent = style.textContent;
+    document.head.append(kept);
+  }
+  document.body.replaceChildren(
+    ...[...parsed.body.childNodes].map((node) => document.importNode(node, true)),
+  );
+  // A script copied in doesn't run; one made here does, as the page's own would.
+  for (const copied of document.body.querySelectorAll('script')) {
+    const script = document.createElement('script');
+    script.textContent = copied.textContent;
+    copied.replaceWith(script);
+  }
+}
+
+/**
+ * A line to fillfree's script's handlers on this page, under a frame's name, as the panel holds
+ * one to a frame. `gone` says when the frame has gone, and its script answers nothing.
+ */
+function lineTo(frame: string, gone = () => false): Where {
+  const handlers = pageHandlers(document, new ElementIds(), frame);
+  const listener = createListener(PageContract, handlers, EXTENSION, frame);
+  const transport: Transport = (envelope) =>
+    new Promise((done) => {
+      if (gone() || listener(envelope, { id: EXTENSION }, done) === undefined) done(undefined);
+    });
+  return { frame, transport, form: formIn(0, frame, transport) };
+}
+
+/** The Lever stand-in as this page, and the agent's page driving it. */
+function onLever(wait?: (ms: number) => Promise<void>, answers: Answers = PERSON) {
+  show(lever);
+  const where = lineTo(FRAME);
+  const driver = drivenPage({
+    locate: () => Promise.resolve(where),
+    answers,
+    ...(wait === undefined ? {} : { wait }),
+  });
+  return { page: document, driver };
+}
+
+const step = (action: object): ScriptStep => ({ value: { step: action } });
+
+/**
+ * The person answers the Lever stand-in's two questions only they can, on the page, as they
+ * would before letting fillfree send it: a run never comes to a submit with one unanswered
+ * (SPEC 2.4).
+ */
+function answerTheirs(page: Document) {
+  for (const [field, choice] of [
+    ['field0', 'Yes'],
+    ['field1', 'No'],
+  ] as const) {
+    page.querySelector<HTMLInputElement>(`input[name$="[${field}]"][value="${choice}"]`)?.click();
+  }
+}
+
+describe('the agent’s loop on a real page', () => {
+  it('fills a fixture page in one call: what code allows goes in, and the model is told which it refused and why', async () => {
+    const { page, driver } = onLever();
+    const { elements } = await driver.read();
+    const idOf = (words: string) => elements.find(({ label }) => label.includes(words))?.id ?? '';
+    const why = idOf('What draws you to working on the water?');
+    const languages = idOf('Which languages do you work in?');
+    const start = idOf('When could you start?');
+    const sponsorship = idOf('need sponsorship');
+    const model = scriptedProvider([
+      step({
+        action: 'fill_page',
+        fills: [
+          { id: why, value: 'I grew up working the ferries.' },
+          { id: 'e999', value: 'Anything' },
+          { id: languages, value: 'Klingon' },
+          { id: start, value: 'Tomorrow' },
+          { id: sponsorship, value: 'No' },
+        ],
+      }),
+      step({ action: 'stop', reason: 'Everything I can answer is in.' }),
+    ]);
+
+    const run = await runAgent({ goal: GOAL, page: driver, model, budget: BUDGET });
+
+    expect(run.ending).toEqual({ why: 'stopped', reason: 'Everything I can answer is in.' });
+    // Code went first: the name, the email and the start date saved on "answer once".
+    const named = (name: string) => page.querySelector<HTMLInputElement>(`[name="${name}"]`);
+    expect(named('name')?.value).toBe('Linnea Haverkamp');
+    expect(named('email')?.value).toBe('linnea.h@example.com');
+    const select = page.querySelector<HTMLSelectElement>('select');
+    expect(select?.value).toBe('In two weeks');
+    // The model's one call: its open answer went in, and the four it couldn't were refused.
+    const answered = page.querySelector<HTMLTextAreaElement>('textarea:not([name="comments"])');
+    expect(answered?.value).toBe('I grew up working the ferries.');
+    expect(page.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
+    expect(run.log[0]?.refused?.map(({ id }) => id)).toEqual([
+      'e999',
+      languages,
+      start,
+      sponsorship,
+    ]);
+    expect(page.querySelectorAll('input[type="checkbox"]:checked')).toHaveLength(0);
+    // And the next turn's memory tells the model which and why.
+    const told = JSON.stringify(model.requests[1]);
+    expect(told).toContain('e999 not filled (There is no e999 on this page.)');
+    expect(told).toContain(
+      `${languages} not filled (\\"Klingon\\" is not one of ${languages}'s choices.)`,
+    );
+    expect(told).toContain(`${start} not filled (${start} is the person's to answer`);
+    expect(told).toContain(`${sponsorship} not filled`);
+  });
+
+  it('keeps a never-guessed question from the model though it has a saved answer code couldn’t put in', async () => {
+    const { page, driver } = onLever(() => Promise.resolve());
+    // The start date has a saved answer, and the site takes nothing in its list.
+    page.querySelector('select')?.setAttribute('disabled', '');
+    const { elements } = await driver.read();
+    await driver.codeFirst();
+    page.querySelector('select')?.removeAttribute('disabled');
+    const start = elements.find(({ label }) => label.includes('When could you start?'));
+
+    const after = await driver.read();
+
+    expect(start?.guarded).toBe(true);
+    expect(after.elements.find(({ id }) => id === start?.id)?.guarded).toBe(true);
+    expect(page.querySelector('select')?.value).toBe('');
+  });
+
+  it('stops for a test before its model is asked, then keeps it from the model: its fill refused, the person’s to do until they have, guarded after (SPEC 2.4)', async () => {
+    const { page, driver } = onLever(() => Promise.resolve());
+    answerTheirs(page);
+    // The stand-in's open question, asked as a test of what they know.
+    for (const words of page.querySelectorAll('.words')) {
+      if (words.textContent === 'What draws you to working on the water?') {
+        words.textContent = 'How would you design a rate limiter?';
+      }
+    }
+    const found = [{ assessment: 'test', label: 'How would you design a rate limiter?' }];
+    const asked = async () =>
+      (await driver.read()).elements.find(({ label }) => label.includes('rate limiter'));
+    const test = await asked();
+    expect(test).toMatchObject({ guarded: true, theirs: true, assessment: true });
+    expect((await driver.read()).assessments).toEqual(found);
+    const model = scriptedProvider([
+      step({ action: 'fill_page', fills: [{ id: test?.id, value: 'A token bucket.' }] }),
+      step({ action: 'stop', reason: 'Everything I can answer is in.' }),
+    ]);
+    const remembered = { newWords: false };
+    const go = () => runAgent({ goal: GOAL, page: driver, model, budget: BUDGET, remembered });
+
+    // It stops for them before the model is asked; once they carry on, the model is asked.
+    const stopped = await go();
+    const requested = model.requests.length;
+    const run = await go();
+
+    expect(stopped.ending).toEqual({ why: 'paused', pause: { why: 'assessment', found } });
+    expect(requested).toBe(0);
+    expect(JSON.stringify(model.requests)).not.toContain('rate limiter');
+    const answer = page.querySelector<HTMLTextAreaElement>('textarea:not([name="comments"])');
+    expect(answer?.value).toBe('');
+    // Its one fill refused, the model is told why.
+    expect(run.log[0]?.waited).toBe(
+      `${test?.id ?? ''}: ${test?.id ?? ''} is the person's to answer: fillfree never answers it.`,
+    );
+    // Done by them on the page, it's no longer theirs to do or to stop for, and still not the
+    // model's.
+    if (answer !== null) answer.value = 'A token bucket per caller, refilled each second.';
+    expect(await asked()).toMatchObject({ guarded: true, assessment: true });
+    expect((await asked())?.theirs).toBeUndefined();
+    expect((await driver.read()).assessments).toBeUndefined();
+  });
+
+  it('stops for what starts an assessment, then never presses it: the model is told it’s the person’s, and the page never hears it (SPEC 2.4)', async () => {
+    const { page, driver } = onLever(() => Promise.resolve());
+    let started = 0;
+    const start = page.createElement('button');
+    start.type = 'button';
+    start.textContent = 'Start the 30-minute test';
+    start.addEventListener('click', () => (started += 1));
+    page.querySelector('form')?.append(start);
+    const shown = (await driver.read()).elements.find(({ label }) => label.includes('30-minute'));
+    expect(shown).toMatchObject({ role: 'button', guarded: true, assessment: true });
+    const model = scriptedProvider([
+      step({ action: 'click', id: shown?.id }),
+      step({ action: 'stop', reason: 'Everything I can answer is in.' }),
+    ]);
+    const remembered = { newWords: false };
+    const go = () => runAgent({ goal: GOAL, page: driver, model, budget: BUDGET, remembered });
+
+    const stopped = await go();
+    const run = await go();
+
+    expect(stopped.ending).toEqual({
+      why: 'paused',
+      pause: {
+        why: 'assessment',
+        found: [{ assessment: 'timed', label: 'Start the 30-minute test' }],
+      },
+    });
+    expect(run.log[0]?.waited).toBe(
+      `${shown?.id ?? ''} starts an assessment: it's the person's to do.`,
+    );
+    expect(run.ending).toEqual({ why: 'asked', question: 'Start the 30-minute test' });
+    expect(JSON.stringify(model.requests)).not.toContain('30-minute');
+    // Pressed by fillfree's script anyway, it isn't: the page takes no click from it.
+    expect(await driver.click(shown?.id ?? '')).toMatchObject({ done: false });
+    expect(started).toBe(0);
+  });
+
+  it('keeps how they heard of the job from the model, and says it from where fillfree found it', async () => {
+    const heardOf = async (driver: ReturnType<typeof onLever>['driver']) =>
+      (await driver.read()).elements.find(({ label }) => label.includes('How did you hear'));
+
+    // A page they came to themselves: theirs, and as the form doesn't need it, no run waits on it.
+    const theirs = onLever(() => Promise.resolve());
+    await theirs.driver.read();
+    await theirs.driver.codeFirst();
+    const left = await heardOf(theirs.driver);
+    expect(left?.guarded).toBe(true);
+    expect([left?.value, left?.theirs]).toEqual([undefined, undefined]);
+
+    // A job fillfree found on the employer's board: code says so.
+    const heard = heardOn('lever');
+    const found = onLever(() => Promise.resolve(), heard && { ...PERSON, heard });
+    await found.driver.read();
+    await found.driver.codeFirst();
+    expect(await heardOf(found.driver)).toMatchObject({
+      guarded: true,
+      value: 'Your careers page',
+    });
+  });
+
+  it('keeps years with a skill from the model: code answers what the resume dates, and the rest is the person’s', async () => {
+    // Two whole years with radar, from 2018 to 2020; sonar in the skills list alone, undated.
+    const profile = Profile.parse({
+      ...PERSON.profile,
+      experience: [
+        {
+          id: 'j1',
+          company: 'Harbour Ferries',
+          title: 'Deck officer',
+          start: '2018-01',
+          end: '2020-01',
+          highlights: ['Plotted every crossing on the radar'],
+        },
+      ],
+      skills: [{ id: 's1', name: 'Sonar' }],
+    });
+    show(`
+      <form>
+        <label>How many years of experience do you have with radar? <input name="radar"></label>
+        <fieldset>
+          <legend>Do you have 3+ years of experience with radar?</legend>
+          <label><input type="radio" name="more" value="Yes" required> Yes</label>
+          <label><input type="radio" name="more" value="No" required> No</label>
+        </fieldset>
+        <label>How many years of experience do you have with sonar? <input name="sonar" required></label>
+        <button type="submit">Submit application</button>
+      </form>
+    `);
+    const where = lineTo(FRAME);
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: { ...PERSON, profile },
+      wait: () => Promise.resolve(),
+    });
+    await driver.read();
+    await driver.codeFirst();
+
+    const { elements } = await driver.read();
+    const asked = (words: string) => elements.find(({ label }) => label.includes(words));
+    // Code put in the years the resume shows; the model may touch none of the three.
+    expect(document.querySelector<HTMLInputElement>('[name="radar"]')?.value).toBe('2');
+    expect(asked('with radar?')).toMatchObject({ guarded: true, value: '2' });
+    // A yes they haven't the years for, and years it can't date: theirs, as the form needs them.
+    expect(asked('3+ years')).toMatchObject({ guarded: true, theirs: true });
+    expect(asked('with sonar?')).toMatchObject({ guarded: true, theirs: true });
+  });
+
+  it('marks a question it never guesses as the person’s while it’s unanswered, not once answered, nor while locked', async () => {
+    const { page, driver } = onLever(() => Promise.resolve());
+    const theirs = async () =>
+      (await driver.read()).elements
+        .filter((each) => each.theirs === true)
+        .map(({ label }) => label);
+
+    // The start date has a saved answer, so it's code's; the other two are the person's.
+    expect(await theirs()).toEqual([
+      expect.stringContaining('legally authorised to work'),
+      expect.stringContaining('need sponsorship'),
+    ]);
+    for (const radio of page.querySelectorAll<HTMLInputElement>('input[name$="[field1]"]')) {
+      radio.disabled = true;
+    }
+    expect(await theirs()).toEqual([expect.stringContaining('legally authorised to work')]);
+    answerTheirs(page);
+    expect(await theirs()).toEqual([]);
+  });
+
+  it('ends a submit the site takes, with no answer in the browser, with one application and the person asked', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    answerTheirs(shown);
+    // The stand-in as it is at its own address, an employer's board on Lever, where auto-submit
+    // may press a submit. Its button counts the application, as the site's server would, and
+    // the page shows nothing after: the browser never hears whether it went.
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+    };
+    const submit = (await page.read()).elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'click', id: submit }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    expect(run.ending).toEqual({ why: 'paused', pause: { why: 'submit-unclear' } });
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(1);
+    // Never pressed again: the model isn't even asked a second time.
+    expect(model.remaining()).toBe(1);
+  });
+
+  it('answers the right to work where the job is, as its board says, as the panel’s fill does', async () => {
+    const authorised = 'input[name="cards[7a1c2e4b-0d3f-4a5b-8c6d-9e0f1a2b3c4d][field0]"]:checked';
+    // A person who can work in Norway, as "answer once" keeps it, on a job its board says is there.
+    const person: Answers = {
+      ...PERSON,
+      saved: [...PERSON.saved, { topic: 'work', country: 'NO', choice: 'yes' }],
+      workIn: ['NO'],
+    };
+    const asked: string[] = [];
+    const fill = async (whereIs?: (address: string) => Promise<readonly string[]>) => {
+      show(lever);
+      const where = lineTo(FRAME);
+      const driver = drivenPage({
+        locate: () => Promise.resolve(where),
+        answers: person,
+        ...(whereIs === undefined ? {} : { whereIs }),
+        wait: () => Promise.resolve(),
+      });
+      await driver.read();
+      await driver.codeFirst();
+      await driver.read();
+      return document.querySelector<HTMLInputElement>(authorised)?.value;
+    };
+
+    const known = await fill((address) => {
+      asked.push(address);
+      return Promise.resolve(['NO']);
+    });
+    const unknown = await fill();
+
+    expect(known).toBe('Yes');
+    // Asked once for the page's address, however often it's read.
+    expect(asked).toEqual([location.href]);
+    expect(unknown).toBeUndefined();
+  });
+
+  it('types no words that name another company the person is applying to, and says why', async () => {
+    const theirs = { applying: ['Harbour Ferries', 'Practice Studio'], worked: ['Pier Cafe'] };
+    const company = { name: 'Practice Studio', names: ['Practice Studio', 'practice-studio'] };
+    const asked: string[] = [];
+    const run = async (answers: Answers) => {
+      show(lever);
+      const where = lineTo(FRAME);
+      const driver = drivenPage({
+        locate: () => Promise.resolve(where),
+        answers,
+        wait: () => Promise.resolve(),
+        namesAt: (address) => {
+          asked.push(address);
+          return Promise.resolve({ company, theirs });
+        },
+      });
+      const read = await driver.read();
+      const id = read.elements.find(({ label }) => label.includes('working on the water?'))?.id;
+      const typed = async (words: string) => {
+        const outcome = await driver.fill(id ?? '', words);
+        const after = await driver.read();
+        return { outcome, value: after.elements.find((each) => each.id === id)?.value };
+      };
+      return {
+        named: await typed('Harbour Ferries runs the crossing I grew up on.'),
+        theirs: await typed('Pier Cafe taught me knots, and Practice Studio has the boats.'),
+      };
+    };
+
+    // A queued application's answers say whose names count: nothing is asked of the page.
+    const queued = await run({ ...PERSON, company, theirs });
+    expect(asked).toEqual([]);
+    // The panel's run asks them of the page, once a run.
+    const panel = await run(PERSON);
+    expect(asked).toEqual([location.href]);
+
+    for (const { named, theirs: own } of [queued, panel]) {
+      expect(named).toEqual({
+        outcome: {
+          done: false,
+          why: 'it names Harbour Ferries, which the person is also applying to: write it without that name',
+        },
+        // Nothing in the field: an empty one carries no value.
+        value: undefined,
+      });
+      expect(own).toMatchObject({
+        outcome: { done: true },
+        value: 'Pier Cafe taught me knots, and Practice Studio has the boats.',
+      });
+    }
+  });
+
+  it('types a choice into a list of the form’s that shows its choices once opened', async () => {
+    // A group's form asking which of its companies, in a list of its own that shows nothing yet.
+    show(`
+      <form>
+        <label for="which">Which of our companies?</label>
+        <input id="which" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+        <ul id="which-list" role="listbox" hidden></ul>
+      </form>
+    `);
+    const input = document.querySelector<HTMLInputElement>('#which');
+    const list = document.querySelector<HTMLUListElement>('#which-list');
+    if (input === null || list === null) throw new Error('no list');
+    input.addEventListener('input', () => {
+      const words = input.value.toLowerCase();
+      list.replaceChildren();
+      for (const name of ['Harbour Ferries', 'Practice Studio']) {
+        if (words === '' || !name.toLowerCase().includes(words)) continue;
+        const option = document.createElement('li');
+        option.setAttribute('role', 'option');
+        option.textContent = name;
+        option.addEventListener('click', () => {
+          input.value = name;
+          list.hidden = true;
+          input.setAttribute('aria-expanded', 'false');
+        });
+        list.append(option);
+      }
+      list.hidden = list.children.length === 0;
+      input.setAttribute('aria-controls', 'which-list');
+      input.setAttribute('aria-expanded', String(!list.hidden));
+    });
+    const where = lineTo(FRAME);
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: {
+        ...PERSON,
+        theirs: { applying: ['Harbour Ferries'], worked: [] },
+        company: { name: 'Practice Studio', names: ['Practice Studio'] },
+      },
+      wait: () => Promise.resolve(),
+    });
+    const read = await driver.read();
+    const which = read.elements.find(({ label }) => label.includes('Which of our companies?'));
+    expect(which).toMatchObject({ role: 'combobox' });
+
+    // The form names its own choices, so a company among them is no leftover.
+    expect(await driver.fill(which?.id ?? '', 'Harbour Ferries')).toMatchObject({ done: true });
+    expect(input.value).toBe('Harbour Ferries');
+  });
+
+  it('marks new words: the model’s draft, and anything typed, but not what code put in', async () => {
+    const { page, driver } = onLever(() => Promise.resolve());
+    // Code acts on the page as last read, as the loop has it.
+    await driver.read();
+    expect(await driver.codeFirst()).toBeGreaterThan(0);
+    const before = await driver.read();
+    const why = before.elements.find(({ label }) => label.includes('working on the water?'));
+    // Typed by someone, words the profile doesn't hold.
+    const email = page.querySelector<HTMLInputElement>('[name="email"]');
+    await driver.fill(why?.id ?? '', 'I grew up working the ferries.');
+
+    const named = (after: typeof before, words: string) =>
+      after.elements.find(({ label }) => label.includes(words));
+    const filled = await driver.read();
+    if (email) {
+      email.value = 'someone.else@example.com';
+      email.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const typed = await driver.read();
+
+    expect(before.elements.filter(({ newWords }) => newWords === true)).toEqual([]);
+    expect(named(filled, 'working on the water?')?.newWords).toBe(true);
+    // Code's own words, from the profile, are the person's: not new.
+    expect(named(filled, 'Full name')).toMatchObject({ value: 'Linnea Haverkamp' });
+    expect(named(filled, 'Full name')).not.toHaveProperty('newWords');
+    expect(named(filled, 'Email')).toMatchObject({ value: 'linnea.h@example.com' });
+    expect(named(filled, 'Email')).not.toHaveProperty('newWords');
+    expect(named(typed, 'Email')).toMatchObject({
+      value: 'someone.else@example.com',
+      newWords: true,
+    });
+  });
+
+  it('holds a form with the model’s draft for the person in auto-submit, and sends nothing', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    answerTheirs(shown);
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+    };
+    const { elements } = await page.read();
+    const why = elements.find(({ label }) => label.includes('working on the water?'))?.id;
+    const submit = elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'fill', id: why, value: 'I grew up working the ferries.' }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    expect(run.ending).toMatchObject({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', action: { action: 'click', id: submit } },
+    });
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(0);
+  });
+
+  it('says where each answer came from: their profile, “answer once”, an answer kept from a form and its company, or new (SPEC 2.4)', async () => {
+    const kept: Answers = {
+      ...PERSON,
+      kept: [
+        {
+          question: 'What draws you to working on the water?',
+          words: 'Harbour Ferries runs the routes I grew up on, and I want to keep them running.',
+          company: 'Harbour Ferries',
+        },
+      ],
+      company: { name: 'Practice Studio', names: ['Practice Studio'] },
+    };
+    const { page, driver } = onLever(() => Promise.resolve(), kept);
+    await driver.read();
+    expect(await driver.codeFirst()).toBeGreaterThan(0);
+    // The person's own choices, and words typed that fillfree doesn't hold.
+    answerTheirs(page);
+    const org = (await driver.read()).elements.find(({ label }) => label === 'Current company');
+    await driver.fill(org?.id ?? '', 'Pier Cafe');
+
+    const { elements } = await driver.read();
+    const named = (words: string) => elements.find(({ label }) => label.includes(words));
+
+    expect(named('Full name')?.came).toEqual({ from: 'profile' });
+    expect(named('Email')?.came).toEqual({ from: 'profile' });
+    expect(named('When could you start?')?.came).toEqual({ from: 'saved' });
+    expect(named('working on the water?')?.came).toEqual({
+      from: 'kept',
+      company: 'Harbour Ferries',
+    });
+    expect(named('legally authorised')?.came).toEqual({ from: 'new' });
+    expect(named('Current company')).toMatchObject({ came: { from: 'new' }, newWords: true });
+    // Nothing in it, nothing to say.
+    expect(named('Phone')).not.toHaveProperty('came');
+
+    // Words typed are code's only as they are: in other letters, they're new. And what the
+    // person can't change says nothing.
+    const fullName = page.querySelector<HTMLInputElement>('[name="name"]');
+    if (fullName) {
+      fullName.value = 'linnea haverkamp';
+      fullName.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const email = page.querySelector<HTMLInputElement>('[name="email"]');
+    if (email) email.disabled = true;
+    const after = (await driver.read()).elements;
+    expect(after.find(({ label }) => label.includes('Full name'))).toMatchObject({
+      came: { from: 'new' },
+      newWords: true,
+    });
+    expect(after.find(({ label }) => label.includes('Email'))).not.toHaveProperty('came');
+  });
+
+  it('says a list that shows its choices only once opened holds code’s answer only where code chose what it holds, in this run or one before, and else a new one', async () => {
+    show(greenhouse);
+    const where = lineTo(FRAME);
+    const answers: Answers = {
+      ...PERSON,
+      saved: [...PERSON.saved, { topic: 'gender', choice: 'woman' }],
+      heard: heardOn('greenhouse'),
+    };
+    const driving = (answeredAt?: () => Promise<readonly Answered[]>) =>
+      drivenPage({
+        locate: () => Promise.resolve(where),
+        answers,
+        wait: () => Promise.resolve(),
+        ...(answeredAt === undefined ? {} : { answeredAt }),
+      });
+    const filling = driving();
+    await filling.read();
+    expect(await filling.codeFirst()).toBeGreaterThan(0);
+    const named = (elements: readonly AgentElement[], words: string) =>
+      elements.find(({ label }) => label.startsWith(words));
+    const heard = "Practice Studio's own site";
+
+    // Read closed, each list shows only the choice it holds: the run chose it once open.
+    const { elements } = await filling.read();
+    expect(named(elements, 'Gender')).toMatchObject({ value: 'Female', came: { from: 'saved' } });
+    expect(named(elements, 'How did you hear')).toMatchObject({
+      value: heard,
+      came: { from: 'job' },
+    });
+    // A run carried on later knows it from the record the first one kept.
+    const kept = [
+      { question: 'Gender', answer: 'Female', came: { from: 'saved' as const } },
+      {
+        question: 'How did you hear about this job?',
+        answer: 'A job board',
+        came: { from: 'job' as const },
+      },
+    ];
+    const later = (await driving(() => Promise.resolve(kept)).read()).elements;
+    expect(named(later, 'Gender')).toMatchObject({ came: { from: 'saved' } });
+    // One that holds another choice than code made, as the record has it, is new.
+    expect(named(later, 'How did you hear')).toMatchObject({ value: heard, came: { from: 'new' } });
+    // With nothing known of what code chose, a list's choice is new, though code might have
+    // chosen it: whether it would, among choices that aren't shown, can't be told.
+    const unknown = (await driving().read()).elements;
+    expect(named(unknown, 'Gender')).toMatchObject({ value: 'Female', came: { from: 'new' } });
+    // A record that can't be read is none: the run's own choices still count.
+    show(greenhouse);
+    const fresh = lineTo('greenhouse-again');
+    const unread = drivenPage({
+      locate: () => Promise.resolve(fresh),
+      answers,
+      wait: () => Promise.resolve(),
+      answeredAt: () => Promise.reject(new Error('The database is shut.')),
+    });
+    await unread.read();
+    expect(await unread.codeFirst()).toBeGreaterThan(0);
+    expect(named((await unread.read()).elements, 'Gender')).toMatchObject({
+      came: { from: 'saved' },
+    });
+  });
+
+  it('sends a form in auto-submit whose open question went in from what they kept, as they approved it but for the company’s name (SPEC 2.4)', async () => {
+    // A queue's fill: what they approved for the question at another company, kept.
+    const kept: Answers = {
+      ...PERSON,
+      kept: [
+        {
+          question: 'What draws you to working on the water?',
+          words: 'Harbour Ferries runs the routes I grew up on, and I want to keep them running.',
+          company: 'Harbour Ferries',
+        },
+      ],
+      company: { name: 'Practice Studio', names: ['Practice Studio'] },
+    };
+    const { page: shown, driver } = onLever(() => Promise.resolve(), kept);
+    answerTheirs(shown);
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+    };
+    const submit = (await page.read()).elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'click', id: submit }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    expect(run.ending).toEqual({ why: 'paused', pause: { why: 'submit-unclear' } });
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(1);
+    const why = (await driver.read()).elements.find(({ label }) =>
+      label.includes('working on the water?'),
+    );
+    expect(why).toMatchObject({
+      value: 'Practice Studio runs the routes I grew up on, and I want to keep them running.',
+    });
+    expect(why).not.toHaveProperty('newWords');
+  });
+
+  it('waits for a page still drawing its form, as a posting can for over 16 seconds', async () => {
+    let looks = 0;
+    let drawn: ChildNode[] = [];
+    const { driver } = onLever(() => {
+      looks += 1;
+      if (looks === 3) document.body.replaceChildren(...drawn);
+      return Promise.resolve();
+    });
+    drawn = [...document.body.childNodes];
+    document.body.replaceChildren();
+
+    const { elements } = await driver.read();
+
+    expect(looks).toBe(3);
+    expect(elements.find(({ submits }) => submits === true)?.label).toBe('Submit application');
+  });
+
+  it('reads the form’s own sentence asking applicants not to use AI, where it has one (SPEC 2.4)', async () => {
+    const { page, driver } = onLever(() => Promise.resolve());
+    expect((await driver.read()).asksNoAi).toBeUndefined();
+
+    const box = page.querySelector('textarea');
+    if (box === null) throw new Error('The stand-in has no long answer.');
+    const hint = page.createElement('p');
+    hint.id = 'no-ai-hint';
+    hint.textContent = 'Do not use AI tools to write your answers.';
+    box.before(hint);
+    box.setAttribute('aria-describedby', hint.id);
+
+    expect((await driver.read()).asksNoAi).toBe('Do not use AI tools to write your answers.');
+  });
+
+  it('reads what may be pressed and what’s in the way, presses one, and watches a submit', async () => {
+    const { page, driver } = onLever(() => Promise.resolve());
+
+    const { elements, blocker } = await driver.read();
+    const submit = elements.find(({ submits }) => submits === true);
+    const accept = elements.find(({ label }) => label === 'Accept');
+
+    expect(blocker).toBeUndefined();
+    expect(submit?.label).toBe('Submit application');
+    expect(await driver.click(accept?.id ?? '')).toEqual({ done: true });
+    expect(await driver.click('e999')).toEqual({
+      done: false,
+      why: 'it is no longer on the page',
+    });
+    // The stand-in shows nothing after a submit, so it can't be told: watched, then unknown.
+    page.querySelector<HTMLButtonElement>('#visible-submit')?.click();
+    expect(await driver.sent()).toBe('unknown');
+  });
+});
+
+describe('the agent’s page, as pages move on', () => {
+  const now = () => Promise.resolve();
+
+  it('finds its form again in a new frame once the one it had stops answering', async () => {
+    show(lever);
+    let moved = false;
+    const first = lineTo('frame-first', () => moved);
+    const second = lineTo('frame-second');
+    let looked = 0;
+    const driver = drivenPage({
+      locate: () => {
+        looked += 1;
+        return Promise.resolve(moved ? second : first);
+      },
+      answers: PERSON,
+      wait: now,
+    });
+    const before = await driver.read();
+
+    // The page moves on, as a submit or a link can take it: the old frame answers nothing.
+    moved = true;
+    const after = await driver.read();
+
+    expect(looked).toBe(2);
+    expect(after.elements.map(({ label }) => label)).toEqual(
+      before.elements.map(({ label }) => label),
+    );
+    expect(await driver.scroll('down')).toEqual({ done: true });
+  });
+
+  it('never sends a press again to the page it took the page on to', async () => {
+    show(lever);
+    let moved = false;
+    const first = lineTo('frame-first', () => moved);
+    const second = lineTo('frame-second');
+    const asked: string[] = [];
+    const watched: Where = {
+      ...second,
+      transport: (envelope) => {
+        asked.push((envelope as { type: string }).type);
+        return second.transport(envelope);
+      },
+    };
+    // The first frame takes a press, and the page moves on before its answer comes back.
+    const pressing: Where = {
+      ...first,
+      transport: (envelope) => {
+        if ((envelope as { type: string }).type !== 'pressAction') return first.transport(envelope);
+        moved = true;
+        return Promise.resolve(undefined);
+      },
+    };
+    const driver = drivenPage({
+      locate: () => Promise.resolve(moved ? watched : pressing),
+      answers: PERSON,
+      wait: now,
+    });
+    const { elements } = await driver.read();
+    const next = elements.find(({ role }) => role === 'button')?.id ?? '';
+
+    expect(await driver.click(next)).toEqual({
+      done: false,
+      why: 'the page moved on as it was done, so whether it took is not known',
+    });
+    expect(asked).not.toContain('pressAction');
+    // The new page is read next, from its own frame.
+    expect((await driver.read()).elements.length).toBeGreaterThan(0);
+    expect(asked).toContain('readPage');
+  });
+
+  it('does nothing more on the new page once the page moves on in a page’s fills, until it’s read', async () => {
+    show(lever);
+    let moved = false;
+    const base = lineTo('frame-first', () => moved);
+    // The first frame takes a fill, and the page moves on before its answer comes back.
+    const filling: Transport = (envelope) => {
+      if ((envelope as { type: string }).type !== 'fillField') return base.transport(envelope);
+      moved = true;
+      return Promise.resolve(undefined);
+    };
+    const first: Where = { ...base, transport: filling, form: formIn(0, base.frame, filling) };
+    const second = lineTo('frame-second');
+    const asked: string[] = [];
+    const watched: Where = {
+      ...second,
+      transport: (envelope) => {
+        asked.push((envelope as { type: string }).type);
+        return second.transport(envelope);
+      },
+    };
+    const driver = drivenPage({
+      locate: () => Promise.resolve(moved ? watched : first),
+      answers: PERSON,
+      wait: now,
+    });
+    const { elements } = await driver.read();
+    const [one, two] = elements.filter(({ role }) => role === 'text');
+    const movedOn = {
+      done: false,
+      why: 'the page moved on as it was done, so whether it took is not known',
+    };
+
+    // As a page's fills go in one after another in one call, with no read between.
+    expect(await driver.fill(one?.id ?? '', 'Harbour')).toEqual(movedOn);
+    expect(await driver.fill(two?.id ?? '', 'Pilot')).toEqual(movedOn);
+    expect(await driver.click(two?.id ?? '')).toEqual(movedOn);
+
+    expect(asked).toEqual([]);
+    await driver.read();
+    expect(asked).toContain('readPage');
+  });
+
+  it('reads a page whole from one frame, though it moves on partway through the read', async () => {
+    show(lever);
+    let moved = false;
+    const base = lineTo('frame-first', () => moved);
+    // The first frame answers for its fields and buttons, then the page moves on.
+    const first: Where = {
+      ...base,
+      transport: (envelope) => {
+        if ((envelope as { type: string }).type !== 'readBlocker') return base.transport(envelope);
+        moved = true;
+        show(greenhouse);
+        return Promise.resolve(undefined);
+      },
+    };
+    let second: Where | undefined;
+    const driver = drivenPage({
+      locate: () => Promise.resolve(moved ? (second ??= lineTo('frame-second')) : first),
+      answers: PERSON,
+      wait: now,
+    });
+
+    const { elements } = await driver.read();
+
+    const labels = elements.map(({ label }) => label);
+    expect(labels).toContain('First Name');
+    expect(labels).not.toContain('GitHub URL');
+  });
+
+  it('goes to another page as the panel takes the tab there, and reads the form there', async () => {
+    show(lever);
+    const went: string[] = [];
+    let page = 'lever';
+    const driver = drivenPage({
+      locate: () => Promise.resolve(lineTo(`frame-${page}`)),
+      answers: PERSON,
+      navigate: (url) => {
+        went.push(url);
+        show(greenhouse);
+        page = 'greenhouse';
+        return Promise.resolve({ done: true });
+      },
+      wait: now,
+    });
+    expect((await driver.read()).elements.some(({ label }) => label === 'GitHub URL')).toBe(true);
+
+    expect(await driver.goTo(GREENHOUSE)).toEqual({ done: true });
+    const there = await driver.read();
+
+    expect(went).toEqual([GREENHOUSE]);
+    expect(there.elements.some(({ label }) => label === 'First Name')).toBe(true);
+    expect(there.elements.some(({ label }) => label === 'GitHub URL')).toBe(false);
+  });
+
+  it('says a page with no form of fillfree’s has nothing on it, once it has waited, and fills nothing', async () => {
+    let looked = 0;
+    const driver = drivenPage({
+      locate: () => {
+        looked += 1;
+        return Promise.resolve(undefined);
+      },
+      answers: PERSON,
+      wait: now,
+    });
+
+    expect(await driver.read()).toEqual({ address: '', elements: [] });
+    expect(looked).toBeGreaterThan(1);
+    expect(await driver.codeFirst()).toBe(0);
+    expect(await driver.goTo(GREENHOUSE)).toEqual({
+      done: false,
+      why: 'this run cannot go to another page',
+    });
+  });
+});

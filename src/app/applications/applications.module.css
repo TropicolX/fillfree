@@ -1,0 +1,323 @@
+/* The Applications page: the agent's queue, a group at a time. */
+
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.queueTitle {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.summary {
+  max-width: var(--measure-lead);
+  margin: 0;
+  margin-top: calc(var(--space-3) - var(--space-6));
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/*
+ * What the queue asks before it starts, above "Start applying": a heading as the groups have,
+ * its line, and the question on a card as "answer once" draws it, at the lead's measure.
+ */
+.before {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.beforeLine {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4-5);
+  box-sizing: border-box;
+  max-width: var(--measure-lead);
+  margin-top: var(--space-2);
+  padding: var(--space-7);
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* A form's own question taken as words or from a list: the box, then "Save" under it. */
+.own {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.asked,
+.checking {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* Start or Stop, under the section's line, with what to do where the computer can't be kept awake. */
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+/* Beside the switch: keeping the computer awake, or what's left of today's free allowance. */
+.awake,
+.allowance {
+  max-width: var(--measure-lead);
+  margin: 0;
+  font: var(--type-small);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.count {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--panel-text);
+  font: var(--type-label);
+  line-height: var(--count-height);
+}
+
+/* What needs the person is the one count on the highlighter, as "New" is in the feed. */
+.needsYou {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-label);
+  line-height: var(--count-height);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.words {
+  max-width: var(--measure-lead);
+  margin: 0;
+  font: var(--type-small);
+}
+
+/*
+ * A ready row's answers, between its sentence and its ways (DESIGN 7, "A ready row's answers"):
+ * what's new, then the fold of what's the same as approved before.
+ */
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--measure-lead);
+  margin-top: var(--space-2);
+}
+
+.fresh {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.freshLine {
+  margin: 0;
+  font: var(--type-small-strong);
+}
+
+.answerList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.question {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  font: var(--type-small-wrap);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.paragraph {
+  margin: 0;
+}
+
+/*
+ * New words on the highlighter, line by line as a marker pen leaves them, each line its own
+ * highlight standing a little proud of the words, which keep to the column (the profile step's
+ * prose). Forced colours leave out the yellow; the heading above still says they're new.
+ */
+.newWords {
+  margin: 0 calc(var(--space-1) * -1);
+  padding: var(--space-0-5) var(--space-1);
+  border-radius: var(--radius-mark);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  box-decoration-break: clone;
+}
+
+.same {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Opened, what's the same under where it came from, each source a heading over its answers. */
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-bottom: var(--space-2);
+}
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.from {
+  margin: 0;
+  font: var(--type-small-strong);
+}
+
+/* The count of what's the same, and "Show them" beside it. */
+.sameLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: center;
+}
+
+.sameWords {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/*
+ * An application's ways on, as the Jobs page's rows have theirs: links in the accent, each a 44px
+ * target. Skipping, the lesser way, is in the muted small type.
+ */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  align-items: center;
+}
+
+.way {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: var(--type-small-strong);
+  text-decoration: underline;
+  text-underline-offset: var(--space-0-75);
+  cursor: pointer;
+}
+
+.way:disabled {
+  color: var(--panel-muted);
+  cursor: progress;
+}
+
+.way:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.way:hover:not(:disabled) {
+  text-decoration-thickness: var(--border-fill-ring);
+}
+
+.skip {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/*
+ * Where an employer asks for no AI, that the choice is kept for the company, under the ways on a
+ * line of its own, as the side panel's warning says it under its buttons (DESIGN 6).
+ */
+.promise {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.gone {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

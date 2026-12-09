@@ -1,0 +1,86 @@
+import { z } from 'zod';
+import { listedOn } from '../boards/lookup';
+import { EVERY_20_MINUTES, listingOf, type Source } from './source';
+
+/*
+ * An employer's own job board as a source of the feed (SPEC 4.3): its public list of
+ * jobs on Greenhouse, Lever, Ashby or Workable, each linked to the employer's own page for it,
+ * which is where it's applied to. No key, and no terms beyond the board's own: it's fetched at
+ * the feed's pace. The boards' hosts are among the sites fillfree may use (SPEC 2.7).
+ */
+
+/**
+ * How long a board has to answer the feed, in milliseconds. A refresh runs in the background with
+ * nobody waiting on it, and an employer's whole list can take a board longer than the side
+ * panel's few seconds: one of the starter employers' did, in the live check.
+ */
+const FEED_WAIT = 20_000;
+
+/** The boards whose employers' lists the feed reads. Workday has none fillfree reads. */
+export type FeedBoard = 'greenhouse' | 'lever' | 'ashby' | 'workable';
+
+/** Each board's name, as the feed shows it with the jobs from it. */
+const NAMES: Readonly<Record<FeedBoard, string>> = {
+  greenhouse: 'Greenhouse',
+  lever: 'Lever',
+  ashby: 'Ashby',
+  workable: 'Workable',
+};
+
+/** An employer whose board the feed reads: the board, its name there, and its name to show. */
+export const Employer = z.object({
+  board: z.enum(['greenhouse', 'lever', 'ashby', 'workable']),
+  /** The employer's name in the board's addresses: `northwind-freight`. */
+  name: z.string().regex(/^[\w.-]{1,100}$/),
+  /** The employer's name as the feed shows it: "Northwind Freight". */
+  company: z.string().min(1).max(300),
+  /** On Lever's EU instance, which answers on hosts of its own. */
+  eu: z.literal(true).optional(),
+}) satisfies z.ZodType<{ board: FeedBoard }>;
+export type Employer = z.infer<typeof Employer>;
+
+/** A job's own page on its employer's board, as the board's addresses have it. */
+function pageOf({ board, name, eu }: Employer, job: string): string {
+  const company = encodeURIComponent(name);
+  const id = encodeURIComponent(job);
+  switch (board) {
+    case 'greenhouse':
+      return `https://job-boards.greenhouse.io/${company}/jobs/${id}`;
+    case 'lever':
+      return `https://jobs${eu === true ? '.eu' : ''}.lever.co/${company}/${id}`;
+    case 'ashby':
+      return `https://jobs.ashbyhq.com/${company}/${id}`;
+    case 'workable':
+      return `https://apply.workable.com/${company}/j/${id}/`;
+  }
+}
+
+/** An employer's own board, as a source of the feed. */
+export function employerBoard(employer: Employer): Source {
+  const { board, name, company, eu } = employer;
+  return {
+    id: board,
+    key: `${board}:${name}`,
+    terms: {
+      name: NAMES[board],
+      linksBack: false,
+      fetchEvery: EVERY_20_MINUTES,
+      key: 'none',
+      links: 'employer',
+    },
+    async jobs(send = fetch) {
+      const listed = (await listedOn(board, name, send, eu === true, FEED_WAIT)) ?? [];
+      return listed.flatMap(({ job, title, place }) => {
+        const listing = listingOf({
+          source: board,
+          sourceId: `${name}/${job}`,
+          title,
+          company,
+          place,
+          listing: pageOf(employer, job),
+        });
+        return listing === undefined ? [] : [listing];
+      });
+    },
+  };
+}

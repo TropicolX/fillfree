@@ -1,0 +1,134 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { Job } from '../../jobs/job';
+import { Highlighter } from '../../ui/components/Brand';
+import { Button } from '../../ui/components/Button';
+import { Skeleton } from '../../ui/components/Skeleton';
+import { EmptyState } from '../../ui/components/States';
+import type { QueueItem } from '../../queue/item';
+import type { Live } from '../live';
+import type { NewJobs } from '../new-jobs';
+import styles from './feed.module.css';
+import { FeedList } from './FeedList';
+
+/*
+ * The feed's page (SPEC 4.3): every job fillfree keeps, newest first. It's read once
+ * as the page opens, and again only at the person's word, so the list never moves under them
+ * while the background's refresh keeps more: "Show 3 new jobs" brings those in. Opening it is
+ * looking at the feed, so the rail's count goes, and what's new since the last look says so.
+ */
+
+/** What the feed's page reads, each a stand-in in tests. */
+export interface FeedServices {
+  /** Every job, the newest first. */
+  jobs: () => Promise<Job[]>;
+  /** When the person last looked at the feed, before this look. */
+  seenAt: () => Promise<number>;
+  /** The jobs kept since the person last looked, and a way to say they have. */
+  fresh: NewJobs;
+  /** Looks for a job's own page on the employers' boards, keeps it, and gives the job as kept. */
+  lookUp: (job: Job) => Promise<Job>;
+  /** Where each job's application stands in the agent's queue, by the job's ID, kept read. */
+  queued: Live<ReadonlyMap<string, QueueItem['state']>>;
+  /** Adds a job's application to the end of the queue. */
+  addToQueue: (job: Job) => Promise<unknown>;
+}
+
+type Shown = { is: 'loading' } | { is: 'failed' } | { is: 'shown'; jobs: Job[]; since: number };
+
+export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: FeedServices) {
+  const [shown, setShown] = useState<Shown>({ is: 'loading' });
+  const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
+  const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
+
+  useEffect(() => {
+    const gone = new AbortController();
+    void (async () => {
+      try {
+        // What's new is new since the look before this one, so that's read before this look.
+        const since = await seenAt();
+        const all = await jobs();
+        // Seen as the jobs were read, not after: one kept in between is still new, and comes in
+        // with "Show new jobs".
+        fresh.seen(all[0]?.createdAt ?? since);
+        if (!gone.signal.aborted) setShown({ is: 'shown', jobs: all, since });
+      } catch {
+        if (!gone.signal.aborted) setShown({ is: 'failed' });
+      }
+    })();
+    return () => {
+      gone.abort();
+    };
+  }, [jobs, seenAt, fresh]);
+
+  const showNew = async () => {
+    if (shown.is !== 'shown') return;
+    const all = await jobs().catch(() => undefined);
+    if (all === undefined) return;
+    fresh.seen(all[0]?.createdAt ?? shown.since);
+    setShown({ is: 'shown', jobs: all, since: shown.since });
+  };
+
+  /** A job looked for, as kept: in its place in the list. */
+  const find = async (job: Job) => {
+    const kept = await lookUp(job);
+    setShown((now) =>
+      now.is === 'shown'
+        ? { ...now, jobs: now.jobs.map((each) => (each.id === kept.id ? kept : each)) }
+        : now,
+    );
+  };
+
+  if (shown.is === 'loading') {
+    return (
+      <div className={styles['loading']} aria-busy="true" aria-label="Loading your jobs">
+        {[0, 1, 2].map((each) => (
+          <div key={each} className={styles['skeletonRow']}>
+            <Skeleton type="body" width="long" />
+            <Skeleton type="small" width="medium" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (shown.is === 'failed') {
+    return (
+      <p className={styles['problem']} role="alert">
+        fillfree couldn’t read your jobs. Reload the page to try again.
+      </p>
+    );
+  }
+  if (shown.jobs.length === 0) {
+    return (
+      <EmptyState
+        title={
+          <>
+            no jobs <Highlighter size="title">yet.</Highlighter>
+          </>
+        }
+      >
+        fillfree fills this from the job boards you pick, every 20 minutes.
+      </EmptyState>
+    );
+  }
+  return (
+    <div className={styles['feed']}>
+      <div className={styles['summary']}>
+        <p className={styles['count']}>
+          {shown.jobs.length === 1 ? '1 job' : `${shown.jobs.length.toLocaleString()} jobs`}
+        </p>
+        {waiting > 0 && (
+          <Button variant="secondary" onPress={() => void showNew()}>
+            {waiting === 1 ? 'Show 1 new job' : `Show ${waiting.toLocaleString()} new jobs`}
+          </Button>
+        )}
+      </div>
+      <FeedList
+        jobs={shown.jobs}
+        since={shown.since}
+        find={find}
+        queued={inQueue}
+        add={addToQueue}
+      />
+    </div>
+  );
+}

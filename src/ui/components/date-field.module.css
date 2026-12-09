@@ -1,0 +1,26 @@
+/* The native date input as a text field (field.module.css): its states by pseudo-class, since React
+   Aria's data attributes are only on its own fields. */
+
+.date:hover {
+  border-color: var(--panel-muted);
+}
+
+.date:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.date[aria-invalid='true'] {
+  border-color: var(--error-text);
+}
+
+.message {
+  margin: 0;
+}
+
+/* The input and its action, side by side; an error goes under both. */
+.row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}

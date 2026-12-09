@@ -1,0 +1,9 @@
+# The secret scan (SPEC 2.8): gitleaks's own rules, run over the whole history in CI by
+# .github/workflows/secret-scan.yml. Allowed here: only values that can't be real credentials.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The redactor's test token: unsigned (alg none), for a subject called fake"
+regexTarget = "match"
+regexes = ['''eyJhbGciOiJub25lIn0\.eyJzdWIiOiJmYWtlIn0\.[\w-]*''']

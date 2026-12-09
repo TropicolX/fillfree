@@ -1,0 +1,136 @@
+import { expect } from './fixtures';
+import { API, backUp, chooseMode, idsOn, IN_OSLO, QUESTION, setUp, test } from './agent-setup';
+import {
+  answerBoards,
+  GREENHOUSE,
+  GREENHOUSE_EDUCATION,
+  panelBeside,
+  runStatus,
+  siteSaw,
+} from './sites';
+
+/*
+ * fillfree's agent in each of its modes (SPEC 4.9), chosen in Settings' "Applying for
+ * you" as a person chooses them, and run from the side panel on the Greenhouse stand-in: the real
+ * extension, its script on the page, the real driver, and the model's turns played by the
+ * stand-in for OpenRouter.
+ */
+
+test('“Submit for me” sends what fillfree’s own answers filled, keeps it as applied, and stops at the daily limit', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  await chooseMode(page, extensionId, 'Submit for me', '1');
+  await answerBoards(context, { [`${API}/4100`]: IN_OSLO, [`${API}/4200`]: IN_OSLO });
+
+  const first = await panelBeside(context, extensionId, GREENHOUSE);
+  const { submit } = await idsOn(serviceWorker, GREENHOUSE);
+  openRouter.agentSteps.push({ action: 'click', id: submit });
+  await first.panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+
+  await expect(runStatus(first.panel)).toHaveText('Sent. The page said it went through.');
+  expect((await siteSaw(first.job)).submissions).toBe(1);
+  await expect(
+    first.job.getByRole('heading', { name: 'Your application has been submitted.' }),
+  ).toBeVisible();
+
+  // The tracker kept it as applied, with what the form held, by the agent.
+  const { tables } = await backUp(page, extensionId);
+  expect(tables.records).toEqual([
+    expect.objectContaining({
+      address: GREENHOUSE.address,
+      stage: 'applied',
+      by: 'agent',
+      sentAt: expect.any(Number),
+      documents: [{ kind: 'resume', name: 'alex-rivera.pdf' }],
+      // Each with where it came from (SPEC 2.4).
+      answers: expect.arrayContaining([
+        { question: 'First Name', answer: 'Alex', came: { from: 'profile' } },
+        { question: 'Email', answer: 'alex.rivera@example.com', came: { from: 'profile' } },
+        // Answered from "answer once", for the job's own country, as its board says.
+        {
+          question: 'Are you legally authorised to work in the country this job is based in?',
+          answer: 'Yes',
+          came: { from: 'saved' },
+        },
+      ]),
+    }),
+  ]);
+
+  // Today's limit of 1 is reached: the next job's submit is the person's. The first job's tab is
+  // done with, as the person moves on.
+  await first.job.close();
+  await first.panel.close();
+  const second = await panelBeside(context, extensionId, GREENHOUSE_EDUCATION);
+  const next = await idsOn(serviceWorker, GREENHOUSE_EDUCATION);
+  openRouter.agentSteps.push({ action: 'click', id: next.submit });
+  await second.panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+
+  // Code fills this posting's lists first, each waiting for what its words find, so it's longer,
+  // as in the posting's own test.
+  await expect(runStatus(second.panel)).toHaveText(
+    'That’s today’s limit of applications fillfree sends for you. Check this one, then submit it yourself.',
+    { timeout: 15_000 },
+  );
+  expect((await siteSaw(second.job)).submissions).toBe(0);
+});
+
+test('“Submit for me” leaves an answer the model wrote to the person, and says why', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  await chooseMode(page, extensionId, 'Submit for me');
+  await answerBoards(context, { [`${API}/4100`]: IN_OSLO });
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  const { why, submit } = await idsOn(serviceWorker, GREENHOUSE);
+  openRouter.agentSteps.push(
+    { action: 'fill', id: why, value: 'The harbour at first light.' },
+    { action: 'click', id: submit },
+  );
+
+  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+
+  await expect(runStatus(panel)).toHaveText(
+    'Ready to submit. An answer here isn’t from your profile or saved answers, so check it, then submit it yourself.',
+  );
+  await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
+  expect((await siteSaw(job)).submissions).toBe(0);
+});
+
+test('“Review every step” asks before the model’s step, does it at the person’s OK, and stops at the submit', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  await chooseMode(page, extensionId, 'Review every step');
+  await answerBoards(context, { [`${API}/4100`]: IN_OSLO });
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  const { why, submit } = await idsOn(serviceWorker, GREENHOUSE);
+  const answer = { action: 'fill', id: why, value: 'The harbour at first light.' };
+  // The model's answer, asked about; the same answer once it's OK'd; then the submit.
+  openRouter.agentSteps.push(answer, answer, { action: 'click', id: submit });
+
+  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+
+  // What code filled first went in without asking; the model's step waits for the person.
+  await expect(panel.getByText(/^Filled \d+ fields for you$/)).toBeVisible();
+  const card = panel.getByRole('region', { name: /^One for you/ });
+  await expect(card).toContainText(`Fill “${QUESTION}” with “The harbour at first light.”?`);
+  await expect(job.getByLabel(QUESTION)).toHaveValue('');
+  await card.getByRole('button', { name: 'Do it' }).click();
+
+  await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
+  await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
+  expect((await siteSaw(job)).submissions).toBe(0);
+});

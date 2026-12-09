@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import { partsLeftOut, partsOf } from './parts';
+
+/**
+ * Questions as forms word them, each with its parts. All in my own words.
+ */
+const SET: readonly (readonly [question: string, parts: string[]])[] = [
+  ['Why do you want to work here?', ['Why do you want to work here?']],
+  [
+    'Why this role, and what would you bring to it?',
+    ['Why this role', 'What would you bring to it?'],
+  ],
+  ['What did you learn and how did you apply it?', ['What did you learn', 'How did you apply it?']],
+  [
+    'What do you like and dislike about remote work?',
+    ['What do you like and dislike about remote work?'],
+  ],
+  // Asks listed with commas, each with its own question word, are parts too.
+  [
+    'What was the goal, what got in the way, and what did you do about it?',
+    ['What was the goal', 'What got in the way', 'What did you do about it?'],
+  ],
+  [
+    'Tell us what you built, how it worked, and why it mattered.',
+    ['Tell us what you built', 'How it worked', 'Why it mattered.'],
+  ],
+  ['Why this crossing, why now?', ['Why this crossing', 'Why now?']],
+  // Nor is a list of bare question words, joined by a comma or "and", one ask each.
+  [
+    'Explain what, how and why you changed the rota.',
+    ['Explain what, how and why you changed the rota.'],
+  ],
+  [
+    'How do you decide what, how and when to ship?',
+    ['How do you decide what, how and when to ship?'],
+  ],
+  ['Tell us how and why you joined the crew.', ['Tell us how and why you joined the crew.']],
+  // Nor is a question word that asks only where it's needed or possible.
+  [
+    'Describe your approach and where possible the results.',
+    ['Describe your approach and where possible the results.'],
+  ],
+  [
+    'Share your figures and when relevant the sources.',
+    ['Share your figures and when relevant the sources.'],
+  ],
+  [
+    'Explain what, how, and why you changed the rota.',
+    ['Explain what, how, and why you changed the rota.'],
+  ],
+  // A comma before "which" is what the ask is about, not one more.
+  [
+    'Describe how you planned the refit, which ran for six weeks.',
+    ['Describe how you planned the refit, which ran for six weeks.'],
+  ],
+  // But a question word after an aside, or after words that only lead up to the question, isn't
+  // one more ask.
+  ['In your own words, what does a deckhand do?', ['In your own words, what does a deckhand do?']],
+  ['Explain, in plain words, how a ferry docks.', ['Explain, in plain words, how a ferry docks.']],
+  [
+    'Knowing what you know now, what would you change?',
+    ['Knowing what you know now, what would you change?'],
+  ],
+  ['When you joined, what did you change first?', ['When you joined, what did you change first?']],
+  [
+    'Describe a project you led. What went wrong, and how did you fix it?',
+    ['Describe a project you led.', 'What went wrong', 'How did you fix it?'],
+  ],
+  [
+    'We care about craft. Tell us about something you made that you are proud of.',
+    ['Tell us about something you made that you are proud of.'],
+  ],
+  [
+    'Please answer: (1) why Northwind; (2) your favourite tool; (3) one thing you would change.',
+    ['Why Northwind', 'Your favourite tool', 'One thing you would change.'],
+  ],
+  [
+    'a) What is your notice period? b) Where are you based?',
+    ['What is your notice period?', 'Where are you based?'],
+  ],
+  [
+    'Have you managed a team? If so, how large was it?',
+    ['Have you managed a team?', 'If so, how large was it?'],
+  ],
+  [
+    'Tell us about a time you worked in a team of 5 people.',
+    ['Tell us about a time you worked in a team of 5 people.'],
+  ],
+  // An instruction softened by a word before it.
+  [
+    'We value teamwork. Please describe a time you helped a colleague. What did you learn?',
+    ['Please describe a time you helped a colleague.', 'What did you learn?'],
+  ],
+  [
+    'Briefly describe your last role. Why are you leaving?',
+    ['Briefly describe your last role.', 'Why are you leaving?'],
+  ],
+  // What's asked before the numbered parts.
+  [
+    'Tell us about yourself. Then answer: 1) your notice period 2) your salary expectation.',
+    ['Tell us about yourself.', 'Your notice period', 'Your salary expectation.'],
+  ],
+  // A lead-in that only introduces the numbered parts isn't one.
+  [
+    'Please describe the following: (1) your notice period (2) your salary expectation.',
+    ['Your notice period', 'Your salary expectation.'],
+  ],
+  ['Tell us: 1) why Northwind 2) your favourite tool.', ['Why Northwind', 'Your favourite tool.']],
+  // An abbreviation inside a part doesn't end it.
+  [
+    'Describe a tool you use often, e.g. Python. Why do you like it?',
+    ['Describe a tool you use often, e.g. Python.', 'Why do you like it?'],
+  ],
+  // A rule after a question goes on it, in brackets or not, and leaves it a question.
+  [
+    'Tell us about a time you disagreed with your captain. What did you learn? (150 words max)',
+    [
+      'Tell us about a time you disagreed with your captain.',
+      'What did you learn? (150 words max)',
+    ],
+  ],
+  [
+    'Tell us about yourself. Why do you want to work here? 200 words or fewer.',
+    ['Tell us about yourself.', 'Why do you want to work here? 200 words or fewer.'],
+  ],
+  ['Describe a hard crossing. (Max 200 words)', ['Describe a hard crossing. (Max 200 words)']],
+  // A figure after a full stop goes on the sentence: an abbreviation before a number.
+  ['What makes us your No. 1 choice?', ['What makes us your No. 1 choice?']],
+  [
+    'Tell us about your work since Jan. 2020 on the team.',
+    ['Tell us about your work since Jan. 2020 on the team.'],
+  ],
+  [
+    'Describe a team of approx. 5 people you led.',
+    ['Describe a team of approx. 5 people you led.'],
+  ],
+  // A bracket goes on the question before it, with a rule in it too.
+  [
+    'Have you led a team? (If so, describe how you did it.)',
+    ['Have you led a team? (If so, describe how you did it.)'],
+  ],
+  [
+    'Why this role? (Please include what drew you to us.)',
+    ['Why this role? (Please include what drew you to us.)'],
+  ],
+  ['What did you learn? (Give an example.)', ['What did you learn? (Give an example.)']],
+  [
+    'Tell us about a time you disagreed with your captain. What did you learn? (Give an example.)',
+    [
+      'Tell us about a time you disagreed with your captain.',
+      'What did you learn? (Give an example.)',
+    ],
+  ],
+  [
+    'Have you led a team? (If so, describe how, in 100 words at most.)',
+    ['Have you led a team? (If so, describe how, in 100 words at most.)'],
+  ],
+  // Two pairs of brackets apart aren't one round the whole, and an aside
+  // before an ask leaves it an ask.
+  [
+    '(Optional) Describe a project you led (any size)',
+    ['(Optional) Describe a project you led (any size)'],
+  ],
+  [
+    'Tell us about your last crossing. (Optional) Describe a project you led (any size).',
+    ['Tell us about your last crossing.', '(Optional) Describe a project you led (any size).'],
+  ],
+  // An aside before the question mark leaves it a question.
+  ['Why this role (in brief)?', ['Why this role (in brief)?']],
+  // A figure after a question goes on it, and the question still asks
+  // with it after a sentence that sets the scene.
+  ['Why should we hire you? 3 reasons, please.', ['Why should we hire you? 3 reasons, please.']],
+  ['Why us? 2 examples from your work.', ['Why us? 2 examples from your work.']],
+  [
+    'Tell us about yourself. Why should we hire you? 3 reasons, please.',
+    ['Tell us about yourself.', 'Why should we hire you? 3 reasons, please.'],
+  ],
+];
+
+describe('splitting a question into its parts', () => {
+  it('splits each question in the set into its parts, and leaves one that asks one thing whole', () => {
+    expect(SET.map(([question]) => [question, partsOf(question)])).toEqual(SET);
+  });
+});
+
+describe('checking a draft covers every part', () => {
+  it('catches a draft that leaves out a part, on every question in the set with several', () => {
+    for (const [question, parts] of SET.filter(([, parts]) => parts.length > 1)) {
+      const all = parts.map((part) => `My answer to “${part}”.`);
+      expect(partsLeftOut(parts, all), question).toEqual([]);
+      for (const left of parts.keys()) {
+        const without = all.map((answer, index) => (index === left ? '' : answer));
+        expect(partsLeftOut(parts, without), `${question}: part ${String(left + 1)}`).toEqual([
+          left,
+        ]);
+      }
+      expect(partsLeftOut(parts, all.slice(0, -1)), `${question}: the last part`).toEqual([
+        parts.length - 1,
+      ]);
+    }
+  });
+
+  it('counts a part answered with only marks as left out', () => {
+    expect(partsLeftOut(['Why us', 'What would you bring?'], ['The tide charts.', ' - '])).toEqual([
+      1,
+    ]);
+  });
+});

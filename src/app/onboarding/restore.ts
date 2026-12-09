@@ -1,0 +1,21 @@
+import { importData, ImportError, readBackup } from '../../storage/backup';
+import type { AppDb } from '../../storage/db';
+
+/** What the person is told when a backup can't be restored, in fillfree's voice. */
+const REFUSED: Record<ImportError['problem'], string> = {
+  'not-fillfree': "that file isn't a fillfree backup. nothing changed.",
+  newer: 'that backup comes from a newer fillfree. update fillfree, then try again.',
+  invalid: "that backup couldn't be read, so nothing changed.",
+};
+
+/**
+ * Restores a backup file from the welcome's "restore a backup" (SPEC 4.1), replacing what's stored,
+ * or changes nothing and throws with what to tell the person.
+ */
+export async function restoreBackup(db: AppDb, file: File): Promise<void> {
+  try {
+    await importData(db, await readBackup(file));
+  } catch (error) {
+    throw new Error(error instanceof ImportError ? REFUSED[error.problem] : REFUSED.invalid);
+  }
+}

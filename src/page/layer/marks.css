@@ -1,0 +1,57 @@
+/*
+ * The ring around a field a run left for the person (marks.ts): cobalt inside and the highlighter
+ * outside, so it shows on a light page and a dark one alike. It takes no clicks.
+ */
+.mark {
+  position: fixed;
+  box-sizing: border-box;
+  border: 2px solid var(--focus);
+  border-radius: var(--radius-mark);
+  box-shadow: 0 0 0 2px var(--highlighter);
+  pointer-events: none;
+}
+
+.mark[hidden] {
+  display: none;
+}
+
+/*
+ * The ring round what the auto-apply agent is acting on now (DESIGN 7): cobalt, a little further
+ * out than a person's ring, with a tag on its top edge at the right that says what it's doing, so
+ * it isn't taken for a focus ring. On a dark page, the lighter cobalt and dark words. It takes
+ * no clicks, and nothing on it moves.
+ */
+.acting {
+  position: fixed;
+  box-sizing: border-box;
+  border: var(--focus-width) solid var(--agent-mark);
+  border-radius: var(--radius-mark);
+  pointer-events: none;
+}
+
+.acting[hidden] {
+  display: none;
+}
+
+.tag {
+  position: absolute;
+  top: 0;
+  right: var(--space-2);
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-stop);
+  background: var(--agent-mark);
+  color: var(--on-agent-mark);
+  font: var(--type-micro);
+  font-family: system-ui, sans-serif;
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+
+.onDark {
+  border-color: var(--agent-mark-dark-page);
+}
+
+.onDark .tag {
+  background: var(--agent-mark-dark-page);
+  color: var(--on-agent-mark-dark-page);
+}

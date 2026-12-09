@@ -1,0 +1,572 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  answerWords,
+  countryCodeOf,
+  questionOf,
+  Standing,
+  standingKey,
+  type StandingTopic,
+} from '../../bank/standing';
+import type { BankRepository } from '../../bank/repository';
+import { countryOfState } from '../../bank/states';
+import type { ProfilesRepository } from '../../profiles/profiles-repository';
+import type { SettingsRepository } from '../../storage/settings';
+import { Highlighter } from '../../ui/components/Brand';
+import { Button } from '../../ui/components/Button';
+import { at, timeOf } from '../../ui/components/moment';
+import moment from '../../ui/components/moment.module.css';
+import { lockIcon } from './lock-icon';
+import { StepPage } from './StepPage';
+import { elsewhereNote, startRows } from './work-rights';
+import { WorkRights } from './WorkRights';
+import { AnswerCard, choicesOf } from './AnswerCard';
+import { labelOf, SavedAnswers } from './SavedAnswers';
+import styles from './answer-once.module.css';
+
+/**
+ * The questions this step asks after where the person can already work, in order: everywhere else
+ * first, which only means something after that list.
+ */
+const QUESTIONS: readonly { topic: StandingTopic; leaveOut?: string }[] = [
+  { topic: 'elsewhere' },
+  { topic: 'moving' },
+  { topic: 'start' },
+  { topic: 'salary' },
+  { topic: 'gender' },
+  { topic: 'disability' },
+  { topic: 'veteran' },
+];
+
+/**
+ * The self-ID questions "prefer not to say to all of these" answers: the cards', and ethnicity,
+ * which has no card, since its categories differ from one country's forms to another's.
+ */
+const SELF_ID: readonly StandingTopic[] = ['gender', 'ethnicity', 'disability', 'veteran'];
+
+/**
+ * A question on a card. Its key is its answer's, so "moving" is answered once a "moving for a job"
+ * answer is saved; "work" is the card of countries.
+ */
+interface Question {
+  key: string;
+  topic: StandingTopic;
+  leaveOut?: string | undefined;
+}
+
+/** The order saved answers are listed in, after work: the questions', ethnicity with self-ID. */
+const LISTED: readonly StandingTopic[] = [
+  'elsewhere',
+  'moving',
+  'start',
+  'salary',
+  'gender',
+  'ethnicity',
+  'disability',
+  'veteran',
+];
+
+/**
+ * How long an answer's small moment keeps the card it answered: the next card starts coming in 700
+ * ms in and takes 320 ms more.
+ */
+const MOMENT = 1100;
+
+/**
+ * What a card says: its label and question, and a line under the question. Everywhere else shares
+ * the countries card's label, and its question follows on from that card's.
+ */
+const faceOf = (asked: Question, listed: readonly string[]) =>
+  asked.topic === 'elsewhere'
+    ? { label: 'Right to work', question: 'And everywhere else?', note: elsewhereNote(listed) }
+    : { ...questionOf(asked.topic), note: undefined };
+
+/**
+ * Onboarding's "answer once" (SPEC 4.1, step 5): the questions fillfree never guesses (2.4), one
+ * card at a time. Picking an answer saves it and brings the next card, and saved ones stack up in a
+ * list beside the card. Any card can wait for a form to ask it, and the rest can all wait at once.
+ * "Continue" goes on at any point; the step is finished once each is answered or left for a form.
+ */
+export function AnswerOnce({
+  bar,
+  bank,
+  settings,
+  profiles,
+  onFinished,
+  onContinue,
+}: {
+  bar: ReactNode;
+  bank: Pick<BankRepository, 'standingAnswers' | 'saveStanding' | 'saveWorkRights'>;
+  settings: Pick<SettingsRepository, 'get' | 'update'>;
+  /** The profiles, for the country on the resume. */
+  profiles: Pick<ProfilesRepository, 'get'>;
+  /**
+   * Every question is answered or left for a form, so the step is finished: `now` when that
+   * happened on this visit, not before it.
+   */
+  onFinished: (now: boolean) => void;
+  /** Goes on to the next step; `all` says whether every question was answered or left. */
+  onContinue: (all: boolean) => void;
+}) {
+  const [saved, setSaved] = useState<readonly Standing[] | undefined>();
+  const [later, setLater] = useState<readonly string[] | undefined>();
+  // A saved answer being changed, by its question's key: its card comes back until it's answered
+  // again or kept as it is.
+  const [again, setAgain] = useState<string>();
+  // The countries they can already work in, by code, once they've said: null until then.
+  const [workIn, setWorkIn] = useState<readonly string[] | null | undefined>();
+  // The country on the resume, if any, which the countries card suggests.
+  const [fromResume, setFromResume] = useState<readonly string[] | undefined>();
+  const [said, setSaid] = useState('');
+  // The answer being saved: its card shows it picked and takes no other until the next card.
+  const [picking, setPicking] = useState<{ key: string; choice: string }>();
+  // The answer just saved, SPEC 4.1's small moment: its row drops into the list, the count turns
+  // over, and the card it answered stays a moment, as picked, fading as the next one comes in. The
+  // countries card saves a row a country, `fresh`, each dropping in after the one before.
+  const [landed, setLanded] = useState<{
+    question: Question;
+    choice: string;
+    count: string;
+    fresh: readonly string[];
+  }>();
+  useEffect(() => {
+    if (landed === undefined) return;
+    const over = setTimeout(() => {
+      setLanded(undefined);
+    }, MOMENT);
+    return () => {
+      clearTimeout(over);
+    };
+  }, [landed]);
+  // While an answer lands, the card is as tall as the taller of the two in it. Once the one answered
+  // goes, the card eases to the next one's height rather than jumping, with everything under it;
+  // with reduced motion, it changes at once. Its height is the one size on this step that moves.
+  const card = useRef<HTMLElement>(null);
+  const tall = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const section = card.current;
+    if (section === null) return;
+    if (landed !== undefined) {
+      tall.current = section.getBoundingClientRect().height;
+      return;
+    }
+    const from = tall.current;
+    tall.current = undefined;
+    const to = section.getBoundingClientRect().height;
+    if (from === undefined || from <= to) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const token = (name: string) => getComputedStyle(section).getPropertyValue(name).trim();
+    section.animate([{ height: `${String(from)}px` }, { height: `${String(to)}px` }], {
+      duration: timeOf('--moment-in', 320, section),
+      easing: token('--ease-out'),
+    });
+  }, [landed]);
+  const saving = useRef(false);
+  // Whether a card was answered or left on this visit, after which each new card's question takes
+  // focus.
+  const moved = useRef(false);
+  const question = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    void bank
+      .standingAnswers()
+      .catch(() => [])
+      .then(setSaved);
+    void settings
+      .get('answersAskLater')
+      .catch(() => [])
+      .then(setLater);
+    void settings
+      .get('workIn')
+      .catch(() => null)
+      .then(setWorkIn);
+    // Read with the rest, before any card shows, so the first card never changes under them.
+    void settings
+      .get('resumeImport')
+      .then((summary) => (summary === null ? undefined : profiles.get(summary.profileId)))
+      .then((profile) => {
+        // The country on the resume, or the one its state is in: "Portland, OR" is in the US.
+        const { phone = '', location } = profile?.contact ?? {};
+        const written = location?.country ?? '';
+        return written === ''
+          ? countryOfState(location?.region ?? '', phone)
+          : countryCodeOf(written);
+      })
+      .catch(() => undefined)
+      .then((code) => {
+        setFromResume(code === undefined ? [] : [code]);
+      });
+  }, [bank, settings, profiles]);
+
+  const listed = workIn ?? [];
+  const questions: readonly Question[] = QUESTIONS.map((each) => ({ key: each.topic, ...each }));
+  const answered = (key: string) => saved?.some((each) => standingKey(each) === key) === true;
+  const left = (key: string) => later?.includes(key) === true;
+  // Where they can already work comes first, as one card of countries.
+  // Where they can work is open until they say or leave it; its card also shows while it's changed.
+  // Open is what "Still to answer" and "Skip the rest" go by.
+  const workOpen = workIn === null && !left('work');
+  const onWork = workOpen || again === 'work';
+  /** Whether any question is still to be answered or left: a change under way isn't one. */
+  const stillOpen = workOpen || questions.some(({ key }) => !answered(key) && !left(key));
+  // Once what's saved has been read: with nothing left open, the step is finished, on this visit
+  // if a question was open on it.
+  const read = saved !== undefined && later !== undefined && workIn !== undefined;
+  const wasOpen = useRef(false);
+  const finished = useRef(onFinished);
+  useEffect(() => {
+    finished.current = onFinished;
+  });
+  useEffect(() => {
+    if (!read) return;
+    if (stillOpen) wasOpen.current = true;
+    else finished.current(wasOpen.current);
+  }, [read, stillOpen]);
+  const next = onWork
+    ? undefined
+    : again === undefined
+      ? questions.find(({ key }) => !answered(key) && !left(key))
+      : questions.find(({ key }) => key === again);
+  /** What they said to a question, shown on its card while they change it, chosen and in words. */
+  const currentOf = (key: string) => {
+    const before = saved?.find((each) => standingKey(each) === key);
+    return before === undefined ? undefined : { choice: before.choice, words: answerWords(before) };
+  };
+  /** Leaves an answer as it was: the card being changed goes, and the step carries on. */
+  const keep = () => {
+    moved.current = true;
+    setPicking(undefined);
+    setAgain(undefined);
+  };
+  // The count is of what the list can hold: a row a country they can work in, one until they say,
+  // and ethnicity once "prefer not to say to all of these" answered it, so it reads "7 of 7" then
+  // rather than 7 of 6.
+  const shown = [...listed.map((country) => `work:${country}`), ...LISTED].flatMap(
+    (key) => saved?.filter((each) => standingKey(each) === key) ?? [],
+  );
+  const total =
+    (workIn === null ? 1 : listed.length) + questions.length + (answered('ethnicity') ? 1 : 0);
+  const count = `${String(shown.length)} of ${String(total)}`;
+  // What's still to come on this step, under what's saved: the card asking now first. A question
+  // left for a form is done with here, so it isn't one of them. It waits, as the card does, for
+  // what was saved, what was left and where they can work, each read on its own.
+  const pending =
+    saved === undefined || later === undefined || workIn === undefined
+      ? []
+      : [
+          ...(workOpen ? [{ key: 'work', label: 'Right to work' }] : []),
+          ...questions
+            .filter(({ key }) => !answered(key) && !left(key))
+            .map(({ key, topic }) => ({ key, label: questionOf(topic).label })),
+        ];
+
+  /** Runs one change of answers at a time, so a quick second key can't answer a card twice. */
+  const once = async (change: () => Promise<void>) => {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await change();
+      moved.current = true;
+    } catch {
+      // Not saved: the card stays, to be answered again.
+      saving.current = false;
+      setPicking(undefined);
+    }
+  };
+
+  const save = async (answers: readonly Standing[]) => {
+    for (const answer of answers) await bank.saveStanding(answer);
+    const keys = new Set(answers.map(standingKey));
+    setSaved((before) => [
+      ...(before ?? []).filter((each) => !keys.has(standingKey(each))),
+      ...answers,
+    ]);
+  };
+
+  const answer = (asked: Question, standing: Standing) =>
+    once(async () => {
+      const count = `${String(shown.length)} of ${String(total)}`;
+      setPicking({ key: asked.key, choice: standing.choice });
+      await bank.saveStanding(standing);
+      // In one go, so the next card comes in fading, and is never shown at once first.
+      setSaved((before) => [
+        ...(before ?? []).filter((each) => standingKey(each) !== asked.key),
+        standing,
+      ]);
+      setLanded({ question: asked, choice: standing.choice, count, fresh: [asked.key] });
+      setSaid(`Saved: ${labelOf(standing)}, ${answerWords(standing)}.`);
+      setAgain(undefined);
+    });
+
+  /** Keeps where they can already work, a work answer a country, in place of any earlier. */
+  const saveWork = (rows: readonly { country: string; choice: 'yes' | 'later' }[]) =>
+    once(async () => {
+      const count = `${String(shown.length)} of ${String(total)}`;
+      await bank.saveWorkRights(rows);
+      const codes = rows.map(({ country }) => country);
+      await settings.update('workIn', () => codes);
+      const answers = rows.map(({ country, choice }) =>
+        Standing.parse({ topic: 'work', country, choice }),
+      );
+      // In one go, so the next card comes in fading, and is never shown at once first.
+      setSaved((before) => [...(before ?? []).filter(({ topic }) => topic !== 'work'), ...answers]);
+      setWorkIn(codes);
+      setAgain(undefined);
+      setLanded({
+        question: { key: 'work', topic: 'work' },
+        choice: '',
+        count,
+        fresh: answers.map(standingKey),
+      });
+      setSaid(
+        answers.length === 0
+          ? 'Saved: Where you can work, none.'
+          : `Saved: ${answers.map((each) => `${labelOf(each)}, ${answerWords(each)}`).join('. ')}.`,
+      );
+    });
+
+  /** Leaves questions for a form to ask, by their keys; their cards don't come back. */
+  const leave = (keys: readonly string[]) =>
+    settings
+      .update('answersAskLater', (stored) => [...new Set([...stored, ...keys])])
+      .then(setLater);
+
+  const askLater = ({ key, topic }: Question) =>
+    once(async () => {
+      await leave([key]);
+      setSaid(`${questionOf(topic).label}: fillfree will ask when a form does.`);
+    });
+
+  /** Leaves where they can work for a form to ask, and everywhere else with it. */
+  const workLater = () =>
+    once(async () => {
+      await leave(['work', 'elsewhere']);
+      setSaid('Where you can work: fillfree will ask when a form does.');
+    });
+
+  const declineSelfId = () =>
+    once(async () => {
+      const open = SELF_ID.filter((topic) => !answered(topic));
+      await save(open.map((topic) => Standing.parse({ topic, choice: 'not-say' })));
+      setSaid('Saved: prefer not to say, to each of these.');
+    });
+
+  /**
+   * Leaves every open question for a form and goes on, the step finished. Through `once`, so not
+   * while an answer saves, whose card it would leave too. If the setting can't be
+   * saved, it goes on all the same, as asked: the cards come back next time, and the step waits in
+   * "finish setting up".
+   */
+  const skipRest = () =>
+    once(async () => {
+      const open = [
+        ...(workOpen ? ['work'] : []),
+        ...questions.map(({ key }) => key).filter((key) => !answered(key) && !left(key)),
+      ];
+      const kept = await leave(open).then(
+        () => true,
+        () => false,
+      );
+      onContinue(kept);
+    });
+
+  // The next card takes picks only once it's shown, so a quick second key can't answer the card
+  // before it again. Its question takes focus, so screen readers say it and its keys still answer.
+  const key = onWork ? 'work' : next?.key;
+  useEffect(() => {
+    saving.current = false;
+    if (moved.current) question.current?.focus();
+  }, [key]);
+
+  return (
+    <StepPage
+      bar={bar}
+      title={
+        <>
+          answer once,{' '}
+          <Highlighter size="step" sweepAt={0}>
+            never again.
+          </Highlighter>
+        </>
+      }
+      lead="fillfree never guesses these. Skip any, and it’ll ask when one comes up."
+      footer={
+        <>
+          {lockIcon}
+          Your answers stay on this device, and each is used only where a form asks for it.
+        </>
+      }
+    >
+      <div className={styles['columns']}>
+        <div className={styles['saved']}>
+          <SavedAnswers
+            count={count}
+            landed={landed}
+            shown={shown}
+            onChange={(each) => {
+              moved.current = true;
+              // The answer that was just saved isn't being saved now: brought back, its card
+              // shows it quietly, as said, and plays no landing again.
+              setPicking(undefined);
+              setAgain(each.topic === 'work' ? 'work' : standingKey(each));
+            }}
+          />
+          {pending.length > 0 && (
+            <ol className={styles['list']} aria-label="Still to answer">
+              {pending.map(({ key: question, label }, index) => {
+                const now = index === 0 && again === undefined;
+                // The next question becomes the one asked as its card comes in, not before it.
+                const arriving = now && landed !== undefined;
+                return (
+                  <li
+                    key={question}
+                    className={styles['pending']}
+                    aria-current={now ? 'step' : undefined}
+                    {...(arriving ? at(7) : {})}
+                  >
+                    {now ? (
+                      <Highlighter size="label" {...(arriving ? { sweepAt: 7 as const } : {})}>
+                        {label}
+                      </Highlighter>
+                    ) : (
+                      label
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <p className={styles['said']} role="status">
+            {said}
+          </p>
+        </div>
+
+        {saved !== undefined &&
+          later !== undefined &&
+          workIn !== undefined &&
+          fromResume !== undefined && (
+            <section ref={card} className={styles['card']} aria-labelledby="the-question">
+              {/* The card just answered, as it was picked, fading as the next comes in. It keeps
+                  the key it had, first in place as it was, so it's the same element, and its
+                  pill's fill and check play on from the press rather than over. */}
+              {landed !== undefined && (
+                <div
+                  key={landed.question.key}
+                  className={`${styles['face'] ?? ''} ${moment['out'] ?? ''}`}
+                  {...at(6)}
+                  inert
+                  aria-hidden="true"
+                >
+                  {/* The countries card keeps its rows, as answered, the same way. */}
+                  {landed.question.topic === 'work' ? (
+                    <WorkRights
+                      still
+                      start={[]}
+                      question={undefined}
+                      onSave={() => undefined}
+                      onLater={() => undefined}
+                    />
+                  ) : (
+                    <AnswerCard
+                      still
+                      topic={landed.question.topic}
+                      face={faceOf(landed.question, listed)}
+                      choices={choicesOf(landed.question.topic, landed.question.leaveOut)}
+                      picked={landed.choice}
+                      question={undefined}
+                      onAnswer={() => undefined}
+                      onLater={landed.question.topic === 'elsewhere' ? undefined : () => undefined}
+                      onDeclineAll={
+                        SELF_ID.includes(landed.question.topic) ? () => undefined : undefined
+                      }
+                    />
+                  )}
+                </div>
+              )}
+              <div
+                key={key ?? 'done'}
+                className={`${styles['face'] ?? ''} ${landed === undefined ? '' : (moment['in'] ?? '')}`}
+                {...(landed === undefined ? {} : at(7))}
+              >
+                {onWork ? (
+                  <WorkRights
+                    start={startRows(saved, fromResume)}
+                    question={question}
+                    onSave={(rows) => void saveWork(rows)}
+                    onLater={again === 'work' ? keep : () => void workLater()}
+                    laterWords={again === 'work' ? 'Keep my answer' : undefined}
+                  />
+                ) : next === undefined ? (
+                  <>
+                    <h2
+                      id="the-question"
+                      ref={question}
+                      tabIndex={-1}
+                      className={styles['question']}
+                    >
+                      That’s all of them.
+                    </h2>
+                    {/* The step's main action, where the eye is once every question is done. */}
+                    <div>
+                      <Button
+                        variant="primary"
+                        onPress={() => {
+                          onContinue(true);
+                        }}
+                      >
+                        Continue
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <AnswerCard
+                    topic={next.topic}
+                    face={faceOf(next, listed)}
+                    choices={choicesOf(next.topic, next.leaveOut)}
+                    picked={picking?.key === next.key ? picking.choice : undefined}
+                    current={again === undefined ? undefined : currentOf(next.key)}
+                    question={question}
+                    onAnswer={(standing) => void answer(next, standing)}
+                    // "Ask me each time" is everywhere else's own way to wait for a form.
+                    onLater={
+                      again !== undefined
+                        ? keep
+                        : next.topic === 'elsewhere'
+                          ? undefined
+                          : () => void askLater(next)
+                    }
+                    laterWords={again === undefined ? undefined : 'Keep my answer'}
+                    onDeclineAll={
+                      again === undefined && SELF_ID.includes(next.topic)
+                        ? () => void declineSelfId()
+                        : undefined
+                    }
+                  />
+                )}
+              </div>
+            </section>
+          )}
+      </div>
+
+      {/* While a card asks, answering it is the step's main thing, so "Continue" stays quiet, a
+          way out like "Skip the rest"; once every question is done, it's in the card. With
+          nothing saved yet, going on is skipping them all, so "Skip the rest" is the one way
+          out. */}
+      {(onWork || next !== undefined) && (
+        <div className={styles['actions']}>
+          {shown.length > 0 && (
+            <Button
+              variant="secondary"
+              onPress={() => {
+                onContinue(!stillOpen);
+              }}
+            >
+              Continue
+            </Button>
+          )}
+          <Button variant="link" onPress={() => void skipRest()}>
+            Skip the rest
+          </Button>
+        </div>
+      )}
+    </StepPage>
+  );
+}

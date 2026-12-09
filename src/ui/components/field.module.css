@@ -1,0 +1,97 @@
+/* Text inputs (DESIGN.md section 6, added): 44px, 12px radius, 1.5px border, label above. */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.label {
+  color: var(--panel-text);
+  font: var(--type-field-label);
+}
+
+.input {
+  height: var(--target);
+  padding: 0 var(--space-3);
+  border: var(--border-control) solid var(--input-border);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+/* As tall as its words (`grow`), up to most of the window, past which it scrolls. */
+.textarea {
+  height: auto;
+  min-height: var(--textarea-min-height);
+  max-height: 60vh;
+  padding: var(--space-2-5) var(--space-3);
+  resize: vertical;
+}
+
+/* The box with a control in its end, such as "Say it"'s microphone: what's typed stops short of
+   it. */
+.withEnd {
+  position: relative;
+  display: flex;
+}
+
+.withEnd > .input {
+  flex: 1;
+  min-width: 0;
+  padding-right: var(--target);
+}
+
+/* In a text area, the control sits at the top of its end, clear of the grip that resizes it. */
+.withEnd > .textarea + * {
+  bottom: auto;
+  height: var(--target);
+}
+
+.input::placeholder {
+  color: var(--panel-muted);
+  opacity: 1;
+}
+
+.input[data-hovered] {
+  border-color: var(--panel-muted);
+}
+
+.input[data-focused] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.input[data-invalid] {
+  border-color: var(--error-text);
+}
+
+.input[data-disabled] {
+  border-color: var(--upcoming-ring);
+  background: var(--upcoming-segment);
+  color: var(--panel-muted);
+  cursor: not-allowed;
+}
+
+.help {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* What happened and what to do, in the error colour and with an icon, so colour isn't the only sign. */
+.error {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: flex-start;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
+.errorIcon {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  fill: none;
+  stroke: currentcolor;
+}

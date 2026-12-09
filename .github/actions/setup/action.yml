@@ -1,0 +1,44 @@
+# What every CI job starts with: Node, pnpm and the locked dependencies. The installed
+# `node_modules` is cached whole, keyed by the lockfile and Node's exact version, so a job whose
+# lockfile has a cache installs nothing. It's saved as the install leaves it, before any check can
+# write into it (Vite's and Vitest's own caches). pnpm comes from Node's own corepack, at the version
+# package.json names. On the runner, pnpm's installer, its store's cache and the install took about
+# 16 seconds a job.
+name: Set up
+description: Node, pnpm and the locked dependencies, from cache.
+
+runs:
+  using: composite
+  steps:
+    - id: node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+    - name: pnpm, through corepack
+      shell: bash
+      run: |
+        echo "COREPACK_ENABLE_DOWNLOAD_PROMPT=0" >> "$GITHUB_ENV"
+        corepack enable
+        COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm --version
+    - id: modules
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        # The leading version empties every cache at once, where one is ever wrong.
+        key: node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Install the locked dependencies, where the cache didn't have them
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    # Where several jobs miss at once, the first to get here saves it and the rest say it's taken.
+    - if: steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        key: ${{ steps.modules.outputs.cache-primary-key }}
+    # WXT's types in .wxt, which tsconfig.json extends, so nothing in TypeScript loads without them
+    # on the runner. The install's postinstall writes them; a job that restored it writes them here.
+    - name: Write WXT's types
+      if: steps.modules.outputs.cache-hit == 'true'
+      shell: bash
+      run: pnpm exec wxt prepare

@@ -1,0 +1,107 @@
+import { useRef, type ReactNode } from 'react';
+import {
+  FieldError,
+  Input,
+  Label,
+  Text,
+  TextArea,
+  TextField,
+  type TextFieldProps,
+} from 'react-aria-components';
+import { grow, useGrow } from '../grow';
+import styles from './field.module.css';
+
+export interface FieldProps extends Omit<TextFieldProps, 'className' | 'style' | 'children'> {
+  /** Its name above it. Left out only where words elsewhere name it, given as `aria-labelledby`. */
+  label?: string;
+  /** One short line under the field: what it's for, or the format it wants. */
+  help?: string;
+  /**
+   * An error from outside the field, such as a check fillfree ran: what happened and what to do. It
+   * marks the field invalid. React Aria's own validation (isRequired, validate, a form's server
+   * errors) still works without it, and shows its message in the same place.
+   */
+  error?: string;
+  placeholder?: string;
+  /** A text area for longer answers. */
+  multiline?: boolean;
+  /**
+   * A control in the end of the box, such as "Say it"'s microphone: what's typed stops short of it.
+   * Nothing there where it's left out, or empty.
+   */
+  end?: ReactNode;
+}
+
+/** A labelled text field with its help or error (DESIGN.md section 6). */
+export function Field({ label, help, error, placeholder, multiline, end, ...props }: FieldProps) {
+  const input = [styles['input'], multiline && styles['textarea']].filter(Boolean).join(' ');
+  // A text area is as tall as what's in it, set from outside or typed, so all of it shows.
+  const area = useRef<HTMLTextAreaElement>(null);
+  useGrow(area, multiline === true ? (props.value ?? props.defaultValue ?? '') : undefined);
+  const box = multiline ? (
+    <TextArea
+      ref={area}
+      className={input}
+      placeholder={placeholder}
+      onInput={(event) => {
+        grow(event.currentTarget);
+      }}
+    />
+  ) : (
+    <Input className={input} placeholder={placeholder} />
+  );
+  return (
+    // Only an error from outside sets isInvalid: a false here would switch React Aria's own
+    // validation off.
+    <TextField
+      {...props}
+      {...(error === undefined ? {} : { isInvalid: true })}
+      className={styles['field']}
+    >
+      {({ isInvalid }) => (
+        <>
+          {label !== undefined && <Label className={styles['label']}>{label}</Label>}
+          {end === undefined || end === null ? (
+            box
+          ) : (
+            <div className={styles['withEnd']}>
+              {box}
+              {end}
+            </div>
+          )}
+          {help !== undefined && !isInvalid && (
+            <Text slot="description" className={styles['help']}>
+              {help}
+            </Text>
+          )}
+          <FieldMessage error={error} />
+        </>
+      )}
+    </TextField>
+  );
+}
+
+/**
+ * A field's error, with an icon so colour isn't the only sign: one from outside the field, or
+ * React Aria's own validation message. Any field of fillfree's (text, select, combo box) uses it.
+ */
+export function FieldMessage({ error }: { error: string | undefined }) {
+  return (
+    <FieldError className={styles['error']}>
+      {({ validationErrors }) => (
+        <>
+          <svg
+            className={styles['errorIcon']}
+            viewBox="0 0 24 24"
+            strokeWidth="2.2"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M12 7.5v5.5M12 16.5v.01" strokeLinecap="round" />
+          </svg>
+          {error ?? validationErrors.join(' ')}
+        </>
+      )}
+    </FieldError>
+  );
+}

@@ -1,0 +1,130 @@
+/* Onboarding's AI step (SPEC 4.1, step 2), as its reference lays it out. Every value is a token. */
+
+/* Columns kept even when few cards fill them, so a card connected alone keeps its size. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--connect-card-min), 100%), 1fr));
+  gap: var(--space-4);
+}
+
+/* A way in's place in the grid, the card filling it; folded away once another is chosen. It's the
+   card's container, so a card can lay itself out for the room it's given. */
+.cell {
+  display: grid;
+  container-type: inline-size;
+}
+
+.cell[hidden] {
+  display: none;
+}
+
+/* The one in use, once the others fold away: the row is its own, so it never stands alone in a
+   third of the step, the rest of the row empty. */
+.cards[data-folded] > .cell:not([hidden]) {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  align-items: center;
+}
+
+/* What a card is doing while it connects, on a line of its own above "stop". */
+.doing {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-choice-line);
+  text-wrap: pretty;
+}
+
+/* What the person's AI is doing with their resume, under the cards: quiet, as background work is,
+   even when it didn't work out, since fillfree tries again by itself. */
+.reading {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-choice-line);
+  text-wrap: pretty;
+}
+
+/* A download the card follows, across the card's width. */
+.following {
+  flex: 1 1 100%;
+}
+
+/* Why a card didn't connect, under its button: in the error colour for a failure, and quiet when
+   the person chose it, as when they said no on OpenRouter's page. */
+.problem {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-choice-line);
+  text-wrap: pretty;
+}
+
+.problem[data-quiet='true'] {
+  color: var(--panel-muted);
+}
+
+/* A link in a card's line, such as OpenAI's "Manage usage". */
+.problem a {
+  color: var(--accent);
+  text-underline-offset: var(--space-0-75);
+}
+
+/* OpenAI's logo above its "You're using your ChatGPT plan". */
+.mark {
+  width: var(--icon-chatgpt-mark);
+  height: var(--icon-chatgpt-mark);
+}
+
+/* "how this works", a link-like button inside a card's note, with room above it for its focus
+   ring, which would otherwise cross the line before. */
+.more {
+  display: inline-block;
+  margin-top: var(--space-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: var(--space-0-75);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* It answers the pointer as a link does, and stays so while what it opens is open. */
+.more[data-hovered],
+.more[data-pressed],
+.more[aria-expanded='true'] {
+  text-decoration-thickness: var(--link-underline-active);
+}
+
+.more[data-focus-visible] {
+  border-radius: var(--radius-stop);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--space-0-5);
+}
+
+.moreText {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+.moreText[hidden] {
+  display: none;
+}
+
+/* Heard, not seen: the live region that says each change aloud. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

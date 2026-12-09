@@ -1,0 +1,15 @@
+node_modules/
+.output/
+.wxt/
+web-ext-artifacts/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+*.zip
+*.log
+.env
+.env.*
+.DS_Store
+.vitest/
+notes/

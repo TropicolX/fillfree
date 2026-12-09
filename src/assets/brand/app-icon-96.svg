@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <title>fillfree</title>
+  <!-- The app icon on the 96px grid (Firefox's add-ons page, and the store icon's artwork): every
+       straight edge on a whole pixel. The caret keeps the mark's round ends at this size. -->
+  <rect width="96" height="96" rx="28.8" fill="#2B3BFF"/>
+  <rect x="15" y="31" width="66" height="34" rx="12" fill="#FFFFFF"/>
+  <rect x="23" y="38" width="37" height="20" rx="6" fill="#FFE45C"/>
+  <rect x="64" y="36" width="5" height="24" rx="2.5" fill="#0E0F1A"/>
+</svg>

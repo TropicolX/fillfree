@@ -1,0 +1,44 @@
+/* The brand ground's three fields (DESIGN 8, the onboarding reference). Colours are the mark's. */
+
+.fields {
+  position: absolute;
+  right: var(--brand-fields-right);
+  bottom: calc(-1 * var(--brand-fields-overhang));
+  width: var(--brand-fields-width);
+  overflow: visible;
+}
+
+/* Each part moves within its own box, so a rise of 140% clears the bottom edge. */
+.fields g,
+.fields rect,
+.fields path {
+  transform-box: fill-box;
+}
+
+.bottom {
+  fill: var(--mark-caret);
+}
+
+.field {
+  fill: var(--mark-field);
+}
+
+.fill,
+.top {
+  fill: var(--mark-fill);
+}
+
+.caret {
+  --from: var(--brand-fields-caret-travel);
+
+  fill: var(--mark-caret);
+}
+
+.check {
+  fill: none;
+  stroke: var(--on-highlighter);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.5;
+  transform-origin: center;
+}

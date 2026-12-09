@@ -1,0 +1,156 @@
+/* Fit score, progress and steps (DESIGN.md section 6), as the reference draws them. */
+
+.fit {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.fitNumber {
+  padding: var(--space-1) var(--space-3) var(--space-1-5);
+  border-radius: var(--radius-highlight);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-fit);
+  letter-spacing: var(--type-display-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.fitLabel {
+  color: var(--panel-muted);
+  font: var(--type-micro);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.status {
+  color: var(--status-text);
+  font: var(--type-body);
+}
+
+.status strong {
+  font: var(--type-body-strong);
+}
+
+.segments {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1-5);
+}
+
+.segment {
+  position: relative;
+  height: var(--segment-height);
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
+}
+
+.segment[data-state='done'] {
+  background: var(--done);
+}
+
+.segment[data-state='current'] {
+  background: var(--highlighter);
+  box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
+}
+
+/* A segment's step just finished: the done colour sweeps in over the current look it had. */
+.segment[data-filling] {
+  background: var(--highlighter);
+  box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--done);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.step {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: center;
+  color: var(--panel-text);
+  font: var(--type-body);
+  counter-increment: step;
+}
+
+.step[data-state='current'] {
+  font: var(--type-body-strong);
+}
+
+.step[data-state='upcoming'] {
+  color: var(--panel-muted);
+}
+
+.marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  border: var(--border-control) solid var(--upcoming-ring);
+  border-radius: var(--radius-pill);
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* A step to come shows its number, as a list of steps does: an empty ring above a button read as
+   a choice to make. Drawn, not written, since each step says
+   its state in words. */
+.step[data-state='upcoming'] .marker::before {
+  content: counter(step);
+}
+
+.step[data-state='done'] .marker {
+  border-color: var(--done);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.step[data-state='current'] .marker {
+  border-color: var(--current-ring);
+  background: var(--highlighter);
+}
+
+.check {
+  width: var(--icon-check);
+  height: var(--icon-check);
+  fill: none;
+  stroke: currentcolor;
+}
+
+.dot {
+  width: var(--step-dot);
+  height: var(--step-dot);
+  border-radius: var(--radius-pill);
+  background: var(--on-highlighter);
+}
+
+/* Words for screen readers that the markers show by colour. */
+.state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

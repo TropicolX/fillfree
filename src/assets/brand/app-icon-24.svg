@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>fillfree</title>
+  <!-- The app icon redrawn on the 24px grid (the toolbar at 150%): every edge on a whole pixel. -->
+  <rect width="24" height="24" rx="7.2" fill="#2B3BFF"/>
+  <rect x="4" y="8" width="16" height="8" rx="3" fill="#FFFFFF"/>
+  <rect x="6" y="10" width="8" height="4" rx="1.5" fill="#FFE45C"/>
+  <rect x="15" y="9" width="2" height="6" fill="#0E0F1A"/>
+</svg>

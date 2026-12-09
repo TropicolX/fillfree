@@ -1,0 +1,485 @@
+import { describe, expect, it } from 'vitest';
+import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
+import { PAGE_MOST, type AgentPage } from '../agent/loop';
+import type { Policy } from '../agent/policy';
+import type { AgentServices, AgentState } from '../app/panel/agent-run';
+import { AtCap } from './cap';
+import { ASSESSMENTS_MOST, QueueItem, TOLD_MOST } from './item';
+import { outcomeOf, runQueued, type Learned, type QueueOutcome } from './queue-run';
+
+/* One application's run in the agent's queue, on a made-up page and a scripted model. */
+
+const ADDRESS = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
+const AUTO: Policy = { mode: 'auto-submit', dailyCap: 10, sentToday: 0 };
+const step = (action: object): ScriptStep => ({ value: { step: action } });
+
+const queued = (over: Partial<QueueItem> = {}) =>
+  QueueItem.parse({
+    id: 'q1',
+    createdAt: 1,
+    updatedAt: 1,
+    address: ADDRESS,
+    title: 'Fleet Planner',
+    state: 'running',
+    tabId: 7,
+    windowId: 3,
+    ...over,
+  });
+
+/**
+ * A made-up application: an open question, holding a draft code wouldn't have written where
+ * `newWords`, and its submit button. What's pressed goes into `log`.
+ */
+function application(
+  log: string[],
+  {
+    newWords = false,
+    sent = 'sent' as const,
+  }: { newWords?: boolean; sent?: 'sent' | 'unknown' } = {},
+): AgentPage {
+  return {
+    read: () =>
+      Promise.resolve({
+        address: ADDRESS,
+        elements: [
+          {
+            id: 'e2',
+            role: 'longText',
+            label: 'Why Northwind?',
+            ...(newWords ? { value: 'The routes.', newWords: true } : {}),
+          },
+          { id: 'e9', role: 'button', label: 'Submit application', submits: true },
+        ],
+      }),
+    codeFirst: () => Promise.resolve(0),
+    click: (id) => {
+      log.push(`pressed ${id}`);
+      return Promise.resolve({ done: true });
+    },
+    fill: () => Promise.resolve({ done: true }),
+    scroll: () => Promise.resolve({ done: true }),
+    goTo: () => Promise.resolve({ done: true }),
+    sent: () => Promise.resolve(sent),
+  };
+}
+
+/** The run's services on that page, in auto-submit, with each request to the model logged. */
+function services(steps: ScriptStep[], page: AgentPage, log: string[]) {
+  const model = scriptedProvider(steps);
+  const given: AgentServices = {
+    route: () =>
+      Promise.resolve({
+        ok: true,
+        provider: {
+          ...model,
+          structured: (request) => {
+            log.push('asked the model');
+            return model.structured(request);
+          },
+        },
+      }),
+    answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+    page: () => page,
+    mayUse: () => Promise.resolve(true),
+    policy: () => Promise.resolve(AUTO),
+  };
+  return { given, model };
+}
+
+/** Keeps what the run learns in `log`, as the row would. */
+const learnedIn = (log: string[]): Learned => ({
+  newWords: () => Promise.resolve(log.push('kept: new words')),
+  pressing: () => Promise.resolve(log.push('kept: a submit pressed')),
+});
+
+describe('one application’s run in the queue', () => {
+  it('keeps that a page held new words before the model is asked about it, once', async () => {
+    const log: string[] = [];
+    const page = application(log, { newWords: true });
+    const { given } = services(
+      [step({ action: 'scroll', direction: 'down' }), step({ action: 'stop', reason: 'Done.' })],
+      page,
+      log,
+    );
+
+    const outcome = await runQueued(queued(), given, learnedIn(log));
+
+    expect(log).toEqual(['kept: new words', 'asked the model', 'asked the model']);
+    expect(outcome).toEqual({ state: 'paused', why: 'stopped' });
+  });
+
+  it('keeps a submit as pressed before pressing it, and never runs that application again', async () => {
+    const log: string[] = [];
+    const first = services([step({ action: 'click', id: 'e9' })], application(log), log);
+
+    const outcome = await runQueued(queued(), first.given, learnedIn(log));
+
+    expect(log).toEqual(['asked the model', 'kept: a submit pressed', 'pressed e9']);
+    expect(outcome).toEqual({ state: 'ended', why: 'sent' });
+
+    // Carried on after the background slept, with the press kept: nothing is asked or pressed.
+    log.length = 0;
+    const again = services([step({ action: 'click', id: 'e9' })], application(log), log);
+    expect(await runQueued(queued({ pressedAt: 5 }), again.given, learnedIn(log))).toEqual({
+      state: 'paused',
+      why: 'submit-unclear',
+    });
+    expect(log).toEqual([]);
+    expect(again.model.requests).toHaveLength(0);
+  });
+
+  it('presses nothing where the press can’t be kept, and says it stopped before the submit', async () => {
+    const log: string[] = [];
+    const { given } = services(
+      [step({ action: 'click', id: 'e9' })],
+      application(log, { sent: 'unknown' }),
+      log,
+    );
+
+    const outcome = await runQueued(queued(), given, {
+      ...learnedIn(log),
+      pressing: () => Promise.reject(new Error('The queue could not be written.')),
+    });
+
+    // Not `submit-unclear`, which would tell the person it may have gone.
+    expect(log).toEqual(['asked the model']);
+    expect(outcome).toEqual({ state: 'paused', why: 'stopped-before-submit' });
+  });
+
+  it('presses nothing where the day’s cap is reached by then, and leaves it ready for the person', async () => {
+    const log: string[] = [];
+    const { given } = services(
+      [step({ action: 'click', id: 'e9' })],
+      application(log, { sent: 'unknown' }),
+      log,
+    );
+
+    const outcome = await runQueued(queued(), given, {
+      ...learnedIn(log),
+      pressing: () => Promise.reject(new AtCap('The cap is reached.')),
+    });
+
+    expect(log).toEqual(['asked the model']);
+    expect(outcome).toEqual({ state: 'paused', why: 'daily-cap' });
+  });
+
+  it('stops at once with the queue, asking and pressing nothing', async () => {
+    const log: string[] = [];
+    const { given, model } = services([step({ action: 'click', id: 'e9' })], application(log), log);
+    const stop = new AbortController();
+    stop.abort();
+
+    const outcome = await runQueued(queued(), given, learnedIn(log), stop.signal);
+
+    expect(outcome).toEqual({ state: 'paused', why: 'cancelled' });
+    expect(model.requests).toHaveLength(0);
+    expect(log).toEqual([]);
+  });
+
+  it('carried on, goes by the new words its row kept, though this page shows none', async () => {
+    const log: string[] = [];
+    const { given } = services([step({ action: 'click', id: 'e9' })], application(log), log);
+
+    const outcome = await runQueued(queued({ newWords: true }), given, learnedIn(log));
+
+    // Auto-submit holds it for the person, as the side panel's run does.
+    expect(outcome).toEqual({ state: 'paused', why: 'ready-to-submit' });
+    expect(log).toEqual(['asked the model']);
+  });
+
+  it('stops for an assessment before its model is asked, keeping it on its row; carried on, goes past it (SPEC 2.4)', async () => {
+    const log: string[] = [];
+    const page = application(log);
+    const label = 'How would you design a rate limiter?';
+    const onPage: AgentPage = {
+      ...page,
+      read: async () => {
+        const shown = await page.read();
+        return {
+          ...shown,
+          elements: [
+            ...shown.elements,
+            { id: 'e4', role: 'longText', label, guarded: true, theirs: true, assessment: true },
+          ],
+          assessments: [{ assessment: 'test', label }],
+        };
+      },
+    };
+    const first = services([], onPage, log);
+
+    const stopped = await runQueued(queued(), first.given, learnedIn(log));
+
+    expect(stopped).toEqual({
+      state: 'paused',
+      why: 'assessment',
+      assessments: ['test'],
+      toldOf: [`test|${label}`],
+    });
+    expect(log).toEqual([]);
+    // Carried on with what its row kept: the model is asked, shown none of the test's words, and
+    // the submit hands it over with the question still the person's.
+    const next = services([step({ action: 'click', id: 'e9' })], onPage, log);
+    const carried = await runQueued(
+      queued({ toldOf: stopped.toldOf ?? [] }),
+      next.given,
+      learnedIn(log),
+    );
+    expect(carried).toEqual({ state: 'paused', why: 'asked', question: label });
+    expect(log).toEqual(['asked the model']);
+    expect(JSON.stringify(next.model.requests)).not.toContain('rate limiter');
+  });
+
+  it('keeps the latest it stopped for, all of the page it stopped on, and carried on goes past them', async () => {
+    const log: string[] = [];
+    const page = application(log);
+    // The last asked at length, as a brief can be.
+    const many = Array.from({ length: 30 }, (_, index) => ({
+      assessment: 'timed' as const,
+      label: `Timed task ${String(index + 1)}${index === 29 ? ' and more'.repeat(80) : ''}`,
+    }));
+    const onPage: AgentPage = {
+      ...page,
+      read: async () => ({ ...(await page.read()), assessments: many }),
+    };
+    const before = Array.from(
+      { length: TOLD_MOST },
+      (_, index) => `test|Question ${String(index)}`,
+    );
+
+    const stopped = await runQueued(
+      queued({ toldOf: before }),
+      services([], onPage, log).given,
+      learnedIn(log),
+    );
+    const done = step({ action: 'stop', reason: 'Done.' });
+    const carried = await runQueued(
+      queued({ toldOf: stopped.toldOf ?? [] }),
+      services([done], onPage, log).given,
+      learnedIn(log),
+    );
+
+    // The row's own schema takes what it keeps, so the pause is kept.
+    expect(QueueItem.shape.assessments.parse(stopped.assessments)).toHaveLength(30);
+    const told = QueueItem.shape.toldOf.parse(stopped.toldOf) ?? [];
+    expect(told).toHaveLength(TOLD_MOST);
+    expect(told.at(-1)).toMatch(/^timed\|Timed task 30 and more/);
+    expect(told.slice(-30).every((each) => each.startsWith('timed|'))).toBe(true);
+    expect(told).not.toContain('test|Question 0');
+    expect(carried).toEqual({ state: 'paused', why: 'stopped' });
+    expect(log).toEqual(['asked the model']);
+  });
+
+  it('goes back to a page it stopped on, with one more there, and carried on goes past it', async () => {
+    const log: string[] = [];
+    const page = application(log);
+    const step1 = Array.from({ length: 41 }, (_, index) => ({
+      assessment: 'test' as const,
+      label: `Step one, question ${String(index + 1)}`,
+    }));
+    // The new one asked twice, as a page can.
+    const onPage: AgentPage = {
+      ...page,
+      read: async () => ({ ...(await page.read()), assessments: [...step1, ...step1.slice(-1)] }),
+    };
+    // A full row: the step's first 40, told of when it stopped there, then later steps'.
+    const before = [
+      ...step1.slice(0, 40).map(({ label }) => `test|${label}`),
+      ...Array.from({ length: TOLD_MOST - 40 }, (_, index) => `test|Step two, ${String(index)}`),
+    ];
+
+    const stopped = await runQueued(
+      queued({ toldOf: before }),
+      services([], onPage, log).given,
+      learnedIn(log),
+    );
+    const done = step({ action: 'stop', reason: 'Done.' });
+    const carried = await runQueued(
+      queued({ toldOf: stopped.toldOf ?? [] }),
+      services([done], onPage, log).given,
+      learnedIn(log),
+    );
+
+    // Stopped once, for the one it hadn't told of, with all of the step kept last.
+    expect(stopped).toMatchObject({ why: 'assessment', assessments: ['test', 'test'] });
+    const told = stopped.toldOf ?? [];
+    expect(told.slice(-41)).toEqual(step1.map(({ label }) => `test|${label}`));
+    expect(new Set(told).size).toBe(told.length);
+    expect(carried).toEqual({ state: 'paused', why: 'stopped' });
+    expect(log).toEqual(['asked the model']);
+  });
+
+  it('remembers a page of more than it keeps one by one by its address, and carried on goes past them all', async () => {
+    const log: string[] = [];
+    const page = application(log);
+    const many = Array.from({ length: ASSESSMENTS_MOST + 1 }, (_, index) => ({
+      assessment: 'test' as const,
+      label: `Question ${String(index + 1)}: what is ${String(index)} plus one?`,
+    }));
+    const onPage: AgentPage = {
+      ...page,
+      read: async () => ({ ...(await page.read()), assessments: many }),
+    };
+
+    const stopped = await runQueued(queued(), services([], onPage, log).given, learnedIn(log));
+    const done = step({ action: 'stop', reason: 'Done.' });
+    const carried = await runQueued(
+      queued({ toldOf: stopped.toldOf ?? [] }),
+      services([done], onPage, log).given,
+      learnedIn(log),
+    );
+
+    // The row keeps all of what it stopped on, as the run remembers one page by its address once
+    // there are more on it than the row keeps.
+    expect(PAGE_MOST).toBeLessThanOrEqual(TOLD_MOST);
+    expect(QueueItem.shape.assessments.parse(stopped.assessments)).toHaveLength(ASSESSMENTS_MOST);
+    expect(QueueItem.shape.toldOf.parse(stopped.toldOf)).toEqual([`*|${ADDRESS}`]);
+    expect(carried).toEqual({ state: 'paused', why: 'stopped' });
+    expect(log).toEqual(['asked the model']);
+  });
+
+  it('tells how each way a run ends stands in the queue', () => {
+    const action = { action: 'click', id: 'e9' } as const;
+    const ended = (ending: Extract<AgentState, { is: 'ended' }>['ending']): AgentState => ({
+      is: 'ended',
+      ending,
+      lines: [],
+    });
+    const cases: [AgentState, QueueOutcome][] = [
+      [ended({ why: 'sent' }), { state: 'ended', why: 'sent' }],
+      [ended({ why: 'refused', reason: 'LinkedIn.' }), { state: 'ended', why: 'refused' }],
+      [
+        ended({ why: 'paused', pause: { why: 'ready-to-submit', action } }),
+        { state: 'paused', why: 'ready-to-submit' },
+      ],
+      [
+        ended({ why: 'paused', pause: { why: 'bot-check' } }),
+        { state: 'paused', why: 'bot-check' },
+      ],
+      [
+        ended({
+          why: 'paused',
+          pause: {
+            why: 'site-access',
+            host: 'careers.northwind.example',
+            url: 'https://careers.northwind.example/apply/7',
+          },
+        }),
+        { state: 'paused', why: 'site-access', site: 'https://careers.northwind.example/apply/7' },
+      ],
+      [
+        ended({ why: 'asked', question: 'Which office?' }),
+        { state: 'paused', why: 'asked', question: 'Which office?' },
+      ],
+      [
+        ended({
+          why: 'paused',
+          pause: {
+            why: 'asks-no-ai',
+            said: 'Please do not use AI.',
+            company: 'Northwind',
+            address: 'https://job-boards.greenhouse.io/northwind/jobs/7',
+          },
+        }),
+        {
+          state: 'paused',
+          why: 'asks-no-ai',
+          noAi: { said: 'Please do not use AI.', company: 'Northwind' },
+        },
+      ],
+      [
+        ended({
+          why: 'paused',
+          pause: {
+            why: 'asks-no-ai',
+            said: 'Please do not use AI.',
+            address: 'https://job-boards.greenhouse.io/northwind/jobs/7',
+          },
+        }),
+        { state: 'paused', why: 'asks-no-ai', noAi: { said: 'Please do not use AI.' } },
+      ],
+      // Where they chose to write their own at the company: theirs to finish, not asked again.
+      [
+        ended({
+          why: 'paused',
+          pause: {
+            why: 'asks-no-ai',
+            said: 'Please do not use AI.',
+            company: 'Northwind',
+            chose: 'myself',
+            address: 'https://job-boards.greenhouse.io/northwind/jobs/7',
+          },
+        }),
+        {
+          state: 'paused',
+          why: 'own-answers',
+          noAi: { said: 'Please do not use AI.', company: 'Northwind' },
+        },
+      ],
+      [
+        ended({
+          why: 'paused',
+          pause: {
+            why: 'assessment',
+            found: [
+              { assessment: 'timed', label: 'Start the 30-minute test' },
+              { assessment: 'recorded', label: 'Record your answer' },
+            ],
+          },
+        }),
+        { state: 'paused', why: 'assessment', assessments: ['timed', 'recorded'] },
+      ],
+      [ended({ why: 'stuck', reason: 'Loops.' }), { state: 'paused', why: 'stuck' }],
+      [ended({ why: 'budget' }), { state: 'paused', why: 'budget' }],
+      [
+        { is: 'no-ai', why: 'none-connected' },
+        { state: 'paused', why: 'no-ai' },
+      ],
+      [
+        { is: 'failed', kind: 'auth', lines: [] },
+        { state: 'paused', why: 'ai-auth' },
+      ],
+      // A rate limit the AI layer's retries didn't get past slows the queue, and ends nothing.
+      [
+        { is: 'failed', kind: 'rate-limit', lines: [] },
+        { state: 'later', why: 'rate-limit' },
+      ],
+      // A used-up allowance, as the route says before anything's asked, or the last free AI
+      // refuses mid-run: out till one comes back, where it's a free one's (the runner asks).
+      [
+        { is: 'no-ai', why: 'all-spent' },
+        { state: 'out', why: 'allowance' },
+      ],
+      [
+        { is: 'failed', kind: 'quota', lines: [] },
+        { state: 'out', why: 'allowance' },
+      ],
+    ];
+    expect(cases.map(([state]) => outcomeOf(state))).toEqual(cases.map(([, outcome]) => outcome));
+  });
+
+  it('cuts an employer’s long sentence and name at a word, to what the row keeps', () => {
+    const said = `Please do not use AI. ${'We read every word you send to us. '.repeat(20)}`.trim();
+    const company = `Northwind ${'Harbour '.repeat(30)}Ferries`;
+    const outcome = outcomeOf({
+      is: 'ended',
+      ending: {
+        why: 'paused',
+        pause: { why: 'asks-no-ai', said, company, address: ADDRESS },
+      },
+      lines: [],
+    });
+
+    // The row's own schema takes it, so the pause is kept.
+    const kept = QueueItem.shape.noAi.parse(outcome.noAi);
+    for (const [cut, whole] of [
+      [kept?.said ?? '', said],
+      [kept?.company ?? '', company],
+    ] as const) {
+      expect(cut.endsWith('…')).toBe(true);
+      const words = cut.slice(0, -1);
+      // Whole words of the beginning, ending where a word does.
+      expect(whole.startsWith(words)).toBe(true);
+      expect(whole[words.length]).toBe(' ');
+    }
+  });
+});

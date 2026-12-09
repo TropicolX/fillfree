@@ -1,0 +1,65 @@
+/* Onboarding's working steps (SPEC 4.1): one calm panel on the canvas, one thing to do at a time.
+   The welcome screen, a brand surface, has its own layout. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-height: 100vh;
+  padding: var(--space-6) var(--space-10) var(--space-10);
+  background: var(--canvas);
+  color: var(--panel-text);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  height: var(--panel-header-height);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  align-self: center;
+  width: 100%;
+  max-width: var(--sheet-width);
+  padding: var(--space-10);
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-question);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  padding-top: var(--space-1);
+}
+
+/* The ChatGPT logo above OpenAI's "You're using your ChatGPT plan" (its guidelines draw it there). */
+.mark {
+  width: var(--icon-chatgpt-mark);
+  height: var(--icon-chatgpt-mark);
+}

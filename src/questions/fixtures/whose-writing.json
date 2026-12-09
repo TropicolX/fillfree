@@ -1,0 +1,442 @@
+[
+  {
+    "sent": "5d54a2ae0c101d8f912b48e333602d0f4f9df874a1d75e415ec0ab31c9c44820",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The answer is built from short, plain declarative sentences with British spellings and contractions (\"I'd been doing it all by hand,\" \"I tested it on a quiet week first\"), the same clipped, stacked style as D's \"I've got your spare key. It's under the grey bin lid.\""
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1524, "outputTokens": 108 }
+  },
+  {
+    "sent": "ba44041254ad8ac218591cba913ccee210440eb3293291dcdd2d755e6e25c97b",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer uses short, plain declarative sentences with British spelling (\"colour\"), contractions like \"wasn't,\" and understated phrases such as \"a bit of fiddling,\" which match A's clipped style (\"I've put myself down,\" \"a bit overdue\") and differ from the longer, more elaborate sentences of B, C and D."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1428, "outputTokens": 129 }
+  },
+  {
+    "sent": "ec2450c70ed1dbbfc1465812641009fdaf869ca1d508015680519a5bbe96a450",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer uses the same short, clipped declarative sentences and plain first-person statements as B (\"I'd been typing...\", \"I mapped every step\", \"It saves me about an hour a shift\"), with the same fragment-like opener and no hedging or formal connectives, unlike A's \"we\" and \"honestly\" phrasing, C's long chatty sentences, or D's formal register."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1424, "outputTokens": 142 }
+  },
+  {
+    "sent": "baf8eec80b4f450f6bc5073d1633277e0c2a4afb4e370653704d59dc0d59a4c4",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer is built from short, plain, choppy sentences (\"So I wrote a guide...\", \"I kept it really short, just one page.\") with British spellings and words like \"starters\" and \"lockers\", and C's writing has the same terse declarative rhythm and casual intensifiers like \"pretty much sorted\" and \"Honestly\", unlike A's formal long sentences, B's slightly stilted American phrasing, or D's long, chatty, multi-clause ones."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1407, "outputTokens": 171 }
+  },
+  {
+    "sent": "99fdf85f8cb2ba1f6eb6b1521943b46d44e5590e252412897ada03d1dbeb0949",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer uses B's short, plain declarative sentences with contractions (\"I'd\", \"It's\") and a casual, clipped rhythm, with a similar \"I've also realised\" British spelling and perfect-tense construction, unlike the longer, looser sentences of A and C or the formal style of D."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1391, "outputTokens": 113 }
+  },
+  {
+    "sent": "658ea581b06e3c2b0f2ea09d8c83c16e830928b5798d2d9abed8c980377c1df0",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer uses short, plain sentences with contractions (\"It's taught me,\" \"I've also realised\") and British spelling (\"realised\"), matching C's clipped, simple declaratives, while A is formal and uses no contractions, and B and D use American spelling."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1363, "outputTokens": 101 }
+  },
+  {
+    "sent": "bdb24a05dc5882f85d18bc30062cad21ef11c9eafc884aa8909d5ed08a0d04ef",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer uses the same short, plain British-flavoured sentences as A, with 'a bit' and contractions like 'It's' and 'doesn't', plus a clipped, understated close, whereas B, C and D use longer or more formal constructions and American spelling."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1384, "outputTokens": 97 }
+  },
+  {
+    "sent": "95dffaac0136b0675d494f29023276598fb3edfe78cca9164bf5ff6c785a8ee6",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The answer is built from short, plain, separate sentences with contractions and simple direct phrasing (\"I want to learn...\", \"I'd like a role...\"), like D's clipped, one-idea-per-sentence style, rather than the longer, looser sentences of A or C or the formal, hedged phrasing of B."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1352, "outputTokens": 116 }
+  },
+  {
+    "sent": "2f8db871f454565b25cda8393a8aaa4fecc23b44834aa46c0ecf43ef15ec3632",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer is built from short, plain, flat declaratives that state one idea and move on, and it repeats the same words (\"las dos cosas\", \"las herramientas\") instead of varying them, like C's clipped sentences (\"I've got your spare key. It's under the grey bin lid.\"), whereas A, B and D use longer, more connected sentences with subordinate clauses."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1425, "outputTokens": 136 }
+  },
+  {
+    "sent": "2380cb0a11ad54673c3f38adfbf24790f91992912f2c8f47458565ae87bbaf65",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer uses short, plain, clipped sentences with a casual contraction (\"It's\") and British-style understatement, matching A's brief declaratives (\"It's pinned on the gate,\" \"It's pretty much sorted\"), unlike the longer, more elaborate sentences of B, C and D."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1332, "outputTokens": 113 }
+  },
+  {
+    "sent": "c5983376d6605970ec10359605c09607e01c1ff3e21962f977c1b465ecaa07f7",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer uses short, plain declarative sentences with contractions like \"I've\" and \"I'd\" and no connecting hedges or filler, which matches B's clipped, stand-alone sentences (\"I've finally done the allotment rota. It's pinned on the gate.\") and not the longer, more elaborate sentences of A, C and D."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1377, "outputTokens": 125 }
+  },
+  {
+    "sent": "e68dcce22141187354e186c34dcbc8e6ed4e91182e6e2575fa61675d88cf28d1",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The answer is made of short, clipped declarative sentences with a casual, contracted voice (\"I'd rather\") and a terse fragment-like opening, which matches D's choppy style more than the longer, flowing sentences of A, the formal tone of B, or the plain, uncontracted phrasing of C."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1340, "outputTokens": 112 }
+  },
+  {
+    "sent": "5dcbbf130a16e35212705ae40a3a655519673fb5975bb679e2b5072207017b16",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer matches B's plain, short declarative sentences in American spelling, with the first-person plural \"we\" and mild hedges like \"a lot quieter\" and \"so far\"; it lacks A's formal British phrasing, C's clipped fragments, and D's long chatty sentences with \"honestly\" and contractions."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1494, "outputTokens": 120 }
+  },
+  {
+    "sent": "f06a8fb440f07a3e7c67443b609234c3369c3898b25d1348fe3e7a5650875be8",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer's long, flowing sentences joined by \"because\" and \"since,\" the casual \"honestly\" and \"pretty good,\" and the first-person plural \"we\" match A's conversational, subordinate-clause style, unlike B's formal register, C's choppy \"we will\" phrasing, or D's terse fragments."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1421, "outputTokens": 123 }
+  },
+  {
+    "sent": "41b9b5e7be3cc27cbde20c17b6ff1371a8940265eea1aebd1e221589642b3ff6",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer uses American spelling (\"realized\") and B's habits of \"we\" narration, \"honestly\" inside long, flowing sentences, and \"pretty/a bit\" hedges, plus the same \"because...\" explanatory clauses, unlike A's short British sentences, C's formal register, or D's choppier phrasing."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1521, "outputTokens": 124 }
+  },
+  {
+    "sent": "25ffe0157a3f85096d400718727c3a2dbdbaa54c13a5c6a7c441b2ac0a3813af",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer's casual, chatty \"because\" clauses that explain the reason behind something, with contractions (\"we'd agreed\") and a wry everyday image like \"pale gray text that nobody could read on a phone in the sun,\" match C's \"nobody wants until the day they can't find the camping stove\" and \"nobody brings anything to sit on\" style, with US spelling (color, gray) and long flowing sentences."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1426, "outputTokens": 152 }
+  },
+  {
+    "sent": "0e400c945b391b59976e3f6366b14f9a8621e459f8c48030cb4ba95d6ac1e0ba",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The answer's warm, conversational voice, with contractions (\"I'd really love\"), the intensifier \"really,\" and a long flowing sentence built around \"because\" or \"since\" reasoning, matches D's relaxed style and American spelling, unlike A's formal register, B's plain short sentences, or C's clipped fragments."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1426, "outputTokens": 123 }
+  },
+  {
+    "sent": "a31968e966aa1ca352596efb7864d44b09ab631710d6eeb6edef0aba66ef04ac",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer uses A's chatty, flowing style, with \"honestly\" and a long sentence joined by \"because\" to give a reason, which matches A's habit of explaining things in one relaxed, conversational sentence."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1350, "outputTokens": 84 }
+  },
+  {
+    "sent": "becd4d260c4e1d8f4a7183037e2b8b25515be89da8d27931f983d6fc118346ff",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer's loose, chatty construction with \"really picked up\" and the long run-on sentence chained by \"which is that... and it's\" matches B's casual long sentences, American-style tone, and fondness for \"really\" and \"a lot\", unlike A's short clipped British lines, C's formal diction, or D's plain simple statements."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1377, "outputTokens": 123 }
+  },
+  {
+    "sent": "edc9353969d2d654998601d72dd104f21c493e6782b6899344fb32c0e77aadd6",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer uses a long, flowing sentence with a comparative \"a lot faster ... than\" and a warm, conversational tone with \"really,\" which matches C's long, loosely chained sentences and phrasing like \"a lot more mixed than we'd expected\" and the use of contractions, while A is blunter and plainer, B is clipped, and D is formal."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1375, "outputTokens": 131 }
+  },
+  {
+    "sent": "30e82c8b3d58833e2d47765506057a77b17dd1ee29aeba88b443c34c4e6a753f",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer uses British spelling (\"labelling\") and formal connectives like \"prior to\" and \"which\" in complete, measured sentences, matching B's \"prior to any decision,\" \"organising,\" and \"subsequently\" rather than the casual contractions of A, the American spelling of C, or D's clipped fragments."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1456, "outputTokens": 122 }
+  },
+  {
+    "sent": "98b8e73dabaf3212edc4aced7cfb0b0648e328f2a64e286020512e7dedffe087",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer is clipped and fragmentary, with short stand-alone sentences and a casual, colloquial tone. C's writing has the same clipped rhythm, with fragments like \"Quick note for my neighbour\" and \"It's pretty much sorted\", while A is formal and B and D write longer, fuller sentences."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1349, "outputTokens": 118 }
+  },
+  {
+    "sent": "39a3975d346db0ca8c176b119d17a6027b11b612bf5a48a48e11c7ceb1ca71fd",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer's casual intensifiers and hedges (\"pretty honest,\" \"really curious,\" \"a lot\") and its long, flowing sentences with embedded clauses match B's warm, conversational style, while A is clipped, C is formal British, and D is plainer and choppier."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1431, "outputTokens": 107 }
+  },
+  {
+    "sent": "67c224c199f1abb7ace74cb5f4acd31759105424ded2f0340c3603bf4dfa3c28",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The plain, steady sentences joined by simple connectors, with mild intensifiers like \"muy bien\" and \"bien\" (as in A's \"really well\" and \"pretty good\") and no formal connectives, fit A's direct, explanatory style better than D's formal tone or C's chattier, anecdotal one. The match is not strong."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1426, "outputTokens": 985 }
+  },
+  {
+    "sent": "df84f96ae36c5aed7b1150dee31353d55f76fe2ec9d35f9a85d0ea73767ea804",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The answer matches D's formal, British-leaning register, with connectives like \"therefore\" and \"prior to,\" the phrase \"in a position to act,\" and a measured recommend-and-trade-off structure, unlike the casual, contraction-heavy styles of A, B and C."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1489, "outputTokens": 106 }
+  },
+  {
+    "sent": "5198bf8896b2aaaaee23ebb545944698b6632fc05693cfcc4c278be3eed1ac9a",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer uses British spelling (\"analysed\") and formal connectives like \"prior to\" and \"Subsequently\" in plain, unchatty sentences, matching A's \"summarised,\" \"prior to any decision,\" and \"subsequently travel,\" while B and D use American spelling and casual phrasing and C writes in short, chatty fragments."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1521, "outputTokens": 132 }
+  },
+  {
+    "sent": "08eaf49f93afed3973edda56cc76e2ef53ce0aa200230888d4821c39c2f1ed04",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer uses British spellings like \"organised\" and formal connectives such as \"Prior to\" and \"therefore\" with no contractions, matching C's \"summarised,\" \"organising,\" \"prior to,\" \"therefore,\" and \"subsequently\" in measured, full sentences."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1435, "outputTokens": 113 }
+  },
+  {
+    "sent": "3668613550b8d967729af714ebea020d22fd38d419b2cb7683da114c0902a4c0",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer shares B's formal British register, with 'principally', 'prior to', 'However, I do not', 'We therefore', no contractions, and a measured, balanced sentence structure, plus British spelling ('summarise', 'organising'), while A, C, and D use casual contractions and plain phrasing."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1397, "outputTokens": 111 }
+  },
+  {
+    "sent": "59dcab444db9dcb079a36fd4a0ac11664424cacec2d293fd414847c9d54e78f0",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer's formal, connective style (\"I would therefore expect\", \"I would value the chance\") and British spelling (\"Harbour\") match B's measured, impersonal register with \"therefore\" and \"would\" constructions, unlike the casual, contraction-heavy voices of A, C and D."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1441, "outputTokens": 112 }
+  },
+  {
+    "sent": "4faa62fc2bda5462f76b551f814e54d8fe2f2c7cc8c740c18c8ccafdf623b519",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer uses British \"organise\" and a formal, complete-sentence register (\"We are currently reading\", no contractions), matching C's \"organising\", \"summarised\", and \"I would therefore recommend\", while A is clipped and contracted, and B and D use American spelling."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1349, "outputTokens": 105 }
+  },
+  {
+    "sent": "8dd98bc4a76b79b5bb407083d33e953936a6e3359dfdfa38d154e668f7982ffc",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The formal, measured register with hedged phrases like \"I would hope,\" \"in itself,\" and \"ought to,\" along with balanced clauses and no contractions, matches D's style of \"I would therefore recommend\" and \"I would suggest,\" unlike the casual, contraction-heavy voices of B and C or A's plainer style."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1424, "outputTokens": 126 }
+  },
+  {
+    "sent": "cbd36152e1b09b75da3c43504fdfb2623bcb14cf019f0323b93363241aa5af2a",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer uses British spelling and formal connectives like \"therefore\" and \"I would like to,\" with full uncontracted forms, the same register as A's \"I would therefore recommend,\" \"subsequently,\" and \"I would be glad to,\" whereas B, C, and D lean on casual or contracted phrasing."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1372, "outputTokens": 120 }
+  },
+  {
+    "sent": "a0bc696258df9a9d757dde41bdacc1b4c0e23ed27705d422ecef4b95601c5268",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer's formal, measured connectives (\"Además\", \"ya que de este modo\", \"precisamente\") and its tidy, explanatory clause structure match C's formal register and linking words like \"therefore\", \"However\", \"subsequently\" and \"in order to\", rather than the casual, contracted or blunt style of the others."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1464, "outputTokens": 124 }
+  },
+  {
+    "sent": "7649afabc0ea09c7ad0cec84b78eb60c8528f24d73e4dd4484e498f018f38cf2",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer's plain, short declarative sentences, American spelling (\"color\"), and a \"because\" clause explaining a choice (\"we tested it with the sales team first, because they are the ones who ask the most\") match B's \"organized the groups by street this time, because...\" pattern, along with B's slightly off phrasing (\"a lot fewer questions,\" \"the favorite of everyone\") and avoidance of contractions (\"it is,\" \"we do not\")."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1422, "outputTokens": 168 }
+  },
+  {
+    "sent": "1a140fad7fae0c0a57dc4a25a334abdb9eaf98125ea961188d0de2d1d732d183",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer uses C's plain, slightly off phrasing and habits, such as \"we wanted a lot fewer of them,\" \"the ones who ask the most,\" \"I used the five numbers people really asked about,\" and \"we tested it ... first, because...\", with short declaratives, American \"color,\" and a \"because\" clause, unlike A's chatty flow, B's formal British register, or D's clipped fragments."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1458, "outputTokens": 152 }
+  },
+  {
+    "sent": "cbbafeec4a2994a1685f146996969e035d61c1748ecd1717468758e51de0395c",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The formal, measured register with British-style phrasing (\"I am following the debate on how...\") matches D's full sentences without contractions, and D's preference for \"I would suggest/recommend\" style constructions and words like \"regarding\" and \"prior to\", unlike the casual contractions of B and C or the plainer, simpler wording of A."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1328, "outputTokens": 124 }
+  },
+  {
+    "sent": "8cce27420cdfcacdd2190b8d8a512a25c8ebb876a75fcd60026c22964e19ba36",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer's plain, slightly stiff phrasing, like \"the idea that every customer counts\" and \"pretty early\" with \"I will bring,\" matches A's uncontracted \"We will\"/\"I am\" style and casual \"pretty good\" and \"kind of\"; B and C use contractions, and D is more formal."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1376, "outputTokens": 123 }
+  },
+  {
+    "sent": "bf9e443ac8fcb9e35fbe4c81a12f9a286f973113049ab57acf02273aceae3087",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer's plain, short, simple sentences with a mild \"kind of\" hedge and the \"it is\" construction without contractions match B's \"kind of confusing\" and uncontracted \"it is still drying,\" whereas A is formal British, C is clipped with contractions, and D uses long contracted sentences."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1354, "outputTokens": 116 }
+  },
+  {
+    "sent": "8f0579ef720eb4716329033a4889024779c5c1424ef267fc49fc9030e41f9414",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The answer shares D's habit of plain \"We ... \" statements with \"pretty good,\" uses \"do not\" without contractions, and has the same \"and then\" / \"because\" simple clause chaining, in American spelling like \"color\" and \"organized\", whereas B contracts and C is more formal."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1396, "outputTokens": 114 }
+  },
+  {
+    "sent": "5b9b1eb1f59fcb6becf02eaf7ad9e39591f95a7766c1f01f99d4cdccb7851da3",
+    "name": "writer",
+    "value": {
+      "writer": "C",
+      "why": "The answer uses plain, slightly repetitive sentences with no contractions (\"I am looking for,\" \"I would like\") and casual intensifiers like \"really use,\" which matches C's uncontracted, simple American phrasing (\"We do not want,\" \"I am away\"). B is similarly uncontracted but much more formal and British, and A and D use contractions."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1386, "outputTokens": 379 }
+  },
+  {
+    "sent": "b7016c6d74a05e6d170ba08c642e28d503754a6c9c1135896e0cb4bc1b9d897e",
+    "name": "writer",
+    "value": {
+      "writer": "A",
+      "why": "The answer's plain, slightly repetitive phrasing (\"a lot... a lot,\" \"grow... grow,\" \"really\") and simple declarative sentences with no contractions match A's style, which avoids contractions (\"We will check,\" \"did not work\") and uses plain, mildly awkward constructions like \"the favorite of everyone.\""
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1446, "outputTokens": 131 }
+  },
+  {
+    "sent": "05cee82d3251f6c9a1caf690ce726cebbb93fbf3c599a2d9fddaad603fc17dec",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The answer uses short, plain, clipped sentences with little subordination and a casual register (\"It is fun and people share it with their friends\"), like D's stripped-down style and fragmentary starts, whereas A, B, and C write longer, more complex or more formal sentences."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1335, "outputTokens": 100 }
+  },
+  {
+    "sent": "d9b258de3959a83cf38cd1659212dd96dc9fe5376ab8b8f8aea485f524eef08a",
+    "name": "writer",
+    "value": {
+      "writer": "B",
+      "why": "The answer's casual, warm phrasing (\"the kind of place I like to work,\" \"matter a lot to me,\" \"I also really like that\") and American spelling fit B's chatty \"the kind of job nobody wants\" style, not A's clipped British sentences, C's formal British register, or D's plain \"we will\" constructions."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1361, "outputTokens": 124 }
+  },
+  {
+    "sent": "2748f679e806724ee226a3373399a5ac2758229881503d7ee79e31f432e75128",
+    "name": "writer",
+    "value": {
+      "writer": "D",
+      "why": "The long, flowing sentences that use \"we\" and a \"test small first, then decide\" logic with 'before' (\"antes de dar el siguiente paso\") echo D's test patches \"before we decide anything\" and D's casual, conversational tone (\"de verdad\" ~ \"honestly\")."
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1422, "outputTokens": 464 }
+  }
+]

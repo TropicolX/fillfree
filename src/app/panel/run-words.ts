@@ -1,0 +1,139 @@
+import type { Step } from '../../engine/plan';
+import type { Assessment } from '../../questions/assessment';
+import { nameOf } from './assessment-words';
+import { stepsLeft } from '../../engine/run';
+
+/*
+ * What fillfree's panel says about a run, beside the practice form in onboarding and beside an
+ * employer's form alike, so the real thing reads as the practice did.
+ */
+
+/** Where a run is. */
+export type RunState =
+  /** Nothing to fill a form with: no resume read and no answer saved. */
+  | { state: 'empty' }
+  /** A profile, but nothing in it or in the saved answers that this form asks for. */
+  | { state: 'nothing'; yours: number }
+  /** With `adding`, the jobs and schools a run adds to the form with its own "Add". */
+  | { state: 'ready'; fillable: number; total: number; adding?: { jobs: number; schools: number } }
+  | { state: 'filling' }
+  /** The person stopped it, with fields still to fill. */
+  | { state: 'stopped'; filled: number; total: number }
+  | { state: 'filled'; filled: number; total: number; yours: number };
+
+const fields = (count: number) => (count === 1 ? 'field' : 'fields');
+
+/** How many, in words: "a job", "2 jobs". */
+const counted = (count: number, one: string) =>
+  count === 1 ? `a ${one}` : `${String(count)} ${one}s`;
+
+/** The jobs and schools a run adds, in words: "2 jobs and a school". */
+const addingWords = ({ jobs, schools }: { jobs: number; schools: number }) =>
+  [jobs > 0 ? counted(jobs, 'job') : '', schools > 0 ? counted(schools, 'school') : '']
+    .filter(Boolean)
+    .join(' and ');
+
+/** The run's state in a sentence, as screen readers hear it when it changes. */
+export function statusOf(run: RunState): string {
+  switch (run.state) {
+    case 'empty':
+      return 'Nothing to fill this with yet.';
+    case 'nothing':
+      return run.yours === 0
+        ? 'Nothing left to fill here.'
+        : `Nothing here fillfree can fill. ${String(run.yours)} for you.`;
+    case 'ready': {
+      const adding = run.adding === undefined ? '' : addingWords(run.adding);
+      if (adding !== '' && run.fillable === 0) return `Ready to add ${adding}.`;
+      const filling = `Ready to fill ${String(run.fillable)} of ${String(run.total)} ${fields(run.total)}`;
+      return adding === '' ? `${filling}.` : `${filling}, and add ${adding}.`;
+    }
+    case 'filling':
+      return 'Filling the form.';
+    case 'stopped':
+      return `Stopped after ${String(run.filled)} of ${String(run.total)} ${fields(run.total)}.`;
+    case 'filled': {
+      const done =
+        run.filled === run.total
+          ? `Filled all ${String(run.total)} ${fields(run.total)}.`
+          : `Filled ${String(run.filled)} of ${String(run.total)} ${fields(run.total)}.`;
+      return `${done} ${run.yours === 0 ? 'Check it before you go on.' : `${String(run.yours)} for you.`}`;
+    }
+  }
+}
+
+/** What a field asks, as the panel names it: its own words, its group's, or that it has none. */
+export const askedBy = ({ label, group }: Step['field']): string =>
+  label || group || 'A field with no label';
+
+/** The most of a question a line of the panel quotes. */
+const MOST_QUOTED = 60;
+
+/** A question as a line of the panel quotes it: whole, or cut at a word's end with "…". */
+export function quoted(asked: string): string {
+  const words = asked.replace(/\s+/g, ' ').trim();
+  if (words.length <= MOST_QUOTED) return words;
+  const cut = words.slice(0, MOST_QUOTED);
+  const end = cut.lastIndexOf(' ');
+  return `${cut.slice(0, end > MOST_QUOTED / 2 ? end : MOST_QUOTED).replace(/[\s,;:.]+$/, '')}…`;
+}
+
+/** A field still to do once fillfree has done what it can: its question, and why it's the person's. */
+export interface Left {
+  /** The field's ID on the page, as the reader gave it. */
+  id: string;
+  label: string;
+  why: string;
+}
+
+/** What an assessment is, as the line under it says: "A timed test." (SPEC 2.4). */
+const whatItIs = (assessment: Assessment) => {
+  const name = nameOf(assessment);
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)}.`;
+};
+
+/** Why an assessment is theirs: fillfree doesn't do them (SPEC 2.4). */
+const NEVER_DONE = 'fillfree never does these for you.';
+
+/** Why a step is left for the person, as a short sentence under its question. */
+export function whyLeft(step: Step): string {
+  switch (step.by) {
+    case 'person':
+      if (step.why === 'never-guessed') return 'fillfree never guesses this.';
+      if (step.why === 'assessment') return `${whatItIs(step.assessment)} ${NEVER_DONE}`;
+      // Where they heard of the job: theirs where fillfree didn't find it.
+      if (step.topic === 'how-heard') {
+        return step.why === 'missing'
+          ? 'Yours to answer.'
+          : 'No option says where fillfree found it.';
+      }
+      // Years with a skill: theirs where the resume can't date it, or says fewer than asked.
+      if (step.topic === 'years') {
+        return step.why === 'missing' ? 'Your profile doesn’t say how long.' : 'Yours to answer.';
+      }
+      return step.why === 'missing'
+        ? 'Not in your profile.'
+        : 'What your profile has doesn’t fit this field.';
+    case 'upload':
+      return 'A file to attach.';
+    case 'model':
+      return 'Yours to answer.';
+    // Planned for code and still there after a run: the page didn't take it.
+    case 'code':
+      return 'fillfree couldn’t fill this one.';
+    case 'nobody':
+      return '';
+  }
+}
+
+/**
+ * What's left for the person on a form as it stands, in the form's order, each named by what it
+ * asks: on LinkedIn, where nothing is drawn on the page, this list is how they're pointed out
+ * (SPEC 2.6). A field with no words of its own is named by its group's, or as one with no label.
+ */
+export const leftFor = (steps: readonly Step[]): Left[] =>
+  stepsLeft(steps).map((step) => ({
+    id: step.field.id,
+    label: askedBy(step.field),
+    why: whyLeft(step),
+  }));

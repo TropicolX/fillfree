@@ -1,0 +1,268 @@
+import { countryCodeOf } from '../bank/standing';
+import { sameDegree } from './degrees';
+import type { Field, FieldOption } from '../page/snapshot/fields';
+import type { Place } from './place';
+
+/**
+ * What to put in a field for a value: words to type, or one of its options. Not sure, when the
+ * value had to be bent to fit, as a year and month written as a whole date. Words that are where
+ * the person is carry the place's parts too, for a list of a site's own places: it's searched by
+ * the town, and the place picked from it by its parts (`placeAmong`). Words a person picked
+ * from what a typeahead offered for their search carry the search too: it's typed, and only
+ * the option that says exactly those words is taken.
+ */
+export type Fit =
+  | { kind: 'text'; text: string; sure: boolean; place?: Place; search?: string }
+  | { kind: 'option'; option: FieldOption; sure: boolean }
+  /** A lone box ticked: a job's "I currently work here", for the job the profile has no end for. */
+  | { kind: 'tick'; sure: boolean };
+
+/**
+ * What a fit puts in, in words: what's typed, the option's label, or "Ticked", as the page says
+ * of a box it ticked (`TICKED`).
+ */
+export const fitWords = (fitted: Fit): string =>
+  fitted.kind === 'text' ? fitted.text : fitted.kind === 'option' ? fitted.option.label : 'Ticked';
+
+/**
+ * A phone's calling code ("+1") fitted to a field: typed as it is into a box for words, or the
+ * option that says it ("United States (+1)", "+1"). Where several options say it, the one that
+ * names `country`, else none: a list that has the US and Canada both at +1 is the person's to
+ * choose from when the profile names neither.
+ */
+export function dialFit(field: Field, code: string, country?: string): Fit | undefined {
+  if (!OPTION_KINDS.has(field.kind) || field.options.length === 0) return fit(field, code);
+  const says = new RegExp(`\\+\\s?${code.replace('+', '')}(?!\\d)`);
+  const withCode = field.options.filter(
+    (option) => says.test(option.label) || says.test(option.value),
+  );
+  const wanted = country === undefined ? undefined : countryCodeOf(country);
+  const named = (option: FieldOption) =>
+    wanted !== undefined &&
+    countryCodeOf(option.label.replace(/\(?\+\s?\d+\)?/, '').trim()) === wanted;
+  const chosen = withCode.length === 1 ? withCode[0] : withCode.find(named);
+  return chosen === undefined ? undefined : { kind: 'option', option: chosen, sure: true };
+}
+
+/** Fields typed into as they are. */
+const TEXT_KINDS = new Set(['text', 'email', 'tel', 'url', 'longText', 'editable']);
+
+/** Fields answered by picking one of their options. */
+const OPTION_KINDS = new Set(['select', 'combobox', 'listbox', 'choice']);
+
+/**
+ * Letters that aren't a plain letter with a mark, so taking marks off leaves them as they are,
+ * in the plain letters they're written with: a resume's "Tromsø" is a site's "Tromso", and
+ * "Straße" is "Strasse".
+ */
+const LETTERS: Readonly<Record<string, string>> = {
+  ø: 'o',
+  æ: 'ae',
+  œ: 'oe',
+  ß: 'ss',
+  ł: 'l',
+  đ: 'd',
+  þ: 'th',
+  ı: 'i',
+};
+
+/** Text as options are compared: no accents, no case, no punctuation, single spaces. */
+export const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[øæœßłđþı]/g, (letter) => LETTERS[letter] ?? letter)
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** Words that only ask for a choice, or none at all: "Select…", "--", "Choose an option". */
+export const asksToChoose = (words: string) =>
+  plain(words) === '' || /^(select|choose|pick|please select)\b/.test(plain(words));
+
+/**
+ * An option that only asks to pick one: "Select…", "--", "Choose an option", one with no value
+ * (as HTML marks "no choice yet"), or nothing.
+ */
+export const isPlaceholder = (option: FieldOption) =>
+  option.value === '' || asksToChoose(option.label);
+
+/**
+ * Whether a field holds something already: words, a tick, or a choice that's more than "Select…"
+ * (a list's value is its chosen option's words, a placeholder's too). Nothing in it is ever
+ * replaced, since the page can't tell the person's own input from a default.
+ */
+export const holdsValue = (field: Field): boolean => {
+  if (field.options.length > 0) {
+    return field.options.some((option) => option.chosen && !isPlaceholder(option));
+  }
+  return Array.isArray(field.value)
+    ? field.value.length > 0
+    : typeof field.value === 'string'
+      ? field.value.trim() !== ''
+      : field.value;
+};
+
+/** Whether words can be typed into a field of this kind, as `fit` gives them to one. */
+export const takesText = (field: Field): boolean =>
+  TEXT_KINDS.has(field.kind) || ['number', 'date', 'month', 'combobox'].includes(field.kind);
+
+/**
+ * The option a value names: by its words, or for a country by its code, so "UK" picks "United
+ * Kingdom" and "Sweden" picks an option whose value is "SE". Never a placeholder.
+ */
+function optionFor(field: Field, value: string): FieldOption | undefined {
+  const options = field.options.filter((option) => !isPlaceholder(option));
+  const wanted = plain(value);
+  const same = options.find(
+    (option) => plain(option.label) === wanted || plain(option.value) === wanted,
+  );
+  if (same !== undefined) return same;
+  const country = countryCodeOf(value);
+  if (country === undefined) return sameDegree(options, (option) => option.label, value);
+  return options.find(
+    (option) =>
+      countryCodeOf(option.label) === country || option.value.trim().toUpperCase() === country,
+  );
+}
+
+/** A date written as the page's date field takes it, and whether a day or month was made up. */
+function asDate(value: string): { text: string; sure: boolean } | undefined {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return { text: value, sure: true };
+  if (/^\d{4}-\d{2}$/.test(value)) return { text: `${value}-01`, sure: false };
+  if (/^\d{4}$/.test(value)) return { text: `${value}-01-01`, sure: false };
+  return undefined;
+}
+
+/** A month written as the page's month field takes it. */
+function asMonth(value: string): { text: string; sure: boolean } | undefined {
+  if (/^\d{4}-\d{2}(-\d{2})?$/.test(value)) return { text: value.slice(0, 7), sure: true };
+  if (/^\d{4}$/.test(value)) return { text: `${value}-01`, sure: false };
+  return undefined;
+}
+
+/**
+ * A date as the profile keeps one (2021, 2021-04, 2021-04-09) written in a box for words the way
+ * its placeholder asks ("MM/YYYY"). A month or a day the date doesn't have is written as its
+ * first, and then fillfree isn't sure of it. Nothing for words that aren't such a date.
+ */
+function asFormatted(value: string, format: string): { text: string; sure: boolean } | undefined {
+  const date = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(value);
+  if (date === null) return undefined;
+  const [, year = '', month, day] = date;
+  let sure = true;
+  const text = format.replace(/YYYY|YY|MM|DD/g, (part) => {
+    if (part === 'YYYY') return year;
+    if (part === 'YY') return year.slice(2);
+    const known = part === 'MM' ? month : day;
+    if (known === undefined) sure = false;
+    return known ?? '01';
+  });
+  return { text, sure };
+}
+
+/** Whether a date or month is within the page's own limits, compared as written. */
+const withinLimits = (field: Field, text: string) =>
+  (field.limits.min === undefined || text >= field.limits.min) &&
+  (field.limits.max === undefined || text <= field.limits.max);
+
+/**
+ * What to put in a field for a value, or nothing when it doesn't fit: a locked field, a password,
+ * a file, a box to tick, a value longer than the field takes (never cut short), a number field
+ * for words, a date outside the page's limits, or a list with no option that names it.
+ */
+export function fit(field: Field, value: string): Fit | undefined {
+  const text = value.trim();
+  if (field.locked || text === '') return undefined;
+  if (TEXT_KINDS.has(field.kind)) {
+    // A date goes in as the box's placeholder writes one, where it says.
+    const written =
+      field.limits.format === undefined ? undefined : asFormatted(text, field.limits.format);
+    const words = written ?? { text, sure: true };
+    const longest = field.limits.maxLength;
+    return longest !== undefined && words.text.length > longest
+      ? undefined
+      : { kind: 'text', ...words };
+  }
+  if (field.kind === 'number') {
+    // Within the page's own limits too, compared as numbers: "9" is under "10".
+    const number = Number(text);
+    const { min, max } = field.limits;
+    const within =
+      (min === undefined || min === '' || number >= Number(min)) &&
+      (max === undefined || max === '' || number <= Number(max));
+    return /^-?\d+(\.\d+)?$/.test(text) && within ? { kind: 'text', text, sure: true } : undefined;
+  }
+  // A time, a week or a date with a time is read as a date, but takes none of a date's forms.
+  if (
+    field.kind === 'date' &&
+    ['time', 'week', 'datetime-local'].includes(field.limits.inputType ?? '')
+  ) {
+    return undefined;
+  }
+  if (field.kind === 'date' || field.kind === 'month') {
+    const written = field.kind === 'date' ? asDate(text) : asMonth(text);
+    return written !== undefined && withinLimits(field, written.text)
+      ? { kind: 'text', ...written }
+      : undefined;
+  }
+  if (OPTION_KINDS.has(field.kind)) {
+    // A combobox shows its options only once typed into: the words to type, and its option is
+    // picked then.
+    if (field.kind === 'combobox' && field.options.length === 0) {
+      // A date to type goes in as the box's placeholder writes one, as in any box for words.
+      const written =
+        field.limits.format === undefined ? undefined : asFormatted(text, field.limits.format);
+      return { kind: 'text', ...(written ?? { text, sure: true }) };
+    }
+    const option = optionFor(field, text);
+    return option === undefined ? undefined : { kind: 'option', option, sure: true };
+  }
+  return undefined;
+}
+
+/**
+ * A yes or a no fitted to its field: the one option that starts with it ("Yes", "No, I will need
+ * sponsorship"), or the word in a text field. Nothing when the list has no such option or more
+ * than one, or for a locked field or a box to tick, whose meaning the fill step decides.
+ */
+export function fitYesNo(field: Field, yes: boolean): Fit | undefined {
+  if (field.locked) return undefined;
+  if (TEXT_KINDS.has(field.kind)) {
+    // The word, or its letter where only that fits ("Y/N" in one character), never cut short to
+    // fit otherwise.
+    const longest = field.limits.maxLength ?? Infinity;
+    const text = [yes ? 'Yes' : 'No', yes ? 'Y' : 'N'].find((each) => each.length <= longest);
+    return text === undefined ? undefined : { kind: 'text', text, sure: true };
+  }
+  if (!OPTION_KINDS.has(field.kind)) return undefined;
+  // "Y" or "N" only as the whole label: "N/A" isn't a no.
+  const word = yes ? /^(yes\b|y$|true\b)/ : /^(no\b|n$|false\b)/;
+  const [option, ...more] = field.options.filter(
+    (each) => !isPlaceholder(each) && word.test(plain(each.label)),
+  );
+  return option === undefined || more.length > 0
+    ? undefined
+    : { kind: 'option', option, sure: true };
+}
+
+/**
+ * Whether a file input says it takes a file, by its `accept` list: an ending (".pdf"), a media
+ * type ("application/pdf") or a family of them ("image/*"). An input that lists nothing takes any.
+ */
+export function accepts(accept: string | undefined, file: { name: string; type: string }): boolean {
+  const listed = (accept ?? '')
+    .split(',')
+    .map((each) => each.trim().toLowerCase())
+    .filter(Boolean);
+  if (listed.length === 0) return true;
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return listed.some((each) =>
+    each.startsWith('.')
+      ? name.endsWith(each)
+      : each.endsWith('/*')
+        ? type.startsWith(each.slice(0, -1))
+        : type === each,
+  );
+}

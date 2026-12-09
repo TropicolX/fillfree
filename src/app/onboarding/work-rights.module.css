@@ -1,0 +1,161 @@
+/* "Where can you already work?" (SPEC 4.1, step 5): a row a country, each with its two answers,
+   then the box to add one and "Save". Every value comes from tokens.css. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4-5);
+}
+
+/* "Save" and "Ask me when it comes up", a step further down than the form's other parts. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+/* The rows are one list inside the card, set apart by hairlines, not cards of their own. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3-5) 0;
+  border-top: var(--border-hairline) solid var(--control-border);
+}
+
+.row:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+/* The country's name and its cross together, so the cross reads as taking that country off. */
+.head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.country {
+  min-width: 0;
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+/* Taking a row off: a quiet cross, drawn at 36px and a 44px target. */
+.remove {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-inner);
+  height: var(--target-inner);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--panel-muted);
+  cursor: pointer;
+}
+
+.remove::after {
+  position: absolute;
+  inset: calc((var(--target-inner) - var(--target)) / 2);
+  content: '';
+}
+
+.remove svg {
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+}
+
+.remove[data-hovered],
+.remove[data-pressed] {
+  background: var(--upcoming-segment);
+  color: var(--panel-text);
+}
+
+.remove[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The two answers side by side, the same width, so they line up from one row to the next. */
+.answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Too narrow for both on one line each: one above the other. */
+@container (width < 440px) {
+  .answers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Each answer fills its column. */
+.field {
+  display: flex;
+}
+
+/* An answer as a pill, the chosen one ink on the highlighter, as a segmented control's is. */
+.choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target);
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-control) solid var(--control-border);
+
+  /* Round ends at its 44px, and a rounded box, not an oval, if its words ever wrap. */
+  border-radius: calc(var(--target) / 2);
+  color: var(--panel-text);
+  font: var(--type-button);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-quick) var(--ease-out),
+    background-color var(--duration-quick) var(--ease-out);
+}
+
+.choice[data-hovered] {
+  border-color: var(--input-border);
+}
+
+.choice[data-selected] {
+  border-color: var(--highlighter);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+/* A radio's focus is on its hidden input, so the pill draws the ring itself. */
+.choice[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.answer[data-invalid] .choice {
+  border-color: var(--error-text);
+}

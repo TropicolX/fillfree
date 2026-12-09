@@ -1,0 +1,122 @@
+/* An onboarding step's page, as the onboarding reference lays it out (SPEC 4.1). */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--panel-text);
+}
+
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-7);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--step-column);
+  margin: 0 auto;
+  padding: var(--space-12) var(--space-10) var(--space-8);
+}
+
+/* The practice run's, wider, as its reference sets it for the form and the panel beside it. */
+.column[data-wide] {
+  max-width: var(--step-column-wide);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+}
+
+/* Something beside the step (the practice run's side panel): under the title on a narrow window,
+   its own column on a wide one, beside the title and what follows, staying in view on a scroll. */
+.aside {
+  width: 100%;
+  max-width: var(--panel-width);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+@media (width > 960px) {
+  /* The title's row keeps the title's height and the next takes the rest, so a tall panel beside
+     what the step asks (the practice run's, with its card) lengthens only that row, never moving
+     the form down. */
+  .column[data-aside] {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr) var(--panel-width);
+    gap: var(--space-7) var(--space-8);
+    align-items: start;
+  }
+
+  .column[data-aside] > * {
+    grid-column: 1;
+  }
+
+  /* What's beside the step starts level with the title's highlighter, so the two halves share
+     their top line. It spans the title's row and the next, lengthening only the next (a flexible
+     row), so what the step asks never moves down for it. Never taller than the window from where
+     it starts: something taller scrolls inside. */
+  .column[data-aside] > .aside {
+    position: sticky;
+    top: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(
+      100vh - var(--step-bar-height) - var(--space-12) - var(--space-6) + var(--step-title-rise)
+    );
+    margin-top: calc(-1 * var(--step-title-rise));
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  /* A side panel runs to the window's foot, as the practice run's reference draws it and a
+     browser's side panel runs its height, whatever it holds, so it doesn't grow as the run's log
+     does. Beginning beside the form instead cost it 100 pixels, and its card was cut at the
+     window's foot. */
+  .column[data-aside='panel'] > .aside {
+    /* Held where it starts, so it stays put as the form beside it scrolls, as a browser's side
+       panel does. Held at the window's top instead, it rose with the form and left a band of
+       page under it. */
+    top: calc(var(--step-bar-height) + var(--space-12) - var(--step-title-rise));
+    height: calc(
+      100vh - var(--step-bar-height) - var(--space-12) - var(--space-6) + var(--step-title-rise)
+    );
+  }
+}
+
+.title {
+  margin: 0;
+  font: var(--type-step);
+  letter-spacing: var(--type-step-tracking);
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  max-width: var(--measure-step);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-step-lead);
+  text-wrap: pretty;
+}
+
+.footer {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--step-column);
+  margin: 0 auto;
+  padding: 0 var(--space-10) var(--space-7);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

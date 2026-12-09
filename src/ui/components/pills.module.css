@@ -1,0 +1,121 @@
+/* Pill answers on "answer once" (DESIGN.md section 6, added), as the onboarding reference draws
+   them: two to a row, 56px tall, each with its number in a ring. Every value comes from tokens.css. */
+
+.pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2-5);
+}
+
+.pill {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--answer-height);
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-4-5) var(--space-2) var(--space-3);
+  border: var(--border-control) solid var(--control-border);
+
+  /* Round ends at its 56px, and a rounded box, not an oval, when its words wrap. */
+  border-radius: calc(var(--answer-height) / 2);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-answer);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-quick) var(--ease-out);
+}
+
+.pill[data-hovered] {
+  border-color: var(--input-border);
+}
+
+.pill[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.pill[data-picked] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.number {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--answer-number);
+  height: var(--answer-number);
+  box-sizing: border-box;
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-pill);
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* The answer just picked, being saved: its fill sweeps in from the left behind its words, which
+   take the fill's colour as it passes (SPEC 4.1's small moment). With reduced motion it's filled at
+   once, as a picked answer is. */
+.pill[data-landing] {
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--panel);
+  animation: pick-words var(--moment-pick) ease both;
+}
+
+.pill[data-landing]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--primary);
+  content: '';
+  transform-origin: left center;
+  animation: pick-fill var(--moment-pick) var(--ease-out) both;
+}
+
+@keyframes pick-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes pick-words {
+  from {
+    color: var(--panel-text);
+  }
+}
+
+.pill[data-picked] .number {
+  border-color: currentcolor;
+  color: inherit;
+}
+
+.words {
+  min-width: 0;
+}
+
+.check {
+  flex: none;
+  width: var(--answer-check);
+  height: var(--answer-check);
+  margin-left: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A choice too long to share a row, or a window too narrow for two: one each. */
+.pills[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (width <= 560px) {
+  .pills {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

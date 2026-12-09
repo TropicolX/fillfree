@@ -1,0 +1,23 @@
+/* "Not quite me" under a draft (DESIGN 6): the link on its own line in the captions' muted small
+   size. Its words sit in the middle of its 44px target, which reaches into the card's gap above and
+   below, so the words keep the card's spacing as a caption line would. */
+.line {
+  display: flex;
+  margin: calc(-1 * var(--space-2-5)) 0;
+}
+
+.line > button {
+  font: var(--type-small-strong);
+}
+
+/* "What's off?" over the reasons, in the link's place. */
+.reasons {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-label);
+}

@@ -1,0 +1,310 @@
+import type { EmptyResult } from '../page/fill/empty';
+import type { FillResult } from '../page/fill/basics';
+import type { Field, FieldOption } from '../page/snapshot/fields';
+import { isNeverGuessed } from './classify';
+import { entriesToAdd, sectionKind } from './entries';
+import { accepts, holdsValue, type Fit } from './fit';
+import { plan, type Answers, type FileToAttach, type Step } from './plan';
+import { listCouldTake } from './saved-fit';
+
+/**
+ * A form fillfree can read and fill a field at a time, wherever it is: an application page
+ * behind fillfree's script, asked through messages. Each field is named by the ID a read gave it.
+ */
+export interface FormPage {
+  read: () => Promise<readonly Field[]>;
+  /**
+   * Puts a fit into a field that holds nothing. With `over`, what an earlier fill said the field
+   * held, it goes in over that too, where the field still holds exactly it: a changed answer.
+   */
+  fill: (id: string, fit: Fit, over?: string) => Promise<FillResult>;
+  /**
+   * The choices of a list that holds none until it's opened, read by opening it and shutting it
+   * again. A page that can't do that leaves it out, and such a list stays the person's.
+   */
+  choices?: (id: string) => Promise<readonly FieldOption[]>;
+  /**
+   * A box ticked, or the named boxes of a group, at the person's own press on a card: no run
+   * ticks one. Left out by a page that can't.
+   */
+  tick?: (id: string, boxes?: readonly FieldOption[]) => Promise<FillResult>;
+  /**
+   * What a box that lists what's typed into it offers for some words, read by typing them and
+   * taking them out again, at the person's press. Left out by a page that can't.
+   */
+  lookUp?: (id: string, words: string) => Promise<readonly FieldOption[]>;
+  /** A file put into a file input, as choosing it there does. Left out by a page that can't. */
+  attach?: (id: string, file: FileToAttach) => Promise<FillResult>;
+  /**
+   * Takes out of a field what a fill put in, where it still holds exactly that (`was`), for an
+   * undo. Left out by a page that can't.
+   */
+  empty?: (id: string, was: string) => Promise<EmptyResult>;
+  /**
+   * The form's own buttons that add a group of questions, each with what it adds ("Work
+   * Experience"). Left out by a page that can't.
+   */
+  adds?: () => Promise<readonly { id: string; section: string }[]>;
+  /** Presses one of those buttons, in a run, and waits for its new questions. */
+  add?: (id: string) => Promise<FillResult>;
+}
+
+/** A step code fills, from the profile or a saved answer. */
+export type CodeStep = Extract<Step, { by: 'code' }>;
+
+const isCodeStep = (step: Step): step is CodeStep => step.by === 'code';
+
+/** The steps of a plan that code fills (SPEC 2.3), in the form's order. */
+export const codeSteps = (steps: readonly Step[]): CodeStep[] => steps.filter(isCodeStep);
+
+/** The steps still to do on a form: everyone's but those left as they are. */
+export const stepsLeft = (steps: readonly Step[]): Step[] =>
+  steps.filter((step) => step.by !== 'nobody');
+
+/** A custom list with nothing chosen and no options on the page: they exist only once it's open. */
+const isShutList = (field: Field) =>
+  field.kind === 'combobox' && field.options.length === 0 && !field.locked && !holdsValue(field);
+
+/**
+ * Whether a run may open a step's list to see its choices: a shut list, for a never-guessed
+ * question the person has a saved answer to that a choice could say (SPEC 2.4), or for how they
+ * heard of a job fillfree found (4.14). With no options to read, the plan could fit neither to
+ * anything and left it to them. Any other shut list is left shut: one the profile answers is
+ * typed into, which narrows it, and the rest are the person's whatever they offer. Known from the
+ * plan alone, so the panel can say before a run that there's one to offer.
+ */
+export const mayOpen = (step: Step, answers: Answers): boolean =>
+  isShutList(step.field) &&
+  step.by === 'person' &&
+  ((step.why === 'never-guessed' &&
+    isNeverGuessed(step.topic) &&
+    listCouldTake(step.field, step.topic, answers.saved, answers.workIn, answers.jobIn)) ||
+    (step.topic === 'how-heard' && answers.heard !== undefined));
+
+/**
+ * Whether a run may attach the resume to a step's field: the form asks for a resume as a file,
+ * nothing is in its input, fillfree kept the person's, and the input takes such a file. Known
+ * from the plan alone, like `mayOpen`.
+ */
+export const mayAttach = (step: Step, answers: Answers): boolean =>
+  step.by === 'upload' &&
+  step.topic === 'resume' &&
+  step.field.kind === 'file' &&
+  !step.field.locked &&
+  !holdsValue(step.field) &&
+  answers.resume !== undefined &&
+  accepts(step.field.limits.accept, answers.resume);
+
+/** A step planned again once its list's choices are known, where a run may open it. */
+async function withChoices(step: Step, page: FormPage, answers: Answers): Promise<Step> {
+  if (page.choices === undefined || !mayOpen(step, answers)) return step;
+  const options = await page.choices(step.field.id);
+  if (options.length === 0) return step;
+  return plan([{ ...step.field, options: [...options] }], answers)[0] ?? step;
+}
+
+/**
+ * Makes room in the form, with its own "Add", for each job and school the profile holds past the
+ * numbered groups the form has (`entries.ts`), a press each, and plans the form again with
+ * `planned`. A kind the form has no add button for is left, and so is the rest of one whose press
+ * brought nothing.
+ */
+async function makeRoom(
+  page: FormPage,
+  steps: Step[],
+  answers: Answers,
+  {
+    stopped,
+    wait,
+    planned,
+  }: {
+    stopped: () => boolean;
+    wait: (ms: number) => Promise<void>;
+    planned: (fields: readonly Field[]) => Step[];
+  },
+): Promise<Step[]> {
+  const { profile } = answers;
+  if (page.adds === undefined || page.add === undefined || profile === undefined) return steps;
+  const missing = entriesToAdd(
+    steps.map((step) => step.field),
+    profile,
+  );
+  if (missing.job.length === 0 && missing.school.length === 0) return steps;
+  // A page whose buttons can't be read, or pressed, adds nothing: the run still fills the rest,
+  // as a look that can't read them still reads the form.
+  const adds = await page.adds().catch(() => []);
+  const press = (id: string) => page.add?.(id).catch(() => undefined);
+  let added = 0;
+  for (const kind of ['job', 'school'] as const) {
+    const button = adds.find((each) => sectionKind(each.section) === kind);
+    for (let each = 0; button !== undefined && each < missing[kind].length; each += 1) {
+      if (stopped() || (await press(button.id))?.done !== true) break;
+      added += 1;
+    }
+  }
+  return added === 0 ? steps : planned(await settledRead(page, wait));
+}
+
+/** How a run goes: how far apart its fills are, who hears of each, and whether to stop. */
+export interface RunWay {
+  /** Milliseconds between one field filled and the next; none, as fast as the page answers. */
+  pace?: number;
+  /** A field is about to be filled. */
+  onFilling?: (step: CodeStep) => void;
+  /** A field was just filled, as its step planned it, and holds `value` now. */
+  onFilled?: (step: CodeStep, value: string) => void;
+  /** The resume was just attached to this step's field. */
+  onAttached?: (step: Step, name: string) => void;
+  /** Asked before each field; true stops the run there. */
+  stopped?: () => boolean;
+  /** How the run waits out its pace; a test's own, to run without a clock. */
+  wait?: (ms: number) => Promise<void>;
+}
+
+/** Why a planned fill didn't go in, as the page said. */
+type Missed = Extract<FillResult, { done: false }>['why'];
+
+/** What a run did. */
+export interface RunResult {
+  /** The form as it was planned when the run began. */
+  before: Step[];
+  /** Each field the run filled, in order, with what it holds now. */
+  filled: { step: CodeStep; value: string }[];
+  /** Each planned fill that didn't go in, and why: the page refused it, say, or the person got there first. */
+  missed: { step: CodeStep; why: Missed }[];
+  /** The resume's field, where a run tried to attach it: the file's name, or why it didn't go in. */
+  attached?: { step: Step; name: string } | { step: Step; why: Missed };
+  /** The person stopped it before it had tried every field it planned. */
+  stopped: boolean;
+  /** The form read and planned again as the run left it: `stepsLeft` of this is what's still to do. */
+  after: Step[];
+}
+
+const pause = (ms: number) =>
+  new Promise<void>((done) => {
+    setTimeout(done, ms);
+  });
+
+/** Between two looks at a form that may still be changing, and how long that may go on. */
+const SETTLE_STEP = 400;
+const SETTLE_LIMIT = 6000;
+
+/** What each field holds, to tell one read of a form from the next. */
+const holding = (fields: readonly Field[]) =>
+  JSON.stringify(fields.map(({ id, value }) => [id, value]));
+
+/**
+ * The form once it has stopped changing. A site may read an attached resume itself and write
+ * what it finds into the form (Lever does), a moment or a few seconds
+ * later. So the form is read until two reads running hold the same, and that's what is planned
+ * (`siteWrote`). A site slower than the wait between two reads can still write after, and then
+ * its words replace fillfree's; a site's own signs that it's busy aren't read.
+ */
+export async function settledRead(
+  page: FormPage,
+  wait: (ms: number) => Promise<void>,
+): Promise<readonly Field[]> {
+  let last = await page.read();
+  for (let waited = 0; waited < SETTLE_LIMIT; waited += SETTLE_STEP) {
+    await wait(SETTLE_STEP);
+    const now = await page.read();
+    if (holding(now) === holding(last)) return now;
+    last = now;
+  }
+  return last;
+}
+
+/**
+ * The words a site wrote into the form itself while the run waited on it: each field that was
+ * empty when the run began and holds words once the form settled, by its ID. The person pressed
+ * "Fill it" and the run was under way, so they're the site's, not the person's: its own reading
+ * of the resume, which nobody checked, where the profile is what the person checked (SPEC 2.3).
+ */
+function siteWrote(began: readonly Field[], settled: readonly Field[]): Map<string, string> {
+  const wrote = new Map<string, string>();
+  for (const now of settled) {
+    const was = began.find(({ id }) => id === now.id);
+    if (was?.value !== '' || typeof now.value !== 'string' || now.value === '') continue;
+    wrote.set(now.id, now.value);
+  }
+  return wrote;
+}
+
+/**
+ * Fills a form with what the person has told fillfree (SPEC 4.7; the practice run's loop, for a
+ * form reached through its page): the form read and planned, then each field code answers filled
+ * one after another, `pace` apart, with no model asked (SPEC 2.3). A list that shows its choices
+ * only once opened is opened where a saved answer may be one of them, and planned again with them.
+ * Where the form asks for a resume as a file and fillfree kept the person's, it's attached first.
+ * A fill that doesn't go in is noted and the run goes on. What's left after, in the form read again, is the person's or a
+ * model's. The run never submits anything: it only fills.
+ */
+export async function runOn(
+  page: FormPage,
+  answers: Answers,
+  { pace = 0, onFilling, onFilled, onAttached, stopped = () => false, wait = pause }: RunWay = {},
+): Promise<RunResult> {
+  const began = await page.read();
+  const before = plan(began, answers);
+  const filled: RunResult['filled'] = [];
+  const missed: RunResult['missed'] = [];
+  let halted = false;
+  let attached: RunResult['attached'];
+  let steps = before;
+  // What the site wrote from the resume while the run waited on it: the profile's words go in
+  // over exactly those, where the profile has some.
+  let written = new Map<string, string>();
+  // Planned as the person left the form: a field that still holds exactly what the site wrote
+  // is planned as empty, in every plan after the resume, one after an "Add" too.
+  const planned = (fields: readonly Field[]) =>
+    plan(
+      fields.map((each) => (written.get(each.id) === each.value ? { ...each, value: '' } : each)),
+      answers,
+    );
+  // The resume goes in first: what a site writes into the form from it must be there before
+  // anything else is filled, or it would be written over fillfree's own fills.
+  const resumeStep = before.find((step) => mayAttach(step, answers));
+  if (resumeStep !== undefined && page.attach !== undefined && answers.resume !== undefined) {
+    if (stopped()) {
+      return { before, filled, missed, stopped: true, after: before };
+    }
+    const result = await page.attach(resumeStep.field.id, answers.resume);
+    if (result.done) {
+      attached = { step: resumeStep, name: result.value };
+      onAttached?.(resumeStep, result.value);
+      const settled = await settledRead(page, wait);
+      written = siteWrote(began, settled);
+      steps = planned(settled);
+    } else {
+      attached = { step: resumeStep, why: result.why };
+    }
+  }
+  // After the resume, which a site may make its own groups from, and before anything is filled.
+  steps = await makeRoom(page, steps, answers, { stopped, wait, planned });
+  for (const planned of steps) {
+    // Asked before anything is done to the page for this field: opening its list counts.
+    if (stopped()) {
+      halted = true;
+      break;
+    }
+    const step = await withChoices(planned, page, answers);
+    if (step.by !== 'code') continue;
+    onFilling?.(step);
+    const result = await page.fill(step.field.id, step.fit, written.get(step.field.id));
+    if (!result.done) {
+      missed.push({ step, why: result.why });
+      continue;
+    }
+    filled.push({ step, value: result.value });
+    onFilled?.(step, result.value);
+    if (pace > 0) await wait(pace);
+  }
+  return {
+    before,
+    filled,
+    missed,
+    ...(attached === undefined ? {} : { attached }),
+    stopped: halted,
+    after: plan(await page.read(), answers),
+  };
+}

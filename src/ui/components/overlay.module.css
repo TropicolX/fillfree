@@ -1,0 +1,100 @@
+/* Dialogs and sheets (DESIGN.md section 6): panels with the 24px radius and --panel-shadow, over
+   --scrim. They enter in 320ms on transitions, so with reduced motion they only fade. */
+
+.dialogScrim,
+.sheetScrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-overlay);
+  display: flex;
+  justify-content: center;
+  background: var(--scrim);
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+.dialogScrim {
+  align-items: center;
+  padding: var(--space-4);
+}
+
+.sheetScrim {
+  align-items: flex-end;
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+.dialogScrim[data-entering],
+.dialogScrim[data-exiting],
+.sheetScrim[data-entering],
+.sheetScrim[data-exiting] {
+  opacity: 0;
+}
+
+.dialog,
+.sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow: var(--panel-shadow);
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+.dialog {
+  max-width: var(--dialog-width);
+  border-radius: var(--radius-panel);
+}
+
+.dialog[data-entering],
+.dialog[data-exiting] {
+  transform: translateY(var(--space-2)) scale(0.98);
+}
+
+.sheet {
+  max-width: var(--sheet-width);
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+}
+
+.sheet[data-entering],
+.sheet[data-exiting] {
+  transform: translateY(100%);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the dialog takes focus on opening but isn't a control */
+  outline: none;
+}
+
+.title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+/* Actions stack full width, the main one first, as the reference's panel footer does; a 52px
+   primary pill beside a 44px secondary one looked uneven. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: stretch;
+  margin-top: var(--space-2);
+}
+
+/* Paragraphs in a dialog or sheet read as the "one for you" question does. A paragraph with a
+   class of its own keeps what that class says, an error's colour above all: this rule weighs no
+   more than a bare `p`. */
+:where(.content) p {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--status-text);
+  font: var(--type-question);
+  overflow-wrap: anywhere;
+}

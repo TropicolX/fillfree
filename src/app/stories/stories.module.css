@@ -1,0 +1,481 @@
+/* The Stories page (DESIGN 7): its line, the ways to add a story and their steps, then the stories
+   kept, a row each. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* Kept while a story is open over it, so a way in part told is still there on the way back. */
+.page[hidden] {
+  display: none;
+}
+
+.lead {
+  max-width: var(--measure-lead);
+  margin: 0;
+  margin-top: calc(var(--space-3) - var(--space-6));
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+.kept {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A section's title with its count, as the Applications page's groups have theirs. */
+.title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.count {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--panel-text);
+  font: var(--type-label);
+  line-height: var(--count-height);
+}
+
+.none {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+/* A row is a link to its story, the whole row, with a chevron at its end in the muted text, so it
+   reads as one that opens before the pointer's on it. Its title underlines under the pointer, as a
+   link's words do. */
+.open {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-3) 0;
+  color: var(--panel-muted);
+  text-decoration: none;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--panel-text);
+}
+
+.story {
+  max-width: var(--measure-lead);
+  margin: 0;
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+.open:hover .story {
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.meta {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A way in to add a story, a step at a time. */
+.way {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A way's title, with what the last step did ("Kept.") in its row, so the card under it doesn't
+   move as that comes and goes. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  align-items: baseline;
+}
+
+.said {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+/* Where a way in is: "Line 2 of 14", beside its title. */
+.where {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* A way in's step, on a card as the Applications page draws "Before fillfree starts"' one. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  max-width: var(--measure-lead);
+  padding: var(--space-7);
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* What's asked, a line quoted or a question, in a card title's size so it doesn't outrank the way's
+   title. */
+.line {
+  margin: 0;
+  font: var(--type-choice-title);
+  letter-spacing: var(--type-choice-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+/* Its job or school, close under it. */
+.under {
+  margin: 0;
+  margin-top: calc(var(--space-1) - var(--space-3));
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* Why a line is asked again, in the panel's own text, as it's a nudge and not a fault, and strong,
+   so it doesn't read as the hint above it. */
+.again {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body-strong);
+}
+
+/* The box a letter or review is pasted into, taller than a story's. */
+.pasted {
+  min-height: var(--paste-min-height);
+}
+
+/* Interview practice's tip on a story told, over its chips. */
+.tip {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+/* Live regions there before they say anything: while empty, they take back their gap. */
+.tip:empty,
+.looking:empty {
+  margin-top: calc(-1 * var(--space-3));
+}
+
+/* A keep that failed, in the error colour. */
+.failed {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-body);
+}
+
+/* Skipping a line and leaving, under the card. */
+.onward {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  align-items: center;
+}
+
+/* "Add a story": its title, what a way in kept, the ways in as cards, and where what's told goes. */
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The ways in, wrapping as the AI step's cards do. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--connect-card-min), 100%), 1fr));
+  gap: var(--space-4);
+}
+
+/* The common questions the stories cover: a title with its count, a line, then the seven themes,
+   wrapping from 200px, each under a divider as the list's rows are. */
+.coverage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--theme-min), 100%), 1fr));
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.theme {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) 0;
+  border-top: var(--border-hairline) solid var(--panel-divider);
+}
+
+/* Covered: a filled disc with a check, as a step that's done is; not yet, its empty ring. */
+.marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  border: var(--border-control) solid var(--upcoming-ring);
+  border-radius: var(--radius-pill);
+}
+
+.marker[data-covered='true'] {
+  border-color: var(--done);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.tick {
+  width: var(--icon-check);
+  height: var(--icon-check);
+  fill: none;
+  stroke: currentcolor;
+}
+
+/* Its name, how many stories are on it under it, and "Tell one" where there are none, at the
+   start of its line as a link's words are. */
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.themeName {
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* A story seen whole, in place of the page: the way back, its name, then its parts. */
+.whole {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin-top: calc(var(--space-3) - var(--space-6));
+}
+
+/* "Back to your stories", a link in the muted text with a chevron, on a target's height. */
+.back {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--target);
+  color: var(--panel-muted);
+  font: var(--type-body);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.back:hover {
+  color: var(--panel-text);
+  text-decoration-thickness: var(--link-underline-active);
+}
+
+.chevron {
+  flex: none;
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+
+.named {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: calc(var(--space-3) - var(--space-6));
+}
+
+/* Its name, in a card title's size: under the page's title, over its parts'. */
+.name {
+  max-width: var(--measure-lead);
+  margin: 0;
+  font: var(--type-choice-title);
+  letter-spacing: var(--type-choice-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Their words as they told them, their own line breaks kept. */
+.words {
+  max-width: var(--measure-lead);
+  margin: 0;
+  font: var(--type-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: var(--measure-lead);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+/* Keeping it private: the switch, with what that means under it in the muted small type. */
+.private {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The people a story names, a select each, as wide as a line of its words (DESIGN 6). */
+.people {
+  display: grid;
+  gap: var(--space-4);
+  max-width: var(--measure-lead);
+}
+
+/* The applications a story was used in, each with its day under it in the muted small type, as a
+   row of the list has where it happened. */
+.uses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: var(--measure-lead);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.use {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+/* Its name and where it happened, with "Edit story" at the end of the line, as a page's own actions
+   sit by its title. */
+.heading {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+  max-width: var(--measure-lead);
+  margin-top: calc(var(--space-3) - var(--space-6));
+}
+
+.heading > .named {
+  margin-top: 0;
+}
+
+/* A story changed: its fields one under another at the reading width, each fact on a row of its
+   own with its "Remove" at the end, and "Save" with "Cancel" after them all. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--measure-lead);
+}
+
+.editFacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.factList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fact {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+/* "Add" beside its field, level with the box, not the label, and apart from the facts above. */
+.addFact {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin-top: var(--space-2);
+}
+
+.addFact > :first-child {
+  flex: 1;
+}
+
+.editActions {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* What merging is for, with its button under it at its own width. */
+.told {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+/* "Delete story" at the far end, apart from saving and leaving, as the profile's "Remove this role". */
+.deleteStory {
+  margin-left: auto;
+}

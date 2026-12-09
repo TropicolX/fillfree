@@ -1,0 +1,330 @@
+import { describe, expect, it } from 'vitest';
+import { ProviderError } from '../../ai/errors';
+import { movingOn } from '../../ai/moving';
+import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
+import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
+import type { AgentElement } from '../../agent/action';
+import type { AgentPage, Outcome } from '../../agent/loop';
+import { agentRun, type AgentServices, type AgentState } from './agent-run';
+
+/* The agent's run on the application beside the panel, on a made-up page and a scripted model. */
+
+const GOAL = 'Fill the application for Fleet Planner at Northwind up to its submit button.';
+const step = (action: object): ScriptStep => ({ value: { step: action } });
+const AT = new Date(2026, 11, 1, 14, 2);
+
+/** A made-up page whose name code fills first, an open question and a "Next". */
+function application(fill: () => Promise<Outcome> = () => Promise.resolve({ done: true })) {
+  const elements: AgentElement[] = [
+    { id: 'e1', role: 'text', label: 'First name' },
+    { id: 'e2', role: 'longText', label: 'Why Northwind?' },
+    { id: 'e4', role: 'button', label: 'Next' },
+  ];
+  let codeWent = false;
+  const page: AgentPage = {
+    read: () =>
+      Promise.resolve({
+        address: 'https://job-boards.greenhouse.io/northwind/jobs/4417702',
+        elements: elements.map((each) => ({ ...each })),
+      }),
+    codeFirst: () => {
+      if (codeWent) return Promise.resolve(0);
+      codeWent = true;
+      return Promise.resolve(1);
+    },
+    click: () => Promise.resolve({ done: true }),
+    fill: async (id, value) => {
+      const outcome = await fill();
+      const field = elements.find((each) => each.id === id);
+      if (field && outcome.done) field.value = value;
+      return outcome;
+    },
+    scroll: () => Promise.resolve({ done: true }),
+    goTo: () => Promise.resolve({ done: true }),
+    sent: () => Promise.resolve('unknown'),
+  };
+  return page;
+}
+
+/** The services, with the model given and every state and ring kept. */
+function services(model: ReturnType<typeof scriptedProvider>, page = application()) {
+  const states: AgentState[] = [];
+  const rings: unknown[] = [];
+  const given: AgentServices = {
+    route: () => Promise.resolve({ ok: true, provider: model }),
+    answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+    page: () => page,
+    mayUse: () => Promise.resolve(true),
+    acting: (acting) => rings.push(acting),
+    now: () => AT,
+  };
+  return { given, states, rings, changed: (state: AgentState) => states.push(state) };
+}
+
+const linesOf = (state: AgentState | undefined) =>
+  state !== undefined && 'lines' in state
+    ? state.lines.map(({ text, time }) => `${text} @${time}`)
+    : [];
+
+describe('the agent’s run in the panel', () => {
+  it('tells each thing it does as a line, the one under way as now, and rings what it acts on', async () => {
+    const model = scriptedProvider([
+      step({ action: 'fill', id: 'e2', value: 'The routes.' }),
+      step({ action: 'click', id: 'e4' }),
+      step({ action: 'stop', reason: 'Up to the submit button.' }),
+    ]);
+    const { given, states, rings, changed } = services(model);
+    const run = agentRun(given, GOAL, changed);
+
+    await run.start();
+
+    expect(states.at(-1)).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
+    expect(linesOf(states.at(-1))).toEqual([
+      'Filled 1 field for you @14:02',
+      'Filled “Why Northwind?” @14:02',
+      'Pressed “Next” @14:02',
+    ]);
+    // While it wrote the answer, that was the line under way.
+    expect(states.map(linesOf)).toContainEqual([
+      'Filled 1 field for you @14:02',
+      'Writing “Why Northwind?” @Now',
+    ]);
+    expect(rings).toEqual([
+      undefined,
+      { id: 'e2', doing: 'filling' },
+      undefined,
+      { id: 'e4', doing: 'pressing' },
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('stops where the services say an employer asks for no AI, asking their AI nothing (SPEC 2.4)', async () => {
+    const model = scriptedProvider([]);
+    const { given, states, changed } = services(model);
+    const said = 'Please do not use AI tools to write your answers.';
+    const run = agentRun(
+      { ...given, heldBy: () => Promise.resolve({ said, company: 'Northwind' }) },
+      GOAL,
+      changed,
+    );
+
+    await run.start();
+
+    expect(states.at(-1)).toMatchObject({
+      is: 'ended',
+      ending: { why: 'paused', pause: { why: 'asks-no-ai', said, company: 'Northwind' } },
+    });
+    expect(model.requests).toEqual([]);
+  });
+
+  it('goes on with the next free AI as one’s allowance is used up, and says in its log which, and until when', async () => {
+    const back = new Date(2099, 0, 1, 1, 0).getTime();
+    const free = scriptedProvider(
+      [
+        step({ action: 'fill', id: 'e2', value: 'The routes.' }),
+        { error: new ProviderError('quota', 'Used up for today.', { resetsAt: back }) },
+      ],
+      { id: FREE_CONNECTION_ID, ref: { kind: 'openrouter' } },
+    );
+    const google = scriptedProvider(
+      [step({ action: 'click', id: 'e4' }), step({ action: 'stop', reason: 'Up to submit.' })],
+      { id: 'google', ref: { kind: 'gemini' } },
+    );
+    const mine = scriptedProvider([], { id: 'mine', ref: { kind: 'anthropic' } });
+    const { given, states, changed } = services(free);
+    given.route = (moved) =>
+      Promise.resolve(
+        movingOn(
+          { strong: true, structured: true },
+          { connected: [mine, google, free], defaultId: FREE_CONNECTION_ID, spent: {} },
+          moved,
+        ),
+      );
+
+    await agentRun(given, GOAL, changed).start();
+
+    const last = states.at(-1);
+    expect(last).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
+    expect(linesOf(last)).toEqual([
+      'Filled 1 field for you @14:02',
+      'Filled “Why Northwind?” @14:02',
+      'Using your Gemini key @14:02',
+      'Pressed “Next” @14:02',
+    ]);
+    expect(last && 'lines' in last && last.lines[2]?.detail).toBe(
+      'The free AI with OpenRouter is used up until 01:00',
+    );
+    expect([free.requests.length, google.requests.length, mine.requests.length]).toEqual([2, 2, 0]);
+  });
+
+  it('says from the start which AI stands in, where the one it would use is out already', async () => {
+    const free = scriptedProvider([], { id: FREE_CONNECTION_ID, ref: { kind: 'openrouter' } });
+    const google = scriptedProvider([step({ action: 'stop', reason: 'Up to submit.' })], {
+      id: 'google',
+      ref: { kind: 'gemini', label: 'Home Gemini' },
+    });
+    const { given, states, changed } = services(free);
+    given.route = (moved) =>
+      Promise.resolve(
+        movingOn(
+          { strong: true, structured: true },
+          {
+            connected: [google, free],
+            defaultId: FREE_CONNECTION_ID,
+            spent: { [FREE_CONNECTION_ID]: new Date(2099, 0, 1, 1, 0).getTime() },
+          },
+          moved,
+        ),
+      );
+
+    await agentRun(given, GOAL, changed).start();
+
+    expect(linesOf(states.at(-1))).toEqual([
+      'Using Home Gemini @14:02',
+      'Filled 1 field for you @14:02',
+    ]);
+    expect(free.requests).toHaveLength(0);
+  });
+
+  it('says why where no AI of theirs can drive a page', async () => {
+    const { given, states, changed } = services(scriptedProvider([]));
+    const run = agentRun(
+      { ...given, route: () => Promise.resolve({ ok: false, reason: 'needs-stronger' }) },
+      GOAL,
+      changed,
+    );
+
+    await run.start();
+
+    expect(states.map(({ is }) => is)).toEqual(['starting', 'no-ai']);
+    expect(states.at(-1)).toEqual({ is: 'no-ai', why: 'needs-stronger' });
+  });
+
+  it('stops at once when the person says, with nothing more done', async () => {
+    const held = Promise.withResolvers<Outcome>();
+    const model = scriptedProvider([
+      step({ action: 'fill', id: 'e2', value: 'The routes.' }),
+      step({ action: 'click', id: 'e4' }),
+    ]);
+    const { given, states, changed } = services(
+      model,
+      application(() => held.promise),
+    );
+    const run = agentRun(given, GOAL, changed);
+
+    const going = run.start();
+    await expect.poll(() => linesOf(states.at(-1)).at(-1)).toBe('Writing “Why Northwind?” @Now');
+    run.stop();
+    held.resolve({ done: true });
+    await going;
+
+    expect(states.at(-1)).toMatchObject({ is: 'ended', ending: { why: 'cancelled' } });
+    expect(model.remaining()).toBe(1);
+  });
+
+  it('ends as failed, with how, when the AI fails, and starts once at a time', async () => {
+    const model = scriptedProvider([{ error: new ProviderError('rate-limit', 'Slow down.') }]);
+    const { given, states, changed } = services(model);
+    const run = agentRun(given, GOAL, changed);
+
+    const first = run.start();
+    const second = run.start();
+    await Promise.all([first, second]);
+
+    expect(states.filter(({ is }) => is === 'starting')).toHaveLength(1);
+    expect(states.at(-1)).toEqual({
+      is: 'failed',
+      kind: 'rate-limit',
+      lines: [expect.objectContaining({ text: 'Filled 1 field for you' })],
+    });
+  });
+
+  it('starts nothing when stopped while it’s still starting', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const model = scriptedProvider([step({ action: 'click', id: 'e4' })]);
+    const { given, states, changed } = services(model);
+    const run = agentRun(
+      {
+        ...given,
+        answers: async () => {
+          await held.promise;
+          return { profile: undefined, saved: [], workIn: null };
+        },
+      },
+      GOAL,
+      changed,
+    );
+
+    const going = run.start();
+    run.stop();
+    held.resolve(undefined);
+    await going;
+
+    expect(states.map(({ is }) => is)).toEqual(['starting', 'ended']);
+    expect(states.at(-1)).toMatchObject({ ending: { why: 'cancelled' } });
+    expect(model.requests).toEqual([]);
+  });
+
+  it('ends as failed when starting fails, and a press after it starts afresh', async () => {
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Done.' })]);
+    const { given, states, changed } = services(model);
+    let reads = 0;
+    const run = agentRun(
+      {
+        ...given,
+        answers: () => {
+          reads += 1;
+          return reads === 1
+            ? Promise.reject(new Error('The database is closed.'))
+            : given.answers();
+        },
+      },
+      GOAL,
+      changed,
+    );
+
+    await run.start();
+    expect(states.at(-1)).toEqual({ is: 'failed', kind: 'unknown', lines: [] });
+    await run.start();
+
+    expect(states.at(-1)).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
+  });
+
+  it('tells the tracker once a run that worked on the page is over, however it ended, and nothing where it never reached the page', async () => {
+    const told: unknown[] = [];
+    const finished = (ending: unknown) => {
+      told.push(ending);
+      return Promise.reject(new Error('The database is closed.'));
+    };
+    const stopping = services(scriptedProvider([step({ action: 'stop', reason: 'Done.' })]));
+    await agentRun({ ...stopping.given, finished }, GOAL, stopping.changed).start();
+    // Keeping it failed, and the run still ended as it did.
+    expect(stopping.states.at(-1)).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
+
+    const failing = services(
+      scriptedProvider([{ error: new ProviderError('rate-limit', 'Slow down.') }]),
+    );
+    await agentRun({ ...failing.given, finished }, GOAL, failing.changed).start();
+    expect(failing.states.at(-1)).toMatchObject({ is: 'failed', kind: 'rate-limit' });
+
+    // No AI, starting failed, or stopped while starting: the page was never worked on.
+    const { given, changed } = services(scriptedProvider([]));
+    await agentRun(
+      { ...given, finished, route: () => Promise.resolve({ ok: false, reason: 'none-connected' }) },
+      GOAL,
+      changed,
+    ).start();
+    await agentRun(
+      { ...given, finished, answers: () => Promise.reject(new Error('The database is closed.')) },
+      GOAL,
+      changed,
+    ).start();
+    const stopped = agentRun({ ...given, finished }, GOAL, changed);
+    const going = stopped.start();
+    stopped.stop();
+    await going;
+
+    expect(told).toEqual([{ why: 'stopped', reason: 'Done.' }, undefined]);
+  });
+});

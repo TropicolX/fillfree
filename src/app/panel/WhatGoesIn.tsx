@@ -1,0 +1,50 @@
+import { useId } from 'react';
+import type { Proposed as Row } from './proposed';
+import { quoted } from './run-words';
+import styles from './application.module.css';
+
+/**
+ * A value as a person reads it: a date written as one ("2014-01-01") in words, "1 January 2014",
+ * held together on one line; anything else as it is. The page shows a date its own way.
+ */
+function readable(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const at = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(at.getTime())) return value;
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
+    .format(at)
+    .replace(/\s/g, '\u00a0');
+}
+
+/**
+ * What a run will put in, before the person says "Fill it" (SPEC 4.7: "shows the proposed
+ * values, and fills them only after the user confirms"): a row a field, its question in the
+ * form's words over what goes in. What fillfree isn't sure of is on the highlighter, as on
+ * "check your profile", with a line saying so. "Fill it" under it is the yes.
+ */
+export function WhatGoesIn({ rows }: { rows: readonly Row[] }) {
+  const heading = useId();
+  if (rows.length === 0) return null;
+  return (
+    <section className={styles['left']} aria-labelledby={heading}>
+      <h2 id={heading} className={styles['leftTitle']}>
+        What goes in
+      </h2>
+      <ul className={styles['leftList']}>
+        {rows.map(({ id, asked, value, sure }) => (
+          <li key={id} className={styles['leftItem']}>
+            <span className={styles['why']}>{quoted(asked)}</span>
+            <span className={styles['question']}>
+              <span className={sure ? undefined : styles['doubt']}>{readable(value)}</span>
+            </span>
+            {!sure && (
+              <span className={styles['why']}>
+                fillfree isn’t sure of this. Check it once it’s in.
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

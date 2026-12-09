@@ -1,0 +1,196 @@
+/* Pill buttons (DESIGN.md section 6). Every value comes from tokens.css. */
+
+.button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: transform var(--duration-quick) var(--ease-out);
+}
+
+/* Hover and press veil the fill with the button's own text colour, in either theme. */
+.button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.button[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.button[data-pressed]::after {
+  opacity: var(--veil-press);
+}
+
+.button[data-pressed] {
+  transform: scale(var(--press-scale));
+}
+
+.button[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.primary {
+  height: var(--button-primary-height);
+  padding: 0 var(--space-6);
+  background: var(--primary);
+  color: var(--on-primary);
+  font: var(--type-button-primary);
+  letter-spacing: var(--type-button-tracking);
+}
+
+.secondary,
+.stop {
+  height: var(--target);
+  padding: 0 var(--space-4);
+  border: var(--border-control) solid var(--control-border);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-button);
+}
+
+/* An answer in a "one for you" card: the panel's fill inside the card's own border colour. Two short
+   answers share a row at equal widths, as in the reference. A longer one takes a row of its own and
+   wraps its words, so no answer leaves the card. */
+.answer {
+  flex: 1 1 calc(50% - var(--space-1));
+  min-width: fit-content;
+  min-height: var(--target);
+  padding: var(--space-2-5) var(--space-4);
+  border: var(--border-control) solid var(--attention-border);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-button);
+  text-align: center;
+  white-space: normal;
+}
+
+/* The call to action on a brand ground; the ground's data-surface="brand" turns its focus ring yellow. */
+.cta {
+  height: var(--cta-height);
+  padding: 0 var(--space-7);
+  background: var(--brand-cta);
+  color: var(--on-brand-cta);
+  font: var(--type-cta);
+  letter-spacing: var(--type-button-tracking);
+}
+
+.stopMark {
+  flex: none;
+  width: var(--stop-mark);
+  height: var(--stop-mark);
+  fill: var(--stop);
+}
+
+/* A quieter action that reads as a link: underlined, muted on a panel, white on the brand ground. */
+.link {
+  height: var(--target);
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--panel-muted);
+  font: var(--type-button);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+[data-surface='brand'] .link {
+  color: var(--brand-text);
+  font: var(--type-link);
+}
+
+/*
+ * A link has no fill, so the veil the other buttons lay over theirs would draw a grey pill behind
+ * its words. It answers with its words instead: on hover, on press and while the menu it opens is
+ * open, they darken to the panel's text colour and the underline thickens. On the brand ground
+ * they're white already, so only the underline changes. No press scale either: that's for fills.
+ */
+.link::after {
+  display: none;
+}
+
+.link[data-pressed] {
+  transform: none;
+}
+
+.link[data-hovered],
+.link[data-pressed],
+.link[aria-expanded='true'] {
+  color: var(--panel-text);
+  text-decoration-thickness: var(--link-underline-active);
+}
+
+[data-surface='brand'] .link[data-hovered],
+[data-surface='brand'] .link[data-pressed] {
+  color: var(--brand-text);
+}
+
+/*
+ * A link's ring hugs its words with a text link's small corners, as every link's does: round the
+ * whole 44px target it would be a tall oval around a short word like "stop". The target keeps its
+ * own ring with no colour, so forced-colour modes, which draw every outline, still show one.
+ */
+.link[data-focus-visible] {
+  outline-color: transparent;
+}
+
+/* The words' box, with room under them for the underline inside the ring. */
+.words {
+  padding-block: var(--space-0-75);
+}
+
+.link[data-focus-visible] .words {
+  border-radius: var(--radius-stop);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* Unavailable reads like a step not reached yet, not like a faded colour. */
+.button[data-disabled] {
+  border-color: transparent;
+  background: var(--upcoming-segment);
+  color: var(--panel-muted);
+  cursor: not-allowed;
+}
+
+/*
+ * An unavailable link stays a line of quiet words: no fill, and no underline to invite a press. One
+ * waiting on what it started reads the same, and keeps the focus it was pressed with.
+ */
+.link[data-disabled],
+.link[data-pending] {
+  background: none;
+  text-decoration: none;
+}
+
+[data-surface='brand'] .link[data-disabled] {
+  color: var(--brand-muted);
+}
+
+/* OpenAI's sign-in button: its own black or white, with its logo, as its guidelines ask. */
+.chatgpt {
+  height: var(--target);
+  padding: 0 var(--space-5);
+  background: var(--chatgpt-button);
+  color: var(--on-chatgpt-button);
+  font: var(--type-button);
+}
+
+.logo {
+  width: var(--icon-chatgpt);
+  height: var(--icon-chatgpt);
+}

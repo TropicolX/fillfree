@@ -1,0 +1,211 @@
+/* The toolbar drawn on "pin it", as the onboarding reference draws it: a window with one tab, its
+   toolbar, and the top of a page. Every value comes from tokens.css. */
+
+.window {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--pin-window-max);
+  overflow: hidden;
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-window);
+  background: var(--panel);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  box-sizing: border-box;
+  height: var(--pin-tabs);
+  padding: 0 var(--space-3-5);
+  border-bottom: var(--border-hairline) solid var(--card-edge);
+  background: var(--canvas);
+}
+
+.tab {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--pin-tab-width);
+  max-width: 60%;
+  height: var(--pin-tab-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-tab) var(--radius-tab) 0 0;
+  background: var(--panel);
+  color: var(--panel-muted);
+  font: var(--type-small);
+  white-space: nowrap;
+}
+
+.toolbar {
+  display: flex;
+  gap: var(--space-3-5);
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--pin-toolbar);
+  padding: 0 var(--space-4-5);
+  color: var(--panel-muted);
+}
+
+.icon {
+  flex: none;
+  width: var(--pin-icon);
+  height: var(--pin-icon);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.address {
+  flex: 1;
+  min-width: 0;
+  height: var(--pin-address);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+}
+
+/* Where fillfree's button goes, right of the address, left of the extensions menu. */
+.slot {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--pin-slot);
+  height: var(--pin-slot);
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-tab);
+  box-shadow: 0 0 0 var(--pin-ring) var(--accent);
+}
+
+.badge {
+  position: absolute;
+  top: var(--pin-badge-offset);
+  right: var(--pin-badge-offset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pin-badge);
+  height: var(--pin-badge);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  box-shadow: 0 0 0 var(--focus-width) var(--panel);
+  color: var(--on-done);
+}
+
+.badge svg {
+  width: var(--pin-badge-check);
+  height: var(--pin-badge-check);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.puzzle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--pin-slot);
+  height: var(--pin-slot);
+  border-radius: var(--radius-tab);
+}
+
+.puzzle svg {
+  width: var(--pin-puzzle);
+  height: var(--pin-puzzle);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Before it's pinned, the extensions menu is open: its button pressed, in the accent. */
+.puzzle[data-open] {
+  background: var(--canvas);
+  color: var(--accent);
+}
+
+.avatar {
+  flex: none;
+  width: var(--pin-avatar);
+  height: var(--pin-avatar);
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
+}
+
+.page {
+  position: relative;
+  height: var(--pin-page);
+  border-top: var(--border-hairline) solid var(--card-edge);
+}
+
+/* The extensions menu, drawn open under its puzzle piece, its right edge on the button's: a
+   floating panel at the drawing's scale, with the cards' edge and a shadow to match its size. */
+.menu {
+  position: absolute;
+  top: var(--space-1-5);
+  right: calc(var(--space-4-5) + var(--pin-avatar) + var(--space-3-5));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  width: var(--pin-menu-width);
+  max-width: calc(100% - 2 * var(--space-4-5));
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: var(--pin-menu-shadow);
+}
+
+.menuTitle {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.menuRow {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: center;
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+.menuName {
+  flex: 1;
+  min-width: 0;
+}
+
+/* What pins fillfree in this browser: where step 2 says to click, so the one thing ringed. */
+.control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--pin-control);
+  height: var(--pin-control);
+  border-radius: var(--radius-tab);
+  box-shadow: 0 0 0 var(--pin-ring) var(--accent);
+  color: var(--accent);
+}
+
+.control svg {
+  width: var(--pin-control-icon);
+  height: var(--pin-control-icon);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

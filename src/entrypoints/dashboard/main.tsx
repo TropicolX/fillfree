@@ -1,0 +1,387 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { browser } from 'wxt/browser';
+import { browserLanguageModel, readyOnDevice } from '../../ai/adapters/chrome-ai';
+import { changeKey } from '../../ai/change-key';
+import { changeModel, modelsFor, type OfferedModel } from '../../ai/change-model';
+import { chatGptAccount } from '../../ai/chatgpt/browser-account';
+import { FREE_CONNECTION_ID, keyName, type Connection } from '../../ai/connection';
+import { Connections, forWork, providerFor, testConnection } from '../../ai/connections';
+import { connectionRemover } from '../../ai/remove-connection';
+import { freeRequestsToday } from '../../ai/models';
+import { askingFirst } from '../../ai/sites';
+import { UsageLog } from '../../ai/usage-log';
+import type { Task } from '../../ai/run-task';
+import { runOnYourAi } from '../../ai/your-ai';
+import { heardIn } from '../../questions/clauses';
+import { hearStory } from '../../questions/facts';
+import { storiesIn } from '../../questions/passages';
+import { withThemes } from '../../questions/themes';
+import { edited } from '../../app/stories/edited';
+import { mergeInto } from '../../app/stories/merged';
+import { FinishSetup } from '../../app/onboarding/FinishSetup';
+import { FROM_SETTINGS } from '../../app/onboarding/steps';
+import { allowanceToday } from '../../app/applications/allowance-today';
+import { queueActions } from '../../app/applications/queue-actions';
+import { queueControl } from '../../app/applications/queue-control';
+import { QueueNews, queueSession } from '../../background/queue';
+import { createClient } from '../../messaging/protocol';
+import { runtimeTransport } from '../../messaging/transports';
+import { queueView } from '../../app/applications/queue-view';
+import { live } from '../../app/live';
+import { newJobs } from '../../app/new-jobs';
+import { employerAt } from '../../feed/add-employer';
+import { pagesFor } from '../../app/pages';
+import { Shell } from '../../app/Shell';
+import { ThemeProvider } from '../../app/theme';
+import { SecretStore } from '../../secrets/secret-store';
+import { applicationFor, whereToApply } from '../../jobs/employer-page';
+import { JobsRepository } from '../../jobs/jobs-repository';
+import { keepNoAiChoice } from '../../companies/no-ai-choice';
+import { createSiteAccess } from '../../permissions/access';
+import { sitesInUse } from '../../permissions/sites-in-use';
+import { browserMicrophone } from '../../speech/microphone';
+import { QueueRepository } from '../../queue/queue-repository';
+import { heardOn } from '../../questions/heard';
+import { queueAnswersOf } from '../../app/answers';
+import { startQuestions } from '../../app/applications/start-questions';
+import { categoryOf } from '../../bank/kept';
+import { BankRepository } from '../../bank/repository';
+import { postingAt } from '../../boards/posting';
+import { questionsOf } from '../../boards/questions';
+import { whereIsJob } from '../../boards/where';
+import { ProfilesRepository } from '../../profiles/profiles-repository';
+import { exportData, importData } from '../../storage/backup';
+import { deleteAllData, standardWipeSteps } from '../../storage/delete-all';
+import { getDb } from '../../storage/db';
+import { SettingsRepository } from '../../storage/settings';
+import { RecordsRepository } from '../../tracker/records-repository';
+import { ChangesRepository } from '../../writing/changes-repository';
+import { fromOpenEntries } from '../../writing/draft-change';
+import { voiceFor, withChoice } from '../../writing/voice';
+import { applyTheme, resolveTheme } from '../../ui/theme';
+import '../../ui/fonts.css';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { profileInUse } from '../../app/answers';
+import { namedOn } from '../../writing/people';
+
+/**
+ * The longest their AI may take to hear a story on the Stories page: past it, the check offers
+ * their own clauses instead, as the side panel's card goes on without its check.
+ */
+const HEARING_TAKES_AT_MOST = 20_000;
+
+/**
+ * The longest their AI may take to find the stories in something pasted, a longer read than a
+ * story: past it, fillfree finds them in code instead.
+ */
+const FINDING_TAKES_AT_MOST = 30_000;
+
+/** Where the day of a backup just restored waits, across the reload that follows it. */
+const RESTORED = 'fillfree:restored';
+
+/**
+ * The dashboard. The theme is read and applied before the first paint, so a dark choice never
+ * flashes light; then ThemeProvider keeps it, follows the system and saves changes.
+ */
+async function start() {
+  const settings = new SettingsRepository(getDb());
+  const theme = await settings.get('theme').catch(() => 'system' as const);
+  applyTheme(
+    document.documentElement,
+    resolveTheme(theme, matchMedia('(prefers-color-scheme: dark)').matches),
+  );
+  // A backup restored on the visit before this one, said once: on the settings page it comes
+  // back to, and no longer once the person has gone to another page, as settings
+  // is shown afresh each time they come back to it.
+  let restoredFrom = sessionStorage.getItem(RESTORED) ?? undefined;
+  sessionStorage.removeItem(RESTORED);
+  addEventListener(
+    'hashchange',
+    () => {
+      restoredFrom = undefined;
+    },
+    { once: true },
+  );
+  const secrets = new SecretStore();
+  const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
+  const connections = new Connections(settings, secrets);
+  const usage = new UsageLog(getDb());
+  // For work their AI does here (hearing a story), not for connecting or testing it.
+  const working = forWork(deps, connections);
+  // Asked from the press, each time: with access already there the browser says yes unseen, and
+  // with it taken away in the browser's settings it asks again (SPEC 2.7).
+  const asking = <Rest extends unknown[], Result>(
+    run: (connection: Connection, ...rest: Rest) => Promise<Result>,
+  ) => askingFirst(browser.permissions, run);
+  const jobs = new JobsRepository(getDb());
+  const fresh = newJobs(settings, jobs);
+  const queue = new QueueRepository(getDb());
+  const bank = new BankRepository(getDb());
+  // The drafts they changed (DESIGN 6, "Their changes teach it"), kept apart from the bank.
+  const changed = new ChangesRepository(getDb());
+  // The questions a queue asks before it starts, planned with what its runs fill with: the
+  // kept answers too, and where each job is posted, from its board.
+  const asks = startQuestions({
+    formOf: (address) => {
+      const posting = postingAt(address);
+      return posting === undefined ? Promise.resolve(undefined) : questionsOf(posting);
+    },
+    answers: () => queueAnswersOf({ settings, profiles: new ProfilesRepository(getDb()), bank }),
+    whereIs: (address) => {
+      const posting = postingAt(address);
+      return posting === undefined ? Promise.resolve(undefined) : whereIsJob(posting);
+    },
+    saved: () => bank.standingAnswers(),
+    heardOf: async ({ jobId }) => {
+      const job = jobId === undefined ? undefined : await jobs.get(jobId);
+      return job === undefined ? undefined : heardOn(job.source);
+    },
+  });
+  const control = queueControl(settings, {
+    permissions: browser.permissions,
+    // WXT's types are Chrome's; Firefox has no power API.
+    power: (browser as { power?: unknown }).power,
+    tell: () => createClient(QueueNews, runtimeTransport)('queueChanged', {}),
+  });
+  // Their AI for a task on the Stories page, given at most `takes` milliseconds.
+  const yourAi =
+    (takes: number) =>
+    <T,>(task: Task<T>) =>
+      runOnYourAi(task, {
+        connections,
+        build: (connection) => providerFor(connection, working),
+        onDevice: () => readyOnDevice(deps.languageModel),
+        log: usage,
+        signal: AbortSignal.timeout(takes),
+      });
+  // The profile their resume was read into, the one in use.
+  const inUse = () => profileInUse({ settings, profiles: new ProfilesRepository(getDb()) });
+  const pages = pagesFor({
+    queue: queueView(queue, jobs, new RecordsRepository(getDb())),
+    // The stories kept, newest first, read again as more are kept (in the side panel too).
+    stories: live(() => bank.onShelf('stories'), undefined),
+    // Stocking up (SPEC 4.14): the resume in use, as forms are filled from; the stories in
+    // something pasted and what's heard in a story, by their AI where there's one, else in code;
+    // and keeping it.
+    stocking: {
+      profile: inUse,
+      find: (text) => storiesIn(text, yourAi(FINDING_TAKES_AT_MOST)),
+      // What the profile in use names isn't a person (SPEC 4.14): "Harbour Ferries asked me" stays.
+      hear: (words) =>
+        heardIn(words, async (told) =>
+          hearStory(told, yourAi(HEARING_TAKES_AT_MOST), { known: namedOn(await inUse()) }),
+        ),
+      keep: (story) => bank.keepStory(story),
+    },
+    // What names the applications a story was used in: the tracker's record of each, and its job.
+    applications: {
+      record: (id) => new RecordsRepository(getDb()).get(id),
+      job: (id) => jobs.get(id),
+    },
+    // What the person changes in a story on the Stories page.
+    storyChanges: {
+      themes: async (id, themes) => {
+        await bank.update(id, (story) => ({
+          ...story,
+          questionKinds: withThemes(story.questionKinds, themes),
+        }));
+      },
+      private: async (id, on) => {
+        await bank.update(id, (story) => ({ ...story, private: on }));
+      },
+      people: async (id, people) => {
+        await bank.update(id, (story) => ({ ...story, people: [...people] }));
+      },
+      exactFigures: async (id, on) => {
+        await bank.update(id, (story) => ({ ...story, exactFigures: on }));
+      },
+      edit: async (id, edit) => {
+        await bank.update(id, (story) => ({ ...story, ...edited(story, edit) }));
+      },
+      delete: (id) => bank.delete(id),
+      merge: (keptId, otherId, answers) =>
+        bank.merge(keptId, otherId, (kept, other) => mergeInto(kept, other, answers)),
+      restore: (...stories) => bank.restore(...stories),
+    },
+    // What's left of today's free allowance beside the queue's Start: OpenRouter's own record of
+    // its free requests, asked with the free connection's key, and fillfree's count for the rest.
+    queueAllowance: () =>
+      allowanceToday({
+        connections,
+        usage,
+        freeRequests: async () =>
+          freeRequestsToday({ apiKey: await secrets.get(keyName(FREE_CONNECTION_ID)) }),
+      }),
+    queueAsking: {
+      asks,
+      save: (standing) => bank.saveStanding(standing),
+      keep: ({ question, topic, words }) =>
+        bank.keepAnswer({ question, category: categoryOf(topic), words }),
+    },
+    queueActions: queueActions(
+      queue,
+      queueSession(browser.storage.session),
+      {
+        windowOf: (tabId) =>
+          browser.tabs.get(tabId).then(
+            (tab) => tab.windowId,
+            () => undefined,
+          ),
+        // The person's own press: their window comes forward, its tab showing.
+        show: async ({ windowId, tabId }) => {
+          await browser.tabs.update(tabId, { active: true });
+          await browser.windows.update(windowId, { focused: true });
+        },
+        close: (tabId) => browser.tabs.remove(tabId),
+      },
+      control.resume,
+      createSiteAccess().request,
+      // Kept by company as the side panel keeps it, so its next application follows (SPEC 2.4).
+      (company, choice) => keepNoAiChoice(settings, company, choice),
+      // What they sent is kept as sent by them, for "what you told them" (SPEC 2.4).
+      (address) => new RecordsRepository(getDb()).sentByThem(address),
+    ),
+    queueControl: control,
+    connections,
+    test: asking((connection, signal: AbortSignal) =>
+      providerFor(connection, deps).then((provider) => testConnection(provider, signal)),
+    ),
+    remove: connectionRemover(connections, deps.chatgpt),
+    modelChange: {
+      models: asking((connection) => modelsFor(connection, deps)),
+      change: asking((connection, model: OfferedModel, signal: AbortSignal) =>
+        changeModel(connection, model, { connections, deps, signal }),
+      ),
+    },
+    keyChange: {
+      changeKey: asking((connection, key: string | undefined, signal: AbortSignal) =>
+        changeKey(connection, key, { connections, deps, signal }),
+      ),
+    },
+    connectAi: () => {
+      location.assign(browser.runtime.getURL(`/onboarding.html?${FROM_SETTINGS}#/ai`));
+    },
+    usage,
+    data: {
+      backUp: () => exportData(getDb()),
+      restore: async (backup) => {
+        await importData(getDb(), backup);
+        // Every page reads what's kept afresh by loading again; this is left to say what happened.
+        sessionStorage.setItem(RESTORED, backup.exportedAt);
+        location.reload();
+      },
+      restored: () => restoredFrom,
+      // Everything, keys and sign-ins first (SPEC 2.5); then the background's queue looks again
+      // and finds itself off, so nothing it had under way goes on.
+      wipe: async () => {
+        const result = await deleteAllData(
+          standardWipeSteps(getDb(), secrets, createSiteAccess(), deps.chatgpt),
+        );
+        await createClient(QueueNews, runtimeTransport)('queueChanged', {}).catch(() => undefined);
+        return result;
+      },
+      startOver: () => {
+        location.assign(browser.runtime.getURL('/onboarding.html'));
+      },
+    },
+    sites: sitesInUse(),
+    microphone: browserMicrophone(),
+    ...(new URLSearchParams(location.search).get('focus') === 'microphone'
+      ? { opensAt: 'microphone' as const }
+      : {}),
+    version: browser.runtime.getManifest().version,
+    employers: {
+      read: () => settings.get('feedEmployers'),
+      keep: (list) => settings.set('feedEmployers', [...list]),
+      employerAt: (address) => employerAt(address),
+    },
+    feed: {
+      jobs: () => jobs.newestFirst(),
+      seenAt: () => settings.get('feedSeenAt'),
+      fresh,
+      lookUp: async (job) => jobs.applyAt(job.id, await applicationFor(job)),
+      queued: live(
+        async () =>
+          new Map(
+            (await queue.all()).flatMap(({ jobId, state }) =>
+              jobId === undefined ? [] : [[jobId, state] as const],
+            ),
+          ),
+        new Map(),
+      ),
+      addToQueue: (job) => {
+        const address = whereToApply(job);
+        return address === undefined
+          ? Promise.reject(new Error('This job’s application page isn’t known yet.'))
+          : queue.add([{ jobId: job.id, address, title: job.title }]);
+      },
+    },
+    notAsked: {
+      read: () => settings.get('notAskedKinds'),
+      askAgain: (kind) =>
+        settings.update('notAskedKinds', (kinds) => kinds.filter((each) => each !== kind)),
+    },
+    // How fillfree writes as them (SPEC 4.14): their writing under the resume in use, as the side
+    // panel measures it for a draft (what they made of drafts they changed too), with what they
+    // chose over it, the polish setting, and the drafts they changed to forget.
+    voice: {
+      read: async () => {
+        const [resume, entries, chosen, polish, changes] = await Promise.all([
+          settings.get('resumeImport'),
+          bank.list(),
+          settings.get('voiceChosen'),
+          settings.get('writingPolish'),
+          changed.list(),
+        ]);
+        const profile =
+          resume === null ? undefined : await new ProfilesRepository(getDb()).get(resume.profileId);
+        const theirs = fromOpenEntries(
+          changes.filter(({ profileId }) => profileId === (profile?.id ?? null)),
+          entries,
+        );
+        return {
+          voice: voiceFor(
+            profile,
+            entries,
+            theirs.map(({ filled }) => filled),
+          ),
+          chosen,
+          polish,
+          changed: changes.length,
+        };
+      },
+      forget: () => changed.forget(),
+      putBack: (changes) => changed.putBack(changes),
+      choose: (trait, value) =>
+        settings.update('voiceChosen', (chosen) => withChoice(chosen, trait, value)),
+      setPolish: (polish) => settings.set('writingPolish', polish),
+    },
+    agent: {
+      read: async () => {
+        const [mode, dailyCap, atOnce] = await Promise.all([
+          settings.get('agentMode'),
+          settings.get('agentDailyCap'),
+          settings.get('queueAtOnce'),
+        ]);
+        return { mode, dailyCap, atOnce };
+      },
+      chooseMode: (mode) => settings.set('agentMode', mode),
+      setDailyCap: (cap) => settings.set('agentDailyCap', cap),
+      setAtOnce: (atOnce) => settings.set('queueAtOnce', atOnce),
+    },
+  });
+  const root = document.getElementById('root');
+  if (root) {
+    createRoot(root).render(
+      <StrictMode>
+        <ThemeProvider initial={theme} settings={settings}>
+          <Shell pages={pages} notice={<FinishSetup settings={settings} />} fresh={fresh} />
+        </ThemeProvider>
+      </StrictMode>,
+    );
+  }
+}
+
+void start();

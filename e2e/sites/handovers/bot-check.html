@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Job Application for Harbour Pilot at Practice Studio</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 2rem;
+      }
+      label {
+        display: block;
+        margin: 0.75rem 0 0.25rem;
+      }
+      iframe {
+        display: block;
+        margin: 1rem 0;
+        border: 1px solid #ccc;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- A made-up application, as an employer's board shows one, with a bot check's challenge
+         drawn over the form for the person to answer: only they get past it (SPEC 2.4). -->
+    <h1>Harbour Pilot</h1>
+    <form>
+      <label for="first">First Name</label>
+      <input id="first" name="first_name" autocomplete="given-name" />
+      <label for="last">Last Name</label>
+      <input id="last" name="last_name" autocomplete="family-name" />
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" />
+      <iframe
+        title="recaptcha challenge expires in two minutes"
+        src="https://www.google.com/recaptcha/api2/bframe?hl=en&amp;k=stand-in"
+        width="400"
+        height="580"
+      ></iframe>
+      <button type="submit">Submit application</button>
+    </form>
+  </body>
+</html>

@@ -1,0 +1,74 @@
+import { useId, type ReactNode } from 'react';
+import { Button } from './Button';
+import styles from './states.module.css';
+
+interface Action {
+  label: string;
+  onPress: () => void;
+}
+
+/**
+ * A screen with nothing in it yet (DESIGN.md section 6): a small brand surface with one lowercase
+ * line, one sentence and the one thing to do next.
+ */
+export function EmptyState({
+  title,
+  children,
+  action,
+}: {
+  /** One lowercase line, with exactly one word on a `<Highlighter size="title">`. */
+  title: ReactNode;
+  /** One sentence: what will be here, and how it gets here. */
+  children: ReactNode;
+  /** The one thing to do next. */
+  action?: Action;
+}) {
+  const heading = useId();
+  return (
+    <section className={styles['empty']} data-surface="brand" aria-labelledby={heading}>
+      <h2 id={heading} className={styles['emptyTitle']}>
+        {title}
+      </h2>
+      <p className={styles['emptyText']}>{children}</p>
+      {action !== undefined && (
+        <Button variant="cta" onPress={action.onPress}>
+          {action.label}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Something failed where content should be: what happened, what to do next, and a way to try
+ * again. It's announced as soon as it shows.
+ */
+export function ErrorState({
+  title,
+  children,
+  action,
+}: {
+  /** What happened: "Couldn’t load the feed." */
+  title: string;
+  /** What to do next, in one sentence. */
+  children: ReactNode;
+  action?: Action;
+}) {
+  return (
+    <div className={styles['error']} role="alert">
+      <svg className={styles['errorIcon']} viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M12 7.5v5.5M12 16.5v.01" strokeLinecap="round" />
+      </svg>
+      <div className={styles['errorBody']}>
+        <p className={styles['errorTitle']}>{title}</p>
+        <p className={styles['errorText']}>{children}</p>
+        {action !== undefined && (
+          <Button variant="secondary" onPress={action.onPress}>
+            {action.label}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

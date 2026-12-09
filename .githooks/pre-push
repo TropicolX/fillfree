@@ -1,0 +1,10 @@
+#!/bin/sh
+# Before a push, the checks of CI's "Format, lint and types" job: formatting and lint of what the
+# branch changed since it left main, the CSS lint and the types, seconds locally. The tests and
+# the builds run on CI, whose every job a PR must pass to merge.
+set -e
+base=$(git merge-base HEAD origin/main)
+pnpm ci:changed format --base "$base"
+pnpm ci:changed lint --base "$base"
+pnpm lint:css
+exec pnpm typecheck

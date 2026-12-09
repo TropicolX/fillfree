@@ -1,0 +1,282 @@
+import type { Route } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { putSetting, storedSetting } from './onboarding-steps';
+
+// Ollama's site, allowed as the person allows it when they connect it: settings asks the browser
+// for a connection's site each time it asks the connection anything (SPEC 2.7), and with the
+// site allowed already the browser says yes without showing its question.
+test.use({ grantedSites: ['http://localhost/*'] });
+
+test('the theme choice applies at once, survives a reload, and can follow the system again', async ({
+  page,
+  extensionId,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const html = page.locator('html');
+  const theme = page.getByRole('radiogroup', { name: 'Theme' });
+  await expect(theme.getByRole('radio', { name: 'System' })).toBeChecked();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+
+  await theme.getByText('Dark', { exact: true }).click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+
+  // The choice is saved to the extension's database (its settings table) without waiting on the
+  // screen, so the test waits for the write before reloading.
+  const stored = () =>
+    page.evaluate(
+      () =>
+        new Promise<unknown>((found) => {
+          const opening = indexedDB.open('fillfree');
+          opening.onsuccess = () => {
+            const read = opening.result
+              .transaction('settings')
+              .objectStore('settings')
+              .get('theme');
+            read.onsuccess = () => {
+              found((read.result as { value?: unknown } | undefined)?.value);
+              opening.result.close();
+            };
+          };
+        }),
+    );
+  await expect.poll(stored).toBe('dark');
+
+  // Saved: a fresh load of the dashboard comes up dark.
+  await page.reload();
+  await expect(theme.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+
+  await theme.getByText('System', { exact: true }).click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+});
+
+test('“Your AI” lists what’s connected, the one in use marked, and switches to another', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'aiConnections', [
+    {
+      id: 'openrouter-free',
+      kind: 'openrouter',
+      model: 'heron/lark-70b:free',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
+    },
+    {
+      id: 'ollama',
+      kind: 'ollama',
+      model: 'llama-local',
+      baseUrl: 'http://localhost:11434/v1',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 8000 },
+    },
+  ]);
+  await page.reload();
+  const rows = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+  // With none chosen, the first is in use.
+  await expect(rows).toHaveText([
+    'Free AI with OpenRouterThe model heron/lark-70b:free ChangeTest itRemoveIn use',
+    'OllamaThe model llama-local ChangeTest itRemoveUse this one',
+  ]);
+
+  await rows.nth(1).getByRole('button', { name: 'Use this one' }).click();
+  await expect(rows.nth(1)).toContainText('In use');
+  await expect(rows.first()).toContainText('Use this one');
+  await expect.poll(() => storedSetting(page, 'defaultConnection')).toBe('ollama');
+  // Kept: a fresh load of settings shows it still in use.
+  await page.reload();
+  await expect(rows.nth(1)).toContainText('In use');
+});
+
+test('“Remove” asks first, then forgets the connection, and what’s left is in use', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'aiConnections', [
+    {
+      id: 'gemini',
+      kind: 'gemini',
+      model: 'gemini-fixture',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 100000 },
+    },
+    {
+      id: 'ollama',
+      kind: 'ollama',
+      model: 'llama-local',
+      baseUrl: 'http://localhost:11434/v1',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 8000 },
+    },
+  ]);
+  await putSetting(page, 'defaultConnection', 'gemini');
+  await page.reload();
+  const section = page.getByRole('region', { name: 'Your AI' });
+  const rows = section.getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+
+  // It asks before anything goes, saying which one and what fillfree will use instead.
+  await rows.first().getByRole('button', { name: 'Remove' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Remove this AI?' });
+  await expect(dialog).toContainText('Your Gemini key');
+  await expect(dialog).toContainText('fillfree forgets it and deletes its key from this computer.');
+  await expect(dialog).toContainText('fillfree will use Ollama instead.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rows).toHaveCount(2);
+  expect(await storedSetting(page, 'aiConnections')).toHaveLength(2);
+
+  await rows.first().getByRole('button', { name: 'Remove' }).click();
+  await dialog.getByRole('button', { name: 'Remove' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rows).toHaveText(['OllamaThe model llama-local ChangeTest itRemoveIn use']);
+  // Its row is gone, so the keyboard is on the section's title.
+  await expect(section.getByRole('heading', { name: 'Your AI' })).toBeFocused();
+  expect(await storedSetting(page, 'aiConnections')).toEqual([
+    expect.objectContaining({ id: 'ollama' }),
+  ]);
+  // The choice went with it, so the one that's left is in use, now and on a fresh load.
+  expect(await storedSetting(page, 'defaultConnection')).toBeNull();
+  await page.reload();
+  await expect(rows).toHaveText(['OllamaThe model llama-local ChangeTest itRemoveIn use']);
+});
+
+test('“Connect another AI” opens setup’s “pick your ai”, which leads back to settings', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  // Someone who left setup at its practice run.
+  await putSetting(page, 'onboardingStep', 'practice');
+  const section = page.getByRole('region', { name: 'Your AI' });
+  // With none connected, it's the one thing to do there.
+  await section.getByRole('button', { name: 'Connect an AI' }).click();
+  await expect(page).toHaveURL(/\/onboarding\.html\?from=settings#\/ai$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('pick your ai.');
+  // The bar's way out goes back to settings, where they came from, not past setup.
+  const bar = page.getByRole('banner');
+  await expect(page.getByRole('button', { name: 'Skip setup' })).toHaveCount(0);
+  await bar.getByRole('button', { name: 'Back to settings' }).click();
+  await expect(page).toHaveURL(/\/dashboard\.html#\/settings$/);
+
+  // With one connected, the link is under the list, and the step's way on is the way back.
+  await putSetting(page, 'aiConnections', [
+    {
+      id: 'ollama',
+      kind: 'ollama',
+      model: 'llama-local',
+      baseUrl: 'http://localhost:11434/v1',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 8000 },
+    },
+  ]);
+  await page.reload();
+  await section.getByRole('button', { name: 'Connect another AI' }).click();
+  await expect(page).toHaveURL(/\/onboarding\.html\?from=settings#\/ai$/);
+  const back = page.getByRole('main').getByRole('button', { name: 'Back to settings' });
+  await expect(back).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
+  await back.click();
+  await expect(page).toHaveURL(/\/dashboard\.html#\/settings$/);
+  await expect(section.getByRole('listitem')).toHaveCount(1);
+  // Two visits to the step later, setup is still where they left it.
+  expect(await storedSetting(page, 'onboardingStep')).toBe('practice');
+});
+
+test('“Test it” asks the AI one small question and says how it went, in words when it fails', async ({
+  page,
+  extensionId,
+}) => {
+  // A stand-in for Ollama on this computer, answering as its OpenAI-style endpoint does.
+  let running = true;
+  await page.route('http://localhost:11434/**', (route: Route) =>
+    running
+      ? route.fulfill({
+          json: {
+            model: 'llama-local',
+            choices: [{ message: { content: 'ready' }, finish_reason: 'stop' }],
+          },
+        })
+      : route.abort('connectionrefused'),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'aiConnections', [
+    {
+      id: 'ollama',
+      kind: 'ollama',
+      model: 'llama-local',
+      baseUrl: 'http://localhost:11434/v1',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 8000 },
+    },
+  ]);
+  await page.reload();
+  const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+  await row.getByRole('button', { name: 'Test it' }).click();
+  await expect(row).toContainText(/It answered in (under a second|\d+\.\d seconds)\./);
+
+  running = false;
+  await row.getByRole('button', { name: 'Test it' }).click();
+  await expect(row).toContainText(
+    "fillfree couldn't reach Ollama at localhost:11434. Check that Ollama is running, then try again.",
+  );
+});
+
+test('with a provider’s site taken away in the browser, “Test it” asks for it again, and says so on a no', async ({
+  page,
+  extensionId,
+}) => {
+  const reached: string[] = [];
+  await page.route('http://localhost:11434/**', (route: Route) => {
+    reached.push(route.request().url());
+    return route.fulfill({
+      json: {
+        model: 'llama-local',
+        choices: [{ message: { content: 'ready' }, finish_reason: 'stop' }],
+      },
+    });
+  });
+  // The browser's own question can't be answered from a test, so its answer is stood in for,
+  // as it goes when the site's access was removed in the browser's settings: asked each time.
+  await page.addInitScript(() => {
+    const asked: string[][] = [];
+    const browserSays = { yes: false };
+    Object.assign(globalThis, { sitesAsked: asked, browserSays });
+    const { permissions } = (
+      globalThis as unknown as { chrome: { permissions: Record<string, unknown> } }
+    ).chrome;
+    permissions['request'] = ({ origins = [] }: { origins?: string[] }) => {
+      asked.push(origins);
+      return Promise.resolve(browserSays.yes);
+    };
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'aiConnections', [
+    {
+      id: 'ollama',
+      kind: 'ollama',
+      model: 'llama-local',
+      baseUrl: 'http://localhost:11434/v1',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 8000 },
+    },
+  ]);
+  await page.reload();
+  const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
+
+  // A no: said plainly, with what to do, and nothing was sent.
+  await row.getByRole('button', { name: 'Test it' }).click();
+  await expect(row).toContainText(
+    'fillfree can’t reach Ollama yet. Your browser asks before fillfree talks to localhost. Try again, and choose Allow.',
+  );
+  expect(reached).toEqual([]);
+
+  // Asked again on the next press, and with a yes the test goes out.
+  await page.evaluate(() => {
+    (globalThis as unknown as { browserSays: { yes: boolean } }).browserSays.yes = true;
+  });
+  await row.getByRole('button', { name: 'Test it' }).click();
+  await expect(row).toContainText(/It answered in (under a second|\d+\.\d seconds)\./);
+  expect(reached).toHaveLength(1);
+  expect(
+    await page.evaluate(() => (globalThis as unknown as { sitesAsked: string[][] }).sitesAsked),
+  ).toEqual([['http://localhost/*'], ['http://localhost/*']]);
+});

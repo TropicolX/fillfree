@@ -1,0 +1,49 @@
+/* Settings' "Job feed": the employers the feed reads, then a field to add one. */
+
+.employers {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--measure-list);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.employer {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.name {
+  min-width: 0;
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+.board {
+  color: var(--panel-muted);
+}
+
+/* The address to add, then "Add" under it. */
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  width: 100%;
+  max-width: var(--measure-list);
+}
+
+.add > :first-child {
+  align-self: stretch;
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

@@ -1,0 +1,278 @@
+import { describe, expect, it } from 'vitest';
+import { ask, findOnBoards, onItsBoard } from './lookup';
+
+/* Made-up employers, and answers shaped as each board's public API gives them. */
+
+const JOB = '3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c';
+
+/** The address a request is for. */
+const addressOf = (input: Parameters<typeof fetch>[0]) =>
+  typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
+/** A stand-in for the network: an answer an address, 404 for any other, and what was asked. */
+function boards(answers: Record<string, unknown>) {
+  const asked: string[] = [];
+  const send: typeof fetch = (input, init) => {
+    const address = addressOf(input);
+    asked.push(address);
+    // No cookie goes to a job board: nothing says who is looking.
+    expect(init?.credentials).toBe('omit');
+    const answer = answers[address];
+    return Promise.resolve(
+      answer === undefined
+        ? new Response('Not Found', { status: 404 })
+        : new Response(typeof answer === 'string' ? answer : JSON.stringify(answer)),
+    );
+  };
+  return { send, asked };
+}
+
+describe('finding a listing on the employers’ boards', () => {
+  it('finds the job on the board that answers to the company’s name and holds its title', async () => {
+    const { send, asked } = boards({
+      'https://api.lever.co/v0/postings/northwind-freight?mode=json': [
+        { id: 'a1', text: 'Route Clerk', categories: { location: 'Ystad, Sweden' } },
+        { id: JOB, text: 'Fleet Planner', categories: { location: 'Ystad, Sweden' } },
+      ],
+    });
+
+    expect(
+      await findOnBoards({ company: 'Northwind Freight', title: 'Fleet Planner (Remote)' }, send),
+    ).toEqual([
+      {
+        posting: { board: 'lever', company: 'northwind-freight', job: JOB, applying: false },
+        title: 'Fleet Planner',
+        place: 'Ystad, Sweden',
+      },
+    ]);
+    // The first guess was asked of every board, and the second no further than the one that had it.
+    expect(asked).toEqual([
+      'https://api.ashbyhq.com/posting-api/job-board/northwindfreight',
+      'https://api.lever.co/v0/postings/northwindfreight?mode=json',
+      'https://boards-api.greenhouse.io/v1/boards/northwindfreight/jobs',
+      'https://apply.workable.com/api/v1/widget/accounts/northwindfreight',
+      'https://api.ashbyhq.com/posting-api/job-board/northwind-freight',
+      'https://api.lever.co/v0/postings/northwind-freight?mode=json',
+    ]);
+  });
+
+  it('gives every posting of a title an employer lists a place, or the one in the listing’s town', async () => {
+    const { send } = boards({
+      'https://api.lever.co/v0/postings/brightwater?mode=json': [
+        { id: 'a1', text: 'Fleet Planner', categories: { location: 'Ystad, Sweden' } },
+        { id: 'a2', text: 'Fleet Planner', categories: { location: 'Harbourtown, Ireland' } },
+        { id: 'a3', text: 'Route Clerk', categories: { location: 'Ystad, Sweden' } },
+      ],
+    });
+    const jobs = async (place?: string) =>
+      (
+        await findOnBoards(
+          {
+            company: 'Brightwater',
+            title: 'Fleet Planner',
+            ...(place === undefined ? {} : { place }),
+          },
+          send,
+        )
+      ).map(({ posting, place: where }) => [posting.job, where]);
+
+    // No place on the listing: both, for the person to pick from.
+    expect(await jobs()).toEqual([
+      ['a1', 'Ystad, Sweden'],
+      ['a2', 'Harbourtown, Ireland'],
+    ]);
+    // The listing's town, however the rest of its place is written.
+    expect(await jobs('Harbourtown')).toEqual([['a2', 'Harbourtown, Ireland']]);
+    expect(await jobs('ystad, SE')).toEqual([['a1', 'Ystad, Sweden']]);
+    // A place the board doesn't have says nothing: both again.
+    expect(await jobs('Remote')).toHaveLength(2);
+  });
+
+  it('takes a town only as one of the parts a board writes a place in, never as letters inside another', async () => {
+    const { send } = boards({
+      'https://api.lever.co/v0/postings/brightwater?mode=json': [
+        { id: 'b1', text: 'Fleet Planner', categories: { location: 'Atlanta, GA' } },
+        { id: 'b2', text: 'Fleet Planner', categories: { location: 'New York, NY' } },
+        { id: 'b3', text: 'Fleet Planner', categories: { location: 'York, United Kingdom' } },
+        { id: 'b4', text: 'Fleet Planner', categories: { location: 'Remote - Harbourtown' } },
+      ],
+    });
+    const jobs = async (place: string) =>
+      (await findOnBoards({ company: 'Brightwater', title: 'Fleet Planner', place }, send)).map(
+        ({ posting }) => posting.job,
+      );
+
+    // "LA" is in "Atlanta" and "York" is in "New York": neither is that town.
+    expect(await jobs('LA')).toEqual(['b1', 'b2', 'b3', 'b4']);
+    expect(await jobs('York, UK')).toEqual(['b3']);
+    expect(await jobs('New York')).toEqual(['b2']);
+    // A board that writes the town second.
+    expect(await jobs('Harbourtown, Ireland')).toEqual(['b4']);
+  });
+
+  it('reads each board’s own shape, and where each says a job is', async () => {
+    const found = async (address: string, answer: unknown) =>
+      findOnBoards(
+        { company: 'Brightwater', title: 'Fleet Planner' },
+        boards({ [address]: answer }).send,
+      );
+
+    expect(
+      await found('https://api.ashbyhq.com/posting-api/job-board/brightwater', {
+        apiVersion: '1',
+        jobs: [{ id: JOB, title: 'Fleet Planner', location: 'Ystad', isListed: true }],
+      }),
+    ).toEqual([
+      {
+        posting: { board: 'ashby', company: 'brightwater', job: JOB, applying: false },
+        title: 'Fleet Planner',
+        place: 'Ystad',
+      },
+    ]);
+    expect(
+      await found('https://boards-api.greenhouse.io/v1/boards/brightwater/jobs', {
+        jobs: [{ id: 4417702, title: 'Fleet Planner', location: { name: 'Ystad, Sweden' } }],
+        meta: { total: 1 },
+      }),
+    ).toEqual([
+      {
+        posting: { board: 'greenhouse', company: 'brightwater', job: '4417702', applying: false },
+        title: 'Fleet Planner',
+        place: 'Ystad, Sweden',
+      },
+    ]);
+    expect(
+      await found('https://apply.workable.com/api/v1/widget/accounts/brightwater', {
+        name: 'Brightwater',
+        jobs: [
+          {
+            shortcode: '7C1D2E3F4A',
+            title: 'Fleet Planner',
+            city: 'Ystad',
+            state: '',
+            country: 'Sweden',
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        posting: { board: 'workable', company: 'brightwater', job: '7C1D2E3F4A', applying: false },
+        title: 'Fleet Planner',
+        place: 'Ystad, Sweden',
+      },
+    ]);
+  });
+
+  it('finds nothing when a board answers to the name and holds no such job: a name alone is no proof', async () => {
+    const { send, asked } = boards({
+      'https://api.ashbyhq.com/posting-api/job-board/brightwater': {
+        jobs: [{ id: JOB, title: 'Harbour Pilot' }],
+      },
+    });
+
+    expect(await findOnBoards({ company: 'Brightwater', title: 'Fleet Planner' }, send)).toEqual(
+      [],
+    );
+    expect(asked).toHaveLength(4);
+  });
+
+  it('leaves out a job a board has taken off its list', async () => {
+    const { send } = boards({
+      'https://api.ashbyhq.com/posting-api/job-board/brightwater': {
+        jobs: [{ id: JOB, title: 'Fleet Planner', isListed: false }],
+      },
+    });
+
+    expect(await findOnBoards({ company: 'Brightwater', title: 'Fleet Planner' }, send)).toEqual(
+      [],
+    );
+  });
+
+  it('goes on past a board that answers with something else, or not at all', async () => {
+    const { send } = boards({
+      'https://api.ashbyhq.com/posting-api/job-board/brightwater': '<html>Just a moment</html>',
+      'https://api.lever.co/v0/postings/brightwater?mode=json': { jobs: 'not a list' },
+      'https://boards-api.greenhouse.io/v1/boards/brightwater/jobs': {
+        jobs: [{ id: 7, title: 'Fleet Planner' }],
+      },
+    });
+    const failing: typeof fetch = (input, init) =>
+      addressOf(input).includes('workable')
+        ? Promise.reject(new Error('offline'))
+        : send(input, init);
+
+    expect(
+      await findOnBoards({ company: 'Brightwater', title: 'Fleet Planner' }, failing),
+    ).toMatchObject([{ posting: { board: 'greenhouse', job: '7' }, place: '' }]);
+    expect(await findOnBoards({ company: 'The Company', title: 'Fleet Planner' }, send)).toEqual(
+      [],
+    );
+  });
+});
+
+describe('asking a board', () => {
+  it('takes a board that doesn’t answer in time as not answering', async () => {
+    // A board that never answers, until it's given up on.
+    const silent: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Gave up waiting', 'TimeoutError'));
+        });
+      });
+
+    expect(
+      await ask('https://api.ashbyhq.com/posting-api/job-board/practice-studio', silent, 20),
+    ).toBeUndefined();
+  });
+});
+
+describe('a posting, as its own board lists it', () => {
+  it('is the job its board lists under the posting’s own name, on Lever’s EU host for an EU posting', async () => {
+    const { send, asked } = boards({
+      'https://api.eu.lever.co/v0/postings/northwind-freight?mode=json': [
+        { id: JOB, text: 'Fleet Planner', categories: { location: 'Ystad, Sweden' } },
+      ],
+    });
+    const posting = {
+      board: 'lever' as const,
+      company: 'northwind-freight',
+      job: JOB,
+      applying: true,
+      eu: true as const,
+    };
+
+    expect(await onItsBoard(posting, send)).toEqual({
+      posting,
+      title: 'Fleet Planner',
+      place: 'Ystad, Sweden',
+    });
+    expect(asked).toEqual(['https://api.eu.lever.co/v0/postings/northwind-freight?mode=json']);
+  });
+
+  it('is nothing where the board doesn’t list it, has no list fillfree reads, or isn’t asked', async () => {
+    const { send, asked } = boards({
+      'https://api.lever.co/v0/postings/northwind-freight?mode=json': [],
+    });
+
+    expect(
+      await onItsBoard(
+        { board: 'lever', company: 'northwind-freight', job: JOB, applying: true },
+        send,
+      ),
+    ).toBeUndefined();
+    expect(
+      await onItsBoard(
+        { board: 'workday', company: 'northwind', job: 'R-1', applying: false },
+        send,
+      ),
+    ).toBeUndefined();
+    // Greenhouse's EU boards aren't measured.
+    expect(
+      await onItsBoard(
+        { board: 'greenhouse', company: 'northwind', job: '1', applying: true, eu: true },
+        send,
+      ),
+    ).toBeUndefined();
+    expect(asked).toEqual(['https://api.lever.co/v0/postings/northwind-freight?mode=json']);
+  });
+});

@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Practice Studio - Harbour Pilot</title>
+    <!--
+      A stand-in for an application page on jobs.lever.co, written from scratch for fillfree's
+      tests. It has the real page's skeleton: a form the server draws, with plain inputs; the
+      standard fields each inside a label; the employer's questions in "cards", where a question's
+      words are a plain block before its controls and not a label, a legend or an ARIA name; a
+      hidden input a card that holds the card's definition; a resume input laid unseen over the
+      site's own "attach" link, which the site reads to fill fields itself; a location box with a
+      dropdown of its own; a real submit button that's hidden and a visible one that isn't a submit;
+      a bot check; and a cookie bar over the foot of the window. The employer, the job and every
+      question are made up, and so are the words and styles, but for the location box's class names.
+      Tests serve it under the real hostname; nothing reaches the real site.
+
+      The location box works as the real one does: its class names (the only handle it gives),
+      results that are plain blocks with no roles, a lookup that starts only when a key is pressed
+      before the words change and answers a moment later, a result taken on mouse-down or with the
+      arrow and Enter, and words left unpicked emptied when the box is left.
+    -->
+    <style>
+      body {
+        max-width: 760px;
+        margin: 32px auto 120px;
+        padding: 0 16px;
+        color: #1c1f24;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      h2 {
+        font-size: 28px;
+      }
+      h4 {
+        margin: 32px 0 8px;
+        font-size: 15px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      form > div > ul > li {
+        margin: 16px 0;
+      }
+      input[type='text'],
+      input[type='email'],
+      select,
+      textarea {
+        display: inline-block;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 40px;
+        padding: 8px;
+        border: 1px solid #8a9099;
+        border-radius: 3px;
+        font: inherit;
+      }
+      textarea {
+        display: block;
+        min-height: 130px;
+      }
+      .words {
+        font-weight: 600;
+      }
+      .mark {
+        color: #b3261e;
+      }
+      /* A box or a button of the site's own drawing, with the real control laid over it. */
+      .options label {
+        position: relative;
+        display: block;
+        padding-left: 28px;
+      }
+      .options input {
+        position: absolute;
+        left: 0;
+        width: 20px;
+        height: 20px;
+        margin: 2px 0;
+      }
+      /* The resume's file input: the size of the site's "attach" link, over it, see-through. */
+      .attach {
+        position: relative;
+        display: inline-block;
+        width: 230px;
+        height: 40px;
+        border: 1px solid #8a9099;
+        border-radius: 3px;
+        line-height: 40px;
+        text-align: center;
+      }
+      .attach input {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 230px;
+        height: 40px;
+        opacity: 0;
+      }
+      .dropdown-container {
+        display: none;
+        border: 1px solid #8a9099;
+        background: #fff;
+      }
+      .dropdown-container.open {
+        display: block;
+      }
+      .dropdown-location {
+        padding: 8px;
+        cursor: pointer;
+      }
+      .dropdown-location-active {
+        background: #e4e8ee;
+      }
+      .off {
+        display: none;
+      }
+      .cookies {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: center;
+        min-height: 72px;
+        background: #1c1f24;
+        color: #fff;
+      }
+      button {
+        min-height: 40px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <h2>Harbour Pilot</h2>
+      <div>Harbourtown / Operations / Full-time</div>
+    </div>
+
+    <form id="application-form" method="post" enctype="multipart/form-data">
+      <div>
+        <h4>Submit your application</h4>
+        <ul>
+          <li>
+            <label>
+              <div class="words">Resume/CV<span class="mark">✱</span></div>
+              <div>
+                <a class="attach">
+                  <span></span>
+                  <span>Attach resume/CV</span>
+                  <input type="file" name="resume" tabindex="-1" data-qa="input-resume" />
+                </a>
+                <span><div class="off" data-resume="reading">Reading your resume…</div></span>
+                <span><div class="off" data-resume="read">Resume read.</div></span>
+              </div>
+            </label>
+            <span
+              ><p>
+                We'll fill in what we can from your resume. <b>Check</b> it before you send.
+              </p></span
+            >
+          </li>
+          <li>
+            <label>
+              <div class="words">Full name<span class="mark">✱</span></div>
+              <div><input type="text" name="name" required data-qa="name-input" /></div>
+            </label>
+          </li>
+          <li>
+            <label>
+              <div class="words">Email<span class="mark">✱</span></div>
+              <div>
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  pattern="[^@\s]+@[^@\s]+\.[^@\s]+"
+                  data-qa="email-input"
+                />
+              </div>
+            </label>
+          </li>
+          <li>
+            <label>
+              <div class="words">Phone</div>
+              <div><input type="text" name="phone" data-qa="phone-input" /></div>
+            </label>
+          </li>
+          <li data-qa="location-question">
+            <label>
+              <div class="words">
+                Current location<span class="mark" data-qa="required">✱</span>
+              </div>
+              <div>
+                <input
+                  type="text"
+                  id="location-input"
+                  class="location-input"
+                  name="location"
+                  required
+                  maxlength="100"
+                  data-qa="location-input"
+                />
+                <input type="hidden" id="selected-location" name="selectedLocation" />
+                <div class="dropdown-container">
+                  <div class="dropdown-results"></div>
+                  <div class="dropdown-no-results off">
+                    Nowhere by that name. Try another place.
+                  </div>
+                  <div class="dropdown-loading-results off">
+                    <div><span>Loading</span></div>
+                  </div>
+                </div>
+              </div>
+            </label>
+          </li>
+          <li>
+            <label>
+              <div class="words">Current company</div>
+              <div><input type="text" name="org" data-qa="org-input" /></div>
+            </label>
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <h4>Links</h4>
+        <ul>
+          <li>
+            <label>
+              <div class="words">LinkedIn URL</div>
+              <div><input type="text" name="urls[LinkedIn]" /></div>
+            </label>
+          </li>
+          <li>
+            <label>
+              <div class="words">GitHub URL</div>
+              <div><input type="text" name="urls[GitHub]" /></div>
+            </label>
+          </li>
+          <li>
+            <label>
+              <div class="words">Portfolio URL</div>
+              <div><input type="text" name="urls[Portfolio]" /></div>
+            </label>
+          </li>
+        </ul>
+      </div>
+
+      <!-- A card: a title, a hidden input holding its definition, then its questions. -->
+      <div data-qa="additional-cards">
+        <h4 data-qa="card-name">Working here</h4>
+        <input
+          type="hidden"
+          name="cards[7a1c2e4b-0d3f-4a5b-8c6d-9e0f1a2b3c4d][baseTemplate]"
+          value='{"fields":[{"type":"multiple-choice","required":true,"options":[{"text":"Yes"},{"text":"No"}]},{"type":"multiple-choice","required":true,"options":[{"text":"Yes"},{"text":"No"}]},{"type":"dropdown","required":true,"options":[{"text":"Right away"},{"text":"In two weeks"},{"text":"In a month"},{"text":"Later than that"}]}]}'
+        />
+        <ul>
+          <li>
+            <div>
+              <div>
+                <div class="words">
+                  Are you legally authorised to work in the country this job is based in?<span
+                    class="mark"
+                    >✱</span
+                  >
+                </div>
+              </div>
+              <div>
+                <ul class="options" data-qa="multiple-choice">
+                  <li>
+                    <label
+                      ><input
+                        type="radio"
+                        name="cards[7a1c2e4b-0d3f-4a5b-8c6d-9e0f1a2b3c4d][field0]"
+                        value="Yes"
+                        required
+                      /><span>Yes</span></label
+                    >
+                  </li>
+                  <li>
+                    <label
+                      ><input
+                        type="radio"
+                        name="cards[7a1c2e4b-0d3f-4a5b-8c6d-9e0f1a2b3c4d][field0]"
+                        value="No"
+                        required
+                      /><span>No</span></label
+                    >
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <div>
+                <div class="words">
+                  Will you now or in the future need sponsorship to work there?<span class="mark"
+                    >✱</span
+                  >
+                </div>
+              </div>
+              <div>
+                <ul class="options" data-qa="multiple-choice">
+                  <li>
+                    <label
+                      ><input
+                        type="radio"
+                        name="cards[7a1c2e4b-0d3f-4a5b-8c6d-9e0f1a2b3c4d][field1]"
+                        value="Yes"
+                        required
+                      /><span>Yes</span></label
+                    >
+                  </li>
+                  <li>
+                    <label
+                      ><input
+                        type="radio"
+                        name="cards[7a1c2e4b-0d3f-4a5b-8c6d-9e0f1a2b3c4d][field1]"
+                        value="No"
+                        required
+                      /><span>No</span></label
+                    >
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <div>
+                <div class="words">When could you start?<span class="mark">✱</span></div>
+              </div>
+              <div>
+                <div>
+                  <select name="cards[7a1c2e4b-0d3f-4a5b-8c6d-9e0f1a2b3c4d][field2]" required>
+                    <option value="">Select...</option>
+                    <option value="Right away">Right away</option>
+                    <option value="In two weeks">In two weeks</option>
+                    <option value="In a month">In a month</option>
+                    <option value="Later than that">Later than that</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div data-qa="additional-cards">
+        <h4 data-qa="card-name">About you</h4>
+        <input
+          type="hidden"
+          name="cards[2f9e8d7c-6b5a-4f3e-9d2c-1b0a9f8e7d6c][baseTemplate]"
+          value='{"fields":[{"type":"multiple-select","required":true,"options":[{"text":"English"},{"text":"French"},{"text":"Swedish"},{"text":"Another language"}]},{"type":"text","required":false},{"type":"textarea","required":false}]}'
+        />
+        <ul>
+          <li>
+            <div>
+              <div>
+                <div class="words">Which languages do you work in?<span class="mark">✱</span></div>
+              </div>
+              <div>
+                <ul class="options" data-qa="checkboxes">
+                  <li>
+                    <label
+                      ><input
+                        type="checkbox"
+                        name="cards[2f9e8d7c-6b5a-4f3e-9d2c-1b0a9f8e7d6c][field0]"
+                        value="English"
+                        required
+                      /><span>English</span></label
+                    >
+                  </li>
+                  <li>
+                    <label
+                      ><input
+                        type="checkbox"
+                        name="cards[2f9e8d7c-6b5a-4f3e-9d2c-1b0a9f8e7d6c][field0]"
+                        value="French"
+                        required
+                      /><span>French</span></label
+                    >
+                  </li>
+                  <li>
+                    <label
+                      ><input
+                        type="checkbox"
+                        name="cards[2f9e8d7c-6b5a-4f3e-9d2c-1b0a9f8e7d6c][field0]"
+                        value="Swedish"
+                        required
+                      /><span>Swedish</span></label
+                    >
+                  </li>
+                  <li>
+                    <label
+                      ><input
+                        type="checkbox"
+                        name="cards[2f9e8d7c-6b5a-4f3e-9d2c-1b0a9f8e7d6c][field0]"
+                        value="Another language"
+                        required
+                      /><span>Another language</span></label
+                    >
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <div>
+                <div class="words">How did you hear about this job?</div>
+              </div>
+              <div>
+                <input
+                  type="text"
+                  class="card-field-input"
+                  name="cards[2f9e8d7c-6b5a-4f3e-9d2c-1b0a9f8e7d6c][field1]"
+                />
+              </div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <div>
+                <div class="words">What draws you to working on the water?</div>
+              </div>
+              <div>
+                <textarea
+                  class="card-field-input"
+                  name="cards[2f9e8d7c-6b5a-4f3e-9d2c-1b0a9f8e7d6c][field2]"
+                ></textarea>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <label for="additional-information"><h4>Additional information</h4></label>
+        <div><textarea id="additional-information" name="comments"></textarea></div>
+      </div>
+
+      <input type="hidden" name="accountId" value="practice-studio" />
+      <input type="hidden" name="linkedInData" />
+      <input type="hidden" name="origin" />
+      <input type="hidden" name="referer" />
+      <input type="hidden" id="timezone" name="timezone" />
+      <input type="hidden" name="socialReferralKey" />
+      <input type="hidden" name="socialSource" />
+      <input type="hidden" name="resumeStorageId" />
+      <input type="hidden" name="source" />
+      <!-- The real submit is out of sight: the button a person presses isn't a submit button. -->
+      <button type="submit" class="off" id="hidden-submit">Submit</button>
+      <input type="hidden" id="h-captcha-response" name="h-captcha-response" />
+      <div data-bot-check></div>
+      <div><button type="button" id="visible-submit">Submit application</button></div>
+    </form>
+
+    <div class="cookies" data-cookies>
+      <span>We use cookies to run this site.</span>
+      <button type="button">Deny</button>
+      <button type="button">Accept</button>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+        const form = document.getElementById('application-form');
+
+        /** What the site saw: every try at sending, and the form as the site would send it. */
+        const site = {
+          submissions: 0,
+          get state() {
+            const sent = {};
+            for (const [name, value] of new FormData(form)) {
+              if (value instanceof File) sent[name] = value.name;
+              else sent[name] = name in sent ? `${sent[name]}, ${value}` : value;
+            }
+            return sent;
+          },
+        };
+        window.practiceStudio = site;
+
+        // The button a person presses asks the bot check, which would then press the real submit.
+        document.getElementById('visible-submit').addEventListener('click', () => {
+          site.submissions += 1;
+        });
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          site.submissions += 1;
+        });
+        for (const button of document.querySelectorAll('[data-cookies] button')) {
+          button.addEventListener('click', () => {
+            document.querySelector('[data-cookies]').remove();
+          });
+        }
+
+        // The location box. Only a place picked from its dropdown counts: the pick fills a hidden
+        // input. A key pressed before the words change starts the lookup, which answers a moment
+        // after the typing stops; words put in with no key open the dropdown and find nothing.
+        const PLACES = [
+          { name: 'Portland, OR, USA', id: 'p1' },
+          { name: 'Portland, ME, USA', id: 'p2' },
+          { name: 'Portland, VIC, AUS', id: 'p3' },
+          { name: 'Ystad, SWE', id: 'p4' },
+          { name: 'Ystad, Skåne, SWE', id: 'p5' },
+          { name: 'Harbourtown, IRL', id: 'p6' },
+        ];
+        const location = document.getElementById('location-input');
+        const picked = document.getElementById('selected-location');
+        const dropdown = document.querySelector('.dropdown-container');
+        const results = dropdown.querySelector('.dropdown-results');
+        const none = dropdown.querySelector('.dropdown-no-results');
+        const ACTIVE = 'dropdown-location-active';
+        let keyed = false;
+        let lookup;
+        const shut = () => {
+          clearTimeout(lookup);
+          results.replaceChildren();
+          none.classList.add('off');
+          dropdown.classList.remove('open');
+        };
+        const pick = (place) => {
+          location.value = place.name;
+          picked.value = JSON.stringify(place);
+          shut();
+        };
+        const show = (words) => {
+          const found = PLACES.filter((place) => place.name.toLowerCase().includes(words));
+          results.replaceChildren(
+            ...found.map((place, index) => {
+              const result = document.createElement('div');
+              result.id = `location-${index}`;
+              result.className = 'dropdown-location';
+              result.textContent = place.name;
+              // On mouse-down, before the box loses focus; a click alone picks nothing.
+              result.addEventListener('mousedown', () => {
+                pick(place);
+              });
+              return result;
+            }),
+          );
+          none.classList.toggle('off', found.length > 0);
+        };
+        location.addEventListener('keydown', (event) => {
+          const shown = [...results.children];
+          const at = shown.findIndex((result) => result.classList.contains(ACTIVE));
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            if (shown.length === 0) return;
+            event.preventDefault();
+            shown[at]?.classList.remove(ACTIVE);
+            const next = event.key === 'ArrowDown' ? at + 1 : at - 1;
+            shown[(next + shown.length) % shown.length].classList.add(ACTIVE);
+            return;
+          }
+          if (event.key === 'Enter' && at !== -1) {
+            // Enter takes the marked place, and doesn't send the form.
+            event.preventDefault();
+            pick(PLACES.find((place) => place.name === shown[at].textContent));
+            return;
+          }
+          keyed = true;
+        });
+        location.addEventListener('input', () => {
+          picked.value = '';
+          clearTimeout(lookup);
+          results.replaceChildren();
+          none.classList.add('off');
+          const words = location.value.trim().toLowerCase();
+          dropdown.classList.toggle('open', words !== '');
+          if (!keyed || words === '') return;
+          keyed = false;
+          lookup = setTimeout(() => {
+            show(words);
+          }, 300);
+        });
+        location.addEventListener('blur', () => {
+          if (picked.value === '') location.value = '';
+          shut();
+        });
+
+        // The site reads an attached resume itself, a moment later, and writes what it finds
+        // over the name, the email and the phone, whatever they held.
+        const resume = form.elements.namedItem('resume');
+        resume.addEventListener('change', () => {
+          if (resume.files.length === 0) return;
+          const reading = document.querySelector('[data-resume="reading"]');
+          const read = document.querySelector('[data-resume="read"]');
+          reading.classList.remove('off');
+          setTimeout(() => {
+            form.elements.namedItem('name').value = 'Name From The Resume';
+            form.elements.namedItem('email').value = 'from.the.resume@example.com';
+            form.elements.namedItem('phone').value = '+1 555 0100';
+            reading.classList.add('off');
+            read.classList.remove('off');
+          }, 300);
+        });
+      })();
+    </script>
+  </body>
+</html>

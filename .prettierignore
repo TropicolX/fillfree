@@ -1,0 +1,11 @@
+# Prose is written by hand; Prettier would re-wrap SPEC.md and realign every table.
+*.md
+# The design reference is kept byte for byte.
+design/reference/
+pnpm-lock.yaml
+.output/
+.wxt/
+coverage/
+playwright-report/
+test-results/
+web-ext-artifacts/

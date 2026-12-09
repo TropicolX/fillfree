@@ -1,0 +1,122 @@
+/* The component gallery's own layout. */
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--measure);
+  padding: var(--space-10);
+}
+
+.title {
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+}
+
+.heading {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* Cards that sit on the page itself, as on onboarding's AI step. */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--connect-card-min), 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius-panel);
+  background: var(--brand-ground);
+}
+
+/*
+ * A brand ground the fields can rise into: the welcome's frame in small, with the fields sized from
+ * it rather than the window, and the text above them, as on the welcome.
+ */
+.stage {
+  --brand-fields-width: 39%;
+  --brand-fields-right: 5.5%;
+  --brand-fields-overhang: 7.8%;
+
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+}
+
+.stage > :not(svg) {
+  position: relative;
+  z-index: 1;
+}
+
+.brand .heading {
+  color: var(--brand-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.status {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hero {
+  color: var(--brand-text);
+  font: var(--type-hero);
+  letter-spacing: var(--type-hero-tracking);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A job heading, as the side panel lays it out, for the loading skeleton. */
+.jobHeading {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.jobHeadingText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}

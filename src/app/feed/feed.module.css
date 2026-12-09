@@ -1,0 +1,168 @@
+/* The feed's page: how many, then the jobs, each a row of one height. */
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.summary {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  min-height: var(--target);
+}
+
+.count {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* Rows of one height, placed where they'd be, so only those near the screen are drawn. */
+.list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  height: var(--feed-row);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.job {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* A long title wraps to two lines, then ends in "…": the row keeps its height. */
+.title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font: var(--type-body-strong);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.new {
+  margin-inline-end: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-label);
+  line-height: var(--count-height);
+}
+
+.meta {
+  margin: 0;
+  overflow: hidden;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The way to apply, then the sources it's on, at the row's end. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-end;
+}
+
+/* The way to apply, then the way into the queue, side by side. */
+.actions {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* A job already in the queue says so where its way in was, in the muted small type. */
+.queued {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* The row's one way on, a link or a press, looking the same either way: a 44px target. */
+.apply {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: var(--type-small-strong);
+  text-decoration: underline;
+  text-underline-offset: var(--space-0-75);
+  cursor: pointer;
+}
+
+.apply:disabled {
+  color: var(--panel-muted);
+  cursor: progress;
+}
+
+.apply:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.apply:hover:not(:disabled) {
+  text-decoration-thickness: var(--border-fill-ring);
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  justify-content: flex-end;
+  max-width: var(--feed-sources-width);
+  margin: 0;
+}
+
+.source {
+  color: var(--panel-text);
+  font: var(--type-small);
+  text-underline-offset: var(--space-0-75);
+}
+
+.source:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.skeletonRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

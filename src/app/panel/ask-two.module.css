@@ -1,0 +1,33 @@
+/* A question's two versions to pick from (DESIGN 6, "Two versions, the first three times"). */
+
+.two {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Each in a quiet block: the card's own hairline, so it shows on the card's yellow, where the
+   panel's divider wouldn't. */
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-4);
+  border: var(--border-hairline) solid var(--attention-border);
+  border-radius: var(--radius-card);
+}
+
+/* The version in the body size, a passage a part. */
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--panel-text);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+.words > p {
+  margin: 0;
+}

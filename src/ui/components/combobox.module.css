@@ -1,0 +1,59 @@
+/* Combo box: the text field's box holding the input and a chevron that opens the list. The box
+   shows the field's ring while the input inside has focus. */
+
+.box {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding-inline-end: var(--space-1);
+}
+
+.box:focus-within {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+/* The box around it shows the ring. Two classes' weight, so the global :focus-visible rule can't win
+   by loading later. */
+.input:focus-visible {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the box around it shows the ring */
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--panel-muted);
+  opacity: 1;
+}
+
+/* Opens the list with the pointer; the keyboard opens it with the arrow keys from the input. */
+.toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-inner);
+  height: var(--target-inner);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--panel-muted);
+  font: var(--type-body);
+}

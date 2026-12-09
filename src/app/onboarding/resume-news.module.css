@@ -1,0 +1,94 @@
+/* How the resume read went, in the top bar of the step after it (SPEC 4.1), as the reference draws it. */
+
+.news {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  align-items: center;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 var(--space-3-5);
+  border: var(--border-hairline) solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-small);
+  white-space: nowrap;
+}
+
+.news[data-status='read'] {
+  padding-left: var(--space-1-5);
+}
+
+.news[data-status='reading'] {
+  color: var(--panel-muted);
+}
+
+.news[data-status='error'] {
+  color: var(--error-text);
+}
+
+.news a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.check {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+/* The words and, unseen in the same place, the words they end on: the pill keeps their room, so it
+   holds still as the counts roll up and their nouns turn plural, its spare room at its end. */
+.words {
+  display: inline-grid;
+}
+
+.words > * {
+  grid-area: 1 / 1;
+}
+
+.room {
+  visibility: hidden;
+}
+
+/* Heard, not seen: the line that says each change aloud. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/*
+ * With less room beside "skip setup" (the bar's side is the container), the counts go first (step 1's
+ * screen showed them), and a failure's words before its link; then everything but the way back.
+ */
+@container (width < 440px) {
+  .detail,
+  .label {
+    display: none;
+  }
+}
+
+@container (width < 250px) {
+  /* Heard, not seen: still on the page, so screen readers hear the change. */
+  .news:not([data-status='error']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+}

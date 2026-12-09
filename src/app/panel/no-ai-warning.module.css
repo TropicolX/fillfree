@@ -1,0 +1,58 @@
+/*
+ * An employer that asks for no AI (DESIGN 6): a block about the whole application, as "Finish
+ * setting up" is in the panel, until they choose; then one quiet line.
+ */
+.warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-4);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-card);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+/* The employer's own sentence, as written, so they see why in its words. */
+.said {
+  margin: 0;
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+.said p {
+  margin: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* "Write my own answers" at its own width, "Use my AI anyway" beside it; one under the other
+   where there's no room. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+}
+
+/* What they chose, said once, with "Change" after it, under it where there's no room. */
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.line {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

@@ -1,0 +1,83 @@
+/*
+ * The bar across onboarding's steps (SPEC 4.1). Where the person is, in words over six segments,
+ * sits in the middle column, between two of the same width, so it stays in one place on every step,
+ * whatever the step's words or the news beside "skip setup".
+ */
+
+.bar {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--step-bar-height);
+  padding: 0 var(--space-10);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.where {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.words {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  white-space: nowrap;
+}
+
+.segments {
+  width: var(--step-segments-width);
+}
+
+.end {
+  /* The news beside "skip setup" fits itself to the room this side has (resume-news.module.css). */
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/*
+ * Narrower, the sides of one row get too little room for "skip setup" and its news, so: the logo,
+ * the news and "skip setup" on one row, and where the person is across the row under them.
+ */
+@media (width <= 960px) {
+  .bar {
+    grid-template-areas:
+      'start end'
+      'where where';
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-3);
+    height: auto;
+    padding: var(--space-3) var(--space-5) var(--space-4);
+  }
+
+  .start {
+    grid-area: start;
+  }
+
+  .where {
+    grid-area: where;
+  }
+
+  .end {
+    grid-area: end;
+  }
+
+  .segments {
+    width: min(var(--step-segments-width), 100%);
+  }
+}

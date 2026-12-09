@@ -1,0 +1,58 @@
+/* Removable tags: short values side by side, each with a way to remove it. First made for the
+   skills on onboarding's profile step; the chip's height and its button's size are that step's
+   tokens. */
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tag {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--chip-height);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--panel-text);
+  font: var(--type-small);
+  cursor: default;
+}
+
+.tag[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fixed-check);
+  height: var(--fixed-check);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--panel-muted);
+  cursor: pointer;
+}
+
+.remove svg {
+  width: var(--fixed-check-mark);
+  height: var(--fixed-check-mark);
+}
+
+.remove[data-hovered],
+.remove[data-pressed] {
+  background: var(--upcoming-segment);
+  color: var(--panel-text);
+}
+
+.remove[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--space-0-5);
+}

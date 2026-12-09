@@ -1,0 +1,101 @@
+import type { Worker } from '@playwright/test';
+import { expect } from './fixtures';
+import { API, IN_OSLO, setUp } from './agent-setup';
+import { putSetting } from './onboarding-steps';
+import { lineUp, rowsOf, test } from './queue-steps';
+import { answerBoards, GREENHOUSE, panelBeside, runStatus } from './sites';
+
+/*
+ * Running out (SPEC 4.9): with every free allowance used up, the queue rests with one
+ * notification, asks nothing more till the first comes back, then carries on by itself; and
+ * meanwhile, filling by hand still works with no AI. The real extension and its background, the
+ * stand-in for OpenRouter playing the model and refusing the day's requests till a set time.
+ */
+
+/** The model's turn that presses the submit, found by its words in that page's view. */
+const SUBMIT = { action: 'click', on: 'Submit application' };
+
+/** Keeps every notification fillfree's background sends, in `sentNotices`, as well as sending it. */
+const recordNotices = (worker: Worker) =>
+  worker.evaluate(() => {
+    const sent: { title?: string; message?: string }[] = [];
+    Object.assign(globalThis, { sentNotices: sent });
+    const send = chrome.notifications.create.bind(chrome.notifications);
+    Object.assign(chrome.notifications, {
+      create: (id: string, options: chrome.notifications.NotificationCreateOptions) => {
+        sent.push({ title: options.title, message: options.message });
+        return send(id, options);
+      },
+    });
+  });
+
+const noticesFrom = (worker: Worker) =>
+  worker.evaluate(
+    () =>
+      (globalThis as unknown as { sentNotices: { title: string; message: string }[] }).sentNotices,
+  );
+
+/** A time as the queue says it, on this computer's clock, which the browser shares. */
+const clock = (at: number) =>
+  new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+test('with every free allowance used up, the queue rests with one notification, asks nothing till the first is back, then carries on, and filling by hand works meanwhile', async ({
+  page,
+  context,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  test.setTimeout(330_000);
+  await setUp(page, extensionId);
+  const jobs = [1, 2];
+  await answerBoards(
+    context,
+    Object.fromEntries(jobs.map((job) => [`${API}/${String(4100 + job)}`, IN_OSLO])),
+  );
+  // One at a time, so what the hold keeps from starting is plain.
+  await putSetting(page, 'queueAtOnce', 1);
+  // OpenRouter's free requests, the only free AI connected, are used up till two and a quarter
+  // minutes on: a reset within two minutes is the per-minute limit's, waited out as one.
+  const back = Date.now() + 135_000;
+  openRouter.agentUsedUpUntil = back;
+  openRouter.agentSteps.push(SUBMIT, SUBMIT);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+  await recordNotices(serviceWorker);
+  const held = `Your free AIs have used up today’s allowance. It carries on at ${clock(back)}.`;
+
+  await lineUp(page, jobs);
+
+  // The first application rests in its tab, the queue is held till the allowance is back, and
+  // one notification says so.
+  await expect(page.getByText(held)).toBeVisible();
+  await expect
+    .poll(() => noticesFrom(serviceWorker))
+    .toEqual([{ title: 'Your queue is waiting', message: held }]);
+  expect((await rowsOf(page)).map(({ state }) => state).sort()).toEqual(['running', 'waiting']);
+  expect(openRouter.seen.agentRequests).toHaveLength(1);
+
+  // Meanwhile, filling by hand: the side panel fills what code knows, and asks no AI.
+  const chats = openRouter.seen.chats.length;
+  const { panel } = await panelBeside(context, extensionId, GREENHOUSE);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(runStatus(panel)).toHaveText(/^Filled/);
+  expect(openRouter.seen.chats).toHaveLength(chats);
+  // Nothing more was asked of the AI while the queue waited.
+  expect(openRouter.seen.agentRequests).toHaveLength(1);
+
+  // The allowance comes back: the alarm carries the queue on, the first in its tab, then the next.
+  openRouter.agentUsedUpUntil = undefined;
+  await expect
+    .poll(async () => (await rowsOf(page)).map(({ state, why }) => `${state} ${String(why)}`), {
+      timeout: 240_000,
+      intervals: [1_000],
+    })
+    .toEqual(['paused ready-to-submit', 'paused ready-to-submit']);
+  expect(openRouter.seen.agentRequests).toHaveLength(3);
+  // Told once of the hold, then once the queue was done.
+  expect((await noticesFrom(serviceWorker)).map(({ title }) => title)).toEqual([
+    'Your queue is waiting',
+    'Your queue is done',
+  ]);
+});

@@ -1,0 +1,62 @@
+/* "Keep this as a story?" (DESIGN 6): a quiet box under the card, not a card of its own. */
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-hairline) solid var(--panel-divider);
+  border-radius: var(--radius-card);
+}
+
+/* Its heading reads as "Still to do on the page" does. */
+.title {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fact {
+  display: flex;
+  gap: var(--space-2);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+/* Kept: the log's check, on each fact's first line. */
+.check {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  margin-block-start: var(--icon-log-first-line);
+  fill: none;
+  stroke: var(--accent);
+}
+
+.why {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.failed {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
+/* "Keep it" at its own width, "No thanks" beside it; one under the other where there's no room. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+}

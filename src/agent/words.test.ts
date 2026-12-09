@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import type { AgentElement } from './action';
+import type { RunEvent } from './loop';
+import { actingOf, lineOf } from './words';
+
+/* What the person is shown of the agent's run: a log line for each thing done, and the ring. */
+
+const WHY: AgentElement = { id: 'e7', role: 'longText', label: 'Why Northwind?' };
+const NEXT: AgentElement = { id: 'e12', role: 'button', label: 'Next' };
+const fill = { action: 'fill' as const, id: 'e7', value: 'The routes.' };
+const press = { action: 'click' as const, id: 'e12' };
+const DONE = { done: true as const };
+
+describe('the activity log’s lines for the agent', () => {
+  it('says what it does by each element’s label, from the person’s side, and never its ID', () => {
+    const lines = [
+      lineOf({ is: 'code', filled: 6 }),
+      lineOf({ is: 'code', filled: 1 }),
+      lineOf({ is: 'doing', action: fill, element: WHY }),
+      lineOf({ is: 'done', action: fill, element: WHY, outcome: DONE }),
+      lineOf({ is: 'doing', action: press, element: NEXT }),
+      lineOf({ is: 'done', action: press, element: NEXT, outcome: DONE }),
+      lineOf({ is: 'doing', action: { action: 'go_to', url: 'https://jobs.lever.co/a/b?c=d' } }),
+    ];
+
+    expect(lines).toEqual([
+      { icon: 'done', text: 'Filled 6 fields for you' },
+      { icon: 'done', text: 'Filled 1 field for you' },
+      { icon: 'writing', text: 'Writing “Why Northwind?”' },
+      { icon: 'done', text: 'Filled “Why Northwind?”', detail: 'The routes.' },
+      { icon: 'writing', text: 'Pressing “Next”' },
+      { icon: 'done', text: 'Pressed “Next”' },
+      { icon: 'writing', text: 'Opening jobs.lever.co' },
+    ]);
+    expect(JSON.stringify(lines)).not.toMatch(/\be\d+\b/);
+  });
+
+  it('shows nothing of a scroll or of what didn’t take, and cuts what’s long to one short line', () => {
+    const long: AgentElement = { ...WHY, label: `Tell us about a time\nyou ${'led '.repeat(30)}` };
+    const scroll = { action: 'scroll' as const, direction: 'down' as const };
+    const events: RunEvent[] = [
+      { is: 'doing', action: scroll },
+      { is: 'done', action: scroll, outcome: DONE },
+      { is: 'done', action: fill, element: WHY, outcome: { done: false, why: 'no' } },
+    ];
+
+    expect(events.map(lineOf)).toEqual([undefined, undefined, undefined]);
+    const line = lineOf({ is: 'doing', action: fill, element: long });
+    expect(line?.text).toMatch(/^Writing “Tell us about a time you led led .*…”$/);
+    expect(line?.text.length).toBeLessThanOrEqual('Writing “”'.length + 60);
+    expect(lineOf({ is: 'doing', action: fill })?.text).toBe('Writing a field');
+  });
+});
+
+describe('the ring on the page as the agent acts', () => {
+  it('goes round a field it’s filling or a button it’s pressing, and nothing else', () => {
+    expect(actingOf({ is: 'doing', action: fill, element: WHY })).toEqual({
+      id: 'e7',
+      doing: 'filling',
+    });
+    expect(actingOf({ is: 'doing', action: press, element: NEXT })).toEqual({
+      id: 'e12',
+      doing: 'pressing',
+    });
+    expect(actingOf({ is: 'done', action: press, element: NEXT, outcome: DONE })).toBeUndefined();
+    expect(
+      actingOf({ is: 'doing', action: { action: 'scroll', direction: 'up' } }),
+    ).toBeUndefined();
+    expect(actingOf({ is: 'code', filled: 2 })).toBeUndefined();
+  });
+});

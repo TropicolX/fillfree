@@ -1,0 +1,97 @@
+import { postingAt } from '../boards/posting';
+import type { AppDb } from '../storage/db';
+import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
+import {
+  Job,
+  listedKey,
+  MOST_LISTINGS,
+  type Application,
+  type JobInput,
+  type Listing,
+} from './job';
+import { matchOf, placesFit } from './match';
+
+/** The listing a job is kept from, as one of its other sources' listings is kept. */
+const asListed = ({ source, sourceId, listing }: Listing | Job) => ({ source, sourceId, listing });
+
+/** Whether a listing is the employer's own page, on a board fillfree knows: what's applied to. */
+const employers = (address: string) => postingAt(address) !== undefined;
+
+/** The jobs fillfree knows of, each kept once however often, and wherever, its listing is seen. */
+export class JobsRepository extends EntityRepository<Job, JobInput> {
+  constructor(db: AppDb, options?: RepositoryOptions) {
+    super(db.jobs, Job, options);
+  }
+
+  /**
+   * Keeps a listing:
+   * - seen before, the job it's kept as, with its words, or its address on another source, as
+   *   they are now;
+   * - the same job from another source, by its company, title and place (`matchOf`,
+   *   `placesFit`), kept with that job, so the person sees it once with every source's link.
+   *   The employer's own page comes first. Two listings from one source are two jobs, and a
+   *   listing that could be either of two is a job of its own;
+   * - otherwise, a new job.
+   * Where it's applied to stays as it was found: a listing reworded is still the same employer's
+   * page.
+   */
+  keep(listing: Listing): Promise<Job> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const kept = await this.table.where('listed').equals(listedKey(listing)).first();
+      if (kept !== undefined) return this.update(kept.id, (job) => seenAgain(job, listing));
+      const match = matchOf(listing);
+      const fits =
+        match === ''
+          ? []
+          : (await this.table.where('match').equals(match).toArray()).filter(
+              (job) =>
+                job.alsoOn.length < MOST_LISTINGS &&
+                ![job, ...job.alsoOn].some(({ source }) => source === listing.source) &&
+                placesFit(job.place, listing.place ?? ''),
+            );
+      // Joined only where it's one job it can be: with two it could be, it's neither, rather
+      // than the wrong one.
+      const [same] = fits;
+      return same === undefined || fits.length > 1
+        ? this.create(listing)
+        : this.update(same.id, (job) => joined(job, listing));
+    });
+  }
+
+  /** Every job, the one first kept last first, as the feed lists them. */
+  newestFirst(): Promise<Job[]> {
+    return this.table.orderBy('createdAt').reverse().toArray();
+  }
+
+  /** How many jobs were first kept after a moment: the feed's new ones since the person looked. */
+  newSince(at: number): Promise<number> {
+    return this.table.where('createdAt').above(at).count();
+  }
+
+  /** Records where a job is applied to, as far as it's known now. */
+  applyAt(id: string, application: Application): Promise<Job> {
+    return this.update(id, { application });
+  }
+}
+
+/** A job with a listing it's kept as seen again: its own words, or its address on another source. */
+function seenAgain(job: Job, listing: Listing): Job {
+  if (job.source === listing.source && job.sourceId === listing.sourceId) {
+    return { ...job, ...listing };
+  }
+  const alsoOn = job.alsoOn.map((other) =>
+    listedKey(other) === listedKey(listing) ? asListed(listing) : other,
+  );
+  return { ...job, alsoOn };
+}
+
+/**
+ * A job with the same job from another source: the employer's own page first, its words the
+ * job's, and every other listing kept with it.
+ */
+function joined(job: Job, listing: Listing): Job {
+  if (employers(listing.listing) && !employers(job.listing)) {
+    return { ...job, ...listing, alsoOn: [asListed(job), ...job.alsoOn] };
+  }
+  return { ...job, alsoOn: [...job.alsoOn, asListed(listing)] };
+}

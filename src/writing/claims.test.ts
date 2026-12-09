@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { claiming, claimsIn, claimsOf } from './claims';
+
+/*
+ * Claim strength (SPEC 4.14: "I helped" never becomes "I led"): the claims a draft makes of them
+ * that a made-up deckhand's own words never do.
+ */
+
+const THEIRS = 'The skipper was ill, so I helped the mate with the night crossing.';
+
+describe('the claims some words make beyond theirs', () => {
+  it('names each, as the words say it, once', () => {
+    expect(claimsIn('I led the crossing and then I led the crew.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('We Built the rota and ran it alone.', THEIRS)).toEqual([
+      'ran',
+      'Built',
+      'alone',
+    ]);
+    expect(claimsIn('I was in charge of the night crossing.', THEIRS)).toEqual(['in charge']);
+  });
+
+  it('names none that theirs makes too, in any form of its word', () => {
+    expect(claimsIn('I ran the night rota.', 'I run the night rota.')).toEqual([]);
+    expect(claimsIn('I led the night crossing.', `${THEIRS} Then I was leading it.`)).toEqual([]);
+  });
+
+  it('names none that is an aim, not something they did', () => {
+    for (const aim of [
+      'I’d like to lead a crossing one day.',
+      'I would gladly run the night rota.',
+      'I want to help build a calmer crossing.',
+      'I’m keen to manage a crew.',
+      'I’ll own the rota from day one.',
+      'We could design it together.',
+      'I look forward to leading a crew.',
+    ]) {
+      expect(claimsIn(aim, THEIRS)).toEqual([]);
+    }
+  });
+
+  it('names a claim beside an aim, one an aim word sits too far from, and one that happened', () => {
+    expect(claimsIn('I led the crossing and would gladly lead another.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I’d like to lead again, as I led the crossing.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I stepped up to lead the crossing.', THEIRS)).toEqual(['lead']);
+    expect(claimsIn('I wanted to sail, so I ran the crossing.', THEIRS)).toEqual(['ran']);
+    // A chance taken, and "I'd" as "I had".
+    expect(claimsIn('I had the chance to lead the night crossing.', THEIRS)).toEqual(['lead']);
+    expect(claimsIn('I got the opportunity to run the rota.', THEIRS)).toEqual(['run']);
+    expect(claimsIn('I’d led the crossing twice before.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I’d managed the rota for a year.', THEIRS)).toEqual(['managed']);
+  });
+
+  it('names no cause, trouble met, way gone, or title or “own” that is someone’s', () => {
+    for (const plain of [
+      'I helped the mate, which led to a calm crossing.',
+      'I helped the mate in my own way.',
+      'I ran into a storm on the crossing.',
+      'We ran out of fuel by the harbour wall.',
+      'I managed to help the mate.',
+      'I headed home after the crossing.',
+      'We drove to the harbour at dawn.',
+      'I told my manager.',
+      'Our team leader asked me to help.',
+    ]) {
+      expect(claimsIn(plain, THEIRS)).toEqual([]);
+    }
+    expect(claimsIn('I led the crew to safety.', THEIRS)).toEqual(['led']);
+    expect(claimsIn('I own the night rota.', THEIRS)).toEqual(['own']);
+    expect(claimsIn('I managed the rota.', THEIRS)).toEqual(['managed']);
+    expect(claimsIn('I headed up the night crew.', THEIRS)).toEqual(['headed']);
+    expect(claimsIn('I was the night manager.', THEIRS)).toEqual(['manager']);
+  });
+
+  it('reads theirs as it reads the words: what claims nothing there is no claim of theirs', () => {
+    const led = 'I led the crossing.';
+    expect(claimsIn(led, 'I helped the mate, which led to a calm crossing.')).toEqual(['led']);
+    expect(claimsIn(led, 'I’d like to lead one day.')).toEqual(['led']);
+    expect(claimsIn(led, `${THEIRS}\nLed the night crossing`)).toEqual([]);
+  });
+});
+
+describe('the claims a sentence makes of them', () => {
+  it('counts only a sentence where they do something, with "I" or "we"', () => {
+    expect(claimsOf('I led the night crossing.', THEIRS)).toEqual(['led']);
+    expect(claimsOf('We ran the crossing.', THEIRS)).toEqual(['ran']);
+    expect(claimsOf('So we ran the crossing.', THEIRS)).toEqual(['ran']);
+    expect(claimsOf('The skipper led us home.', THEIRS)).toEqual([]);
+    expect(claimsOf('My manager ran the rota.', THEIRS)).toEqual([]);
+  });
+
+  it('finds the sentences of a draft that claim more, where they sit', () => {
+    const draft = 'I helped the mate. I led the crew home. The skipper ran the rota.';
+    expect(claiming(draft, THEIRS)).toEqual([
+      { start: 19, end: 39, words: 'I led the crew home.' },
+    ]);
+  });
+});

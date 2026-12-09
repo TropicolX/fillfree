@@ -1,0 +1,111 @@
+import { chatGptAccount } from '../ai/chatgpt/browser-account';
+import { Connections, forWork, providerFor } from '../ai/connections';
+import { UsageLog } from '../ai/usage-log';
+import { queuedAnswers, queueAnswersOf } from '../app/answers';
+import { agentPolicy } from '../app/panel/agent-policy';
+import type { AgentServices } from '../app/panel/agent-run';
+import { agentServices } from '../app/panel/agent-services';
+import { jobReads } from '../app/job-reads';
+import { BankRepository } from '../bank/repository';
+import { theirsIn } from '../companies/applying';
+import { noAiChoiceAt } from '../companies/no-ai-choice';
+import { backgroundPostingParts } from '../offscreen/postings';
+import { postingAt } from '../boards/posting';
+import { whereIsJob } from '../boards/where';
+import type { Answers } from '../engine/plan';
+import { FilesRepository } from '../files/files-repository';
+import { JobsRepository } from '../jobs/jobs-repository';
+import { createSiteAccess } from '../permissions/access';
+import { ProfilesRepository } from '../profiles/profiles-repository';
+import type { QueueItem } from '../queue/item';
+import { QueueRepository } from '../queue/queue-repository';
+import { SecretStore } from '../secrets/secret-store';
+import { getDb } from '../storage/db';
+import { SettingsRepository } from '../storage/settings';
+import { RecordsRepository } from '../tracker/records-repository';
+
+/*
+ * The agent's services for a queued application, as the side panel gives its runs
+ * theirs: the person's AI, what they've told fillfree, the application's tab, site access, how
+ * far the agent may go, and the tracker's record, with the job it's for. Chrome's built-in AI
+ * is left out: it's too light to drive a page, and isn't there in the background. Nothing is
+ * ringed on the page, as nobody watches a queued run.
+ */
+
+/** The services for each queued application's run, in its tab. */
+export function queueServices(): (item: QueueItem, tabId: number) => AgentServices {
+  const db = getDb();
+  const settings = new SettingsRepository(db);
+  const secrets = new SecretStore();
+  const deps = { secrets, chatgpt: chatGptAccount() };
+  const connections = new Connections(settings, secrets);
+  const working = forWork(deps, connections);
+  const access = createSiteAccess();
+  const records = new RecordsRepository(db);
+  const usage = new UsageLog(db);
+  const sources = {
+    settings,
+    profiles: new ProfilesRepository(db),
+    bank: new BankRepository(db),
+    files: new FilesRepository(db),
+  };
+  const jobs = new JobsRepository(db);
+  // The queue's applications, for whose names count where an answer is checked (SPEC 4.14).
+  const queue = new QueueRepository(db);
+  /** The person's answers, for the item's job and the company it's for (`queuedAnswers`). */
+  const answersFor = async (item: QueueItem): Promise<Answers> => {
+    const [told, job, theirs] = await Promise.all([
+      queueAnswersOf(sources),
+      item.jobId === undefined ? undefined : jobs.get(item.jobId).catch(() => undefined),
+      theirsIn(
+        { records, queue, jobs, profiles: sources.profiles, bank: sources.bank },
+        item.address,
+      ),
+    ]);
+    return queuedAnswers(told, { address: item.address, job, theirs });
+  };
+  // Its postings, read here as the side panel reads them: Chrome's off-screen, as this background
+  // has no HTML parser there.
+  const readPosting = backgroundPostingParts();
+  const whereIs = (address: string) => {
+    const posting = postingAt(address);
+    return posting === undefined ? Promise.resolve(undefined) : whereIsJob(posting);
+  };
+  return (item, tabId) => {
+    // Its job's posting and company, read as the side panel reads them: the company from the job
+    // the queue took it from, where it did, as the tracker keeps no record of it till its run.
+    const reads = jobReads({
+      recordAt: (address) =>
+        address === item.address && item.jobId !== undefined
+          ? Promise.resolve({ jobId: item.jobId })
+          : records.at(address),
+      jobAt: (jobId) => jobs.get(jobId),
+      read: readPosting,
+    });
+    return agentServices({
+      tabId,
+      title: item.title,
+      ...(item.jobId === undefined ? {} : { jobId: item.jobId }),
+      connections,
+      build: (connection) => providerFor(connection, working),
+      answers: () => answersFor(item),
+      mayUse: access.has,
+      ring: () => undefined,
+      keepRecord: (input) => records.keep(input),
+      companyAt: reads.companyAt,
+      answeredAt: async (address) => (await records.at(address))?.answers,
+      log: usage,
+      startsAt: item.address,
+      policy: () => agentPolicy(settings, records),
+      whereIs,
+      // Held where an employer asks for no AI till they choose their AI at the company (SPEC 2.4).
+      noAi: {
+        asked: reads.noAiAskedAt,
+        companyAt: reads.companyAt,
+        chosenAt: (company) => noAiChoiceAt(settings, company),
+        // Their AI, chosen on its row for this application alone, as where its company isn't known.
+        chosenHere: () => (item.aiAllowed === true ? 'their-ai' : undefined),
+      },
+    });
+  };
+}

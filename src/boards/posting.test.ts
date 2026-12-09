@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { applicationOf, postingAt } from './posting';
+
+/* Made-up employers and jobs, at addresses shaped as each board's are. */
+
+const JOB = '3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c';
+
+describe('a posting, from its address', () => {
+  it('reads a Greenhouse job on its new and old hosts, in the EU, and embedded', () => {
+    const job = {
+      board: 'greenhouse',
+      company: 'northwindfreight',
+      job: '4417702',
+      applying: true,
+    };
+
+    expect(postingAt('https://job-boards.greenhouse.io/northwindfreight/jobs/4417702')).toEqual(
+      job,
+    );
+    expect(
+      postingAt('https://boards.greenhouse.io/northwindfreight/jobs/4417702?gh_src=abc#app'),
+    ).toEqual(job);
+    expect(postingAt('https://job-boards.eu.greenhouse.io/northwindfreight/jobs/4417702')).toEqual({
+      ...job,
+      eu: true,
+    });
+    // The form an employer's own page holds in a frame.
+    expect(
+      postingAt('https://boards.greenhouse.io/embed/job_app?for=northwindfreight&token=4417702'),
+    ).toEqual(job);
+    expect(
+      postingAt(
+        'https://job-boards.greenhouse.io/embed/job_app?token=4417702&for=northwindfreight',
+      ),
+    ).toEqual(job);
+  });
+
+  it('reads a Lever job and its application apart, and its EU host', () => {
+    const job = { board: 'lever', company: 'brightwater', job: JOB };
+
+    expect(postingAt(`https://jobs.lever.co/brightwater/${JOB}`)).toEqual({
+      ...job,
+      applying: false,
+    });
+    expect(postingAt(`https://jobs.lever.co/brightwater/${JOB}/apply?lever-source=x`)).toEqual({
+      ...job,
+      applying: true,
+    });
+    expect(postingAt(`https://jobs.eu.lever.co/brightwater/${JOB}/apply`)).toEqual({
+      ...job,
+      applying: true,
+      eu: true,
+    });
+  });
+
+  it('reads an Ashby job and its application, with a name that isn’t one plain word', () => {
+    expect(postingAt(`https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}`)).toEqual({
+      board: 'ashby',
+      company: 'Kalmar Maritime',
+      job: JOB,
+      applying: false,
+    });
+    expect(postingAt(`https://jobs.ashbyhq.com/kalmar.maritime/${JOB}/application`)).toEqual({
+      board: 'ashby',
+      company: 'kalmar.maritime',
+      job: JOB,
+      applying: true,
+    });
+  });
+
+  it('reads a Workable job and its application', () => {
+    expect(postingAt('https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/')).toEqual({
+      board: 'workable',
+      company: 'parcel-studio',
+      job: '7C1D2E3F4A',
+      applying: false,
+    });
+    expect(postingAt('https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/apply/')).toEqual({
+      board: 'workable',
+      company: 'parcel-studio',
+      job: '7C1D2E3F4A',
+      applying: true,
+    });
+  });
+
+  it('reads a Workable job at its short address, which names no employer', () => {
+    // The address Workable's own API gives for a job, and for its form.
+    expect(postingAt('https://apply.workable.com/j/7C1D2E3F4A')).toEqual({
+      board: 'workable',
+      job: '7C1D2E3F4A',
+      applying: false,
+    });
+    expect(postingAt('https://apply.workable.com/j/7C1D2E3F4A/apply')).toEqual({
+      board: 'workable',
+      job: '7C1D2E3F4A',
+      applying: true,
+    });
+    // No job after it: not an employer called "j".
+    expect(postingAt('https://apply.workable.com/j/')).toBeUndefined();
+  });
+
+  it('reads a Workday tenant, its job and whether it’s being applied to, on both its domains', () => {
+    expect(
+      postingAt(
+        'https://harbourline.wd5.myworkdayjobs.com/en-US/Careers/job/Ystad/Fleet-Planner_R-00412',
+      ),
+    ).toEqual({
+      board: 'workday',
+      company: 'harbourline',
+      job: 'Fleet-Planner_R-00412',
+      applying: false,
+    });
+    expect(
+      postingAt(
+        'https://harbourline.wd5.myworkdayjobs.com/Careers/job/Ystad/Fleet-Planner_R-00412/apply/applyManually',
+      ),
+    ).toMatchObject({ company: 'harbourline', job: 'Fleet-Planner_R-00412', applying: true });
+    expect(
+      postingAt(
+        'https://wd5.myworkdaysite.com/recruiting/harbourline/Careers/job/Ystad/Fleet-Planner_R-00412',
+      ),
+    ).toMatchObject({ board: 'workday', company: 'harbourline', job: 'Fleet-Planner_R-00412' });
+  });
+
+  it('reads an employer’s board with no job, as its front page', () => {
+    expect(postingAt('https://job-boards.greenhouse.io/northwindfreight')).toEqual({
+      board: 'greenhouse',
+      company: 'northwindfreight',
+      applying: false,
+    });
+    expect(postingAt('https://jobs.lever.co/brightwater/')).toEqual({
+      board: 'lever',
+      company: 'brightwater',
+      applying: false,
+    });
+    expect(postingAt('https://boards.greenhouse.io/embed/job_board?for=northwindfreight')).toEqual({
+      board: 'greenhouse',
+      company: 'northwindfreight',
+      applying: false,
+    });
+  });
+
+  it('is nothing for another site, a board’s own pages, or no address at all', () => {
+    expect(postingAt('https://careers.example.com/jobs/4417702')).toBeUndefined();
+    expect(postingAt('https://jobs.lever.co/')).toBeUndefined();
+    expect(postingAt('https://boards.greenhouse.io/embed/job_app?token=4417702')).toBeUndefined();
+    expect(postingAt('http://jobs.lever.co/brightwater')).toBeUndefined();
+    expect(postingAt('https://jobs.lever.co.example.com/brightwater')).toBeUndefined();
+    // Workday's second domain with no tenant in the address: its first part isn't one.
+    expect(
+      postingAt('https://wd5.myworkdaysite.com/en-US/Careers/job/Ystad/Fleet-Planner_R-00412'),
+    ).toBeUndefined();
+    expect(postingAt('https://wd5.myworkdaysite.com/recruiting')).toBeUndefined();
+    expect(postingAt('not an address')).toBeUndefined();
+  });
+});
+
+describe('where a posting is applied to', () => {
+  it('is the board’s own application address for the job', () => {
+    const at = (address: string) => {
+      const posting = postingAt(address);
+      return posting === undefined ? undefined : applicationOf(posting);
+    };
+
+    expect(at('https://boards.greenhouse.io/northwindfreight/jobs/4417702?gh_src=abc')).toBe(
+      'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
+    );
+    expect(at('https://job-boards.eu.greenhouse.io/northwindfreight/jobs/4417702')).toBe(
+      'https://job-boards.eu.greenhouse.io/northwindfreight/jobs/4417702',
+    );
+    expect(at(`https://jobs.lever.co/brightwater/${JOB}`)).toBe(
+      `https://jobs.lever.co/brightwater/${JOB}/apply`,
+    );
+    expect(at(`https://jobs.eu.lever.co/brightwater/${JOB}/apply`)).toBe(
+      `https://jobs.eu.lever.co/brightwater/${JOB}/apply`,
+    );
+    expect(at(`https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}`)).toBe(
+      `https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}/application`,
+    );
+    // Workable's form is at the job's short address, with or without the employer known.
+    expect(at('https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/')).toBe(
+      'https://apply.workable.com/j/7C1D2E3F4A/apply',
+    );
+    expect(at('https://apply.workable.com/j/7C1D2E3F4A')).toBe(
+      'https://apply.workable.com/j/7C1D2E3F4A/apply',
+    );
+  });
+
+  it('is nothing for a board’s front page, or for Workday, whose address can’t be made from its parts', () => {
+    const front = postingAt('https://jobs.lever.co/brightwater');
+    const workday = postingAt(
+      'https://harbourline.wd5.myworkdayjobs.com/Careers/job/Ystad/Fleet-Planner_R-00412',
+    );
+
+    expect(front && applicationOf(front)).toBeUndefined();
+    expect(workday && applicationOf(workday)).toBeUndefined();
+  });
+});

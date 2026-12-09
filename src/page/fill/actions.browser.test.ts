@@ -1,0 +1,197 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { ElementIds } from '../snapshot/ids';
+import { actionsOf, pressAction, scrollPage } from './actions';
+
+/*
+ * The buttons and links the auto-apply agent may press, read and pressed on a real page as
+ * fillfree's script there does, with what may send the application marked.
+ */
+
+afterEach(() => {
+  document.body.replaceChildren();
+  window.scrollTo(0, 0);
+});
+
+const page = (html: string) => {
+  const root = document.createElement('div');
+  root.innerHTML = html;
+  document.body.append(root);
+  return root;
+};
+
+/** What the agent is shown it may press, as name, kind and whether it may send. */
+const read = (root: Element, ids = new ElementIds()) =>
+  actionsOf(root, ids).map(({ label, role, submits, locked }) =>
+    [label, role, submits ? 'submits' : '', locked ? 'locked' : ''].filter(Boolean).join(' · '),
+  );
+
+describe('what the agent may press, read', () => {
+  it('lists the buttons and links a person sees, in order, and leaves out the questions’ own', () => {
+    const root = page(`
+      <nav><a href="/jobs">All jobs</a><button type="button">Menu</button></nav>
+      <a href="/jobs/1/apply">Apply for this job</a>
+      <form>
+        <label for="name">Name</label><input id="name">
+        <button type="button" aria-pressed="false">Yes</button>
+        <button type="button" aria-pressed="false">No</button>
+        <button type="button" aria-haspopup="listbox">Select One</button>
+        <div role="switch" aria-checked="false" aria-label="Text me updates"></div>
+        <div role="toolbar"><button type="button">Bold</button></div>
+        <button type="button" hidden>Hidden</button>
+        <button type="button"><svg></svg></button>
+        <button type="button">Add another</button>
+        <a href="/privacy">Privacy notice</a>
+        <button type="submit">Submit application</button>
+      </form>
+      <footer><a href="/about">About us</a><a href="/careers">Careers at Northwind</a></footer>`);
+
+    expect(read(root)).toEqual([
+      'Apply for this job · link',
+      'Add another · button',
+      'Privacy notice · link',
+      'Submit application · button · submits',
+    ]);
+  });
+
+  it('marks what may send the application: its words, a submit of its form, or “Apply” in it', () => {
+    const root = page(`
+      <button type="button" id="visible-submit">Submit application</button>
+      <a href="#" role="link">Send my application</a>
+      <button type="button">Apply</button>
+      <form>
+        <button type="submit">Next</button>
+        <button type="submit">Save and continue</button>
+        <button type="button">Finish</button>
+        <button>Go</button>
+        <input type="submit" value="Complete">
+        <button type="button">Apply</button>
+      </form>`);
+
+    expect(read(root)).toEqual([
+      'Submit application · button · submits',
+      'Send my application · link · submits',
+      'Apply · button',
+      'Next · button',
+      'Save and continue · button',
+      'Finish · button · submits',
+      'Go · button · submits',
+      'Complete · button · submits',
+      'Apply · button · submits',
+    ]);
+  });
+
+  it('names a submit with no words by what the browser draws on it, so the form’s only submit is shown', () => {
+    const root = page(`
+      <form><label for="name">Name</label><input id="name">
+        <input type="submit"><input type="image" src="data:," width="80" height="24"><input type="button">
+      </form>`);
+
+    expect(read(root)).toEqual(['Submit · button · submits', 'Submit · button · submits']);
+  });
+
+  it('leaves out a question’s own buttons, and never a submit, a step’s or a section’s', () => {
+    const root = page(`
+      <div role="dialog" aria-label="Cookies"><p>We use cookies.</p><button>Accept</button></div>
+      <form>
+        <div class="select__control">
+          <div><input role="combobox" aria-label="School" aria-expanded="false"></div>
+          <div><button type="button" aria-label="Toggle flyout">▾</button></div>
+        </div>
+        <div class="field"><div><input role="combobox" aria-label="Location (City)"></div>
+          <button type="button">Locate me</button></div>
+        <div role="group" aria-label="Resume/CV">
+          <div><button type="button">Attach</button><input type="file" aria-label="Attach"></div>
+          <div><div><button type="button">Enter manually</button></div></div>
+        </div>
+        <section><h3>Links</h3><input aria-label="Harbour chart address"><input aria-label="Tide table address">
+          <div><button type="button">Add another</button></div></section>
+        <div class="step"><label>Phone<input></label><div><button type="button">Next</button></div></div>
+        <div class="last"><label>Email<input></label><button type="submit">Send</button></div>
+      </form>`);
+
+    expect(read(root)).toEqual([
+      'Accept · button',
+      'Add another · button',
+      'Next · button',
+      'Send · button · submits',
+    ]);
+  });
+
+  it('says a button the form holds back is locked, and keeps its ID while it’s on the page', () => {
+    const root = page(`<form><button type="submit" disabled>Submit application</button></form>`);
+    const ids = new ElementIds();
+
+    const [first] = actionsOf(root, ids);
+    root.querySelector('button')?.removeAttribute('disabled');
+    const [then] = actionsOf(root, ids);
+
+    expect(first).toMatchObject({ label: 'Submit application', locked: true, submits: true });
+    expect(then).toMatchObject({ id: first?.id, locked: false });
+  });
+});
+
+describe('what the agent may press, pressed', () => {
+  it('presses the one named, as a click does, and says its name', () => {
+    const root = page(
+      `<button type="button">Add another</button><button type="button">Next</button>`,
+    );
+    const ids = new ElementIds();
+    const pressed: string[] = [];
+    root.addEventListener('click', ({ target }) => pressed.push((target as Element).textContent));
+    const next = actionsOf(root, ids).find(({ label }) => label === 'Next');
+
+    expect(pressAction(root, next?.id ?? '', ids)).toEqual({ done: true, value: 'Next' });
+    expect(pressed).toEqual(['Next']);
+  });
+
+  it('presses nothing that isn’t one of them, has gone, or is locked', () => {
+    const root = page(`
+      <label for="name">Name</label><input id="name">
+      <button type="button" disabled>Next</button>
+      <button type="button">Back</button>`);
+    const ids = new ElementIds();
+    let clicks = 0;
+    root.addEventListener('click', () => (clicks += 1));
+    const field = ids.idOf(root.querySelector('input') as Element);
+    const [next, back] = actionsOf(root, ids);
+    root.querySelector('button:last-of-type')?.remove();
+
+    expect(pressAction(root, field, ids)).toEqual({ done: false, why: 'gone' });
+    expect(pressAction(root, 'e99', ids)).toEqual({ done: false, why: 'gone' });
+    expect(pressAction(root, back?.id ?? '', ids)).toEqual({ done: false, why: 'gone' });
+    expect(pressAction(root, next?.id ?? '', ids)).toEqual({ done: false, why: 'locked' });
+    expect(clicks).toBe(0);
+  });
+
+  it('presses nothing that starts an assessment, which is the person’s to do (SPEC 2.4)', () => {
+    const root = page(`
+      <form>
+        <button type="button">Start the 30-minute test</button>
+        <a href="#record">Record your answer</a>
+        <button type="button">Next</button>
+      </form>`);
+    const ids = new ElementIds();
+    const pressed: string[] = [];
+    root.addEventListener('click', (event) => {
+      event.preventDefault();
+      pressed.push((event.target as Element).textContent);
+    });
+    const [start, record, next] = actionsOf(root, ids);
+
+    expect(pressAction(root, start?.id ?? '', ids)).toEqual({ done: false, why: 'refused' });
+    expect(pressAction(root, record?.id ?? '', ids)).toEqual({ done: false, why: 'refused' });
+    expect(pressAction(root, next?.id ?? '', ids)).toEqual({ done: true, value: 'Next' });
+    expect(pressed).toEqual(['Next']);
+  });
+
+  it('scrolls the page most of a window’s height, down and back up', () => {
+    page(`<div style="height: 5000px">A long form</div>`);
+
+    expect(scrollPage(document, 'down')).toBe(true);
+    const down = window.scrollY;
+    expect(scrollPage(document, 'up')).toBe(true);
+
+    expect(down).toBe(Math.round(window.innerHeight * 0.8));
+    expect(window.scrollY).toBe(0);
+  });
+});

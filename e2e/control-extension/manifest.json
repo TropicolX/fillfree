@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "probe control",
+  "version": "1.0.0",
+  "description": "Test only: exposes one file to every page, so the detection tests can prove their probe finds an exposed file.",
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "web_accessible_resources": [{ "resources": ["exposed.txt"], "matches": ["<all_urls>"] }],
+  "browser_specific_settings": { "gecko": { "id": "probe-control@fillfree.test" } }
+}

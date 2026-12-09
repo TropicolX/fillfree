@@ -1,0 +1,11 @@
+/* A number rolling up: tabular figures, so each digit keeps its width as it changes. Its unseen
+   shadow widens what the browser paints again as a digit changes: without it, Chromium left a
+   sliver of an earlier digit standing at the number's right edge (a hairline beside practice
+   done's "8", in every run). */
+
+.count {
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    2px 0 0 transparent,
+    -2px 0 0 transparent;
+}

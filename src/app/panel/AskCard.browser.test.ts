@@ -1,0 +1,617 @@
+import { createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import type { FieldOption } from '../../page/snapshot/fields';
+import { fakeRecognition } from '../../speech/fake-recognition';
+import type { Speech } from '../../ui/components/SayIt';
+import type { Checked } from '../../writing/checked';
+import { AskCard } from './AskCard';
+import type { Ask, Card } from './cards';
+
+/* The card the side panel asks a question in, on its own, as a person uses it. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const choice = (label: string): FieldOption => ({ label, value: label, chosen: false });
+const YES = choice('Yes');
+const NO = choice('No');
+const SPONSORSHIP = 'Will you now or in the future need sponsorship to work here?';
+
+const asking = (ask: Ask, more: Partial<Card> = {}): Card => ({
+  id: 'e7',
+  question: SPONSORSHIP,
+  about: '',
+  hint: '',
+  why: 'fillfree never guesses this.',
+  ask,
+  ...more,
+});
+
+function show(
+  asked: Card,
+  {
+    takeFocus = false,
+    problemWith = () => undefined,
+    onAnswer = vi.fn(() => Promise.resolve()),
+    given,
+    speech,
+    onTone,
+  }: {
+    takeFocus?: boolean;
+    problemWith?: (words: string) => string | undefined;
+    onAnswer?: (answer: string | FieldOption) => Promise<void>;
+    given?: string;
+    speech?: Speech;
+    onTone?: (words: string, signal: AbortSignal) => Promise<Checked | undefined>;
+  } = {},
+) {
+  const onSkip = vi.fn();
+  const onOpen = vi.fn();
+  const onAttach = vi.fn(() => Promise.resolve());
+  const host = document.createElement('div');
+  host.style.width = '320px';
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(
+    createElement(AskCard, {
+      card: asked,
+      takeFocus,
+      problemWith,
+      onAnswer,
+      onSkip,
+      onOpen,
+      onAttach,
+      onTick: () => Promise.resolve(),
+      onUntick: () => Promise.resolve(),
+      onSearch: () => Promise.resolve(),
+      ...(given === undefined ? {} : { given }),
+      speech,
+      onTone,
+    }),
+  );
+  return { onAnswer, onSkip, onOpen, onAttach };
+}
+
+const card = () => page.getByRole('region', { name: /^One for you/ });
+const press = (name: string) => userEvent.click(card().getByRole('button', { name }));
+
+describe('the card that asks a question', () => {
+  it('asks in the form’s own words, with its choices as buttons, and hands on the one pressed', async () => {
+    const taking = Promise.withResolvers<undefined>();
+    const onAnswer = vi.fn(() => taking.promise);
+    show(asking({ with: 'buttons', choices: [YES, NO] }), { onAnswer });
+
+    await expect.element(card().getByRole('heading', { name: SPONSORSHIP })).toBeVisible();
+    await expect.element(card().getByText('fillfree never guesses this.')).toBeVisible();
+    const answers = card().getByRole('group', { name: SPONSORSHIP });
+    expect(answers.getByRole('button').elements()).toHaveLength(2);
+    // Nothing to type, so nothing to press but an answer or "Skip".
+    await expect
+      .element(card().getByRole('button', { name: 'Fill it in' }))
+      .not.toBeInTheDocument();
+
+    await press('No');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(NO);
+    // While the answer is on its way into the form, the card takes no other.
+    await expect.element(card().getByRole('button', { name: 'Yes' })).toBeDisabled();
+    await expect.element(card().getByRole('button', { name: 'Skip' })).toBeDisabled();
+    taking.resolve(undefined);
+    await expect.element(card().getByRole('button', { name: 'Yes' })).toBeEnabled();
+  });
+
+  it('sets its choices one a row when any is too long to share one, and two a row when none is', async () => {
+    const lefts = () =>
+      new Set(
+        card()
+          .getByRole('group')
+          .getByRole('button')
+          .elements()
+          .map((each) => Math.round(each.getBoundingClientRect().left)),
+      ).size;
+    show(asking({ with: 'buttons', choices: [YES, NO] }));
+    await expect.element(card().getByRole('button', { name: 'Yes' })).toBeVisible();
+    expect(lefts()).toBe(2);
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show(
+      asking({
+        with: 'buttons',
+        choices: [YES, NO, choice('I am not sure yet, and would like to talk about it')],
+      }),
+    );
+    await expect.element(card().getByRole('button', { name: 'Yes' })).toBeVisible();
+    expect(lefts()).toBe(1);
+  });
+
+  it('takes words: nothing to fill in until some are typed, and Enter sends a line', async () => {
+    const { onAnswer } = show(
+      asking({ with: 'words', lines: 'one', type: 'url' }, { question: 'GitHub', why: '' }),
+    );
+    const box = card().getByRole('textbox', { name: 'GitHub' });
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+
+    await userEvent.fill(box, 'github.com/linnea-example');
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeEnabled();
+    await userEvent.type(box, '{Enter}');
+
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('github.com/linnea-example');
+  });
+
+  it('asks a date in the browser’s own date box, and sends it as the box gives it', async () => {
+    const { onAnswer } = show(
+      asking(
+        { with: 'words', lines: 'one', type: 'date' },
+        { question: 'When did you last sail?', why: '' },
+      ),
+    );
+    const box = card().getByLabelText('When did you last sail?');
+    await expect.element(box).toHaveAttribute('type', 'date');
+
+    await userEvent.fill(box, '2026-11-03');
+    await press('Fill it in');
+
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('2026-11-03');
+  });
+
+  it('says beside the box why the form can’t take the words, sends nothing, and keeps them', async () => {
+    const { onAnswer } = show(
+      asking(
+        { with: 'words', lines: 'several', type: 'text', longest: 6 },
+        { question: 'Call sign', hint: 'As on your licence.' },
+      ),
+      {
+        problemWith: (words) =>
+          words.length > 6 ? 'This field takes 6 characters at most. Yours is 11.' : undefined,
+      },
+    );
+    const box = card().getByRole('textbox', { name: 'Call sign' });
+    await expect.element(card().getByText('As on your licence.')).toBeVisible();
+
+    await userEvent.fill(box, 'GOLF-KILO-9');
+    // How much of the room is used shows as they type.
+    await expect.element(card().getByText('11 of 6 characters')).toBeVisible();
+    await press('Fill it in');
+    await expect
+      .element(card().getByText('This field takes 6 characters at most. Yours is 11.'))
+      .toBeVisible();
+    expect(onAnswer).not.toHaveBeenCalled();
+    await expect.element(box).toHaveValue('GOLF-KILO-9');
+
+    // Changing the words takes the message away, and words that fit go in.
+    await userEvent.fill(box, 'GK9');
+    await expect
+      .element(card().getByText('This field takes 6 characters at most. Yours is 11.'))
+      .not.toBeInTheDocument();
+    await press('Fill it in');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('GK9');
+  });
+
+  it('offers many choices as a list, and fills in the one picked', async () => {
+    const ports = [
+      'Aberdeen',
+      'Belfast',
+      'Bristol',
+      'Cardiff',
+      'Dover',
+      'Hull',
+      'Leith',
+      'Oban',
+      'Poole',
+    ].map(choice);
+    const { onAnswer } = show(
+      asking(
+        { with: 'list', choices: ports },
+        { question: 'Which port are you nearest?', why: '' },
+      ),
+    );
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+
+    await userEvent.click(card().getByRole('button', { name: /Which port are you nearest\?/ }));
+    await userEvent.click(page.getByRole('option', { name: 'Dover' }));
+    await press('Fill it in');
+
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(ports[4]);
+  });
+
+  it('says what a question is part of, and leaves it for the page on “Skip”', async () => {
+    const { onAnswer, onSkip } = show(
+      asking(
+        { with: 'words', lines: 'one', type: 'text' },
+        { question: 'Line 2', about: 'Home address' },
+      ),
+    );
+    await expect.element(card().getByText('Home address')).toBeVisible();
+
+    await press('Skip');
+
+    expect(onSkip).toHaveBeenCalledOnce();
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('starts afresh for another field worded the same: nothing typed for the first is in its box', async () => {
+    const line2 = (id: string, about: string) =>
+      asking(
+        { with: 'words', lines: 'one', type: 'text' },
+        { id, question: 'Line 2', about, why: '' },
+      );
+    const { onAnswer } = show(line2('e7', 'Home address'));
+    const box = card().getByRole('textbox', { name: 'Line 2' });
+    await userEvent.fill(box, 'Flat 4');
+    await expect.element(box).toHaveValue('Flat 4');
+
+    // The next card asks the same words of another field.
+    root?.render(
+      createElement(AskCard, {
+        card: line2('e9', 'Mailing address'),
+        takeFocus: true,
+        problemWith: () => undefined,
+        onAnswer,
+        onSkip: () => undefined,
+        onOpen: () => undefined,
+        onAttach: () => Promise.resolve(),
+        onTick: () => Promise.resolve(),
+        onUntick: () => Promise.resolve(),
+        onSearch: () => Promise.resolve(),
+      }),
+    );
+
+    await expect.element(card().getByText('Mailing address')).toBeVisible();
+    await expect.element(card().getByRole('textbox', { name: 'Line 2' })).toHaveValue('');
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+    await expect.element(card().getByRole('heading', { name: 'Line 2' })).toHaveFocus();
+  });
+
+  it('offers to show the choices of a list that keeps them off the page, saying what that does there', async () => {
+    const { onOpen, onAnswer } = show(asking({ with: 'opening' }, { question: 'Country' }));
+
+    await expect
+      .element(card().getByText('fillfree opens the list on the page to read them.'))
+      .toBeVisible();
+    await press('Show its choices');
+
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('takes a file the form asks for, of the kinds it takes, and hands it on', async () => {
+    const why =
+      'fillfree has no file of your resume yet. Choose it here, and fillfree keeps it for the next form too.';
+    const { onAttach, onAnswer } = show(
+      asking({ with: 'file', accept: '.pdf, .docx' }, { question: 'Resume', why }),
+    );
+    await expect.element(card().getByText(why)).toBeVisible();
+    await expect.element(card().getByRole('button', { name: 'Choose a file' })).toBeVisible();
+    // The chooser behind the button offers the kinds the form takes.
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(input?.accept).toBe('.pdf,.docx');
+
+    if (input === null) throw new Error('The card has no file chooser.');
+    const file = new File(['%PDF-1.7'], 'linnea-haverkamp.pdf', { type: 'application/pdf' });
+    await userEvent.upload(input, file);
+
+    expect(onAttach).toHaveBeenCalledExactlyOnceWith(file);
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('says what was answered when it’s an answer gone back to, and its way out is to keep it', async () => {
+    const { onAnswer, onSkip } = show(asking({ with: 'buttons', choices: [YES, NO] }), {
+      given: 'No',
+    });
+    // What they answered, in place of why the question is theirs.
+    await expect
+      .element(card().getByText('You answered “No”. Choose again, or keep it.'))
+      .toBeVisible();
+    await expect.element(card().getByText('fillfree never guesses this.')).not.toBeInTheDocument();
+    await expect.element(card().getByRole('button', { name: 'Skip' })).not.toBeInTheDocument();
+
+    await press('Yes');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(YES);
+    await press('Keep it');
+    expect(onSkip).toHaveBeenCalledOnce();
+  });
+
+  it('starts a box with the words answered before, to be changed', async () => {
+    const { onAnswer } = show(
+      asking({ with: 'words', lines: 'one', type: 'text' }, { question: 'Preferred name' }),
+      { given: 'Linnea' },
+    );
+    const box = card().getByRole('textbox', { name: 'Preferred name' });
+    await expect.element(box).toHaveValue('Linnea');
+    await expect
+      .element(card().getByText('What you answered is in the box. Change it, or keep it.'))
+      .toBeVisible();
+
+    await userEvent.fill(box, 'Linn');
+    await press('Fill it in');
+
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('Linn');
+  });
+
+  it('gives its question focus when it follows another card, and not when it’s the first', async () => {
+    show(asking({ with: 'buttons', choices: [YES, NO] }));
+    await expect.element(card().getByRole('heading')).toBeVisible();
+    await expect.element(card().getByRole('heading')).not.toHaveFocus();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show(asking({ with: 'buttons', choices: [YES, NO] }), { takeFocus: true });
+    await expect.element(card().getByRole('heading')).toHaveFocus();
+  });
+});
+
+describe('a card whose question an earlier form asked', () => {
+  it('says what was answered then under its choices, and takes whichever is pressed', async () => {
+    const { onAnswer } = show(
+      asking({ with: 'buttons', choices: [YES, NO] }, { last: { words: 'No', choice: 1 } }),
+    );
+    // What they answered then, in place of why the question is theirs, and ahead of the
+    // choices: read first, so the one that says it is found by name.
+    const then = card().getByText('Last time you answered “No”.');
+    await expect.element(then).toBeVisible();
+    await expect.element(card().getByText('fillfree never guesses this.')).not.toBeInTheDocument();
+    const answers = card().getByRole('group', { name: SPONSORSHIP }).element();
+    expect(
+      then.element().compareDocumentPosition(answers) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Nothing goes into the form until they press, and the other answer is as good as the old.
+    expect(onAnswer).not.toHaveBeenCalled();
+
+    await press('Yes');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(YES);
+  });
+
+  it('starts a box with what was typed then, to fill in as it is or change first', async () => {
+    const { onAnswer } = show(
+      asking(
+        { with: 'words', lines: 'one', type: 'url' },
+        { question: 'GitHub', why: '', last: { words: 'github.com/linnea-example' } },
+      ),
+    );
+    await expect
+      .element(card().getByRole('textbox', { name: 'GitHub' }))
+      .toHaveValue('github.com/linnea-example');
+    await expect
+      .element(
+        card().getByText(
+          'What you answered last time is in the box. Change it, or fill it in as it is.',
+        ),
+      )
+      .toBeVisible();
+    expect(onAnswer).not.toHaveBeenCalled();
+
+    await press('Fill it in');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('github.com/linnea-example');
+  });
+
+  it('starts a list on the choice that says the same, and on none where none does', async () => {
+    const ports = [
+      'Aberdeen',
+      'Belfast',
+      'Bristol',
+      'Cardiff',
+      'Dover',
+      'Hull',
+      'Leith',
+      'Oban',
+      'Poole',
+    ].map(choice);
+    const nearest = { question: 'Which port are you nearest?', why: '' };
+    const { onAnswer } = show(
+      asking({ with: 'list', choices: ports }, { ...nearest, last: { words: 'dover', choice: 4 } }),
+    );
+    await expect.element(card().getByText('Last time you answered “dover”.')).toBeVisible();
+
+    await press('Fill it in');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(ports[4]);
+    root?.unmount();
+    document.body.replaceChildren();
+
+    // An answer this form's list doesn't offer is still said, with nothing picked for them.
+    show(asking({ with: 'list', choices: ports }, { ...nearest, last: { words: 'Stranraer' } }));
+    await expect.element(card().getByText('Last time you answered “Stranraer”.')).toBeVisible();
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+  });
+});
+
+describe('a delicate question’s card, with a tone (SPEC 2.4)', () => {
+  const GAP = 'Please explain any gaps in your employment history.';
+  const THEIRS = 'I took eight months off to look after my dad after his operation.';
+  const BRIEF = 'I took eight months off to care for my dad.';
+  const delicate = () =>
+    asking(
+      { with: 'words', lines: 'several', type: 'text' },
+      { question: GAP, tone: 'brief and positive' },
+    );
+  const box = () => card().getByRole('textbox', { name: GAP });
+  const line = () => card().getByRole('status');
+  /** Their AI's tone, answering when the test says. */
+  const toning = () => {
+    const said = Promise.withResolvers<Checked | undefined>();
+    const onTone = vi.fn<(words: string, signal: AbortSignal) => Promise<Checked | undefined>>(
+      () => said.promise,
+    );
+    return { said, onTone };
+  };
+
+  it('says their words again in its tone at a press, and puts nothing in until they fill it in', async () => {
+    const { said, onTone } = toning();
+    const { onAnswer } = show(delicate(), { onTone });
+    await userEvent.fill(box(), THEIRS);
+    await press('Make it brief and positive');
+
+    expect(onTone).toHaveBeenCalledExactlyOnceWith(THEIRS, expect.any(AbortSignal));
+    // While it's said again, their words stay, the box takes nothing typed, and nothing goes in.
+    await expect.element(line()).toHaveTextContent('Making it brief and positive…');
+    await expect.element(box()).toHaveValue(THEIRS);
+    await expect.element(box()).toHaveAttribute('readonly');
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+
+    said.resolve({ ok: true, words: BRIEF, broken: [] });
+    await expect.element(box()).toHaveValue(BRIEF);
+    await expect
+      .element(line())
+      .toHaveTextContent(
+        'Your AI made it brief and positive from what you wrote. Check it says only what’s true.',
+      );
+    expect(onAnswer).not.toHaveBeenCalled();
+    await press('Fill it in');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(BRIEF);
+  });
+
+  it('puts their words back as they wrote them on “Back to my words”', async () => {
+    const { said, onTone } = toning();
+    show(delicate(), { onTone });
+    await userEvent.fill(box(), THEIRS);
+    await press('Make it brief and positive');
+    said.resolve({ ok: true, words: BRIEF, broken: [] });
+    await expect.element(box()).toHaveValue(BRIEF);
+
+    await press('Back to my words');
+    await expect.element(box()).toHaveValue(THEIRS);
+    await expect.element(line()).not.toBeInTheDocument();
+    await expect
+      .element(card().getByRole('button', { name: 'Make it brief and positive' }))
+      .toBeVisible();
+  });
+
+  it('keeps their words where what comes back isn’t taken, or nothing does, and says which', async () => {
+    for (const [back, says] of [
+      [
+        { ok: false, why: 'a name they never gave' },
+        'Your AI’s version said more than you did, so your words are as you wrote them.',
+      ],
+      [
+        { ok: false, why: 'a list' },
+        'fillfree couldn’t use your AI’s version, so your words are as you wrote them.',
+      ],
+      [undefined, 'Your AI didn’t answer, so your words are as you wrote them.'],
+    ] as const) {
+      const { said, onTone } = toning();
+      show(delicate(), { onTone });
+      await userEvent.fill(box(), THEIRS);
+      await press('Make it brief and positive');
+      said.resolve(back);
+
+      await expect.element(line()).toHaveTextContent(says);
+      await expect.element(box()).toHaveValue(THEIRS);
+      // Another try is a press away.
+      await expect
+        .element(card().getByRole('button', { name: 'Make it brief and positive' }))
+        .toBeEnabled();
+      root?.unmount();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('asks for their own words first where the box has none, and asks their AI nothing', async () => {
+    const { onTone } = toning();
+    show(delicate(), { onTone });
+    await press('Make it brief and positive');
+
+    await expect
+      .element(card().getByText('Write what’s true first, in your own words.'))
+      .toBeVisible();
+    await expect.element(box()).toHaveFocus();
+    expect(onTone).not.toHaveBeenCalled();
+  });
+
+  it('says no more of words they’ve cleared, once pressed again with the box empty', async () => {
+    const { said, onTone } = toning();
+    show(delicate(), { onTone });
+    await userEvent.fill(box(), THEIRS);
+    await press('Make it brief and positive');
+    said.resolve({ ok: false, why: 'a name they never gave' });
+    await expect.element(line()).toBeInTheDocument();
+
+    await userEvent.clear(box());
+    await press('Make it brief and positive');
+    await expect
+      .element(card().getByText('Write what’s true first, in your own words.'))
+      .toBeVisible();
+    await expect.element(line()).not.toBeInTheDocument();
+    expect(onTone).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets its request go as the card goes', async () => {
+    const { onTone } = toning();
+    show(delicate(), { onTone });
+    await userEvent.fill(box(), THEIRS);
+    await press('Make it brief and positive');
+    const signal = onTone.mock.calls[0]?.[1];
+
+    root?.unmount();
+    root = undefined;
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('offers no tone where it’s left out: no AI writes there', async () => {
+    show(delicate());
+    await expect.element(box()).toBeVisible();
+    await expect
+      .element(card().getByRole('button', { name: 'Make it brief and positive' }))
+      .not.toBeInTheDocument();
+  });
+});
+
+describe('an open answer said rather than typed', () => {
+  const OPEN = 'What draws you to working on the water?';
+
+  it('takes it said into the box they can fix, and puts it in the form', async () => {
+    const { Class, hears } = fakeRecognition();
+    const { onAnswer } = show(
+      asking({ with: 'words', lines: 'several', type: 'text' }, { question: OPEN, why: '' }),
+      { speech: { Class, hearing: { kind: 'device' }, agreed: false, onAgreed: () => undefined } },
+    );
+
+    await userEvent.click(card().getByRole('button', { name: 'Say it' }));
+    hears('The sea air and the early starts');
+    const box = card().getByRole('textbox');
+    await expect.element(box).toHaveValue('The sea air and the early starts');
+    await userEvent.click(card().getByRole('button', { name: 'Stop' }));
+    await userEvent.fill(box, 'The sea air, and the early starts.');
+    await userEvent.click(card().getByRole('button', { name: 'Fill it in' }));
+
+    expect(onAnswer).toHaveBeenCalledWith('The sea air, and the early starts.');
+  });
+
+  it('stops listening once the answer is going in, so nothing rewrites it', async () => {
+    const { Class, hears } = fakeRecognition();
+    // The form takes its time: the answer is going in for the rest of the test.
+    const onAnswer = vi.fn(() => new Promise<void>(() => undefined));
+    show(asking({ with: 'words', lines: 'several', type: 'text' }, { question: OPEN, why: '' }), {
+      onAnswer,
+      speech: { Class, hearing: { kind: 'device' }, agreed: false, onAgreed: () => undefined },
+    });
+
+    await userEvent.click(card().getByRole('button', { name: 'Say it' }));
+    hears('The sea air');
+    const box = card().getByRole('textbox');
+    await expect.element(box).toHaveValue('The sea air');
+    await userEvent.click(card().getByRole('button', { name: 'Fill it in' }));
+    hears('and something said after');
+
+    expect(onAnswer).toHaveBeenCalledWith('The sea air');
+    await expect.element(box).toHaveValue('The sea air');
+    await expect.element(card().getByRole('button', { name: 'Say it' })).toBeDisabled();
+  });
+
+  it('has no microphone for a line that asks a fact', async () => {
+    const { Class } = fakeRecognition();
+    show(asking({ with: 'words', lines: 'one', type: 'email' }, { question: 'Email', why: '' }), {
+      speech: { Class, hearing: { kind: 'device' }, agreed: false, onAgreed: () => undefined },
+    });
+
+    await expect.element(card().getByRole('textbox')).toBeVisible();
+    expect(document.body.querySelector('[aria-label="Say it"]')).toBeNull();
+  });
+});

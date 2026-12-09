@@ -1,0 +1,488 @@
+import { leftoverFor, leftoverTyped } from '../companies/leftover';
+import { isNeverGuessed, type Topic } from '../engine/classify';
+import { fitWords, plain, type Fit } from '../engine/fit';
+import { plan, type Answers } from '../engine/plan';
+import { runOn, type CodeStep, type FormPage } from '../engine/run';
+import { createClient, MessageError, type Transport } from '../messaging/protocol';
+import { PageContract } from '../page/contract';
+import type { FillResult } from '../page/fill/basics';
+import type { Field } from '../page/snapshot/fields';
+import { assessmentIn, assessmentStartedBy } from '../questions/assessment';
+import { noAiAsked } from '../research/no-ai';
+import type { AgentElement, Came } from './action';
+import type { AgentPage, Outcome } from './loop';
+import type { Found } from './policy';
+import { elementOf, oneLine } from './view';
+
+/*
+ * The auto-apply agent's page: the loop's `AgentPage`, driven through fillfree's
+ * script in the form's frame by messages, as the panel's own runs are. Code goes first with the
+ * engine's run; the model's actions reach the page by element ID; what the page puts in the way
+ * and whether a submit went are read there.
+ */
+
+/** Where the form is in the tab now. */
+export interface Where {
+  /** The name its frame's script answers under. */
+  frame: string;
+  /** The line to that frame's script, for the agent's own messages. */
+  transport: Transport;
+  /** The form as the panel's runs fill it (`formIn`): what code goes first with. */
+  form: FormPage;
+}
+
+/** How a run drives a page. */
+export interface Driving {
+  /**
+   * Finds the form in the tab now, in whichever frame holds it; nothing where no script of
+   * fillfree's answers. Asked again whenever the frame it gave stops answering, as it does once
+   * the page moves on.
+   */
+  locate: () => Promise<Where | undefined>;
+  /** What the person has told fillfree: the profile and the saved answers. */
+  answers: Answers;
+  /**
+   * Where the job at an address is posted, as country and region codes, from its employer's
+   * board, as the panel asks it (`whereIs`): so a saved answer about the right to work answers a
+   * question that names no country, as the panel's fill does. Left out, it's never known.
+   */
+  whereIs?: (address: string) => Promise<readonly string[] | undefined>;
+  /**
+   * The company the application at an address is for, and whose names count but its own (SPEC
+   * 4.14's company names), where the answers don't say: so words the model types are checked for
+   * other companies the person is applying to. Left out, it's what the answers say.
+   */
+  namesAt?: (address: string) => Promise<Names>;
+  /** Takes the tab to an address and waits for it to load: the panel's to do. */
+  navigate?: (url: string) => Promise<Outcome>;
+  /**
+   * The answers the form at an address held when its record was last kept, each with where it
+   * came from, as the tracker keeps them: so a choice code made in a list that shows its choices
+   * only once opened is still told as code's in a run carried on later. Left out, only this
+   * run's own choices are known.
+   */
+  answeredAt?: (address: string) => Promise<readonly Answered[] | undefined>;
+  /** How the driver waits between looks; a test's own, to run without a clock. */
+  wait?: (ms: number) => Promise<void>;
+}
+
+/** A question the form asked, the answer it held, and where that came from, where it's known. */
+export interface Answered {
+  question: string;
+  answer: string;
+  came?: Came;
+}
+
+/** What code chose for each question, by its words: the value it left, and where that came from. */
+type Chosen = Map<string, { value: string; came: Came }>;
+
+/** A question's words, as the tracker's record keeps them. */
+const questionOf = (field: Field) => oneLine(elementOf(field).label).slice(0, 1000);
+
+/** A list that shows its choices only once opened, read closed: none of its choices are known. */
+const closed = ({ kind, options }: Field) => kind === 'combobox' && options.length === 0;
+
+/** Where a code step's words came from. */
+const cameFrom = (step: CodeStep): Came =>
+  step.kept === undefined ? { from: step.from } : { from: 'kept', ...step.kept };
+
+/** The company an application is for, and whose names count but its own, where they're known. */
+export type Names = Pick<Answers, 'company' | 'theirs'>;
+
+/** Why an action's outcome isn't known: the page moved on while it was done. */
+const MOVED_ON = 'the page moved on as it was done, so whether it took is not known';
+
+/** What a page with no script of fillfree's answering says, as a frame gone does. */
+const noForm = () => new MessageError('NoReceiver', 'No form of fillfree’s here.');
+const nobodyAnswered = (error: unknown) =>
+  error instanceof MessageError && error.remoteName === 'NoReceiver';
+
+/** Between two looks at a page that's still drawing its form, or still saying how a submit went. */
+const LOOK_STEP = 500;
+/** How long a page may take to draw its form: an Ashby posting can take 16 to 30 seconds. */
+const FORM_WAIT = 30_000;
+/** How long a page is watched for whether a submit went, before it's the person's to tell. */
+const SENT_WAIT = 10_000;
+
+/**
+ * Questions code answers from what fillfree knows, and the person where it can't, never the
+ * model: how they heard of the job, from where fillfree found it, and their years with a skill,
+ * from the resume's dates.
+ */
+const CODE_OR_THEIRS: readonly Topic[] = ['how-heard', 'years'];
+
+/** Kinds of field a model's words are typed into. */
+const TYPED = new Set(['text', 'email', 'tel', 'url', 'number', 'date', 'month', 'longText']);
+/** Kinds of field a model's words choose one of the choices of. */
+const CHOSEN = new Set(['select', 'choice', 'listbox', 'combobox']);
+/** A field as it is before anything's in it: no words, no tick, nothing chosen. */
+const emptied = (field: Field): Field => ({
+  ...field,
+  value: Array.isArray(field.value) ? [] : typeof field.value === 'boolean' ? false : '',
+  options: field.options.map((option) => ({ ...option, chosen: false })),
+});
+/** Whether a field holds an answer: words, a choice, or a box ticked. */
+const holdsAnswer = ({ value }: Field) =>
+  Array.isArray(value)
+    ? value.length > 0
+    : typeof value === 'boolean'
+      ? value
+      : value.trim() !== '';
+/**
+ * Whether a field holds what a fit puts in: the very words typed, the choice by its words, or the
+ * box ticked. Words typed are compared as they are, so one changed is the person's or a model's.
+ */
+function holdsFit({ kind, value }: Field, fitted: Fit): boolean {
+  if (fitted.kind === 'tick') return value === true;
+  const words = fitWords(fitted);
+  if (Array.isArray(value)) return value.some((each) => plain(each) === plain(words));
+  if (typeof value !== 'string') return false;
+  return TYPED.has(kind) ? value.trim() === words.trim() : plain(value) === plain(words);
+}
+/**
+ * Where each answer on a page came from, and the fields holding new words. An answer is the
+ * person's where it's what code would put there from what they told fillfree, as it would fill
+ * the form were it empty; anything else is new. A list that shows its choices only once opened
+ * is read closed, so which of them code would choose can't be told from the page: it's the
+ * person's only where code chose what it holds, in this run or one before (`chosen`), and else
+ * new. Words typed that are new are new words: a draft of the model's, or anything else typed.
+ * An unknown always waits for the person (SPEC 2.4).
+ */
+function answersIn(fields: readonly Field[], known: Answers, chosen: Chosen) {
+  const coded = new Map(
+    plan(fields.map(emptied), known).flatMap((step) =>
+      step.by === 'code' ? [[step.field.id, step] as const] : [],
+    ),
+  );
+  const came = new Map<string, Came>();
+  const typed = new Set<string>();
+  for (const field of fields) {
+    if (field.locked || !holdsAnswer(field)) continue;
+    if (closed(field)) {
+      const was = chosen.get(questionOf(field));
+      came.set(field.id, was?.value === field.value ? was.came : { from: 'new' });
+      continue;
+    }
+    const step = coded.get(field.id);
+    if (step !== undefined && holdsFit(field, step.fit)) {
+      came.set(field.id, cameFrom(step));
+      continue;
+    }
+    came.set(field.id, { from: 'new' });
+    if (TYPED.has(field.kind)) typed.add(field.id);
+  }
+  return { came, typed };
+}
+/** What the model says to tick a box with. */
+const TICK = /^(ticked|tick|yes|true|checked)$/i;
+
+/** Why a fill or a press didn't take, in words for the model. */
+const WHY: Record<Extract<FillResult, { done: false }>['why'], string> = {
+  gone: 'it is no longer on the page',
+  locked: 'it cannot be changed',
+  filled: 'it holds an answer already, and nothing there is replaced',
+  refused: 'the page did not take it',
+  'not-yet': 'fillfree cannot fill this kind of field yet',
+};
+
+/** Why words that name other companies the person is applying to aren't put in, for the model. */
+const leftoverWhy = (named: readonly string[]) =>
+  `it names ${named.join(' and ')}, which the person is also applying to: write it without ${
+    named.length === 1 ? 'that name' : 'those names'
+  }`;
+
+/** What's asked of an address once a run, kept: one that failed says nothing this run. */
+function once<T>(
+  asked: Map<string, Promise<T | undefined>>,
+  address: string,
+  ask: (address: string) => Promise<T | undefined>,
+): Promise<T | undefined> {
+  let known = asked.get(address);
+  if (known === undefined) {
+    known = ask(address).catch(() => undefined);
+    asked.set(address, known);
+  }
+  return known;
+}
+
+const outcomeOf = (result: FillResult): Outcome =>
+  result.done ? { done: true } : { done: false, why: WHY[result.why] };
+
+/**
+ * What a model's words put into a field: typed, one of its choices, or a box ticked. The model's
+ * answers are never sure, so each stays marked for the person to check. A field it can't put
+ * words into is said with why.
+ */
+function fitFor(field: Field, value: string): { fit: Fit } | { why: string } {
+  if (TYPED.has(field.kind)) return { fit: { kind: 'text', text: value, sure: false } };
+  if (CHOSEN.has(field.kind)) {
+    // A list that shows its choices only once opened is typed into, as the panel's runs do.
+    if (field.options.length === 0) return { fit: { kind: 'text', text: value, sure: false } };
+    const option = field.options.find(({ label }) => label === value);
+    return option === undefined
+      ? { why: `"${value}" is not one of its choices` }
+      : { fit: { kind: 'option', option, sure: false } };
+  }
+  if (field.kind === 'checkbox' || field.kind === 'switch') {
+    return TICK.test(value.trim())
+      ? { fit: { kind: 'tick', sure: false } }
+      : { why: 'a box is only ever ticked, never unticked' };
+  }
+  return { why: `a ${field.kind} is the person's to fill` };
+}
+
+/** The loop's page, driven through fillfree's script in the form's frame. */
+export function drivenPage({
+  locate,
+  answers,
+  whereIs,
+  namesAt,
+  navigate,
+  answeredAt,
+  wait = (ms) =>
+    new Promise((done) => {
+      setTimeout(done, ms);
+    }),
+}: Driving): AgentPage {
+  let where: Where | undefined;
+  // The address of the page as last read, which code fills as it was read.
+  let readAt = '';
+  // Where each address's job is, asked once a run: a board that failed says nothing this run.
+  const places = new Map<string, Promise<readonly string[] | undefined>>();
+  // The company each address's application is for, and whose names count, asked once a run.
+  const names = new Map<string, Promise<Names | undefined>>();
+  // What code chose at each address, by each question's words: from the record of a run before,
+  // asked once a run, then from each of this run's fills.
+  const choices = new Map<string, Promise<Chosen | undefined>>();
+  const chosenAt = async (address: string): Promise<Chosen> =>
+    (await once(choices, address, async () => {
+      // A record that can't be read is none: the run's own choices are still known.
+      const answered = (await answeredAt?.(address).catch(() => undefined)) ?? [];
+      return new Map(
+        answered.flatMap(({ question, answer, came }) =>
+          came === undefined ? [] : [[question, { value: answer, came }] as const],
+        ),
+      );
+    })) ?? new Map();
+  /**
+   * The person's answers, with where the job at an address is, where its board says, and the
+   * company it's for and whose names count, where the answers don't say.
+   */
+  const answersAt = async (address: string): Promise<Answers> => {
+    if (address === '') return answers;
+    const [jobIn, named] = await Promise.all([
+      whereIs === undefined ? undefined : once(places, address, whereIs),
+      namesAt === undefined || answers.theirs !== undefined
+        ? undefined
+        : once(names, address, namesAt),
+    ]);
+    return {
+      ...answers,
+      ...(jobIn === undefined ? {} : { jobIn }),
+      ...(named?.company === undefined ? {} : { company: named.company }),
+      ...(named?.theirs === undefined ? {} : { theirs: named.theirs }),
+    };
+  };
+  type Send = ReturnType<typeof createClient<typeof PageContract>>;
+  /**
+   * Reads the form where it is. A frame that no longer answers, as a page that has moved on
+   * leaves it, is looked for again once, and the read is asked of the new one.
+   */
+  const withForm = async <T>(read: (send: Send, at: Where) => Promise<T>): Promise<T> => {
+    const once = async () => {
+      where ??= await locate();
+      if (where === undefined) throw noForm();
+      return read(createClient(PageContract, where.transport, { to: where.frame }), where);
+    };
+    try {
+      return await once();
+    } catch (error) {
+      if (!nobodyAnswered(error)) throw error;
+      where = undefined;
+      return once();
+    }
+  };
+  /**
+   * Does something to the page as it was last read, once, and only to that page. A frame that
+   * stops answering while it's done, as a press that takes the page on leaves it, is never asked
+   * again, and nothing more is done anywhere until the page is read again: element IDs start
+   * again on every page, so the same ID there is another element, one the model hasn't seen.
+   * So a page's next fills in the same call don't go to the new page either.
+   * The run is told the page moved on, and reads the new one next.
+   */
+  const acting = async (act: (send: Send, at: Where) => Promise<Outcome>): Promise<Outcome> => {
+    if (where === undefined) return { done: false, why: MOVED_ON };
+    try {
+      return await act(createClient(PageContract, where.transport, { to: where.frame }), where);
+    } catch (error) {
+      if (!nobodyAnswered(error)) throw error;
+      where = undefined;
+      return { done: false, why: MOVED_ON };
+    }
+  };
+  /**
+   * The page now, all from one frame: its fields, what may be pressed and what's in the way, or
+   * nothing where there's no form. Read again whole from the new frame should the page move on
+   * partway, so no read mixes one page's IDs with another's frame.
+   */
+  const look = () =>
+    withForm(async (send) => ({
+      page: await send('readPage', {}),
+      ...(await send('readActions', {})),
+      ...(await send('readBlocker', {})),
+    })).catch((error: unknown) => {
+      if (nobodyAnswered(error)) return undefined;
+      throw error;
+    });
+  return {
+    read: async () => {
+      let seen = await look();
+      // A page still drawing its form shows nothing yet, and one whose script hasn't started
+      // answers nothing: each waited for, as a person would.
+      for (
+        let waited = 0;
+        (seen === undefined || seen.page.fields.length + seen.actions.length === 0) &&
+        waited < FORM_WAIT;
+      ) {
+        await wait(LOOK_STEP);
+        waited += LOOK_STEP;
+        seen = await look();
+      }
+      if (seen === undefined) return { address: '', elements: [] };
+      const { page, actions, blocker } = seen;
+      readAt = page.address;
+      const known = await answersAt(page.address);
+      // A question fillfree never guesses is the person's, or a saved answer's: never the
+      // model's, whoever the plan gives it to. A saved answer code couldn't put in stays where
+      // it is, for the person (SPEC 2.4). So is how they heard of the job: code
+      // says where fillfree found it, and where it didn't, only they know (SPEC 4.14). And so
+      // are their years with a skill: code answers from the resume's dates, never more than they
+      // show, and where it can't, only they know (SPEC 4.14's "never overstate"). And an
+      // assessment is theirs to do, answered or not (SPEC 2.4).
+      const steps = plan(page.fields, known);
+      const assessed = new Set(
+        page.fields.filter((field) => assessmentIn(field) !== undefined).map(({ id }) => id),
+      );
+      const guarded = new Set(
+        steps
+          .filter(
+            (step) =>
+              isNeverGuessed(step.topic) ||
+              CODE_OR_THEIRS.includes(step.topic) ||
+              assessed.has(step.field.id),
+          )
+          .map(({ field }) => field.id),
+      );
+      // Of those, the ones still the person's to answer, as the plan says from the field itself:
+      // a box unticked counts, one locked doesn't. How they heard, or their
+      // years, only where the form needs it: one it doesn't is left empty, as they may leave it.
+      const theirs = new Set(
+        steps
+          .filter(
+            (step) =>
+              step.by === 'person' &&
+              (step.why === 'never-guessed' ||
+                step.why === 'assessment' ||
+                (CODE_OR_THEIRS.includes(step.topic) && step.field.required)),
+          )
+          .map(({ field }) => field.id),
+      );
+      const { came, typed } = answersIn(page.fields, known, await chosenAt(page.address));
+      // An assessment's field, and a button that starts one, show the model none of their words
+      // (SPEC 2.4: "no request is made about it"); one still to do, field or button, is the
+      // run's to stop for, in the page's order (DESIGN 6, "An assessment").
+      const assessments: Found[] = [];
+      for (const step of steps) {
+        if (step.by === 'person' && step.why === 'assessment') {
+          assessments.push({ assessment: step.assessment, label: step.field.label });
+        }
+      }
+      const elements: AgentElement[] = [
+        ...page.fields.map((field) => ({
+          ...elementOf(field),
+          ...(guarded.has(field.id) ? { guarded: true } : {}),
+          ...(theirs.has(field.id) ? { theirs: true } : {}),
+          ...(typed.has(field.id) ? { newWords: true } : {}),
+          ...(assessed.has(field.id) ? { assessment: true } : {}),
+          ...(came.has(field.id) ? { came: came.get(field.id) } : {}),
+        })),
+        ...actions.map(({ id, role, label, locked, submits }) => {
+          const started = assessmentStartedBy(label);
+          if (started !== undefined) assessments.push({ assessment: started, label });
+          return {
+            id,
+            role,
+            label,
+            ...(locked ? { locked } : {}),
+            ...(submits ? { submits } : {}),
+            // One that starts an assessment is the person's to press (SPEC 2.4).
+            ...(started === undefined ? {} : { guarded: true, assessment: true }),
+          };
+        }),
+      ];
+      // The form's own sentence asking applicants not to use AI, as the panel reads it (SPEC 2.4).
+      const asksNoAi = noAiAsked(
+        page.fields.flatMap(({ group, label, hint }) => [group, label, hint]),
+      );
+      return {
+        address: page.address,
+        elements,
+        ...(blocker === undefined ? {} : { blocker }),
+        ...(asksNoAi === undefined ? {} : { asksNoAi }),
+        ...(assessments.length === 0 ? {} : { assessments }),
+      };
+    },
+    codeFirst: async () => {
+      // Once, as every change to the page is: a page with no form, or one that moves on while
+      // code fills it, is filled next turn, if anything, from a fresh read.
+      let filled = 0;
+      const known = await answersAt(readAt);
+      await acting(async (_, { form }) => {
+        const run = await runOn(form, known);
+        filled = run.filled.length + (run.attached !== undefined && 'name' in run.attached ? 1 : 0);
+        const chosen = await chosenAt(readAt);
+        for (const { step, value } of run.filled) {
+          chosen.set(questionOf(step.field), { value, came: cameFrom(step) });
+        }
+        return { done: true };
+      });
+      return filled;
+    },
+    click: (id) => acting(async (send) => outcomeOf(await send('pressAction', { id }))),
+    fill: (id, value) =>
+      acting(async (send, { form }) => {
+        const field = (await send('readPage', {})).fields.find((each) => each.id === id);
+        if (field === undefined) return { done: false, why: WHY.gone };
+        const fitted = fitFor(field, value);
+        if ('why' in fitted) return { done: false, why: fitted.why };
+        // Never another company they're applying to, in words typed as theirs (SPEC 4.14).
+        const named = leftoverTyped(field, fitted.fit, leftoverFor(await answersAt(readAt)));
+        return named.length > 0
+          ? { done: false, why: leftoverWhy(named) }
+          : outcomeOf(await form.fill(id, fitted.fit));
+      }),
+    scroll: (direction) =>
+      acting(async (send) =>
+        (await send('scrollPage', { direction })).done
+          ? { done: true }
+          : { done: false, why: 'the page cannot be scrolled here' },
+      ),
+    goTo: async (url) => {
+      if (navigate === undefined) return { done: false, why: 'this run cannot go to another page' };
+      const went = await navigate(url);
+      // The form is looked for again on the new page, in whichever frame holds it there.
+      where = undefined;
+      return went;
+    },
+    sent: async () => {
+      // Watched a while: a page takes a moment to say how a submit went. A page that moves on
+      // takes its frame with it, and the form is looked for again on the new one.
+      for (let waited = 0; waited <= SENT_WAIT; waited += LOOK_STEP) {
+        const now = await withForm((send) => send('readSent', {})).catch(() => undefined);
+        if (now !== undefined && now.sent !== 'unknown') return now.sent;
+        await wait(LOOK_STEP);
+      }
+      return 'unknown';
+    },
+  };
+}

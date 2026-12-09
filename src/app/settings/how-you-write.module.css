@@ -1,0 +1,61 @@
+/* Settings' "How fillfree writes as you": the polish setting, then each thing fillfree found in
+   their writing as a label over its segmented control, with a line under it on where it's from. */
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.subTitle {
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  align-items: flex-start;
+}
+
+.label {
+  font: var(--type-label);
+}
+
+.line {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* "Your choice." and its link, in one line: the link's words sit at the top of its 44px target,
+   on the line's baseline and in its size, so the line hugs its control as every row's does, and
+   the rest of the target hangs below it, never over the control above. Where the words wrap, as
+   the drafts they changed do, the link goes under them, far enough that its focus ring doesn't
+   touch them. */
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-1);
+  align-items: baseline;
+}
+
+.chosen > button {
+  align-items: flex-start;
+  font: var(--type-small-strong);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

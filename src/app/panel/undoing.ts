@@ -1,0 +1,45 @@
+import type { Desk } from './desk';
+import { askedBy } from './run-words';
+
+/**
+ * Takes out of the page what the runs on this visit put in (SPEC 5's trust item, "can stop or
+ * undo it"), the last first, each only where its field still holds exactly that: a field the
+ * person has changed since is theirs. An answer given on a card is theirs too, and stays. The
+ * page is then looked at afresh, so the form is planned as it stands and can be filled again.
+ * What couldn't be taken out is said by its question, to be changed on the page.
+ */
+export const undoing = (desk: Desk) =>
+  async function undo(): Promise<void> {
+    const before = desk.seen();
+    if (before.is !== 'application' || desk.busy() || desk.put.length === 0) return;
+    const { empty } = desk.formIn(before.tabId, before.frame);
+    if (empty === undefined) return;
+    const stuck: string[] = [];
+    /** A field still holds what fillfree put in: said by its question, in the form's order. */
+    const stillIn = (id: string) => {
+      const step = before.steps.find((each) => each.field.id === id);
+      if (step !== undefined) stuck.unshift(askedBy(step.field));
+    };
+    const pending = desk.put.toReversed();
+    const stands = await desk.alone(async () => {
+      let reached = 0;
+      try {
+        for (; reached < pending.length; reached += 1) {
+          const [id, was] = pending[reached] ?? ['', ''];
+          const result = await empty(id, was);
+          // Gone from the page, or changed by the person since: nothing of fillfree's is left there.
+          if (!result.done && result.why !== 'gone' && result.why !== 'changed') stillIn(id);
+        }
+      } catch {
+        // The page stopped answering partway. What it hadn't reached is still in the form, the
+        // one it was on included, and is said so: an undo cut short is never called done. If
+        // the page itself has gone, the look that follows says that instead.
+        for (const [id] of pending.slice(reached)) stillIn(id);
+      }
+    });
+    // Looked at afresh either way: by now, where nothing changed beside the panel meanwhile.
+    if (stands) await desk.lookNow();
+    // Asked afresh: the look has put something new on show.
+    const after = desk.seen();
+    if (after.is === 'application') desk.show({ ...after, undone: stuck });
+  };

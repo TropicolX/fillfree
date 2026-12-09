@@ -1,0 +1,181 @@
+/* Base styles for every fillfree page and overlay. Values come only from tokens.css. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:where(html) {
+  text-size-adjust: 100%;
+}
+
+:where(body) {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+:where(h1, h2, h3, h4, p, figure, blockquote, dl, dd) {
+  margin: 0;
+}
+
+/* No one-word last lines in running text, as the reference's lead. */
+:where(p, li, figcaption, blockquote) {
+  text-wrap: pretty;
+}
+
+:where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+
+:where(img, svg) {
+  display: block;
+  max-width: 100%;
+}
+
+/* Every control shows where focus is; never removed (DESIGN.md section 6). */
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* A text link's ring has small corners, as every link's does, and room under the words for the
+   underline, which it would otherwise cover. Padding on a link in a line of text moves nothing. A
+   link that draws its own shape, such as a pill, keeps it: this rule weighs nothing. */
+:where(a[href]:focus-visible) {
+  padding-block: var(--space-0-75);
+  border-radius: var(--radius-stop);
+}
+
+/* A brand ground (data-surface="brand") turns every ring inside it yellow: cobalt on cobalt can't be
+   seen. */
+:where([data-surface='brand']) {
+  --focus: var(--focus-on-brand);
+}
+
+/* An inverse surface (a toast: ink in light, near-white in dark) takes the ring that shows on it. */
+:where([data-surface='inverse']) {
+  --focus: var(--focus-on-inverse);
+}
+
+/* Numbers that change in place don't jitter. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every text link answers the pointer as link buttons do: its underline thickens (DESIGN 6). */
+:where(a[href]):hover {
+  text-decoration-thickness: var(--link-underline-active);
+}
+
+/*
+ * A heading that takes focus only so screen readers announce a new screen (SPEC 4.1: focus moves to
+ * each onboarding step's heading), a new question ("answer once"'s next card) or what a press
+ * changed (settings' "Sites you allowed" after a removal; the why card's line as it reads the
+ * company's site, a status) isn't a control, and can't be tabbed to, so it draws no ring. Every
+ * control keeps its ring.
+ */
+:is(h1, h2, h3, [role='status'])[tabindex='-1']:focus {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- not a control (above) */
+  outline: none;
+}
+
+/*
+ * When a moment starts after its screen appears (SPEC 4.1): `data-at="3"` is three staggers in.
+ * Set through `at()` (moment.ts), whose type allows only the staggers that have a rule here.
+ */
+[data-at='1'] {
+  --at: calc(1 * var(--moment-stagger));
+}
+
+[data-at='2'] {
+  --at: calc(2 * var(--moment-stagger));
+}
+
+[data-at='3'] {
+  --at: calc(3 * var(--moment-stagger));
+}
+
+[data-at='4'] {
+  --at: calc(4 * var(--moment-stagger));
+}
+
+[data-at='5'] {
+  --at: calc(5 * var(--moment-stagger));
+}
+
+[data-at='6'] {
+  --at: calc(6 * var(--moment-stagger));
+}
+
+[data-at='7'] {
+  --at: calc(7 * var(--moment-stagger));
+}
+
+[data-at='8'] {
+  --at: calc(8 * var(--moment-stagger));
+}
+
+[data-at='9'] {
+  --at: calc(9 * var(--moment-stagger));
+}
+
+[data-at='10'] {
+  --at: calc(10 * var(--moment-stagger));
+}
+
+[data-at='11'] {
+  --at: calc(11 * var(--moment-stagger));
+}
+
+[data-at='12'] {
+  --at: calc(12 * var(--moment-stagger));
+}
+
+[data-at='13'] {
+  --at: calc(13 * var(--moment-stagger));
+}
+
+[data-at='14'] {
+  --at: calc(14 * var(--moment-stagger));
+}
+
+[data-at='15'] {
+  --at: calc(15 * var(--moment-stagger));
+}
+
+[data-at='16'] {
+  --at: calc(16 * var(--moment-stagger));
+}
+
+[data-at='17'] {
+  --at: calc(17 * var(--moment-stagger));
+}
+
+[data-at='18'] {
+  --at: calc(18 * var(--moment-stagger));
+}
+
+[data-at='19'] {
+  --at: calc(19 * var(--moment-stagger));
+}
+
+[data-at='20'] {
+  --at: calc(20 * var(--moment-stagger));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Nothing moves: no keyframe animations, and transitions only fade. Loading is shown by still
+     skeletons and words (DESIGN.md section 6), so nothing depends on an animation. */
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-property: opacity !important;
+    transition-duration: var(--duration-quick) !important;
+    scroll-behavior: auto !important;
+  }
+}

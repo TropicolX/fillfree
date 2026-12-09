@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { sentDay, toldHeading, toldLine } from './told-words';
+
+/* The words of "what you told them", around a made-up day. */
+
+const NOW = new Date(2026, 11, 6, 12, 0);
+const DEC_3 = new Date(2026, 11, 3, 9, 30).getTime();
+const LAST_YEAR = new Date(2025, 2, 14, 9, 30).getTime();
+const NBSP = ' ';
+
+describe('what you told them, in words', () => {
+  it('says the day it was sent, with its year only from another year', () => {
+    expect(sentDay(DEC_3, NOW)).toBe(`3${NBSP}December`);
+    expect(sentDay(LAST_YEAR, NOW)).toBe(`14${NBSP}March${NBSP}2025`);
+  });
+
+  it('says when they applied, once, twice or more', () => {
+    expect(toldLine('Harbour Ferries', [{ sentAt: DEC_3 }], NOW)).toBe(
+      `You applied to Harbour Ferries on 3${NBSP}December.`,
+    );
+    expect(toldLine('Harbour Ferries', [{ sentAt: DEC_3 }, { sentAt: LAST_YEAR }], NOW)).toBe(
+      'You applied to Harbour Ferries twice before.',
+    );
+    expect(
+      toldLine('Harbour Ferries', [{ sentAt: DEC_3 }, { sentAt: DEC_3 }, { sentAt: 1 }], NOW),
+    ).toBe('You applied to Harbour Ferries 3 times before.');
+  });
+
+  it('heads each application with its title and day', () => {
+    expect(toldHeading({ title: 'Fleet Planner', sentAt: DEC_3 }, NOW)).toBe(
+      `Fleet Planner, 3${NBSP}December`,
+    );
+  });
+});

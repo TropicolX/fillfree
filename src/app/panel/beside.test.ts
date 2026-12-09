@@ -1,0 +1,447 @@
+import { describe, expect, it } from 'vitest';
+import { MessageError } from '../../messaging/protocol';
+import type { Field } from '../../page/snapshot/fields';
+import { formIn, lookBeside, watchBeside, type Tabs, type Turned, type Turns } from './beside';
+
+/* Which tab the side panel is beside, and which frame of it holds a form fillfree reads. */
+
+const APPLICATION = 'https://job-boards.greenhouse.io/practice-studio/jobs/4100';
+const PAGE = { title: 'Harbour Pilot at Practice Studio', fields: [] };
+const nobody = () => new MessageError('NoReceiver', 'Nothing answered readPage.');
+
+let ids = 0;
+const question = (label: string): Field => ({
+  id: `e${String((ids += 1))}`,
+  kind: 'text',
+  label,
+  group: '',
+  hint: '',
+  value: '',
+  options: [],
+  required: false,
+  locked: false,
+  limits: {},
+});
+
+/** What one frame's script answers, by the name it answers under. */
+interface Frame {
+  frame: string;
+  title: string;
+  fields: Field[];
+}
+
+/**
+ * A look at one showing tab whose frames' scripts are `frames(attempt)`: asked, the first one not
+ * left out answers, as the browser hands back the first answer. What the look cost is kept: each
+ * ask with the names it left out, and each wait.
+ */
+function looking(
+  tab: { id?: number; url?: string } | undefined,
+  frames: (attempt: number) => Frame[] = () => [{ frame: 'top', ...PAGE }],
+) {
+  const seen = { asked: [] as string[][], waited: [] as number[] };
+  const said: (number | undefined)[] = [];
+  const look = lookBeside({
+    tabs: { query: () => Promise.resolve(tab === undefined ? [] : [tab]) },
+    at: 1_700,
+    read: (_tabId, notTo, at) => {
+      seen.asked.push([...notTo]);
+      said.push(at);
+      const answer = frames(seen.waited.length + 1).find(({ frame }) => !notTo.includes(frame));
+      return answer === undefined ? Promise.reject(nobody()) : Promise.resolve(answer);
+    },
+    wait: (ms) => {
+      seen.waited.push(ms);
+      return Promise.resolve();
+    },
+  });
+  return { look, seen, said };
+}
+
+describe('looking at the tab beside the panel', () => {
+  it('reads an application page: its title, its questions and the name its script answers under', async () => {
+    const { look, seen, said } = looking({ id: 7, url: APPLICATION });
+
+    // With the tab's address, which fillfree may see on a job board.
+    expect(await look).toEqual({
+      is: 'application',
+      tabId: 7,
+      frame: 'top',
+      ...PAGE,
+      address: APPLICATION,
+    });
+    // Asked once, then once more leaving that script out, to hear that no other is there.
+    expect(seen).toEqual({ asked: [[], ['top']], waited: [] });
+    // Each time saying when the look began.
+    expect(said).toEqual([1_700, 1_700]);
+  });
+
+  it('reads the form’s own add buttons in its frame, and says none where it has none', async () => {
+    const board = { frame: 'board', title: 'Job Application', fields: [question('Email')] };
+    const asked: [number, string][] = [];
+    const look = lookBeside({
+      tabs: { query: () => Promise.resolve([{ id: 7 }]) },
+      read: (_tabId, notTo) =>
+        notTo.includes('board') ? Promise.reject(nobody()) : Promise.resolve(board),
+      adds: (tabId, frame) => {
+        asked.push([tabId, frame]);
+        return Promise.resolve([{ id: 'e9', section: 'Work Experience' }]);
+      },
+    });
+
+    expect(await look).toEqual({
+      is: 'application',
+      tabId: 7,
+      ...board,
+      adds: [{ id: 'e9', section: 'Work Experience' }],
+    });
+    expect(asked).toEqual([[7, 'board']]);
+    // A form with none, or whose buttons can't be read, has no adds.
+    const none = lookBeside({
+      tabs: { query: () => Promise.resolve([{ id: 7 }]) },
+      read: (_tabId, notTo) =>
+        notTo.includes('board') ? Promise.reject(nobody()) : Promise.resolve(board),
+      adds: () => Promise.reject(new Error('no script')),
+    });
+    expect(await none).toEqual({ is: 'application', tabId: 7, ...board });
+  });
+
+  it('leaves a LinkedIn page unread until the person asks, a page at a time', async () => {
+    const job = 'https://www.linkedin.com/jobs/view/4100/?trk=feed';
+    const reads: string[][] = [];
+    const lookAt = (url: string, asked: (tabId: number, page: string) => boolean) =>
+      lookBeside({
+        tabs: { query: () => Promise.resolve([{ id: 7, url }]) },
+        read: (_tabId, notTo) => {
+          reads.push([...notTo]);
+          return notTo.includes('top')
+            ? Promise.reject(nobody())
+            : Promise.resolve({ frame: 'top', ...PAGE });
+        },
+        adds: () => Promise.resolve([]),
+        asked,
+      });
+
+    // Not asked: nothing is read, and the page is named without what's after its path.
+    expect(await lookAt(job, () => false)).toEqual({
+      is: 'ask',
+      tabId: 7,
+      page: 'https://www.linkedin.com/jobs/view/4100/',
+    });
+    expect(reads).toEqual([]);
+    // Asked for this page of this tab: read as any application page.
+    const asked = (tabId: number, page: string) =>
+      tabId === 7 && page === 'https://www.linkedin.com/jobs/view/4100/';
+    expect(await lookAt(job, asked)).toMatchObject({ is: 'application', frame: 'top' });
+    // Another page of the tab is asked for again.
+    expect(await lookAt('https://www.linkedin.com/jobs/view/4200/', asked)).toMatchObject({
+      is: 'ask',
+    });
+  });
+
+  it('takes each job picked in LinkedIn’s search for a page of its own', async () => {
+    const lookAt = (url: string, asked: (tabId: number, page: string) => boolean) =>
+      lookBeside({
+        tabs: { query: () => Promise.resolve([{ id: 7, url }]) },
+        read: () => Promise.reject(nobody()),
+        adds: () => Promise.resolve([]),
+        asked,
+      });
+    const search = 'https://www.linkedin.com/jobs/search/?currentJobId=4100&keywords=pilot';
+
+    // The job open is part of the page; the search's other words aren't.
+    expect(await lookAt(search, () => false)).toEqual({
+      is: 'ask',
+      tabId: 7,
+      page: 'https://www.linkedin.com/jobs/search/?currentJobId=4100',
+    });
+    const asked = (_tabId: number, page: string) =>
+      page === 'https://www.linkedin.com/jobs/search/?currentJobId=4100';
+    expect(
+      await lookAt('https://www.linkedin.com/jobs/search/?currentJobId=4200&keywords=pilot', asked),
+    ).toMatchObject({ is: 'ask', page: 'https://www.linkedin.com/jobs/search/?currentJobId=4200' });
+  });
+
+  it('reads a board’s form in a frame of a page it can’t see the address of', async () => {
+    // An employer's own careers page: no address for the panel, and one script, in the frame.
+    const embedded = { frame: 'board', title: 'Job Application', fields: [question('Email')] };
+    const { look } = looking({ id: 7 }, () => [embedded]);
+
+    expect(await look).toEqual({ is: 'application', tabId: 7, ...embedded });
+  });
+
+  it('takes the address of the page the form is on, a frame’s before the tab’s', async () => {
+    // An employer's careers page fillfree may see, holding a board's form in a frame.
+    const at = 'https://job-boards.greenhouse.io/embed/job_app?for=northwind&token=4417702';
+    const embedded = { frame: 'board', title: 'Job Application', fields: [question('Email')] };
+    const careers = { id: 7, url: 'https://careers.northwind.example/jobs/pilot' };
+
+    expect(await looking(careers, () => [{ ...embedded, address: at }]).look).toMatchObject({
+      is: 'application',
+      frame: 'board',
+      address: at,
+    });
+    // One it can't see the address of.
+    expect(await looking({ id: 7 }, () => [{ ...embedded, address: at }]).look).toMatchObject({
+      address: at,
+    });
+  });
+
+  it('of several frames that answer, takes the one with the most questions as the form', async () => {
+    const top = { frame: 'top', title: 'Careers', fields: [] };
+    const search = { frame: 'search', title: 'Search jobs', fields: [question('Keywords')] };
+    const board = {
+      frame: 'board',
+      title: 'Job Application',
+      fields: [question('First name'), question('Email')],
+    };
+    const { look, seen } = looking({ id: 7, url: APPLICATION }, () => [top, search, board]);
+
+    expect(await look).toMatchObject({
+      is: 'application',
+      frame: 'board',
+      title: 'Job Application',
+    });
+    expect(seen.asked).toEqual([[], ['top'], ['top', 'search'], ['top', 'search', 'board']]);
+  });
+
+  it('with no tab at all, asks nothing', async () => {
+    const { look, seen } = looking(undefined);
+
+    expect(await look).toEqual({ is: 'elsewhere' });
+    expect(seen.asked).toEqual([]);
+  });
+
+  it.each([
+    ['a page of a site fillfree can’t see, so with no address', { id: 7 }],
+    ['a page that isn’t an application', { id: 7, url: 'https://example.com/careers' }],
+  ])('asks %s twice, and when nothing answers it’s elsewhere', async (_what, tab) => {
+    const { look, seen } = looking(tab, () => []);
+
+    expect(await look).toEqual({ is: 'elsewhere' });
+    expect(seen).toEqual({ asked: [[], []], waited: [150] });
+  });
+
+  it('asks again when the script isn’t there yet, as on a page that has only just loaded', async () => {
+    const { look, seen } = looking({ id: 7, url: APPLICATION }, (attempt) =>
+      attempt === 1 ? [] : [{ frame: 'top', ...PAGE }],
+    );
+
+    expect(await look).toEqual({
+      is: 'application',
+      tabId: 7,
+      frame: 'top',
+      ...PAGE,
+      address: APPLICATION,
+    });
+    expect(seen.waited).toEqual([150]);
+  });
+
+  it('after three tries with no answer, an application page is one opened before fillfree was there', async () => {
+    const { look, seen } = looking({ id: 7, url: APPLICATION }, () => []);
+
+    expect(await look).toEqual({ is: 'unread', tabId: 7 });
+    expect(seen).toEqual({ asked: [[], [], []], waited: [150, 150] });
+  });
+
+  it('doesn’t ask again when a script answered and it went wrong', async () => {
+    const broke = new MessageError('ZodError', 'The page gave a field no kind.');
+    let asked = 0;
+    const look = lookBeside({
+      tabs: { query: () => Promise.resolve([{ id: 7, url: APPLICATION }]) },
+      read: () => {
+        asked += 1;
+        return Promise.reject(broke);
+      },
+      wait: () => Promise.resolve(),
+    });
+
+    await expect(look).rejects.toBe(broke);
+    expect(asked).toBe(1);
+  });
+
+  it('stops asking a tab whose script keeps answering under new names', async () => {
+    let made = 0;
+    const look = lookBeside({
+      tabs: { query: () => Promise.resolve([{ id: 7, url: APPLICATION }]) },
+      read: () => Promise.resolve({ frame: `frame-${String((made += 1))}`, ...PAGE }),
+      wait: () => Promise.resolve(),
+    });
+
+    expect(await look).toMatchObject({ is: 'application', frame: 'frame-1' });
+    expect(made).toBe(12);
+  });
+});
+
+/** The window the panel is in, in these tests. */
+const OWN = 1;
+
+/** The browser's tab events, to fire by hand, and a watch on them from a panel in window 1. */
+function events() {
+  type Activated = Parameters<Tabs['onActivated']['addListener']>[0];
+  type Updated = Parameters<Tabs['onUpdated']['addListener']>[0];
+  const activated = new Set<Activated>();
+  const updated = new Set<Updated>();
+  const tabs: Pick<Tabs, 'onActivated' | 'onUpdated'> = {
+    onActivated: {
+      addListener: (listener) => activated.add(listener),
+      removeListener: (listener) => activated.delete(listener),
+    },
+    onUpdated: {
+      addListener: (listener) => updated.add(listener),
+      removeListener: (listener) => updated.delete(listener),
+    },
+  };
+  const turned = new Set<Parameters<Turns>[0]>();
+  const turns: Turns = (heard) => {
+    turned.add(heard);
+    return () => turned.delete(heard);
+  };
+  const heard: (Turned | undefined)[] = [];
+  return {
+    /** Starts watching, once the panel's window is known. */
+    watch: async (windowOf = () => Promise.resolve<number | undefined>(OWN)) => {
+      const stop = watchBeside((turn) => heard.push(turn), tabs, turns, windowOf);
+      await Promise.resolve();
+      return stop;
+    },
+    /** What the watch said, in turn: nothing for a tab chosen or loaded, else where a form turned. */
+    heard,
+    activate: (windowId = OWN) => {
+      for (const listener of activated) listener({ tabId: 7, windowId });
+    },
+    turn: (where: Turned) => {
+      for (const each of turned) each(where);
+    },
+    update: (...args: Parameters<Updated>) => {
+      for (const listener of updated) listener(...args);
+    },
+    listening: () => activated.size + updated.size + turned.size,
+  };
+}
+
+const showing = (id: number, windowId = OWN) => ({ id, active: true, windowId });
+
+describe('watching the tab beside the panel', () => {
+  it('says so when another tab is chosen, or the one showing loads or changes its address', async () => {
+    const { watch, heard, activate, update } = events();
+    await watch();
+
+    activate();
+    expect(heard).toHaveLength(1);
+    update(7, { status: 'complete' }, showing(7));
+    expect(heard).toHaveLength(2);
+    // A form of several pages moves on without loading again.
+    update(7, { url: `${APPLICATION}/application` }, showing(7));
+    expect(heard).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('says nothing for a tab that isn’t showing, or for a change that isn’t a new page', async () => {
+    const { watch, heard, update } = events();
+    await watch();
+
+    update(8, { status: 'complete' }, { ...showing(8), active: false });
+    update(7, { status: 'loading' }, showing(7));
+    update(7, {}, showing(7));
+    expect(heard).toEqual([]);
+  });
+
+  it('says nothing for a tab chosen or loaded in another window: it isn’t beside the panel', async () => {
+    const { watch, heard, activate, update } = events();
+    await watch();
+
+    activate(2);
+    update(9, { status: 'complete' }, showing(9, 2));
+    expect(heard).toEqual([]);
+  });
+
+  it('counts every window’s tabs while its own window is unknown', async () => {
+    const { watch, heard, activate, update } = events();
+    await watch(() => Promise.reject(new Error('no window')));
+
+    activate(2);
+    update(9, { status: 'complete' }, showing(9, 2));
+    expect(heard).toHaveLength(2);
+  });
+
+  it('says where, when fillfree’s script on a page says its form has another page', async () => {
+    const { watch, heard, turn } = events();
+    await watch();
+
+    turn({ tabId: 7, frame: 'board' });
+    turn({ tabId: 9, frame: 'employer' });
+    // Whether it's the form shown is the panel's to say: it knows which tab and frame that is.
+    expect(heard).toEqual([
+      { tabId: 7, frame: 'board' },
+      { tabId: 9, frame: 'employer' },
+    ]);
+  });
+
+  it('stops when asked', async () => {
+    const { watch, heard, activate, update, turn, listening } = events();
+    const stop = await watch();
+    expect(listening()).toBe(3);
+
+    stop();
+    activate();
+    update(7, { status: 'complete' }, showing(7));
+    turn({ tabId: 7, frame: 'board' });
+    expect(heard).toEqual([]);
+    expect(listening()).toBe(0);
+  });
+});
+
+describe('the form in a tab, for a run', () => {
+  it('reads and fills through fillfree’s own messages to the tab’s script', async () => {
+    const sent: unknown[] = [];
+    const form = formIn(7, 'this-frame', (envelope) => {
+      sent.push(envelope);
+      const { type } = envelope as { type: string };
+      return Promise.resolve(
+        type === 'readPage'
+          ? { ok: true, value: { frame: 'this-frame', ...PAGE, address: APPLICATION } }
+          : type === 'readChoices'
+            ? { ok: true, value: { options: [{ label: 'Yes', value: 'Yes', chosen: false }] } }
+            : { ok: true, value: { done: true, value: 'Linnea' } },
+      );
+    });
+    const fit = { kind: 'text' as const, text: 'Linnea', sure: true };
+
+    expect(await form.read()).toEqual([]);
+    expect(await form.fill('e1', fit)).toEqual({ done: true, value: 'Linnea' });
+    expect(await form.choices?.('e2')).toEqual([{ label: 'Yes', value: 'Yes', chosen: false }]);
+    // Each for that frame's script by name: a field's ID means something only where it was read.
+    expect(sent).toEqual([
+      // With no time: a run's read isn't a look, and moves nothing the page's script measures.
+      { fillfree: 1, type: 'readPage', payload: {}, to: 'this-frame' },
+      { fillfree: 1, type: 'fillField', payload: { id: 'e1', fit }, to: 'this-frame' },
+      { fillfree: 1, type: 'readChoices', payload: { id: 'e2' }, to: 'this-frame' },
+    ]);
+  });
+
+  it('reads and presses the form’s add buttons through its frame’s script', async () => {
+    const sent: unknown[] = [];
+    const form = formIn(7, 'this-frame', (envelope) => {
+      sent.push(envelope);
+      const { type } = envelope as { type: string };
+      return Promise.resolve(
+        type === 'readAdds'
+          ? { ok: true, value: { adds: [{ id: 'e9', section: 'Education' }] } }
+          : { ok: true, value: { done: true, value: 'Education' } },
+      );
+    });
+
+    expect(await form.adds?.()).toEqual([{ id: 'e9', section: 'Education' }]);
+    expect(await form.add?.('e9')).toEqual({ done: true, value: 'Education' });
+    expect(sent).toEqual([
+      { fillfree: 1, type: 'readAdds', payload: {}, to: 'this-frame' },
+      { fillfree: 1, type: 'pressAdd', payload: { id: 'e9' }, to: 'this-frame' },
+    ]);
+  });
+
+  it('fails when the script has gone, so a run stops there', async () => {
+    const form = formIn(7, 'this-frame', () => Promise.resolve(undefined));
+
+    await expect(form.read()).rejects.toMatchObject({ remoteName: 'NoReceiver' });
+  });
+});

@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest';
+import type { Step } from '../../engine/plan';
+import { field } from './application-world';
+import { holdRings, ringsOf, type AgentRing, type RingLine } from './rings';
+import type { RunState } from './run-words';
+import type { Seen } from './seen';
+
+/* The fields ringed on the page beside the panel, as the panel's state says, on a made-up form. */
+
+const NAME: Step = { field: field('e1', 'Name'), topic: 'full-name', by: 'nobody', why: 'filled' };
+const WHY: Step = { field: field('e2', 'Why us?'), topic: 'question', by: 'model' };
+const SPONSOR: Step = {
+  field: field('e3', 'Will you need sponsorship?'),
+  topic: 'visa-sponsorship',
+  by: 'person',
+  why: 'never-guessed',
+};
+const LETTER: Step = { field: field('e4', 'Cover letter'), topic: 'cover-letter', by: 'upload' };
+const EMAIL: Step = {
+  field: field('e5', 'Email'),
+  topic: 'email',
+  by: 'code',
+  from: 'profile',
+  fit: { kind: 'text', text: 'linnea.h@example.com', sure: true },
+};
+
+/** The panel beside an application, in a run's state, with its steps as they stand. */
+const beside = (
+  run: RunState,
+  steps: Step[],
+  unsure: string[] = [],
+  tabId = 7,
+  frame = 'top',
+): Seen => ({
+  is: 'application',
+  tabId,
+  frame,
+  title: 'Harbour Pilot',
+  steps,
+  proposed: [],
+  run,
+  filled: [],
+  unsure,
+  aside: [],
+  said: null,
+  opening: null,
+  typed: [],
+  found: null,
+  resumeKept: false,
+  kept: [],
+  leftover: null,
+  undoable: false,
+  undone: null,
+  canTone: false,
+  noAi: null,
+  told: null,
+  changeable: false,
+  changing: null,
+  story: null,
+  tap: null,
+  storyOffer: null,
+  drafts: [],
+});
+
+const FILLED: RunState = { state: 'filled', filled: 2, total: 5, yours: 3 };
+
+describe('what’s ringed on the page', () => {
+  it('after a run, each field still the person’s and each one filled unsure, once each', () => {
+    const seen = beside(FILLED, [NAME, WHY, SPONSOR, LETTER], ['e1', 'e3']);
+
+    expect(ringsOf(seen)).toEqual({ tabId: 7, frame: 'top', ids: ['e2', 'e3', 'e4', 'e1'] });
+  });
+
+  it('after a finished run, a fill it tried that didn’t take', () => {
+    // The email stayed code's: the page didn't take it.
+    expect(ringsOf(beside(FILLED, [NAME, EMAIL, SPONSOR]))?.ids).toEqual(['e5', 'e3']);
+  });
+
+  it('nothing before "Fill it", or while a run is on, and not what a run can still fill', () => {
+    expect(
+      ringsOf(beside({ state: 'ready', fillable: 1, total: 3 }, [EMAIL, SPONSOR])),
+    ).toBeUndefined();
+    expect(ringsOf(beside({ state: 'filling' }, [EMAIL, SPONSOR]))).toBeUndefined();
+    // Stopped, what code can still fill is "Fill the rest"'s, not the person's.
+    const stopped = beside({ state: 'stopped', filled: 1, total: 3 }, [EMAIL, SPONSOR]);
+    expect(ringsOf(stopped)?.ids).toEqual(['e3']);
+    expect(ringsOf({ is: 'elsewhere' })).toBeUndefined();
+  });
+
+  it('every field the person has, where there’s nothing fillfree can fill', () => {
+    expect(ringsOf(beside({ state: 'nothing', yours: 2 }, [WHY, SPONSOR]))?.ids).toEqual([
+      'e2',
+      'e3',
+    ]);
+  });
+});
+
+describe('keeping the rings in step with the panel', () => {
+  /** A panel whose state the test sets, and a line that writes down what it's asked. */
+  function world(first: Seen) {
+    let seen = first;
+    const listeners = new Set<() => void>();
+    const said: string[] = [];
+    const panel = {
+      seen: () => seen,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    // The page's end of the line, which the test can take away as a load does.
+    const ends: { gone: boolean }[] = [];
+    const lineTo = (tabId: number): RingLine => {
+      said.push(`open ${String(tabId)}`);
+      const end = { gone: false };
+      ends.push(end);
+      return {
+        ask: (frame, ids, acting) =>
+          said.push(
+            `ask ${frame} ${ids.join(',')}${acting === undefined ? '' : ` ${acting.doing} ${acting.id}`}`,
+          ),
+        letGo: () => said.push(`let go ${String(tabId)}`),
+        gone: () => end.gone,
+      };
+    };
+    const becomes = (next: Seen) => {
+      seen = next;
+      for (const listener of listeners) listener();
+    };
+    return { panel, lineTo, said, becomes, ends };
+  }
+
+  it('holds a line while there’s something to ring, asks again only when it changes, and lets go', () => {
+    const { panel, lineTo, said, becomes } = world(beside(FILLED, [WHY, SPONSOR]));
+
+    const stop = holdRings(panel, lineTo);
+    becomes(beside(FILLED, [WHY, SPONSOR]));
+    // The person answered one on its card.
+    becomes(beside(FILLED, [WHY, { ...SPONSOR, by: 'nobody', why: 'filled' }]));
+    becomes(beside(FILLED, [{ ...WHY, by: 'nobody', why: 'filled' }]));
+    becomes(beside(FILLED, [SPONSOR]));
+    stop();
+
+    expect(said).toEqual([
+      'open 7',
+      'ask top e2,e3',
+      'ask top e2',
+      'let go 7',
+      'open 7',
+      'ask top e3',
+      'let go 7',
+    ]);
+  });
+
+  it('lets go of one tab’s line for another’s, and holds none beside anything else', () => {
+    const { panel, lineTo, said, becomes } = world(beside(FILLED, [SPONSOR]));
+
+    holdRings(panel, lineTo);
+    becomes(beside(FILLED, [WHY], [], 9));
+    becomes({ is: 'elsewhere' });
+
+    expect(said).toEqual(['open 7', 'ask top e3', 'let go 7', 'open 9', 'ask top e2', 'let go 9']);
+  });
+
+  it('holds a new line for a page loaded again, never asking over the old one', () => {
+    const { panel, lineTo, said, becomes, ends } = world(
+      beside({ state: 'nothing', yours: 1 }, [SPONSOR]),
+    );
+
+    holdRings(panel, lineTo);
+    // The page loads again: its script starts under a new name, and the old line's end is gone.
+    const [first] = ends;
+    if (first !== undefined) first.gone = true;
+    becomes(beside({ state: 'nothing', yours: 1 }, [SPONSOR], [], 7, 'after-load'));
+
+    expect(said).toEqual(['open 7', 'ask top e3', 'let go 7', 'open 7', 'ask after-load e3']);
+  });
+
+  it('holds a new line in place of one whose end went, though the fields are the same', () => {
+    const { panel, lineTo, said, becomes, ends } = world(beside(FILLED, [SPONSOR]));
+
+    holdRings(panel, lineTo);
+    const [first] = ends;
+    if (first !== undefined) first.gone = true;
+    becomes(beside(FILLED, [SPONSOR]));
+
+    expect(said).toEqual(['open 7', 'ask top e3', 'let go 7', 'open 7', 'ask top e3']);
+  });
+
+  it('rings what the agent is acting on over the same line, beside the person’s on its frame, in one ask', () => {
+    const READY: RunState = { state: 'ready', fillable: 1, total: 5 };
+    const { panel, lineTo, said, becomes } = world(beside(READY, [WHY, SPONSOR]));
+    let acting: AgentRing | undefined;
+    const listeners = new Set<() => void>();
+    const agent = {
+      acting: () => acting,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const acts = (next: AgentRing | undefined) => {
+      acting = next;
+      for (const listener of listeners) listener();
+    };
+
+    const stop = holdRings(panel, lineTo, agent);
+    acts({ tabId: 7, frame: 'top', id: 'e5', doing: 'filling' });
+    acts(undefined);
+    // A run that has had its go rings the person's fields, and the agent's beside them.
+    becomes(beside(FILLED, [WHY, SPONSOR]));
+    acts({ tabId: 7, frame: 'top', id: 'e9', doing: 'pressing' });
+    // The agent at work in another frame rings only there.
+    acts({ tabId: 7, frame: 'board', id: 'e2', doing: 'filling' });
+    acts(undefined);
+    stop();
+
+    expect(said).toEqual([
+      'open 7',
+      'ask top  filling e5',
+      'let go 7',
+      'open 7',
+      'ask top e2,e3',
+      'ask top e2,e3 pressing e9',
+      'let go 7',
+      'open 7',
+      'ask board  filling e2',
+      'let go 7',
+      'open 7',
+      'ask top e2,e3',
+      'let go 7',
+    ]);
+    expect(listeners.size).toBe(0);
+  });
+});

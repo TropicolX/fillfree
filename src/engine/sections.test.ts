@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import type { Field } from '../page/snapshot/fields';
+import type { Topic } from './classify';
+import type { Step } from './plan';
+import { sectionOf, sectionsOf } from './sections';
+
+/** A planned field: its topic, and who answers it ('nobody' once it holds something). */
+const step = (topic: Topic, by: 'code' | 'person' | 'model' | 'nobody'): Step => {
+  const field = { id: topic, kind: 'text', label: topic } as Field;
+  if (by === 'code') {
+    return { field, topic, by, from: 'profile', fit: { kind: 'text', text: 'x', sure: true } };
+  }
+  if (by === 'person') return { field, topic, by, why: 'missing' };
+  if (by === 'nobody') return { field, topic, by, why: 'filled' };
+  return { field, topic, by };
+};
+
+const states = (steps: Step[], phase: Parameters<typeof sectionsOf>[1]) =>
+  sectionsOf(steps, phase).map(({ label, state }) => `${label}: ${state}`);
+
+describe('the side panel’s sections', () => {
+  it('puts each field in its section by topic, and anything else among the questions', () => {
+    expect(sectionOf('linkedin')).toBe('Contact details');
+    expect(sectionOf('location')).toBe('Contact details');
+    expect(sectionOf('current-title')).toBe('Experience');
+    expect(sectionOf('resume')).toBe('Documents');
+    expect(sectionOf('visa-sponsorship')).toBe('Questions');
+    expect(sectionOf('unknown')).toBe('Questions');
+  });
+
+  it('names only the sections the form has, in order, none current before the run', () => {
+    const form = [
+      step('visa-sponsorship', 'person'),
+      step('first-name', 'code'),
+      step('current-company', 'code'),
+    ];
+    expect(states(form, 'ready')).toEqual([
+      'Contact details: upcoming',
+      'Experience: upcoming',
+      'Questions: upcoming',
+    ]);
+  });
+
+  it('while filling, checks off what’s full, and the first section code still fills is current', () => {
+    const form = [
+      step('first-name', 'nobody'),
+      step('email', 'nobody'),
+      step('current-company', 'code'),
+      step('question', 'model'),
+    ];
+    expect(states(form, 'filling')).toEqual([
+      'Contact details: done',
+      'Experience: current',
+      'Questions: upcoming',
+    ]);
+  });
+
+  it('once over, the first section with anything left is current: the person’s', () => {
+    const form = [
+      step('first-name', 'nobody'),
+      step('current-company', 'nobody'),
+      step('visa-sponsorship', 'person'),
+      step('question', 'model'),
+    ];
+    expect(states(form, 'over')).toEqual([
+      'Contact details: done',
+      'Experience: done',
+      'Questions: current',
+    ]);
+  });
+
+  it('stopped part way, the section it stopped in is current', () => {
+    const form = [step('first-name', 'nobody'), step('email', 'code'), step('question', 'model')];
+    expect(states(form, 'over')).toEqual(['Contact details: current', 'Questions: upcoming']);
+  });
+});

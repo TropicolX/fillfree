@@ -1,0 +1,95 @@
+import type { PageServices } from './pages';
+import { Segmented } from '../ui/components/Tabs';
+import { Toasts } from '../ui/components/Toast';
+import type { ThemePreference } from '../ui/theme';
+import { ApplyingForYou } from './settings/ApplyingForYou';
+import { HowYouWrite } from './settings/HowYouWrite';
+import { JobFeed } from './settings/JobFeed';
+import { MicrophoneSetting } from './settings/MicrophoneSetting';
+import { QuestionsNotAsked } from './settings/QuestionsNotAsked';
+import { Sites } from './settings/Sites';
+import { Usage } from './settings/Usage';
+import { YourAi } from './settings/YourAi';
+import { YourData } from './settings/YourData';
+import styles from './shell.module.css';
+import { useTheme } from './theme';
+
+const THEMES: readonly { id: ThemePreference; title: string }[] = [
+  { id: 'light', title: 'Light' },
+  { id: 'dark', title: 'Dark' },
+  { id: 'system', title: 'System' },
+];
+
+/**
+ * Settings: the person's AI, what fillfree asked of it, how far it goes when it applies, the
+ * kinds of question it leaves to them, how it writes as them, the feed, the sites it may use,
+ * appearance, their data, and last a line on fillfree itself: its version, its licence and the
+ * third-party notices, both of which ship in the build.
+ */
+export function SettingsPage({
+  connections,
+  test,
+  remove,
+  modelChange,
+  keyChange,
+  connectAi,
+  usage,
+  data,
+  agent,
+  notAsked,
+  voice,
+  employers,
+  sites,
+  microphone,
+  opensAt,
+  version,
+}: PageServices) {
+  const { preference, choose } = useTheme();
+  return (
+    <div className={styles['sections']}>
+      <YourAi
+        connections={connections}
+        test={test}
+        remove={remove}
+        {...modelChange}
+        {...keyChange}
+        onConnect={connectAi}
+      />
+      <Usage usage={usage} connections={connections} />
+      <ApplyingForYou {...agent} />
+      <QuestionsNotAsked {...notAsked} />
+      <HowYouWrite {...voice} />
+      <JobFeed {...employers} />
+      <Sites sites={sites} connections={connections} />
+      <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
+      <section className={styles['section']} aria-labelledby="settings-appearance">
+        <h2 id="settings-appearance" className={styles['sectionTitle']}>
+          Appearance
+        </h2>
+        <p className={styles['sectionText']}>Light, dark, or whatever your computer is set to.</p>
+        <Segmented
+          label="Theme"
+          options={THEMES}
+          value={preference}
+          onChange={(id) => {
+            const theme = THEMES.find((option) => option.id === id);
+            if (theme) choose(theme.id);
+          }}
+        />
+      </section>
+      <YourData {...data} />
+      <p className={styles['about']}>
+        fillfree {version}, free software under the{' '}
+        <a href="/LICENSE.txt" target="_blank" rel="noreferrer">
+          AGPL-3.0-or-later
+        </a>
+        .{' '}
+        <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
+          Third-party notices
+        </a>
+        .
+      </p>
+      <Toasts />
+    </div>
+  );
+}

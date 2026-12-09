@@ -1,0 +1,303 @@
+{
+  "Nell": [
+    {
+      "sent": "33b4bcbba8556bcb1f66342bccffc0bf33433bd9b325cacfee6c9891a675178c",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "I want to learn the planning side properly. I'd like a role where I can keep growing. The people at Northwind are a reason for me too."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1189, "outputTokens": 374 }
+    },
+    {
+      "sent": "ba92298046687e08d80f7caa719e3940150912f2920a07b16bd76eed6eecda28",
+      "name": "answer",
+      "value": {
+        "parts": ["It's the people. A small team where everyone knows the plan suits me."]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1191, "outputTokens": 274 }
+    },
+    {
+      "sent": "9e25518d78d996a1a5ea6a6810722b2ce5e926d4c4d641be356bc24f8369dff1",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "I want to see how the routes get planned. I've run the floor, and now I'd like to grow by learning the side that happens before it.",
+          "My work experience is running the floor. This internship would take me from there to the planning behind it."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1285, "outputTokens": 363 }
+    },
+    {
+      "sent": "de78d5bcea7264e5543f8a0f576ea45154b63dce181e49d14e1ab679fc3a8981",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "Creo que encajo por dos cosas: el crecimiento y las herramientas. Las dos tienen mucho peso para mí. Por eso este puesto me llama la atención.",
+          "Los retos que veo más relevantes para este puesto tienen que ver con esas mismas dos cosas: crecer y trabajar con las herramientas adecuadas."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1338, "outputTokens": 526 }
+    },
+    {
+      "sent": "0d4d343ef327cd31779fd665a2b36d40b07a97057a1cbf1ea5ab791fc0a9bfd6",
+      "name": "opinion_views",
+      "value": {
+        "views": [
+          "A niche trend, turned into an IRL event",
+          "Creator-led series across video and newsletter",
+          "A meme format, extended into merch and pop-ups",
+          "Community challenge spanning app, email and stores"
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 503, "outputTokens": 70 }
+    }
+  ],
+  "Dana": [
+    {
+      "sent": "1822c7e1c055467e5bfc4878f2a8a79c2518fe36a6c104182d411bae3d3f85aa",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "I'd really love to work somewhere designers and engineers actually sit together and ship every week, where we're building the thing side by side and getting it out the door on a steady rhythm. The product itself is a big part of what's pulling me toward Northwind, and I'd really like to be on the team that keeps shipping it. The people are the other part of it for me, since they're who I'd be sitting next to and shipping with every week."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1201, "outputTokens": 736 }
+    },
+    {
+      "sent": "7c2ef86827430dcefc608829535a76a152342eb42a05962440ff13cf86f0d029",
+      "name": "rewrites",
+      "value": {
+        "sentences": [
+          "I'd really love to work somewhere designers and engineers actually sit together and ship every week, side by side and on a steady rhythm."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 962, "outputTokens": 337 }
+    },
+    {
+      "sent": "57aa23be3b86ed827dc205808aab9754d161bb0fb49d6215accabcb0bc96203e",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "Your tools are honestly the thing I end up recommending to every team I work with, because I use them myself and I really believe in the mission behind what you're building."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1202, "outputTokens": 467 }
+    },
+    {
+      "sent": "764d939feeac9bf5fd6ced62df049dfe48d051dd8bc79fbdec22f86617f1d350",
+      "name": "rewrites",
+      "value": {
+        "sentences": [
+          "Your tools are honestly the thing I end up recommending to every team I work with, because I use them myself and I believe in your mission."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 871, "outputTokens": 268 }
+    },
+    {
+      "sent": "bfe5df95b8cf0b94ce7302af914f6fc7ba9ea2dc6c26512bd071cb3a5d309eb1",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "The operations side is what I'm really curious about, and an internship at Harbour Ferries feels like a pretty honest way to learn how that work actually gets done while growing a lot along the way.",
+          "What I'd bring is a real curiosity about operations and a willingness to learn it from the ground up, and I see this internship as the place where I'd get to do that learning hands-on and grow into the role."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1290, "outputTokens": 628 }
+    },
+    {
+      "sent": "3941f1695aca2f805b28b4f23690f2732a5ce0bb24eaac062e250e9c8bd60ebb",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "El producto es lo que más me llama la atención de este puesto, y que sea en remoto encaja muy bien con mi forma de trabajar.",
+          "Prefiero contaros los retos que he afrontado con calma en una conversación, donde pueda explicar bien el contexto de cada uno y cómo se relacionan con lo que buscáis para esta posición."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1335, "outputTokens": 512 }
+    },
+    {
+      "sent": "0d4d343ef327cd31779fd665a2b36d40b07a97057a1cbf1ea5ab791fc0a9bfd6",
+      "name": "opinion_views",
+      "value": {
+        "views": [
+          "A niche trend, turned into live events",
+          "Creator collabs spanning podcast and IRL",
+          "Meme culture, extended into product drops",
+          "Short-form video, built into a full campaign"
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 503, "outputTokens": 65 }
+    }
+  ],
+  "Ines": [
+    {
+      "sent": "d4bf8782ca44bf7922021eac007e842c90609c80a153791f08da4e9c9356b0e9",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "Northwind's mission is the main reason, as I would like my work on evaluation to inform decisions that matter beyond a benchmark. A benchmark score is a useful measure, but it is not, in itself, the decision that the evaluation ought to serve. At Northwind, I would hope that the evaluation work we do as a team carries through to choices with real consequences."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1205, "outputTokens": 592 }
+    },
+    {
+      "sent": "dd2dea38fe13ed3df436187180644a4845a0e09dbaecc624b543563f42a051c3",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "I am looking for colleagues who review one another’s work rigorously, and the people at Practice Studio are therefore what interests me most. I would like to grow in a team where careful review is part of how we work."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1203, "outputTokens": 71 }
+    },
+    {
+      "sent": "44e6a2e4f4a556d26d2078af43489be20e38e8661d25c01afd97e9a6001f8651",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "This internship would allow me to apply my research methods to operational problems, and that is the opportunity for growth I am looking for at this stage. I would value the chance to see how those methods hold up when they are tested against the day-to-day running of Harbour Ferries.",
+          "The research methods I have developed are what I would bring to the role. I would therefore expect to contribute most where the team needs operational questions examined carefully and approached in a structured way."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1285, "outputTokens": 519 }
+    },
+    {
+      "sent": "22b4c6aa1d36d9da3c9af19f28ecda1b873791bf2c74a18f2bc74e192241c4b1",
+      "name": "rewrites",
+      "value": {
+        "sentences": [
+          "I would value the chance to see how those methods hold up when I apply them to operational problems at Harbour Ferries."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 942, "outputTokens": 163 }
+    },
+    {
+      "sent": "ceee9d18d38fbc55f47fa396b4a3b302d18489f24c57907fdff2fe384875fe6e",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "Creo que encajo porque valoro el trabajo en el que es la evidencia la que decide. Además, tanto la misión como el producto son precisamente lo que me ha llevado a presentar mi candidatura.",
+          "Prefiero detallar los retos concretos en una conversación, ya que de este modo podré explicarlos con el contexto adecuado. Lo que sí puedo adelantar es el criterio con el que los afronto: que sea la evidencia la que decida."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1379, "outputTokens": 795 }
+    },
+    {
+      "sent": "0d4d343ef327cd31779fd665a2b36d40b07a97057a1cbf1ea5ab791fc0a9bfd6",
+      "name": "opinion_views",
+      "value": {
+        "views": [
+          "A niche trend, built into a live event",
+          "Creator collabs, extended into email and IRL",
+          "A meme format, turned into a product drop",
+          "Community-led content, beyond social into workshops"
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 503, "outputTokens": 65 }
+    }
+  ],
+  "Tomás": [
+    {
+      "sent": "d67d84d6a95db4c3baddef6c8428ad1346233ac64d4fe67181c58f62cb121e66",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "I want to work on a product that people use every day, and Northwind is a place where I can do that. The product itself is a big part of what I am looking for, more than any single title or task. I also want to grow, and I would like to do that while we build something people really use."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1189, "outputTokens": 440 }
+    },
+    {
+      "sent": "36d6d4555024d7f04ce55a01ab350002b7cdb80acb45c7963ca7752e763f6077",
+      "name": "rewrites",
+      "value": {
+        "sentences": [
+          "I also want to grow, and I would like to do that while working on a product that people really use."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 862, "outputTokens": 124 }
+    },
+    {
+      "sent": "4c1a89a70e8ee5fc2959070bd16d9c734555e77d6b46eab8b1dcb16835524fa4",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "Small teams where we test ideas fast are the kind of place I like to work. The people I would be working with matter a lot to me, and I also really like that the role is remote."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1192, "outputTokens": 430 }
+    },
+    {
+      "sent": "c7b4c41fee08f4fbfec8a14fc3ee7a42645db63e44c96edf026214796d2ed8cb",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "What really draws me to this internship is the chance to grow. I want a place where I can learn a lot, take on real work and come out of it a lot stronger than when I started, and I see this internship at Harbour Ferries as that kind of opportunity.",
+          "My education and work experience so far are a starting point, and I see this role as the place to build on them. I am looking forward to learning how the work is really done day to day, and to growing into it with the team."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1234, "outputTokens": 315 }
+    },
+    {
+      "sent": "94b632d3db7813d06475c7034793471351e243bc28281e26c16d177ae83f58b3",
+      "name": "rewrites",
+      "value": {
+        "sentences": [
+          "My education and work experience so far are a starting point, and I see this role as a place where I can grow from there."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 909, "outputTokens": 212 }
+    },
+    {
+      "sent": "261e8e552839356979fe5f7355ed3228733ffe62b6359d426716045773b34c73",
+      "name": "answer",
+      "value": {
+        "parts": [
+          "Me gusta trabajar con datos claros y pruebas pequeñas, y me atrae mucho tanto el producto como el trabajo de growth.",
+          "Ante un reto, prefiero que lo partamos en pruebas pequeñas y que miremos datos claros para ver qué funciona de verdad antes de dar el siguiente paso."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1388, "outputTokens": 653 }
+    },
+    {
+      "sent": "0d4d343ef327cd31779fd665a2b36d40b07a97057a1cbf1ea5ab791fc0a9bfd6",
+      "name": "opinion_views",
+      "value": {
+        "views": [
+          "A niche trend, built into an event",
+          "Short video series, extended into a podcast",
+          "Community memes turned into merch and pop-ups",
+          "Creator collabs carried into newsletters and workshops"
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 503, "outputTokens": 67 }
+    }
+  ]
+}

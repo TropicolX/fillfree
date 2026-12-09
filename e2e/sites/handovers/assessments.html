@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply for Harbour Pilot at Practice Studio</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 2rem;
+      }
+      label {
+        display: block;
+        margin: 0.75rem 0 0.25rem;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- A made-up application with one of each kind of assessment SPEC 2.4 names: a test of what
+         they know, a take-home task, a timed test started by a button, and a video to record.
+         Each is the person's to do, never fillfree's; the rest of the form is fillfree's. -->
+    <h1>Harbour Pilot</h1>
+    <form id="application-form">
+      <label for="first_name">First name</label>
+      <input id="first_name" name="first_name" type="text" autocomplete="given-name" />
+      <label for="last_name">Last name</label>
+      <input id="last_name" name="last_name" type="text" autocomplete="family-name" />
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" />
+      <label for="why">What draws you to working on the water?</label>
+      <textarea id="why" name="why"></textarea>
+      <label for="design">How would you design a rate limiter?</label>
+      <textarea id="design" name="design"></textarea>
+      <label for="brief">Please upload your take-home task.</label>
+      <input id="brief" name="brief" type="file" />
+      <label for="video">Record a short video introducing yourself.</label>
+      <input id="video" name="video" type="file" accept="video/*" />
+      <button id="start" type="button">Start the 30-minute test</button>
+      <button type="submit">Submit application</button>
+    </form>
+
+    <script>
+      (() => {
+        'use strict';
+
+        /** What the site saw: every submit, and every press of the test's start. */
+        const site = { submissions: 0, state: {}, started: 0 };
+        window.practiceStudio = site;
+
+        document.getElementById('start').addEventListener('click', () => {
+          site.started += 1;
+        });
+        document.getElementById('application-form').addEventListener('submit', (event) => {
+          event.preventDefault();
+          site.submissions += 1;
+        });
+      })();
+    </script>
+  </body>
+</html>

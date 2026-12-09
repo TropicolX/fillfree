@@ -1,0 +1,91 @@
+import { useId, useState } from 'react';
+import { Button } from './Button';
+import moment from './moment.module.css';
+import styles from './log.module.css';
+
+export type LogIcon = 'done' | 'attached' | 'writing';
+
+export interface LogEntry {
+  id: string;
+  icon: LogIcon;
+  /**
+   * What happened, in plain words ("Filled your email"). Never an element ID such as e12: the code
+   * that writes entries describes the field by its label.
+   */
+  text: string;
+  /** What it was, when that helps ("alex@example.com"). */
+  detail?: string;
+  /** The time it happened ("14:02"), or "Now" for the step in progress. */
+  time: string;
+}
+
+const PATHS: Record<LogIcon, string> = {
+  done: 'M5 12.5l4.5 4.5L19 7.5',
+  attached:
+    'M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6',
+  writing: 'M4 20h4L19 9l-4-4L4 16v4z',
+};
+
+/**
+ * What fillfree did, newest last, with the step in progress marked "Now". With `rise`, for a run
+ * the person is watching, each entry rises in as it arrives (SPEC 4.1's moments). `folded`, it
+ * shows only the newest, with "Show all" at its end where its time was, for when something else
+ * needs the room (the practice panel's card, waiting on the person): what fillfree did last stays
+ * in view, and the rest is a press away.
+ */
+export function ActivityLog({
+  entries,
+  label = 'What fillfree did',
+  rise = false,
+  folded = false,
+}: {
+  entries: readonly LogEntry[];
+  label?: string;
+  rise?: boolean;
+  folded?: boolean;
+}) {
+  const list = useId();
+  const [open, setOpen] = useState(false);
+  const folds = folded && entries.length > 1;
+  const last = entries.at(-1);
+  return (
+    <ol id={list} className={styles['log']} aria-label={label}>
+      {/* Folded, the others stay on the page, hidden, so none rises in again when they're shown:
+          an entry rises in once, as it arrives. */}
+      {entries.map((entry) => (
+        <li
+          key={entry.id}
+          className={`${styles['entry'] ?? ''} ${rise ? (moment['up'] ?? '') : ''}`}
+          data-now={entry.time === 'Now' ? '' : undefined}
+          data-folded={folds && !open && entry !== last ? '' : undefined}
+        >
+          <svg className={styles['icon']} viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">
+            <path d={PATHS[entry.icon]} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className={styles['text']}>
+            {entry.text}
+            {entry.detail !== undefined && (
+              <span className={styles['detail']}> · {entry.detail}</span>
+            )}
+          </span>{' '}
+          {folds && entry === last ? (
+            <span className={styles['more']}>
+              <Button
+                variant="link"
+                aria-expanded={open}
+                aria-controls={list}
+                onPress={() => {
+                  setOpen(!open);
+                }}
+              >
+                {open ? 'Show less' : `Show all ${String(entries.length)}`}
+              </Button>
+            </span>
+          ) : (
+            <span className={styles['time']}>{entry.time}</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}

@@ -1,0 +1,195 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import { BankEntry, type StoryFields } from '../../bank/entry';
+import { examplesFor, questionOn } from '../../questions/practice';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import type { Live } from '../live';
+import type { StoryChanges } from './changes';
+import { StoriesPage } from './StoriesPage';
+
+/* The common questions a made-up deck officer's stories cover, on the Stories page. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const story = (id: string, label: string, kinds: string[], hidden = false) =>
+  BankEntry.parse({
+    id,
+    createdAt: 1,
+    updatedAt: 1,
+    profileId: null,
+    shelf: 'stories',
+    label,
+    facts: [{ id: 'f1', text: label, confirmed: true }],
+    questionKinds: ['a-time-when', ...kinds],
+    private: hidden,
+  });
+
+const BANK = [
+  story('s1', 'Brought the ferry in on one engine', ['lead']),
+  story('s2', 'Trained the new deckhands on radar', ['helping', 'learning']),
+  story('s3', 'Ran the winter lifeboat drill', ['helping']),
+  story('s4', 'Missed the tide at the breakwater', ['mistake'], true),
+];
+
+const TOLD = 'The mate wanted to sail in the fog, and I asked we wait an hour. We did.';
+
+/** Changes that save: what these tests look at is the coverage. */
+const SAVED: StoryChanges = {
+  themes: () => Promise.resolve(),
+  private: () => Promise.resolve(),
+  people: () => Promise.resolve(),
+  exactFigures: () => Promise.resolve(),
+  edit: () => Promise.resolve(),
+  delete: () => Promise.resolve(),
+  merge: () => Promise.resolve([]),
+  restore: () => Promise.resolve(),
+};
+
+/**
+ * The page over a bank that keeps what it's given and is read again, as the dashboard's is. What
+ * it's given is in `given`, and `set` changes it as another tab would.
+ */
+function show(bank: readonly BankEntry[]) {
+  let kept = bank;
+  const given: StoryFields[] = [];
+  const listeners = new Set<() => void>();
+  const set = (next: readonly BankEntry[]) => {
+    kept = next;
+    flushSync(() => {
+      for (const each of listeners) each();
+    });
+  };
+  const stories: Live<readonly BankEntry[] | undefined> = {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    value: () => kept,
+  };
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(StoriesPage, {
+        stories,
+        stocking: {
+          profile: () => Promise.resolve(undefined),
+          find: () => Promise.resolve([]),
+          hear: () => Promise.resolve(['asked we wait an hour', 'we did']),
+          keep: (fields: StoryFields) => {
+            given.push(fields);
+            set([BankEntry.parse({ ...BANK[0], id: 'new', ...fields }), ...kept]);
+            return Promise.resolve();
+          },
+        },
+        applications: {
+          record: () => Promise.resolve(undefined),
+          job: () => Promise.resolve(undefined),
+        },
+        changes: SAVED,
+      }),
+    );
+  });
+  return { given, set };
+}
+
+const covering = (count: number) =>
+  page.getByRole('region', { name: `Common questions ${String(count)} of 7` });
+const themeRow = (name: string) => page.getByRole('listitem').filter({ hasText: name });
+const tellOne = (name: string) => themeRow(name).getByRole('button', { name: 'Tell one' });
+
+describe('the common questions the stories cover', () => {
+  it('shows how many stories are on each, private ones apart, and offers “Tell one” where none is', async () => {
+    show(BANK);
+    await expect
+      .element(covering(3))
+      .toHaveTextContent(
+        'Common questions3 of 7' +
+          'What interviewers and forms ask about most. With a story on each, fillfree has one to ' +
+          'answer from. Private stories aren’t used.' +
+          'A disagreementNone yetTell one' +
+          'A mistake1 private storyTell one' +
+          'Taking the lead1 story' +
+          'Learning fast1 story' +
+          'A tight deadlineNone yetTell one' +
+          'Something you’re proud ofNone yetTell one' +
+          'Helping someone2 stories',
+      );
+    // Each "Tell one" is named by its theme for a screen reader.
+    await expect.element(tellOne('A mistake')).toHaveAccessibleDescription('A mistake');
+  });
+
+  it('changes as a story on a theme is kept, made private or deleted', async () => {
+    const { set } = show(BANK);
+    await expect.element(covering(3)).toBeVisible();
+    set(BANK.map((each) => (each.id === 's1' ? { ...each, private: true } : each)));
+    await expect
+      .element(themeRow('Taking the lead'))
+      .toHaveTextContent('Taking the lead1 private storyTell one');
+    await expect.element(covering(2)).toBeVisible();
+    set(BANK.filter(({ id }) => id !== 's1'));
+    await expect
+      .element(themeRow('Taking the lead'))
+      .toHaveTextContent('Taking the leadNone yetTell one');
+    set([story('s5', 'Turned back for the fog', ['disagreement', 'proud']), ...BANK]);
+    await expect.element(covering(5)).toBeVisible();
+    await expect.element(themeRow('A disagreement')).toHaveTextContent('A disagreement1 story');
+  });
+
+  it('asks a theme’s question with “Tell one”, and a story kept there covers it', async () => {
+    const { given } = show(BANK);
+    await tellOne('A disagreement').click();
+
+    // In place of the section: the one question, with examples, and no "1 of 1" or skipping.
+    const question = questionOn('disagreement') ?? '';
+    await expect.element(page.getByRole('heading', { name: question })).toHaveFocus();
+    await expect.element(page.getByText(examplesFor(question))).toBeVisible();
+    await expect
+      .element(page.getByRole('region', { name: 'Common questions', exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('list').filter({ hasText: 'None yet' }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: 'Skip this one' }))
+      .not.toBeInTheDocument();
+
+    await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'These are right' }).click();
+
+    expect(given).toHaveLength(1);
+    expect(given[0]?.questionKinds).toEqual(['a-time-when', 'disagreement']);
+    expect(given[0]?.facts.map(({ text }) => text)).toEqual(['asked we wait an hour', 'we did']);
+    // Back, covered now, with focus on the title, as its "Tell one" is gone.
+    await expect
+      .element(page.getByRole('heading', { name: 'Common questions 4 of 7' }))
+      .toHaveFocus();
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'Kept a story about a disagreement.' }))
+      .toBeVisible();
+    await expect.element(themeRow('A disagreement')).toHaveTextContent('A disagreement1 story');
+  });
+
+  it('keeps nothing where it’s left, with focus back on its “Tell one”', async () => {
+    const { given } = show(BANK);
+    await tellOne('A tight deadline').click();
+    await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await expect.element(tellOne('A tight deadline')).toHaveFocus();
+    await expect.element(covering(3)).toBeVisible();
+    expect(given).toEqual([]);
+  });
+});

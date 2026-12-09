@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest';
+import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
+import { scriptedProvider } from '../../ai/scripted-provider';
+import type { Ending } from '../../agent/loop';
+import type { AgentState } from './agent-run';
+import { agentStatus, handOverOf, movedLine } from './agent-words';
+
+/* What the side panel says of the agent's run: where it is, how it ended, and what's next. */
+
+const CLICK = { action: 'click' as const, id: 'e12' };
+const ended = (ending: Ending): AgentState => ({ is: 'ended', ending, lines: [] });
+const NO_AI = 'Please do not use AI tools to write your answers.';
+const AT = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
+const TIMED = { assessment: 'timed', label: 'Start the 30-minute test' } as const;
+const RECORDED = { assessment: 'recorded', label: 'Record your answer' } as const;
+
+/** Every way a run can be, each once. */
+const EVERY: AgentState[] = [
+  { is: 'ready' },
+  { is: 'starting' },
+  { is: 'working', lines: [] },
+  ended({ why: 'stopped', reason: 'Up to the submit button.' }),
+  ended({ why: 'sent' }),
+  ended({ why: 'asked', question: 'Which of your two work samples should go in?' }),
+  ended({ why: 'stuck', reason: 'Three answers in a row were waits.' }),
+  ended({ why: 'budget' }),
+  ended({ why: 'cancelled' }),
+  ended({ why: 'refused', reason: 'LinkedIn.' }),
+  ended({ why: 'paused', pause: { why: 'ready-to-submit', action: CLICK } }),
+  ended({ why: 'paused', pause: { why: 'ready-to-submit', action: CLICK, held: 'not-a-board' } }),
+  ended({ why: 'paused', pause: { why: 'ready-to-submit', action: CLICK, held: 'new-words' } }),
+  ended({ why: 'paused', pause: { why: 'daily-cap', action: CLICK } }),
+  ended({ why: 'paused', pause: { why: 'review', action: CLICK } }),
+  ended({ why: 'paused', pause: { why: 'bot-check' } }),
+  ended({ why: 'paused', pause: { why: 'account' } }),
+  ended({ why: 'paused', pause: { why: 'verify-email' } }),
+  ended({
+    why: 'paused',
+    pause: {
+      why: 'site-access',
+      host: 'careers.northwind.example',
+      url: 'https://careers.northwind.example/apply',
+    },
+  }),
+  ended({ why: 'paused', pause: { why: 'submit-unclear' } }),
+  ended({
+    why: 'paused',
+    pause: { why: 'asks-no-ai', said: NO_AI, company: 'Northwind', address: AT },
+  }),
+  ended({ why: 'paused', pause: { why: 'asks-no-ai', said: NO_AI, address: AT } }),
+  ended({ why: 'paused', pause: { why: 'assessment', found: [TIMED] } }),
+  ended({ why: 'paused', pause: { why: 'assessment', found: [TIMED, RECORDED] } }),
+  { is: 'no-ai', why: 'none-connected' },
+  { is: 'no-ai', why: 'needs-stronger' },
+  { is: 'no-ai', why: 'needs-structured' },
+  { is: 'no-ai', why: 'all-spent' },
+  { is: 'failed', kind: 'rate-limit', lines: [] },
+  { is: 'failed', kind: 'quota', lines: [] },
+  { is: 'failed', kind: 'auth', lines: [] },
+  { is: 'failed', kind: 'network', lines: [] },
+  { is: 'failed', kind: 'unknown', lines: [] },
+];
+
+describe('what the panel says of the agent’s run', () => {
+  it('offers the panel’s two choices where an employer asks for no AI, quoting it', () => {
+    expect(
+      handOverOf(
+        ended({
+          why: 'paused',
+          pause: { why: 'asks-no-ai', said: NO_AI, company: 'Northwind', address: AT },
+        }),
+      ),
+    ).toEqual({
+      question: 'Use your AI here anyway?',
+      go: 'Use my AI anyway',
+      back: 'Write my own answers',
+      caption: `“${NO_AI}” fillfree remembers this for Northwind.`,
+    });
+    expect(
+      handOverOf(ended({ why: 'paused', pause: { why: 'asks-no-ai', said: NO_AI, address: AT } }))
+        ?.caption,
+    ).toBe(`“${NO_AI}”`);
+  });
+
+  it('says the employer asks for no AI, by its name where it’s known, and that their AI was asked nothing', () => {
+    expect(
+      agentStatus(
+        ended({
+          why: 'paused',
+          pause: { why: 'asks-no-ai', said: NO_AI, company: 'Northwind', address: AT },
+        }),
+      ),
+    ).toBe('Northwind asks you not to use AI, so fillfree stopped before asking yours.');
+    expect(
+      agentStatus(ended({ why: 'paused', pause: { why: 'asks-no-ai', said: NO_AI, address: AT } })),
+    ).toBe('This employer asks you not to use AI, so fillfree stopped before asking yours.');
+  });
+
+  it('stops for the assessments on a page, naming each, and asks whether they’re done (DESIGN 6)', () => {
+    const one = ended({ why: 'paused', pause: { why: 'assessment', found: [TIMED] } });
+    const two = ended({ why: 'paused', pause: { why: 'assessment', found: [TIMED, RECORDED] } });
+
+    expect(agentStatus(one)).toBe('This page has a timed test. Do it, then carry on.');
+    expect(handOverOf(one)).toEqual({
+      question: 'Done it on the page?',
+      go: 'Carry on',
+      caption: 'fillfree goes on with the rest, and never does it for you.',
+    });
+    expect(agentStatus(two)).toBe(
+      'This page has a timed test and an answer to record. Do them, then carry on.',
+    );
+    expect(handOverOf(two)).toEqual({
+      question: 'Done them on the page?',
+      go: 'Carry on',
+      caption: 'fillfree goes on with the rest, and never does these for you.',
+    });
+  });
+
+  it('says each state in fillfree’s voice: whole sentences, plain, with no harness words', () => {
+    for (const state of EVERY) {
+      const words = agentStatus(state);
+      expect(words, JSON.stringify(state)).toMatch(/^[A-Zf].*[.”]$/);
+      // DESIGN 3: no em dashes, no exclamation marks, and nothing of the harness's.
+      expect(words).not.toMatch(/[—!]|\be\d+\b|Three answers|waits?\b/);
+    }
+  });
+
+  it('says each way a run can end differently, so the person knows which', () => {
+    const endings = EVERY.filter(({ is }) => is === 'ended').map(agentStatus);
+
+    expect(new Set(endings).size).toBe(endings.length);
+  });
+
+  it('says what’s the person’s next where a run hands over, naming the site', () => {
+    expect(agentStatus(ended({ why: 'paused', pause: { why: 'bot-check' } }))).toBe(
+      'There’s a check on the page only you can do. Do it, then carry on.',
+    );
+    expect(
+      agentStatus(
+        ended({
+          why: 'paused',
+          pause: {
+            why: 'site-access',
+            host: 'careers.northwind.example',
+            url: 'https://careers.northwind.example/apply',
+          },
+        }),
+      ),
+    ).toBe('fillfree can’t work on careers.northwind.example yet. That’s your call.');
+    expect(agentStatus(ended({ why: 'paused', pause: { why: 'submit-unclear' } }))).toBe(
+      'fillfree pressed submit but can’t tell if it went. Check the page before you do anything else.',
+    );
+  });
+
+  it('says why “Submit for me” left a submit to the person, where it did', () => {
+    const ready = (held?: 'not-a-board' | 'new-words') =>
+      agentStatus(
+        ended({
+          why: 'paused',
+          pause: { why: 'ready-to-submit', action: CLICK, ...(held ? { held } : {}) },
+        }),
+      );
+
+    expect(ready()).toBe('Ready to submit. Check it, then submit it yourself.');
+    expect(ready('not-a-board')).toBe(
+      'Ready to submit. fillfree only submits for you on job boards it knows, so check it, then submit it yourself.',
+    );
+    expect(ready('new-words')).toBe(
+      'Ready to submit. An answer here isn’t from your profile or saved answers, so check it, then submit it yourself.',
+    );
+  });
+
+  it('never says the form is done where the model stopped: it quotes why, and the page is theirs to check', () => {
+    expect(agentStatus(ended({ why: 'stopped', reason: 'This job is closed.' }))).toBe(
+      'It stopped, saying “This job is closed.” Check the page before you submit it yourself.',
+    );
+    expect(agentStatus(ended({ why: 'stopped', reason: 'Up to the submit button.' }))).not.toMatch(
+      /^Done/,
+    );
+  });
+
+  it('quotes a question the agent has for the person on one short line', () => {
+    const question = `Which sample?\n${'Pick one of the two links. '.repeat(10)}`;
+
+    const words = agentStatus(ended({ why: 'asked', question }));
+
+    expect(words).toMatch(/^It needs you for this: “Which sample\? Pick one .*…”$/);
+    expect(words).not.toContain('\n');
+    expect(words.length).toBeLessThanOrEqual('It needs you for this: “”'.length + 160);
+  });
+});
+
+describe('what the log says as the work moves to another AI', () => {
+  it('names the one in use and the one used up as the person knows them, with when it comes back', () => {
+    const free = scriptedProvider([], { id: FREE_CONNECTION_ID, ref: { kind: 'openrouter' } });
+    const google = scriptedProvider([], { id: 'google', ref: { kind: 'gemini' } });
+    const home = scriptedProvider([], {
+      id: 'home',
+      ref: { kind: 'gemini', label: 'Home Gemini' },
+    });
+
+    expect(movedLine(google, free, '01:00')).toEqual({
+      icon: 'done',
+      text: 'Using your Gemini key',
+      detail: 'The free AI with OpenRouter is used up until 01:00',
+    });
+    expect(movedLine(free, home, '09:00')).toEqual({
+      icon: 'done',
+      text: 'Using the free AI with OpenRouter',
+      detail: 'Home Gemini is used up until 09:00',
+    });
+  });
+});

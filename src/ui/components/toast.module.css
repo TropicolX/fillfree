@@ -1,0 +1,94 @@
+/* Toasts (DESIGN.md section 6): an inverted pill (--panel-text fill, --panel text, so it flips with
+   the theme), bottom centre, with an "undo" pill when something can be undone. The pill is an
+   inverse surface, so focus rings inside it take --focus-on-inverse. */
+
+/* The region hugs its toasts, bottom centre, so the ring it shows when focus lands on it (by F6,
+   or when a toast closes) goes round them, not across the window. Both edges are pinned and the
+   margins auto: centred with left: 50%, it could only grow to half the window. */
+.region {
+  position: fixed;
+  inset-inline: 0;
+  bottom: var(--space-6);
+  z-index: var(--layer-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100vw - 2 * var(--space-4));
+  margin-inline: auto;
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  box-sizing: border-box;
+  max-width: var(--toast-max-width);
+  min-height: var(--cta-height);
+  padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--panel-text);
+  color: var(--panel);
+  font: var(--type-body);
+  box-shadow: var(--panel-shadow);
+  pointer-events: auto;
+  animation: rise var(--duration-base) var(--ease-out);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A 44px round target, its cross in the toast's text colour, veiled on hover and press as the pill
+   buttons are. */
+.dismiss {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dismiss::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.dismiss[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.dismiss[data-pressed]::after {
+  opacity: var(--veil-press);
+}
+
+.dismiss svg {
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+}
