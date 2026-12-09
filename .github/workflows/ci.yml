@@ -134,12 +134,22 @@ jobs:
     name: End-to-end smoke tests in Firefox
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      FIREFOX_VERSION: 151.0.4
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup
       - run: pnpm exec wxt build
       - run: pnpm exec wxt build -b firefox
-      - run: FIREFOX_BIN="$(command -v firefox)" pnpm exec playwright test --project=firefox
+      # A pinned release from Mozilla rather than whatever the runner's image ships, so a change of
+      # Firefox is one made here. The image's own is printed beside it.
+      - name: Firefox ${{ env.FIREFOX_VERSION }}
+        run: |
+          echo "The runner's own: $(firefox --version 2>/dev/null || echo none)"
+          curl -fsSL "https://download.mozilla.org/?product=firefox-${FIREFOX_VERSION}&os=linux64&lang=en-US" -o "$RUNNER_TEMP/firefox.tar.xz"
+          tar -xf "$RUNNER_TEMP/firefox.tar.xz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/firefox/firefox" --version
+      - run: FIREFOX_BIN="$RUNNER_TEMP/firefox/firefox" pnpm exec playwright test --project=firefox
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
