@@ -3,10 +3,11 @@
 # each browser, split over runners, and the builds for Chrome, Edge and Firefox. On a pull request,
 # formatting, lint and the unit tests look only at what the change reaches, or at everything when it
 # touches what they read themselves (`scripts/ci/changed.ts`); on main they run in full after each
-# merge. The end-to-end tests don't run here: on a two-core runner they took about 50 minutes of
-# machine time a run, and three of them and Firefox's smoke tests fail on Linux only. A newer push
-# to a pull request cancels its older run, so no minutes go on a commit that's been replaced. Every
-# job is bounded, so a stuck one can't run up minutes.
+# merge. The end-to-end tests run in full every time: Chromium's split over four runners, and
+# Firefox's smoke tests on a pinned Firefox release. The timed ones (`@timed`) don't, as on a shared
+# runner they'd time the runner more than fillfree. A newer push to a pull request cancels its older
+# run, so no minutes go on a commit that's been replaced. Every job is bounded, so a stuck one can't
+# run up minutes.
 # One job checks that nothing `.gitignore` leaves out is committed, the notes' paths among them.
 # It reads every file on every run, as a change of only documents can be the one that adds one.
 name: CI
@@ -101,3 +102,58 @@ jobs:
       - run: pnpm build:edge
       - run: pnpm build:firefox
       - run: pnpm lint:firefox
+
+  e2e:
+    name: End-to-end tests in Chromium (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/4, 2/4, 3/4, 4/4]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/browsers
+        with:
+          browsers: chromium
+      # Both builds: some of the Chromium project's specs read Firefox's too (its manifest, its
+      # packages for the notices).
+      - run: pnpm exec wxt build
+      - run: pnpm exec wxt build -b firefox
+      - run: pnpm exec playwright test --project=chromium --shard=${{ matrix.shard }}
+      # A failure's trace, to read without running it again. The tests type only invented values.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-chromium-${{ strategy.job-index }}
+          path: test-results/
+          retention-days: 3
+
+  e2e-firefox:
+    # Firefox's smoke tests drive a stock Firefox release, as they do on a Mac.
+    name: End-to-end smoke tests in Firefox
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FIREFOX_VERSION: 151.0.4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm exec wxt build
+      - run: pnpm exec wxt build -b firefox
+      # A pinned release from Mozilla rather than whatever the runner's image ships, so a change of
+      # Firefox is one made here. The image's own is printed beside it.
+      - name: Firefox ${{ env.FIREFOX_VERSION }}
+        run: |
+          echo "The runner's own: $(firefox --version 2>/dev/null || echo none)"
+          curl -fsSL "https://download.mozilla.org/?product=firefox-${FIREFOX_VERSION}&os=linux64&lang=en-US" -o "$RUNNER_TEMP/firefox.tar.xz"
+          tar -xf "$RUNNER_TEMP/firefox.tar.xz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/firefox/firefox" --version
+      - run: FIREFOX_BIN="$RUNNER_TEMP/firefox/firefox" pnpm exec playwright test --project=firefox
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-firefox
+          path: test-results/
+          retention-days: 3
