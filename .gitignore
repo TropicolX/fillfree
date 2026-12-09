@@ -12,4 +12,11 @@ blob-report/
 .env.*
 .DS_Store
 .vitest/
-notes/
+# The notes (SPEC, DESIGN, PLAN, NOTES, docs and design) are private, cloned at notes/.
+/notes/
+/SPEC.md
+/DESIGN.md
+/PLAN.md
+/NOTES.md
+/docs/
+/design/
