@@ -207,6 +207,9 @@ describe('a draft as code takes it', () => {
     const kept = [
       'I think the radar failed because nobody owned it.',
       'I’d be a good fit for a smaller team, and this is one.',
+      // "Because of" is a preposition: what follows it isn't a sentence.
+      'I’m a great fit for this role because of my time at sea.',
+      'I think I’d fit in well here because of the small team.',
       'Creo que el radar falló porque nadie lo revisaba.',
       // German puts the verb last after "weil", so what follows can't stand alone.
       'Ich glaube, ich passe gut zu dieser Stelle, weil ich gern mit Daten arbeite.',

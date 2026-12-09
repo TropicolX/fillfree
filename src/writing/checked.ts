@@ -121,8 +121,8 @@ const OPENINGS: readonly RegExp[] = [
  * verb last, and in Swedish, Norwegian and Danish its adverbs move, so there it stays.
  */
 const FIT_SAID_BACK: readonly RegExp[] = [
-  /^(?:i (?:think|believe|feel) (?:that )?)?i(?:['’]d be| would be|['’]m| am) (?:a )?(?:really )?(?:good|great|strong|perfect|natural|right) (?:fit|match|choice|option)(?: for (?:this|the) (?:role|position|job|team))?,? because\s+/iu,
-  /^(?:i (?:think|believe|feel) (?:that )?)?i(?:['’]d| would)? fit(?: in)?(?: really| very)? well(?: here| in this role)?,? because\s+/iu,
+  /^(?:i (?:think|believe|feel) (?:that )?)?i(?:['’]d be| would be|['’]m| am) (?:a )?(?:really )?(?:good|great|strong|perfect|natural|right) (?:fit|match|choice|option)(?: for (?:this|the) (?:role|position|job|team))?,? because\s+(?!of\b)/iu,
+  /^(?:i (?:think|believe|feel) (?:that )?)?i(?:['’]d| would)? fit(?: in)?(?: really| very)? well(?: here| in this role)?,? because\s+(?!of\b)/iu,
   /^(?:(?:creo|pienso|considero) que )?(?:(?:encajo|encajaría)(?: muy)? bien|(?:soy|sería) (?:una buena opción|una gran opción|un buen candidato|una buena candidata|la persona adecuada))(?: (?:en|para) (?:este|el) (?:puesto|rol|trabajo|cargo|equipo))?,? porque\s+/iu,
   /^(?:je (?:pense|crois) (?:que )?)?(?:je (?:suis|serais) |être )(?:un bon candidat|une bonne candidate|un bon choix|le bon profil|la bonne personne)(?: pour (?:ce|le) (?:poste|rôle))?,? (?:car\s+|parce que\s+|parce qu['’]\s*)/iu,
   /^(?:(?:acho|acredito|penso) que )?(?:me encaixo bem|(?:sou|seria) (?:uma boa opção|uma ótima opção|um bom candidato|uma boa candidata|a pessoa certa))(?: (?:nesta|neste|para esta|para este|para a|para o) (?:vaga|função|posição|cargo))?,? porque\s+/iu,
