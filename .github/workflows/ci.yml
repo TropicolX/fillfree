@@ -3,10 +3,11 @@
 # each browser, split over runners, and the builds for Chrome, Edge and Firefox. On a pull request,
 # formatting, lint and the unit tests look only at what the change reaches, or at everything when it
 # touches what they read themselves (`scripts/ci/changed.ts`); on main they run in full after each
-# merge. The end-to-end tests don't run here: on a two-core runner they took about 50 minutes of
-# machine time a run, and three of them and Firefox's smoke tests fail on Linux only. A newer push
-# to a pull request cancels its older run, so no minutes go on a commit that's been replaced. Every
-# job is bounded, so a stuck one can't run up minutes.
+# merge. The end-to-end tests run in full every time: Chromium's split over four runners, and
+# Firefox's smoke tests on a pinned Firefox release. The timed ones (`@timed`) don't, as on a shared
+# runner they'd time the runner more than fillfree. A newer push to a pull request cancels its older
+# run, so no minutes go on a commit that's been replaced. Every job is bounded, so a stuck one can't
+# run up minutes.
 # One job checks that nothing `.gitignore` leaves out is committed, the notes' paths among them.
 # It reads every file on every run, as a change of only documents can be the one that adds one.
 name: CI
@@ -130,7 +131,7 @@ jobs:
           retention-days: 3
 
   e2e-firefox:
-    # Firefox's smoke tests drive the runner's own Firefox, as they drive stock Firefox on a Mac.
+    # Firefox's smoke tests drive a stock Firefox release, as they do on a Mac.
     name: End-to-end smoke tests in Firefox
     runs-on: ubuntu-latest
     timeout-minutes: 15
