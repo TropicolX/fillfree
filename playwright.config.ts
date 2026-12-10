@@ -1,10 +1,15 @@
 import { defineConfig } from '@playwright/test';
+import { ELSEWHERE, filesOfShard } from './scripts/ci/e2e-shards';
 
 /** The tests that time what the person waits for, tagged so: they run alone, before the rest. */
 const TIMED = /@timed/;
 
-/** What only the release check runs, and what only stock Firefox does. */
-const ELSEWHERE = ['**/*.firefox.spec.ts', '**/release/**'];
+/**
+ * On CI, each runner's part of the Chromium tests (E2E_SHARD, as `3/8`), split by how long each
+ * file took there (`scripts/ci/e2e-shards.ts`). Without one, the project runs every file.
+ */
+const SHARD = process.env['E2E_SHARD'];
+const shardFiles = SHARD === undefined ? {} : { testMatch: filesOfShard(SHARD) };
 
 export default defineConfig({
   testDir: './e2e',
@@ -24,8 +29,8 @@ export default defineConfig({
     // the welcome's "ready within 300 ms" measured anything from 72 to 355 ms, and 84 to 157 ms
     // alone, so the suite's own load was what the bound was catching. The practice run's ring and
     // flash failed the same way.
-    { name: 'timed', grep: TIMED, testIgnore: ELSEWHERE },
-    { name: 'chromium', grepInvert: TIMED, testIgnore: ELSEWHERE },
+    { name: 'timed', grep: TIMED, testIgnore: [...ELSEWHERE] },
+    { name: 'chromium', grepInvert: TIMED, testIgnore: [...ELSEWHERE], ...shardFiles },
     // Firefox runs a smoke test of the main flows (SPEC 6) in stock Firefox, over WebDriver BiDi.
     { name: 'firefox', testMatch: '**/*.firefox.spec.ts', testIgnore: '**/release/**' },
     // `pnpm release` makes the zips, then this checks each one installs (SPEC 6).

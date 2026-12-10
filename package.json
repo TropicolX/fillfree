@@ -31,6 +31,7 @@
     "brand:logo": "node scripts/brand/outline-logo.mjs",
     "lint:css": "stylelint \"src/**/*.css\" --max-warnings 0",
     "ci:changed": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/changed.ts",
+    "ci:e2e-durations": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/e2e-durations.ts",
     "notices": "wxt build && wxt build -b firefox && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/notices/notices.ts"
   },
   "dependencies": {
