@@ -182,7 +182,7 @@ async function start() {
         log: usage,
         signal: AbortSignal.timeout(takes),
       });
-  // The profile their resume was read into, the one in use.
+  // The profile in use, the one forms get.
   const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
   const inUse = () => profileInUse(profileStores);
   const pages = pagesFor({
@@ -398,15 +398,13 @@ async function start() {
     // chose over it, the polish setting, and the drafts they changed to forget.
     voice: {
       read: async () => {
-        const [resume, entries, chosen, polish, changes] = await Promise.all([
-          settings.get('resumeImport'),
+        const [profile, entries, chosen, polish, changes] = await Promise.all([
+          inUse(),
           bank.list(),
           settings.get('voiceChosen'),
           settings.get('writingPolish'),
           changed.list(),
         ]);
-        const profile =
-          resume === null ? undefined : await new ProfilesRepository(getDb()).get(resume.profileId);
         const theirs = fromOpenEntries(
           changes.filter(({ profileId }) => profileId === (profile?.id ?? null)),
           entries,

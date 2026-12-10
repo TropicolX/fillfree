@@ -18,14 +18,14 @@ export interface AnswerSources {
   files?: Pick<FilesRepository, 'resumeOf'>;
 }
 
-/** The profile their resume was read into, the one in use; none where it can't be read. */
+/** The profile in use, the one forms get; none where there's none, or it can't be read. */
 export const profileInUse = ({
   settings,
   profiles,
 }: Pick<AnswerSources, 'settings' | 'profiles'>): Promise<Profile | undefined> =>
   settings
-    .get('resumeImport')
-    .then((summary) => (summary === null ? undefined : profiles.get(summary.profileId)))
+    .get('profileInUse')
+    .then((id) => (id === null ? undefined : profiles.get(id)))
     .catch(() => undefined);
 
 /**

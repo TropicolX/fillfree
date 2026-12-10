@@ -8,6 +8,7 @@ import {
   type StandingTopic,
 } from '../../bank/standing';
 import type { BankRepository } from '../../bank/repository';
+import { profileInUse } from '../answers';
 import { countryOfState } from '../../bank/states';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { SettingsRepository } from '../../storage/settings';
@@ -179,9 +180,7 @@ export function AnswerOnce({
       .catch(() => null)
       .then(setWorkIn);
     // Read with the rest, before any card shows, so the first card never changes under them.
-    void settings
-      .get('resumeImport')
-      .then((summary) => (summary === null ? undefined : profiles.get(summary.profileId)))
+    void profileInUse({ settings, profiles })
       .then((profile) => {
         // The country on the resume, or the one its state is in: "Portland, OR" is in the US.
         const { phone = '', location } = profile?.contact ?? {};

@@ -43,6 +43,7 @@ async function readFromResume() {
     ],
   };
   await stores.settings.set('resumeImport', summary);
+  await stores.settings.set('profileInUse', profile.id);
   return profile;
 }
 
@@ -62,6 +63,13 @@ describe('the profile in use', () => {
       'contact.phone',
       'experience.experience-1.dates',
     ]);
+  });
+
+  it('is the one chosen, with no doubts where the resume was read into another', async () => {
+    await readFromResume();
+    const other = await stores.profiles.create({ name: 'Harbour work' });
+    await stores.settings.set('profileInUse', other.id);
+    expect(await readInUse(stores)).toEqual({ profile: other, unsure: [] });
   });
 });
 

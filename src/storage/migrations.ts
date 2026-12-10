@@ -141,6 +141,21 @@ export const MIGRATIONS: readonly Migration[] = [
         });
     },
   },
+  {
+    // The profile forms get, a setting of its own apart from the last resume read (SPEC 4.2):
+    // until now, the one that resume was read into.
+    version: 17,
+    stores: {},
+    upgrade: async (tx) => {
+      const settings = tx.table('settings');
+      const read = (await settings.get('resumeImport')) as
+        { value?: { profileId?: unknown } | null } | undefined;
+      const profileId = read?.value?.profileId;
+      if (typeof profileId === 'string' && (await settings.get('profileInUse')) === undefined) {
+        await settings.put({ key: 'profileInUse', value: profileId });
+      }
+    },
+  },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */
