@@ -1,5 +1,6 @@
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { InUiLanguage } from '../../ui/InUiLanguage';
 import { Highlighter, Lockup, PanelLogo } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -518,6 +519,10 @@ applyTheme(document.documentElement, theme);
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
-    <StrictMode>{params.get('view') === 'panel' ? <SidePanelSample /> : <Gallery />}</StrictMode>,
+    <StrictMode>
+      <InUiLanguage>
+        {params.get('view') === 'panel' ? <SidePanelSample /> : <Gallery />}
+      </InUiLanguage>
+    </StrictMode>,
   );
 }

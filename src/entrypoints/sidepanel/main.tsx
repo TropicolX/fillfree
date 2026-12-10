@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { InUiLanguage } from '../../ui/InUiLanguage';
 import { jobReads } from '../../app/job-reads';
 import { answersOf, profileInUse } from '../../app/answers';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
@@ -395,29 +396,31 @@ async function start() {
   if (root) {
     createRoot(root).render(
       <StrictMode>
-        <ThemeProvider initial={theme} settings={settings}>
-          {/* "Report it" opens the report on the dashboard: the panel's own page has none. */}
-          <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
-            <SidePanel
-              notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
-              application={application}
-              agent={agent}
-              onAddResume={() => {
-                openOnboarding(addressOf('resume'));
-              }}
-              onConnectAi={() => {
-                openOnboarding(addressOf('ai'));
-              }}
-              onAllowSite={(url) => access.request(url)}
-              onAllowMicrophone={() => {
-                // Settings, at its "Microphone": the browser can ask there, as it can't here.
-                void browser.tabs.create({
-                  url: browser.runtime.getURL('/dashboard.html?focus=microphone#/settings'),
-                });
-              }}
-            />
-          </DashboardAddress.Provider>
-        </ThemeProvider>
+        <InUiLanguage>
+          <ThemeProvider initial={theme} settings={settings}>
+            {/* "Report it" opens the report on the dashboard: the panel's own page has none. */}
+            <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
+              <SidePanel
+                notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
+                application={application}
+                agent={agent}
+                onAddResume={() => {
+                  openOnboarding(addressOf('resume'));
+                }}
+                onConnectAi={() => {
+                  openOnboarding(addressOf('ai'));
+                }}
+                onAllowSite={(url) => access.request(url)}
+                onAllowMicrophone={() => {
+                  // Settings, at its "Microphone": the browser can ask there, as it can't here.
+                  void browser.tabs.create({
+                    url: browser.runtime.getURL('/dashboard.html?focus=microphone#/settings'),
+                  });
+                }}
+              />
+            </DashboardAddress.Provider>
+          </ThemeProvider>
+        </InUiLanguage>
       </StrictMode>,
     );
   }

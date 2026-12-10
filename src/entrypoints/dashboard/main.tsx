@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { InUiLanguage } from '../../ui/InUiLanguage';
 import { browser } from 'wxt/browser';
 import { browserLanguageModel, readyOnDevice } from '../../ai/adapters/chrome-ai';
 import { changeKey } from '../../ai/change-key';
@@ -445,9 +446,11 @@ async function start() {
   if (root) {
     createRoot(root).render(
       <StrictMode>
-        <ThemeProvider initial={theme} settings={settings}>
-          <Shell pages={pages} notice={<FinishSetup settings={settings} />} fresh={fresh} />
-        </ThemeProvider>
+        <InUiLanguage>
+          <ThemeProvider initial={theme} settings={settings}>
+            <Shell pages={pages} notice={<FinishSetup settings={settings} />} fresh={fresh} />
+          </ThemeProvider>
+        </InUiLanguage>
       </StrictMode>,
     );
   }
