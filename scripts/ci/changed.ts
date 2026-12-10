@@ -19,11 +19,14 @@ export type Check = 'format' | 'lint' | 'node' | 'chromium' | 'firefox';
 
 const CHECKS: readonly Check[] = ['format', 'lint', 'node', 'chromium', 'firefox'];
 
-/** Changes that run every check in full: the packages, TypeScript's settings and CI itself. */
+/**
+ * Changes that run every check in full: the packages, TypeScript's settings and CI itself (its
+ * workflow and the steps its jobs share), but not the rest of `.github`, which no check reads.
+ */
 const EVERY_CHECK = [
   /^package\.json$/,
   /^pnpm-lock\.yaml$/,
-  /^\.github\//,
+  /^\.github\/(?:workflows\/ci\.yml$|actions\/)/,
   /^scripts\/ci\//,
   /(^|\/)tsconfig[^/]*\.json$/,
 ];
