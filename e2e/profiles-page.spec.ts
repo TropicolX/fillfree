@@ -4,7 +4,8 @@ import { readStore } from './storage';
 
 /*
  * The Profiles page over what fillfree keeps (SPEC 4.2): the profile the resume was read into,
- * changed in place and kept for the next visit, and a way to a resume where none was read.
+ * changed in place and kept for the next visit, and a way to a resume where none was read,
+ * through setup's resume and "check your profile" and back.
  */
 
 test('shows the profile the resume was read into, and keeps a fix there', async ({
@@ -33,12 +34,59 @@ test('shows the profile the resume was read into, and keeps a fix there', async 
   await expect(page.getByText('Alex Q. Rivera')).toBeVisible();
 });
 
-test('with no resume read, offers one, which opens setup’s resume step', async ({
+test('with no resume read, takes one through setup’s resume and check, then back', async ({
   page,
   extensionId,
 }) => {
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  // Setup was left at its practice run, where it's to stay.
+  await putSetting(page, 'onboardingStep', 'practice');
   await expect(page.getByRole('heading', { name: 'no profile yet.' })).toBeVisible();
   await page.getByRole('button', { name: 'add your resume' }).click();
-  await expect(page).toHaveURL(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await expect(page).toHaveURL(
+    `chrome-extension://${extensionId}/onboarding.html?from=profiles#/resume`,
+  );
+  await expect(page.getByRole('button', { name: 'Back to profiles' })).toBeVisible();
+
+  await giveResume(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('region', { name: 'What fillfree read' })).toBeVisible();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+
+  await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  await expect(page.getByText('Alex Rivera', { exact: false }).first()).toBeVisible();
+  expect(await storedSetting(page, 'onboardingStep')).toBe('practice');
+});
+
+test('a visit from Profiles leads back there unread, from the top bar or “Skip for now”', async ({
+  page,
+  extensionId,
+}) => {
+  const resume = `chrome-extension://${extensionId}/onboarding.html?from=profiles#/resume`;
+  const profiles = `chrome-extension://${extensionId}/dashboard.html#/profiles`;
+  await page.goto(resume);
+  await page.getByRole('button', { name: 'Back to profiles' }).click();
+  await expect(page).toHaveURL(profiles);
+  await page.goto(resume);
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(page).toHaveURL(profiles);
+});
+
+test('a visit from Profiles to “check your profile” with no resume read leads back there, with nothing marked done', async ({
+  page,
+  extensionId,
+}) => {
+  // As "type the basics", or "Continue" pressed while the file is still being read, reach it.
+  const check = `chrome-extension://${extensionId}/onboarding.html?from=profiles#/profile`;
+  const profiles = `chrome-extension://${extensionId}/dashboard.html#/profiles`;
+  await page.goto(check);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your profile.');
+  const bar = page.getByRole('banner');
+  await bar.getByRole('button', { name: 'Back to profiles' }).click();
+  await expect(page).toHaveURL(profiles);
+
+  await page.goto(check);
+  await page.getByRole('main').getByRole('button', { name: 'Back to profiles' }).click();
+  await expect(page).toHaveURL(profiles);
+  expect((await storedSetting(page, 'onboardingDone')) ?? []).not.toContain('profile');
 });
