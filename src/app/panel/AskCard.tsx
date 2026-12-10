@@ -17,6 +17,7 @@ import { draftFrom, draftLine } from './draft-lines';
 import { quoted } from './run-words';
 import type { Draft } from './seen';
 import type { Checked } from '../../writing/checked';
+import { isFromResume } from '../../writing/from-resume';
 import type { NotQuite } from '../../writing/not-quite';
 import { useTone, WRITE_FIRST } from './use-tone';
 import styles from './ask-card.module.css';
@@ -141,8 +142,11 @@ function Asking({
   const writing = draft?.state === 'waiting' || draft?.state === 'writing';
   // Two versions to pick from stand in the box's place, and nothing is filled in until they pick.
   const two = draft?.state === 'two' ? draft.two : undefined;
+  // A draft from the resume can end with none, its box as it was.
+  const none = draft?.state === 'unanswered' || draft?.state === 'failed';
+  const resumed = draft !== undefined && isFromResume(draft.from);
   // A story swapped back to brings back its box as they left it.
-  const arrived = draft === undefined || writing ? undefined : (draft.box ?? draft.words);
+  const arrived = draft === undefined || writing || none ? undefined : (draft.box ?? draft.words);
   // What was answered last time, where fillfree kept it, is there to use: in the box, or picked
   // in the list. It goes into the form only once they press.
   const [words, setWords] = useState(given ?? last?.words ?? arrived ?? '');
@@ -181,7 +185,7 @@ function Asking({
       ),
     [question, hint, ask],
   );
-  const broken = draft === undefined || writing ? undefined : brokenBy(words, rules)[0];
+  const broken = draft === undefined || writing || none ? undefined : brokenBy(words, rules)[0];
   const [picked, setPicked] = useState<string | null>(
     ask.with === 'list' && last?.choice !== undefined ? String(last.choice) : null,
   );
@@ -257,7 +261,7 @@ function Asking({
   // Their capture card for it, at their press (DESIGN 6, "Other ways to answer"): a new story
   // where the box has a story's words, as "Use another story" is one they have. Not on a card
   // gone back to, whose answer is in the form.
-  const fromStory = draft?.from.shelf === 'stories' || last?.from === 'story';
+  const fromStory = (draft?.from.shelf === 'stories' && !resumed) || last?.from === 'story';
   const tellLink =
     tell === undefined || onTell === undefined || given !== undefined ? undefined : (
       <Button variant="link" isDisabled={going} onPress={onTell}>

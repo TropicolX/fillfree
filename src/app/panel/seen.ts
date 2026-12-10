@@ -433,6 +433,13 @@ export type Seen =
        */
       tellable: Readonly<Record<string, 'story' | 'taps'>>;
       /**
+       * The questions a draft may be written for from the resume (DESIGN 6, "Other ways to
+       * answer"), by field ID: with their AI writing here, of a kind a resume speaks to, where a
+       * line of it shares a word with the question. Their card offers it only while nothing from
+       * the bank is in the box.
+       */
+      resumable: readonly string[];
+      /**
        * The question that gets the tap card for how you work (SPEC 4.14), by its field's ID and
        * in the form's words, with its tap questions, its line's label, the tools it offered and
        * the profile in use. Once it's closed, the question's own card asks it. None where no
@@ -504,7 +511,12 @@ export interface Draft {
   id: string;
   /** The entry, by its name as the Stories page shows it (`nameOf`): empty for one with none. */
   from: { id: string; name: string; shelf: Told['shelf'] };
-  state: 'waiting' | 'writing' | 'written' | 'own' | 'two';
+  /**
+   * Waiting to be written, being written, written, the entry's own words, or two versions. A
+   * draft from the resume may end with none: `unanswered` where their AI says the line doesn't
+   * answer the question, `failed` where the request fails. Its box keeps what was in it.
+   */
+  state: 'waiting' | 'writing' | 'written' | 'own' | 'two' | 'unanswered' | 'failed';
   words: string;
   /** The question's rules a written draft breaks, for the card to say (`brokenBy`). */
   broken: readonly Broken[];

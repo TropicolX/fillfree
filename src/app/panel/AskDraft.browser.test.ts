@@ -41,7 +41,7 @@ const draft = (more: Partial<Draft> = {}): Draft => ({
 });
 
 /** The card with a draft, and a way to show it again as the draft moves on. */
-function show(first: Draft, asked = asking(), given?: string) {
+function show(first: Draft | undefined, asked = asking(), given?: string) {
   const onAnswer = vi.fn(() => Promise.resolve());
   const onSkip = vi.fn();
   const onWriteDraft = vi.fn();
@@ -50,7 +50,7 @@ function show(first: Draft, asked = asking(), given?: string) {
   host.style.width = '320px';
   document.body.append(host);
   root = createRoot(host);
-  const render = (now: Draft) => {
+  const render = (now: Draft | undefined) => {
     root?.render(
       createElement(AskCard, {
         card: asked,
@@ -63,7 +63,7 @@ function show(first: Draft, asked = asking(), given?: string) {
         onTick: () => Promise.resolve(),
         onUntick: () => Promise.resolve(),
         onSearch: () => Promise.resolve(),
-        draft: now,
+        ...(now === undefined ? {} : { draft: now }),
         onWriteDraft,
         onSwapDraft,
         ...(given === undefined ? {} : { given }),
@@ -96,6 +96,41 @@ describe('the draft on a question’s card', () => {
     // Skip still lets the question go, and the request with it.
     await page.getByRole('button', { name: 'Skip' }).click();
     expect(onSkip).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the box as it was where a draft from the resume ends with none, and says why', async () => {
+    const resume: Draft['from'] = {
+      id: 'resume:0',
+      name: 'Deck officer at Harbour Ferries',
+      shelf: 'stories',
+    };
+    // Typed while their press waited for the page, before the draft was asked for.
+    const { render } = show(undefined);
+    await userEvent.fill(box(), 'I rebuilt the rota.');
+    render(draft({ from: resume, state: 'writing', words: '' }));
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Writing it from your resume…');
+    render(draft({ from: resume, state: 'failed', words: '' }));
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Your AI didn’t answer. Write it in the box, or try again.');
+    await expect.element(box()).toHaveValue('I rebuilt the rota.');
+    await expect.element(box()).not.toHaveAttribute('readonly');
+    await expect.element(fillIn()).toBeEnabled();
+
+    render(draft({ from: resume, state: 'writing', words: '' }));
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Writing it from your resume…');
+    render(draft({ from: resume, state: 'unanswered', words: '' }));
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Your resume doesn’t say enough for this one.');
+    await expect.element(box()).toHaveValue('I rebuilt the rota.');
+    // Nothing came, so nothing is said of where it came from.
+    await expect.element(page.getByText(/^From your/)).not.toBeInTheDocument();
   });
 
   it('puts the draft in the box as it comes, says where it’s from, and fills it in as they leave it', async () => {

@@ -7,6 +7,7 @@ import { examplesFor } from '../../writing/draft-change';
 import { taughtBy, type NotQuite, type Rewritten } from '../../writing/not-quite';
 import { voiceLines, type VoiceChoice } from '../../writing/voice';
 import type { Checked } from '../../writing/checked';
+import { isFromResume } from '../../writing/from-resume';
 import {
   fromProfile,
   typedOnCard,
@@ -244,6 +245,15 @@ export function drafting(
     return one.stories.find(({ id }) => one.left.has(id) && !taken.has(id));
   };
 
+  /** Drops a question's held draft, and takes it off its card where its application is shown. */
+  const forget = (one: Held) => {
+    held.delete(placeOf(one.tabId, one.title, one.question));
+    const seen = desk.seen();
+    if (seen.is === 'application' && seen.tabId === one.tabId && seen.title === one.title) {
+      desk.show({ ...seen, drafts: seen.drafts.filter(({ id }) => id !== one.draft.id) });
+    }
+  };
+
   /**
    * After their AI says a question's story or note doesn't answer it (SPEC 4.14's fit check): the
    * next that may, written as the card shows it, up to `MOST_TRIED` said not to on a question.
@@ -267,11 +277,7 @@ export function drafting(
     for (const each of [...one.stories, ...one.notes]) {
       if (!one.left.has(each.id)) tried.add(each.id);
     }
-    held.delete(at);
-    const seen = desk.seen();
-    if (seen.is === 'application' && seen.tabId === one.tabId && seen.title === one.title) {
-      desk.show({ ...seen, drafts: seen.drafts.filter(({ id }) => id !== one.draft.id) });
-    }
+    forget(one);
     void desk.lookNow();
   };
 
@@ -378,8 +384,10 @@ export function drafting(
           // The stories to swap between are the bank's as it is now: one told or deleted since
           // is in or out. The same question may come back under another field ID, after the page
           // drew it again.
-          known.stories = storiesOf(known.entry, fit);
-          known.notes = notesOf(known.entry, fit);
+          // A draft from the resume is never swapped from: it's there as the bank had nothing.
+          const resumed = isFromResume(known.entry);
+          known.stories = resumed ? [] : storiesOf(known.entry, fit);
+          known.notes = resumed ? [] : notesOf(known.entry, fit);
           known.draft = { ...known.draft, id: card.id };
           return [known];
         }
@@ -518,7 +526,9 @@ export function drafting(
       one.stop = stop;
       change(one, { ...one.draft, state: 'writing' });
       const now = await read().catch(() => undefined);
-      const kept = now?.entries.find(({ id }) => id === one.entry.id);
+      // A line of the resume isn't in the bank: it's written from as the press took it.
+      const resumed = isFromResume(one.entry);
+      const kept = resumed ? one.entry : now?.entries.find(({ id }) => id === one.entry.id);
       const entry = kept === undefined || kept.shelf === 'answers' ? undefined : kept;
       if (entry !== undefined) one.entry = entry;
       // How they write, with what they chose of it in Settings over that.
@@ -543,9 +553,9 @@ export function drafting(
               ...(one.answers.has(entry.id) ? { answersIt: true } : {}),
               ...fromProfile(looks.get(JSON.stringify([one.tabId, one.title]))),
             };
-      // A draft written again for "Not quite me" is never two versions.
+      // A draft written again for "Not quite me" is never two versions, nor one from the resume.
       const between =
-        !sends || asking === undefined || again !== undefined
+        !sends || asking === undefined || again !== undefined || resumed
           ? undefined
           : betweenOf(two !== undefined, one, found, now, asking);
       // Where two versions differ in a trait, its line leaves how they write: the two say it.
@@ -564,6 +574,18 @@ export function drafting(
       // is mended rather than given up.
       const wrote = stop.signal.aborted ? undefined : came;
       delete one.stop;
+      // A draft from the resume that doesn't come leaves the box as it was, saying why (DESIGN 6,
+      // "Other ways to answer"): their AI said the line doesn't answer it, or didn't answer, when
+      // another press asks again. One let go, as its card is skipped, is as though never asked.
+      if (resumed && (wrote === undefined || wrote === NOT_AN_ANSWER)) {
+        if (stop.signal.aborted) {
+          if (held.get(placeOf(one.tabId, one.title, one.question)) === one) forget(one);
+        } else {
+          const state = wrote === NOT_AN_ANSWER ? 'unanswered' : 'failed';
+          change(one, { ...one.draft, state, words: '', broken: [] });
+        }
+        return;
+      }
       if (wrote === NOT_AN_ANSWER) {
         notAnswered(one);
         return;
@@ -584,6 +606,45 @@ export function drafting(
           broken: [],
         },
       );
+    },
+
+    /**
+     * "Draft from my resume for now" (DESIGN 6, "Other ways to answer"): the question shown now,
+     * which has no draft from the bank, drafted from `entry`, the line of their resume that best
+     * answers it (`fromResume`), its one request as its card shows it waiting. Pressed again after
+     * one that failed, it asks again. Nothing where their AI doesn't write at the application.
+     */
+    resume: (card: Card, kind: QuestionKind, entry: Told): void => {
+      const seen = desk.seen();
+      if (seen.is !== 'application' || write === undefined) return;
+      const look = looks.get(JSON.stringify([seen.tabId, seen.title]));
+      if (look?.canWrite !== true) return;
+      const at = placeOf(seen.tabId, seen.title, card.question);
+      const known = held.get(at);
+      const again =
+        known !== undefined && isFromResume(known.entry) && known.draft.state === 'failed';
+      if (known !== undefined && shows(known.draft) && !again) return;
+      byCard.set(placeOf(seen.tabId, seen.title, card.id), at);
+      const one: Held = {
+        draft: fresh(card.id, entry, true),
+        withAi: true,
+        tabId: seen.tabId,
+        title: seen.title,
+        question: card.question,
+        kind,
+        entry,
+        stories: [],
+        notes: [],
+        left: new Map(),
+        gaveUp: false,
+        answers: new Set(),
+        application: applicationAt(look.address, seen.title),
+      };
+      held.set(at, one);
+      desk.show({
+        ...seen,
+        drafts: [...seen.drafts.filter(({ id }) => id !== card.id), one.draft],
+      });
     },
 
     /**

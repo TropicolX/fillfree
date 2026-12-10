@@ -59,6 +59,7 @@ const beside = (
   story: null,
   tap: null,
   tellable: {},
+  resumable: [],
   storyOffer: null,
   drafts: [],
 });
