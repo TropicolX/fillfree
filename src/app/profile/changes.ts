@@ -5,31 +5,66 @@ import type { ResumeSummary } from '../../resume/summary';
 import type { SettingsRepository } from '../../storage/settings';
 import { applyFix, removeEntry, restoreEntry, type Removed } from './fix-profile';
 
-/** Where the profile in use is kept: the profile, and the summary of the resume read into it. */
+/** Where profiles are kept: the profiles, which is in use, and the last resume read. */
 export interface ProfileStores {
   settings: Pick<SettingsRepository, 'get' | 'update'>;
   profiles: Pick<ProfilesRepository, 'get' | 'update'>;
 }
 
-/** The profile in use, with what fillfree still doubts in it from the resume it was read from. */
-export interface InUse {
+/** A profile, with what fillfree still doubts in it from the resume it was read from. */
+export interface ProfileWithDoubts {
   profile: Profile;
   unsure: readonly Unsure[];
 }
 
+/** A profile as it's listed to choose from. */
+export interface ProfileName {
+  id: string;
+  name: string;
+}
+
 /**
- * The profile in use, the one forms get, and the doubts left open on it; null where there's none,
- * or it's gone. Setup's doubts are about the last resume read, so they're only on the profile it
- * was read into.
+ * Setup's doubts on a profile: they're about the last resume read, so only on the profile it was
+ * read into.
  */
-export async function readInUse({ settings, profiles }: ProfileStores): Promise<InUse | null> {
-  const [id, summary] = await Promise.all([
-    settings.get('profileInUse'),
+export const doubtsOn = (summary: ResumeSummary | null, profileId: string): readonly Unsure[] =>
+  summary?.profileId === profileId ? summary.unsure : [];
+
+/** A profile and the doubts left open on it; null where it's gone. */
+export async function readProfile(
+  { settings, profiles }: Pick<ProfileStores, 'settings' | 'profiles'>,
+  profileId: string,
+): Promise<ProfileWithDoubts | null> {
+  const [profile, summary] = await Promise.all([
+    profiles.get(profileId),
     settings.get('resumeImport'),
   ]);
-  const profile = id === null ? undefined : await profiles.get(id);
-  if (profile === undefined) return null;
-  return { profile, unsure: summary?.profileId === profile.id ? summary.unsure : [] };
+  return profile === undefined ? null : { profile, unsure: doubtsOn(summary, profileId) };
+}
+
+/** Every profile's id and name, in the order they were made, so the list doesn't move. */
+export async function profileNames({
+  profiles,
+}: {
+  profiles: Pick<ProfilesRepository, 'list'>;
+}): Promise<ProfileName[]> {
+  return (await profiles.list())
+    .sort((one, other) => one.createdAt - other.createdAt)
+    .map(({ id, name }) => ({ id, name }));
+}
+
+/** Makes a profile the one forms get. */
+export const putInUse = (
+  { settings }: { settings: Pick<SettingsRepository, 'set'> },
+  profileId: string,
+) => settings.set('profileInUse', profileId);
+
+/** The profile in use, the one forms get, with its doubts; null where none is, or it's gone. */
+export async function readInUse(
+  stores: Pick<ProfileStores, 'settings' | 'profiles'>,
+): Promise<ProfileWithDoubts | null> {
+  const id = await stores.settings.get('profileInUse');
+  return id === null ? null : readProfile(stores, id);
 }
 
 /**

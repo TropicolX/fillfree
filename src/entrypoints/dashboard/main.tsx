@@ -70,8 +70,12 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { profileInUse } from '../../app/answers';
 import {
+  doubtsOn,
   fixProfile,
+  profileNames,
+  putInUse,
   readInUse,
+  readProfile,
   removeFromProfile,
   restoreToProfile,
 } from '../../app/profile/changes';
@@ -192,9 +196,12 @@ async function start() {
     // The profile in use, changed as setup's "check your profile" changes it.
     profile: {
       read: () => readInUse(profileStores),
+      list: () => profileNames(profileStores),
+      open: (profileId) => readProfile(profileStores, profileId),
+      putInUse: (profileId) => putInUse(profileStores, profileId),
       fix: async (profileId, field, values) => {
         const { profile, summary } = await fixProfile(profileStores, profileId, field, values);
-        return { profile, unsure: summary?.unsure ?? [] };
+        return { profile, unsure: doubtsOn(summary, profileId) };
       },
       remove: (profileId, field) => removeFromProfile(profileStores, profileId, field),
       restore: (profileId, removed) => restoreToProfile(profileStores, profileId, removed),

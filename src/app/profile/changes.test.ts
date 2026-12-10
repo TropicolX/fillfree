@@ -5,7 +5,15 @@ import { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { ResumeSummary } from '../../resume/summary';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
-import { fixProfile, readInUse, removeFromProfile, restoreToProfile } from './changes';
+import {
+  fixProfile,
+  profileNames,
+  putInUse,
+  readInUse,
+  readProfile,
+  removeFromProfile,
+  restoreToProfile,
+} from './changes';
 
 /* The profile in use, read and changed where it's kept, as setup and the Profiles page do. */
 
@@ -70,6 +78,35 @@ describe('the profile in use', () => {
     const other = await stores.profiles.create({ name: 'Harbour work' });
     await stores.settings.set('profileInUse', other.id);
     expect(await readInUse(stores)).toEqual({ profile: other, unsure: [] });
+  });
+});
+
+describe('more than one profile', () => {
+  it('lists them in the order they were made, whichever changed last', async () => {
+    const first = await readFromResume();
+    // A moment apart, so each has its own time.
+    await new Promise((done) => setTimeout(done, 2));
+    const second = await stores.profiles.create({ name: 'Pilotage roles' });
+    expect((await stores.profiles.list()).map(({ id }) => id)).toEqual([second.id, first.id]);
+    expect(await profileNames(stores)).toEqual([
+      { id: first.id, name: 'Linnea Haverkamp' },
+      { id: second.id, name: 'Pilotage roles' },
+    ]);
+  });
+
+  it('reads any of them, with setup’s doubts only on the one the resume was read into', async () => {
+    const read = await readFromResume();
+    const other = await stores.profiles.create({ name: 'Pilotage roles' });
+    expect((await readProfile(stores, read.id))?.unsure).toHaveLength(2);
+    expect(await readProfile(stores, other.id)).toEqual({ profile: other, unsure: [] });
+    expect(await readProfile(stores, 'a-profile-since-deleted')).toBeNull();
+  });
+
+  it('makes one the one forms get', async () => {
+    await readFromResume();
+    const other = await stores.profiles.create({ name: 'Pilotage roles' });
+    await putInUse(stores, other.id);
+    expect((await readInUse(stores))?.profile.id).toBe(other.id);
   });
 });
 

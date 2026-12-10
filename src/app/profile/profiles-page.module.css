@@ -15,6 +15,23 @@
   text-wrap: pretty;
 }
 
+/* Which profile is shown, and what forms get, over the panel. */
+.switch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.choose {
+  max-width: var(--select-name-width);
+}
+
+.formsGet {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
 /* What's left to check, close over the profile it's about. */
 .profile {
   display: flex;
