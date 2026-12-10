@@ -127,3 +127,48 @@ test('an application fillfree sent keeps every answer as the site took it, and t
   await expect(sent.getByRole('term')).toHaveText(kept.map(({ question }) => question));
   await expect(sent.getByRole('definition')).toHaveText(kept.map(({ answer }) => answer));
 });
+
+test('a second application at a company, under another profile, names the profile the first went with', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  await chooseMode(page, extensionId, 'Submit for me');
+  await answerBoards(context, { [`${API}/4100`]: POSTING, [`${API}/4200`]: POSTING });
+
+  const first = await panelBeside(context, extensionId, GREENHOUSE);
+  const { submit } = await idsOn(serviceWorker, GREENHOUSE);
+  openRouter.agentSteps.push({ action: 'click', id: submit });
+  await first.panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await expect(runStatus(first.panel)).toHaveText('Sent. The page said it went through.');
+  await first.job.close();
+  await first.panel.close();
+  const { tables } = await backUp(page, extensionId);
+  const [record] = (tables.records ?? []) as { title: string; sentAt: number; answers: Kept[] }[];
+  const [profile] = (tables.profiles ?? []) as { name: string }[];
+
+  // A second profile, made from a copy of the first, and the one forms get from now on.
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  await page.getByRole('button', { name: 'New profile' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New profile' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Pilotage roles');
+  await dialog.getByRole('button', { name: 'Make profile' }).click();
+  await page.getByRole('button', { name: 'Use this one instead' }).click();
+  await expect(page.getByText('Forms get this one.')).toBeVisible();
+
+  const second = await panelBeside(context, extensionId, GREENHOUSE_EDUCATION);
+  const day = dayOf(record?.sentAt ?? 0);
+  await expect(second.panel.getByText(/^You applied to /)).toHaveText(
+    `You applied to Practice Studio on ${day}, with your ${profile?.name ?? ''} profile.`,
+  );
+  await second.panel.getByRole('button', { name: 'See what you told them' }).click();
+  const sent = second.panel.getByRole('region', {
+    name: `${record?.title ?? ''}, ${day}, with your ${profile?.name ?? ''} profile`,
+  });
+  await expect(sent.getByRole('term')).toHaveText(
+    (record?.answers ?? []).map(({ question }) => question),
+  );
+});

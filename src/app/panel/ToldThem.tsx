@@ -17,7 +17,7 @@ export function ToldThem({ told, now }: { told: ToldHere; now: Date }) {
   return (
     <div className={styles['told']}>
       <div className={styles['line']}>
-        <p className={styles['words']}>{toldLine(told.company, told.sent, now)}</p>
+        <p className={styles['words']}>{toldLine(told.company, told.sent, now, told.profileId)}</p>
         {said && (
           <Button
             variant="link"
@@ -40,7 +40,7 @@ export function ToldThem({ told, now }: { told: ToldHere; now: Date }) {
               aria-labelledby={`${id}-${String(at)}`}
             >
               <h2 id={`${id}-${String(at)}`} className={styles['heading']}>
-                {toldHeading(sent, now)}
+                {toldHeading(sent, now, told.profileId)}
               </h2>
               <dl className={styles['answers']}>
                 {sent.answers.map(({ question, answer }, index) => (

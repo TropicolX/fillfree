@@ -17,6 +17,8 @@ export interface Sent {
   company: string;
   sentAt: number;
   answers: readonly { question: string; answer: string }[];
+  /** The profile it went with, by its id and its name then, where its record kept one. */
+  profile?: { id: string; name: string };
 }
 
 /**
@@ -30,7 +32,7 @@ export function toldTo(
 ): Sent[] {
   const page = pageOf(address);
   return records
-    .flatMap(({ title, address: at, company: theirs, sentAt, answers }) =>
+    .flatMap(({ title, address: at, company: theirs, sentAt, answers, profile }) =>
       sentAt === undefined ||
       theirs === undefined ||
       at === page ||
@@ -42,6 +44,7 @@ export function toldTo(
               company: theirs,
               sentAt,
               answers: answers.map(({ question, answer }) => ({ question, answer })),
+              ...(profile !== undefined && { profile: { id: profile.id, name: profile.name } }),
             },
           ],
     )

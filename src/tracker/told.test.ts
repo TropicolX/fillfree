@@ -46,6 +46,19 @@ describe('what they told a company before', () => {
     ]);
   });
 
+  it('keeps the profile each went with, where its record did', () => {
+    const profile = { id: 'p2', name: 'Pilotage roles' };
+    const told = toldTo(
+      [
+        record('1', { company: 'Harbour Ferries', sentAt: 10, profile }),
+        record('2', { company: 'Harbour Ferries', sentAt: 20 }),
+      ],
+      HERE,
+      PAGE,
+    );
+    expect(told.map((sent) => sent.profile)).toEqual([undefined, profile]);
+  });
+
   it('is none that wasn’t sent, was for another company or none known, or is this one', () => {
     expect(
       toldTo(
