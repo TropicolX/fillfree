@@ -9,20 +9,19 @@ import { whyAsks, whyParts, type WhyParts } from './why-here';
 
 /**
  * What they want next, in their own words, for an about-you draft: the why shelf's entry for
- * what they want next, offered under the profile in use (SPEC 4.14).
+ * what they want next, offered under the profile in use (SPEC 4.14). The profile's own answer
+ * comes before the one every profile shares, whichever was kept first.
  */
 export function wantsOf(
   entries: readonly BankEntry[],
   profile: Profile | undefined,
 ): string | undefined {
-  const profileId = profile?.id ?? null;
-  return entries.find(
-    (entry) =>
-      entry.shelf === 'why' &&
-      entry.jobId === null &&
-      !entry.private &&
-      (entry.profileId === null || entry.profileId === profileId),
-  )?.words;
+  const said = entries.filter(
+    (entry) => entry.shelf === 'why' && entry.jobId === null && !entry.private,
+  );
+  const own =
+    profile === undefined ? undefined : said.find((entry) => entry.profileId === profile.id);
+  return (own ?? said.find((entry) => entry.profileId === null))?.words;
 }
 
 /** A tap card's questions, and what its draft is written from, as its kind has them. */
