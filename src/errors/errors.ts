@@ -160,8 +160,15 @@ export const ERRORS = {
   },
   profileUnsaved: {
     code: 'E127',
-    cause: 'A change made in place to the profile, on setup’s “check your profile”, wasn’t saved.',
-    words: 'fillfree couldn’t save that. Try again, or fix it later.',
+    cause:
+      'A change made in place to the profile, on setup’s “check your profile” or the Profiles page, wasn’t saved.',
+    words: 'fillfree couldn’t save that to your profile. Try again.',
+  },
+  profileUnread: {
+    code: 'E128',
+    cause:
+      'The Profiles page couldn’t read the profile in use, or the resume summary that names it.',
+    words: 'fillfree couldn’t read your profile. Reload the page to try again.',
   },
   signOutUnconfirmed: {
     code: 'E220',

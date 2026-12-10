@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import { ProfileStep } from './ProfileStep';
@@ -32,14 +33,19 @@ function show(onFix: (field: string, values: Record<string, string>) => Promise<
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
+  // As setup's page gives it, so a report says it came from setting up.
   root.render(
-    createElement(ProfileStep, {
-      profile,
-      unsure: [],
-      onLooksRight: vi.fn(),
-      onLater: vi.fn(),
-      onFix,
-    }),
+    createElement(
+      ShownAt.Provider,
+      { value: { step: 'onboarding' } },
+      createElement(ProfileStep, {
+        profile,
+        unsure: [],
+        onLooksRight: vi.fn(),
+        onLater: vi.fn(),
+        onFix,
+      }),
+    ),
   );
 }
 
@@ -52,7 +58,7 @@ describe('the profile step', () => {
     await userEvent.click(page.getByRole('button', { name: 'Done' }));
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t save that. Try again, or fix it later.');
+      .toHaveTextContent('fillfree couldn’t save that to your profile. Try again.');
     await expectReportIt('E127', 'onboarding');
     await expect
       .element(page.getByRole('textbox', { name: 'Phone' }))

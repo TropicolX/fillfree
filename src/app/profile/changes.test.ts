@@ -5,9 +5,9 @@ import { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { ResumeSummary } from '../../resume/summary';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
-import { fixProfile, removeFromProfile, restoreToProfile } from './changes';
+import { fixProfile, readInUse, removeFromProfile, restoreToProfile } from './changes';
 
-/* The profile in use, changed where it's kept, as setup and the Profiles page change it. */
+/* The profile in use, read and changed where it's kept, as setup and the Profiles page do. */
 
 let db: AppDb;
 let stores: { settings: SettingsRepository; profiles: ProfilesRepository };
@@ -45,6 +45,25 @@ async function readFromResume() {
   await stores.settings.set('resumeImport', summary);
   return profile;
 }
+
+describe('the profile in use', () => {
+  it('is none where no resume was read, or the profile it filled is gone', async () => {
+    expect(await readInUse(stores)).toBeNull();
+    const profile = await readFromResume();
+    await stores.profiles.delete(profile.id);
+    expect(await readInUse(stores)).toBeNull();
+  });
+
+  it('is the profile the resume was read into, with the doubts still open', async () => {
+    const profile = await readFromResume();
+    const inUse = await readInUse(stores);
+    expect(inUse?.profile.id).toBe(profile.id);
+    expect(inUse?.unsure.map(({ field }) => field)).toEqual([
+      'contact.phone',
+      'experience.experience-1.dates',
+    ]);
+  });
+});
 
 describe('a change to the profile in use', () => {
   it('keeps a change and drops the doubt in what was changed, and only that one', async () => {

@@ -1,0 +1,40 @@
+/* The Profiles page (DESIGN.md section 7): its lead, what's left to check, then the profile. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--measure-lead);
+}
+
+.lead {
+  margin: 0;
+  margin-top: calc(var(--space-3) - var(--space-6));
+  color: var(--panel-muted);
+  font: var(--type-body);
+  text-wrap: pretty;
+}
+
+/* What's left to check, close over the profile it's about. */
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.toCheck {
+  margin: 0;
+  font: var(--type-body);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-body);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

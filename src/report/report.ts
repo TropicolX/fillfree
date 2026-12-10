@@ -33,6 +33,7 @@ export const STEPS = {
   ai: 'connecting your AI',
   onboarding: 'setting up',
   settings: 'Settings',
+  profiles: 'Profiles',
   stories: 'Stories',
   jobs: 'Jobs',
   applications: 'Applications',
