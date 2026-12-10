@@ -1,5 +1,7 @@
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode, ShownAt } from '../../errors/Failure';
 import type { Hook } from '../../research/hooks';
 import { Button } from '../../ui/components/Button';
 import styles from '../../ui/components/tap-card.module.css';
@@ -57,6 +59,7 @@ export function SearchSource({
   const why = useId();
   const said = useId();
   const own = useId();
+  const shown = useContext(ShownAt);
   const { line, pressed } = useLineAfterPress(search.step);
 
   if (search.step === 'ask') {
@@ -90,7 +93,7 @@ export function SearchSource({
       hooks.length > 0
         ? `From a web search.${first ? ` ${NOTE}` : ''}`
         : 'The search found nothing more to tick.',
-    failed: 'The search didn’t work.',
+    failed: ERRORS.searchFailed.words,
   }[search.step];
   return (
     <div className={styles['source']}>
@@ -109,9 +112,12 @@ export function SearchSource({
           onTick={onTick}
         />
       )}
-      <p id={said} ref={line} role="status" tabIndex={-1} className={styles['from']}>
-        {words}
-      </p>
+      <div className={styles['said']}>
+        <p id={said} ref={line} role="status" tabIndex={-1} className={styles['from']}>
+          {words}
+        </p>
+        {search.step === 'failed' && <ErrorCode error={ERRORS.searchFailed} {...shown} />}
+      </div>
       {search.step === 'read' && <PlantedLines planted={search.planted} />}
     </div>
   );

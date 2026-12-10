@@ -84,6 +84,22 @@ const NOT_ERRORS = new Map([
     'Your profile, answers, jobs and applications, keys and sign-ins, and the sites you allowed. Deleting them can’t be undone.',
     'says what Settings’ “Delete all my data” deletes',
   ],
+  ...[
+    'A line on … is written for an AI. fillfree didn’t follow it:',
+    'Lines on … are written for an AI. fillfree didn’t follow them:',
+  ].map((lead) => [lead, 'leads lines found written for an AI on a page: nothing failed'] as const),
+  [
+    'fillfree didn’t read ….',
+    'the why card’s site after they said no when the browser asked to allow it: their call',
+  ],
+  [
+    'It’s fine if it went wrong. How you handled it is the point.',
+    'the story card’s nudge to tell a story that went wrong',
+  ],
+  [
+    'It didn’t work and I learned something',
+    'a choice on the story card for how a story ended, in their voice',
+  ],
 ]);
 
 /**
@@ -99,13 +115,6 @@ const STILL_TO_MOVE = [
   'src/app/feed/ApplyAction.tsx',
   'src/app/feed/JobsPage.tsx',
   'src/app/feed/QueueAction.tsx',
-  'src/app/panel/AskOneTap.tsx',
-  'src/app/panel/HookParts.tsx',
-  'src/app/panel/HookTicks.tsx',
-  'src/app/panel/SearchSource.tsx',
-  'src/app/panel/StoryCard.tsx',
-  'src/app/panel/StoryGaps.tsx',
-  'src/app/panel/StoryOffer.tsx',
   'src/app/panel/draft-lines.ts',
   'src/app/panel/use-tone.ts',
   'src/entrypoints/gallery/main.tsx',

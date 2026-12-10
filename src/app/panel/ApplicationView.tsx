@@ -6,7 +6,7 @@ import moment from '../../ui/components/moment.module.css';
 import { Segments, Steps } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
-import { ErrorCode, Failure } from '../../errors/Failure';
+import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import { narrate } from '../onboarding/narrate';
 import type { Seen } from './application';
 
@@ -95,7 +95,13 @@ export function ApplicationView({
       </ErrorState>
     );
   }
-  return <Run seen={seen} {...actions} />;
+  // The cards' errors report the page's site too: a card can't know where it's shown.
+  const { site } = seen;
+  return (
+    <ShownAt.Provider value={{ step: 'form', ...(site === undefined ? {} : { site }) }}>
+      <Run seen={seen} {...actions} />
+    </ShownAt.Provider>
+  );
 }
 
 function Run({

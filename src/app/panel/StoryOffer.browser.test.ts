@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { StoryOffer, type OfferState } from './StoryOffer';
 
 /* "Keep this as a story?" under the card, for what a made-up deck officer typed (SPEC 4.14). */
@@ -96,7 +97,7 @@ describe('Keep this as a story?', () => {
     expect(onDrop).not.toHaveBeenCalled();
   });
 
-  it('says a keep that failed, with both buttons still there to try again', async () => {
+  it('says a keep that failed, with its code and both buttons still there to try again', async () => {
     const { draw, onKeep } = show();
     await offer().getByRole('button', { name: 'Keep it' }).click();
     draw('keeping');
@@ -104,6 +105,7 @@ describe('Keep this as a story?', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t keep it. Try again.');
+    await expectReportIt('E106', 'form');
     await expect.element(offer().getByRole('button', { name: 'Keep it' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(onKeep).toHaveBeenCalledTimes(2);
