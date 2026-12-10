@@ -90,6 +90,8 @@ function Save({ search, saved, onSave, onSaved, onClose }: SaveProps & { onClose
       if (kept === 'full') setFull(true);
       else if (kept === 'name-taken') turnBack(TAKEN);
       else if (kept === 'no-name') turnBack(EMPTY);
+      // Nothing to keep: the search was cleared meanwhile.
+      else if (kept === 'no-search') onClose();
       else {
         onClose();
         onSaved(kept);

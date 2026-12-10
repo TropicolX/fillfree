@@ -586,6 +586,12 @@ describe('the Jobs page’s saved searches', () => {
     expect(page.getByRole('button', { name: 'Save this search' }).elements()).toHaveLength(0);
     await expect.element(yours()).not.toBeInTheDocument();
 
+    // Spaces ask for nothing: no count of all, nothing to save.
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), '   ');
+    await expect.element(counted('3 jobs')).toBeVisible();
+    expect(page.getByRole('button', { name: 'Save this search' }).elements()).toHaveLength(0);
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), '');
+
     await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'remote');
     await userEvent.click(page.getByRole('search').getByRole('button', { name: /Level/ }));
     await userEvent.click(page.getByRole('option', { name: 'Senior' }));

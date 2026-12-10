@@ -125,10 +125,10 @@ export function newFor(
 type Kept = Pick<SettingsRepository, 'update'>;
 
 /**
- * Why a search wasn't saved: as many are saved as are kept, one has its name already, or its name
- * has no words.
+ * Why a search wasn't saved: as many are saved as are kept, one has its name already, its name has
+ * no words, or it asks for nothing.
  */
-export type NotSaved = 'full' | 'name-taken' | 'no-name';
+export type NotSaved = 'full' | 'name-taken' | 'no-name' | 'no-search';
 
 /**
  * Saves a search under a name, after those saved already, and gives it as saved; or why it
@@ -142,6 +142,8 @@ export async function saveSearch(
   const query = queryOf(search);
   const named = name.trim().slice(0, LONGEST_NAME).trim();
   if (named === '') return 'no-name';
+  // A search asking for nothing would be the one in use on the bare page.
+  if (query === '') return 'no-search';
   let result = 'full' as SavedSearch | NotSaved;
   await settings.update('savedSearches', (saved) => {
     const already = saved.find((each) => each.query === query);

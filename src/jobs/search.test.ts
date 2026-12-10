@@ -248,5 +248,6 @@ describe('a search in the page’s address', () => {
     expect(searchFrom(new URLSearchParams(`role=${'a'.repeat(300)}`)).role).toHaveLength(200);
     expect(isSet({})).toBe(false);
     expect(isSet({ role: '', showsPay: false })).toBe(false);
+    expect(isSet({ role: '   ', where: ' ' })).toBe(false);
   });
 });

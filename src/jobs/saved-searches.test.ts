@@ -119,8 +119,10 @@ describe('saving a search', () => {
     expect(await settings.get('savedSearches')).toHaveLength(1);
   });
 
-  it('says why where its name has no words, and keeps nothing', async () => {
+  it('says why where its name has no words, or it asks for nothing, and keeps nothing', async () => {
     expect(await saveSearch(settings, '   ', { role: 'pilot' })).toBe('no-name');
+    expect(await saveSearch(settings, 'Spaces', { role: '   ' })).toBe('no-search');
+    expect(await saveSearch(settings, 'Nothing', {})).toBe('no-search');
     expect(await settings.get('savedSearches')).toEqual([]);
   });
 
