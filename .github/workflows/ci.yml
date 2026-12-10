@@ -121,7 +121,9 @@ jobs:
       # packages for the notices).
       - run: pnpm exec wxt build
       - run: pnpm exec wxt build -b firefox
-      - run: pnpm exec playwright test --project=chromium --shard=${{ matrix.shard }}
+      # Four workers, one a core: Playwright's default is half the cores, and the tests mostly wait
+      # on the browser and the stand-in servers.
+      - run: pnpm exec playwright test --project=chromium --shard=${{ matrix.shard }} --workers=4
       # A failure's trace, to read without running it again. The tests type only invented values.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
