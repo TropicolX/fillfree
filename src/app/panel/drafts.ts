@@ -1,5 +1,6 @@
 import type { UsageApplication } from '../../ai/usage-log';
 import type { BankEntry } from '../../bank/entry';
+import { byFit } from '../../questions/best-fit';
 import type { QuestionKind } from '../../questions/kind-names';
 import { kindFromWording } from '../../questions/kinds';
 import { whatToAsk, type Asking } from '../../questions/missing';
@@ -30,9 +31,10 @@ import type { StoryAsking } from './telling';
 export type KindOf = (question: string) => QuestionKind | undefined;
 
 /**
- * The entries a question's draft can be written from, newest first, where the bank covers it
- * (`whatToAsk`) with entries that fit it: on a question with a theme, only the stories kept on it
- * (`fitting`). None where its kind isn't known, and none for a sensitive question or a fact.
+ * The entries a question's draft can be written from, best fit first (`byFit`), where the bank
+ * covers it (`whatToAsk`) with entries that fit it: on a question with a theme, only the stories
+ * kept on it (`fitting`). None where its kind isn't known, and none for a sensitive question or a
+ * fact.
  */
 export function entriesFor(
   question: string,
@@ -44,9 +46,10 @@ export function entriesFor(
   const theirs = forThisJob(entries, asking);
   const covered = whatToAsk(kind, theirs, asking, fitting(question, theirs));
   if (covered.ask !== 'nothing') return [];
-  return covered.entries
-    .filter((entry): entry is Told => entry.shelf !== 'answers')
-    .sort((one, other) => other.createdAt - one.createdAt);
+  return byFit(
+    question,
+    covered.entries.filter((entry): entry is Told => entry.shelf !== 'answers'),
+  );
 }
 
 /**

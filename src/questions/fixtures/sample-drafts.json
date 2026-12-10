@@ -16,14 +16,6 @@
       "usage": { "inputTokens": 1468, "outputTokens": 486 }
     },
     {
-      "sent": "3385470f169dab50cc3432974bc0e1983a705ebf4c0c6d3afedfa945ee3c873c",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1555, "outputTokens": 19 }
-    },
-    {
       "sent": "4fd288cae935b3e0879dba978115c962c90a0048282245258bcbe87b579f761e",
       "name": "answer",
       "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
@@ -49,48 +41,6 @@
       },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1321, "outputTokens": 110 }
-    },
-    {
-      "sent": "bb1cf6803645dea58fddffbb63bf0d8197ab38fb0008ed78acf02eeae3276edd",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": {
-        "fits": true,
-        "parts": [
-          "Two pickers rang in sick on our busiest night at Greyfield Freight. I didn't see it coming.",
-          "I didn't want to hold any trailers back. My goal was to get every one out on time.",
-          "With two pickers gone, we were short on picking right when we needed it most.",
-          "I moved myself onto picking. Then I asked the loaders to swap halves.",
-          "It was pretty tight. Every trailer left on time that night."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1537, "outputTokens": 645 }
-    },
-    {
-      "sent": "e11d74c724bb2597c6fad6497dae751d33dfe0dd3f9b73f540fa9bec905f6011",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", "", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1572, "outputTokens": 120 }
-    },
-    {
-      "sent": "115f8d2b2997db9de92eb92a7fb41ee90899c2bf76db5a7454775073696ecef7",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": {
-        "fits": true,
-        "parts": [
-          "At Greyfield Freight, I turned our door-booking sheet into notes IT could build a system from.",
-          "I wanted the sheet moved onto the depot's booking system. I'd been typing the same slots in every night.",
-          "I worked from the booking sheet and the steps I go through each night.",
-          "I mapped every step and wrote down the odd cases. IT built it from my notes. Now it saves me about an hour a shift.",
-          "The notes were for IT, so I put every step in, including the odd cases. Then I tested it on a quiet week first."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1589, "outputTokens": 572 }
     },
     {
       "sent": "5947424a4ca8416b67b41e4a40fb680640be9e30cf3be93b1bd2fd2d5d70ead0",
@@ -234,6 +184,40 @@
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1308, "outputTokens": 17 }
+    },
+    {
+      "sent": "7af8f194ae35abf5a07220057f8dfc75fe86db3bbdb69c8ab42a74794e5fdd0f",
+      "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "value": {
+        "fits": true,
+        "parts": [
+          "It was in March 2024 at Greyfield Freight, when an outage put my monthly goal at risk.",
+          "The goal was a full month with no missed trailers.",
+          "Then the scanners went down for two nights.",
+          "I didn't panic. I printed paper pick lists and walked every aisle myself. It was a lot of walking, honestly. I also checked each load before it left.",
+          "The month ended with no missed trailers."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1550, "outputTokens": 647 }
+    },
+    {
+      "sent": "a38e30fd7131d0bfb711285a30028b0ba4fc0df96a79399253c7c75d77f4723b",
+      "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "value": {
+        "fits": true,
+        "parts": [
+          "At Calder Parcel, I wrote a starter guide for the parcel scanners.",
+          "New starters kept getting lost on the scanners. I wanted to stop that happening.",
+          "I worked from the scanner screens themselves.",
+          "The guide showed a photo of each screen, so new starters could see exactly what they'd be looking at.",
+          "I kept it really short, just one page. Managers put it in every locker. New starters made far fewer mistakes in their first week."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1583, "outputTokens": 642 }
     }
   ],
   "Dana": [
@@ -322,14 +306,6 @@
       },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1086, "outputTokens": 101 }
-    },
-    {
-      "sent": "f061526f0b8bc4c71629a1716c757debf6a539a7f05d17d0b4728213334b12c0",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1307, "outputTokens": 77 }
     },
     {
       "sent": "88c05c1beff406d964fa9cedffcfdcffaa94aa6172b43fbd04f4ea76257f4028",
@@ -484,22 +460,6 @@
       "usage": { "inputTokens": 1512, "outputTokens": 599 }
     },
     {
-      "sent": "ccf7d6c3a0edc6cbbed9a38654805a706def995bfed49a8a39195991ec235527",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1625, "outputTokens": 94 }
-    },
-    {
-      "sent": "4aed73bd4dff3f08274190ab8f3a295473cd2b6ef8e599b5a530e4280e16d882",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1565, "outputTokens": 76 }
-    },
-    {
       "sent": "23744a04f2492b77f06fb39bf43b65ba61304f693559dc37fa4aaf0cd5fe462e",
       "name": "answer",
       "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
@@ -510,22 +470,6 @@
       },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1320, "outputTokens": 157 }
-    },
-    {
-      "sent": "939ce9bec8fdac420092cd44f59e1caa70c2fa57cc49d48b65179f58ee66e9dc",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", "", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1607, "outputTokens": 348 }
-    },
-    {
-      "sent": "fdafd3f56338da7d815bcb5efca3e7225b245c4dd9f4958bb57decc62cbef103",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": ["", "", "", "", ""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1547, "outputTokens": 168 }
     },
     {
       "sent": "e39bbee73eeda67b1c0aa874885bfc34ea87af207638ab61d960127304760bcb",
@@ -701,6 +645,38 @@
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1307, "outputTokens": 287 }
+    },
+    {
+      "sent": "e6215f0170cc2a4506d920523cd409d5a5aa4934e85288e7eda2c6e2e170ce88",
+      "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "value": {
+        "fits": true,
+        "parts": [
+          "At Tarnwell Labs in 2023, I moved our model evaluation from a manual review to an automated pipeline. Prior to that, the review took two researchers most of each Friday.",
+          "The scoring rules were mine. I proposed the move to an automated pipeline and wrote the rules myself. We also agreed in advance which cases would still go to a person, in order to keep judgement where it mattered.",
+          "The review took under an hour, down from most of a Friday for two researchers. It was also run on every change rather than once a week."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1603, "outputTokens": 653 }
+    },
+    {
+      "sent": "f4f9e3dc6c150fba88a350fac25fca6dfcf62ee1a7ee0ab048af116adc7a24f0",
+      "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "value": {
+        "fits": true,
+        "parts": [
+          "An obstacle I did not see coming at Tarnwell Labs was a problem in our data, which threatened a paper we were preparing for a workshop.",
+          "Our goal was to present our forecasting results at a workshop in March.",
+          "Shortly prior to the deadline, I found that the test data overlapped with the training data.",
+          "I did not submit the paper as it stood. Instead, we rebuilt the split, reran every experiment and reported the smaller improvement.",
+          "The paper was accepted, and the reviewers noted the care taken over the evaluation."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1600, "outputTokens": 935 }
     }
   ],
   "Tomás": [
@@ -718,21 +694,6 @@
       },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1495, "outputTokens": 542 }
-    },
-    {
-      "sent": "4ec49b0d1f50dbac5dc8cceea0beb58b2751baa963f791a56abe8782cd684a88",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": {
-        "fits": true,
-        "parts": [
-          "At Pinemark Games, our team was answering the same questions about campaign results in chat every day. I built a simple dashboard that answers them, with the five numbers people really asked about.",
-          "The part that was mine was deciding what goes on it. I picked those five numbers and gave each one a color. We tested it with the sales team first, because they are the ones who ask the most.",
-          "Now the dashboard is the first link in our channel, and we get a lot fewer questions."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1586, "outputTokens": 858 }
     },
     {
       "sent": "3802dfc4b4d452a53f39574f4bc89bd8fc6b20df9f92493c7115736c61ef4388",
@@ -938,6 +899,21 @@
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1308, "outputTokens": 17 }
+    },
+    {
+      "sent": "9f8032be17ccbdde13f23aebdc03573551d89fca344117b43c51d9446f4c96ef",
+      "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
+      "value": {
+        "fits": true,
+        "parts": [
+          "We moved our daily ad bid changes at Zarzal Apps over to simple automated rules. Before that, we were changing the bids by hand every morning, and it was a lot of boring work.",
+          "I owned the rules and the weekly checks, and the team owned the approvals. We wrote the rules so they handled the everyday bid changes, and we kept the big budget changes for a person to approve.",
+          "We saved about ten hours a week, and the cost did not go up."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1571, "outputTokens": 424 }
     }
   ]
 }

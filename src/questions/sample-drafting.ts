@@ -37,8 +37,8 @@ export interface Drafted {
 }
 
 /**
- * A question's draft for them, as the side panel writes it: from the entry that fits it first,
- * newest first, and where their AI says a story or a note doesn't answer it, from the next story
+ * A question's draft for them, as the side panel writes it: from the entry that fits it best
+ * (`entriesFor`), and where their AI says a story or a note doesn't answer it, from the next story
  * or the next note on its shelf, up to `MOST_TRIED` said not to. Written their way, polished, with
  * their profile's jobs and names.
  */
