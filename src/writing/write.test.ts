@@ -366,6 +366,40 @@ describe('the request that writes an answer', () => {
     expect(none.user).not.toContain(TICKED_WORDS);
   });
 
+  describe('on a why card whose question asks something else too', () => {
+    const question =
+      'Why do you want to join Berth 7 Ferries? How does your work so far fit the role?';
+    const fit = 'How does your work so far fit the role?';
+    const why = entry({ shelf: 'why', words: 'I grew up on the islands.', taps: ['Growth'] });
+
+    it('writes that part from what they said for it alone, as their own words', async () => {
+      const { user } = await asked({
+        question,
+        entry: why,
+        theirParts: [{ part: fit, words: 'My manager, Priya, gave me the night crossings.' }],
+      });
+      expect(user).toContain(
+        block(
+          `what they said for “${fit}”, in their own words`,
+          'My manager gave me the night crossings.',
+        ),
+      );
+      expect(user).not.toContain('Priya');
+      const task = user.split('</page_content>').at(-1) ?? '';
+      expect(task).toContain(`Write the passage for “${fit}” from what they said for it alone.`);
+      expect(task).toContain('The question has 2 parts');
+    });
+
+    it('asks no passage for a part left to them', async () => {
+      const { user } = await asked({ question, entry: why, leftToThem: [fit] });
+      const task = user.split('</page_content>').at(-1) ?? '';
+      expect(task).toContain('The question asks one thing: write one passage.');
+      expect(task).toContain(`Leave out “${fit}”: they’ll answer it themselves.`);
+      expect(user).not.toContain('the question, split into its parts');
+      expect(user).toContain(block('the question on the application form', question));
+    });
+  });
+
   it('says their own answer to a delicate question again in a tone, sending only it and the question', async () => {
     const answering: Answering = {
       question: 'Please explain any gaps in your employment history.',

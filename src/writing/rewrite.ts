@@ -16,7 +16,7 @@ import {
   type TellTale,
   type Tripped,
 } from './tell-tales';
-import { sayingOf, type Answering } from './write';
+import { sayingOf, theirWords, type Answering } from './write';
 
 /*
  * The sentences of a draft that tripped a tell-tale, rewritten (SPEC 4.14: "rewrites only the
@@ -235,12 +235,13 @@ const confirmed = ({ facts }: Answering['entry']): string[] =>
   facts.filter(({ confirmed: yes }) => yes).map(({ text }) => text);
 
 /**
- * What they gave the request, whose words are theirs: their story or note, taps, facts, hooks,
+ * What they gave the request, whose words are theirs: their story or note and what they said for a
+ * part, taps, facts, hooks,
  * with other people said as the request said them (`sayingOf`).
  */
 export const theirsIn = (answering: Answering): string => {
   const { entry, ticked = [] } = answering;
-  const theirs = [entry.words, ...entry.taps, ...confirmed(entry), ...ticked].join('\n');
+  const theirs = [theirWords(answering), ...entry.taps, ...confirmed(entry), ...ticked].join('\n');
   return sayingOf(answering)(theirs);
 };
 

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { runTask } from '../ai/run-task';
 import { scriptedProvider } from '../ai/scripted-provider';
-import { mended, REWRITE_SYSTEM, rewriteTask, withRewrites } from './rewrite';
+import { BankEntry } from '../bank/entry';
+import { mended, REWRITE_SYSTEM, rewriteTask, theirsIn, withRewrites } from './rewrite';
 import { withOpening } from './openings';
 import { alsoTripped, tellTalesIn } from './tell-tales';
 import { claiming } from './claims';
+import type { Answering, Told } from './write';
 
 /* A made-up deckhand's draft, its tell-tale sentences rewritten by a scripted AI and checked. */
 
@@ -409,5 +411,29 @@ describe('a sentence that says they did more than they told fillfree', () => {
     expect(
       withRewrites(exclaimed, tellTalesIn(exclaimed, built), ['I led the watch rota.'], built),
     ).toBe('I built the watch rota. It held all winter.');
+  });
+});
+
+describe('what they gave the request', () => {
+  it('counts what they said for a part of the question as theirs', () => {
+    const why = BankEntry.parse({
+      id: 'why-card',
+      createdAt: 0,
+      updatedAt: 0,
+      profileId: null,
+      shelf: 'why',
+      words: 'I grew up on the islands.',
+      taps: ['Growth'],
+    }) as Told;
+    const part = 'How does your work so far fit the role?';
+    const answering: Answering = {
+      question: `Why Berth 7 Ferries? ${part}`,
+      entry: why,
+      theirParts: [{ part, words: 'I led the night crossings.' }],
+    };
+    const theirs = theirsIn(answering);
+    expect(theirs).toContain('I grew up on the islands.');
+    expect(theirs).toContain('I led the night crossings.');
+    expect(claiming('I led the night crossings for two years.', theirs)).toEqual([]);
   });
 });

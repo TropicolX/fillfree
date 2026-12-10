@@ -216,12 +216,18 @@ const withoutMarkers = (text: string) => text.replace(/^\s*(?:[-•*]|\d+[.)])\s
  * tapped, where and when it happened, the question itself, and the company's hooks they ticked,
  * each in the company's own words, checked against the page it came from.
  */
-function figuresGiven({ question, entry, ticked = [] }: Answering): Set<string> {
+function figuresGiven(answering: Answering): Set<string> {
+  const { question, entry, ticked = [] } = answering;
   const when = [entry.when?.start ?? '', entry.when?.end ?? ''].join(' ');
   return numbersIn(
-    [toldOf(entry), entry.taps.join('\n'), entry.where?.name ?? '', when, question, ...ticked].join(
-      '\n',
-    ),
+    [
+      toldIn(answering),
+      entry.taps.join('\n'),
+      entry.where?.name ?? '',
+      when,
+      question,
+      ...ticked,
+    ].join('\n'),
   );
 }
 
@@ -230,6 +236,10 @@ function toldOf({ facts, words }: Answering['entry']): string {
   const confirmed = facts.filter((fact) => fact.confirmed).map(({ text }) => text);
   return facts.length > 0 ? confirmed.join('\n') : words;
 }
+
+/** What they told, and what they said for each part of the question. */
+const toldIn = ({ entry, theirParts = [] }: Answering): string =>
+  [toldOf(entry), ...theirParts.map(({ words }) => words)].join('\n');
 
 /**
  * The model's answer as code takes it: each passage plain, a letter's start and end taken off,
@@ -259,8 +269,7 @@ export function checkedAnswer({ parts }: ModelAnswer, answering: Answering): Che
   if (gapsIn(words, answering).length > 0) return { ok: false, why: 'a gap left for them' };
   const given = figuresGiven(answering);
   // A sum sent by how big it is may be said so ("a six-figure saving"), and only so.
-  const { entry } = answering;
-  const sized = entry.exactFigures ? words : withoutSizes(words, toldOf(entry));
+  const sized = answering.entry.exactFigures ? words : withoutSizes(words, toldIn(answering));
   const said = [...numbersIn(withoutMarkers(sized))].filter((figure) => figure !== '1');
   if (said.some((figure) => !given.has(figure)))
     return { ok: false, why: 'a figure they never gave' };
