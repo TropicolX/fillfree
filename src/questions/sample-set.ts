@@ -25,6 +25,13 @@ export interface SampleQuestion {
   readonly language: Language;
 }
 
+/** The invented employers the set's questions name, each applied to on its own questions. */
+export const SAMPLE_EMPLOYERS: readonly string[] = [
+  'Harbour Ferries',
+  'Practice Studio',
+  'Northwind',
+];
+
 const YES_NO = ['Yes', 'No'] as const;
 
 /** Each asking for one moment, or something they made. */
