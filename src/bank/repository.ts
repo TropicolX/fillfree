@@ -139,6 +139,23 @@ export class BankRepository extends EntityRepository<BankEntry, BankEntryInput> 
   }
 
   /**
+   * What they want next as a profile is offered it: its own answer, else the one every profile
+   * shares; nothing where they haven't said.
+   */
+  async nextRoleFor(profileId: string): Promise<BankEntry | undefined> {
+    const said = (await this.onShelf('why')).filter(
+      (entry) =>
+        entry.shelf === 'why' &&
+        entry.jobId === null &&
+        entry.questionKinds.includes('what you want next'),
+    );
+    return (
+      said.find((entry) => entry.profileId === profileId) ??
+      said.find((entry) => entry.profileId === null)
+    );
+  }
+
+  /**
    * Saves what the person wants from their next role (SPEC 4.1, step 7; 4.14's why shelf): one
    * entry a profile, in place of the one they gave before, with the taps it came from. The search
    * and the write are one transaction, so two quick saves keep one entry.

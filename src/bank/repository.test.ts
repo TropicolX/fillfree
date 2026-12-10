@@ -372,6 +372,26 @@ describe('what they want next', () => {
     );
   });
 
+  it('is offered under a profile as its own answer, else the shared one, never a job’s', async () => {
+    await bank.create({ shelf: 'why', profileId: 'p1', jobId: 'job-1', words: 'The tools.' });
+    expect(await bank.nextRoleFor('p1')).toBeUndefined();
+    const shared = await bank.saveNextRole({
+      profileId: null,
+      words: 'Room to grow.',
+      taps: ['growth'],
+      source: 'typed',
+    });
+    expect(await bank.nextRoleFor('p1')).toEqual(shared);
+    const own = await bank.saveNextRole({
+      profileId: 'p1',
+      words: 'Pilotage, on the coast.',
+      taps: [],
+      source: 'typed',
+    });
+    expect(await bank.nextRoleFor('p1')).toEqual(own);
+    expect(await bank.nextRoleFor('p2')).toEqual(shared);
+  });
+
   it('keeps a story as the card is told it, as one entry for every profile', async () => {
     const first = await bank.keepStory({
       label: 'A plan you pushed back on',

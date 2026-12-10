@@ -229,3 +229,57 @@ describe('taking a profile out, and putting it back', () => {
     expect(await profiles.takeOut(only.profile.id)).toBeUndefined();
   });
 });
+
+describe('making a profile', () => {
+  const nextRole = { words: 'Pilotage, on the coast.', taps: ['place'], source: 'typed' } as const;
+
+  it('makes an empty one, with what they want next kept under it', async () => {
+    const made = await profiles.make({ name: 'Pilotage roles', nextRole });
+    expect(made).toMatchObject({ name: 'Pilotage roles', experience: [], contact: { email: '' } });
+    expect(await new BankRepository(db).nextRoleFor(made.id)).toMatchObject({
+      profileId: made.id,
+      words: 'Pilotage, on the coast.',
+      taps: ['place'],
+    });
+    expect(await db.files.count()).toBe(0);
+  });
+
+  it('copies every detail and the resume file, and nothing told under the first alone', async () => {
+    const first = await profiles.create({
+      name: 'Deck roles',
+      headline: 'Deck officer',
+      contact: { fullName: 'Linnea Haverkamp', email: 'linnea@example.com' },
+    });
+    const files = new FilesRepository(db);
+    const file = await files.keepResume(
+      first.id,
+      new File([new Uint8Array([37, 80, 68, 70])], 'deck.pdf', { type: 'application/pdf' }),
+    );
+    await new BankRepository(db).saveNextRole({
+      profileId: first.id,
+      words: 'A bigger ship.',
+      taps: [],
+      source: 'typed',
+    });
+    clock += 1;
+
+    const copy = await profiles.make({ name: 'Pilotage roles', copyOf: first.id });
+    expect(copy).toMatchObject({ name: 'Pilotage roles', headline: 'Deck officer' });
+    expect(copy.contact).toEqual(first.contact);
+    expect(await files.resumeOf(copy.id)).toMatchObject({
+      profileId: copy.id,
+      name: 'deck.pdf',
+      data: file?.data,
+    });
+    expect(await files.resumeOf(first.id)).toEqual(file);
+    expect(await new BankRepository(db).nextRoleFor(copy.id)).toBeUndefined();
+  });
+
+  it('makes nothing where the one to copy is gone', async () => {
+    await expect(
+      profiles.make({ name: 'Pilotage roles', copyOf: 'gone', nextRole }),
+    ).rejects.toBeInstanceOf(RecordNotFoundError);
+    expect(await db.profiles.count()).toBe(0);
+    expect(await db.bank.count()).toBe(0);
+  });
+});
