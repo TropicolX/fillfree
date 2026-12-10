@@ -149,6 +149,8 @@ describe('what a posting asks for', () => {
     expect(asked('PhD degree in oceanography')).toBe('doctorate');
     expect(asked("Associate's degree in marine engineering")).toBe('associate');
     expect(asked('Time as an associate planner')).toBeUndefined();
+    expect(asked('A B.S., M.S. or Ph.D. in physics')).toBe('bachelor');
+    expect(asked('Working towards a B.S., M.S., Ph.D., or advanced degree')).toBeUndefined();
     expect(asked('Bachelor’s degree or equivalent experience')).toBeUndefined();
     expect(asked('MBA preferred')).toBeUndefined();
     expect(asked('Currently enrolled in a Master’s program')).toBeUndefined();
