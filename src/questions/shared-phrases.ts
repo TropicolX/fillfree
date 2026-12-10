@@ -25,25 +25,29 @@ const FEWEST = 5;
 /** Some text as a pattern that matches only itself. */
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Text in one case, with one kind of apostrophe. */
+const folded = (text: string) => text.toLowerCase().replace(/[‘’]/g, "'");
+
 /**
  * Words as compared: one case, one kind of apostrophe, without the punctuation between them. A
  * name is one word, however many it's written in, so "the people at Practice Studio" is as long as
- * "the people at Northwind".
+ * "the people at Northwind", and so is the name with "'s" on it.
  */
 function wordsOf(text: string, names: readonly string[]): string[] {
   const named = [...names]
     .sort((one, other) => other.length - one.length)
-    .map((name) => escaped(name.toLowerCase()).replace(/\s+/g, '\\s+'));
+    .map((name) => escaped(folded(name)).replace(/\s+/g, '\\s+'));
   const word = new RegExp(
     [
-      ...named.map((name) => `(?<![\\p{L}\\p{N}'])${name}(?![\\p{L}\\p{N}'])`),
-      "[\\p{L}\\p{N}']+",
+      ...named.map((name) => `(?<![\\p{L}\\p{N}])${name}(?:'s)?(?![\\p{L}\\p{N}])`),
+      // A word starts at a letter or digit, so a quote mark before a name leaves the name whole.
+      "[\\p{L}\\p{N}][\\p{L}\\p{N}']*",
     ].join('|'),
     'gu',
   );
-  return [...text.toLowerCase().replace(/’/g, "'").matchAll(word)]
-    .map(([found]) => found.replace(/^'+|'+$/g, '').replace(/\s+/g, ' '))
-    .filter((found) => found !== '');
+  return [...folded(text).matchAll(word)].map(([found]) =>
+    found.replace(/'+$/g, '').replace(/\s+/g, ' '),
+  );
 }
 
 /**

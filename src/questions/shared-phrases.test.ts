@@ -140,6 +140,37 @@ describe('sharedPhrases', () => {
     ).toEqual([{ between: ['Ada', 'Ben'], phrase: 'the northwinds crew last summer' }]);
   });
 
+  it('reads a name with an apostrophe on it, or written with a curly one, as one word', () => {
+    const asked = 'Why Practice Studio?';
+    expect(
+      sharedPhrases(
+        [
+          said('Ada', 'I like the crew at Practice Studio’s, honestly.', { asked }),
+          said('Ben', 'Mostly the crew at Practice Studio’s.', { asked }),
+        ],
+        ['Practice Studio'],
+      ),
+    ).toEqual([]);
+    expect(
+      sharedPhrases(
+        [
+          said('Ada', 'I like the crew at ‘Practice Studio’ there.', { asked }),
+          said('Ben', 'I met the crew at ‘Practice Studio’ once.', { asked }),
+        ],
+        ['Practice Studio'],
+      ),
+    ).toEqual([]);
+    expect(
+      sharedPhrases(
+        [
+          said('Ada', 'The crew at Macy’s Toy Shop are why.'),
+          said('Ben', 'It’s the crew at Macy’s Toy Shop, mostly.'),
+        ],
+        ['Macy’s Toy Shop'],
+      ),
+    ).toEqual([]);
+  });
+
   it('gives each phrase once for two people, the longest of those found', () => {
     expect(
       sharedPhrases([
