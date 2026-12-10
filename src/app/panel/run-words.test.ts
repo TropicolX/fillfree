@@ -96,6 +96,10 @@ describe('what a form leaves for the person', () => {
       ['Will you now or in the future require visa sponsorship?', 'fillfree never guesses this.'],
       ['Email', 'fillfree couldn’t fill this one.'],
     ]);
+    // Only the one the page didn't take is an error, with its code.
+    expect(
+      leftFor(steps).flatMap(({ label, code }) => (code === undefined ? [] : [[label, code]])),
+    ).toEqual([['Email', 'E306']]);
   });
 
   it('names a field with no words of its own by its group’s, or says it has none', () => {

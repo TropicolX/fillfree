@@ -57,17 +57,20 @@ export function Failure({
   error,
   className,
   lowercase = false,
+  role = 'alert',
   ...shown
 }: Shown & {
   error: Pick<ErrorEntry, 'words'> & { code?: string | undefined };
   className?: string | undefined;
   /** On a brand surface, whose words are all in lower case. */
   lowercase?: boolean;
+  /** A status where the words come in the place of what was there, said when the reader's free. */
+  role?: 'alert' | 'status';
 }) {
   const { code } = error;
   return (
     <div className={styles['failure']}>
-      <p role="alert" className={className}>
+      <p role={role} className={className}>
         {error.words}
       </p>
       {code !== undefined && <ErrorCode error={{ code }} lowercase={lowercase} {...shown} />}

@@ -455,6 +455,11 @@ test.describe('fillfree on the Ashby stand-in', () => {
     await panel.getByRole('button', { name: 'Change my last answer' }).click();
     await cardIn(panel).getByRole('button', { name: 'Untick it' }).click();
     await expect(panel.getByText('The page didn’t take that change')).toBeVisible();
+    // Its code, and a report that names the board, never the page's address.
+    await expect(panel.getByRole('link', { name: 'Report it' })).toHaveAttribute(
+      'href',
+      `chrome-extension://${extensionId}/dashboard.html#/report?code=E305&site=Ashby&step=form`,
+    );
     expect((await held(job))['9f0e1d2c-3b4a-4c5d-8e6f-7a8b9c0d1e2f']).toBe('on');
   });
 });

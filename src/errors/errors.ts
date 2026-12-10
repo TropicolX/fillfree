@@ -125,6 +125,35 @@ export const ERRORS = {
     words:
       'fillfree has forgotten your ChatGPT sign-in, but OpenAI didn’t confirm the sign-out. To be sure, end the session in your ChatGPT settings too.',
   },
+  pageUnread: {
+    code: 'E301',
+    cause:
+      'The side panel looked at an application page, and the page’s script answered with an error, or with something it couldn’t use.',
+    words: 'fillfree couldn’t read this page.',
+  },
+  answerRefused: {
+    code: 'E302',
+    cause: 'An answer given on a card was put into its field, and the page didn’t keep it.',
+    words: 'The page didn’t take that answer. Answer it on the page itself.',
+  },
+  fileUnattached: {
+    code: 'E304',
+    cause: 'A file given on a card was put into its file field, and the page didn’t take it.',
+    words: 'The page didn’t take that file. Attach it on the page itself.',
+  },
+  changeRefused: {
+    code: 'E305',
+    cause:
+      'An answer gone back to and changed on its card wasn’t taken by the page, so the first answer stayed.',
+    words:
+      'The page didn’t take that change, so what you answered first is still there. Change it on the page itself.',
+  },
+  fillRefused: {
+    code: 'E306',
+    cause:
+      'A field a run filled from the profile or saved answers wasn’t holding it when the run ended: the page didn’t take it.',
+    words: 'fillfree couldn’t fill this one.',
+  },
   backupRead: {
     code: 'E401',
     cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',
@@ -180,12 +209,25 @@ export const DATA_LEFT = {
   lead: 'The rest is gone. fillfree couldn’t delete:',
 } as const;
 
-/** An error whose words name what it was about, as a site. */
+/** An error whose words name what it was about: a site, a question, or a few questions. */
 export interface NamedErrorEntry extends Pick<ErrorEntry, 'code' | 'cause'> {
   readonly words: (name: string) => string;
 }
 
 export const NAMED_ERRORS = {
+  choicesUnread: {
+    code: 'E303',
+    cause: 'A list on the page, opened for its card, gave no choices fillfree could read.',
+    words: (asked) =>
+      `fillfree couldn’t read the choices for “${asked}”. Answer it on the page itself.`,
+  },
+  notTakenOut: {
+    code: 'E307',
+    cause:
+      'Undoing a run, fields fillfree had filled couldn’t be emptied, though the person hadn’t changed them.',
+    words: (questions) =>
+      `fillfree couldn’t take out what it filled in for ${questions}. Change it on the page.`,
+  },
   siteRemoved: {
     code: 'E502',
     cause:

@@ -10,6 +10,7 @@ import type { FormPage } from '../../engine/run';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { QuestionKind } from '../../questions/kind-names';
 import type { Broken } from '../../questions/rules';
+import type { SiteName } from '../../report/report';
 import type { Sorted } from '../../questions/sort';
 import type { Hook } from '../../research/hooks';
 import type { SearchReading } from '../../research/search-reading';
@@ -340,6 +341,11 @@ export type Seen =
       /** The name the script in the form's frame answers under. */
       frame: string;
       title: string;
+      /**
+       * The site the page is on, as a report names it (a job board's name, or "another site"),
+       * where the page's address is known: never the address itself.
+       */
+      site?: SiteName;
       /** The form as it's planned now: as read, then as each fill and the run's end leave it. */
       steps: readonly Step[];
       /**
