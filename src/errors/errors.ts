@@ -167,8 +167,19 @@ export const ERRORS = {
   profileUnread: {
     code: 'E128',
     cause:
-      'The Profiles page couldn’t read the profile in use, or the resume summary that names it.',
+      'The Profiles page couldn’t read the profile in use, the list of profiles, or the resume summary.',
     words: 'fillfree couldn’t read your profile. Reload the page to try again.',
+  },
+  profileUnused: {
+    code: 'E129',
+    cause:
+      'The profile forms get wasn’t changed, from “Use this one instead” on the Profiles page.',
+    words: 'fillfree couldn’t change which profile forms get. Try again.',
+  },
+  profileUnopened: {
+    code: 'E130',
+    cause: 'A profile chosen on the Profiles page couldn’t be read.',
+    words: 'fillfree couldn’t read that profile. Try again.',
   },
   signOutUnconfirmed: {
     code: 'E220',

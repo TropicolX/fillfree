@@ -10,7 +10,7 @@ import { Profile } from '../../profiles/profile';
 import type { Unsure } from '../../resume/parse';
 import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
-import type { InUse } from './changes';
+import type { ProfileWithDoubts } from './changes';
 import { applyFix, removeEntry, restoreEntry, SKILL_TOO_LONG, type Removed } from './fix-profile';
 import { ProfilesPage, type ProfileServices } from './ProfilesPage';
 
@@ -47,7 +47,7 @@ const DOUBTS: Unsure[] = [
 
 /** The page's services over a profile kept in memory, each overridable. */
 function services(
-  start: InUse | null = { profile: linnea, unsure: DOUBTS },
+  start: ProfileWithDoubts | null = { profile: linnea, unsure: DOUBTS },
   overrides: Partial<ProfileServices> = {},
 ): ProfileServices {
   let kept = start;
@@ -71,10 +71,66 @@ function services(
       kept = { ...kept, profile: restoreEntry(kept.profile, removed) };
       return Promise.resolve(kept.profile);
     }),
+    list: vi.fn(() =>
+      Promise.resolve(kept === null ? [] : [{ id: kept.profile.id, name: kept.profile.name }]),
+    ),
+    open: vi.fn((id: string) => Promise.resolve(kept?.profile.id === id ? kept : null)),
+    putInUse: vi.fn(() => Promise.resolve()),
     addResume: vi.fn(),
     ...overrides,
   };
 }
+
+/** A second profile, for roles as a harbour pilot, with no doubts. */
+const pilot = Profile.parse({
+  id: 'p2',
+  createdAt: 2,
+  updatedAt: 2,
+  name: 'Pilotage roles',
+  contact: { fullName: 'Linnea Haverkamp', email: 'linnea@example.com' },
+  experience: [
+    { id: 'experience-1', company: 'Saltmarsh Shipping', title: 'Harbour pilot', start: '2023' },
+  ],
+});
+
+/** The page's services over Linnea's two profiles in memory, the first in use with its doubts. */
+function both(overrides: Partial<ProfileServices> = {}): ProfileServices {
+  const kept = new Map([
+    [linnea.id, linnea],
+    [pilot.id, pilot],
+  ]);
+  let inUse = linnea.id;
+  const withDoubts = (id: string) => {
+    const profile = kept.get(id);
+    return profile === undefined ? null : { profile, unsure: id === linnea.id ? DOUBTS : [] };
+  };
+  return services(undefined, {
+    read: vi.fn(() => Promise.resolve(withDoubts(inUse))),
+    list: vi.fn(() => Promise.resolve([...kept.values()].map(({ id, name }) => ({ id, name })))),
+    open: vi.fn((id: string) => Promise.resolve(withDoubts(id))),
+    remove: vi.fn((id: string, field: string) => {
+      const profile = kept.get(id);
+      const taken = profile === undefined ? undefined : removeEntry(profile, field);
+      if (taken !== undefined) kept.set(id, taken.profile);
+      return Promise.resolve(taken);
+    }),
+    restore: vi.fn((id: string, removed: Removed) => {
+      const profile = kept.get(id);
+      if (profile === undefined) return Promise.reject(new Error('Gone'));
+      const back = restoreEntry(profile, removed);
+      kept.set(id, back);
+      return Promise.resolve(back);
+    }),
+    putInUse: vi.fn((id: string) => {
+      inUse = id;
+      return Promise.resolve();
+    }),
+    ...overrides,
+  });
+}
+
+/** The select of profiles. */
+const profileSelect = () => page.getByRole('button', { name: /\bProfile\b/u });
 
 function show(profile: ProfileServices) {
   location.hash = '#/profiles';
@@ -377,5 +433,109 @@ describe('the Profiles page', () => {
     await expect.element(page.getByRole('heading', { name: 'no profile yet.' })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'add your resume' }));
     expect(profile.addResume).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the Profiles page with more than one profile', () => {
+  it('shows no name and no way to switch while there’s one', async () => {
+    show(services({ profile: linnea, unsure: [] }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
+      .toBeVisible();
+    expect(profileSelect().elements()).toHaveLength(0);
+    expect(page.getByText('Forms get', { exact: false }).elements()).toHaveLength(0);
+  });
+
+  it('opens on the one forms get, and shows another without changing what forms get', async () => {
+    const profiles = both();
+    show(profiles);
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    await expect.element(page.getByText('2 of these need a look', { exact: false })).toBeVisible();
+
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
+      .toBeVisible();
+    // Setup's doubts are about the resume read into the other one.
+    expect(page.getByText('need a look', { exact: false }).elements()).toHaveLength(0);
+    expect(profiles.putInUse).not.toHaveBeenCalled();
+  });
+
+  it('makes the one shown the one forms get, with focus back on the select', async () => {
+    const profiles = both();
+    show(profiles);
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await userEvent.click(page.getByRole('button', { name: 'Use this one instead' }));
+
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    expect(profiles.putInUse).toHaveBeenCalledWith('p2');
+    await expect.element(profileSelect()).toHaveFocus();
+    expect(page.getByRole('button', { name: 'Use this one instead' }).elements()).toHaveLength(0);
+  });
+
+  it('says so, with its code, where the one shown can’t be made the one forms get', async () => {
+    const profiles = both({ putInUse: vi.fn(() => Promise.reject(new Error('No room'))) });
+    show(profiles);
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await userEvent.click(page.getByRole('button', { name: 'Use this one instead' }));
+
+    await expect
+      .element(
+        page.getByText('fillfree couldn’t change which profile forms get. Try again. Code E129.'),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
+      .toBeVisible();
+  });
+
+  it('puts an entry back with Undo after another is shown, and leaves that one shown', async () => {
+    const profiles = both();
+    show(profiles);
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await userEvent.click(
+      page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }),
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Linnea Haverkamp' }));
+    const doubts = page.getByText('2 of these need a look', { exact: false });
+    await expect.element(doubts).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    // The toast closes once the entry is back.
+    await expect
+      .element(page.getByText('Removed Harbour pilot, Saltmarsh Shipping.'))
+      .not.toBeInTheDocument();
+    expect(profiles.restore).toHaveBeenCalledWith('p2', expect.anything());
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+    await expect.element(doubts).toBeVisible();
+
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }))
+      .toBeVisible();
+  });
+
+  it('says so, with its code, where another can’t be read, and stays on the one shown', async () => {
+    const profiles = both({ open: vi.fn(() => Promise.reject(new Error('Gone'))) });
+    show(profiles);
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+
+    await expect
+      .element(page.getByText('fillfree couldn’t read that profile. Try again. Code E130.'))
+      .toBeVisible();
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
   });
 });

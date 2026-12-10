@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { giveResume, putSetting, storedSetting } from './onboarding-steps';
 import { GREENHOUSE, panelBeside, runStatus, siteSaw } from './sites';
-import { readStore } from './storage';
+import { putRecord, readStore } from './storage';
 
 /*
  * The Profiles page over what fillfree keeps (SPEC 4.2): the profile the resume was read into,
@@ -83,6 +83,42 @@ test('a change made here is what the next form is filled with', async ({
   expect(saw.state['email']).toBe('alex.r@example.org');
   expect(saw.state['question_4101']).toContain('linkedin.com/in/alex-rivera-harbour');
   expect(saw.submissions).toBe(0);
+});
+
+test('another profile, chosen and put in use here, is what the next form is filled with', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+  const read = (await readStore(page, 'fillfree', 'profiles', profileId)) as {
+    createdAt: number;
+    contact: Record<string, unknown>;
+  };
+  await putRecord(page, 'fillfree', 'profiles', {
+    ...read,
+    id: 'profile-for-pilotage',
+    createdAt: read.createdAt + 1,
+    name: 'Pilotage roles',
+    contact: { ...read.contact, email: 'alex.pilot@example.org' },
+  });
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  await page.getByRole('button', { name: /\bProfile\b/u }).click();
+  await page.getByRole('option', { name: 'Pilotage roles' }).click();
+  await expect(page.getByText('alex.pilot@example.org')).toBeVisible();
+  await page.getByRole('button', { name: 'Use this one instead' }).click();
+  await expect(page.getByText('Forms get this one.')).toBeVisible();
+  expect(await storedSetting(page, 'profileInUse')).toBe('profile-for-pilotage');
+
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  // A resume file is kept for the profile it was read into, and none was for this one, so the
+  // form's resume is left for them: one field fewer than the first profile fills.
+  await expect(runStatus(panel)).toHaveText('Filled 6 of 16 fields. 10 for you.');
+  expect((await siteSaw(job)).state['email']).toBe('alex.pilot@example.org');
 });
 
 test('a visit from Profiles leads back there unread, from the top bar or “Skip for now”', async ({
