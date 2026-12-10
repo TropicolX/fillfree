@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Failure, ShownAt } from '../../errors/Failure';
 import type { QueueItem } from '../../queue/item';
 import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
@@ -16,10 +18,10 @@ import { readyToSend, wayOn } from './queue-words';
  */
 /** What the row says where a way on didn't take. */
 const FAILED = {
-  'carry-on': 'Couldn’t carry it on. Try again.',
-  sent: 'Couldn’t mark it sent. Try again.',
-  skip: 'Couldn’t skip it. Try again.',
-  choose: 'Couldn’t keep your choice. Try again.',
+  'carry-on': ERRORS.carryOnUnkept,
+  sent: ERRORS.sentUnkept,
+  skip: ERRORS.skipUnkept,
+  choose: ERRORS.noAiChoiceUnkept,
 } as const;
 
 /** The choices where an employer asks for no AI, in the side panel's words, the way on first. */
@@ -34,6 +36,7 @@ export function QueueWays({ item, actions }: { item: QueueItem; actions: QueueAc
   // Whether skipping closes its tab, asked as the dialog opens, so it says so only where it will.
   const [closes, setCloses] = useState(false);
   const [failed, setFailed] = useState<keyof typeof FAILED>();
+  const shown = useContext(ShownAt);
   const [carrying, setCarrying] = useState(false);
   const tab = item.tabId !== undefined && !gone;
   const on = wayOn(item.why);
@@ -144,9 +147,7 @@ export function QueueWays({ item, actions }: { item: QueueItem; actions: QueueAc
         <p className={styles['promise']}>{`fillfree remembers this for ${item.noAi.company}.`}</p>
       )}
       {failed !== undefined && (
-        <p role="alert" className={styles['gone']}>
-          {FAILED[failed]}
-        </p>
+        <Failure error={FAILED[failed]} className={styles['gone']} {...shown} />
       )}
       <Dialog
         title="Skip this job?"

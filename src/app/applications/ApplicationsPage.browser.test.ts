@@ -6,6 +6,8 @@ import { page } from 'vitest/browser';
 import { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { ShownAt } from '../../errors/Failure';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { Live } from '../live';
 import type { AllowanceToday } from './allowance-words';
 import { ApplicationsPage } from './ApplicationsPage';
@@ -161,15 +163,20 @@ function show(
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
+    // On the Applications page, as the dashboard gives it (`SHOWN_ON`).
     root?.render(
-      createElement(ApplicationsPage, {
-        queue: fixed(lined),
-        control,
-        actions,
-        asking,
-        ...(allowance === undefined ? {} : { allowance }),
-        now: () => NOW,
-      }),
+      createElement(
+        ShownAt.Provider,
+        { value: { step: 'applications' } },
+        createElement(ApplicationsPage, {
+          queue: fixed(lined),
+          control,
+          actions,
+          asking,
+          ...(allowance === undefined ? {} : { allowance }),
+          now: () => NOW,
+        }),
+      ),
     );
   });
 }
@@ -584,9 +591,23 @@ describe('the Applications page', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('Couldn’t keep your choice. Try again.');
+    await expectReportIt('E124', 'applications');
     await expect
       .element(page.getByRole('button', { name: 'Write my own answers: Route Analyst' }))
       .toBeEnabled();
+  });
+
+  it('shows the code a run stopped on under its row, as the side panel showed it', async () => {
+    show([
+      queued('1', 'Route Analyst', { state: 'paused', why: 'ai-unknown', code: 'E308' }),
+      queued('2', 'Fleet Planner', { state: 'paused', why: 'bot-check' }),
+    ]);
+
+    await expect
+      .element(page.getByText('fillfree couldn’t carry on here, so it stopped. Try again.'))
+      .toBeVisible();
+    // One code, the stopped run's: a check only the person can do is no error.
+    await expectReportIt('E308', 'applications');
   });
 
   it('skips nothing where the person says not to, and says its tab closes where it has one', async () => {

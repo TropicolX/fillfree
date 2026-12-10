@@ -125,6 +125,39 @@ export const ERRORS = {
     cause: 'A piece answered on a one tap question couldn’t be saved to the entry it fills in.',
     words: 'fillfree couldn’t keep your answer. Try again.',
   },
+  carryOnUnkept: {
+    code: 'E121',
+    cause:
+      'Carrying a paused application on, from its row, couldn’t be saved to the queue; or, from “Allow it”, the browser couldn’t be asked first.',
+    words: 'Couldn’t carry it on. Try again.',
+  },
+  sentUnkept: {
+    code: 'E122',
+    cause:
+      'Marking a queued application as sent by the person couldn’t be saved: to the tracker, or the queue.',
+    words: 'Couldn’t mark it sent. Try again.',
+  },
+  skipUnkept: {
+    code: 'E123',
+    cause: 'Skipping a queued application couldn’t be saved to the queue.',
+    words: 'Couldn’t skip it. Try again.',
+  },
+  noAiChoiceUnkept: {
+    code: 'E124',
+    cause:
+      'A choice for an employer that asks for no AI couldn’t be saved: for the company, or on the queued application.',
+    words: 'Couldn’t keep your choice. Try again.',
+  },
+  jobsUnread: {
+    code: 'E125',
+    cause: 'The Jobs page couldn’t read the jobs fillfree keeps on this device.',
+    words: 'fillfree couldn’t read your jobs. Reload the page to try again.',
+  },
+  queueAddUnkept: {
+    code: 'E126',
+    cause: 'A job couldn’t be added to the queue from its row on the Jobs page.',
+    words: 'Couldn’t add it. Try again',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
@@ -251,6 +284,12 @@ export const ERRORS = {
     code: 'E508',
     cause: 'Chrome couldn’t download the speech pack that hears on this device.',
     words: 'Chrome couldn’t get its speech pack. Type it instead.',
+  },
+  boardsUnreached: {
+    code: 'E602',
+    cause:
+      'Looking for a job’s own page on the employers’ boards failed: a board couldn’t be reached, or what was found couldn’t be kept.',
+    words: 'Couldn’t reach the boards. Try again.',
   },
 } as const satisfies Readonly<Record<string, ErrorEntry>>;
 

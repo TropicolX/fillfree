@@ -1,3 +1,5 @@
+import { AI_STOPPED_THE_RUN } from '../../errors/ai';
+import { ERRORS } from '../../errors/errors';
 import type { QueueItem } from '../../queue/item';
 import { quoted } from '../panel/agent-words';
 import { named } from '../panel/assessment-words';
@@ -116,6 +118,9 @@ function pausedWords(
       return `You chose to write your own answers for ${noAi?.company ?? 'this job'}. Finish them in its tab, then submit it yourself.`;
     case 'ai-auth':
       return 'Your AI turned fillfree down. Check it in Settings.';
+    // The run failed on something that wasn't its AI: as the side panel says it, with its code.
+    case 'ai-unknown':
+      return ERRORS.runStopped.words;
     case 'stuck':
       return 'It got stuck, so it stopped. The rest is yours.';
     case 'budget':
@@ -124,7 +129,7 @@ function pausedWords(
       return 'Stopped. Nothing more will be done.';
     default:
       return why.startsWith('ai-')
-        ? 'Your AI couldn’t answer, so it stopped there.'
+        ? AI_STOPPED_THE_RUN
         : 'It stopped before the end. Check the page.';
   }
 }

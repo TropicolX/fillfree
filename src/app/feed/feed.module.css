@@ -83,11 +83,20 @@
   align-items: flex-end;
 }
 
-/* The way to apply, then the way into the queue, side by side. */
+/* The way to apply, then the way into the queue, side by side, level at the top: a way that
+   failed has its code under it, and the other stays where it was. */
 .actions {
   display: flex;
   gap: var(--space-4);
-  align-items: center;
+  align-items: flex-start;
+}
+
+/* A way on, and where it failed, its code under it. */
+.way {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-end;
 }
 
 /* A job already in the queue says so where its way in was, in the muted small type. */

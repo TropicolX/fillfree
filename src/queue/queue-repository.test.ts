@@ -168,6 +168,18 @@ describe('the agent’s queue', () => {
     }
   });
 
+  it('keeps the code a run stopped on only while it’s paused for it', async () => {
+    const { queue: kept } = queue();
+    const [added] = await kept.add([application(1)]);
+    if (added === undefined) throw new Error('Nothing was added.');
+    await kept.start(added.id, { tabId: 41, windowId: 7 }, 5_000);
+
+    expect(await kept.pause(added.id, 'ai-unknown', { code: 'E308' })).toMatchObject({
+      code: 'E308',
+    });
+    expect(await kept.carryOn(added.id)).not.toHaveProperty('code');
+  });
+
   it('keeps the assessments a paused one found only while it’s paused, and what its runs stopped for after (DESIGN 6)', async () => {
     const { queue: kept } = queue();
     const [added] = await kept.add([application(1)]);

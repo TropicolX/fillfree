@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import styles from './feed.module.css';
@@ -20,6 +22,7 @@ export function ApplyAction({
 }) {
   const [finding, setFinding] = useState(false);
   const [failed, setFailed] = useState(false);
+  const shown = useContext(ShownAt);
   const address = whereToApply(job);
   if (address !== undefined) {
     return (
@@ -49,29 +52,28 @@ export function ApplyAction({
   }
   // A press, where the others are links, but the row's one way on all the same, so it looks it.
   return (
-    <button
-      type="button"
-      className={styles['apply']}
-      disabled={finding}
-      aria-label={`${failed ? 'Try again to find' : 'Find'} where to apply: ${job.title}`}
-      onClick={() => {
-        setFinding(true);
-        setFailed(false);
-        // Where the boards couldn't be reached, nothing's kept, and it says so to try again.
-        void find(job)
-          .catch(() => {
-            setFailed(true);
-          })
-          .finally(() => {
-            setFinding(false);
-          });
-      }}
-    >
-      {finding
-        ? 'Finding…'
-        : failed
-          ? 'Couldn’t reach the boards. Try again.'
-          : 'Find where to apply'}
-    </button>
+    <div className={styles['way']}>
+      <button
+        type="button"
+        className={styles['apply']}
+        disabled={finding}
+        aria-label={`${failed ? 'Try again to find' : 'Find'} where to apply: ${job.title}`}
+        onClick={() => {
+          setFinding(true);
+          setFailed(false);
+          // Where the boards couldn't be reached, nothing's kept, and it says so to try again.
+          void find(job)
+            .catch(() => {
+              setFailed(true);
+            })
+            .finally(() => {
+              setFinding(false);
+            });
+        }}
+      >
+        {finding ? 'Finding…' : failed ? ERRORS.boardsUnreached.words : 'Find where to apply'}
+      </button>
+      {failed && <ErrorCode error={ERRORS.boardsUnreached} {...shown} />}
+    </div>
   );
 }

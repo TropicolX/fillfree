@@ -467,7 +467,17 @@ describe('one application’s run in the queue', () => {
         { is: 'no-ai', why: 'none-connected' },
         { state: 'paused', why: 'no-ai' },
       ],
-      [failed('auth'), { state: 'paused', why: 'ai-auth' }],
+      // A failure keeps its code, as the side panel showed it: their AI's, or the run's own.
+      [failed('auth'), { state: 'paused', why: 'ai-auth', code: 'E203' }],
+      [
+        {
+          is: 'failed',
+          kind: 'unknown',
+          said: failedSaid(new Error('The tab closed.'), { kind: 'anthropic' }),
+          lines: [],
+        },
+        { state: 'paused', why: 'ai-unknown', code: 'E308' },
+      ],
       // A rate limit the AI layer's retries didn't get past slows the queue, and ends nothing.
       [failed('rate-limit'), { state: 'later', why: 'rate-limit' }],
       // A used-up allowance, as the route says before anything's asked, or the last free AI
@@ -476,7 +486,7 @@ describe('one application’s run in the queue', () => {
         { is: 'no-ai', why: 'all-spent' },
         { state: 'out', why: 'allowance' },
       ],
-      [failed('quota'), { state: 'out', why: 'allowance' }],
+      [failed('quota'), { state: 'out', why: 'allowance', code: 'E207' }],
     ];
     expect(cases.map(([state]) => outcomeOf(state))).toEqual(cases.map(([, outcome]) => outcome));
   });

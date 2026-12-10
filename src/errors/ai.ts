@@ -200,3 +200,9 @@ export const AI_ERRORS = {
 } as const satisfies Readonly<Record<string, AiErrorEntry>>;
 
 export type AiErrorName = keyof typeof AI_ERRORS;
+
+/**
+ * A queued run's line where its AI stopped it, whichever of these it was: the code under it is
+ * the failure's own, kept as the side panel showed it.
+ */
+export const AI_STOPPED_THE_RUN = 'Your AI couldn’t answer, so it stopped there.';

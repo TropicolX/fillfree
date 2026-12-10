@@ -27,6 +27,8 @@ import {
 export interface QueueOutcome {
   state: 'paused' | 'ended' | 'later' | 'out';
   why: string;
+  /** The code of the error it stopped on, as the side panel showed it, where it had one. */
+  code?: string;
   /** The question it asked, where it paused for one only the person can answer. */
   question?: string;
   /** The page it was going to, where it paused at a site fillfree may not use yet. */
@@ -40,6 +42,9 @@ export interface QueueOutcome {
   /** The questions its runs have stopped for as nothing asked them before the start. */
   askedOf?: string[];
 }
+
+/** A failure's code, kept with how it ended, where it has one. */
+const coded = ({ code }: { code?: string }) => (code === undefined ? {} : { code });
 
 /** Words as they are where they fit, else cut at a word to `most`, with "…". */
 const upTo = (words: string, most: number): string =>
@@ -132,8 +137,8 @@ export function outcomeOf(state: AgentState): QueueOutcome {
       // A rate limit the AI layer's own retries didn't get past slows the queue (SPEC 4.9). A
       // used-up allowance is out till one comes back, where it's a free one's: the runner asks.
       if (state.kind === 'rate-limit') return { state: 'later', why: 'rate-limit' };
-      if (state.kind === 'quota') return { state: 'out', why: 'allowance' };
-      return { state: 'paused', why: `ai-${state.kind}` };
+      if (state.kind === 'quota') return { state: 'out', why: 'allowance', ...coded(state.said) };
+      return { state: 'paused', why: `ai-${state.kind}`, ...coded(state.said) };
     case 'ready':
     case 'starting':
     case 'working':
