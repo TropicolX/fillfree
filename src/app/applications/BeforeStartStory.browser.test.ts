@@ -93,6 +93,7 @@ function show(captures: readonly CaptureAsked[], { canHear = false } = {}) {
         return Promise.resolve({ id: at });
       },
       hear: () => Promise.resolve([]),
+      shelve: () => Promise.resolve(),
       turnOff: (kind) => Promise.resolve(off.push(kind)),
     },
   };

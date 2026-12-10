@@ -92,6 +92,13 @@ export function tapFacts(
 }
 
 /**
+ * Whether a tap card's line is the answer's heart, in a box of two lines that grows: about you, an
+ * opinion, and how they work where no tool on the resume is asked about.
+ */
+export const longLineOf = (kind: TapKind, offered: readonly string[]): boolean =>
+  kind === 'about-you' || kind === 'opinion' || (kind === 'how-you-work' && offered.length === 0);
+
+/**
  * A tap card's answer as the bank keeps it on its kind's shelf (SPEC 4.14): how they work under the
  * profile in use, what's true about them on the about-me shelf for every profile, with the taps it
  * came from.

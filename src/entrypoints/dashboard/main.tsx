@@ -66,6 +66,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { profileInUse } from '../../app/answers';
 import { settledBy } from '../../app/panel/one-tap';
+import { tapEntry } from '../../app/panel/tap-facts';
 import { namedOn } from '../../writing/people';
 
 /**
@@ -236,9 +237,11 @@ async function start() {
         return bank.update(kept.entryId, (entry) => settle(entry, kept.settled));
       },
       // A story card's story, kept as the side panel keeps one; heard on their AI for its check,
-      // with who's in it as they said; and a kind turned off, as from any capture card.
+      // with who's in it as they said; a tap card's answer on its kind's shelf, as the side panel
+      // keeps one; and a kind turned off, as from any capture card.
       telling: {
         keep: (story, id) => bank.keepStory(story, id),
+        shelve: (given) => bank.create(tapEntry(given)),
         hear: async (words, told) =>
           hearStory(words, yourAi(HEARING_TAKES_AT_MOST), {
             known: namedOn(await inUse()),
