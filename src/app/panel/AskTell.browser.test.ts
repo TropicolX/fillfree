@@ -122,6 +122,17 @@ describe('the link to a question’s capture card', () => {
     await expect.element(link('Tell a story')).toBeVisible();
   });
 
+  it('is “Tell a story” beside a draft from the resume, which isn’t one of their stories', async () => {
+    show(asking(), {
+      draft: draft({
+        from: { id: 'resume:0', name: 'Deck officer at Harbour Ferries', shelf: 'stories' },
+      }),
+      tell: 'story',
+    });
+    await expect.element(link('Tell a story')).toBeVisible();
+    await expect.element(link('Tell a new story')).not.toBeInTheDocument();
+  });
+
   it('is “Ask me a few questions” on the other kinds, with no story’s link', async () => {
     const { onTell } = show(asking(PRIORITISE), {
       draft: draft({ from: { id: 'how-1', name: '', shelf: 'how-i-work' } }),
