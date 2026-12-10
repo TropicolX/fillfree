@@ -319,6 +319,16 @@ export function madeGeneral(words: string): string {
 export const SUMS_WORDS =
   'A sum in square brackets is how big a sum of money was, not the sum: say it by its size, as "a six-figure saving" or "thousands of pounds" does, never as an amount.';
 
+/** A figure in their words that no fact they confirmed gives, as the request sends it. */
+export const UNCONFIRMED = '[a number they didn’t confirm]';
+
+/** How the request says to read a figure held back. */
+export const UNCONFIRMED_WORDS =
+  'A number in square brackets is one they didn’t confirm: leave it out, and never guess it.';
+
+/** Whether some words have a figure held back in them, as sent or copied into a draft. */
+export const hasUnconfirmed = (words: string): boolean => words.includes('[a number ');
+
 /** Whether some words have a sum made general in them, so the request says how to read one. */
 export const hasGeneralSums = (words: string): boolean => words.includes('[a sum ');
 

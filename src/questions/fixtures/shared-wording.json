@@ -1,35 +1,11 @@
 [
   {
-    "sent": "d1574e5d0f4f48a62c190e2be6b64cc1070785d2274e1b132768f674dd2d6ede",
-    "name": "shared",
-    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
-    "value": { "shared": [] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1242, "outputTokens": 264 }
-  },
-  {
     "sent": "553de879c8b1bb5a48e8764a37394ea245a967fb56ec074dd59aa509d7718e6d",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 1157, "outputTokens": 325 }
-  },
-  {
-    "sent": "4a21e864a8c28195f575385340459da46474c6df8db6976d6148ad468bb733e5",
-    "name": "shared",
-    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
-    "value": { "shared": [] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 980, "outputTokens": 261 }
-  },
-  {
-    "sent": "e0366053eb78ece9672452251ca8d0e2827686b83bce01bf8f91db15f3d2790a",
-    "name": "shared",
-    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
-    "value": { "shared": [] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 997, "outputTokens": 197 }
   },
   {
     "sent": "af80053cd57773a200d73911da35320d9b11add48665650a75efbb4fbaf348af",
@@ -182,5 +158,53 @@
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 812, "outputTokens": 264 }
+  },
+  {
+    "sent": "fd80837a80f9eedb636a552ac88278149bdaae7df7c6e17217a008d3b125d8c9",
+    "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
+    "value": { "shared": [] },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 986, "outputTokens": 296 }
+  },
+  {
+    "sent": "5a17263c976f81d8156fe3427c9a9b04468ff56c8ac2c52b0ae4b93720904acf",
+    "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
+    "value": { "shared": [] },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1134, "outputTokens": 483 }
+  },
+  {
+    "sent": "cd577a0be25fee2a71f106ec264e9a2785dd714daa1847310f599850e9e4fa6d",
+    "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
+    "value": {
+      "shared": [
+        {
+          "wording": "nobody really owned",
+          "in": [
+            { "answer": "B", "written": "Nobody really owned" },
+            { "answer": "D", "written": "nobody really owned" }
+          ]
+        },
+        {
+          "wording": "one room",
+          "in": [
+            { "answer": "B", "written": "one room" },
+            { "answer": "D", "written": "one room" }
+          ]
+        },
+        {
+          "wording": "first instead of waiting for",
+          "in": [
+            { "answer": "B", "written": "first instead of waiting for" },
+            { "answer": "D", "written": "first instead of waiting for" }
+          ]
+        }
+      ]
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1440, "outputTokens": 919 }
   }
 ]

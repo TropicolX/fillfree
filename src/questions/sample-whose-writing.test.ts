@@ -26,15 +26,16 @@ const PASS_MARK = 0.8;
 
 /*
  * How many of each person's answers the judge named them for when it was recorded, of how many:
- * 42 of 46. The four it got wrong: a story Dana tells with "we" in everyday American English,
- * which it took for Tomás's, who writes the same way; her opinion answer and Tomás's, each a line
- * or two, for Nell's, who writes short; and Dana's why answer to Harbour Ferries, for Nell's.
+ * 44 of 48. The four it got wrong: a story Dana tells with "we" in everyday American English,
+ * which it took for Tomás's, who writes the same way; her why answer to Harbour Ferries and her
+ * opinion answer, a line or two, for Nell's, who writes short; and Ines's opinion answer, one
+ * sentence, for Tomás's.
  */
 const RIGHT: Readonly<Record<string, readonly [number, number]>> = {
   Nell: [13, 13],
   Dana: [8, 11],
-  Ines: [11, 11],
-  Tomás: [10, 11],
+  Ines: [11, 12],
+  Tomás: [12, 12],
 };
 
 describe.runIf(RECORDED_ON_THIS_WORDING)('the blind judge of whose writing each answer is', () => {

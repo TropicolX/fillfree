@@ -32,9 +32,10 @@ const NOT_IT = 'not an answer to it';
  * moved to automation, Q4 for an obstacle on the way to a goal, and each is tried first on the
  * story that shares most of its words: Nell's door bookings and her month with no missed
  * trailers, Ines's evaluation pipeline and "The overlapping data", Tomás's "Bids by rules". A
- * draft with a figure they never confirmed as a chip isn't taken (SPEC 4.14), as Ines's "two
- * researchers" isn't. Dana has no story of either, so her AI says the two tried don't answer
- * them. Q7, Q9 to Q11, Q13 and Q14 ask what no note of theirs says (cold outreach, a senior role's
+ * figure in their words they never confirmed as a chip is held back from the request, as Ines's
+ * "two researchers" is, and a draft that says one anyway isn't taken (SPEC 4.14): Tomás's Q4 is
+ * told in Spanish, whose "dos semanas" and "cinco días" aren't held back, and his draft says them
+ * in English. Dana has no story of either, so her AI says the two tried don't answer them. Q7, Q9 to Q11, Q13 and Q14 ask what no note of theirs says (cold outreach, a senior role's
  * scope, the Nordic languages, design, a PhD or a Masters), so their AI says so of two notes and
  * the capture card asks. Of Ines's Q8, on how her experiences would make an impact, her AI says
  * her second note, on growing up bilingual, doesn't answer it. Her Q3 says "I therefore
@@ -43,8 +44,8 @@ const NOT_IT = 'not an answer to it';
 const OUTCOMES: Readonly<Record<string, readonly string[]>> = {
   Nell: [T, T, T, T, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
   Dana: [T, NOT_IT, T, NOT_IT, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
-  Ines: [T, FIGURE, T, T, T, T, NOT_IT, NOT_IT, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
-  Tomás: [FIGURE, T, T, FIGURE, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
+  Ines: [T, T, T, T, T, T, NOT_IT, NOT_IT, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
+  Tomás: [T, T, T, FIGURE, T, T, NOT_IT, T, NOT_IT, NOT_IT, NOT_IT, T, NOT_IT, NOT_IT],
 };
 
 describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)('$name', (person) => {
