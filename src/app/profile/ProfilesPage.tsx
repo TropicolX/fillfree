@@ -52,8 +52,11 @@ export interface ProfileServices {
   ) => Promise<{ profile: Profile; removed: Removed } | undefined>;
   /** Puts a removed entry back where it was; resolves with the profile as it now is. */
   restore: (profileId: string, removed: Removed) => Promise<Profile>;
-  /** Opens setup's resume step, for someone with no profile yet. */
-  addResume: () => void;
+  /**
+   * Opens setup's resume step: for someone with no profile yet, or, named, for a new profile's
+   * "Another resume", read into it.
+   */
+  addResume: (profileId?: string) => void;
   /**
    * The profile to show first, as the one a visit to setup just read a resume into; left out, the
    * one forms get.
@@ -149,14 +152,19 @@ export function ProfilesPage({
   };
   /**
    * Makes it, then shows it with focus on the select; forms get the one they did, as a form half
-   * filled isn't changed under them, and the line under the select says so.
+   * filled isn't changed under them, and the line under the select says so. One for another
+   * resume goes on to setup's resume step for it, which comes back here showing it.
    */
-  const makeFrom = async (from: string, { name, copy, nextRole }: Making) => {
+  const makeFrom = async (from: string, { name, start, nextRole }: Making) => {
     const made = await make({
       name,
-      ...(copy && { copyOf: from }),
+      ...(start === 'copy' && { copyOf: from }),
       ...(nextRole !== undefined && { nextRole }),
     });
+    if (start === 'resume') {
+      addResume(made.id);
+      return;
+    }
     await reread(made.id).catch(() => {
       setShown('unread');
     });
@@ -197,7 +205,13 @@ export function ProfilesPage({
             no profile <Highlighter size="title">yet.</Highlighter>
           </>
         }
-        action={{ label: 'add your resume', onPress: addResume }}
+        action={{
+          label: 'add your resume',
+          // Into the one forms get: there's none yet, so it's that one.
+          onPress: () => {
+            addResume();
+          },
+        }}
       >
         fillfree fills in forms from your resume. add it and check what it read.
       </EmptyState>

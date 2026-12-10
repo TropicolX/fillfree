@@ -378,3 +378,32 @@ test('a resume read for a profile deleted meanwhile goes into one of its own, sh
   );
   expect(await storedSetting(page, 'profileInUse')).toBe(profileId);
 });
+
+test('a new profile from another resume is read through setup and shown after', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  await page.getByRole('button', { name: 'New profile' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New profile' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Pilotage roles');
+  await dialog.getByText('Another resume').click();
+  await dialog.getByRole('button', { name: 'Make profile' }).click();
+
+  await expect(page).toHaveURL(/\/onboarding\.html\?from=profiles&profile=[^&#]+#\/resume$/u);
+  const madeId = new URL(page.url()).searchParams.get('profile') ?? '';
+  await giveResume(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+
+  await expect(page.getByRole('button', { name: /\bProfile\b/u })).toContainText('Pilotage roles');
+  expect(await storedSetting(page, 'profileInUse')).toBe(profileId);
+  expect(await readStore(page, 'fillfree', 'profiles', madeId)).toMatchObject({
+    name: 'Pilotage roles',
+    contact: { fullName: 'Alex Rivera' },
+  });
+});

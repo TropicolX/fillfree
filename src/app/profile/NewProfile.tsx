@@ -9,10 +9,15 @@ import type { NextRole } from './changes';
 import { NAME_LONGEST, nameProblem } from './profile-name';
 import styles from './profiles-page.module.css';
 
-/** What "New profile" makes: its name, whether it copies the one shown, and what it wants next. */
+/** What a new profile starts from: a copy of the one shown, another resume, or nothing. */
+export type Start = 'copy' | 'resume' | 'nothing';
+
+const START: readonly Start[] = ['copy', 'resume', 'nothing'];
+
+/** What "New profile" makes: its name, what it starts from, and what it wants next. */
 export interface Making {
   name: string;
-  copy: boolean;
+  start: Start;
   /** What it wants next, the same as the one shown or new; nothing to have a form ask it. */
   nextRole: NextRole | undefined;
 }
@@ -50,7 +55,7 @@ export function NewProfile({ isOpen, ...rest }: NewProfileProps & { isOpen: bool
 
 function Make({ shown, names, lookingFor, onMake, onClose }: NewProfileProps) {
   const [name, setName] = useState('');
-  const [copy, setCopy] = useState(true);
+  const [start, setStart] = useState<Start>('copy');
   const [same, setSame] = useState(true);
   const [words, setWords] = useState('');
   // What's wrong with the name is said once "Make profile" turns it back, not while it's typed.
@@ -78,7 +83,7 @@ function Make({ shown, names, lookingFor, onMake, onClose }: NewProfileProps) {
     setMaking(true);
     setFailed(false);
     try {
-      await onMake({ name: wanted, copy, nextRole: nextRole() });
+      await onMake({ name: wanted, start, nextRole: nextRole() });
     } catch {
       setFailed(true);
       setMaking(false);
@@ -107,12 +112,15 @@ function Make({ shown, names, lookingFor, onMake, onClose }: NewProfileProps) {
       />
       <RadioGroup
         label="Start from"
-        value={copy ? 'copy' : 'nothing'}
+        value={start}
         onChange={(value) => {
-          setCopy(value === 'copy');
+          setStart(START.find((each) => each === value) ?? 'copy');
         }}
       >
         <Radio value="copy">A copy of {shown}</Radio>
+        <Radio value="resume" description="You add it next, and check what fillfree read.">
+          Another resume
+        </Radio>
         <Radio value="nothing">Nothing yet. I’ll add it here</Radio>
       </RadioGroup>
       {lookingFor !== undefined && (
