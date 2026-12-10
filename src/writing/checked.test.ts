@@ -412,6 +412,9 @@ describe('a draft as code takes it', () => {
       'I rewrote the rota for the two crews.',
       'The two of us rewrote the rota.',
       'I rewrote the rota in two weeks.',
+      'I led the ten in my team.',
+      'I hired the twelve and trained them.',
+      'I led the ten.',
     ])
       expect(check([count], told), count).toEqual({ ok: false, why: 'a figure they never gave' });
   });
