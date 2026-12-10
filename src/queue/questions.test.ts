@@ -107,6 +107,20 @@ describe('the queue’s questions before it starts', () => {
     expect(unread).toEqual(['elsewhere']);
   });
 
+  it('gives each form it read planned whole, its open questions too, in the queue’s order', async () => {
+    const { planned } = await beforeStarting(
+      WAITING,
+      sources({ profile: PROFILE, saved: [], workIn: [] }),
+    );
+
+    // Lever's gives no form, so it isn't planned.
+    expect(planned.map(({ id }) => id)).toEqual(['first', 'second']);
+    const open = planned[0]?.steps.filter(({ by }) => by === 'model');
+    expect(open?.map(({ field }) => field.label)).toEqual([
+      'What draws you to working on the water?',
+    ]);
+  });
+
   it('counts a question required where one form asks it twice, the second time required', async () => {
     FORMS['103'] = { questions: [GENDER, { ...GENDER, required: true }] };
     const { asked } = await beforeStarting(

@@ -1,11 +1,24 @@
+import type { BankEntry } from '../../bank/entry';
 import type { Standing, StandingTopic } from '../../bank/standing';
 import { entryOf } from '../../engine/entries';
 import type { Topic } from '../../engine/classify';
 import type { Answers } from '../../engine/plan';
 import type { QueueItem } from '../../queue/item';
 import type { Heard } from '../../questions/heard';
-import { beforeStarting, type Asked, type QuestionSources } from '../../queue/questions';
-import { askFor, type Ask } from '../panel/cards';
+import type { QuestionKind } from '../../questions/kind-names';
+import { kindFromWording } from '../../questions/kinds';
+import type { Missing } from '../../questions/missing';
+import {
+  beforeStarting,
+  wordsOf,
+  type Asked,
+  type Planned,
+  type QuestionSources,
+} from '../../queue/questions';
+import { CAPTURE_KINDS, captureFor, type CaptureKind } from '../panel/capture';
+import { askFor, cardsFor, type Ask } from '../panel/cards';
+import { storyEach, takenFrom } from '../panel/drafts';
+import { missingIn } from '../panel/one-tap';
 
 /*
  * What the queue asks before it starts (SPEC 4.9: "checks the queued applications
@@ -13,7 +26,8 @@ import { askFor, type Ask } from '../panel/cards';
  * The waiting applications' forms are read from their boards, and what only the person can
  * answer is gathered (`beforeStarting`). A question "answer once" asks is asked on its card, once
  * for every application asking it in whatever words, and its answer saved as "answer once"
- * saves it, for every form after. The rest are asked in the form's own words.
+ * saves it, for every form after. The rest are asked in the form's own words. After them, what
+ * the open questions ask of the person's stories and notes (SPEC 4.14), as the side panel asks it.
  */
 
 /** The "answer once" card for each question fillfree never guesses that has one. */
@@ -40,12 +54,42 @@ export interface OwnAsked extends Asked {
   ask: Extract<Ask, { with: 'buttons' | 'list' | 'words' }>;
 }
 
+/** A piece an entry lacks, asked once for every question it would answer (DESIGN 7). */
+export interface PieceAsked {
+  /** What's missing, of which entry (`whatToAsk`). */
+  missing: Missing;
+  /** The question it's asked for, in the first form's words. */
+  question: string;
+  /** The applications whose question it would answer, by their IDs, in the queue's order. */
+  from: string[];
+}
+
+/** A capture card asked before the start, once for every application asking it in its words. */
+export interface CaptureAsked {
+  /** The question, in the first form's words. */
+  question: string;
+  kind: CaptureKind;
+  /** The applications it's the capture card of, by their IDs, in the queue's order. */
+  from: string[];
+}
+
 /** What's to be asked before a queue starts. */
 export interface StartAsks {
   /** Asked on "answer once" cards, in the order the step asks them. */
   cards: CardAsked[];
   /** Asked in a form's own words, in the order the forms ask them. */
   asked: OwnAsked[];
+  /** The pieces their entries lack, in the queue's order. */
+  pieces: PieceAsked[];
+  /** The capture cards, in the queue's order. */
+  captures: CaptureAsked[];
+}
+
+/** What the person has told fillfree beyond the resume, for what's asked of it (SPEC 4.14). */
+export interface Told {
+  entries: readonly BankEntry[];
+  /** The kinds of question they said not to be asked about again. */
+  notAsked: readonly QuestionKind[];
 }
 
 /**
@@ -74,7 +118,7 @@ export function asksOf(
   asked: readonly Asked[],
   waiting: readonly QueueItem[],
   saved: readonly StandingTopic[],
-): StartAsks {
+): Pick<StartAsks, 'cards' | 'asked'> {
   const order = new Map(waiting.map(({ id }, index) => [id, index]));
   const cards = new Map<StandingTopic, Set<string>>();
   const rest: OwnAsked[] = [];
@@ -99,6 +143,84 @@ export function asksOf(
       .map((topic) => ({ topic, from: [...(cards.get(topic) ?? [])].sort(byQueue) })),
     asked: rest,
   };
+}
+
+/** What a piece asks, so it's asked once: of an entry, or of two whose figures disagree. */
+function pieceOf(missing: Missing): string {
+  switch (missing.piece) {
+    case 'where':
+      return JSON.stringify(['where', missing.entry.id]);
+    case 'fact':
+      return JSON.stringify(['fact', missing.entry.id, missing.fact.id]);
+    case 'which': {
+      const { first, second } = missing.disagreement;
+      return JSON.stringify([
+        'which',
+        first.entryId,
+        first.fact.id,
+        second.entryId,
+        second.fact.id,
+      ]);
+    }
+  }
+}
+
+/** Adds an application to what's asked under `key`, or asks it for the first time. */
+function addTo<Each extends { from: string[] }>(
+  asks: Map<string, Each>,
+  key: string,
+  id: string,
+  first: () => Each,
+) {
+  const known = asks.get(key);
+  if (known === undefined) asks.set(key, first());
+  else if (!known.from.includes(id)) known.from.push(id);
+}
+
+/**
+ * What the waiting applications' open questions ask of the person's stories and notes (SPEC
+ * 4.14), each as the side panel asks it of an application (`missingIn`, `captureFor`): a piece an
+ * entry lacks, once for every question it would answer, as it's kept on the entry; and the capture
+ * card, one an application at most and only for a question the form requires, once for every
+ * application asking it in the same words. Only what the model would write is asked, and only where
+ * the wording says its kind: sorting a question by their AI would cost a request before the start.
+ */
+export function toldAsksOf(
+  planned: readonly Planned[],
+  waiting: readonly QueueItem[],
+  { entries, notAsked }: Told,
+  profileId: string | null,
+): Pick<StartAsks, 'pieces' | 'captures'> {
+  const jobs = new Map(waiting.map(({ id, jobId }) => [id, jobId]));
+  const pieces = new Map<string, PieceAsked>();
+  const captures = new Map<string, CaptureAsked>();
+  for (const { id, steps } of planned) {
+    const jobId = jobs.get(id);
+    const asking = { profileId, ...(jobId === undefined ? {} : { jobId }) };
+    const open = steps.filter(({ by }) => by === 'model');
+    const cards = cardsFor(open);
+    // The story each question would be written from, so none is used twice in one application.
+    const each = storyEach(
+      cards.map(({ question }) => question),
+      entries,
+      asking,
+      new Map(),
+    );
+    const taken = (question: string) => takenFrom(each, question);
+    for (const { card, missing } of missingIn(cards, entries, asking, taken, kindFromWording)) {
+      addTo(pieces, pieceOf(missing), id, () => ({ missing, question: card.question, from: [id] }));
+    }
+    // Only a question the form requires gets a capture, as on the side panel: an optional box is
+    // theirs to leave, and takes no application's one card from a required question after it.
+    const required = cards.filter(({ id }) =>
+      open.some(({ field }) => field.id === id && field.required),
+    );
+    const capture = captureFor(required, entries, asking, notAsked, CAPTURE_KINDS, taken);
+    if (capture === undefined) continue;
+    const { question, kind } = capture;
+    addTo(captures, `${kind}|${wordsOf(question)}`, id, () => ({ question, kind, from: [id] }));
+  }
+  return { pieces: [...pieces.values()], captures: [...captures.values()] };
 }
 
 /**
@@ -139,6 +261,7 @@ export function startQuestions({
   whereIs,
   saved,
   heardOf,
+  told,
 }: {
   /** A job's form, read from its board where the board gives it (`questionsOf`). */
   formOf: QuestionSources['formOf'];
@@ -153,6 +276,11 @@ export function startQuestions({
    * question the run answers itself isn't asked first.
    */
   heardOf?: (item: QueueItem) => Promise<Heard | undefined>;
+  /**
+   * What they've told fillfree beyond the resume, read again at each call: left out, or where it
+   * can't be read, no open question is asked before the start.
+   */
+  told?: () => Promise<Told>;
 }) {
   const formOnce = keptByAddress(formOf, true);
   const placeOnce = keptByAddress(whereIs, false);
@@ -170,13 +298,23 @@ export function startQuestions({
         ...(heard === undefined ? {} : { heard }),
       };
     };
-    const [{ asked }, topics] = await Promise.all([
+    const [{ asked, planned }, topics, theirs, profile] = await Promise.all([
       beforeStarting(waiting, { formOf: formOnce, answersFor }),
       saved().then(
         (each) => each.map(({ topic }) => topic),
         () => [],
       ),
+      told?.().catch(() => undefined),
+      known.then(
+        (read) => read.profile,
+        () => undefined,
+      ),
     ]);
-    return asksOf(asked, waiting, topics);
+    return {
+      ...asksOf(asked, waiting, topics),
+      ...(theirs === undefined
+        ? { pieces: [], captures: [] }
+        : toldAsksOf(planned, waiting, theirs, profile?.id ?? null)),
+    };
   };
 }

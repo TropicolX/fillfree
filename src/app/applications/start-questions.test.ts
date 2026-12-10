@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Answers } from '../../engine/plan';
+import { BankEntry } from '../../bank/entry';
+import type { Answers, Step } from '../../engine/plan';
 import type { Field } from '../../page/snapshot/fields';
+import { Profile } from '../../profiles/profile';
 import { QueueItem } from '../../queue/item';
 import type { Asked } from '../../queue/questions';
 import { heardOn, type Heard } from '../../questions/heard';
-import { asksOf, startQuestions } from './start-questions';
+import { asksOf, startQuestions, toldAsksOf } from './start-questions';
 
 /* What a made-up queue asks before it starts: on "answer once" cards, or in a form's own words. */
 
@@ -183,7 +185,7 @@ describe('what a queue asks before it starts', () => {
     expect((await read([waiting('1')])).cards).toHaveLength(1);
     said = { ...NOTHING_SAID, saved: [{ topic: 'start', choice: 'now', date: null }] };
 
-    expect(await read([waiting('1')])).toEqual({ cards: [], asked: [] });
+    expect(await read([waiting('1')])).toEqual({ cards: [], asked: [], pieces: [], captures: [] });
   });
   it('asks no one how they heard of a job fillfree found, as its run says so itself', async () => {
     const heard = heardOn('greenhouse');
@@ -205,5 +207,138 @@ describe('what a queue asks before it starts', () => {
     // One the person lined up themselves, or with nothing to say where it was found: theirs.
     expect((await read(() => Promise.resolve(undefined))([found])).asked).toHaveLength(1);
     expect((await read()([waiting('2')])).asked).toHaveLength(1);
+  });
+});
+
+const DISAGREED = 'Tell us about a time you disagreed with a teammate.';
+const FAILED = 'Tell us about a time something you shipped failed.';
+const DRILL = 'How do you approach a safety drill?';
+const WINTER = 'What do you think about night crossings in winter?';
+
+/** An open question of a form, for the model to write as a run comes to it. */
+const open = (label: string, required = true): Step => ({
+  field: field(label, { kind: 'longText', required }),
+  topic: 'question',
+  by: 'model',
+});
+
+/** Their story of a disagreement, kept with where it happened or without, as `where` says. */
+const story = (where: BankEntry['where'], more: Record<string, unknown> = {}) =>
+  BankEntry.parse({
+    id: 'story-7',
+    createdAt: 1,
+    updatedAt: 1,
+    shelf: 'stories',
+    profileId: null,
+    label: 'Swapped the ferry rota',
+    where,
+    words: 'The skipper wanted the night rota kept, I wanted it swapped, and we tried mine.',
+    questionKinds: ['a-time-when', 'disagreement'],
+    ...more,
+  });
+
+describe('what a queue’s open questions ask before it starts', () => {
+  it('asks a piece an entry lacks once for every question it answers, and a capture once for every application asking it alike', () => {
+    const untold = story(null);
+
+    const asks = toldAsksOf(
+      [
+        { id: '1', steps: [open(DISAGREED)] },
+        { id: '2', steps: [open(DISAGREED), open(FAILED)] },
+        // The same question, with a mark of its own.
+        { id: '3', steps: [open(`${FAILED.slice(0, -1)}?`)] },
+      ],
+      ['1', '2', '3'].map(waiting),
+      { entries: [untold], notAsked: [] },
+      null,
+    );
+
+    expect(asks.pieces).toEqual([
+      { missing: { piece: 'where', entry: untold }, question: DISAGREED, from: ['1', '2'] },
+    ]);
+    expect(asks.captures).toEqual([{ question: FAILED, kind: 'a-time-when', from: ['2', '3'] }]);
+  });
+
+  it('opens one capture card an application, none of a kind turned off', () => {
+    const asks = toldAsksOf(
+      [
+        { id: '1', steps: [open(FAILED), open(DRILL), open(WINTER)] },
+        { id: '2', steps: [open(WINTER)] },
+      ],
+      ['1', '2'].map(waiting),
+      { entries: [], notAsked: ['a-time-when'] },
+      null,
+    );
+
+    expect(asks.captures).toEqual([
+      { question: DRILL, kind: 'how-you-work', from: ['1'] },
+      { question: WINTER, kind: 'opinion', from: ['2'] },
+    ]);
+  });
+
+  it('opens no capture card for a question the form doesn’t require, which takes no application’s one card', () => {
+    const asks = toldAsksOf(
+      [
+        { id: '1', steps: [open(FAILED, false), open(DRILL)] },
+        { id: '2', steps: [open(WINTER, false)] },
+      ],
+      ['1', '2'].map(waiting),
+      { entries: [], notAsked: [] },
+      null,
+    );
+
+    expect(asks.captures).toEqual([{ question: DRILL, kind: 'how-you-work', from: ['1'] }]);
+  });
+
+  it('asks nothing of a question the bank covers, nor of one that’s the person’s, nor of one whose wording says no kind', () => {
+    // Worded as a story, but never guessed: asked on "answer once"'s card, never captured.
+    const theirs: Step = {
+      field: field('Give an example of your salary expectations.', { kind: 'longText' }),
+      topic: 'salary',
+      by: 'person',
+      why: 'never-guessed',
+    };
+
+    const asks = toldAsksOf(
+      [{ id: '1', steps: [open(DISAGREED), theirs, open('Please elaborate on the above.')] }],
+      [waiting('1')],
+      { entries: [story({ kind: 'job', name: 'Harbour Ferries' })], notAsked: [] },
+      null,
+    );
+
+    expect(asks).toEqual({ pieces: [], captures: [] });
+  });
+
+  it('asks what they’ve told under the profile the runs fill from, read again each time, and nothing where it can’t be read', async () => {
+    const profile = Profile.parse({
+      id: 'p1',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Deck officer',
+      contact: { fullName: 'Ola Brennan', email: 'ola.b@example.com' },
+    });
+    // Kept with where it happened, under the deck officer profile alone.
+    let entries = [story({ kind: 'job', name: 'Harbour Ferries' }, { profileId: 'p1' })];
+    let told: (() => Promise<{ entries: BankEntry[]; notAsked: [] }>) | undefined = () =>
+      Promise.resolve({ entries, notAsked: [] });
+    let answers: Answers = { ...NOTHING_SAID, profile };
+    const read = startQuestions({
+      formOf: () => Promise.resolve([field(DISAGREED, { kind: 'longText' })]),
+      answers: () => Promise.resolve(answers),
+      whereIs: () => Promise.resolve(undefined),
+      saved: () => Promise.resolve([]),
+      told: () => told?.() ?? Promise.reject(new Error('The bank could not be read.')),
+    });
+
+    expect((await read([waiting('1')])).captures).toEqual([]);
+    // Under no profile, the deck officer's story isn't theirs to use.
+    answers = NOTHING_SAID;
+    expect((await read([waiting('1')])).captures).toHaveLength(1);
+    // Kept without its place since: one tap to ask, under the profile again.
+    answers = { ...NOTHING_SAID, profile };
+    entries = [story(null, { profileId: 'p1' })];
+    expect((await read([waiting('1')])).pieces).toHaveLength(1);
+    told = undefined;
+    expect(await read([waiting('1')])).toMatchObject({ pieces: [], captures: [] });
   });
 });

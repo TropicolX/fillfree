@@ -104,6 +104,8 @@ function askingOf(cards: StartAsks['cards'] = [], asked: StartAsks['asked'] = []
       return Promise.resolve({
         cards: cards.filter(({ topic }) => !saved.some((each) => each.topic === topic)),
         asked: asked.filter(({ keptAs }) => !kept.some(({ question }) => question === keptAs)),
+        pieces: [],
+        captures: [],
       });
     },
     save: (standing) => Promise.resolve(saved.push(standing)),
@@ -753,7 +755,7 @@ describe('the Applications page', () => {
     // Another form asks it in the same words with choices of its own, which "No" doesn't fit:
     // that form still lists it, however often it's read again.
     const asking: StartAsking = {
-      asks: () => Promise.resolve({ cards: [], asked: [record] }),
+      asks: () => Promise.resolve({ cards: [], asked: [record], pieces: [], captures: [] }),
       save: () => Promise.resolve(),
       keep: ({ words }) => Promise.resolve(kept.push(words)),
     };
@@ -806,7 +808,7 @@ describe('the Applications page', () => {
     await expect.element(page.getByText('Checking what these applications ask…')).toBeVisible();
     const before = start.element().getBoundingClientRect().top;
 
-    read.resolve({ cards: [], asked: [] });
+    read.resolve({ cards: [], asked: [], pieces: [], captures: [] });
 
     await expect
       .element(page.getByText('Checking what these applications ask…'))
