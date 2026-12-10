@@ -5,6 +5,7 @@ import {
   isSet,
   levelOf,
   matches,
+  payWords,
   searchFrom,
   searchQuery,
   sourcesAmong,
@@ -193,6 +194,17 @@ describe('what the Jobs page’s search finds', () => {
         job(),
       ]),
     ).toEqual(['USD', 'SEK']);
+  });
+});
+
+describe('a search’s pay, in words', () => {
+  it('says the least a year in its currency, or that it shows pay, as the pill does', () => {
+    expect(payWords({ pay: { atLeast: 50_000, currency: 'GBP' } })).toBe('£50,000+ a year');
+    expect(payWords({ pay: { atLeast: 120_000, currency: 'USD' }, showsPay: true })).toBe(
+      '$120,000+ a year',
+    );
+    expect(payWords({ showsPay: true })).toBe('Shows pay');
+    expect(payWords({})).toBeUndefined();
   });
 });
 

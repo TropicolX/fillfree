@@ -148,6 +148,21 @@ export const matches = (job: Job, search: JobSearch, now: number): boolean =>
 export const isSet = (search: JobSearch): boolean =>
   Object.values(search).some((value) => value !== undefined && value !== '' && value !== false);
 
+/** An amount as it's said: "$120,000", "£50,000". */
+const amount = (atLeast: number, currency: string) =>
+  new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    maximumFractionDigits: 0,
+  }).format(atLeast);
+
+/** What the pay filter asks for, in words, as its pill says it: "$120,000+ a year", "Shows pay". */
+export const payWords = ({ pay, showsPay }: JobSearch): string | undefined => {
+  if (pay !== undefined) return `${amount(pay.atLeast, pay.currency)}+ a year`;
+  return showsPay === true ? 'Shows pay' : undefined;
+};
+
 /** The most a search's words are kept to, in the address and in a saved search. */
 const LONGEST = 200;
 
@@ -164,7 +179,8 @@ const oneOf = <T extends string>(values: readonly T[], text: string | null): T |
 /** A search from its address (`#/jobs?role=designer&work=remote`), leaving out what can't be read. */
 export function searchFrom(query: URLSearchParams): JobSearch {
   const words = (key: string) => {
-    const said = query.get(key)?.trim().slice(0, LONGEST);
+    // Trimmed again after the cut, which can end on a space, so a search read twice reads the same.
+    const said = query.get(key)?.trim().slice(0, LONGEST).trim();
     return said === '' ? undefined : said;
   };
   const atLeast = amountOf(query.get('pay'));

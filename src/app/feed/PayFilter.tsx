@@ -1,29 +1,12 @@
 import { useState } from 'react';
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from 'react-aria-components';
-import type { JobSearch } from '../../jobs/search';
+import { payWords, type JobSearch } from '../../jobs/search';
 import { Button } from '../../ui/components/Button';
 import { Checkbox } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import { Select } from '../../ui/components/Select';
 import { Chevron } from './FilterPill';
 import styles from './search.module.css';
-
-/** An amount as the pill says it: "$120,000", "£50,000". */
-const amount = (atLeast: number, currency: string) =>
-  new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency,
-    currencyDisplay: 'narrowSymbol',
-    maximumFractionDigits: 0,
-  }).format(atLeast);
-
-/** The pay filter's pill: its name, or what it's set to. */
-export const payWords = ({ pay, showsPay }: JobSearch): string | undefined =>
-  pay === undefined
-    ? showsPay === true
-      ? 'Shows pay'
-      : undefined
-    : `${amount(pay.atLeast, pay.currency)}+ a year`;
 
 /** What the pay filter changes. */
 type PayPart = Pick<JobSearch, 'pay' | 'showsPay'>;

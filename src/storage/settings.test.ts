@@ -57,6 +57,7 @@ describe('SettingsRepository', () => {
       resumeText: null,
       feedEmployers: STARTER_EMPLOYERS,
       feedSeenAt: 0,
+      savedSearches: [],
       feedReadAt: {},
       agentMode: 'review-before-submit',
       queueOn: false,
