@@ -23,6 +23,8 @@ export interface ProfileServices {
   open: (profileId: string) => Promise<ProfileWithDoubts | null>;
   /** Makes a profile the one forms get. */
   putInUse: (profileId: string) => Promise<void>;
+  /** Gives a profile a new name; resolves with the profile as it now is. */
+  rename: (profileId: string, name: string) => Promise<Profile>;
   /** Keeps a change to a field; resolves with the profile and its doubts as they now are. */
   fix: (
     profileId: string,
@@ -73,6 +75,7 @@ export function ProfilesPage({
   list,
   open,
   putInUse,
+  rename,
   fix,
   remove,
   restore,
@@ -169,6 +172,19 @@ export function ProfilesPage({
             }
             setListed((now) => now && { ...now, inUse: profile.id });
             return true;
+          }}
+          onRename={async (name) => {
+            const renamed = await rename(profile.id, name);
+            setShown(withProfile(renamed));
+            setListed(
+              (now) =>
+                now && {
+                  ...now,
+                  names: now.names.map((each) =>
+                    each.id === renamed.id ? { ...each, name: renamed.name } : each,
+                  ),
+                },
+            );
           }}
         />
       )}

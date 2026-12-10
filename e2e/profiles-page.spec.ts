@@ -182,3 +182,35 @@ test('with another profile kept, the side panel says which one it fills from', a
   await panel.reload();
   await expect(runStatus(panel)).toHaveText(`Ready to fill 7 of 16 fields from ${read.name}.`);
 });
+
+test('a profile renamed here keeps its new name', async ({ page, extensionId }) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+  const read = (await readStore(page, 'fillfree', 'profiles', profileId)) as { createdAt: number };
+  await putRecord(page, 'fillfree', 'profiles', {
+    ...read,
+    id: 'profile-for-pilotage',
+    createdAt: read.createdAt + 1,
+    name: 'Pilotage roles',
+  });
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  await page.getByRole('button', { name: /\bProfile\b/u }).click();
+  await page.getByRole('option', { name: 'Pilotage roles' }).click();
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  const name = page.getByRole('dialog', { name: 'Rename profile' }).getByLabel('Name');
+  await expect(name).toBeFocused();
+  await name.fill('Harbour pilot roles');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /\bProfile\b/u })).toContainText(
+    'Harbour pilot roles',
+  );
+
+  expect(await readStore(page, 'fillfree', 'profiles', 'profile-for-pilotage')).toMatchObject({
+    name: 'Harbour pilot roles',
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /\bProfile\b/u }).click();
+  await expect(page.getByRole('option', { name: 'Harbour pilot roles' })).toBeVisible();
+});

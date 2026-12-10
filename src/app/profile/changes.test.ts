@@ -12,6 +12,7 @@ import {
   readInUse,
   readProfile,
   removeFromProfile,
+  renameProfile,
   restoreToProfile,
 } from './changes';
 
@@ -107,6 +108,18 @@ describe('more than one profile', () => {
     const other = await stores.profiles.create({ name: 'Pilotage roles' });
     await putInUse(stores, other.id);
     expect((await readInUse(stores))?.profile.id).toBe(other.id);
+  });
+
+  it('renames one, and leaves the rest of it and the other as they were', async () => {
+    const read = await readFromResume();
+    const other = await stores.profiles.create({ name: 'Pilotage roles' });
+    const renamed = await renameProfile(stores, other.id, 'Harbour pilot roles');
+    expect(renamed).toMatchObject({ id: other.id, name: 'Harbour pilot roles' });
+    expect(await profileNames(stores)).toEqual([
+      { id: read.id, name: 'Linnea Haverkamp' },
+      { id: other.id, name: 'Harbour pilot roles' },
+    ]);
+    expect((await stores.profiles.get(read.id))?.contact).toEqual(read.contact);
   });
 });
 
