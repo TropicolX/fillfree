@@ -170,6 +170,7 @@ describe('AppDb', () => {
       'changes',
       'files',
       'jobs',
+      'postings',
       'profiles',
       'queue',
       'records',
@@ -190,6 +191,21 @@ describe('AppDb', () => {
 
     expect(upgraded.verno).toBe(LATEST);
     expect(await upgraded.files.count()).toBe(0);
+    expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
+  });
+
+  it("gains the table of each job's posting on upgrade, with everything else as it was", async () => {
+    const name = crypto.randomUUID();
+    const v17 = new AppDb(name, MIGRATIONS.slice(0, 17));
+    await v17.table('settings').put({ key: 'theme', value: 'dark' });
+    expect(v17.tables.map((table) => table.name)).not.toContain('postings');
+    v17.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(upgraded.verno).toBe(LATEST);
+    expect(await upgraded.postings.count()).toBe(0);
     expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
   });
 

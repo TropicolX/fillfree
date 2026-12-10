@@ -24,6 +24,13 @@ export interface PostingPart {
   links?: readonly string[];
 }
 
+/** A part as it's checked where it comes from another page, or from storage. */
+export const PostingPartSchema = z.object({
+  headings: z.array(z.string()).readonly(),
+  lines: z.array(z.string()).readonly(),
+  links: z.array(z.string()).readonly().exactOptional(),
+}) satisfies z.ZodType<PostingPart>;
+
 const GreenhouseJob = z.object({ content: z.string() });
 const LeverPosting = z.object({
   description: z.string().nullish(),

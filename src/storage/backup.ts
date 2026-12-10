@@ -7,8 +7,8 @@ import { DROP_INVALID_ROWS, ROW_SCHEMAS } from './row-schemas';
 export const CURRENT_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0;
 
 /**
- * Everything in fillfree's database as one JSON file (SPEC 4.13). Keys and sign-in tokens are never in
- * it: they live in a separate database.
+ * Everything in fillfree's database as one JSON file (SPEC 4.13), but what fillfree fetches again
+ * (`NOT_BACKED_UP`). Keys and sign-in tokens are never in it: they live in a separate database.
  */
 export const ExportFile = z.object({
   format: z.literal('fillfree-export'),
@@ -51,10 +51,17 @@ export async function readBackup(file: Blob): Promise<ExportFile> {
   return parsed.data;
 }
 
+/**
+ * Tables a backup leaves out, as fillfree fetches them again: each job's posting comes back with
+ * the feed's next refresh. A restore empties them with the rest.
+ */
+const NOT_BACKED_UP: ReadonlySet<string> = new Set(['postings']);
+
 export async function exportData(db: AppDb, now = new Date()): Promise<ExportFile> {
   const tables: Record<string, unknown[]> = {};
-  await db.transaction('r', db.tables, async () => {
-    for (const table of db.tables) tables[table.name] = await table.toArray();
+  const backedUp = db.tables.filter((table) => !NOT_BACKED_UP.has(table.name));
+  await db.transaction('r', backedUp, async () => {
+    for (const table of backedUp) tables[table.name] = await table.toArray();
   });
   return {
     format: 'fillfree-export',

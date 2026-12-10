@@ -156,6 +156,9 @@ export const MIGRATIONS: readonly Migration[] = [
       }
     },
   },
+  // Each job's posting, read into parts, for its fit and its detail: none until the feed's next
+  // refresh.
+  { version: 18, stores: { postings: 'jobId' } },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */
