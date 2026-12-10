@@ -216,8 +216,8 @@ const DRILL = 'How do you approach a safety drill?';
 const WINTER = 'What do you think about night crossings in winter?';
 
 /** An open question of a form, for the model to write as a run comes to it. */
-const open = (label: string): Step => ({
-  field: field(label, { kind: 'longText' }),
+const open = (label: string, required = true): Step => ({
+  field: field(label, { kind: 'longText', required }),
   topic: 'question',
   by: 'model',
 });
@@ -274,6 +274,20 @@ describe('what a queue’s open questions ask before it starts', () => {
       { question: DRILL, kind: 'how-you-work', from: ['1'] },
       { question: WINTER, kind: 'opinion', from: ['2'] },
     ]);
+  });
+
+  it('opens no capture card for a question the form doesn’t require, which takes no application’s one card', () => {
+    const asks = toldAsksOf(
+      [
+        { id: '1', steps: [open(FAILED, false), open(DRILL)] },
+        { id: '2', steps: [open(WINTER, false)] },
+      ],
+      ['1', '2'].map(waiting),
+      { entries: [], notAsked: [] },
+      null,
+    );
+
+    expect(asks.captures).toEqual([{ question: DRILL, kind: 'how-you-work', from: ['1'] }]);
   });
 
   it('asks nothing of a question the bank covers, nor of one that’s the person’s, nor of one whose wording says no kind', () => {
