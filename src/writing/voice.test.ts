@@ -87,6 +87,18 @@ describe('a voice profile in plain words', () => {
     ).toEqual({ uses: true, like: ['didn’t', 'I’m'] });
   });
 
+  it('counts a spelling with a prefix before its stem, on either side', () => {
+    expect(
+      voiceOf([
+        'I reorganised the winter rota. The unrecognised hours were paid. We relabelled it.',
+      ]).spelling,
+    ).toEqual({ british: true, like: ['reorganised', 'unrecognised'] });
+    expect(
+      voiceOf(['I reorganized the winter rota. The unrecognized hours were paid. We relabeled it.'])
+        .spelling,
+    ).toEqual({ british: false, like: ['reorganized', 'unrecognized'] });
+  });
+
   it('takes the examples seen most, the first seen first where as many', () => {
     expect(voiceOf(['I’m sure. I didn’t. I didn’t again. We’d know.']).contractions).toEqual({
       uses: true,

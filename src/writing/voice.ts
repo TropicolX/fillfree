@@ -107,6 +107,9 @@ const CONTRACTED =
 const IN_FULL =
   /\b(?:i am|do not|does not|did not|is not|are not|was not|were not|cannot|will not|would not|could not|should not|have not|has not|it is|that is|we are|they are|you are)\b(?=\s+[a-z])/gi;
 
+/** What can come before a stem in one word: "reorganised", "unrecognised", "mislabelled". */
+const PREFIX = '(?:re|un|de|dis|mis|pre|co|over|under)?';
+
 /**
  * Spellings that tell British from American, each as the two patterns: lower case only, so a name
  * ("Harbour Ferries") isn't counted. Words spelt alike in both ("analysis", "rigorous", "promise")
@@ -143,11 +146,14 @@ const SPELLINGS: readonly (readonly [RegExp, RegExp])[] = [
   ].map(
     (stem) =>
       [
-        new RegExp(`\\b${stem}s(?:e|ed|es|ing|ation|ations|er|ers)\\b`, 'g'),
-        new RegExp(`\\b${stem}z(?:e|ed|es|ing|ation|ations|er|ers)\\b`, 'g'),
+        new RegExp(`\\b${PREFIX}${stem}s(?:e|ed|es|ing|ation|ations|er|ers)\\b`, 'g'),
+        new RegExp(`\\b${PREFIX}${stem}z(?:e|ed|es|ing|ation|ations|er|ers)\\b`, 'g'),
       ] as const,
   ),
-  [/\banalys(?:e|ed|ing)\b/g, /\banalyz(?:e|ed|es|ing|er|ers)\b/g],
+  [
+    new RegExp(`\\b${PREFIX}analys(?:e|ed|ing)\\b`, 'g'),
+    new RegExp(`\\b${PREFIX}analyz(?:e|ed|es|ing|er|ers)\\b`, 'g'),
+  ],
   // colour, behaviour; color, behavior.
   ...[
     'colo',
@@ -166,24 +172,24 @@ const SPELLINGS: readonly (readonly [RegExp, RegExp])[] = [
   ].map(
     (stem) =>
       [
-        new RegExp(`\\b${stem}ur(?:s|ed|ing|ite|ites|able|ful|al|hood)?\\b`, 'g'),
-        new RegExp(`\\b${stem}r(?:s|ed|ing|ite|ites|able|ful|al|hood)?\\b`, 'g'),
+        new RegExp(`\\b${PREFIX}${stem}ur(?:s|ed|ing|ite|ites|able|ful|al|hood)?\\b`, 'g'),
+        new RegExp(`\\b${PREFIX}${stem}r(?:s|ed|ing|ite|ites|able|ful|al|hood)?\\b`, 'g'),
       ] as const,
   ),
   // centre, theatre; center, theater.
   ...['cent', 'theat', 'fib', 'calib'].map(
     (stem) =>
       [
-        new RegExp(`\\b${stem}re(?:s|d)?\\b`, 'g'),
-        new RegExp(`\\b${stem}er(?:s|ed)?\\b`, 'g'),
+        new RegExp(`\\b${PREFIX}${stem}re(?:s|d)?\\b`, 'g'),
+        new RegExp(`\\b${PREFIX}${stem}er(?:s|ed)?\\b`, 'g'),
       ] as const,
   ),
   // travelled, modelling; traveled, modeling.
   ...['trave', 'mode', 'labe', 'leve', 'fue', 'signa', 'counse'].map(
     (stem) =>
       [
-        new RegExp(`\\b${stem}ll(?:ed|ing|er|ers|or|ors)\\b`, 'g'),
-        new RegExp(`\\b${stem}l(?:ed|ing|er|ers|or|ors)\\b`, 'g'),
+        new RegExp(`\\b${PREFIX}${stem}ll(?:ed|ing|er|ers|or|ors)\\b`, 'g'),
+        new RegExp(`\\b${PREFIX}${stem}l(?:ed|ing|er|ers|or|ors)\\b`, 'g'),
       ] as const,
   ),
   ...['defen', 'offen', 'preten'].map(
