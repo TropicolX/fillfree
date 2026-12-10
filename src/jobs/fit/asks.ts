@@ -161,11 +161,15 @@ function yearsIn(lines: readonly string[]): number | undefined {
 }
 
 /**
- * A degree in a line: its name, or its letters where a field, another degree or "degree" follows
- * ("BS in Physics", "BS/MS"), so "MS Office" isn't a master's.
+ * A degree named in a line, with a "degree" after it taken in: its name with "'s", "of" or
+ * "degree" ("Master’s degree", "Associate of Arts"), so "master your craft" and an associate
+ * planner aren't one, or its letters where a field, another degree or "degree" follows ("BS in
+ * Physics", "BS/MS"), so "MS Office" isn't a master's.
  */
-const DEGREE =
-  /\b(bachelor(?:'?s|\s+of|\s+degree)|master(?:'?s|\s+of|\s+degree)|ph\.?\s?d|doctorate|mba|degree|(?:b\.?\s?sc?|m\.?\s?sc?|b\.?a|m\.?a)(?=\.?\s*(?:\/|in\b|or\b|degree)))/gi;
+const NAMED_DEGREE =
+  /\b((?:associate|bachelor|master)(?:['’]?s(?:\s+degree)?|\s+of|\s+degree)|ph\.?\s?d(?:\s+degree)?|doctorate|mba|(?:b\.?\s?sc?|m\.?\s?sc?|b\.?a|m\.?a)(?=\.?\s*(?:\/|in\b|or\b|degree)))/gi;
+/** A degree no name says the level of, read as a bachelor's where the line names none. */
+const ANY_DEGREE = /\bdegree\b/i;
 const LEVELS: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
 
 /** The least degree lines ask for, where none says another way will do ("or equivalent"). */
@@ -174,11 +178,10 @@ function degreeIn(lines: readonly string[]): DegreeLevel | undefined {
     .filter(
       (line) => !/\b(equivalent|or similar|or relevant|enrolled|pursuing|studying)\b/i.test(line),
     )
-    .flatMap((line) =>
-      [...line.matchAll(DEGREE)].map(([word]) =>
-        /^degree$/i.test(word) ? 'bachelor' : degreeLevel(word),
-      ),
-    )
+    .flatMap((line) => {
+      const named = [...line.matchAll(NAMED_DEGREE)].map(([word]) => degreeLevel(word));
+      return named.length > 0 ? named : ANY_DEGREE.test(line) ? ['bachelor' as const] : [];
+    })
     .filter((level) => level !== undefined);
   return asked.sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b))[0];
 }
