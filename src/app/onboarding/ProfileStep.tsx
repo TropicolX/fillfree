@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Button as AriaButton } from 'react-aria-components';
+import { Failure } from '../../errors/Failure';
+import { ERRORS } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
@@ -254,9 +256,7 @@ function FixEditor({
         )}
       </div>
       {failed && (
-        <p role="alert" className={styles['problem']}>
-          fillfree couldn&apos;t save that. Try again, or fix it later.
-        </p>
+        <Failure error={ERRORS.profileUnsaved} className={styles['problem']} step="onboarding" />
       )}
       <div className={styles['editorActions']}>
         <Button variant="secondary" type="submit" isDisabled={saving}>

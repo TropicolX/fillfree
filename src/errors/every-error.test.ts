@@ -57,6 +57,10 @@ const NOT_ERRORS = new Map([
     'the top bar’s line on the steps after the resume, a way back to where the error shows with its code',
   ],
   [
+    "Couldn't read that file ·",
+    'the same line as it shows, before its link back to the resume step',
+  ],
+  [
     "Couldn't read it",
     'the resume step’s note beside the file’s size, over the error and its code',
   ],
@@ -185,8 +189,41 @@ function thrown(node: ts.Node): boolean {
   return false;
 }
 
-/** The lines in a file that read as a failure: strings and JSX text with a space in them. */
-function failuresIn(file: string): string[] {
+/** The characters JSX's entities stand for, as the person reads them: `&apos;` is an apostrophe. */
+const ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  apos: "'",
+  quot: '"',
+  lt: '<',
+  gt: '>',
+};
+
+/** An entity in JSX text: a named one, as `&apos;`, or a character's number, as `&#8217;` or `&#x2019;`. */
+const ENTITY = /&(#x[\da-f]+|#\d+|[a-z]+);/giu;
+
+/**
+ * JSX text with its entities read, as TypeScript gives it with them as they're written. A named
+ * one this doesn't know stays as it is, and the test below fails on it.
+ */
+const decoded = (text: string) =>
+  text.replace(ENTITY, (whole, name: string) =>
+    name.startsWith('#')
+      ? String.fromCodePoint(Number(name.slice(1).replace(/^x/iu, '0x')))
+      : (ENTITIES[name] ?? whole),
+  );
+
+/** The named entities in JSX text that `decoded` can't read, so the words can't be checked. */
+const unreadIn = (text: string) =>
+  [...text.matchAll(ENTITY)]
+    .map(([whole, name]) => [whole, name ?? ''] as const)
+    .filter(([, name]) => !name.startsWith('#') && ENTITIES[name] === undefined)
+    .map(([whole]) => whole);
+
+/**
+ * The lines in a file that read as a failure, strings and JSX text with a space in them, and the
+ * entities in its JSX text that can't be read.
+ */
+function failuresIn(file: string): { failures: string[]; unread: string[] } {
   const source = ts.createSourceFile(
     file,
     readFileSync(file, 'utf8'),
@@ -194,25 +231,39 @@ function failuresIn(file: string): string[] {
     true,
   );
   const found: string[] = [];
+  const unread: string[] = [];
   const visit = (node: ts.Node) => {
     let text: string | undefined;
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) text = node.text;
     else if (ts.isTemplateExpression(node))
       text = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join('…');
-    else if (ts.isJsxText(node)) text = node.text.replace(/\s+/gu, ' ').trim();
+    else if (ts.isJsxText(node)) {
+      unread.push(...unreadIn(node.text));
+      text = decoded(node.text.replace(/\s+/gu, ' ').trim());
+    }
     if (text?.includes(' ') === true && FAILURE.test(text) && !thrown(node)) found.push(text);
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return found.filter((text) => !NOT_ERRORS.has(text));
+  return { failures: found.filter((text) => !NOT_ERRORS.has(text)), unread };
 }
 
 describe('every error fillfree shows', () => {
+  const read = sources(join(ROOT, 'src')).map(
+    (file) => [relative(ROOT, file), failuresIn(file)] as const,
+  );
   const shown = new Map(
-    sources(join(ROOT, 'src'))
-      .map((file) => [relative(ROOT, file), failuresIn(file)] as const)
+    read
+      .map(([file, { failures }]) => [file, failures] as const)
       .filter(([file, found]) => !file.startsWith('src/errors/') && found.length > 0),
   );
+
+  it('is read whole: no JSX text has an entity the check can’t read', () => {
+    const unread = read.filter(([, { unread: entities }]) => entities.length > 0);
+    expect(
+      Object.fromEntries(unread.map(([file, { unread: entities }]) => [file, entities])),
+    ).toEqual({});
+  });
 
   it('takes its words from the table', () => {
     const outside = [...shown].filter(([file]) => !NEVER_SAID.has(file));
