@@ -294,7 +294,7 @@ describe('what a queue’s open questions ask before it starts', () => {
       ],
       ['1', '2'].map(waiting),
       { entries: [], notAsked: [] },
-      null,
+      undefined,
     );
 
     expect(asks.captures).toEqual([{ question: DRILL, kind: 'how-you-work', from: ['1'] }]);
