@@ -233,6 +233,20 @@ async function start() {
         if (kept === undefined) throw new Error('That answer isn’t one of the choices.');
         return bank.update(kept.entryId, (entry) => settle(entry, kept.settled));
       },
+      // A story card's story, kept as the side panel keeps one; heard on their AI for its check,
+      // with who's in it as they said; and a kind turned off, as from any capture card.
+      telling: {
+        keep: (story, id) => bank.keepStory(story, id),
+        hear: async (words, told) =>
+          hearStory(words, yourAi(HEARING_TAKES_AT_MOST), {
+            known: namedOn(await inUse()),
+            told,
+          }),
+        turnOff: (kind) =>
+          settings.update('notAskedKinds', (kinds) =>
+            kinds.includes(kind) ? kinds : [...kinds, kind],
+          ),
+      },
     },
     queueActions: queueActions(
       queue,

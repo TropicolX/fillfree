@@ -50,6 +50,14 @@
   align-self: flex-start;
 }
 
+/* Drawn inside another card (the queue's step before it starts): laid out as the card is, with
+   that card's frame around it. */
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
 .closed {
   margin: 0;
   color: var(--panel-text);

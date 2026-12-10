@@ -87,6 +87,11 @@ export interface StartAsks {
   pieces: PieceAsked[];
   /** The capture cards, in the queue's order. */
   captures: CaptureAsked[];
+  /**
+   * The profile the runs fill from, where it was read: the places a story card asks about, and
+   * the names it never asks who someone is.
+   */
+  profile?: Profile;
 }
 
 /** What the person has told fillfree beyond the resume, for what's asked of it (SPEC 4.14). */
@@ -326,6 +331,7 @@ export function startQuestions({
       ...(theirs === undefined
         ? { pieces: [], captures: [] }
         : toldAsksOf(planned, waiting, theirs, profile)),
+      ...(profile === undefined ? {} : { profile }),
     };
   };
 }
