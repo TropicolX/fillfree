@@ -10,6 +10,7 @@ import {
   FIT_WORDS,
   FOUND_WORDS,
   NOTE_FIT_WORDS,
+  TAPPED_WORDS,
   TICKED_WORDS,
   TIMING_WORDS,
   TONE_SYSTEM,
@@ -364,6 +365,20 @@ describe('the request that writes an answer', () => {
     const none = await asked({ question, entry: why });
     expect(none.user).not.toContain('what they ticked about the company');
     expect(none.user).not.toContain(TICKED_WORDS);
+  });
+
+  it('says a tap their own words say once, in theirs, where they said why in their own words', async () => {
+    const question = 'Why do you want this internship?';
+    const task = async (why: Parameters<typeof entry>[0]) =>
+      (await asked({ question, entry: entry({ shelf: 'why', ...why }) })).user
+        .split('</page_content>')
+        .at(-1);
+    const line = 'Now I want to see how the routes get planned.';
+
+    expect(await task({ words: line, taps: ['Growth'] })).toContain(TAPPED_WORDS);
+    expect(await task({ words: '', taps: ['Growth'] })).not.toContain(TAPPED_WORDS);
+    expect(await task({ words: line, taps: ['The pay'] })).not.toContain(TAPPED_WORDS);
+    expect(await task({ words: line, taps: [] })).not.toContain(TAPPED_WORDS);
   });
 
   describe('on a why card whose question asks something else too', () => {
