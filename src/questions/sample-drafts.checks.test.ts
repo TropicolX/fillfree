@@ -75,12 +75,15 @@ describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)(
 
     it('says no figure and claims nothing they didn’t give', () => {
       for (const { asked, words, answering } of written()) {
-        const { entry, ticked = [] } = answering;
-        // Where a story has chips, only those they confirmed reach an answer (SPEC 4.14).
-        const told =
-          entry.facts.length > 0
+        const { entry, ticked = [], theirParts = [] } = answering;
+        // Where a story has chips, only those they confirmed reach an answer (SPEC 4.14); and
+        // what they said in a box on the why card, for its part.
+        const told = [
+          ...(entry.facts.length > 0
             ? entry.facts.filter(({ confirmed }) => confirmed).map(({ text }) => text)
-            : [entry.words];
+            : [entry.words]),
+          ...theirParts.map(({ words }) => words),
+        ];
         const given = numbersIn(
           [
             ...told,

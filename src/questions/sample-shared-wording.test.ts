@@ -27,18 +27,15 @@ const JUDGED = read('fixtures/shared-wording.json') as readonly Recorded[];
 
 /*
  * What the judge found when it was recorded, in the set's order, each with whose answers it's in,
- * in the order it read them. Of the 13 it gave, 10 have no two words in a row of fillfree's, once
+ * in the order it read them. Of the 12 it gave, 11 have no two words in a row of fillfree's, once
  * the question's words, the employer's name and what each of them gave fillfree are taken out
- * ("Outside work"; "don't let it", which Tomás gave as "do not let it"; "the people at Practice
- * Studio", from two people who tapped "The people"), which isn't counted. These three are their
- * AI's: "grow into", in the internship's why answer, for "Growth"; and in the Spanish why answer,
- * "me atraen" for what they tapped, and "forma de trabajar" in the part about a challenge, which
- * the card never asks.
+ * ("Outside work"; "don't let it", which Tomás gave as "do not let it"; "small team where", from
+ * Nell's line and Tomás's), which isn't counted. This one is their AI's, in the answers to what
+ * draws them to Northwind, each saying a chip their line doesn't: "Growth matters a lot to me
+ * too", "The people there matter to me too".
  */
 const FOUND: readonly Pick<Shared, 'between' | 'wording'>[] = [
-  { between: ['Tomás', 'Nell', 'Dana'], wording: 'grow into' },
-  { between: ['Ines', 'Tomás', 'Nell'], wording: 'me atraen' },
-  { between: ['Ines', 'Tomás', 'Dana'], wording: 'forma de trabajar' },
+  { between: ['Tomás', 'Nell'], wording: 'to me too' },
 ];
 
 describe.runIf(RECORDED_ON_THIS_WORDING)('the blind judge of wording the answers share', () => {
