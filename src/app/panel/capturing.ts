@@ -1,5 +1,6 @@
 import type { BankEntry } from '../../bank/entry';
 import type { Kept } from '../../bank/kept';
+import { isNeverGuessed } from '../../engine/classify';
 import type { Answers, Step } from '../../engine/plan';
 import type { QuestionKind } from '../../questions/kind-names';
 import { kindFromWording } from '../../questions/kinds';
@@ -87,10 +88,15 @@ export function capturing(
     );
     const at = JSON.stringify([where.tabId, where.title]);
     // Only a question the form requires: a capture is work they do for an answer, and an
-    // optional box ("Anything else we should know?") is theirs to leave, with its card's Skip.
+    // optional box ("Anything else we should know?") is theirs to leave, with its card's Skip. And
+    // never one whose field fillfree never guesses (SPEC 2.4), whatever its wording reads as ("Give
+    // an example of your salary expectations."): its own card asks it, and no model sorts it.
     const required = cards.filter(
       (card) =>
-        !answered.has(card.id) && steps.some(({ field }) => field.id === card.id && field.required),
+        !answered.has(card.id) &&
+        steps.some(
+          ({ field, topic }) => field.id === card.id && field.required && !isNeverGuessed(topic),
+        ),
     );
     const chosen =
       captured.get(at) ??
