@@ -32,11 +32,9 @@ export function RemovableTags({
         {(item) => (
           <Tag id={item.id} textValue={item.name} className={styles['tag']}>
             {item.name}
-            <AriaButton
-              slot="remove"
-              className={styles['remove']}
-              aria-label={`Remove ${item.name}`}
-            >
+            {/* React Aria names it with this label and then the tag's own name ("Remove Radar"). The
+                label is ours, as its own would be in the browser's language, not fillfree's. */}
+            <AriaButton slot="remove" className={styles['remove']} aria-label="Remove">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
