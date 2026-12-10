@@ -102,6 +102,11 @@ export const QueueItem = z.object({
    */
   toldOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**
+   * The questions its runs stopped for as nothing asked them before the start, as a run remembers
+   * them, the latest last: a run carried on answers them (`Remembered.askedOf`). Kept as it moves on.
+   */
+  askedOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
+  /**
    * That the person chose to use their AI for this application, where its employer asks for no
    * AI: its runs go on with it, though the company's name isn't known to keep the choice by.
    */

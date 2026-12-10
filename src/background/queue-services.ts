@@ -8,7 +8,9 @@ import type { AgentServices } from '../app/panel/agent-run';
 import { agentServices } from '../app/panel/agent-services';
 import { jobReads } from '../app/job-reads';
 import { applicationAt } from '../app/panel/drafts';
+import { runAsks } from '../app/run-asks';
 import { runDrafts } from '../app/run-drafts';
+import { questionsOf } from '../boards/questions';
 import { BankRepository } from '../bank/repository';
 import { theirsIn } from '../companies/applying';
 import { noAiChoiceAt } from '../companies/no-ai-choice';
@@ -117,6 +119,23 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
         ),
     });
   };
+  /**
+   * What an application's run stops for: what the step before the start would have asked of a
+   * question it never read, from what they've told fillfree now and the form the step read.
+   */
+  const asksFor = (item: QueueItem) =>
+    runAsks({
+      item,
+      told: async () => ({
+        entries: await sources.bank.list(),
+        notAsked: await settings.get('notAskedKinds'),
+      }),
+      profile: () => profileInUse(sources),
+      read: () => {
+        const posting = postingAt(item.address);
+        return posting === undefined ? Promise.resolve(undefined) : questionsOf(posting);
+      },
+    });
   return (item, tabId) => {
     // Its job's posting and company, read as the side panel reads them: the company from the job
     // the queue took it from, where it did, as the tracker keeps no record of it till its run.
@@ -141,6 +160,7 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       companyAt: reads.companyAt,
       answeredAt: async (address) => (await records.at(address))?.answers,
       drafts: draftsFor(item),
+      asks: asksFor(item),
       log: usage,
       startsAt: item.address,
       policy: () => agentPolicy(settings, records),

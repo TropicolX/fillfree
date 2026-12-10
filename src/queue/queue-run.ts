@@ -37,6 +37,8 @@ export interface QueueOutcome {
   assessments?: Assessment[];
   /** The assessments its runs have stopped for, for the next run to go on past (DESIGN 6). */
   toldOf?: string[];
+  /** The questions its runs have stopped for as nothing asked them before the start. */
+  askedOf?: string[];
 }
 
 /** Words as they are where they fit, else cut at a word to `most`, with "…". */
@@ -170,6 +172,7 @@ export async function runQueued(
   const remembered: Remembered = {
     newWords: item.newWords === true,
     ...(item.toldOf === undefined ? {} : { toldOf: [...item.toldOf] }),
+    ...(item.askedOf === undefined ? {} : { askedOf: [...item.askedOf] }),
   };
   const run = agentRun(
     { ...services, page: (answers) => keptPage(services.page(answers), keeping) },
@@ -195,7 +198,12 @@ export async function runQueued(
   // Stopped for assessments: the row keeps them with the others it stopped for, the latest kept
   // where there are too many. Those of the page it stopped on are the latest, and never more than
   // it keeps, so "Carry on" goes on past them all (DESIGN 6, "An assessment").
-  const { toldOf } = remembered;
+  const { toldOf, askedOf } = remembered;
+  // Stopped for questions nothing asked before the start: the row keeps them so, carried on, the
+  // run answers them.
+  if (outcome.why === 'asked' && askedOf !== undefined) {
+    return { ...outcome, askedOf: askedOf.slice(-TOLD_MOST) };
+  }
   return outcome.why === 'assessment' && toldOf !== undefined
     ? { ...outcome, toldOf: toldOf.slice(-TOLD_MOST) }
     : outcome;

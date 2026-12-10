@@ -502,6 +502,39 @@ describe('the agent’s loop on a real page', () => {
     expect(elements.find(({ label }) => label === 'Additional information')?.value).toBeUndefined();
   });
 
+  it('asks what to stop for of the page’s plan, as code fills it, at the address read', async () => {
+    show(lever);
+    const where = lineTo(FRAME);
+    const given: { questions: string[]; address: string }[] = [];
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: PERSON,
+      wait: () => Promise.resolve(),
+      asks: (steps, address) => {
+        given.push({
+          questions: steps.flatMap(({ by, field }) => (by === 'model' ? [field.label] : [])),
+          address,
+        });
+        return Promise.resolve(['What draws you to working on the water?']);
+      },
+    });
+    await driver.read();
+    await driver.codeFirst();
+
+    expect(await driver.stopsFor?.()).toEqual(['What draws you to working on the water?']);
+    expect(given).toEqual([
+      {
+        questions: [
+          'Which languages do you work in?',
+          'What draws you to working on the water?',
+          'Additional information',
+        ],
+        address: location.href,
+      },
+    ]);
+    expect('stopsFor' in onLever().driver).toBe(false);
+  });
+
   it('has no drafts to write where none are given, as the side panel’s run has none', () => {
     const { driver } = onLever();
     expect('draftFirst' in driver).toBe(false);

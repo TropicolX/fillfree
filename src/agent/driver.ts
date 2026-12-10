@@ -1,7 +1,7 @@
 import { leftoverFor, leftoverTyped } from '../companies/leftover';
 import { isNeverGuessed, type Topic } from '../engine/classify';
 import { fitWords, plain, type Fit } from '../engine/fit';
-import { plan, type Answers } from '../engine/plan';
+import { plan, type Answers, type Step } from '../engine/plan';
 import { runOn, type CodeStep, type FormPage } from '../engine/run';
 import { createClient, MessageError, type Transport } from '../messaging/protocol';
 import { PageContract } from '../page/contract';
@@ -73,6 +73,12 @@ export interface Driving {
     address: string,
     signal?: AbortSignal,
   ) => Promise<readonly Drafted[]>;
+  /**
+   * The questions on the page at an address, by its plan, that only the person can answer and
+   * nothing asked them before the start, for the run to stop for (`runAsks`). Left out, it stops
+   * for none.
+   */
+  asks?: (steps: readonly Step[], address: string) => Promise<readonly string[]>;
   /** How the driver waits between looks; a test's own, to run without a clock. */
   wait?: (ms: number) => Promise<void>;
 }
@@ -266,6 +272,7 @@ export function drivenPage({
   navigate,
   answeredAt,
   drafts,
+  asks,
   wait = (ms) =>
     new Promise((done) => {
       setTimeout(done, ms);
@@ -513,6 +520,21 @@ export function drivenPage({
               return { done: true };
             });
             return filled;
+          },
+        }),
+    ...(asks === undefined
+      ? {}
+      : {
+          stopsFor: async () => {
+            // The page as it is now, its plan made as code fills it; a page with no form asks none.
+            const known = await answersAt(readAt);
+            const fields = await withForm(
+              async (send) => (await send('readPage', {})).fields,
+            ).catch((error: unknown) => {
+              if (nobodyAnswered(error)) return [];
+              throw error;
+            });
+            return fields.length === 0 ? [] : asks(plan(fields, known), readAt);
           },
         }),
     click: (id) => acting(async (send) => outcomeOf(await send('pressAction', { id }))),
