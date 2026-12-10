@@ -36,6 +36,14 @@ export interface RunDrafting {
   chosen: () => Promise<VoiceChoice | undefined>;
   /** Their changes to drafts under a profile: examples of how they like an answer said. */
   changes: (profileId: string | null) => Promise<readonly DraftChange[]>;
+  /**
+   * The stories the application's runs wrote from, by question, and keeping one as it's used: so
+   * a run carried on never tells one an earlier run told. Left out, only this run's are known.
+   */
+  stories?: {
+    held: () => Promise<readonly { question: string; entryId: string }[]>;
+    keep: (used: { question: string; entryId: string }) => Promise<unknown>;
+  };
   /** How their answers to a question opened at other applications (`openingsFor`). */
   openings: (question: string, address: string, kind: QuestionKind) => Promise<readonly string[]>;
   /**
@@ -58,9 +66,20 @@ const notAnAnswer = (checked: Checked | undefined) =>
  * the request under way and asks nothing more.
  */
 export function runDrafts(sources: RunDrafting) {
-  // Each question asked of their AI this run, by its words, and the story each was written from.
+  // Each question asked of their AI this run, by its words, and the story each was written from,
+  // with those the application's earlier runs wrote from, read once a run.
   const tried = new Set<string>();
   const stories = new Map<string, string>();
+  let earlier: Promise<void> | undefined;
+  const heldBefore = () => {
+    earlier ??= (async () => {
+      const held = (await sources.stories?.held().catch(() => undefined)) ?? [];
+      for (const { question, entryId } of held) {
+        if (!stories.has(question)) stories.set(question, entryId);
+      }
+    })();
+    return earlier;
+  };
   return async (
     open: readonly OpenAsked[],
     address: string,
@@ -68,6 +87,7 @@ export function runDrafts(sources: RunDrafting) {
   ): Promise<Drafted[]> => {
     const asked = open.filter(({ question }) => !tried.has(question));
     if (asked.length === 0) return [];
+    await heldBefore();
     const [entries, profile, polish, chosen] = await Promise.all([
       sources.entries().catch(() => undefined),
       sources.profile().catch(() => undefined),
@@ -105,10 +125,11 @@ export function runDrafts(sources: RunDrafting) {
       const kind = kindFromWording(one.question);
       if (kind === undefined) continue;
       // The story `storyEach` gave this question, or an entry on another shelf, best fit first; then
-      // the next, a story only where no other question of the application has it.
+      // the next, a story only where no other question of the application has it, given or written
+      // from, this call's earlier questions' second tries too.
       const mine = each.get(one.question);
       const taken = new Set(
-        [...each].flatMap(([other, id]) => (other === one.question ? [] : [id])),
+        [...each, ...stories].flatMap(([other, id]) => (other === one.question ? [] : [id])),
       );
       const fit = entriesFor(one.question, entries, asking, kind).filter(
         ({ id, shelf }) => shelf !== 'stories' || id === mine || !taken.has(id),
@@ -135,7 +156,12 @@ export function runDrafts(sources: RunDrafting) {
         if (notAnAnswer(checked)) continue;
         if (checked?.ok === true && checked.broken.length === 0) {
           drafted.push({ id: one.id, words: checked.words });
-          if (entry.shelf === 'stories') stories.set(one.question, entry.id);
+          if (entry.shelf === 'stories') {
+            stories.set(one.question, entry.id);
+            await sources.stories
+              ?.keep({ question: one.question, entryId: entry.id })
+              .catch(() => undefined);
+          }
         }
         break;
       }

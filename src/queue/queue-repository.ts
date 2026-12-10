@@ -3,7 +3,7 @@ import type { NoAiChoice } from '../companies/no-ai-choice';
 import { companyKey } from '../jobs/match';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
-import { QueueItem, type QueueInput } from './item';
+import { ANSWERS_MOST, QueueItem, type QueueInput } from './item';
 import { NotQueueable, queueable } from './rules';
 
 /**
@@ -138,6 +138,20 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
         ...(item.answers ?? []).filter(({ question }) => !sameAsked(question, given.question)),
         given,
       ],
+    }));
+  }
+
+  /**
+   * Keeps the story a run wrote a question's answer from (`QueueItem.storiesUsed`), in place of one
+   * kept for the same question, the latest kept where there are too many.
+   */
+  storyUsed(id: string, used: { question: string; entryId: string }): Promise<QueueItem> {
+    return this.update(id, (item) => ({
+      ...item,
+      storiesUsed: [
+        ...(item.storiesUsed ?? []).filter(({ question }) => !sameAsked(question, used.question)),
+        used,
+      ].slice(-ANSWERS_MOST),
     }));
   }
 

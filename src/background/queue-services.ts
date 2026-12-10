@@ -94,6 +94,11 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       polish: () => settings.get('writingPolish'),
       chosen: () => settings.get('voiceChosen'),
       changes: (profileId) => changes.under(profileId),
+      // Kept on its row, as each run of it, carried on or after the background slept, is a new one.
+      stories: {
+        held: async () => (await queue.get(item.id))?.storiesUsed ?? [],
+        keep: (used) => queue.storyUsed(item.id, used),
+      },
       // How they opened at other applications than this one, its record kept at its own page.
       openings: async (question, _, kind) =>
         openingsFor(await records.list(), question, item.address, kind),

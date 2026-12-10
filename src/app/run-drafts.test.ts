@@ -117,6 +117,55 @@ describe('a queued run’s drafts', () => {
     expect(asked.map(({ question }) => question)).toEqual([ADAPT]);
   });
 
+  it('never tells a story twice where one is written from on a second try', async () => {
+    const stories = [
+      story('I swapped the ferry rota round in a day when two crews were off sick.'),
+      story('I moved the night crossing to the morning when the fog came in.'),
+      story('I rewrote the safety drill for the new boats in a week.'),
+      story('I covered the ticket desk and the gangway at once on a bank holiday.'),
+    ];
+    // Their AI turns down the first story each question is written from.
+    const turnedDown = new Set<string>();
+    const { write } = drafts(stories, ({ question, entry }) => {
+      if (!turnedDown.has(question)) {
+        turnedDown.add(question);
+        return { ok: false, why: 'not an answer to it' };
+      }
+      return { ok: true, words: entry.id, broken: [] };
+    });
+
+    const written = await write(
+      [
+        { id: 'q1', question: ADAPT },
+        { id: 'q2', question: DEADLINE },
+        { id: 'q3', question: 'Tell us about a time you solved a problem for a passenger.' },
+      ],
+      AT,
+    );
+
+    const told = written.map(({ words }) => words);
+    expect(told.length).toBeGreaterThan(1);
+    expect(new Set(told).size).toBe(told.length);
+  });
+
+  it('tells no story an earlier run of the application told, and keeps each it tells', async () => {
+    const rota = story('I swapped the ferry rota round in a day when two crews were off sick.');
+    const fog = story('I moved the night crossing to the morning when the fog came in.');
+    const kept: { question: string; entryId: string }[] = [];
+    const { write, asked } = drafts([rota, fog], undefined, {
+      stories: {
+        held: () => Promise.resolve([{ question: DEADLINE, entryId: rota.id }]),
+        keep: (used) => Promise.resolve(kept.push(used)),
+      },
+    });
+
+    expect(await write([{ id: 'q1', question: ADAPT }], `${AT}/step-2`)).toEqual([
+      { id: 'q1', words: `Written: ${fog.words}` },
+    ]);
+    expect(asked.map(({ entry }) => entry.id)).toEqual([fog.id]);
+    expect(kept).toEqual([{ question: ADAPT, entryId: fog.id }]);
+  });
+
   it('asks their AI each question once a run, though nothing came of it', async () => {
     const rota = story('I swapped the ferry rota round in a day when two crews were off sick.');
     const { write, asked } = drafts([rota], () => undefined);

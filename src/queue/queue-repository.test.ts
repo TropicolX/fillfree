@@ -299,6 +299,29 @@ describe('the agent’s queue', () => {
     expect((await kept.get(second.id))?.answers).toBeUndefined();
   });
 
+  it('keeps the story each question was written from, one to a question, as it carries on', async () => {
+    const { queue: kept } = queue();
+    const [first, second] = await kept.add([application(1), application(2)]);
+    if (first === undefined || second === undefined) throw new Error('Nothing was added.');
+    const ADAPT = 'Tell us about a time you had to adapt quickly.';
+
+    await kept.storyUsed(first.id, { question: ADAPT, entryId: 'story-rota' });
+    await kept.storyUsed(first.id, { question: 'Anything else?', entryId: 'story-fog' });
+    await kept.storyUsed(first.id, {
+      question: 'tell us about a time you had to adapt quickly',
+      entryId: 'story-drill',
+    });
+    await kept.start(first.id, { tabId: 41, windowId: 7 }, 5_000);
+    await kept.pause(first.id, 'asked', { question: 'What’s your notice period?' });
+    await kept.carryOn(first.id);
+
+    expect((await kept.get(first.id))?.storiesUsed).toEqual([
+      { question: 'Anything else?', entryId: 'story-fog' },
+      { question: 'tell us about a time you had to adapt quickly', entryId: 'story-drill' },
+    ]);
+    expect((await kept.get(second.id))?.storiesUsed).toBeUndefined();
+  });
+
   it('keeps a rate-limited one in its tab to run later, counting the times, and forgets it once over', async () => {
     const { queue: kept } = queue();
     const [only] = await kept.add([application(1)]);
