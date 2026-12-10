@@ -13,6 +13,7 @@ import { AskTicks, tickedIn } from './AskTicks';
 import { AskTwo, learnedOf } from './AskTwo';
 import { NotQuiteMe, TAUGHT } from './NotQuiteMe';
 import type { Card } from './cards';
+import { draftFrom, draftLine } from './draft-lines';
 import { quoted } from './run-words';
 import type { Draft } from './seen';
 import type { Checked } from '../../writing/checked';
@@ -79,28 +80,6 @@ interface AskCardProps {
    * the card offers no tone, or their AI doesn't write.
    */
   onTone?: ((words: string, signal: AbortSignal) => Promise<Checked | undefined>) | undefined;
-}
-
-/** What the card says over a draft's box: while it's written, once it is, or their own words. */
-function draftLine({ state, from, swap, notQuite }: Draft): string {
-  const story = from.shelf === 'stories';
-  if (state === 'waiting' || state === 'writing') {
-    if (notQuite !== undefined) return 'Writing it again…';
-    if (swap === 'another') return 'Writing it from another story…';
-    return story ? 'Writing it from your story…' : 'Writing it from what you told me…';
-  }
-  if (state === 'written') return 'Your AI wrote this. Change anything before you fill it in.';
-  if (state === 'two') return 'Which sounds more like you?';
-  return story
-    ? 'Your story is in the box. Change it, or fill it in as it is.'
-    : 'What you told me is in the box. Change it, or fill it in as it is.';
-}
-
-/** What a draft is written from, under its box: "From your story: Swapped the ferry rota." */
-function draftFrom({ from }: Draft): string {
-  const said = from.shelf === 'stories' ? 'From your story' : 'From what you told me';
-  if (from.name === '') return `${said}.`;
-  return /[.!?…]$/u.test(from.name) ? `${said}: ${from.name}` : `${said}: ${from.name}.`;
 }
 
 /**
