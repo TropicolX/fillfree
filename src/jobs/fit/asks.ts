@@ -1,0 +1,269 @@
+import type { PostingPart } from '../../boards/description';
+import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
+import { CUT_AT, isAdverb, LANGUAGES, placeWords, saysLittleAlone, SMALL_WORDS } from './words';
+
+/*
+ * What a posting asks of whoever applies, read in code from its words: its key terms,
+ * the title's words, and the years, degree and languages it asks for. Read from the posting alone,
+ * so a job always asks the same, whatever else the feed holds.
+ */
+
+/** A word or short phrase a posting uses for a skill, a tool, a field or a qualification. */
+export interface Term {
+  /** Its words as they're compared: folded and stemmed (`keyOf`), one space apart. */
+  key: string;
+  /** Its words as the posting first writes them. */
+  shown: string;
+  /** How much it counts: where it's said, how often, and how many words it has. */
+  weight: number;
+  /** Whether the posting says it where it asks or calls it a bonus, rather than only elsewhere. */
+  asked: boolean;
+}
+
+export interface PostingAsks {
+  /** The title's main words, as terms are compared, less its level and what follows a comma. */
+  title: readonly string[];
+  /** The heaviest first, at most `MOST_TERMS`. */
+  terms: readonly Term[];
+  /** The fewest years it asks for, where it says. */
+  years?: number;
+  /** The least degree it asks for, where it asks for one and takes nothing in its place. */
+  degree?: DegreeLevel;
+  /** The languages it asks for but English, by their English names. */
+  languages: readonly string[];
+}
+
+/** The most terms kept for a posting. */
+export const MOST_TERMS = 30;
+
+/** How a part of a posting counts: what it asks, a bonus, what the job is, or none of those. */
+type Kind = 'asks' | 'bonus' | 'role' | 'other';
+const WEIGHT: Record<Kind, number> = { asks: 2, role: 1, bonus: 0.5, other: 0 };
+
+/** Headings over what a posting asks for, as they're written folded ("You'll bring" too). */
+const ASKS =
+  /\b(requirements?|qualifications?|what you('?ll| will)? (need|bring|have)|you (have|bring|are|might|should|will need)|who you are|about you|your (expertise|experience|background|profile|skills)|we('?d| would) love|looking for|ideal candidate|must haves?|minimum|basic|skills|what it takes|to be successful|competenc)/;
+/** Headings over what a posting would like but doesn't need. */
+const BONUS =
+  /\b(nice to haves?|bonus|preferred|pluses|plus|not required|desirable|good to have|extra credit|ideally)\b/;
+/** Headings over what isn't the job: the company, its pay and benefits, its legal notices. */
+const OTHER =
+  /\b(about (us|the company|the team)|who we are(?! (looking|seeking|hiring))|our (mission|values|culture|commitment|story)|benefits?|perks?|we offer|take care|compensation|pay|salary|equal|inclusion|belonging|diversity|accommodations?|location|how to apply|interview|privacy|eeo|life at|why (join|work)|disclosure|notices?|referral)\b/;
+
+/**
+ * A line where a posting's notices start, by a notice's own wording: nothing after it in its part
+ * is the job's. Never a word alone that a job can ask for ("personal data", "disabilities").
+ */
+const NOTICE =
+  /(equal (employment )?opportunity employer|\b(a|any|provide|provided|providing|request) reasonable accommodation|personal (data|information) contained|(applicant|candidate|our) privacy (notice|policy)|application limits|pay (range|transparency)|salary range|base (pay|salary)|#li-|e-?verify)/i;
+/** The most words a line has and still says what's asked, not the company's story. */
+const LONGEST_LINE = 40;
+
+/** A line of what a job gives rather than asks, wherever it is: leave, insurance, a stipend. */
+const GIVES =
+  /\b(pto|paid time off|parental leave|401\(?k|dental|vision (insurance|coverage)|health insurance|life insurance|pension|stipend|fertility|wellness|perks)\b/i;
+
+/** A line that marks itself a bonus, whatever part it's in: "Nice to have: ...". */
+const BONUS_LINE = /^\s*(nice to have|bonus|preferred|a plus)\b/i;
+/** A line that would like something rather than ask it: "MBA preferred", "Spanish is a plus". */
+const WOULD_LIKE = /\b(preferred|a plus|nice to have|bonus|ideally|desirable)\b/i;
+
+/** Words, folded: no accents or case, a possessive's "'s" off, "C++", "Node.js" and "CI/CD" kept. */
+export function wordsOf(text: string): string[] {
+  const folded = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  return [...folded.matchAll(/[\p{L}\p{N}]+(?:[.\-‐‑/'’][\p{L}\p{N}]+)*[+#]*/gu)].map(([word]) =>
+    word.replace(/['’]s$/, ''),
+  );
+}
+
+/** A word as terms are compared: "policies" is "policy", "systems" "system", "sales" "sale". */
+export const stem = (word: string): string => {
+  if (word.length <= 3 || /[^\p{L}]/u.test(word)) return word;
+  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  return /[^su]s$/.test(word) && !word.endsWith('is') ? word.slice(0, -1) : word;
+};
+
+/** Words as terms are compared, one space apart, a hyphen's parts apart too ("route-planning"). */
+export const keyOf = (words: readonly string[]): string =>
+  words
+    .flatMap((word) => word.split(/[-‐‑]/))
+    .filter(Boolean)
+    .map(stem)
+    .join(' ');
+
+/** How a part counts, by the heading nearest its words. */
+function kindOf(headings: readonly string[]): Kind {
+  const words = wordsOf((headings.at(-1) ?? '').replaceAll('’', "'"));
+  const nearest = words.join(' ');
+  if (nearest === '') return 'role';
+  // A part for one country, as benefits and notices are given country by country.
+  if (words.every((word) => placeWords(wordsOf).has(word))) return 'other';
+  if (BONUS.test(nearest)) return 'bonus';
+  if (OTHER.test(nearest)) return 'other';
+  return ASKS.test(nearest) ? 'asks' : 'role';
+}
+
+/** A posting's lines that say what the job is, each with how it counts. */
+function linesOf(parts: readonly PostingPart[]): { line: string; kind: Kind }[] {
+  return parts.flatMap(({ headings, lines }) => {
+    const kind = kindOf(headings);
+    if (kind === 'other') return [];
+    const ends = lines.findIndex((line) => NOTICE.test(line));
+    return (ends === -1 ? lines : lines.slice(0, ends))
+      .filter((line) => line.split(/\s+/).length <= LONGEST_LINE && !GIVES.test(line))
+      .map((line) => ({ line, kind: BONUS_LINE.test(line) ? ('bonus' as const) : kind }));
+  });
+}
+
+/** Where a line's phrases break: punctuation, and a dash, slash or ampersand between spaces. */
+const BREAKS = /[,;:()[\]!?"“”•|]|\.(?:\s|$)|\s[-–—/&]\s|\s[–—]|[–—]\s/;
+
+/** The phrases of a line, as written, cut at punctuation and at `cut`'s words: three words at most. */
+function phrasesOf(line: string, cut: (word: string) => boolean): string[] {
+  const phrases: string[] = [];
+  for (const piece of line.split(new RegExp(BREAKS, 'g'))) {
+    let run: string[] = [];
+    const end = () => {
+      if (run.length > 0 && run.length <= 3) phrases.push(run.join(' '));
+      run = [];
+    };
+    for (const word of piece.split(/\s+/).filter(Boolean)) {
+      const [folded] = wordsOf(word);
+      if (folded === undefined || cut(folded)) end();
+      else run.push(word.replace(/^[^\p{L}\p{N}.]+|['’]s\b.*$|[^\p{L}\p{N}+#]+$/gu, ''));
+    }
+    end();
+  }
+  return phrases;
+}
+
+/** A number of years written as a word, as postings write the smaller ones. */
+const NUMBERS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+const YEARS =
+  /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?\+?\s*years?\b(?!\s+old)/gi;
+
+/** The fewest years a line asks for: a range's low end, the most of several asked. */
+function yearsIn(lines: readonly string[]): number | undefined {
+  const asked = lines.flatMap((line) =>
+    [...line.matchAll(YEARS)].map(
+      ([, count = '']) => NUMBERS[count.toLowerCase()] ?? Number(count),
+    ),
+  );
+  return asked.length === 0 ? undefined : Math.max(...asked);
+}
+
+/**
+ * A degree named in a line, with a "degree" after it taken in: its name with "'s", "of" or
+ * "degree" ("Master’s degree", "Associate of Arts"), a bachelor's or master's before a field
+ * ("Bachelor in Finance"), or any before another degree ("Associate or Bachelor’s"), so "master
+ * your craft" and an associate planner aren't one; or its letters where a field, another degree
+ * or "degree" follows ("BS in Physics", "BS/MS", "B.S., M.S."), so "MS Office" isn't a master's.
+ */
+const NAMED_DEGREE =
+  /\b((?:associate|bachelor|master)(?:['’]?s(?:\s+degree)?|\s+of|\s+degree)|(?:bachelor|master)(?=\s+in\b)|(?:associate|bachelor|master)(?=\s+or\s+(?:an?\s+)?(?:associate|bachelor|master|ph\.?\s?d|doctorate))|ph\.?\s?d(?:\s+degree)?|doctorate|mba|(?:b\.?\s?sc?|m\.?\s?sc?|b\.?a|m\.?a)(?=\.?\s*(?:\/|in\b|or\b|degree|,\s*(?:[bm]\.?\s?(?:sc?|a)|ph\.?\s?d)\b)))/gi;
+/** A degree no name says the level of, read as a bachelor's where the line names none. */
+const ANY_DEGREE = /\bdegree\b/i;
+const LEVELS: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
+
+/** The least degree lines ask for, where none says another way will do ("or equivalent"). */
+function degreeIn(lines: readonly string[]): DegreeLevel | undefined {
+  const asked = lines
+    .filter(
+      (line) =>
+        !/\b(equivalent|or similar|or relevant|enrolled|pursuing|studying|working towards?)\b/i.test(
+          line,
+        ),
+    )
+    .flatMap((line) => {
+      const named = [...line.matchAll(NAMED_DEGREE)].map(([word]) => degreeLevel(word));
+      return named.length > 0 ? named : ANY_DEGREE.test(line) ? ['bachelor' as const] : [];
+    })
+    .filter((level) => level !== undefined);
+  return asked.sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b))[0];
+}
+
+const FLUENT =
+  /\b(fluen(t|cy)|native|bilingual|proficien(t|cy)|business[- ]level|professional working|speak|speaking|written and spoken|spoken and written)\b/i;
+
+/** The languages lines ask someone to speak, but English, which anyone reading fillfree does. */
+function languagesIn(lines: readonly string[]): string[] {
+  const asked = lines
+    .filter((line) => FLUENT.test(line))
+    .flatMap((line) => LANGUAGES.filter((name) => new RegExp(`\\b${name}\\b`).test(line)));
+  return [...new Set(asked)].filter((name) => name !== 'English');
+}
+
+/** Level words in a title, which say how senior, not what the job is. */
+const TITLE_LEVEL =
+  /^(senior|sr|snr|junior|jr|lead|principal|staff|head|intern|graduate|associate|entry|mid|level|i|ii|iii|iv)$/;
+
+/** A title's main words: before a comma, a dash or a bracket, less its level. */
+function titleWords(title: string): string[] {
+  const [main = ''] = title.split(/,|\s[-–—|]\s|\(/);
+  return wordsOf(main)
+    .filter((word) => !TITLE_LEVEL.test(word) && !SMALL_WORDS.has(word))
+    .map(stem);
+}
+
+/**
+ * What a posting asks, from its parts and the job's title, company and place. Nothing where the
+ * posting has no words of its own.
+ */
+export function asksOf(
+  job: { title: string; company: string; place: string },
+  parts: readonly PostingPart[],
+): PostingAsks | undefined {
+  const lines = linesOf(parts);
+  if (lines.length === 0) return undefined;
+  const places = placeWords(wordsOf);
+  const own = new Set([...wordsOf(job.company), ...wordsOf(job.place)]);
+  const title = titleWords(job.title);
+  const named = new Set(LANGUAGES.map((name) => name.toLowerCase()));
+  const cut = (word: string) =>
+    CUT_AT.has(word) ||
+    CUT_AT.has(word.replace(/(?<=\p{L}{3})[+#]+$/u, '')) ||
+    places.has(word) ||
+    own.has(word) ||
+    named.has(word) ||
+    /^[\d.,%$€£+/-]+$/.test(word) ||
+    isAdverb(word) ||
+    /['’]/.test(word) ||
+    (word.length === 1 && !/[+#]$/.test(word));
+  const terms = new Map<string, Term>();
+  for (const { line, kind } of lines) {
+    for (const phrase of phrasesOf(line, cut)) {
+      const words = wordsOf(phrase);
+      if (words.length === 1 && saysLittleAlone(words[0] ?? '')) continue;
+      const key = keyOf(words);
+      const weight = WEIGHT[kind] * (1 + 0.5 * (words.length - 1));
+      const asked = kind === 'asks' || kind === 'bonus';
+      const known = terms.get(key);
+      if (known === undefined) terms.set(key, { key, shown: phrase, weight, asked });
+      else terms.set(key, { ...known, weight: known.weight + weight, asked: known.asked || asked });
+    }
+  }
+  const asking = lines.filter(({ kind }) => kind === 'asks').map(({ line }) => line);
+  const said = (asking.length > 0 ? asking : lines.map(({ line }) => line)).filter(
+    (line) => !WOULD_LIKE.test(line),
+  );
+  const years = yearsIn(said);
+  const degree = degreeIn(said);
+  return {
+    title,
+    terms: [...terms.values()].sort((a, b) => b.weight - a.weight).slice(0, MOST_TERMS),
+    ...(years !== undefined && { years }),
+    ...(degree !== undefined && { degree }),
+    languages: languagesIn(said),
+  };
+}

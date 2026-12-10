@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+import type { PostingPart } from '../../boards/description';
+import { asksOf, keyOf, wordsOf } from './asks';
+
+const JOB = { title: 'Senior Fleet Planner', company: 'Harbour Ferries', place: 'Ystad, Sweden' };
+
+const part = (heading: string | undefined, ...lines: string[]): PostingPart => ({
+  headings: heading === undefined ? [] : [heading],
+  lines,
+});
+
+/** Each term as the posting writes it, with how much it counts and whether it's asked for. */
+const termsOf = (parts: readonly PostingPart[], job = JOB) =>
+  asksOf(job, parts)?.terms.map(({ shown, weight, asked }) => [shown, weight, asked]);
+
+describe('what a posting asks for', () => {
+  it('counts a term where it asks most, where it says what the job is less, and a bonus least', () => {
+    expect(
+      termsOf([
+        part('What you’ll do', 'Run ECDIS'),
+        part('What you’ll bring', 'Route planning, AIS and ECDIS'),
+        part('Nice to have', 'A pilotage exemption'),
+      ]),
+    ).toEqual([
+      ['ECDIS', 3, true],
+      ['Route planning', 3, true],
+      ['AIS', 2, true],
+      ['pilotage exemption', 0.75, true],
+    ]);
+  });
+
+  it('reads nothing from the company’s own parts, its benefits, or its notices on', () => {
+    expect(
+      termsOf([
+        part('About us', 'Harbour Ferries sails the Sound from Ystad.'),
+        part('Benefits', 'Kayak club membership'),
+        part('Requirements', 'Tidal modelling', 'We are an equal opportunity employer.', 'Sonar'),
+        part('Sweden', 'Sauna access'),
+        part('Requirements', 'Private dental cover'),
+      ]),
+    ).toEqual([['Tidal modelling', 3, true]]);
+  });
+
+  it('stops a part at a notice’s own wording, not at words a job can ask for', () => {
+    expect(
+      termsOf([
+        part(
+          'Requirements',
+          'Protecting personal data under GDPR',
+          'Services for people with disabilities',
+          'Drafting privacy policies',
+          'Sonar',
+        ),
+      ])?.map(([shown]) => shown),
+    ).toEqual(['Protecting personal data', 'privacy policies', 'GDPR', 'disabilities', 'Sonar']);
+    const notices = [
+      'Harbour Ferries is an equal opportunity employer.',
+      'Ask us for a reasonable accommodation at any step.',
+      'Any personal data contained in your application is kept for a year.',
+      'Read our applicant privacy notice.',
+    ];
+    for (const notice of notices) {
+      expect(termsOf([part('Requirements', 'Tidal modelling', notice, 'Sonar')])).toEqual([
+        ['Tidal modelling', 3, true],
+      ]);
+    }
+  });
+
+  it('reads a part on who they’re looking for as what it asks', () => {
+    for (const heading of ['Who we are looking for', 'Who we’re looking for']) {
+      expect(termsOf([part(heading, 'Sonar mapping')])).toEqual([['Sonar mapping', 3, true]]);
+    }
+  });
+
+  it('reads a line that calls itself a bonus as one, wherever it is', () => {
+    expect(termsOf([part('Requirements', 'Nice to have: sonar mapping')])).toEqual([
+      ['sonar mapping', 0.75, true],
+    ]);
+  });
+
+  it('cuts phrases at small words, words every posting uses, verbs, adverbs and traits', () => {
+    expect(
+      termsOf([
+        part(
+          'Requirements',
+          'Strong executive communication and proven ability to quickly build stakeholder trust',
+          'Proactive, tenacious and organised; conducting thorough analysis',
+        ),
+      ])?.map(([shown]) => shown),
+    ).toEqual(['executive communication', 'stakeholder trust', 'thorough analysis']);
+  });
+
+  it('writes a term as the posting first does, less a possessive', () => {
+    expect(termsOf([part('Requirements', 'The port’s tide tables')])).toEqual([
+      ['port tide tables', 4, true],
+    ]);
+  });
+
+  it('takes a word that says little alone only in a phrase', () => {
+    expect(
+      termsOf([part('Requirements', 'Systems, data and software', 'Distributed systems')])?.map(
+        ([shown]) => shown,
+      ),
+    ).toEqual(['Distributed systems']);
+  });
+
+  it('keeps C++, Node.js and CI/CD whole, and counts a term written two ways as one', () => {
+    expect(
+      termsOf([
+        part('Requirements', 'C++, Node.js and CI/CD', 'Port policies', 'port policy', 'Pilotage'),
+      ])?.map(([shown, weight]) => [shown, weight]),
+    ).toEqual([
+      ['Port policies', 6],
+      ['C++', 2],
+      ['Node.js', 2],
+      ['CI/CD', 2],
+      ['Pilotage', 2],
+    ]);
+  });
+
+  it('leaves out the company, the job’s place, places anywhere, numbers and languages', () => {
+    expect(
+      termsOf([
+        part(
+          'Requirements',
+          'Harbour Ferries routes in Ystad, Norway, EMEA and the United Kingdom',
+          '24/7 rota, 30% travel, Spanish',
+        ),
+      ])?.map(([shown]) => shown),
+    ).toEqual(['routes', 'rota', 'travel']);
+  });
+
+  it('reads the most years it asks for, a range by its low end, and years in words', () => {
+    const asked = (...lines: string[]) => asksOf(JOB, [part('Requirements', ...lines)])?.years;
+    expect(asked('5+ years of fleet planning', '2 years with AIS')).toBe(5);
+    expect(asked('3-5 years at sea')).toBe(3);
+    expect(asked('At least three years on the bridge')).toBe(3);
+    expect(asked('Crew aged 18 to 60 years old', 'Within 90 days')).toBeUndefined();
+  });
+
+  it('reads the least degree it asks for, and none where it would only like one', () => {
+    const asked = (...lines: string[]) => asksOf(JOB, [part('Requirements', ...lines)])?.degree;
+    expect(asked('Bachelor’s or Master’s degree in Marine Science')).toBe('bachelor');
+    expect(asked('BS/MS in Physics')).toBe('bachelor');
+    expect(asked('A PhD in oceanography')).toBe('doctorate');
+    expect(asked('A degree in navigation')).toBe('bachelor');
+    expect(asked('Master’s degree in Computer Science')).toBe('master');
+    expect(asked("Master's degree in navigation")).toBe('master');
+    expect(asked('PhD degree in oceanography')).toBe('doctorate');
+    expect(asked("Associate's degree in marine engineering")).toBe('associate');
+    expect(asked('Time as an associate planner')).toBeUndefined();
+    expect(asked('Bachelor in Marine Science')).toBe('bachelor');
+    expect(asked('Master in Finance')).toBe('master');
+    expect(asked('Bachelor or Master in navigation')).toBe('bachelor');
+    expect(asked('Associate or Bachelor’s degree in nursing')).toBe('associate');
+    expect(asked('Time as an associate in a port office')).toBeUndefined();
+    expect(asked('Hired as an associate or senior planner')).toBeUndefined();
+    expect(asked('A B.S., M.S. or Ph.D. in physics')).toBe('bachelor');
+    expect(asked('Working towards a B.S., M.S., Ph.D., or advanced degree')).toBeUndefined();
+    expect(asked('Bachelor’s degree or equivalent experience')).toBeUndefined();
+    expect(asked('MBA preferred')).toBeUndefined();
+    expect(asked('Currently enrolled in a Master’s program')).toBeUndefined();
+    expect(asked('Master your craft', 'Proficiency in MS Office')).toBeUndefined();
+  });
+
+  it('reads the languages it asks someone to speak, but English', () => {
+    const asked = (...lines: string[]) => asksOf(JOB, [part('Requirements', ...lines)])?.languages;
+    expect(asked('Fluent Norwegian and English', 'Native-level German')).toEqual([
+      'Norwegian',
+      'German',
+    ]);
+    expect(asked('Experience with German ports')).toEqual([]);
+  });
+
+  it('reads the years, degree and languages only where it asks, where it says what it asks', () => {
+    expect(
+      asksOf(JOB, [
+        part('About the role', '10 years ago we started with a Master’s in fluent Danish'),
+        part('Requirements', 'Route planning'),
+      ]),
+    ).toMatchObject({ languages: [] });
+    expect(asksOf(JOB, [part(undefined, '4+ years at sea')])?.years).toBe(4);
+  });
+
+  it('reads the title’s main words, less its level and what follows a comma or dash', () => {
+    const title = (words: string) => asksOf({ ...JOB, title: words }, [part(undefined, 'Sea')]);
+    expect(title('Senior Fleet Planner, Night Shift')?.title).toEqual(['fleet', 'planner']);
+    expect(title('Lead Deck Officer - Ystad')?.title).toEqual(['deck', 'officer']);
+    expect(title('Customer Success Manager')?.title).toEqual(['customer', 'success', 'manager']);
+  });
+
+  it('has nothing where the posting has no words of its own', () => {
+    expect(asksOf(JOB, [])).toBeUndefined();
+    expect(asksOf(JOB, [part('Benefits', 'A sauna')])).toBeUndefined();
+  });
+});
+
+describe('a term’s words, as they’re compared', () => {
+  it('have no case or accents, a hyphen’s parts apart, and a plural as its singular', () => {
+    expect(keyOf(wordsOf('Route-Planning Policies'))).toBe(keyOf(wordsOf('route planning policy')));
+    expect(keyOf(wordsOf('Sjöfart'))).toBe('sjofart');
+    expect(keyOf(wordsOf('business status analysis'))).toBe('business status analysis');
+  });
+});
