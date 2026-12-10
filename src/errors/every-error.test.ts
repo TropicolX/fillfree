@@ -57,6 +57,10 @@ const NOT_ERRORS = new Map([
     'the top bar’s line on the steps after the resume, a way back to where the error shows with its code',
   ],
   [
+    "Couldn't read that file ·",
+    'the same line as it shows, before its link back to the resume step',
+  ],
+  [
     "Couldn't read it",
     'the resume step’s note beside the file’s size, over the error and its code',
   ],
@@ -185,6 +189,21 @@ function thrown(node: ts.Node): boolean {
   return false;
 }
 
+/** The characters JSX's entities stand for, as the person reads them: `&apos;` is an apostrophe. */
+const ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  apos: "'",
+  quot: '"',
+  lt: '<',
+  gt: '>',
+};
+
+/** JSX text with its entities read, as TypeScript gives it with them as they're written. */
+const decoded = (text: string) =>
+  text.replace(/&(#\d+|[a-z]+);/gu, (whole, name: string) =>
+    name.startsWith('#') ? String.fromCodePoint(Number(name.slice(1))) : (ENTITIES[name] ?? whole),
+  );
+
 /** The lines in a file that read as a failure: strings and JSX text with a space in them. */
 function failuresIn(file: string): string[] {
   const source = ts.createSourceFile(
@@ -199,7 +218,7 @@ function failuresIn(file: string): string[] {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) text = node.text;
     else if (ts.isTemplateExpression(node))
       text = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join('…');
-    else if (ts.isJsxText(node)) text = node.text.replace(/\s+/gu, ' ').trim();
+    else if (ts.isJsxText(node)) text = decoded(node.text.replace(/\s+/gu, ' ').trim());
     if (text?.includes(' ') === true && FAILURE.test(text) && !thrown(node)) found.push(text);
     ts.forEachChild(node, visit);
   };

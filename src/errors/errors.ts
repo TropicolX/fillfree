@@ -158,6 +158,11 @@ export const ERRORS = {
     cause: 'A job couldn’t be added to the queue from its row on the Jobs page.',
     words: 'Couldn’t add it. Try again',
   },
+  profileUnsaved: {
+    code: 'E127',
+    cause: 'A change made in place to the profile, on setup’s “check your profile”, wasn’t saved.',
+    words: 'fillfree couldn’t save that. Try again, or fix it later.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
