@@ -1,11 +1,12 @@
 import { expect, test } from './fixtures';
 import { giveResume, putSetting, storedSetting } from './onboarding-steps';
+import { GREENHOUSE, panelBeside, runStatus, siteSaw } from './sites';
 import { readStore } from './storage';
 
 /*
  * The Profiles page over what fillfree keeps (SPEC 4.2): the profile the resume was read into,
- * changed in place and kept for the next visit, and a way to a resume where none was read,
- * through setup's resume and "check your profile" and back.
+ * changed in place and kept for the next visit and the next form, and a way to a resume where none
+ * was read, through setup's resume and "check your profile" and back.
  */
 
 test('shows the profile the resume was read into, and keeps a fix there', async ({
@@ -56,6 +57,32 @@ test('with no resume read, takes one through setup’s resume and check, then ba
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
   await expect(page.getByText('Alex Rivera', { exact: false }).first()).toBeVisible();
   expect(await storedSetting(page, 'onboardingStep')).toBe('practice');
+});
+
+test('a change made here is what the next form is filled with', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  await page.getByRole('button', { name: 'Edit contact details' }).click();
+  await page.getByLabel('Email').fill('alex.r@example.org');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('alex.r@example.org')).toBeVisible();
+  await page.getByRole('button', { name: /^Edit linkedin\.com/u }).click();
+  await page.getByLabel('Link').fill('https://www.linkedin.com/in/alex-rivera-harbour');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('linkedin.com/in/alex-rivera-harbour')).toBeVisible();
+
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 for you.');
+  const saw = await siteSaw(job);
+  expect(saw.state['email']).toBe('alex.r@example.org');
+  expect(saw.state['question_4101']).toContain('linkedin.com/in/alex-rivera-harbour');
+  expect(saw.submissions).toBe(0);
 });
 
 test('a visit from Profiles leads back there unread, from the top bar or “Skip for now”', async ({
