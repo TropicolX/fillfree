@@ -140,10 +140,12 @@ async function start() {
       const job = jobId === undefined ? undefined : await jobs.get(jobId);
       return job === undefined ? undefined : heardOn(job.source);
     },
-    // Their stories and notes, and the kinds they turned off, for what the open questions ask.
+    // Their stories and notes, and the kinds they turned off, for what the open questions ask,
+    // and whether an AI is connected to hear a story with.
     told: async () => ({
       entries: await bank.list(),
       notAsked: await settings.get('notAskedKinds'),
+      canHear: (await connections.list()).length > 0,
     }),
   });
   const control = queueControl(settings, {
@@ -232,6 +234,20 @@ async function start() {
         const kept = settledBy(missing, answer, await inUse());
         if (kept === undefined) throw new Error('That answer isn’t one of the choices.');
         return bank.update(kept.entryId, (entry) => settle(entry, kept.settled));
+      },
+      // A story card's story, kept as the side panel keeps one; heard on their AI for its check,
+      // with who's in it as they said; and a kind turned off, as from any capture card.
+      telling: {
+        keep: (story, id) => bank.keepStory(story, id),
+        hear: async (words, told) =>
+          hearStory(words, yourAi(HEARING_TAKES_AT_MOST), {
+            known: namedOn(await inUse()),
+            told,
+          }),
+        turnOff: (kind) =>
+          settings.update('notAskedKinds', (kinds) =>
+            kinds.includes(kind) ? kinds : [...kinds, kind],
+          ),
       },
     },
     queueActions: queueActions(

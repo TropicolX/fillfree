@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useGrow } from '../../ui/grow';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
@@ -53,6 +53,7 @@ export function StoryCard({
   known = [],
   onNotAsked,
   speech,
+  inside,
 }: {
   /** The form's own words, in their own case. */
   question: string;
@@ -88,6 +89,13 @@ export function StoryCard({
    * out where it can't, and it's typed.
    */
   speech?: Speech | undefined;
+  /**
+   * Where it's drawn inside another card, as on the queue's step before it starts (DESIGN 7): that
+   * card's heading for the question in place of its own, and the words of `onType`'s way out. Its
+   * Skip reads "Skip this step" there, so it isn't taken for that card's "Skip this question".
+   * Done, it's drawn no more: what comes next takes its place.
+   */
+  inside?: { heading: ReactNode; leave: string };
 }) {
   const title = useId();
   const asked = useId();
@@ -158,6 +166,7 @@ export function StoryCard({
   );
 
   if (step === 'closed') {
+    if (inside !== undefined) return null;
     return (
       <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
         {heading}
@@ -172,9 +181,14 @@ export function StoryCard({
 
   const line = stepLine(step, steps);
   const at = steps.indexOf(step);
+  const Frame = inside === undefined ? 'section' : 'div';
   return (
-    <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
-      {heading}
+    <Frame
+      {...(inside === undefined
+        ? { className: card['card'], 'aria-labelledby': `${title} ${asked}` }
+        : { className: styles['inside'] })}
+    >
+      {inside?.heading ?? heading}
       <Progress
         headline={line.headline}
         detail={line.detail}
@@ -299,7 +313,7 @@ export function StoryCard({
             } else onward(story);
           }}
         >
-          Skip
+          {inside === undefined ? 'Skip' : 'Skip this step'}
         </Button>
       </span>
       {onType !== undefined && (
@@ -320,7 +334,7 @@ export function StoryCard({
               onType();
             }}
           >
-            I’ll type it myself
+            {inside?.leave ?? 'I’ll type it myself'}
           </Button>
         </span>
       )}
@@ -331,6 +345,6 @@ export function StoryCard({
           </Button>
         </span>
       )}
-    </section>
+    </Frame>
   );
 }

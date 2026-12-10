@@ -1,13 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { Said, StoryFields } from '../../bank/entry';
 import { questionOf, type Standing } from '../../bank/standing';
 import type { Topic } from '../../engine/classify';
 import type { QueueItem } from '../../queue/item';
+import type { QuestionKind } from '../../questions/kind-names';
 import { AnswerCard, choicesOf } from '../onboarding/AnswerCard';
 import type { OneTapAnswer } from '../panel/seen';
 import styles from './applications.module.css';
 import { OwnCard } from './OwnCard';
 import { PieceCard } from './PieceCard';
-import type { CardAsked, OwnAsked, PieceAsked, StartAsks } from './start-questions';
+import { StartStory } from './StartStory';
+import { storyKeeping } from './start-telling';
+import type { CaptureAsked, CardAsked, OwnAsked, PieceAsked, StartAsks } from './start-questions';
 
 /*
  * What the queue asks before it starts (SPEC 4.9), above "Start applying" while the
@@ -15,7 +19,8 @@ import type { CardAsked, OwnAsked, PieceAsked, StartAsks } from './start-questio
  * applications ask, all at once, so the queue can run without stopping to ask. Each is a card
  * at a time, as on "answer once", with the applications asking it. Any can wait for its form,
  * and "Start applying" goes on at any point: what isn't answered is asked as it comes up. Then
- * the pieces their entries lack for the open questions (DESIGN 7), a tap each.
+ * the pieces their entries lack for the open questions (DESIGN 7), a tap each, and the story
+ * cards, as the side panel draws them, inside the step's card.
  */
 
 /** What the step needs: what's asked, read again after each answer, and keeping an answer. */
@@ -27,22 +32,41 @@ export interface StartAsking {
   keep: (answer: { question: string; topic: Topic; words: string }) => Promise<unknown>;
   /** Keeps a piece's answer on the entry it's asked of. */
   settle: (piece: PieceAsked, answer: OneTapAnswer) => Promise<unknown>;
+  /**
+   * What a story card is told, kept in the bank as a story, heard by their AI for its check where
+   * one is connected (`StartAsks.canHear`), and a kind turned off. Left out, no story card is
+   * asked.
+   */
+  telling?: {
+    keep: (story: StoryFields, id?: string) => Promise<{ id: string }>;
+    hear?: (words: string, told: readonly Said[]) => Promise<readonly string[]>;
+    turnOff: (kind: QuestionKind) => Promise<unknown>;
+  };
 }
 
 /** A question the step asks: on its "answer once" card, or in a form's own words. */
 type Asking =
   | { key: string; card: CardAsked; from: readonly string[] }
   | { key: string; own: OwnAsked; from: readonly string[] }
-  | { key: string; piece: PieceAsked; from: readonly string[] };
+  | { key: string; piece: PieceAsked; from: readonly string[] }
+  | { key: string; capture: CaptureAsked; from: readonly string[] };
 
 /**
- * The step's questions in the order it asks them: "answer once"'s cards, the forms', then the
- * pieces their entries lack.
+ * The step's questions in the order it asks them: "answer once"'s cards, the forms', the pieces
+ * their entries lack, then the story cards, where it can keep a story.
  */
-const askingOf = ({ cards, asked, pieces }: StartAsks): Asking[] => [
+const askingOf = ({ cards, asked, pieces, captures }: StartAsks, tells: boolean): Asking[] => [
   ...cards.map((card) => ({ key: card.topic, card, from: card.from })),
   ...asked.map((own) => ({ key: `own ${own.keptAs}`, own, from: own.from })),
   ...pieces.map((piece) => ({ key: `piece ${piece.oneTap.id}`, piece, from: piece.from })),
+  ...captures
+    .filter(({ kind }) => tells && kind === 'a-time-when')
+    .map((capture) => ({
+      // The same card however many applications come to ask it, as answers are read again.
+      key: `capture ${capture.kind} ${capture.kind === 'why' ? capture.from.join() : capture.question}`,
+      capture,
+      from: capture.from,
+    })),
 ];
 
 /** Which applications ask a question: "Fleet Planner", "… and Dock Scheduler", "… and 3 more". */
@@ -81,6 +105,12 @@ export function BeforeStart({
   const [failed, setFailed] = useState<readonly string[]>([]);
   const question = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  // What each story card has been told, kept as it's told.
+  const telling = asking.telling;
+  const stories = useMemo(
+    () => (telling === undefined ? undefined : storyKeeping(telling.keep)),
+    [telling],
+  );
   // Read again as the waiting applications change, as the queue is read again: the section keeps
   // the same list between.
   useEffect(() => {
@@ -111,7 +141,9 @@ export function BeforeStart({
     },
     [onChecking],
   );
-  const open = asks === undefined ? [] : askingOf(asks).filter(({ key }) => !done.includes(key));
+  const tells = asking.telling !== undefined;
+  const open =
+    asks === undefined ? [] : askingOf(asks, tells).filter(({ key }) => !done.includes(key));
   const [now] = open;
   // Once one is answered or left, the next card's question takes focus, as on "answer once".
   useEffect(() => {
@@ -140,6 +172,16 @@ export function BeforeStart({
   const later = () => {
     moved.current = true;
     setDone((then) => [...then, now.key]);
+  };
+  // Done with, a story card goes, and once what it was told is kept, the questions are read
+  // again, for any other it answers.
+  const told = () => {
+    moved.current = true;
+    const { key } = now;
+    setDone((then) => [...then, key]);
+    void stories?.kept(key).then(() => {
+      setAnswered((times) => times + 1);
+    });
   };
   // Kept, the piece goes and the questions are read again, for what it answers; not, it says so.
   const settling = (piece: PieceAsked, answer: OneTapAnswer) => {
@@ -180,6 +222,25 @@ export function BeforeStart({
             }}
             onLater={later}
             onDeclineAll={undefined}
+          />
+        ) : 'capture' in now ? (
+          <StartStory
+            key={now.key}
+            question={now.capture.question}
+            profile={asks?.profile}
+            heading={question}
+            hear={asks?.canHear === true ? telling?.hear : undefined}
+            onKeep={(draft) => {
+              void stories?.keep(now.key, now.capture.question, draft);
+            }}
+            onDone={told}
+            onNotAsked={() => {
+              moved.current = true;
+              setDone((then) => [...then, now.key]);
+              void telling?.turnOff(now.capture.kind).then(() => {
+                setAnswered((times) => times + 1);
+              });
+            }}
           />
         ) : 'piece' in now ? (
           <PieceCard

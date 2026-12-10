@@ -87,6 +87,13 @@ export interface StartAsks {
   pieces: PieceAsked[];
   /** The capture cards, in the queue's order. */
   captures: CaptureAsked[];
+  /**
+   * The profile the runs fill from, where it was read: the places a story card asks about, and
+   * the names it never asks who someone is.
+   */
+  profile?: Profile;
+  /** Whether an AI is connected to hear a story with, for the story card's check (`Told`). */
+  canHear?: true;
 }
 
 /** What the person has told fillfree beyond the resume, for what's asked of it (SPEC 4.14). */
@@ -94,6 +101,11 @@ export interface Told {
   entries: readonly BankEntry[];
   /** The kinds of question they said not to be asked about again. */
   notAsked: readonly QuestionKind[];
+  /**
+   * Whether an AI is connected, so a story card can have it hear the story for its check, as the
+   * side panel's does. Left out, it's asked without.
+   */
+  canHear?: boolean;
 }
 
 /**
@@ -326,6 +338,8 @@ export function startQuestions({
       ...(theirs === undefined
         ? { pieces: [], captures: [] }
         : toldAsksOf(planned, waiting, theirs, profile)),
+      ...(profile === undefined ? {} : { profile }),
+      ...(theirs?.canHear === true ? { canHear: true as const } : {}),
     };
   };
 }
