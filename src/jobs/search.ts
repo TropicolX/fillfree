@@ -48,7 +48,11 @@ const starts = (asked: readonly string[], words: readonly string[]) =>
 const LEVEL_WORDS: readonly (readonly [Level, RegExp])[] = [
   ['intern', /\b(intern|interns|internship|co op|coop|placement|working student)\b/],
   ['director', /\b(director|head of|vp|svp|evp|vice president|chief|cto|ceo|cfo|coo|cpo)\b/],
-  ['lead', /\b(lead|staff|principal|distinguished)\b/],
+  // "Staff" is a rank only before a ladder's job: a staff accountant or nurse isn't a lead.
+  [
+    'lead',
+    /\b(lead(?! gen)|principal|distinguished|staff( \w+){0,2} (engineer|developer|scientist|designer|architect|researcher))\b/,
+  ],
   ['senior', /\b(senior|sr|snr)\b/],
   ['junior', /\b(junior|jr|graduate|grad|entry level|apprentice|trainee)\b/],
 ];
