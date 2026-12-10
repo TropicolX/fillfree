@@ -13,7 +13,9 @@ import type { ProviderRef } from './providers';
  * Live answers kept, for checks that run on them with no key: every request a live run sends is
  * kept as a fixture, so the checks run in every `pnpm verify`, and recorded again with
  * LIVE_CHECKS=1. A recording passes each request through to a real provider and keeps
- * what came back; a replay gives each back once, to a request sent the same way, in whatever order
+ * what came back, but where an earlier recording answered a request sent the same way, it gives
+ * that answer again, so a recording made again asks only what's sent otherwise now; a replay gives
+ * each back once, to a request sent the same way, in whatever order
  * they're sent. A request is known by a hash of what it sends, so the fixture holds no prompt, and
  * a request the code now sends differently gets no answer: what was recorded isn't an answer to it.
  */
@@ -67,9 +69,27 @@ const none = (): AsyncIterable<StreamEvent> => ({
   }),
 });
 
-/** `provider`, keeping each request it answers: what a live run sends and gets. */
-export function recording(provider: Provider): Recording {
+/**
+ * `provider`, keeping each request it answers: what a live run sends and gets. An answer `kept`
+ * from an earlier recording, to a request sent the same way, is given again and kept, each once,
+ * and `provider` isn't asked; one that no longer fits the shape asked for is asked again.
+ */
+export function recording(provider: Provider, kept: readonly Recorded[] = []): Recording {
   const recorded: Recorded[] = [];
+  const given = new Set<number>();
+
+  /** The answer kept for a request sent so, not given yet, that `fits`, marked as given. */
+  function again(sent: string, name: string, fits: (step: Recorded) => boolean = () => true) {
+    const at = kept.findIndex(
+      (step, index) => !given.has(index) && step.sent === sent && step.name === name && fits(step),
+    );
+    const step = kept[at];
+    if (step === undefined) return undefined;
+    given.add(at);
+    recorded.push(step);
+    return step;
+  }
+
   return {
     id: provider.id,
     ref: provider.ref,
@@ -77,6 +97,8 @@ export function recording(provider: Provider): Recording {
     recorded,
     async text(request) {
       const sent = await sentOf('text', request);
+      const step = again(sent, 'text');
+      if (step !== undefined) return { text: step.text ?? '', model: step.model, ...usageOf(step) };
       const answer = await provider.text(request);
       recorded.push({
         sent,
@@ -89,6 +111,12 @@ export function recording(provider: Provider): Recording {
     },
     async structured<T>(request: StructuredRequest<T>) {
       const sent = await sentOf(request.name, request);
+      const fits = (step: Recorded) => request.schema.safeParse(step.value).success;
+      const step = again(sent, request.name, fits);
+      if (step !== undefined) {
+        const value = request.schema.parse(step.value);
+        return { value, model: step.model, ...usageOf(step) };
+      }
       const answer = await provider.structured(request);
       recorded.push({
         sent,
