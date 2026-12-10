@@ -65,6 +65,41 @@ describe('a draft as code takes it', () => {
     });
   });
 
+  it('holds a draft to the parts not left for them to write', () => {
+    const left = { ...answering(TWO_PARTS), leftToThem: ['What did you learn?'] };
+    expect(check(['I ran the handover.'], left)).toMatchObject({ ok: true });
+  });
+
+  it('takes a figure from what they said for a part as theirs', () => {
+    const why = answering('Why us? How many crossings have you run?', {
+      shelf: 'why',
+      words: '',
+      taps: ['Growth'],
+    });
+    const parts = ['I want to grow.', 'I’ve run 40 crossings.'];
+    expect(check(parts, why)).toEqual({ ok: false, why: 'a figure they never gave' });
+    const told = {
+      ...why,
+      theirParts: [{ part: 'How many crossings have you run?', words: 'about 40 crossings' }],
+    };
+    expect(check(parts, told)).toMatchObject({ ok: true });
+  });
+
+  it('takes a sum they gave for a part said by its size', () => {
+    const why = answering('Why us? What have you run?', {
+      shelf: 'why',
+      words: '',
+      taps: ['Growth'],
+    });
+    const told = {
+      ...why,
+      theirParts: [{ part: 'What have you run?', words: 'a £250,000 refit' }],
+    };
+    expect(check(['I want to grow.', 'I ran a six-figure refit.'], told)).toMatchObject({
+      ok: true,
+    });
+  });
+
   it('takes a letter’s greeting, opening and sign-off off, and no draft that’s only a letter', () => {
     const letter = [
       'Dear Berth 7 Ferries team,',

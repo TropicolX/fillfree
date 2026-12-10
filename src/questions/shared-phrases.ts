@@ -1,3 +1,5 @@
+import { runsOf, saidBack, wordsOf, writtenRuns } from './phrase-words';
+
 /*
  * Phrasing different people's answers share (SPEC 4.14's blind judges: "code also finding no
  * phrase of five words or more shared between different people's answers beyond the question's
@@ -22,66 +24,9 @@ export interface Shared {
 /** The fewest words a shared phrase has. */
 const FEWEST = 5;
 
-/** Some text as a pattern that matches only itself. */
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Text in one case, with one kind of apostrophe. */
-const folded = (text: string) => text.toLowerCase().replace(/[‘’]/g, "'");
-
-/**
- * Words as compared: one case, one kind of apostrophe, without the punctuation between them. A
- * name is one word, however many it's written in, so "the people at Practice Studio" is as long as
- * "the people at Northwind", and so is the name with "'s" on it.
- */
-function wordsOf(text: string, names: readonly string[]): string[] {
-  const named = [...names]
-    .sort((one, other) => other.length - one.length)
-    .map((name) => escaped(folded(name)).replace(/\s+/g, '\\s+'));
-  const word = new RegExp(
-    [
-      ...named.map((name) => `(?<![\\p{L}\\p{N}])${name}(?:'s)?(?![\\p{L}\\p{N}])`),
-      // A word starts at a letter or digit, so a quote mark before a name leaves the name whole.
-      "[\\p{L}\\p{N}][\\p{L}\\p{N}']*",
-    ].join('|'),
-    'gu',
-  );
-  return [...folded(text).matchAll(word)].map(([found]) =>
-    found.replace(/'+$/g, '').replace(/\s+/g, ' '),
-  );
-}
-
-/**
- * A question's words as an answer says them back: "you want to join" as "I want to join", and
- * "what draws you to" as "what draws me to".
- */
-const AS_THEIRS: Readonly<Record<string, readonly string[]>> = {
-  you: ['i', 'me'],
-  your: ['my'],
-  yours: ['mine'],
-  "you're": ["i'm"],
-  yourself: ['myself'],
-  are: ['am'],
-};
-
-/** Every run of `FEWEST` words in some words, each word one of those it may be, joined by a space. */
-function runsOf(words: readonly (readonly string[])[]): Set<string> {
-  const runs = new Set<string>();
-  for (let at = 0; at + FEWEST <= words.length; at += 1) {
-    let ways = [''];
-    for (const word of words.slice(at, at + FEWEST)) {
-      ways = ways.flatMap((way) => word.map((one) => (way === '' ? one : `${way} ${one}`)));
-    }
-    for (const way of ways) runs.add(way);
-  }
-  return runs;
-}
-
-/** Every run of `FEWEST` words in some words, as they're written. */
-const writtenRuns = (words: readonly string[]) => runsOf(words.map((word) => [word]));
-
-/** The runs a question has, as it's asked and as an answer says it back. */
+/** The runs of `FEWEST` words a question has, as it's asked and as an answer says it back. */
 const askedRuns = (asked: string, names: readonly string[]) =>
-  runsOf(wordsOf(asked, names).map((word) => [word, ...(AS_THEIRS[word] ?? [])]));
+  runsOf(saidBack(asked, names), FEWEST);
 
 /** The longest runs of `FEWEST` words or more two lists of words both have, each where it ends. */
 function commonRuns(first: readonly string[], second: readonly string[]): string[][] {
@@ -109,12 +54,14 @@ function commonRuns(first: readonly string[], second: readonly string[]): string
  */
 function sharedRuns(one: Said, other: Said, names: readonly string[]): string[] {
   const asked = new Set([...askedRuns(one.asked, names), ...askedRuns(other.asked, names)]);
-  const theirs = writtenRuns(wordsOf(one.theirs, names));
+  const theirs = writtenRuns(wordsOf(one.theirs, names), FEWEST);
   const bothGave = new Set(
-    [...writtenRuns(wordsOf(other.theirs, names))].filter((run) => theirs.has(run)),
+    [...writtenRuns(wordsOf(other.theirs, names), FEWEST)].filter((run) => theirs.has(run)),
   );
   return commonRuns(wordsOf(one.words, names), wordsOf(other.words, names))
-    .filter((run) => [...writtenRuns(run)].some((five) => !asked.has(five) && !bothGave.has(five)))
+    .filter((run) =>
+      [...writtenRuns(run, FEWEST)].some((five) => !asked.has(five) && !bothGave.has(five)),
+    )
     .map((run) => run.join(' '));
 }
 
