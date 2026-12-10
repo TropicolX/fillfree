@@ -6,7 +6,8 @@ import { Profile } from '../../profiles/profile';
 import { QueueItem } from '../../queue/item';
 import type { Asked } from '../../queue/questions';
 import { heardOn, type Heard } from '../../questions/heard';
-import { asksOf, startQuestions, toldAsksOf } from './start-questions';
+import { tapFacts } from '../panel/tap-facts';
+import { asksOf, startQuestions, toldAsksOf, type StartAsks } from './start-questions';
 
 /* What a made-up queue asks before it starts: on "answer once" cards, or in a form's own words. */
 
@@ -215,6 +216,10 @@ const FAILED = 'Tell us about a time something you shipped failed.';
 const DRILL = 'How do you approach a safety drill?';
 const WINTER = 'What do you think about night crossings in winter?';
 
+/** What each capture asks, and of which applications. */
+const capturesIn = ({ captures }: Pick<StartAsks, 'captures'>) =>
+  captures.map(({ question, kind, from }) => ({ question, kind, from }));
+
 /** An open question of a form, for the model to write as a run comes to it. */
 const open = (label: string, required = true): Step => ({
   field: field(label, { kind: 'longText', required }),
@@ -266,7 +271,7 @@ describe('what a queue’s open questions ask before it starts', () => {
         from: ['1', '2'],
       },
     ]);
-    expect(asks.captures).toEqual([{ question: FAILED, kind: 'a-time-when', from: ['2', '3'] }]);
+    expect(capturesIn(asks)).toEqual([{ question: FAILED, kind: 'a-time-when', from: ['2', '3'] }]);
   });
 
   it('opens one capture card an application, none of a kind turned off', () => {
@@ -280,7 +285,7 @@ describe('what a queue’s open questions ask before it starts', () => {
       undefined,
     );
 
-    expect(asks.captures).toEqual([
+    expect(capturesIn(asks)).toEqual([
       { question: DRILL, kind: 'how-you-work', from: ['1'] },
       { question: WINTER, kind: 'opinion', from: ['2'] },
     ]);
@@ -299,10 +304,83 @@ describe('what a queue’s open questions ask before it starts', () => {
       undefined,
     );
 
-    expect(asks.captures).toEqual([
+    expect(capturesIn(asks)).toEqual([
       { question: WHY, kind: 'why', from: ['1'] },
       { question: WHY, kind: 'why', from: ['2'] },
     ]);
+  });
+
+  it('gives each capture its question’s topic, and a tap card the side panel’s questions for it', () => {
+    const ABOUT = 'Tell us a little about yourself.';
+    const RADAR = 'How proficient are you in radar plotting?';
+    const today = new Date('2026-12-10T12:00:00Z');
+    const profile = Profile.parse({
+      id: 'p1',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Deck officer',
+      contact: { fullName: 'Ola Brennan', email: 'ola.b@example.com' },
+      experience: [
+        {
+          id: 'j1',
+          company: 'Harbour Ferries',
+          title: 'Deck officer',
+          start: '2019-09',
+          current: true,
+          highlights: ['Kept the radar plotting watch on the night crossings.'],
+        },
+      ],
+    });
+    // What they want next, from onboarding: about you offers it.
+    const wants = BankEntry.parse({
+      id: 'why-1',
+      createdAt: 1,
+      updatedAt: 1,
+      shelf: 'why',
+      profileId: null,
+      words: 'A mate’s ticket on the night crossings.',
+      source: 'typed',
+    });
+
+    const asks = toldAsksOf(
+      [
+        { id: '1', steps: [open(ABOUT)] },
+        { id: '2', steps: [open(RADAR)] },
+        { id: '3', steps: [open(FAILED)] },
+      ],
+      ['1', '2', '3'].map(waiting),
+      { entries: [wants], notAsked: [] },
+      profile,
+      today,
+    );
+
+    const facts = (question: string, kind: 'about-you' | 'skill-check') =>
+      tapFacts(question, kind, {
+        profile,
+        entries: [wants],
+        wants: 'A mate’s ticket on the night crossings.',
+        today,
+      });
+    expect(asks.captures).toEqual([
+      {
+        question: ABOUT,
+        kind: 'about-you',
+        topic: 'question',
+        tap: facts(ABOUT, 'about-you'),
+        from: ['1'],
+      },
+      {
+        question: RADAR,
+        kind: 'skill-check',
+        topic: 'question',
+        tap: facts(RADAR, 'skill-check'),
+        from: ['2'],
+      },
+      { question: FAILED, kind: 'a-time-when', topic: 'question', from: ['3'] },
+    ]);
+    // The resume's span of the skill, to the day it's read.
+    expect(asks.captures[1]?.tap?.skill?.months).toBe(87);
+    expect(asks.captures[0]?.tap?.about.wants).toBe('A mate’s ticket on the night crossings.');
   });
 
   it('opens no capture card for a question the form doesn’t require, which takes no application’s one card', () => {
@@ -316,7 +394,7 @@ describe('what a queue’s open questions ask before it starts', () => {
       undefined,
     );
 
-    expect(asks.captures).toEqual([{ question: DRILL, kind: 'how-you-work', from: ['1'] }]);
+    expect(capturesIn(asks)).toEqual([{ question: DRILL, kind: 'how-you-work', from: ['1'] }]);
   });
 
   it('asks nothing of a question the bank covers, nor of one that’s the person’s, nor of one whose wording says no kind', () => {

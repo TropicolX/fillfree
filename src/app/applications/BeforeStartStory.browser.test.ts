@@ -59,6 +59,7 @@ const DECK_OFFICER = Profile.parse({
 const capture = (question: string, from: string[]): CaptureAsked => ({
   question,
   kind: 'a-time-when',
+  topic: 'question',
   from,
 });
 

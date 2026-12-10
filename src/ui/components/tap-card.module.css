@@ -306,3 +306,11 @@ textarea.box.gives {
   gap: var(--space-0-5);
   margin-block-start: var(--space-1-5);
 }
+
+/* Drawn inside another card (the queue's step before it starts): laid out as the card is, with
+   that card's frame around it. */
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}

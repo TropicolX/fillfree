@@ -1,4 +1,3 @@
-import type { BankEntry } from '../../bank/entry';
 import type { Kept } from '../../bank/kept';
 import { isNeverGuessed } from '../../engine/classify';
 import type { Answers, Step } from '../../engine/plan';
@@ -9,23 +8,9 @@ import { capturable, captureFor, type Capture, type CaptureKind } from './captur
 import { cardsFor, type Card } from './cards';
 import { applicationAt } from './drafts';
 import type { Applying, PanelServices } from './seen';
+import { wantsOf } from './tap-facts';
 import type { tapping } from './tapping';
 import type { telling } from './telling';
-
-/**
- * What they want next, in their own words, for an about-you draft: the why shelf's entry for
- * what they want next, offered under the profile in use (SPEC 4.14).
- */
-function wantsOf(entries: readonly BankEntry[], read: Answers): string | undefined {
-  const profileId = read.profile?.id ?? null;
-  return entries.find(
-    (entry) =>
-      entry.shelf === 'why' &&
-      entry.jobId === null &&
-      !entry.private &&
-      (entry.profileId === null || entry.profileId === profileId),
-  )?.words;
-}
 
 /**
  * The capture card a look shows, story or tap, on the application's one capture question (SPEC
@@ -118,7 +103,7 @@ export function capturing(
         card !== undefined && chosen !== undefined && chosen.kind !== 'a-time-when'
           ? tap.tapOf(where, card, read, chosen.kind, {
               entries: asking?.entries ?? [],
-              wants: wantsOf(asking?.entries ?? [], read),
+              wants: wantsOf(asking?.entries ?? [], read.profile),
               canWrite: asking?.canHear === true,
               taps,
             })

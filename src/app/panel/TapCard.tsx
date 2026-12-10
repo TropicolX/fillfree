@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
 import { hookKey } from '../../research/ai-hooks';
 import { Button } from '../../ui/components/Button';
@@ -74,6 +74,7 @@ export function TapCard({
   onSearch,
   parts = [],
   leftOut,
+  inside,
 }: {
   /** The form's own words, in their own case. */
   question: string;
@@ -144,6 +145,12 @@ export function TapCard({
   parts?: readonly string[];
   /** What the draft's card says of the parts it leaves for them: empty where it leaves none. */
   leftOut?: ((tapped: Tapped, line: string, said: PartWords) => string) | undefined;
+  /**
+   * Where it's drawn inside another card, as on the queue's step before it starts (DESIGN 7): that
+   * card's heading for the question in place of its own, and the words of `onType`'s way out. Its
+   * buttons are secondary there, as that page's one primary is its own.
+   */
+  inside?: { heading: ReactNode; leave: string };
 }) {
   const title = useId();
   const asked = useId();
@@ -220,7 +227,7 @@ export function TapCard({
         }),
   };
 
-  const heading = (
+  const heading = inside?.heading ?? (
     <>
       <p id={title} className={card['title']}>
         One for you
@@ -230,6 +237,13 @@ export function TapCard({
       </h2>
     </>
   );
+  // Its own card, or laid out as one inside another's.
+  const Frame = inside === undefined ? 'section' : 'div';
+  const framing =
+    inside === undefined
+      ? { className: card['card'], 'aria-labelledby': `${title} ${asked}` }
+      : { className: styles['inside'] };
+  const lead = inside === undefined ? 'primary' : 'secondary';
   /** Shows a draft to change, as it was written. */
   const showDraft = (words: string, ai: boolean) => {
     written.current = words;
@@ -287,7 +301,7 @@ export function TapCard({
   if (draft !== undefined) {
     const left = leftOut?.(tapped, line.trim(), said) ?? '';
     return (
-      <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
+      <Frame {...framing}>
         {heading}
         <label htmlFor={draftId} className={styles['label']}>
           The answer
@@ -316,7 +330,7 @@ export function TapCard({
             </p>
           )}
           <Button
-            variant="primary"
+            variant={lead}
             onPress={() => {
               const words = draft.trim();
               if (words === '') {
@@ -339,12 +353,12 @@ export function TapCard({
             Change my taps
           </Button>
         </div>
-      </section>
+      </Frame>
     );
   }
 
   return (
-    <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
+    <Frame {...framing}>
       {heading}
       <div ref={body} className={styles['taps']}>
         {asks.map(({ id, prompt, choices, many, note }, at) => (
@@ -492,18 +506,18 @@ export function TapCard({
           </div>
         ) : (
           <>
-            <Button variant="primary" onPress={writeIt}>
+            <Button variant={lead} onPress={writeIt}>
               Write it
             </Button>
             <span className={styles['skip']}>
               <Button variant="link" onPress={onType}>
-                I’ll type it myself
+                {inside?.leave ?? 'I’ll type it myself'}
               </Button>
             </span>
           </>
         )}
       </div>
       {notAsked}
-    </section>
+    </Frame>
   );
 }

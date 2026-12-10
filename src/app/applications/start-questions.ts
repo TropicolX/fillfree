@@ -20,6 +20,7 @@ import { CAPTURE_KINDS, captureFor, type CaptureKind } from '../panel/capture';
 import { askFor, cardsFor, type Ask } from '../panel/cards';
 import { storyEach, takenFrom } from '../panel/drafts';
 import { missingIn, oneTapOf } from '../panel/one-tap';
+import { tapFacts, wantsOf, type TapFacts } from '../panel/tap-facts';
 import type { OneTap } from '../panel/seen';
 
 /*
@@ -73,6 +74,13 @@ export interface CaptureAsked {
   /** The question, in the first form's words. */
   question: string;
   kind: CaptureKind;
+  /** What the question is about, for an answer kept under its words. */
+  topic: Topic;
+  /**
+   * A tap card's questions and what its draft is written from, for how they work, about them, an
+   * opinion or a skill check. None on a story card, or a why card.
+   */
+  tap?: TapFacts;
   /** The applications it's the capture card of, by their IDs, in the queue's order. */
   from: string[];
 }
@@ -191,8 +199,10 @@ function addTo<Each extends { from: string[] }>(
  * 4.14), each as the side panel asks it of an application (`missingIn`, `captureFor`): a piece an
  * entry lacks, once for every question it would answer, as it's kept on the entry; and the capture
  * card, one an application at most and only for a question the form requires, once for every
- * application asking it in the same words, but a why, which is each application's own. Only what the model would write is asked, and only where
- * the wording says its kind: sorting a question by their AI would cost a request before the start.
+ * application asking it in the same words, but a why, which is each application's own. A tap
+ * card's questions are as the side panel's, without what their AI would add. Only what the model
+ * would write is asked, and only where the wording says its kind: sorting a question by their AI
+ * would cost a request before the start.
  */
 export function toldAsksOf(
   planned: readonly Planned[],
@@ -200,6 +210,8 @@ export function toldAsksOf(
   { entries, notAsked }: Told,
   /** The profile the runs fill from: whose entries count, and whose jobs a place is picked from. */
   profile: Profile | undefined,
+  /** The day it's read, for the months a skill check gives the resume's span of a skill. */
+  today: Date = new Date(),
 ): Pick<StartAsks, 'pieces' | 'captures'> {
   const profileId = profile?.id ?? null;
   const jobs = new Map(waiting.map(({ id, jobId }) => [id, jobId]));
@@ -232,9 +244,27 @@ export function toldAsksOf(
     const capture = captureFor(required, entries, asking, notAsked, CAPTURE_KINDS, taken);
     if (capture === undefined) continue;
     const { question, kind } = capture;
+    const topic = open.find(({ field }) => field.id === capture.id)?.topic ?? 'question';
+    const tap =
+      kind === 'a-time-when' || kind === 'why'
+        ? undefined
+        : tapFacts(question, kind, {
+            profile,
+            entries,
+            wants: wantsOf(entries, profile),
+            today,
+          });
+    // A skill check that names no skill has no card, as on the side panel (`tapFacts`).
+    if (kind === 'skill-check' && tap === undefined) continue;
     // A why is asked of each company, and answers no other job: never one card for two.
     const key = kind === 'why' ? `why|${id}` : `${kind}|${wordsOf(question)}`;
-    addTo(captures, key, id, () => ({ question, kind, from: [id] }));
+    addTo(captures, key, id, () => ({
+      question,
+      kind,
+      topic,
+      ...(tap === undefined ? {} : { tap }),
+      from: [id],
+    }));
   }
   return { pieces: [...pieces.values()], captures: [...captures.values()] };
 }
@@ -314,23 +344,21 @@ export function startQuestions({
         ...(heard === undefined ? {} : { heard }),
       };
     };
-    const [{ asked, planned }, topics, theirs, profile] = await Promise.all([
+    const [{ asked, planned }, topics, theirs, read] = await Promise.all([
       beforeStarting(waiting, { formOf: formOnce, answersFor }),
       saved().then(
         (each) => each.map(({ topic }) => topic),
         () => [],
       ),
       told?.().catch(() => undefined),
-      known.then(
-        (read) => read.profile,
-        () => undefined,
-      ),
+      known.catch(() => undefined),
     ]);
+    const profile = read?.profile;
     return {
       ...asksOf(asked, waiting, topics),
       ...(theirs === undefined
         ? { pieces: [], captures: [] }
-        : toldAsksOf(planned, waiting, theirs, profile)),
+        : toldAsksOf(planned, waiting, theirs, profile, read?.today)),
       ...(profile === undefined ? {} : { profile }),
     };
   };
