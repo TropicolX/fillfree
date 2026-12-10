@@ -527,6 +527,19 @@ describe('the Profiles page with more than one profile', () => {
     expect(profiles.putInUse).not.toHaveBeenCalled();
   });
 
+  it('opens on the one setup just read a resume into, and on the one forms get if it’s gone', async () => {
+    show(both({ showFirst: 'p2' }));
+    await expect.element(profileSelect()).toHaveTextContent('Pilotage roles');
+    await expect
+      .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
+      .toBeVisible();
+    root?.unmount();
+
+    show(both({ showFirst: 'a-profile-since-deleted' }));
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+  });
+
   it('makes the one shown the one forms get, with focus back on the select', async () => {
     const profiles = both();
     show(profiles);

@@ -54,6 +54,11 @@ export interface ProfileServices {
   restore: (profileId: string, removed: Removed) => Promise<Profile>;
   /** Opens setup's resume step, for someone with no profile yet. */
   addResume: () => void;
+  /**
+   * The profile to show first, as the one a visit to setup just read a resume into; left out, the
+   * one forms get.
+   */
+  showFirst?: string;
 }
 
 /** What the toast says once a profile is deleted: and, where forms got it, which they get now. */
@@ -103,6 +108,7 @@ export function ProfilesPage({
   remove,
   restore,
   addResume,
+  showFirst,
 }: ProfileServices) {
   /** Undefined while it's read; null with no profile; "unread" where it can't be read. */
   const [shown, setShown] = useState<Shown>();
@@ -161,11 +167,17 @@ export function ProfilesPage({
   };
   useEffect(() => {
     let reading = true;
-    Promise.all([read(), list()]).then(
-      ([inUse, names]) => {
+    Promise.all([
+      read(),
+      list(),
+      // One that can't be read, or is gone, leaves the one forms get shown.
+      showFirst === undefined ? null : open(showFirst).catch(() => null),
+    ]).then(
+      ([inUse, names, first]) => {
         if (!reading) return;
-        chosen.current = inUse?.profile.id;
-        setShown(inUse);
+        const shownNow = inUse === null ? null : (first ?? inUse);
+        chosen.current = shownNow?.profile.id;
+        setShown(shownNow);
         setListed(inUse === null ? undefined : { names, inUse: inUse.profile.id });
       },
       () => {
@@ -175,7 +187,7 @@ export function ProfilesPage({
     return () => {
       reading = false;
     };
-  }, [read, list]);
+  }, [read, list, open, showFirst]);
 
   if (shown === null) {
     return (
