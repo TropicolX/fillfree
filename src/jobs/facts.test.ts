@@ -58,5 +58,9 @@ describe('what a source says of a job', () => {
     expect(payOf({ ...year, currency: null })).toBeUndefined();
     expect(payOf({ ...year, per: 'one-time' })).toBeUndefined();
     expect(payOf({ ...year, per: 'NONE' })).toBeUndefined();
+    // A span of more than one, or part of one, isn't a span's pay.
+    for (const per of ['2 WEEK', '6 MONTH', '0.5 MONTH']) {
+      expect(payOf({ ...year, per })).toBeUndefined();
+    }
   });
 });

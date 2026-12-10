@@ -69,12 +69,13 @@ export function payOf(parts: {
   currency?: unknown;
   min?: unknown;
   max?: unknown;
-  /** The span it's for, in the source's words: "per-year-salary", "1 YEAR". */
+  /** The span it's for, in the source's words: "per-year-salary", "1 YEAR", "year". */
   per?: unknown;
 }): Pay | undefined {
   const amount = (value: unknown) => (typeof value === 'number' && value > 0 ? value : undefined);
+  // One span only: Ashby's "2 WEEK" or "6 MONTH" isn't a week's or a month's pay.
   const said = typeof parts.per === 'string' ? parts.per.toLowerCase() : '';
-  const per = PER.find((span) => new RegExp(`\\b${span}`).test(said));
+  const per = PER.find((span) => new RegExp(`^(?:per-|1 )?${span}\\b`).test(said));
   return Pay.safeParse({
     currency: typeof parts.currency === 'string' ? parts.currency.toUpperCase() : undefined,
     min: amount(parts.min),
