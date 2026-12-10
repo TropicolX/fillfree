@@ -5,6 +5,7 @@ import type { Topic } from '../../engine/classify';
 import type { QueueItem } from '../../queue/item';
 import type { QuestionKind } from '../../questions/kind-names';
 import { AnswerCard, choicesOf } from '../onboarding/AnswerCard';
+import type { Hook } from '../../research/hooks';
 import type { KeptTapKind, OneTapAnswer } from '../panel/seen';
 import type { Tapped } from '../panel/TapCard';
 import styles from './applications.module.css';
@@ -37,8 +38,8 @@ export interface StartAsking {
   /**
    * What a capture card is told: a story card's, kept in the bank as a story, heard by their AI
    * for its check where one is connected (`StartAsks.canHear`); a tap card's answer, where its
-   * kind has a shelf, kept on it as the side panel keeps one (`tapEntry`); and a kind turned off.
-   * Left out, no capture card is asked.
+   * kind has a shelf, kept on it as the side panel keeps one (`tapEntry`); a why card's, kept for
+   * its application; and a kind turned off. Left out, no capture card is asked.
    */
   telling?: {
     keep: (story: StoryFields, id?: string) => Promise<{ id: string }>;
@@ -50,6 +51,13 @@ export interface StartAsking {
       profileId: string | null;
     }) => Promise<unknown>;
     turnOff: (kind: QuestionKind) => Promise<unknown>;
+    /**
+     * Keeps a why card's answer for its application alone (`QueueItem.answers`), as a why
+     * answers no other job.
+     */
+    answerFor: (id: string, answer: { question: string; words: string }) => Promise<unknown>;
+    /** The hooks in the job's posting at an address, for its why card: none where it can't be read. */
+    hooksAt?: (address: string) => Promise<readonly Hook[]>;
   };
 }
 
@@ -79,9 +87,25 @@ const askingOf = ({ cards, asked, pieces, captures }: StartAsks, tells: boolean)
     })),
 ];
 
-/** A capture asked on a tap card, with its kind: not a story card's, nor a why card's. */
+/** A capture asked on a tap card, with its kind: not a story card's. */
 const tapCardOf = ({ kind, tap }: CaptureAsked) =>
-  tap === undefined || kind === 'a-time-when' || kind === 'why' ? undefined : { kind, tap };
+  tap === undefined || kind === 'a-time-when' ? undefined : { kind, tap };
+
+/**
+ * Which application asks a why, and of which company where it's known: "Asked by Harbour Pilot at
+ * Northwind.", as a why is about the one company.
+ */
+export function whyAskedBy(
+  from: readonly string[],
+  titles: ReadonlyMap<string, string>,
+  companies: ReadonlyMap<string, string>,
+): string {
+  const [id] = from;
+  const title = id === undefined ? undefined : titles.get(id);
+  const company = id === undefined ? undefined : companies.get(id);
+  if (title === undefined) return '';
+  return company === undefined ? `Asked by ${title}.` : `Asked by ${title} at ${company}.`;
+}
 
 /** Which applications ask a question: "Fleet Planner", "… and Dock Scheduler", "… and 3 more". */
 export function askedBy(from: readonly string[], titles: ReadonlyMap<string, string>): string {
@@ -96,10 +120,16 @@ export function askedBy(from: readonly string[], titles: ReadonlyMap<string, str
 
 export function BeforeStart({
   waiting,
+  companies = new Map(),
   asking,
   onChecking,
 }: {
   waiting: readonly QueueItem[];
+  /**
+   * The company each application is for, by its ID, where it's known: a why card names it, as
+   * its question asks about "here".
+   */
+  companies?: ReadonlyMap<string, string>;
   asking: StartAsking;
   /**
    * Told whether it's still reading what the applications ask. The section says so beside
@@ -168,6 +198,7 @@ export function BeforeStart({
   }, [now?.key]);
   if (now === undefined) return null;
   const titles = new Map(waiting.map(({ id, title }) => [id, title]));
+  const addresses = new Map(waiting.map(({ id, address }) => [id, address]));
   const tapping = 'capture' in now ? tapCardOf(now.capture) : undefined;
   const picked = picking?.key === now.key ? picking.choice : undefined;
   // Kept, the questions are read again, and what it answers goes; not, it can be picked again.
@@ -202,13 +233,26 @@ export function BeforeStart({
     });
   };
   // A tap card's answer, kept under the question's words for every run asking it alike, and on
-  // its kind's shelf where it has one, as the side panel keeps it. Kept, it goes as an answer on
-  // "answer once" does; not, the card stays with their draft, to use again.
+  // its kind's shelf where it has one, as the side panel keeps it; a why, for its application
+  // alone. Kept, it goes as an answer on "answer once" does; not, the card stays with their
+  // draft, to use again.
   const keepTaps = (capture: CaptureAsked, words: string, tapped: Tapped) => {
     const { key } = now;
     if (keepingTaps.current === key) return;
     keepingTaps.current = key;
-    const { question: asked, kind, topic } = capture;
+    const { question: asked, kind, topic, from } = capture;
+    const [only] = from;
+    if (kind === 'why') {
+      const kept =
+        only === undefined || telling === undefined
+          ? Promise.reject(new Error('There’s no application to keep it for.'))
+          : telling.answerFor(only, { question: asked, words });
+      kept.catch(() => {
+        if (keepingTaps.current === key) keepingTaps.current = undefined;
+      });
+      keeping(words, kept);
+      return;
+    }
     const kept = asking.keep({ question: asked, topic, words }).then(async () => {
       if (kind !== 'how-you-work' && kind !== 'about-you') return;
       const taps = Object.values(tapped).flat();
@@ -276,6 +320,8 @@ export function BeforeStart({
             kind={tapping.kind}
             tap={tapping.tap}
             heading={question}
+            posting={tapping.kind === 'why' ? addresses.get(now.from[0] ?? '') : undefined}
+            hooksAt={telling?.hooksAt}
             onUse={({ words, tapped }) => {
               keepTaps(now.capture, words, tapped);
             }}
@@ -321,7 +367,11 @@ export function BeforeStart({
             onLater={later}
           />
         )}
-        <p className={styles['asked']}>{askedBy(now.from, titles)}</p>
+        <p className={styles['asked']}>
+          {tapping?.kind === 'why'
+            ? whyAskedBy(now.from, titles, companies)
+            : askedBy(now.from, titles)}
+        </p>
       </div>
     </section>
   );

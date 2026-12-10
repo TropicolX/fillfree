@@ -57,6 +57,13 @@ export function QueueSection({
     () => lined.flatMap(({ item }) => (item.state === 'waiting' ? [item] : [])),
     [lined],
   );
+  const companies = useMemo(
+    () =>
+      new Map(
+        lined.flatMap(({ item, company }) => (company === undefined ? [] : [[item.id, company]])),
+      ),
+    [lined],
+  );
   const worded = lined.map((each) => ({ ...each, ...queueWords(each.item, now) }));
   const counts = Object.fromEntries(
     GROUPS.map((group) => [group, worded.filter((each) => each.group === group).length]),
@@ -83,7 +90,12 @@ export function QueueSection({
       ) : (
         counts.next > 0 && (
           <>
-            <BeforeStart waiting={waiting} asking={asking} onChecking={setChecking} />
+            <BeforeStart
+              waiting={waiting}
+              companies={companies}
+              asking={asking}
+              onChecking={setChecking}
+            />
             <div className={styles['switch']}>
               <Button variant="primary" onPress={control.onStart}>
                 Start applying

@@ -19,6 +19,7 @@ import { storiesIn } from '../../questions/passages';
 import { withThemes } from '../../questions/themes';
 import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
+import { jobReads } from '../../app/job-reads';
 import { FinishSetup } from '../../app/onboarding/FinishSetup';
 import { FROM_SETTINGS } from '../../app/onboarding/steps';
 import { allowanceToday } from '../../app/applications/allowance-today';
@@ -37,6 +38,7 @@ import { ThemeProvider } from '../../app/theme';
 import { SecretStore } from '../../secrets/secret-store';
 import { applicationFor, whereToApply } from '../../jobs/employer-page';
 import { JobsRepository } from '../../jobs/jobs-repository';
+import { postingHooks } from '../../research/hooks';
 import { keepNoAiChoice } from '../../companies/no-ai-choice';
 import { createSiteAccess } from '../../permissions/access';
 import { sitesInUse } from '../../permissions/sites-in-use';
@@ -121,6 +123,12 @@ async function start() {
   const jobs = new JobsRepository(getDb());
   const fresh = newJobs(settings, jobs);
   const queue = new QueueRepository(getDb());
+  // Each job's posting, read from its board once while the page is open, for a why card's hooks
+  // on the queue's step, as the side panel reads it.
+  const { postingFor } = jobReads({
+    recordAt: (address) => new RecordsRepository(getDb()).at(address),
+    jobAt: (jobId) => jobs.get(jobId),
+  });
   const bank = new BankRepository(getDb());
   // The drafts they changed (DESIGN 6, "Their changes teach it"), kept apart from the bank.
   const changed = new ChangesRepository(getDb());
@@ -242,6 +250,12 @@ async function start() {
       telling: {
         keep: (story, id) => bank.keepStory(story, id),
         shelve: (given) => bank.create(tapEntry(given)),
+        // A why, for its application alone; and its posting's own hooks, read in code.
+        answerFor: (id, answer) => queue.answer(id, answer),
+        hooksAt: async (address) => {
+          const posting = await postingFor(address);
+          return posting === undefined ? [] : postingHooks(posting.parts, posting.company);
+        },
         hear: async (words, told) =>
           hearStory(words, yourAi(HEARING_TAKES_AT_MOST), {
             known: namedOn(await inUse()),

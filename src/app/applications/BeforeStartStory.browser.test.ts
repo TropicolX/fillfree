@@ -94,6 +94,7 @@ function show(captures: readonly CaptureAsked[], { canHear = false } = {}) {
       },
       hear: () => Promise.resolve([]),
       shelve: () => Promise.resolve(),
+      answerFor: () => Promise.resolve(),
       turnOff: (kind) => Promise.resolve(off.push(kind)),
     },
   };
