@@ -1,14 +1,19 @@
 /*
  * What each made-up person answers on the cards the side panel shows for the set's
  * why and opinion questions (SPEC 4.14; DESIGN 6), for their drafts to be written from as the panel
- * writes them (`sample-card-drafting.ts`). Every tap and line is made up, in each person's voice: a
- * line is what they'd type on the card, and may be left empty, as the card lets them.
+ * writes them (`sample-card-drafting.ts`). Every tap, line and box is made up, in each person's
+ * voice: a line is what they'd type on the card, and may be left empty, as the card lets them.
  */
 
-/** The why card at one question: what drew them, as the card's chips say it, and their line. */
+/**
+ * The why card at one question: what drew them, as the card's chips say it, their line, and what
+ * they write in each box the card shows for a part of the question what drew them can't answer,
+ * in the card's order.
+ */
 export interface OnWhy {
   readonly drew: readonly string[];
   readonly line: string;
+  readonly boxes?: readonly string[];
 }
 
 /** What one person answers on the cards. */
@@ -30,8 +35,17 @@ export const ON_THE_CARDS: Readonly<Record<string, OnTheCards>> = {
       {
         drew: ['Growth'],
         line: 'I’ve run the floor. Now I want to see how the routes get planned.',
+        boxes: [
+          'My diploma’s in logistics. I’ve led the night shift for three years, so I know how a plan holds up on the floor.',
+        ],
       },
-      { drew: ['Growth', 'The tools'], line: '' },
+      {
+        drew: ['Growth', 'The tools'],
+        line: '',
+        boxes: [
+          'Our scanners went down for two nights in a month we’d promised no missed trailers. I went back to paper lists. We still didn’t miss one.',
+        ],
+      },
     ],
     opinion: { pick: 0, line: 'I’d rather show the real work than post about it.' },
   },
@@ -48,8 +62,17 @@ export const ON_THE_CARDS: Readonly<Record<string, OnTheCards>> = {
       {
         drew: ['Growth'],
         line: 'I’m curious about the operations side, and an internship feels like a pretty honest way to learn it.',
+        boxes: [
+          'My degree is in graphic design, which doesn’t sound much like ferries, but most of what we do at Lumen Ledger is untangling messy processes into screens people can follow without calling anyone.',
+        ],
       },
-      { drew: ['The product', 'Remote'], line: '' },
+      {
+        drew: ['The product', 'Remote'],
+        line: '',
+        boxes: [
+          'Getting three products onto one set of color tokens, when every team had its own idea of blue and nobody wanted to hold up a release while we sorted it out.',
+        ],
+      },
     ],
     opinion: {
       pick: 1,
@@ -69,8 +92,17 @@ export const ON_THE_CARDS: Readonly<Record<string, OnTheCards>> = {
       {
         drew: ['Growth'],
         line: 'The internship would allow me to apply my research methods to operational problems.',
+        boxes: [
+          'My doctorate was on evaluation methods. At Tarnwell Labs I standardised one evaluation suite across four research teams, which taught me to make a measure hold up outside the laboratory.',
+        ],
       },
-      { drew: ['The mission', 'The product'], line: 'I value work in which the evidence decides.' },
+      {
+        drew: ['The mission', 'The product'],
+        line: 'I value work in which the evidence decides.',
+        boxes: [
+          'Reducing the compute cost of our training runs by a fifth. Each team accepted a change only once I had shown that their results did not suffer.',
+        ],
+      },
     ],
     opinion: {
       pick: undefined,
@@ -84,10 +116,19 @@ export const ON_THE_CARDS: Readonly<Record<string, OnTheCards>> = {
         line: 'I want to work on a product that people use every day.',
       },
       { drew: ['The people', 'Remote'], line: 'I like small teams where we test ideas fast.' },
-      { drew: ['Growth'], line: '' },
+      {
+        drew: ['Growth'],
+        line: '',
+        boxes: [
+          'I studied business administration, and in games we plan everything from the numbers, like our launch in Mexico.',
+        ],
+      },
       {
         drew: ['The product', 'Growth'],
         line: 'Me gusta trabajar con datos claros y pruebas pequeñas.',
+        boxes: [
+          'Cuando el costo por instalación se duplicó en dos meses, juntamos a marketing, producto y datos, y en seis semanas lo bajamos un 40%.',
+        ],
       },
     ],
     opinion: { pick: 0, line: 'it is fun and people share it with their friends' },

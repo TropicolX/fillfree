@@ -11,7 +11,7 @@ import { aboutAsks, aboutDraft, aboutFacts } from './about-you';
 import { howAsks, howDraft, toolsAsked } from './how-you-work';
 import { opinionAsks, opinionDraft } from './opinion';
 import { skillAsks, skillDraft, skillFacts } from './skill-check';
-import { whyAsks, whyDraft } from './why-here';
+import { whyAsks, whyDraft, whyParts, type PartWords } from './why-here';
 import { applicationAt } from './drafts';
 import type { Noting } from './noting';
 import type { Typed } from './offering';
@@ -28,11 +28,14 @@ const hooksOf = (tap: Tap): readonly Hook[] => [
   ...searchHooks(tap.hooks, tap.site, tap.search),
 ];
 
-/** A tap card's draft, in code, as its kind writes one (SPEC 4.14). */
-export function tapDraft(tap: Tap, tapped: Tapped, line: string): string {
+/**
+ * A tap card's draft, in code, as its kind writes one (SPEC 4.14), with what they said in a why
+ * card's box for each part what drew them can't answer.
+ */
+export function tapDraft(tap: Tap, tapped: Tapped, line: string, said: PartWords = {}): string {
   if (tap.kind === 'about-you') return aboutDraft(tapped, line, tap.about);
   if (tap.kind === 'opinion') return opinionDraft(tapped, line);
-  if (tap.kind === 'why') return whyDraft(tapped, line, hooksOf(tap));
+  if (tap.kind === 'why') return whyDraft(tapped, line, hooksOf(tap), said, tap.parts);
   if (tap.kind === 'skill-check') {
     return tap.skill === undefined ? '' : skillDraft(tapped, line, tap.skill);
   }
@@ -333,6 +336,7 @@ export function tapping(
         ...(kind === 'why' && note !== undefined && bank.canWrite === true
           ? { byAi: true as const }
           : {}),
+        ...(kind === 'why' ? { parts: whyParts(card.question) } : {}),
         profileId: answers.profile?.id ?? null,
         closed: closed.has(placeOf(tabId, title, card.question)),
       };
@@ -340,10 +344,16 @@ export function tapping(
 
     /**
      * The why card's draft on their AI, as its "Write it" asks (`noting`): from the card shown now,
-     * with the hooks it offers and its field's limit and hint, logged against its application.
-     * Nothing where it has no AI to write it, or the card has gone.
+     * with the hooks it offers, what they said for each part what drew them can't answer, and its
+     * field's limit and hint, logged against its application. Nothing where it has no AI to write
+     * it, or the card has gone.
      */
-    writeWhy: (tapped: Tapped, line: string, signal: AbortSignal): Promise<string | undefined> => {
+    writeWhy: (
+      tapped: Tapped,
+      line: string,
+      said: PartWords,
+      signal: AbortSignal,
+    ): Promise<string | undefined> => {
       const now = shown();
       if (note === undefined || now?.tap.byAi !== true) return Promise.resolve(undefined);
       const { seen, tap, at } = now;
@@ -354,6 +364,7 @@ export function tapping(
           question: tap.question,
           tapped,
           line,
+          said,
           hooks: hooksOf(tap),
           maxLength: field?.limits.maxLength,
           hint: field?.hint,

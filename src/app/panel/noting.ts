@@ -7,7 +7,7 @@ import type { PanelServices } from './seen';
 import type { Tapped } from './TapCard';
 import type { StoryAsking } from './telling';
 import { voicing } from './voice-now';
-import { whyAnswering } from './why-here';
+import { whyAnswering, type PartWords } from './why-here';
 
 /** What a why card gives its draft: the question, what they tapped and ticked, and their line. */
 export interface WhyNote {
@@ -16,6 +16,8 @@ export interface WhyNote {
   line: string;
   /** The hooks the card offers, in its order: only those they ticked are sent. */
   hooks: readonly Hook[];
+  /** What they said for each part of the question what drew them can't answer, by the part. */
+  said?: PartWords;
   /** The field's own limit on its length, where it has one. */
   maxLength?: number | undefined;
   /** What the form says under the question, whose rules the draft keeps too. */
@@ -45,7 +47,7 @@ export function noting(
     const voice = voiceLines(found, now?.chosen);
     let why: Answering;
     try {
-      why = whyAnswering(note.question, note.tapped, note.line, note.hooks);
+      why = whyAnswering(note.question, note.tapped, note.line, note.hooks, note.said);
     } catch {
       // A line longer than the bank's notes hold: nothing is sent, and the card writes its own.
       return undefined;

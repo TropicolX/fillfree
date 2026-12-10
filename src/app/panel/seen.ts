@@ -28,6 +28,7 @@ import type { RunState } from './run-words';
 import type { Wheres } from './story';
 import type { AboutFacts } from './about-you';
 import type { SkillFacts } from './skill-check';
+import type { WhyParts } from './why-here';
 import type { Hooks, SearchStep, SiteStep } from './HookTicks';
 import type { TapQuestion } from './TapCard';
 import type { OfferState } from './StoryOffer';
@@ -462,6 +463,11 @@ export type Seen =
         search?: SearchStep;
         /** Why: their AI writes the draft (`writeTaps`), where they have one; code, where not. */
         byAi?: true;
+        /**
+         * Why: the question's parts, and those what drew them answers; any other gets a box of its
+         * own (DESIGN 6, "A part what drew them can't answer").
+         */
+        parts?: WhyParts;
         profileId: string | null;
         closed: boolean;
       } | null;
