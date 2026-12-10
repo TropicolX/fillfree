@@ -128,6 +128,25 @@ describe('tell-tale phrases', () => {
     ]);
   });
 
+  it('finds a sentence that names fillfree or what they tapped on it, unless their words do', () => {
+    expect(
+      found('I tapped the people as the reason. I grew up on the island ferries.', 'The people'),
+    ).toEqual([{ words: 'I tapped the people as the reason.', why: ['fillfree named'] }]);
+    expect(found('On fillfree I picked growth. I want to learn the planning side.')).toEqual([
+      { words: 'On fillfree I picked growth.', why: ['fillfree named'] },
+    ]);
+    expect(found('The chips I chose say it: the people and the product.')).toEqual([
+      { words: 'The chips I chose say it: the people and the product.', why: ['fillfree named'] },
+    ]);
+    // Their own word stays theirs, and a word with "tap" in it isn't one.
+    const theirs = 'I tapped every keg on the night shift and logged the chips we sold.';
+    expect(found('I tapped the kegs each night. We sold more chips.', theirs)).toEqual([]);
+    expect(found('I kept the taproom and the tape library in order.')).toEqual([]);
+    // Nor is the employer's: a word the question asks with.
+    const asked = 'Why do you want to work on our chip designs?';
+    expect(tellTalesIn('I want to work on your chip designs.', '', asked)).toEqual([]);
+  });
+
   it('finds nothing in drafts that read like a person', () => {
     for (const draft of [
       'I want to work at Harbour Ferries because of the people. I grew up on the island ferries, so this is a world I already know. Your four-day week also stands out to me.',

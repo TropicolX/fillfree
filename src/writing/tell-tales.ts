@@ -21,7 +21,12 @@ export type TellTale =
   /** A sentence that says they did more than they told fillfree: "led" for "helped" (`claims.ts`). */
   | 'a stronger claim'
   /** A sentence that has them still at a job they've left: "I run" (`still-there.ts`). */
-  | 'a job left, told as now';
+  | 'a job left, told as now'
+  /**
+   * A sentence that names fillfree, or the chips they tapped on its cards, which the employer
+   * never sees: "I tapped the people as the reason".
+   */
+  | 'fillfree named';
 
 /** A sentence of a draft: its words, and where they sit (`end` is just past the last of them). */
 export interface Sentence {
@@ -85,6 +90,12 @@ const BUZZWORDS: readonly RegExp[] = [
 
 const EXCITED =
   /\bI(?:'m|’m| am)\s+(?:so\s+|really\s+|very\s+|truly\s+)?(?:excited|thrilled|delighted|eager)\b/i;
+/** fillfree and the words of its cards, as their own words, in any language's letters. */
+const CARD_WORDS: readonly RegExp[] = [
+  /(?<![\p{L}\p{N}])fillfree(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])tap(?:s|ped|ping)?(?![\p{L}\p{N}])/iu,
+  /(?<![\p{L}\p{N}])chips?(?![\p{L}\p{N}])/iu,
+];
 const NOT_ONLY = /\bnot only\b.*\bbut\b/i;
 const SPACED_DASH = / [-–] /g;
 /**
@@ -144,13 +155,15 @@ export function listsThree(words: string): boolean {
 
 /**
  * Each sentence of the draft that trips a tell-tale, with why. `theirs` is what they gave the
- * request (their story, line and taps): a buzzword or "I'm excited" they wrote themselves is
- * theirs to keep.
+ * request (their story, line and taps): a buzzword, "I'm excited" or a word of fillfree's cards
+ * ("tapped") they wrote themselves is theirs to keep. `asked` is the employer's words, the question
+ * and the form's hint under it: a word of fillfree's cards there is theirs ("our chip designs").
  */
-export function tellTalesIn(text: string, theirs = ''): Tripped[] {
+export function tellTalesIn(text: string, theirs = '', asked = ''): Tripped[] {
   const sentences = sentencesOf(text);
   const buzzwords = BUZZWORDS.filter((word) => !word.test(theirs));
   const excited = !EXCITED.test(theirs);
+  const cardWords = CARD_WORDS.filter((word) => !word.test(theirs) && !word.test(asked));
   const dashes = (text.match(SPACED_DASH) ?? []).length + text.split('—').length - 1;
   const threes = sentences.filter(({ words }) => listsThree(words)).length;
   const tripped: Tripped[] = [];
@@ -163,6 +176,7 @@ export function tellTalesIn(text: string, theirs = ''): Tripped[] {
     if (words.includes('!')) why.push('an exclamation mark');
     if (words.includes('—') || (dashes >= 2 && / [-–] /.test(words))) why.push('a dash');
     if (threes >= 2 && listsThree(words)) why.push('a list of three');
+    if (cardWords.some((word) => word.test(words))) why.push('fillfree named');
     if (why.length > 0) tripped.push({ ...sentence, why });
   }
   return tripped;
