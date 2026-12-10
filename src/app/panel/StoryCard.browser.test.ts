@@ -32,9 +32,11 @@ function show(
   hear?: (words: string, told: readonly Said[]) => Promise<readonly string[]>,
   onNotAsked?: () => void,
   speech?: Speech,
+  canType = true,
 ) {
   const kept: StoryDraft[] = [];
   const closed: boolean[] = [];
+  const typed: true[] = [];
   const host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
@@ -47,13 +49,14 @@ function show(
         wheres: wheresFrom(undefined),
         onKeep: (story) => kept.push(story),
         onClose: (keptAny) => closed.push(keptAny),
+        ...(canType ? { onType: () => typed.push(true) } : {}),
         ...(hear === undefined ? {} : { hear }),
         ...(onNotAsked === undefined ? {} : { onNotAsked }),
         speech,
       }),
     );
   });
-  return { kept, closed };
+  return { kept, closed, typed };
 }
 
 describe('the story card', () => {
@@ -261,6 +264,42 @@ describe('the story card', () => {
     expect(closed).toEqual([true]);
   });
 
+  it('keeps what’s typed on “Tell it” where they leave to type it, with no AI to hear a name', async () => {
+    const told = 'Four of the crew were off sick, so I covered for Tunde.';
+    const { kept, typed } = show();
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      told,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+
+    expect(typed).toEqual([true]);
+    expect(kept).toEqual([{ words: told }]);
+  });
+
+  it('leaves at any step for the question’s own card, keeping what it was given', async () => {
+    const { kept, closed, typed } = show();
+
+    await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
+    await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+
+    expect(kept).toEqual([{ spark: 'A plan you pushed back on' }]);
+    expect(typed).toEqual([true]);
+    // Left, not finished: the card's end isn't reached, so nothing is drafted from it.
+    expect(closed).toEqual([]);
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Saved what you told me. It helps the next draft.');
+
+    root?.unmount();
+    document.body.replaceChildren();
+    show(undefined, undefined, undefined, undefined, false);
+    await expect.element(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+    expect(document.body.textContent).not.toContain('I’ll type it myself');
+  });
+
   describe('with an AI to hear the story', () => {
     const TOLD =
       'Four of the crew were off sick, so I led the handover and in the end we sailed on time.';
@@ -361,6 +400,47 @@ describe('the story card', () => {
       ];
       await expect.poll(() => heardWho).toEqual([people]);
       expect(kept.at(-1)).toMatchObject({ people });
+    });
+
+    it('says a name not yet answered as “someone” where they leave to type it', async () => {
+      const heardWho: (readonly Said[])[] = [];
+      const { kept, typed } = show(undefined, (_words, who) => {
+        heardWho.push(who);
+        return Promise.resolve([]);
+      });
+      await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+      await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+      await userEvent.fill(
+        page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+        'Four of the crew were off sick, so I covered for Tunde, and in the end we sailed on time.',
+      );
+      await userEvent.click(page.getByRole('button', { name: 'Next' }));
+      await expect.element(page.getByText('Who’s Tunde?')).toBeVisible();
+      await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+
+      expect(typed).toEqual([true]);
+      expect(kept.at(-1)).toMatchObject({ people: [{ name: 'Tunde', as: 'someone' }] });
+      expect(heardWho).toEqual([]);
+    });
+
+    it('keeps what’s typed and not yet sent where they leave to type it, a name in it as “someone”', async () => {
+      const told = 'Four of the crew were off sick, so I covered for Tunde.';
+      const heardWho: (readonly Said[])[] = [];
+      const { kept, typed } = show(undefined, (_words, who) => {
+        heardWho.push(who);
+        return Promise.resolve([]);
+      });
+      await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+      await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+      await userEvent.fill(
+        page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+        told,
+      );
+      await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+
+      expect(typed).toEqual([true]);
+      expect(kept.at(-1)).toEqual({ words: told, people: [{ name: 'Tunde', as: 'someone' }] });
+      expect(heardWho).toEqual([]);
     });
 
     it('checks what it heard: a chip fixed, one removed, and the rest kept as confirmed', async () => {

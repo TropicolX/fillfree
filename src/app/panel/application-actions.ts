@@ -45,6 +45,8 @@ export interface ApplicationActions {
   onKeepStory: (story: StoryDraft) => void;
   /** Closes the story card, for its question's own card to ask it. */
   onCloseStory: () => void;
+  /** "I'll type it myself" on the story card: closed with no draft written from it. */
+  onTypeStory: () => void;
   /** "Don't ask me this kind again" on the story card. */
   onTurnOffStory: () => Promise<void>;
   /** What the person's AI hears in a story, for the story card's check of the facts. */

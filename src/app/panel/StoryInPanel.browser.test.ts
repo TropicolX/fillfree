@@ -83,6 +83,33 @@ describe('the story card in the side panel', () => {
     expect(world.stories).toEqual([]);
   });
 
+  it('puts what they told in the question’s box, writing nothing from it, where they’d rather type it', async () => {
+    const told = 'The rota was short in the busy season and the crossings were at risk.';
+    const { world } = await besideAForm(undefined, (made) => {
+      // They have an AI, which would write the question from the story at the card's end.
+      made.heard = [];
+      made.storiesInBank = true;
+    });
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      told,
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+    // It says nothing of their part, so the card asks: they leave it there.
+    await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+
+    await expect
+      .element(page.getByText('Your story is in the box. Change it, or fill it in as it is.'))
+      .toBeVisible();
+    await expect.element(page.getByRole('textbox', { name: DISAGREED })).toHaveValue(told);
+    await expect.element(page.getByRole('heading', { level: 2, name: DISAGREED })).toHaveFocus();
+    expect(world.stories.map(([story]) => story.words)).toEqual([told]);
+    expect(world.writings).toEqual([]);
+  });
+
   it('takes the keyboard where it follows a question just answered, as each card does', async () => {
     const choice = (label: string) => ({ label, value: label, chosen: false });
     await besideAForm([

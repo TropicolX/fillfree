@@ -622,6 +622,8 @@ export function createApplication({
     keepStory: story.keep,
     /** Closes the story card, its question's card drafted from the story kept (the payoff). */
     closeStory: (): Promise<void> => story.close(draft.payoff),
+    /** "I'll type it myself" on the story card: closed, its question's card drafting nothing. */
+    typeStory: (): Promise<void> => story.close(),
     /** "Don't ask me this kind again" on the story card. */
     turnOffStory: story.turnOff,
     /** What the person's AI hears in a story, for the story card's check of the facts. */
