@@ -328,6 +328,8 @@ export interface ToldHere {
   company: string;
   /** Each application sent to it, the latest first. */
   sent: readonly Sent[];
+  /** The profile this form fills from, where there's one: one sent with another says so. */
+  profileId?: string;
 }
 
 /** What the panel shows. */

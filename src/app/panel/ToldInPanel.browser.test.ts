@@ -168,6 +168,26 @@ describe('what they told a company before, in the side panel', () => {
     await expect.element(hide()).not.toBeInTheDocument();
   });
 
+  it('names the profile one went with, where it isn’t the one this form fills from', async () => {
+    // This form fills from "Harbour work" (p1); the latest went with another.
+    await beside([
+      { ...LATEST, profile: { id: 'p2', name: 'Pilotage roles' } },
+      { ...EARLIER, profile: { id: 'p1', name: 'Harbour work' } },
+    ]);
+
+    await expect
+      .element(told())
+      .toHaveTextContent(
+        'You applied to Harbour Ferries twice before, once with your Pilotage roles profile.',
+      );
+    await see().click();
+    const opened = page.getByRole('region', { name: /^Fleet Planner/ }).element().parentElement;
+    expect([...(opened?.querySelectorAll('h2') ?? [])].map((each) => each.textContent)).toEqual([
+      `Fleet Planner, 3${NBSP}January, with your Pilotage roles profile`,
+      `Deck Officer, 14${NBSP}March${NBSP}${String(YEAR - 1)}`,
+    ]);
+  });
+
   it('says the day of the one sent before, and offers nothing to open where fillfree saw no answer', async () => {
     // The record kept the board's spelling; the line says the company as this page names it.
     await beside([{ ...LATEST, company: 'harbourferries', answers: [] }]);

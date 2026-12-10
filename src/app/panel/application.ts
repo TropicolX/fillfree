@@ -351,8 +351,15 @@ export function createApplication({
           ? []
           : ((await told?.(company, address).catch(() => [])) ?? []);
       const [latest] = sent;
+      const profileId = answered.profile?.id;
       const toldHere: ToldHere | null =
-        latest === undefined ? null : { company: company?.name ?? latest.company, sent };
+        latest === undefined
+          ? null
+          : {
+              company: company?.name ?? latest.company,
+              sent,
+              ...(profileId !== undefined && { profileId }),
+            };
       const here: NoAiHere | null =
         rule === undefined || theirAi?.canHear !== true
           ? null

@@ -31,4 +31,40 @@ describe('what you told them, in words', () => {
       `Fleet Planner, 3${NBSP}December`,
     );
   });
+
+  it('says which profile one went with, where it isn’t the one this form fills from', () => {
+    const pilotage = { id: 'p2', name: 'Pilotage roles' };
+    const design = { id: 'p3', name: 'Design lead' };
+    const here = { sentAt: DEC_3, profile: { id: 'p1', name: 'Harbour operations' } };
+    const there = { sentAt: DEC_3, profile: pilotage };
+    expect(toldLine('Harbour Ferries', [there], NOW, 'p1')).toBe(
+      `You applied to Harbour Ferries on 3${NBSP}December, with your Pilotage roles profile.`,
+    );
+    expect(toldLine('Harbour Ferries', [there, { ...there, sentAt: 1 }], NOW, 'p1')).toBe(
+      'You applied to Harbour Ferries twice before, with your Pilotage roles profile.',
+    );
+    expect(toldLine('Harbour Ferries', [there, { sentAt: 1, profile: design }], NOW, 'p1')).toBe(
+      'You applied to Harbour Ferries twice before, with your Pilotage roles and Design lead profiles.',
+    );
+    expect(toldLine('Harbour Ferries', [here, there], NOW, 'p1')).toBe(
+      'You applied to Harbour Ferries twice before, once with your Pilotage roles profile.',
+    );
+    expect(
+      toldLine('Harbour Ferries', [here, there, { sentAt: 1, profile: design }], NOW, 'p1'),
+    ).toBe('You applied to Harbour Ferries 3 times before, twice with other profiles.');
+    expect(toldHeading({ title: 'Fleet Planner', ...there }, NOW, 'p1')).toBe(
+      `Fleet Planner, 3${NBSP}December, with your Pilotage roles profile`,
+    );
+  });
+
+  it('names no profile where it went with this one, or either isn’t known', () => {
+    const there = { sentAt: DEC_3, profile: { id: 'p2', name: 'Pilotage roles' } };
+    const plain = `You applied to Harbour Ferries on 3${NBSP}December.`;
+    expect(toldLine('Harbour Ferries', [there], NOW, 'p2')).toBe(plain);
+    expect(toldLine('Harbour Ferries', [there], NOW)).toBe(plain);
+    expect(toldLine('Harbour Ferries', [{ sentAt: DEC_3 }], NOW, 'p1')).toBe(plain);
+    expect(toldHeading({ title: 'Fleet Planner', ...there }, NOW, 'p2')).toBe(
+      `Fleet Planner, 3${NBSP}December`,
+    );
+  });
 });
