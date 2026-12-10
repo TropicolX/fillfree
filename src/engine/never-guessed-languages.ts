@@ -411,10 +411,10 @@ const ITALIAN: Wordings = {
     word('cittadinanza|nazionalità'),
   ],
   salary: [
-    // "In compenso" after a stop, a comma or nothing is "on the other hand" ("…trasferte, in
-    // compenso offriamo…"), and after a word pay ("Cosa chiedi in compenso?").
+    // "In compenso" after a stop (. ! ? …), a dash, a comma or nothing is "on the other hand"
+    // ("…trasferte, in compenso offriamo…"), and after a word pay ("Cosa chiedi in compenso?").
     word(
-      'stipendio|(?<!(politiche|politica|sistemi|sistema|struttura|strutture|gestione|strategia|piani|piano) (di |della )?)(retribuzione|remunerazione)(?! e benefit)|(tuo|tua|suo|sua)( \\p{L}+)? (retribuzione|remunerazione)|(aspettative|richieste?)( \\p{L}+){0,4} (retribuzione|remunerazione)|^\\P{L}*(retribuzione|remunerazione)|ral|(?<!in )compenso|(?<!(^|[,;:.])\\s*)in compenso|(tuo|suo) (livello di )?reddito|(tuoi|suoi) redditi|^\\P{L}*reddito attuale|aspettative economiche|richiesta economica',
+      'stipendio|(?<!(politiche|politica|sistemi|sistema|struttura|strutture|gestione|strategia|piani|piano) (di |della )?)(retribuzione|remunerazione)(?! e benefit)|(tuo|tua|suo|sua)( \\p{L}+)? (retribuzione|remunerazione)|(aspettative|richieste?)( \\p{L}+){0,4} (retribuzione|remunerazione)|^\\P{L}*(retribuzione|remunerazione)|ral|(?<!in )compenso|(?<!(^|[,;:.!?…–—-])\\s*)in compenso|(tuo|suo) (livello di )?reddito|(tuoi|suoi) redditi|^\\P{L}*reddito attuale|aspettative economiche|richiesta economica',
     ),
   ],
   relocation: [word('trasferirsi|trasferirti|trasferimento|ricollocazione')],
