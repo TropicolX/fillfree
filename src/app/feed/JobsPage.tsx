@@ -4,16 +4,20 @@ import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import type { Job } from '../../jobs/job';
+import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { finder, isSet, type JobSearch } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState, NothingFound } from '../../ui/components/States';
+import { Toasts } from '../../ui/components/Toast';
 import type { QueueItem } from '../../queue/item';
 import type { Live } from '../live';
 import type { NewJobs } from '../new-jobs';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
+import { YourSearches, type SavedSearchServices } from './SavedSearches';
+import { SaveSearch } from './SaveSearch';
 import { useSearchAddress } from './search-address';
 import { SearchBar } from './SearchBar';
 
@@ -77,6 +81,8 @@ export interface FeedServices {
   queued: Live<ReadonlyMap<string, QueueItem['state']>>;
   /** Adds a job's application to the end of the queue. */
   addToQueue: (job: Job) => Promise<unknown>;
+  /** The searches the person saved. */
+  searches: SavedSearchServices;
 }
 
 type Shown =
@@ -85,7 +91,15 @@ type Shown =
   /** The jobs as read at `readAt`, and the person's last look before this one, `since`. */
   | { is: 'shown'; jobs: Job[]; since: number; readAt: number };
 
-export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: FeedServices) {
+export function JobsPage({
+  jobs,
+  seenAt,
+  fresh,
+  lookUp,
+  queued,
+  addToQueue,
+  searches,
+}: FeedServices) {
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
@@ -105,6 +119,10 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
     search,
   );
   const bar = useRef<HTMLDivElement>(null);
+  const saved = useSyncExternalStore(searches.saved.subscribe, searches.saved.value);
+  const inUse = savedAs(saved, search);
+  // A search just saved, or put back, is focused once its pill shows.
+  const [focusSaved, setFocusSaved] = useState<string>();
 
   useEffect(() => {
     const gone = new AbortController();
@@ -134,10 +152,14 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
     setShown({ is: 'shown', jobs: all, since: shown.since, readAt: Date.now() });
   };
 
+  const toFirstField = () => {
+    bar.current?.querySelector('input')?.focus();
+  };
+
   // The way pressed goes with the search, so the person carries on from its first field.
   const clear = () => {
     setSearch({});
-    bar.current?.querySelector('input')?.focus();
+    toFirstField();
   };
 
   /** A job looked for, as kept: in its place in the list. */
@@ -180,7 +202,28 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
   }
   return (
     <div className={styles['feed']}>
-      <SearchBar ref={bar} search={search} jobs={shown.jobs} onChange={setSearch} />
+      <SearchBar
+        ref={bar}
+        saved={
+          <YourSearches
+            searches={searches}
+            saved={saved}
+            inUse={inUse?.id}
+            jobs={shown.jobs}
+            since={shown.since}
+            now={shown.readAt}
+            focus={focusSaved}
+            onFocus={setFocusSaved}
+            onUse={(chosen) => {
+              setSearch(searchOf(chosen));
+            }}
+            onEmptied={toFirstField}
+          />
+        }
+        search={search}
+        jobs={shown.jobs}
+        onChange={setSearch}
+      />
       <div className={styles['summary']}>
         <p className={styles['count']}>{countLine}</p>
         {/* With nothing found, the state's own "Clear search" is the way. */}
@@ -188,6 +231,16 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
           <Button variant="link" onPress={clear}>
             Clear search
           </Button>
+        )}
+        {searching && inUse === undefined && (
+          <SaveSearch
+            search={search}
+            saved={saved}
+            onSave={searches.save}
+            onSaved={(kept) => {
+              setFocusSaved(kept.id);
+            }}
+          />
         )}
         <VisuallyHidden role="status">{said}</VisuallyHidden>
         {waiting > 0 && (
@@ -206,6 +259,7 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
       ) : (
         <FeedList jobs={found} since={shown.since} find={find} queued={inQueue} add={addToQueue} />
       )}
+      <Toasts />
     </div>
   );
 }

@@ -144,9 +144,12 @@ export function finder(search: JobSearch, now: number): (job: Job) => boolean {
 export const matches = (job: Job, search: JobSearch, now: number): boolean =>
   finder(search, now)(job);
 
-/** Whether anything is asked for. */
+/** Whether anything is asked for: words of only spaces aren't. */
 export const isSet = (search: JobSearch): boolean =>
-  Object.values(search).some((value) => value !== undefined && value !== '' && value !== false);
+  Object.values(search).some(
+    (value) =>
+      value !== undefined && value !== false && (typeof value !== 'string' || value.trim() !== ''),
+  );
 
 /** An amount as it's said: "$120,000", "£50,000". */
 const amount = (atLeast: number, currency: string) =>

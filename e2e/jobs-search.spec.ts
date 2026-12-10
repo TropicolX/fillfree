@@ -63,3 +63,28 @@ test('the Jobs page finds jobs as asked, keeps the search over a reload, and bac
   await expect(page).toHaveURL(/#\/applications$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Applications');
 });
+
+test('a search saved on the Jobs page is there after a reload, and goes with Undo to bring it back', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  for (const each of JOBS) await putRecord(page, 'fillfree', 'jobs', each);
+  await page.reload();
+  await page.getByRole('textbox', { name: 'Role or company' }).fill('pilot');
+  await page.getByRole('button', { name: 'Save this search' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save this search' });
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Pilot');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  const yours = page.getByRole('grid', { name: 'Your searches' });
+  await expect(yours.getByRole('row', { name: /^Pilot/ })).toHaveAttribute('aria-selected', 'true');
+  await page.reload();
+  await expect(yours.getByRole('row', { name: /^Pilot/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Save this search' })).toHaveCount(0);
+
+  await yours.getByRole('button', { name: 'Remove Pilot' }).click();
+  await expect(yours).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(yours.getByRole('row', { name: /^Pilot/ })).toBeVisible();
+});
