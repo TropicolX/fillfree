@@ -1,8 +1,8 @@
 import type { Worker } from '@playwright/test';
-import { expect } from './fixtures';
+import { expect, extensionWorker } from './fixtures';
 import { API, IN_OSLO, setUp } from './agent-setup';
 import { putSetting } from './onboarding-steps';
-import { lineUp, rowsOf, test } from './queue-steps';
+import { lineUp, rowsOf, skipWaits, stopWorker, test } from './queue-steps';
 import { answerBoards, GREENHOUSE, panelBeside, runStatus } from './sites';
 
 /*
@@ -46,7 +46,7 @@ test('with every free allowance used up, the queue rests with one notification, 
   serviceWorker,
   openRouter,
 }) => {
-  test.setTimeout(330_000);
+  test.setTimeout(120_000);
   await setUp(page, extensionId);
   const jobs = [1, 2];
   await answerBoards(
@@ -84,18 +84,30 @@ test('with every free allowance used up, the queue rests with one notification, 
   // Nothing more was asked of the AI while the queue waited.
   expect(openRouter.seen.agentRequests).toHaveLength(1);
 
-  // The allowance comes back: the alarm carries the queue on, the first in its tab, then the next.
+  // The allowance comes back, and the hold's alarm carries the queue on, the first in its tab,
+  // then the next. Held for hours, as a day's allowance is, the background has long been stopped
+  // by then, as Chrome stops one idle for 30 seconds, and the alarm wakes another: the test stops
+  // it, and brings the time the allowance is back to now, with the hold's end and the resting
+  // application's wait.
   openRouter.agentUsedUpUntil = undefined;
+  const turns = Promise.withResolvers<undefined>();
+  openRouter.agentHold = turns.promise;
+  await stopWorker(page, serviceWorker);
+  await putSetting(page, 'aiSpent', {});
+  await putSetting(page, 'queueHeldUntil', Date.now());
+  const rested = await skipWaits(page);
+  expect(Object.keys(rested)).toEqual(['Harbour Pilot 1']);
+  expect(Object.values(rested)[0]).toBeGreaterThan(60_000);
+  const woken = await extensionWorker(context, 'fillfree');
+  await recordNotices(woken);
+  turns.resolve(undefined);
   await expect
     .poll(async () => (await rowsOf(page)).map(({ state, why }) => `${state} ${String(why)}`), {
-      timeout: 240_000,
-      intervals: [1_000],
+      timeout: 60_000,
+      intervals: [500],
     })
     .toEqual(['paused ready-to-submit', 'paused ready-to-submit']);
   expect(openRouter.seen.agentRequests).toHaveLength(3);
-  // Told once of the hold, then once the queue was done.
-  expect((await noticesFrom(serviceWorker)).map(({ title }) => title)).toEqual([
-    'Your queue is waiting',
-    'Your queue is done',
-  ]);
+  // Told once of the hold, then, by the background woken, once the queue was done.
+  expect((await noticesFrom(woken)).map(({ title }) => title)).toEqual(['Your queue is done']);
 });

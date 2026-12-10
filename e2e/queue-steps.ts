@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import type { Page, Worker } from '@playwright/test';
+import { RESUME_ALARM } from '../src/background/queue-allowance';
 import { expect } from './fixtures';
 import { test as agentTest } from './agent-setup';
 import { GREENHOUSE } from './sites';
@@ -83,6 +84,62 @@ export const rowsOf = (page: Page) =>
         };
       }),
   );
+
+/**
+ * Each application waiting out a rate limit, its wait cut short: its row's `notBefore` moved to
+ * now, and the queue's one-off alarm set to go off now (`RESUME_ALARM`), so the background looks
+ * at the queue at once, not at its next minute's alarm. An unpacked extension's alarm may go off at
+ * once. Gives how long each had left, by its title, from one of fillfree's pages.
+ */
+export const skipWaits = (page: Page) =>
+  page.evaluate(
+    (alarm) =>
+      new Promise<Record<string, number>>((done, failed) => {
+        const opening = indexedDB.open('fillfree');
+        opening.onerror = () => {
+          failed(new Error(String(opening.error)));
+        };
+        opening.onsuccess = () => {
+          const db = opening.result;
+          const rows = db.transaction('queue', 'readwrite').objectStore('queue');
+          const all = rows.getAll();
+          const left: Record<string, number> = {};
+          all.onsuccess = () => {
+            const now = Date.now();
+            for (const row of all.result as (Row & { id: string })[]) {
+              if ((row.notBefore ?? 0) <= now) continue;
+              left[row.title] = (row.notBefore ?? 0) - now;
+              rows.put({ ...row, notBefore: now });
+            }
+          };
+          rows.transaction.oncomplete = () => {
+            db.close();
+            if (Object.keys(left).length > 0)
+              void chrome.alarms.create(alarm, { when: Date.now() });
+            done(left);
+          };
+        };
+      }),
+    RESUME_ALARM,
+  );
+
+/**
+ * Stops fillfree's service worker, as the browser does to one it puts to sleep: by its version,
+ * from one of fillfree's pages.
+ */
+export async function stopWorker(page: Page, worker: Worker) {
+  const devTools = await page.context().newCDPSession(page);
+  const statuses: { versionId: string; scriptURL: string; runningStatus: string }[] = [];
+  devTools.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
+    statuses.push(...versions);
+  });
+  await devTools.send('ServiceWorker.enable');
+  const status = () => statuses.findLast(({ scriptURL }) => scriptURL === worker.url());
+  await expect.poll(() => status()?.runningStatus).toBe('running');
+  await devTools.send('ServiceWorker.stopWorker', { versionId: status()?.versionId ?? '' });
+  await expect.poll(() => status()?.runningStatus).toBe('stopped');
+  await devTools.detach();
+}
 
 /** The queue's tabs on the stand-in board, as Playwright has them. */
 export const queueTabs = (page: Page) =>

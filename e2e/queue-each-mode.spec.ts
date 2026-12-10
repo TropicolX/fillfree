@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { API, chooseMode, IN_OSLO, QUESTION, setUp } from './agent-setup';
-import { lineUp, rowsOf, test } from './queue-steps';
+import { lineUp, rowsOf, skipWaits, test } from './queue-steps';
 import { answerBoards } from './sites';
 import { putRecord } from './storage';
 
@@ -41,14 +41,22 @@ async function ready(
   });
 }
 
-/** Each row's state and why, counted, once nothing is waiting or under way. */
-async function settledCounts(page: Page): Promise<Record<string, number>> {
+/**
+ * Each row's state and why, counted, once nothing is waiting or under way, with each wait for a
+ * rate limit cut short once it's seen (`skipWaits`), kept in `waited`.
+ */
+async function settledCounts(
+  page: Page,
+  waited: Record<string, number> = {},
+): Promise<Record<string, number>> {
   await expect
     .poll(
-      async () =>
-        (await rowsOf(page)).filter(({ state }) => state === 'waiting' || state === 'running')
-          .length,
-      { timeout: 200_000, intervals: [500] },
+      async () => {
+        Object.assign(waited, await skipWaits(page));
+        const rows = await rowsOf(page);
+        return rows.filter(({ state }) => state === 'waiting' || state === 'running').length;
+      },
+      { timeout: 120_000, intervals: [500] },
     )
     .toBe(0);
   const counts: Record<string, number> = {};
@@ -77,11 +85,15 @@ test('“review before submit”: 20 run to their submit and wait for the person
 
   await lineUp(page, JOBS);
 
-  expect(await settledCounts(page)).toEqual({
+  const waited: Record<string, number> = {};
+  expect(await settledCounts(page, waited)).toEqual({
     'paused ready-to-submit': 19,
     'paused asked': 1,
     'ended refused': 1,
   });
+  // The one refused was to wait about a minute: what's left once seen is most of it.
+  expect(Object.values(waited)).toEqual([expect.any(Number)]);
+  expect(Object.values(waited)[0]).toBeGreaterThan(45_000);
   // 20 turns answered, and the one refused for the rate limit asked again in its tab.
   expect(openRouter.seen.agentRequests).toHaveLength(21);
   await expect(
