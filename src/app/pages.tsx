@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Connection } from '../ai/connection';
 import type { Connections } from '../ai/connections';
 import type { UsageLog } from '../ai/usage-log';
+import type { Shown } from '../errors/Failure';
 import type { SitesInUse } from '../permissions/sites-in-use';
 import { Highlighter } from '../ui/components/Brand';
 import { EmptyState } from '../ui/components/States';
@@ -40,6 +41,14 @@ export const TITLES: Readonly<Record<Route, string>> = {
   documents: 'Documents',
   settings: 'Settings',
   report: 'Report a problem',
+};
+
+/** Where an error on each page is reported from: the pages with a step of their own. */
+export const SHOWN_ON: Readonly<Partial<Record<Route, Shown>>> = {
+  jobs: { step: 'jobs' },
+  applications: { step: 'applications' },
+  stories: { step: 'stories' },
+  settings: { step: 'settings' },
 };
 
 const yet = <Highlighter size="title">yet.</Highlighter>;

@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
+import { ErrorCode, ShownAt } from '../../errors/Failure';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { brokenBy, rulesOf } from '../../questions/rules';
 import { Button } from '../../ui/components/Button';
@@ -14,7 +15,7 @@ import { AskTicks, tickedIn } from './AskTicks';
 import { AskTwo, learnedOf } from './AskTwo';
 import { NotQuiteMe, TAUGHT } from './NotQuiteMe';
 import type { Card } from './cards';
-import { draftFrom, draftLine } from './draft-lines';
+import { draftError, draftFrom, draftLine } from './draft-lines';
 import { oneTapLine } from './one-tap-lines';
 import { quoted } from './run-words';
 import type { Draft, OneTap, OneTapAnswer } from './seen';
@@ -234,6 +235,7 @@ function Asking({
   const focusBox = () => {
     box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
   };
+  const shown = useContext(ShownAt);
   const tone = useTone(onTone, {
     words,
     put: (said) => {
@@ -373,6 +375,13 @@ function Asking({
               ? 'Your story is in the box. Change it, or fill it in as it is.'
               : 'What you answered last time is in the box. Change it, or fill it in as it is.'
             : `Last time you answered “${quoted(last.words)}”.`);
+  // Where that line is an error, its code under it: their AI didn't answer the tone or the draft.
+  const beforeError =
+    tone?.line !== undefined
+      ? tone.error
+      : asksOne === undefined && draft !== undefined
+        ? draftError(draft)
+        : undefined;
   // Under the answers: why the question is theirs, or, gone back to, what they answered. Where
   // last time's answer is offered, that's the card's one line.
   const said =
@@ -416,16 +425,19 @@ function Asking({
       </h2>
       {hint !== '' && <p className={styles['hint']}>{hint}</p>}
       {before !== '' && (
-        // A draft's line is said as it changes: writing, then written. So is a tone's, and a one
-        // tap question's, which a draft's takes over from.
-        <p
-          className={styles['last']}
-          {...(draft === undefined && tone === undefined && asksOne === undefined
-            ? {}
-            : { role: 'status' })}
-        >
-          {before}
-        </p>
+        <div className={styles['before']}>
+          {/* A draft's line is said as it changes: writing, then written. So is a tone's, and a
+              one tap question's, which a draft's takes over from. */}
+          <p
+            className={styles['last']}
+            {...(draft === undefined && tone === undefined && asksOne === undefined
+              ? {}
+              : { role: 'status' })}
+          >
+            {before}
+          </p>
+          {beforeError !== undefined && <ErrorCode error={beforeError} {...shown} />}
+        </div>
       )}
       {ask.with === 'file' ? (
         <>

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { AskCard } from './AskCard';
 import type { Card } from './cards';
 import type { Draft } from './seen';
@@ -116,6 +117,7 @@ describe('the draft on a question’s card', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('Your AI didn’t answer. Write it in the box, or try again.');
+    await expectReportIt('E229', 'form');
     await expect.element(box()).toHaveValue('I rebuilt the rota.');
     await expect.element(box()).not.toHaveAttribute('readonly');
     await expect.element(fillIn()).toBeEnabled();

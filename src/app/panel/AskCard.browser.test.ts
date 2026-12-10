@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Speech } from '../../ui/components/SayIt';
@@ -485,16 +486,19 @@ describe('a delicate question’s card, with a tone (SPEC 2.4)', () => {
   });
 
   it('keeps their words where what comes back isn’t taken, or nothing does, and says which', async () => {
-    for (const [back, says] of [
+    // Only their AI not answering is an error, with a code: the others are the check at work.
+    for (const [back, says, code] of [
       [
         { ok: false, why: 'a name they never gave' },
         'Your AI’s version said more than you did, so your words are as you wrote them.',
+        undefined,
       ],
       [
         { ok: false, why: 'a list' },
         'fillfree couldn’t use your AI’s version, so your words are as you wrote them.',
+        undefined,
       ],
-      [undefined, 'Your AI didn’t answer, so your words are as you wrote them.'],
+      [undefined, 'Your AI didn’t answer, so your words are as you wrote them.', 'E230'],
     ] as const) {
       const { said, onTone } = toning();
       show(delicate(), { onTone });
@@ -503,6 +507,9 @@ describe('a delicate question’s card, with a tone (SPEC 2.4)', () => {
       said.resolve(back);
 
       await expect.element(line()).toHaveTextContent(says);
+      if (code === undefined)
+        expect(page.getByRole('link', { name: 'Report it' }).all()).toEqual([]);
+      else await expectReportIt(code, 'form');
       await expect.element(box()).toHaveValue(THEIRS);
       // Another try is a press away.
       await expect

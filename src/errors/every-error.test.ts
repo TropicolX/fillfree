@@ -100,6 +100,19 @@ const NOT_ERRORS = new Map([
     'It didn’t work and I learned something',
     'a choice on the story card for how a story ended, in their voice',
   ],
+  [
+    'fillfree couldn’t use your AI’s version, so your words are as you wrote them.',
+    'a tone fillfree’s check refused, their words kept as they wrote them: the check at work',
+  ],
+  [
+    'fillfree can’t use the microphone. Allow it for fillfree in your browser’s settings, or type it.',
+    'a microphone they blocked in the browser: theirs to change',
+  ],
+  ['Didn’t catch anything. Try again, or type it.', 'nothing said while it listened'],
+  [
+    'fillfree can’t use the microphone here yet. Allow it once in Settings, or type it.',
+    'the side panel’s ask to allow the microphone once, from a page that can ask: a step',
+  ],
 ]);
 
 /**
@@ -115,8 +128,6 @@ const STILL_TO_MOVE = [
   'src/app/feed/ApplyAction.tsx',
   'src/app/feed/JobsPage.tsx',
   'src/app/feed/QueueAction.tsx',
-  'src/app/panel/draft-lines.ts',
-  'src/app/panel/use-tone.ts',
   'src/entrypoints/gallery/main.tsx',
   'src/questions/made-up-people.ts',
   'src/questions/practice.ts',
@@ -126,7 +137,6 @@ const STILL_TO_MOVE = [
   'src/questions/themes.ts',
   'src/queue/rules.ts',
   'src/resume/parse.ts',
-  'src/ui/components/SayIt.tsx',
   'src/writing/figures.ts',
   'src/writing/rewrite.ts',
   'src/writing/write.ts',

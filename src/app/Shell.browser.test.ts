@@ -1,10 +1,12 @@
-import { createElement } from 'react';
+import { createElement, useContext, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '../ui/tokens.css';
 import '../ui/base.css';
+import { ErrorCode, ShownAt } from '../errors/Failure';
+import { expectReportIt } from '../errors/report-it.fixture';
 import type { NewJobs } from './new-jobs';
 import { ROUTES, type Route } from './router';
 import { Shell } from './Shell';
@@ -44,9 +46,16 @@ function counting(start: number) {
   return { fresh, set, seen: () => seen };
 }
 
-function show(fresh: NewJobs, at: Route = 'applications') {
+/** An error's code on a page, reported from wherever the page says it is. */
+function Coded() {
+  return createElement(ErrorCode, { error: { code: 'E507' }, ...useContext(ShownAt) });
+}
+
+function show(fresh: NewJobs, at: Route = 'applications', coded = false) {
   location.hash = `#/${at}`;
-  const pages = Object.fromEntries(ROUTES.map((each) => [each, null])) as Record<Route, null>;
+  const pages = Object.fromEntries(
+    ROUTES.map((each) => [each, coded ? createElement(Coded) : null]),
+  ) as Record<Route, ReactNode>;
   const host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
@@ -78,5 +87,17 @@ describe('the rail’s new jobs', () => {
     show(fresh, 'jobs');
 
     await expect.element(jobs()).toHaveAccessibleName('Jobs');
+  });
+});
+
+describe('a page’s errors', () => {
+  it('report the page they’re on as their step', async () => {
+    show(counting(0).fresh, 'stories', true);
+    await expectReportIt('E507', 'stories');
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show(counting(0).fresh, 'applications', true);
+    await expectReportIt('E507', 'applications');
   });
 });

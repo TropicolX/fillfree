@@ -4,7 +4,6 @@ import { questionOf, type Standing } from '../../bank/standing';
 import type { Topic } from '../../engine/classify';
 import type { QueueItem } from '../../queue/item';
 import type { QuestionKind } from '../../questions/kind-names';
-import { ShownAt, type Shown } from '../../errors/Failure';
 import { AnswerCard, choicesOf } from '../onboarding/AnswerCard';
 import type { Hook } from '../../research/hooks';
 import type { KeptTapKind, OneTapAnswer } from '../panel/seen';
@@ -134,18 +133,12 @@ interface BeforeStartProps {
   onChecking?: (checking: boolean) => void;
 }
 
-/** The cards asked before a run report Applications, not the side panel's form they come from. */
-const APPLICATIONS: Shown = { step: 'applications' };
-
-export function BeforeStart(props: BeforeStartProps) {
-  return (
-    <ShownAt.Provider value={APPLICATIONS}>
-      <Section {...props} />
-    </ShownAt.Provider>
-  );
-}
-
-function Section({ waiting, companies = new Map(), asking, onChecking }: BeforeStartProps) {
+export function BeforeStart({
+  waiting,
+  companies = new Map(),
+  asking,
+  onChecking,
+}: BeforeStartProps) {
   const heading = useId();
   const [asks, setAsks] = useState<StartAsks>();
   // Read again after each answer, so a question it answers, in any form's words, goes.

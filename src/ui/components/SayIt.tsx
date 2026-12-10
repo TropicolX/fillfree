@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button as IconButton } from 'react-aria-components';
+import { ERRORS, type ErrorEntry } from '../../errors/errors';
+import { ErrorCode, ShownAt, type Shown } from '../../errors/Failure';
 import { Button } from './Button';
 import {
   installSpeech,
@@ -10,20 +12,44 @@ import {
 } from '../../speech/hear';
 import styles from './say-it.module.css';
 
-/** What went wrong, and what to do, in the person's words. */
-const PROBLEM_WORDS: Record<Problem | 'install', string> = {
-  'not-allowed':
-    'fillfree can’t use the microphone. Allow it for fillfree in your browser’s settings, or type it.',
-  service: 'Your browser won’t let fillfree use its speech service here. Type it instead.',
-  'no-speech': 'Didn’t catch anything. Try again, or type it.',
-  'no-microphone': 'No microphone found. Type it instead.',
-  network: 'Couldn’t reach the speech service. Try again, or type it.',
-  other: 'That didn’t work. Type it instead.',
-  install: 'Chrome couldn’t get its speech pack. Type it instead.',
+/**
+ * What went wrong, and what to do, in the person's words, with a code where the browser or its
+ * speech service failed. A microphone they blocked, nothing said, and no microphone at all are
+ * theirs, with no code.
+ */
+const PROBLEMS: Record<Problem | 'install', Pick<ErrorEntry, 'words'> & { code?: string }> = {
+  'not-allowed': {
+    words:
+      'fillfree can’t use the microphone. Allow it for fillfree in your browser’s settings, or type it.',
+  },
+  service: ERRORS.speechRefused,
+  'no-speech': { words: 'Didn’t catch anything. Try again, or type it.' },
+  'no-microphone': { words: 'No microphone found. Type it instead.' },
+  network: ERRORS.speechUnreached,
+  other: ERRORS.speechFailed,
+  install: ERRORS.speechPackMissing,
 };
 
 /** What fillfree keeps of what they say, said while it listens. */
 export const KEPT = 'fillfree keeps your words, never the sound.';
+
+/** What went wrong, said as it happens, and its code under it where it has one. */
+function ProblemLine({
+  problem: { words, code },
+  at,
+}: {
+  problem: Pick<ErrorEntry, 'words'> & { code?: string };
+  at: Shown;
+}) {
+  return (
+    <>
+      <p role="alert" className={styles['problem']}>
+        {words}
+      </p>
+      {code !== undefined && <ErrorCode error={{ code }} {...at} />}
+    </>
+  );
+}
 
 /** What a refused microphone says where it can be allowed elsewhere (`Speech.allow`). */
 const ALLOW_ELSEWHERE =
@@ -170,6 +196,7 @@ export function SayIt({
   // into view as it's said, so "Listening…" is never out of sight while it listens. One of the
   // three is there at a time: where they'd be heard, what's happening, or what went wrong.
   const saying = useRef<HTMLElement>(null);
+  const at = useContext(ShownAt);
   const place = (element: HTMLElement | null) => {
     if (element !== null) saying.current = element;
   };
@@ -325,7 +352,7 @@ export function SayIt({
       </p>
       {shown.now === 'problem' &&
         (shown.problem === 'not-allowed' && speech.allow !== undefined ? (
-          <div ref={place} className={styles['refused']}>
+          <div ref={place} className={styles['problemWith']}>
             <p role="alert" className={styles['problem']}>
               {ALLOW_ELSEWHERE}
             </p>
@@ -334,9 +361,9 @@ export function SayIt({
             </Button>
           </div>
         ) : (
-          <p ref={place} role="alert" className={styles['problem']}>
-            {PROBLEM_WORDS[shown.problem]}
-          </p>
+          <div ref={place} className={styles['problemWith']}>
+            <ProblemLine problem={PROBLEMS[shown.problem]} at={at} />
+          </div>
         ))}
     </>
   );

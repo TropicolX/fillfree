@@ -18,6 +18,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The line over the box, and where it's an error, its code under it, as close as an error's. */
+.before {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* fillfree's own line under the question: what was answered the last time a form asked it. */
 .last {
   margin: 0;

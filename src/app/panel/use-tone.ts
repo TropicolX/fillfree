@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
 import type { Checked, Refusal } from '../../writing/checked';
 
 /*
@@ -21,7 +22,7 @@ export const TONE_LINES = {
     'Your AI made it brief and positive from what you wrote. Check it says only what’s true.',
   'said more': 'Your AI’s version said more than you did, so your words are as you wrote them.',
   'not taken': 'fillfree couldn’t use your AI’s version, so your words are as you wrote them.',
-  'no answer': 'Your AI didn’t answer, so your words are as you wrote them.',
+  'no answer': ERRORS.toneUnanswered.words,
 } as const;
 
 /** What code refuses in a tone's version for saying more than they did. */
@@ -96,5 +97,9 @@ export function useTone(
     put(toning.theirs);
     setToning({ is: 'none' });
   };
-  return { toning, line: lineOf(toning), make, back };
+  // Their AI not answering is an error, with its code under the line; the other ways their words
+  // stay are the check at work.
+  const error =
+    toning.is === 'kept' && toning.why === 'no answer' ? ERRORS.toneUnanswered : undefined;
+  return { toning, line: lineOf(toning), error, make, back };
 }
