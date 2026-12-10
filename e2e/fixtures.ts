@@ -76,6 +76,7 @@ export const test = base.extend<ExtensionFixtures>({
         keepFirstRunTab,
         viewport,
         reducedMotion,
+        locale,
       },
       use,
     ) => {
@@ -91,6 +92,8 @@ export const test = base.extend<ExtensionFixtures>({
           // back: a test of one sets none (`viewport: null`). Only that is
           // passed on; any other leaves the default as it was.
           ...(viewport === null ? { viewport: null } : {}),
+          // The browser's language (`navigator.language`), where a test sets one.
+          ...(locale === undefined ? {} : { locale }),
           reducedMotion,
           args: [
             `--disable-extensions-except=${paths}`,
