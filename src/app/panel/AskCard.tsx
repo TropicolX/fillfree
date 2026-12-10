@@ -61,6 +61,14 @@ interface AskCardProps {
   onWriteDraft?: () => void;
   /** "Use another story", with what's in the box as they left it. */
   onSwapDraft?: (words: string) => void;
+  /**
+   * The capture card the person can ask for on it (DESIGN 6, "Other ways to answer"): the story
+   * card, by "Tell a story" ("Tell a new story" where the box has a story's words), or the tap
+   * card, by "Ask me a few questions". Left out where the question can't have one.
+   */
+  tell?: 'story' | 'taps' | undefined;
+  /** Opens the capture card `tell` names, in the card's place. */
+  onTell?: () => void;
   /** "Use this one" under the first or the second of a draft's two versions. */
   onPickVersion?: (at: 0 | 1) => void;
   /** "Not quite me" on a draft their AI wrote, with the one reason they gave. */
@@ -137,6 +145,8 @@ function Asking({
   draft: offered,
   onWriteDraft,
   onSwapDraft,
+  tell,
+  onTell,
   onPickVersion,
   onNotQuite,
   onTone,
@@ -263,6 +273,20 @@ function Asking({
         }}
       >
         Use another story
+      </Button>
+    );
+  // Their capture card for it, at their press (DESIGN 6, "Other ways to answer"): a new story
+  // where the box has a story's words, as "Use another story" is one they have. Not on a card
+  // gone back to, whose answer is in the form.
+  const fromStory = draft?.from.shelf === 'stories' || last?.from === 'story';
+  const tellLink =
+    tell === undefined || onTell === undefined || given !== undefined ? undefined : (
+      <Button variant="link" isDisabled={going} onPress={onTell}>
+        {tell === 'taps'
+          ? 'Ask me a few questions'
+          : fromStory
+            ? 'Tell a new story'
+            : 'Tell a story'}
       </Button>
     );
   // A delicate question's tone (DESIGN 6), beside "Skip": "Back to my words" once it's written.
@@ -523,12 +547,14 @@ function Asking({
             <Button variant="primary" type="submit" isDisabled={going || nothingYet}>
               Fill it in
             </Button>
-            {another === undefined && toneLink === undefined ? (
+            {another === undefined && tellLink === undefined && toneLink === undefined ? (
               skip
             ) : (
-              // A tone's links keep a row of their own, so the foot doesn't move as its link changes.
-              <div className={toneLink === undefined ? styles['links'] : styles['toneLinks']}>
+              // Two links or more keep a row of their own under "Fill it in", so the foot doesn't
+              // move as one comes or goes.
+              <div className={styles['links']}>
                 {another}
+                {tellLink}
                 {toneLink}
                 {skip}
               </div>

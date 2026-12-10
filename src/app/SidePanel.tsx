@@ -174,6 +174,7 @@ export function SidePanel({
               onKeepStory={(told) => void application.keepStory(told)}
               onCloseStory={() => void application.closeStory()}
               onTypeStory={() => void application.typeStory()}
+              onTell={(id) => void application.tell(id)}
               speech={speech}
               onTurnOffStory={application.turnOffStory}
               onHearStory={application.hearStory}
