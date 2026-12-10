@@ -21,7 +21,7 @@ import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
 import { jobReads } from '../../app/job-reads';
 import { FinishSetup } from '../../app/onboarding/FinishSetup';
-import { FROM_SETTINGS } from '../../app/onboarding/steps';
+import { FROM_PROFILES, FROM_SETTINGS } from '../../app/onboarding/steps';
 import { allowanceToday } from '../../app/applications/allowance-today';
 import { queueActions } from '../../app/applications/queue-actions';
 import { queueControl } from '../../app/applications/queue-control';
@@ -198,7 +198,7 @@ async function start() {
       remove: (profileId, field) => removeFromProfile(profileStores, profileId, field),
       restore: (profileId, removed) => restoreToProfile(profileStores, profileId, removed),
       addResume: () => {
-        location.assign(browser.runtime.getURL('/onboarding.html#/resume'));
+        location.assign(browser.runtime.getURL(`/onboarding.html?${FROM_PROFILES}#/resume`));
       },
     },
     // Stocking up (SPEC 4.14): the resume in use, as forms are filled from; the stories in

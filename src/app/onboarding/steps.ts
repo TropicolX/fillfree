@@ -35,9 +35,20 @@ export const addressOf = (step: StepId): string => `#/${step}`;
  */
 export const FROM_SETTINGS = 'from=settings';
 
-/** Whether an address's query says settings opened onboarding. */
-export const cameFromSettings = (search: string): boolean =>
-  new URLSearchParams(search).get('from') === 'settings';
+/**
+ * In onboarding's address when the Profiles page opened it to add a resume: the resume, then
+ * "check your profile", then back to Profiles.
+ */
+export const FROM_PROFILES = 'from=profiles';
+
+/**
+ * The dashboard's page that opened onboarding for a visit, from its address's query: a visit
+ * leads back there and leaves setup where it was. Nothing, for setup itself.
+ */
+export function visitFrom(search: string): 'settings' | 'profiles' | undefined {
+  const from = new URLSearchParams(search).get('from');
+  return from === 'settings' || from === 'profiles' ? from : undefined;
+}
 
 /** The step after `step`, or undefined after the last. */
 export function nextStep(step: StepId): StepId | undefined {

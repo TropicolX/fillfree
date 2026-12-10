@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addressOf,
-  cameFromSettings,
+  FROM_PROFILES,
   FROM_SETTINGS,
   nextStep,
   segmentOf,
@@ -10,6 +10,7 @@ import {
   STEPS,
   stepWords,
   unfinished,
+  visitFrom,
 } from './steps';
 
 describe('onboarding steps', () => {
@@ -38,10 +39,11 @@ describe('onboarding steps', () => {
     expect(stepWords('set')).toBeUndefined();
   });
 
-  it('knows when settings opened onboarding, from its address', () => {
-    expect(cameFromSettings(`?${FROM_SETTINGS}`)).toBe(true);
-    expect(cameFromSettings('')).toBe(false);
-    expect(cameFromSettings('?from=elsewhere')).toBe(false);
+  it('knows when settings or Profiles opened onboarding, from its address', () => {
+    expect(visitFrom(`?${FROM_SETTINGS}`)).toBe('settings');
+    expect(visitFrom(`?${FROM_PROFILES}`)).toBe('profiles');
+    expect(visitFrom('')).toBeUndefined();
+    expect(visitFrom('?from=elsewhere')).toBeUndefined();
   });
 
   it('reads a step from its address, and nothing from an address that names none', () => {
