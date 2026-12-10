@@ -1,0 +1,227 @@
+import { plain } from '../engine/fit';
+import { sourceName } from '../feed/names';
+import { Workplace, type Pay } from './facts';
+import type { Job } from './job';
+
+/*
+ * The Jobs page's search (SPEC 4.3): what each field and filter finds, and the page's address
+ * it's kept in, so back, a bookmark and a reload keep it.
+ */
+
+/** A job's level, as its title says it. */
+export const LEVELS = ['intern', 'junior', 'mid', 'senior', 'lead', 'director'] as const;
+export type Level = (typeof LEVELS)[number];
+
+/** How far back "Posted" looks, each in days. */
+export const POSTED = { day: 1, '3-days': 3, week: 7, month: 30 } as const;
+export type Posted = keyof typeof POSTED;
+
+/** What the person is looking for: everything left out finds every job. */
+export interface JobSearch {
+  /** Words found in the title or the company. */
+  role?: string;
+  /** Words found in the place; "remote" also finds a job said to be remote. */
+  where?: string;
+  work?: Workplace;
+  level?: Level;
+  /** At least this a year, in this currency. */
+  pay?: { atLeast: number; currency: string };
+  /** Only jobs that show their pay. */
+  showsPay?: boolean;
+  /** A source, by its name as the rows show it: "Hacker News" is both of its feeds. */
+  foundOn?: string;
+  posted?: Posted;
+}
+
+/** The words of a title or a place, as words are compared: no case, no accents. */
+const wordsOf = (text: string): string[] => plain(text).split(' ').filter(Boolean);
+
+/** Whether each word asked for starts a word of the text: "design" finds "Product Designer". */
+const starts = (asked: readonly string[], words: readonly string[]) =>
+  asked.every((word) => words.some((one) => one.startsWith(word)));
+
+/**
+ * The words of a title that say its level, the highest first, as "Senior Director" is a
+ * director. A title with none is mid-level. No "manager": a berth or fleet manager may manage no
+ * one.
+ */
+const LEVEL_WORDS: readonly (readonly [Level, RegExp])[] = [
+  ['intern', /\b(intern|interns|internship|co op|coop|placement|working student)\b/],
+  ['director', /\b(director|head of|vp|svp|evp|vice president|chief|cto|ceo|cfo|coo|cpo)\b/],
+  // "Staff" is a rank only before a ladder's job: a staff accountant or nurse isn't a lead.
+  [
+    'lead',
+    /\b(lead(?! gen)|principal|distinguished|staff( \w+){0,2} (engineer|developer|scientist|designer|architect|researcher))\b/,
+  ],
+  ['senior', /\b(senior|sr|snr)\b/],
+  ['junior', /\b(junior|jr|graduate|grad|entry level|apprentice|trainee)\b/],
+];
+
+/** A job's level from its title's words. */
+export function levelOf(title: string): Level {
+  const words = plain(title);
+  return LEVEL_WORDS.find(([, says]) => says.test(words))?.[0] ?? 'mid';
+}
+
+/** How a job is worked: as its source says, or where it doesn't, as its place does. */
+export function workingOf({ workplace, place }: Pick<Job, 'workplace' | 'place'>) {
+  if (workplace !== undefined) return workplace;
+  const words = wordsOf(place);
+  if (words.includes('remote')) return 'remote';
+  return words.includes('hybrid') ? 'hybrid' : undefined;
+}
+
+/** Each span pay is given for, as a year's worth of it. */
+const IN_A_YEAR: Readonly<Record<Pay['per'], number>> = {
+  year: 1,
+  month: 12,
+  week: 52,
+  day: 260,
+  hour: 2080,
+};
+
+/** Pay as a year's, the top of its range where it has one. */
+export const yearly = ({ min, max, per }: Pay): number => (max ?? min ?? 0) * IN_A_YEAR[per];
+
+/** What the search reads of a job, worked out once a job: the list follows every key pressed. */
+interface Read {
+  role: string[];
+  place: string[];
+  working: Workplace | undefined;
+  level: Level;
+}
+const read = new WeakMap<Job, Read>();
+function readOf(job: Job): Read {
+  const known = read.get(job);
+  if (known !== undefined) return known;
+  const made = {
+    role: wordsOf(`${job.title} ${job.company}`),
+    place: wordsOf(job.place),
+    working: workingOf(job),
+    level: levelOf(job.title),
+  };
+  read.set(job, made);
+  return made;
+}
+
+/**
+ * What a search finds, as of a moment for "Posted": its words read once, as it's asked of every
+ * job.
+ */
+export function finder(search: JobSearch, now: number): (job: Job) => boolean {
+  const role = wordsOf(search.role ?? '');
+  const where = wordsOf(search.where ?? '');
+  const remote = where.includes('remote');
+  const place = where.filter((word) => word !== 'remote');
+  const since =
+    search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
+  const { work, level, pay, foundOn } = search;
+  const paid = search.showsPay === true || pay !== undefined;
+  return (job) => {
+    const known = readOf(job);
+    if (!starts(role, known.role) || !starts(place, known.place)) return false;
+    if (remote && known.working !== 'remote') return false;
+    if (work !== undefined && known.working !== work) return false;
+    if (level !== undefined && known.level !== level) return false;
+    if (paid && job.pay === undefined) return false;
+    if (
+      pay !== undefined &&
+      (job.pay?.currency !== pay.currency || yearly(job.pay) < pay.atLeast)
+    ) {
+      return false;
+    }
+    if (
+      foundOn !== undefined &&
+      ![job, ...job.alsoOn].some(({ source }) => sourceName(source) === foundOn)
+    ) {
+      return false;
+    }
+    return since === undefined || (job.postedAt !== undefined && job.postedAt >= since);
+  };
+}
+
+/** Whether a job is one the search finds, as of a moment for "Posted". */
+export const matches = (job: Job, search: JobSearch, now: number): boolean =>
+  finder(search, now)(job);
+
+/** Whether anything is asked for. */
+export const isSet = (search: JobSearch): boolean =>
+  Object.values(search).some((value) => value !== undefined && value !== '' && value !== false);
+
+/** The most a search's words are kept to, in the address and in a saved search. */
+const LONGEST = 200;
+
+/** A positive whole number, as an address writes one; nothing for anything else. */
+const amountOf = (text: string | null) => {
+  const amount = Number(text);
+  return text !== null && /^\d{1,12}$/.test(text) && amount > 0 ? amount : undefined;
+};
+
+/** One of a few values, as an address writes it; nothing for any other. */
+const oneOf = <T extends string>(values: readonly T[], text: string | null): T | undefined =>
+  values.find((value) => value === text);
+
+/** A search from its address (`#/jobs?role=designer&work=remote`), leaving out what can't be read. */
+export function searchFrom(query: URLSearchParams): JobSearch {
+  const words = (key: string) => {
+    const said = query.get(key)?.trim().slice(0, LONGEST);
+    return said === '' ? undefined : said;
+  };
+  const atLeast = amountOf(query.get('pay'));
+  const currency = query.get('currency')?.toUpperCase();
+  const search: JobSearch = {
+    role: words('role'),
+    where: words('where'),
+    work: oneOf(Workplace.options, query.get('work')),
+    level: oneOf(LEVELS, query.get('level')),
+    pay:
+      atLeast !== undefined && currency !== undefined && /^[A-Z]{3}$/.test(currency)
+        ? { atLeast, currency }
+        : undefined,
+    showsPay: query.get('shows-pay') === 'yes' || undefined,
+    foundOn: words('found-on'),
+    posted: oneOf(Object.keys(POSTED) as Posted[], query.get('posted')),
+  };
+  return Object.fromEntries(Object.entries(search).filter(([, value]) => value !== undefined));
+}
+
+/** A search as its address writes it, in a fixed order, leaving out what isn't asked for. */
+export function searchQuery(search: JobSearch): URLSearchParams {
+  const query = new URLSearchParams();
+  const put = (key: string, value: string | undefined) => {
+    if (value !== undefined && value.trim() !== '') query.set(key, value);
+  };
+  put('role', search.role);
+  put('where', search.where);
+  put('work', search.work);
+  put('level', search.level);
+  put('pay', search.pay === undefined ? undefined : String(search.pay.atLeast));
+  put('currency', search.pay?.currency);
+  put('shows-pay', search.showsPay === true ? 'yes' : undefined);
+  put('found-on', search.foundOn);
+  put('posted', search.posted);
+  return query;
+}
+
+/** How often each value comes among the jobs, the commonest first, then by name. */
+function commonest(values: readonly string[]): { value: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts]
+    .map(([value, count]) => ({ value, count }))
+    .sort((one, other) => other.count - one.count || one.value.localeCompare(other.value));
+}
+
+/** The sources the jobs were found on, by name, with how many jobs each has, the commonest first. */
+export const sourcesAmong = (jobs: readonly Job[]) =>
+  commonest(
+    jobs.flatMap((job) => [
+      ...new Set([job, ...job.alsoOn].map(({ source }) => sourceName(source))),
+    ]),
+  );
+
+/** The currencies the jobs that show pay are paid in, the commonest first. */
+export const currenciesAmong = (jobs: readonly Job[]): string[] =>
+  commonest(jobs.flatMap(({ pay }) => (pay === undefined ? [] : [pay.currency]))).map(
+    ({ value }) => value,
+  );

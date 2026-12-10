@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest';
+import { Job, type JobInput } from './job';
+import {
+  currenciesAmong,
+  isSet,
+  levelOf,
+  matches,
+  searchFrom,
+  searchQuery,
+  sourcesAmong,
+  workingOf,
+  yearly,
+  type JobSearch,
+} from './search';
+
+/* Made-up jobs, as the feed keeps them, and what the Jobs page's search finds among them. */
+
+const NOW = Date.UTC(2026, 11, 10, 12);
+const DAY = 24 * 60 * 60 * 1000;
+
+let made = 0;
+/** A job as the feed keeps it, from the parts a test cares about. */
+function job(parts: Partial<JobInput> = {}): Job {
+  made += 1;
+  return Job.parse({
+    id: `j${String(made)}`,
+    createdAt: 1,
+    updatedAt: 1,
+    source: 'greenhouse',
+    sourceId: `northwind/${String(made)}`,
+    title: 'Fleet Planner',
+    company: 'Northwind Freight',
+    place: 'Ystad, Sweden',
+    listing: `https://job-boards.greenhouse.io/northwind/jobs/${String(made)}`,
+    ...parts,
+  });
+}
+
+/** Which of the jobs a search finds, by title. */
+const found = (jobs: readonly Job[], search: JobSearch) =>
+  jobs.filter((each) => matches(each, search, NOW)).map(({ title }) => title);
+
+describe('what the Jobs page’s search finds', () => {
+  it('finds each word of a role at the start of a word in the title or company, any case or accent', () => {
+    const jobs = [
+      job({ title: 'Product Designer' }),
+      job({ title: 'Fleet Planner', company: 'Désign Werft' }),
+      job({ title: 'Deck Hand' }),
+    ];
+    expect(found(jobs, { role: 'design' })).toEqual(['Product Designer', 'Fleet Planner']);
+    expect(found(jobs, { role: 'DESIGN product' })).toEqual(['Product Designer']);
+    // A word inside another isn't the start of one.
+    expect(found(jobs, { role: 'signer' })).toEqual([]);
+    expect(found(jobs, { role: '  ' })).toEqual(['Product Designer', 'Fleet Planner', 'Deck Hand']);
+  });
+
+  it('finds where in the place, and “remote” as a job said to be remote', () => {
+    const jobs = [
+      job({ title: 'In Ystad', place: 'Ystad, Sweden' }),
+      job({ title: 'Remote by its board', place: 'Sweden', workplace: 'remote' }),
+      job({ title: 'Remote in its place', place: 'Remote - Europe' }),
+      job({ title: 'On site in Malmö', place: 'Malmö, Sweden', workplace: 'onsite' }),
+    ];
+    expect(found(jobs, { where: 'sweden' })).toEqual([
+      'In Ystad',
+      'Remote by its board',
+      'On site in Malmö',
+    ]);
+    expect(found(jobs, { where: 'malmo' })).toEqual(['On site in Malmö']);
+    expect(found(jobs, { where: 'Remote' })).toEqual([
+      'Remote by its board',
+      'Remote in its place',
+    ]);
+    expect(found(jobs, { where: 'remote sweden' })).toEqual(['Remote by its board']);
+  });
+
+  it('finds a way of working as the board says it, or where it doesn’t, as the place does', () => {
+    expect(workingOf({ workplace: 'onsite', place: 'Remote' })).toBe('onsite');
+    expect(workingOf({ workplace: undefined, place: 'London (Hybrid)' })).toBe('hybrid');
+    expect(workingOf({ workplace: undefined, place: 'Remote, EU' })).toBe('remote');
+    // Nothing says a place alone is on site.
+    expect(workingOf({ workplace: undefined, place: 'Oslo, Norway' })).toBeUndefined();
+    const jobs = [
+      job({ title: 'Hybrid', workplace: 'hybrid' }),
+      job({ title: 'Hybrid by its place', place: 'Hybrid - Bergen' }),
+      job({ title: 'Unsaid', place: 'Bergen' }),
+    ];
+    expect(found(jobs, { work: 'hybrid' })).toEqual(['Hybrid', 'Hybrid by its place']);
+    expect(found(jobs, { work: 'onsite' })).toEqual([]);
+  });
+
+  it('reads a level from the title’s words, the highest first, and mid-level from none', () => {
+    const levels = {
+      'Harbour Operations Intern': 'intern',
+      'Summer Internship, Routes': 'intern',
+      'Graduate Fleet Planner': 'junior',
+      'Jr. Deck Officer': 'junior',
+      'Entry-level Dispatcher': 'junior',
+      'Fleet Planner': 'mid',
+      'Berth Manager': 'mid',
+      'International Freight Planner': 'mid',
+      'Sr Fleet Planner': 'senior',
+      'Senior Staff Engineer': 'lead',
+      'Staff Software Engineer': 'lead',
+      'Staff Accountant': 'mid',
+      'Staff Nurse, Harbour Clinic': 'mid',
+      'Lead Generation Representative': 'mid',
+      'Lead Pilot': 'lead',
+      'Principal Engineer': 'lead',
+      'Senior Director, Operations': 'director',
+      'Head of Routes': 'director',
+      'VP Engineering': 'director',
+    } as const;
+    for (const [title, level] of Object.entries(levels)) {
+      expect([title, levelOf(title)]).toEqual([title, level]);
+    }
+    const jobs = [job({ title: 'Senior Fleet Planner' }), job({ title: 'Fleet Planner' })];
+    expect(found(jobs, { level: 'senior' })).toEqual(['Senior Fleet Planner']);
+    expect(found(jobs, { level: 'mid' })).toEqual(['Fleet Planner']);
+  });
+
+  it('finds pay at least an amount a year in one currency, from any span, the top of its range', () => {
+    expect(yearly({ currency: 'GBP', min: 30, max: 40, per: 'hour' })).toBe(83_200);
+    expect(yearly({ currency: 'GBP', min: 4000, per: 'month' })).toBe(48_000);
+    const jobs = [
+      job({ title: 'Hourly', pay: { currency: 'GBP', min: 30, max: 40, per: 'hour' } }),
+      job({ title: 'Monthly', pay: { currency: 'GBP', min: 4000, per: 'month' } }),
+      job({ title: 'In euros', pay: { currency: 'EUR', min: 90_000, per: 'year' } }),
+      job({ title: 'No pay shown' }),
+    ];
+    expect(found(jobs, { pay: { atLeast: 50_000, currency: 'GBP' } })).toEqual(['Hourly']);
+    expect(found(jobs, { pay: { atLeast: 48_000, currency: 'GBP' } })).toEqual([
+      'Hourly',
+      'Monthly',
+    ]);
+    // No exchange rates: a job paid in another currency isn't found by an amount.
+    expect(found(jobs, { pay: { atLeast: 1, currency: 'USD' } })).toEqual([]);
+    expect(found(jobs, { showsPay: true })).toEqual(['Hourly', 'Monthly', 'In euros']);
+  });
+
+  it('finds where it was found by the source’s name, on any listing it has', () => {
+    const jobs = [
+      job({ title: 'On Greenhouse' }),
+      job({
+        title: 'On Remote OK too',
+        alsoOn: [
+          { source: 'remote-ok', sourceId: '1138366', listing: 'https://remoteok.com/l/1138366' },
+        ],
+      }),
+      job({ title: 'A job story', source: 'hacker-news', listing: 'https://news.example/1' }),
+      job({ title: 'A post', source: 'hn-who-is-hiring', listing: 'https://news.example/2' }),
+    ];
+    expect(found(jobs, { foundOn: 'Remote OK' })).toEqual(['On Remote OK too']);
+    expect(found(jobs, { foundOn: 'Hacker News' })).toEqual(['A job story', 'A post']);
+    expect(sourcesAmong(jobs)).toEqual([
+      { value: 'Greenhouse', count: 2 },
+      { value: 'Hacker News', count: 2 },
+      { value: 'Remote OK', count: 1 },
+    ]);
+  });
+
+  it('finds what was posted within a span, and nothing that doesn’t say when', () => {
+    const jobs = [
+      job({ title: 'Today', postedAt: NOW - 2 * 60 * 60 * 1000 }),
+      job({ title: 'Two days ago', postedAt: NOW - 2 * DAY }),
+      job({ title: 'Last month', postedAt: NOW - 20 * DAY }),
+      job({ title: 'Unsaid' }),
+    ];
+    expect(found(jobs, { posted: 'day' })).toEqual(['Today']);
+    expect(found(jobs, { posted: '3-days' })).toEqual(['Today', 'Two days ago']);
+    expect(found(jobs, { posted: 'month' })).toEqual(['Today', 'Two days ago', 'Last month']);
+    expect(found(jobs, {})).toEqual(['Today', 'Two days ago', 'Last month', 'Unsaid']);
+  });
+
+  it('finds what every part asks for together', () => {
+    const jobs = [
+      job({ title: 'Senior Designer', workplace: 'remote', postedAt: NOW - DAY }),
+      job({ title: 'Designer', workplace: 'remote', postedAt: NOW - DAY }),
+      job({ title: 'Senior Designer, on site', workplace: 'onsite', postedAt: NOW - DAY }),
+    ];
+    expect(
+      found(jobs, { role: 'designer', work: 'remote', level: 'senior', posted: 'week' }),
+    ).toEqual(['Senior Designer']);
+  });
+
+  it('lists the currencies jobs are paid in, the commonest first', () => {
+    const pay = (currency: string) => ({ currency, min: 1, per: 'year' }) as const;
+    expect(
+      currenciesAmong([
+        job({ pay: pay('SEK') }),
+        job({ pay: pay('USD') }),
+        job({ pay: pay('USD') }),
+        job(),
+      ]),
+    ).toEqual(['USD', 'SEK']);
+  });
+});
+
+describe('a search in the page’s address', () => {
+  it('is written in a fixed order and read back the same', () => {
+    const search: JobSearch = {
+      role: 'fleet planner',
+      where: 'Ystad',
+      work: 'hybrid',
+      level: 'senior',
+      pay: { atLeast: 520_000, currency: 'SEK' },
+      showsPay: true,
+      foundOn: 'Remote OK',
+      posted: 'week',
+    };
+    const query = searchQuery(search);
+    expect(query.toString()).toBe(
+      'role=fleet+planner&where=Ystad&work=hybrid&level=senior&pay=520000&currency=SEK' +
+        '&shows-pay=yes&found-on=Remote+OK&posted=week',
+    );
+    expect(searchFrom(query)).toEqual(search);
+    expect(isSet(search)).toBe(true);
+  });
+
+  it('leaves out what isn’t asked for, or can’t be read', () => {
+    expect(searchQuery({ role: ' ', showsPay: false }).toString()).toBe('');
+    expect(
+      searchFrom(
+        new URLSearchParams(
+          'role=&work=sideways&level=boss&pay=-5&currency=SEK&posted=year&shows-pay=1&x=y',
+        ),
+      ),
+    ).toEqual({});
+    // An amount needs its currency, and a currency must be a code.
+    expect(searchFrom(new URLSearchParams('pay=50000'))).toEqual({});
+    expect(searchFrom(new URLSearchParams('pay=50000&currency=US$'))).toEqual({});
+    expect(searchFrom(new URLSearchParams('pay=50000&currency=gbp'))).toEqual({
+      pay: { atLeast: 50_000, currency: 'GBP' },
+    });
+    // Words are kept to 200 characters.
+    expect(searchFrom(new URLSearchParams(`role=${'a'.repeat(300)}`)).role).toHaveLength(200);
+    expect(isSet({})).toBe(false);
+    expect(isSet({ role: '', showsPay: false })).toBe(false);
+  });
+});
