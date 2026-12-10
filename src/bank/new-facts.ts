@@ -12,9 +12,12 @@ import type { BankEntry } from './entry';
 /** They're in it: "I", "we", "my team", "our crew". */
 const THEM = /\b(i|we|my (team|crew|group|unit)|our (team|crew|group|unit))\b/i;
 
-/** A figure: a number, a share, or a count in words. */
+/**
+ * A figure: a number, a share, or a count in words, as a whole word in any language's letters:
+ * "Tenía" isn't "ten".
+ */
 const FIGURE =
-  /(\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|dozens?|hundreds?|thousands?|half|twice|double|triple)\b)/i;
+  /(\d|(?<![\p{L}\p{N}])(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|dozens?|hundreds?|thousands?|half|twice|double|triple)(?![\p{L}\p{N}]))/iu;
 
 /** A result: something they did that changed something. */
 const RESULT =
