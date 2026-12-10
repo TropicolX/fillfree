@@ -1,8 +1,12 @@
+import { describeError } from '../../ai/error-messages';
+import { ProviderError } from '../../ai/errors';
 import type { Provider } from '../../ai/provider';
+import type { ProviderRef } from '../../ai/providers';
 import type { Action, AgentElement } from '../../agent/action';
 import type { Ending } from '../../agent/loop';
 import { oneLine } from '../../agent/view';
 import type { RunLine } from '../../agent/words';
+import { ERRORS } from '../../errors/errors';
 import { connectionNameInSentence } from '../settings/connection-name';
 import type { AgentState } from './agent-run';
 import { stoppedFor } from './assessment-words';
@@ -23,6 +27,9 @@ export const quoted = (words: string) => {
   const line = oneLine(words);
   return `“${line.length > LONGEST ? `${line.slice(0, LONGEST - 1).trimEnd()}…` : line}”`;
 };
+
+/** A run the person stopped. */
+const STOPPED = 'Stopped. Nothing more will be done.';
 
 /** Ready to submit, and in "Submit for me", why it didn't go by itself, as they chose it would. */
 function readyWords(held: 'not-a-board' | 'new-words' | undefined): string {
@@ -52,7 +59,7 @@ function endingWords(ending: Ending): string {
     case 'budget':
       return 'It ran out of time on this one. The rest is yours.';
     case 'cancelled':
-      return 'Stopped. Nothing more will be done.';
+      return STOPPED;
     case 'refused':
       return 'fillfree doesn’t apply for you on LinkedIn. Fill it from here instead.';
     case 'paused':
@@ -97,29 +104,25 @@ function noAiWords(why: Extract<AgentState, { is: 'no-ai' }>['why']): string {
   }
 }
 
-/** How the AI failed, and what to do about it. */
-function failedWords(kind: Extract<AgentState, { is: 'failed' }>['kind']): string {
-  switch (kind) {
-    case 'rate-limit':
-      return 'Your AI asked fillfree to slow down. Try again in a minute.';
-    case 'quota':
-      return 'Your AI’s allowance is used up for now. Try again later, or connect another.';
-    case 'auth':
-      return 'Your AI turned fillfree down. Check it in settings.';
-    case 'network':
-    case 'timeout':
-    case 'overloaded':
-      return 'Your AI couldn’t be reached. Try again.';
-    case 'bad-request':
-    case 'cancelled':
-    case 'invalid-output':
-    case 'model-not-found':
-    case 'refused':
-    case 'too-large':
-    case 'unavailable':
-    case 'unknown':
-      return 'Your AI couldn’t answer. Try again.';
+/** What a run that failed says, what happened then what to do, with its code where it has one. */
+export interface Said {
+  words: string;
+  code?: string;
+}
+
+/**
+ * How a run failed: its AI's failure as fillfree says it everywhere (`describeError`), by the
+ * provider's name and with its code, and anything else as the run's own (`ERRORS.runStopped`). A
+ * stop that cut its AI off is the person's, and says what their stop says.
+ */
+export function failedSaid(error: unknown, provider: ProviderRef | undefined): Said {
+  if (!(error instanceof ProviderError) || provider === undefined) {
+    const { words, code } = ERRORS.runStopped;
+    return { words, code };
   }
+  if (error.kind === 'cancelled') return { words: STOPPED };
+  const { title, body, code } = describeError(error, provider);
+  return { words: `${title}. ${body}`, ...(code === undefined ? {} : { code }) };
 }
 
 /** Where the agent's run is, in a sentence, as the panel says it and screen readers hear it. */
@@ -136,7 +139,7 @@ export function agentStatus(state: AgentState): string {
     case 'no-ai':
       return noAiWords(state.why);
     case 'failed':
-      return failedWords(state.kind);
+      return state.said.words;
   }
 }
 

@@ -1,5 +1,6 @@
 import type { Action } from '../../agent/action';
 import type { Remembered } from '../../agent/loop';
+import type { SiteName } from '../../report/report';
 import { agentRun, goalFor, type AgentServices, type AgentState } from './agent-run';
 
 /*
@@ -12,14 +13,16 @@ export interface AgentShown {
   state: AgentState;
   /** The application's title, as the panel shows it. */
   title: string;
+  /** The site it's on, as a report names it, where the page's address was known. */
+  site?: SiteName;
 }
 
 /** The agent's run, as the side panel holds it. */
 export interface AgentPanel {
   shown: () => AgentShown;
   subscribe: (listener: () => void) => () => void;
-  /** Starts a run on the application in that tab, unless one is under way already. */
-  apply: (tabId: number, title: string) => void;
+  /** Starts a run on the application in that tab, on that site, unless one is under way already. */
+  apply: (tabId: number, title: string, site?: SiteName) => void;
   /** Starts the last run's application again. */
   again: () => void;
   /**
@@ -42,7 +45,7 @@ export function agentPanel(
 ): AgentPanel {
   let shown = READY;
   let run: ReturnType<typeof agentRun> | undefined;
-  let last: { tabId: number; title: string } | undefined;
+  let last: { tabId: number; title: string; site?: SiteName | undefined } | undefined;
   // What the runs in each tab remember, for the next run there, however the page is titled now
   // and wherever the person went between. The run starts it afresh once the tab
   // is on another job's application.
@@ -53,16 +56,19 @@ export function agentPanel(
     for (const listener of listeners) listener();
   };
   const busy = () => shown.state.is === 'starting' || shown.state.is === 'working';
-  const apply = (tabId: number, title: string, approved?: Action) => {
+  const apply = (
+    { tabId, title, site }: { tabId: number; title: string; site?: SiteName | undefined },
+    approved?: Action,
+  ) => {
     if (busy()) return;
-    last = { tabId, title };
+    last = { tabId, title, site };
     const memory = remembered.get(tabId) ?? { newWords: false };
     remembered.set(tabId, memory);
     run = agentRun(
       servicesFor(tabId, title),
       goalFor(title),
       (state) => {
-        show({ state, title });
+        show({ state, title, ...(site === undefined ? {} : { site }) });
       },
       memory,
     );
@@ -74,9 +80,11 @@ export function agentPanel(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    apply,
+    apply: (tabId, title, site) => {
+      apply({ tabId, title, site });
+    },
     again: () => {
-      if (last !== undefined) apply(last.tabId, last.title);
+      if (last !== undefined) apply(last);
     },
     carryOn: () => {
       if (last === undefined) return;
@@ -85,7 +93,7 @@ export function agentPanel(
         state.is === 'ended' && state.ending.why === 'paused' && state.ending.pause.why === 'review'
           ? state.ending.pause.action
           : undefined;
-      apply(last.tabId, last.title, review);
+      apply(last, review);
     },
     stop: () => {
       run?.stop();

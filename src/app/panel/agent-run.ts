@@ -13,7 +13,8 @@ import { DEFAULT_POLICY, type NoAiHold, type Policy } from '../../agent/policy';
 import { actingOf, lineOf, type RunLine } from '../../agent/words';
 import type { Answers } from '../../engine/plan';
 import type { LogEntry } from '../../ui/components/ActivityLog';
-import { movedLine } from './agent-words';
+import type { ProviderRef } from '../../ai/providers';
+import { failedSaid, movedLine, type Said } from './agent-words';
 
 /*
  * The auto-apply agent's run on the application beside the panel (SPEC 4.9): started
@@ -64,8 +65,16 @@ export type AgentState =
   | { is: 'working'; lines: readonly LogEntry[] }
   /** Over, and how: stopped, handed over, sent, or stuck (`Ending`), with what it did. */
   | { is: 'ended'; ending: Ending; lines: readonly LogEntry[] }
-  /** Over because the AI failed, and how (a rate limit, a refused key), with what it did. */
-  | { is: 'failed'; kind: ProviderErrorKind | 'unknown'; lines: readonly LogEntry[] };
+  /**
+   * Over because the AI failed, and how (a rate limit, a refused key), or something else did
+   * (`unknown`), with what it says of it and what it did.
+   */
+  | {
+      is: 'failed';
+      kind: ProviderErrorKind | 'unknown';
+      said: Said;
+      lines: readonly LogEntry[];
+    };
 
 /**
  * What the agent is asked to do on an application, by its title. The title is page text, or a
@@ -143,6 +152,8 @@ export function agentRun(
         return true;
       };
       set({ is: 'starting' });
+      // The AI the run goes to, once it's known: its failures are said by its name.
+      let provider: ProviderRef | undefined;
       // Whatever fails, starting included (storage, a tab gone), ends the run as failed, so a
       // press after it starts a new one.
       try {
@@ -152,6 +163,7 @@ export function agentRun(
           set({ is: 'no-ai', why: route.reason });
           return;
         }
+        provider = route.provider.ref;
         const answers = await services.answers();
         const policy = (await services.policy?.()) ?? DEFAULT_POLICY;
         if (stopped()) return;
@@ -179,6 +191,7 @@ export function agentRun(
         set({
           is: 'failed',
           kind: error instanceof ProviderError ? error.kind : 'unknown',
+          said: failedSaid(error, provider),
           lines,
         });
         // A run that worked on the page before the AI failed still leaves its record.

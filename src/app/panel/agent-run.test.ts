@@ -236,6 +236,12 @@ describe('the agent’s run in the panel', () => {
     expect(states.at(-1)).toEqual({
       is: 'failed',
       kind: 'rate-limit',
+      // Said as fillfree says that failure everywhere, by the AI's name, with its code.
+      said: {
+        words:
+          'Scripted asked fillfree to slow down. It only takes so many requests at a time. Try again in a minute.',
+        code: 'E204',
+      },
       lines: [expect.objectContaining({ text: 'Filled 1 field for you' })],
     });
   });
@@ -285,7 +291,12 @@ describe('the agent’s run in the panel', () => {
     );
 
     await run.start();
-    expect(states.at(-1)).toEqual({ is: 'failed', kind: 'unknown', lines: [] });
+    expect(states.at(-1)).toEqual({
+      is: 'failed',
+      kind: 'unknown',
+      said: { words: 'fillfree couldn’t carry on here, so it stopped. Try again.', code: 'E308' },
+      lines: [],
+    });
     await run.start();
 
     expect(states.at(-1)).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
