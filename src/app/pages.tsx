@@ -13,6 +13,7 @@ import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
 import { JobsPage, type FeedServices } from './feed/JobsPage';
 import type { Live } from './live';
+import { ReportPage } from './report/ReportPage';
 import type { Route } from './router';
 import type { AgentSettingsServices } from './settings/ApplyingForYou';
 import type { KeyChange } from './settings/ChangeKey';
@@ -38,6 +39,7 @@ export const TITLES: Readonly<Record<Route, string>> = {
   stories: 'Stories',
   documents: 'Documents',
   settings: 'Settings',
+  report: 'Report a problem',
 };
 
 const yet = <Highlighter size="title">yet.</Highlighter>;
@@ -79,8 +81,10 @@ export interface PageServices {
    * ("?focus=microphone", from the side panel's "Allow the microphone").
    */
   opensAt?: 'microphone';
-  /** This build's version, for settings' about line. */
+  /** This build's version, for settings' about line and a report. */
   version: string;
+  /** This browser and its system ("Chrome 150 on macOS"), for a report. */
+  browser: string | undefined;
   /** The feed's jobs, and its new ones (SPEC 4.3). */
   feed: FeedServices;
   /** The agent's queue, as it works through it (SPEC 4.9). */
@@ -139,4 +143,5 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
     </EmptyState>
   ),
   settings: <SettingsPage {...services} />,
+  report: <ReportPage version={services.version} browser={services.browser} />,
 });

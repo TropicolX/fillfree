@@ -113,6 +113,8 @@ describe('a report of a problem', () => {
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0',
         'Mozilla/5.0 (X11; Linux x86_64; rv:148.0) Gecko/20100101 Firefox/148.0',
         'Mozilla/5.0 (X11; CrOS x86_64 16002.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36',
+        // Chrome without a window, as tests run it.
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/150.0.0.0 Safari/537.36',
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
         'SomethingElse/1.0',
       ].map(browserOf),
@@ -121,6 +123,7 @@ describe('a report of a problem', () => {
       'Edge 150 on Windows',
       'Firefox 148 on Linux',
       'Chrome 150 on ChromeOS',
+      'Chrome 150 on Linux',
       'macOS',
       undefined,
     ]);

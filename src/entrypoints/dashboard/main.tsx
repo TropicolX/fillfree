@@ -54,6 +54,7 @@ import { postingAt } from '../../boards/posting';
 import { questionsOf } from '../../boards/questions';
 import { whereIsJob } from '../../boards/where';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
+import { browserOf } from '../../report/report';
 import { exportData, importData } from '../../storage/backup';
 import { deleteAllData, standardWipeSteps } from '../../storage/delete-all';
 import { getDb } from '../../storage/db';
@@ -339,6 +340,7 @@ async function start() {
       ? { opensAt: 'microphone' as const }
       : {}),
     version: browser.runtime.getManifest().version,
+    browser: browserOf(navigator.userAgent),
     employers: {
       read: () => settings.get('feedEmployers'),
       keep: (list) => settings.set('feedEmployers', [...list]),

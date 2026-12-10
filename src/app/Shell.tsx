@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { PanelLogo } from '../ui/components/Brand';
 import type { NewJobs } from './new-jobs';
 import { TITLES } from './pages';
-import { hrefOf, ROUTES, useRoute, type Route } from './router';
+import { hrefOf, RAIL, useRoute, type Route } from './router';
 import styles from './shell.module.css';
 
 /**
@@ -53,7 +53,7 @@ export function Shell({
       <nav className={styles['rail']} aria-label="fillfree">
         <PanelLogo />
         <ul className={styles['links']}>
-          {ROUTES.map((page) => {
+          {RAIL.map((page) => {
             const count = page === 'jobs' && route !== 'jobs' ? newJobs : 0;
             return (
               <li key={page}>

@@ -10,6 +10,7 @@
   border: none;
   border-radius: var(--radius-pill);
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
   user-select: none;
   transition: transform var(--duration-quick) var(--ease-out);

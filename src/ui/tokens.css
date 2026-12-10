@@ -131,6 +131,7 @@
   --type-card-question-tracking: -0.02em;
   --type-body: 400 14px / normal var(--font-text);
   --type-body-strong: 700 14px / normal var(--font-text);
+  --type-body-wrap: 400 14px / 1.5 var(--font-text); /* added: the report as it goes, line by line */
   --type-button: 600 14px / normal var(--font-text);
   --type-small: 400 13px / normal var(--font-text);
   --type-small-strong: 600 13px / normal var(--font-text);

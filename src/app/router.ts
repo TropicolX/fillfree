@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-/** The dashboard's pages, in the rail's order (DESIGN.md section 7). */
-export const ROUTES = [
+/** The pages in the dashboard's rail, in its order (DESIGN.md section 7). */
+export const RAIL = [
   'jobs',
   'applications',
   'interviews',
@@ -11,10 +11,21 @@ export const ROUTES = [
   'settings',
 ] as const;
 
+/** Every page: the rail's, and the report, opened from Settings and from beside an error. */
+export const ROUTES = [...RAIL, 'report'] as const;
+
 export type Route = (typeof ROUTES)[number];
 
-/** An address's parts after the "#/": "#/stories/abc" is ["stories", "abc"]. */
-const partsOf = (hash: string): string[] => hash.replace(/^#\/?/, '').split('/');
+/**
+ * An address's parts after the "#/" and before its query: "#/stories/abc" is ["stories", "abc"],
+ * and "#/report?code=E104" is ["report"].
+ */
+const partsOf = (hash: string): string[] =>
+  hash.replace(/^#\/?/u, '').replace(/\?.*$/su, '').split('/');
+
+/** What an address asks of its page after the "?": "#/report?code=E104" asks a code. */
+export const queryOf = (hash: string): URLSearchParams =>
+  new URLSearchParams(/\?(.*)$/su.exec(hash)?.[1] ?? '');
 
 /** The page an address names ("#/applications", "#/stories/abc"), else the jobs page. */
 export function routeOf(hash: string): Route {
@@ -55,4 +66,9 @@ export function useRoute(): Route {
 /** What's open on the page on screen (`openOf`), following the address. */
 export function useOpen(): string | undefined {
   return useSyncExternalStore(subscribe, () => openOf(location.hash));
+}
+
+/** What the address asks of the page on screen (`queryOf`), as text, following the address. */
+export function useQuery(): string {
+  return useSyncExternalStore(subscribe, () => queryOf(location.hash).toString());
 }

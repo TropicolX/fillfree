@@ -98,7 +98,7 @@ export function aboutFrom(query: URLSearchParams): About {
 const BROWSERS = [
   [/\bEdg\/(\d+)/u, 'Edge'],
   [/\bFirefox\/(\d+)/u, 'Firefox'],
-  [/\bChrome\/(\d+)/u, 'Chrome'],
+  [/\b(?:Headless)?Chrome\/(\d+)/u, 'Chrome'],
 ] as const;
 
 const SYSTEMS = [
