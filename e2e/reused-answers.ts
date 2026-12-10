@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { API, chooseMode, IN_OSLO, setUp } from './agent-setup';
 import type { MockOpenRouter } from './mock-openrouter';
-import { queued } from './queue-steps';
+import { queued, startApplying } from './queue-steps';
 import { answerBoards } from './sites';
 import { putRecord } from './storage';
 
@@ -101,5 +101,5 @@ export async function startQueue(
   }
   // Written past Dexie, which a page's live reads don't hear of: the page is read afresh.
   await page.reload();
-  await page.getByRole('button', { name: 'Start applying' }).click();
+  await startApplying(page);
 }

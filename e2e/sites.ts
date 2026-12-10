@@ -365,3 +365,46 @@ export async function answerBoards(
     else await route.fulfill({ contentType: 'application/json', body: JSON.stringify(answer) });
   });
 }
+
+/** The Greenhouse stand-in's open questions, each in a box of its own, as its page asks them. */
+const OPEN_QUESTIONS = [
+  [4107, 'Tell us about a time you took the lead on a crossing.'],
+  [4108, 'Tell us about a time you disagreed with a crew mate.'],
+  [4109, 'Tell us about a time something went wrong on a crossing.'],
+  [4110, 'Tell us about a time you helped someone new find their feet.'],
+  [4111, 'Tell us about a time you took charge of a crew.'],
+  [4106, 'Tell us about a time you took the lead on a crossing.'],
+  [4105, 'What draws you to working on the water?'],
+  [4112, 'Which of our crossings would you most like to work on, and why?'],
+] as const;
+
+/**
+ * The stand-in's open questions as Greenhouse's API gives a job's: so its board says what its
+ * page asks, as Greenhouse's does, and what the queue asks before it starts is read from it.
+ */
+export const STAND_IN_QUESTIONS = OPEN_QUESTIONS.map(([id, label]) => ({
+  label,
+  required: true,
+  fields: [{ name: `question_${String(id)}`, type: 'textarea', values: [] }],
+}));
+
+/**
+ * Answers the board's API for every one of the stand-in employer's jobs with the stand-in's open
+ * questions, under any answer a test gives (`answerBoards`), which it routes after this.
+ */
+export async function answerStandInBoard(context: BrowserContext): Promise<void> {
+  await context.route(BOARD_APIS, async (route) => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    if (
+      /^\/v1\/boards\/practice-studio\/jobs\/\d+$/u.test(pathname) &&
+      searchParams.get('questions') === 'true'
+    ) {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ questions: STAND_IN_QUESTIONS }),
+      });
+    } else {
+      await route.fallback();
+    }
+  });
+}

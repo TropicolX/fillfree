@@ -1,6 +1,6 @@
 import { expect } from './fixtures';
 import { API, IN_OSLO, setUp } from './agent-setup';
-import { queued, rowsOf, test } from './queue-steps';
+import { queued, rowsOf, startApplying, test } from './queue-steps';
 import { answerBoards, siteSaw } from './sites';
 import { putRecord } from './storage';
 
@@ -41,7 +41,7 @@ test('a queued job fillfree found on the employer’s board says so where the fo
   await putRecord(page, 'fillfree', 'queue', { ...queued(1), jobId: JOB.id });
   // Written past Dexie, which a page's live reads don't hear of: the page is read afresh.
   await page.reload();
-  await page.getByRole('button', { name: 'Start applying' }).click();
+  await startApplying(page);
 
   await expect
     .poll(async () => (await rowsOf(page)).map(({ state, why }) => `${state} ${String(why)}`), {

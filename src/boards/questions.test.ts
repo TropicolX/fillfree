@@ -198,6 +198,18 @@ describe('a posting’s questions, from its board', () => {
     expect(await questionsOf(posting, () => Promise.reject(new Error('offline')))).toBeUndefined();
   });
 
+  it('takes a board that doesn’t answer in time as giving no form', async () => {
+    // A board that never answers, until it's given up on.
+    const silent: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Gave up waiting', 'TimeoutError'));
+        });
+      });
+
+    expect(await questionsOf(posting, silent, 20)).toBeUndefined();
+  });
+
   it('leaves out a kind of question it doesn’t know, and keeps the rest', async () => {
     const odd = {
       questions: [

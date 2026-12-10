@@ -272,9 +272,15 @@ describe('the agent’s queue', () => {
 
     await kept.learned(only.id, { newWords: true });
     await kept.learned(only.id, { pressedAt: 6_000 });
+    await kept.learned(only.id, { captureAsked: true });
     const back = await kept.requeue(only.id);
 
-    expect(back).toMatchObject({ state: 'waiting', newWords: true, pressedAt: 6_000 });
+    expect(back).toMatchObject({
+      state: 'waiting',
+      newWords: true,
+      pressedAt: 6_000,
+      captureAsked: true,
+    });
   });
 
   it('keeps an answer for one application alone, one to a question, as it moves on', async () => {

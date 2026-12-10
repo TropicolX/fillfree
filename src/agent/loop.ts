@@ -48,6 +48,11 @@ export interface AgentPage {
    * A stop lets go of what's being written, and nothing more goes in.
    */
   draftFirst?(signal?: AbortSignal): Promise<number>;
+  /**
+   * The questions here only the person can answer that nothing asked them before the start, in the
+   * page's order: the run stops for them once code has filled the rest. Left out, it stops for none.
+   */
+  stopsFor?(): Promise<readonly string[]>;
   click(id: string): Promise<Outcome>;
   fill(id: string, value: string): Promise<Outcome>;
   scroll(direction: 'up' | 'down'): Promise<Outcome>;
@@ -100,6 +105,11 @@ export interface Remembered {
   toldOf?: string[];
   /** The job the tab's application is for, by its board's address, once a page named one. */
   job?: string;
+  /**
+   * The questions the person was stopped for as nothing asked them before the start, as the row
+   * shows each (`shownAs`): carried on, the run answers them (`AgentPage.stopsFor`).
+   */
+  askedOf?: string[];
 }
 
 /**
@@ -376,6 +386,7 @@ export async function runAgent({
       if (remembered.job !== undefined && remembered.job !== job) {
         remembered.newWords = false;
         delete remembered.toldOf;
+        delete remembered.askedOf;
       }
       remembered.job = job;
     }
@@ -410,6 +421,18 @@ export async function runAgent({
         return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
       }
       remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
+    }
+    // What's left that only the person can answer, never asked them before the start, stops the
+    // run for them once, all of the page's at one stop, before its model is asked anything of the
+    // page (SPEC 4.14). Carried on, the run answers them.
+    const stoppedFor = remembered.askedOf ?? [];
+    const unasked = ((await page.stopsFor?.()) ?? [])
+      .map(shownAs)
+      .filter((question) => !stoppedFor.includes(question));
+    const [first] = unasked;
+    if (first !== undefined) {
+      remembered.askedOf = [...stoppedFor, ...unasked];
+      return { ending: { why: 'asked', question: first }, log };
     }
     const shape = shapeOf(shown);
     unchanged = shape === before ? unchanged + 1 : 0;

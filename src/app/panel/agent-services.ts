@@ -78,6 +78,8 @@ export interface AgentDeps {
    * model's turn (`Driving.drafts`): a queued run's, as nobody's at the side panel to see a draft.
    */
   drafts?: Driving['drafts'];
+  /** The questions a queued run stops for, as nothing asked them before the start (`Driving`). */
+  asks?: Driving['asks'];
   /**
    * An employer that asks for no AI (SPEC 2.4): the sentence in the job's posting at an address
    * that says so, the company the application there is for, what the person chose at a company,
@@ -111,6 +113,7 @@ export function agentServices({
   namesAt,
   answeredAt,
   drafts,
+  asks,
   noAi,
   log,
   startsAt,
@@ -149,6 +152,7 @@ export function agentServices({
         ...(namesAt === undefined ? {} : { namesAt }),
         ...(answeredAt === undefined ? {} : { answeredAt }),
         ...(drafts === undefined ? {} : { drafts }),
+        ...(asks === undefined ? {} : { asks }),
         navigate: navigator(tabId),
       });
       return {

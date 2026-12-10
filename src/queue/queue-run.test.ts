@@ -187,6 +187,29 @@ describe('one application’s run in the queue', () => {
     expect(log).toEqual(['asked the model']);
   });
 
+  it('stops for what nothing asked before the start, keeping it on its row; carried on, answers it', async () => {
+    const log: string[] = [];
+    const onPage: AgentPage = {
+      ...application(log),
+      stopsFor: () => Promise.resolve(['Why Northwind?']),
+    };
+    const first = services([], onPage, log);
+
+    const stopped = await runQueued(queued(), first.given, learnedIn(log));
+
+    expect(stopped).toEqual({
+      state: 'paused',
+      why: 'asked',
+      question: 'Why Northwind?',
+      askedOf: ['Why Northwind?'],
+    });
+    expect(log).toEqual([]);
+    // Carried on with what its row kept: the model is asked, and writes it as the run goes on.
+    const next = services([step({ action: 'stop', reason: 'Done.' })], onPage, log);
+    await runQueued(queued({ askedOf: stopped.askedOf ?? [] }), next.given, learnedIn(log));
+    expect(log).toEqual(['asked the model']);
+  });
+
   it('stops for an assessment before its model is asked, keeping it on its row; carried on, goes past it (SPEC 2.4)', async () => {
     const log: string[] = [];
     const page = application(log);

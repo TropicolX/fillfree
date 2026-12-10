@@ -8,11 +8,11 @@ import { NotQueueable, queueable } from './rules';
 
 /**
  * What a pause keeps for the person: the question it asked, the site it was going to, what an
- * employer that asks for no AI said, or the assessments on its page; and the assessments its runs
- * have stopped for, which it keeps as it moves on.
+ * employer that asks for no AI said, or the assessments on its page; and the assessments and the
+ * questions its runs have stopped for, which it keeps as it moves on.
  */
 export type Paused = Partial<
-  Pick<QueueItem, 'question' | 'site' | 'noAi' | 'assessments' | 'toldOf'>
+  Pick<QueueItem, 'question' | 'site' | 'noAi' | 'assessments' | 'toldOf' | 'askedOf'>
 >;
 
 /** An application with why it paused or ended gone, and what its pause kept with it. */
@@ -155,8 +155,14 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
     }));
   }
 
-  /** Keeps what an application's run has learned: new words on a page, or a submit pressed. */
-  learned(id: string, what: { newWords: true } | { pressedAt: number }): Promise<QueueItem> {
+  /**
+   * Keeps what an application's run has learned: new words on a page, a submit pressed, or that it
+   * stopped for the application's capture card.
+   */
+  learned(
+    id: string,
+    what: { newWords: true } | { pressedAt: number } | { captureAsked: true },
+  ): Promise<QueueItem> {
     return this.update(id, what);
   }
 

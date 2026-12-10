@@ -182,6 +182,36 @@ describe('the agent’s run, as it happens', () => {
     expect(run.log).toEqual([]);
   });
 
+  it('stops once for what nothing asked before the start, and answers it when carried on', async () => {
+    const asked = ['What do you hope to learn?', 'Why Northwind?'];
+    const page = (): AgentPage => ({
+      ...application(),
+      stopsFor: () => Promise.resolve(asked),
+    });
+    const remembered = { newWords: false };
+
+    const stopped = await runAgent({
+      goal: GOAL,
+      page: page(),
+      model: scriptedProvider([]),
+      budget: BUDGET,
+      remembered,
+    });
+
+    expect(stopped.ending).toEqual({ why: 'asked', question: 'What do you hope to learn?' });
+    expect(remembered).toMatchObject({ askedOf: asked });
+
+    // Carried on: the run goes on to its model, as both were told of at the one stop.
+    const carried = await runAgent({
+      goal: GOAL,
+      page: page(),
+      model: scriptedProvider([step({ action: 'stop', reason: 'Done.' })]),
+      budget: BUDGET,
+      remembered,
+    });
+    expect(carried.ending).toEqual({ why: 'stopped', reason: 'Done.' });
+  });
+
   it('goes on as before when whoever is told fails', async () => {
     const model = scriptedProvider([
       step({ action: 'fill', id: 'e2', value: 'The routes.' }),
