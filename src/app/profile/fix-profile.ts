@@ -213,6 +213,16 @@ export function newEntryField(list: AddableList): string {
 /** The longest a skill's name is: one longer is a sentence. */
 export const SKILL_LONGEST = 100;
 
+/** What's said of a skill too long to be one: likely a few written without commas. */
+export const SKILL_TOO_LONG = `A skill is ${String(SKILL_LONGEST)} characters at most: put commas between them.`;
+
+/** The names written in a field of skills, as commas part them. */
+export const skillsIn = (text: string): string[] =>
+  text
+    .split(',')
+    .map((each) => each.trim())
+    .filter((each) => each !== '');
+
 /** What a fix holds a line each, as skills' ids are, without the empty ones. */
 export const linesOf = (text: string): string[] => text.split('\n').filter((line) => line !== '');
 
@@ -315,10 +325,14 @@ export function checkFix(
       .map((each) => each.trim())
       .filter((each) => each !== '');
     if (pieces.length === 0) errors['skills'] = 'Write a skill, or a few with commas between.';
-    else if (pieces.some((each) => each.length > SKILL_LONGEST)) {
-      errors['skills'] =
-        `A skill is ${String(SKILL_LONGEST)} characters at most: put commas between them.`;
-    }
+    else if (pieces.some((each) => each.length > SKILL_LONGEST)) errors['skills'] = SKILL_TOO_LONG;
+  }
+  // A skill written in "Add a skill" and not yet added is kept at "Done", so it's checked as one.
+  if (
+    field === 'skills' &&
+    skillsIn(values['adding'] ?? '').some((each) => each.length > SKILL_LONGEST)
+  ) {
+    errors['adding'] = SKILL_TOO_LONG;
   }
   // A whole role or degree is named: it can't be kept, or added, with dates alone.
   const [, list, , part] = ENTRY.exec(field) ?? [];
@@ -384,7 +398,7 @@ export function applyFix(
     // skill" and not yet added, as what's typed before "Done" is kept.
     const kept = new Set(linesOf(values['skills'] ?? ''));
     next.skills = next.skills.filter(({ id }) => kept.has(id));
-    addSkills(next, [...linesOf(values['added'] ?? ''), ...(values['adding'] ?? '').split(',')]);
+    addSkills(next, [...linesOf(values['added'] ?? ''), ...skillsIn(values['adding'] ?? '')]);
     return next;
   }
   if (field.startsWith('contact')) {

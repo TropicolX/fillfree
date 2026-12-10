@@ -154,6 +154,7 @@ function FixEditor({
         kept={values[name] ?? ''}
         added={values['added'] ?? ''}
         adding={addsSkills ? (values['adding'] ?? '') : undefined}
+        error={errors['adding']}
         onChange={(change) => {
           setValues((shown) => ({ ...shown, ...change }));
         }}

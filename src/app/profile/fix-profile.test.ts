@@ -10,6 +10,7 @@ import {
   removalOf,
   removeEntry,
   restoreEntry,
+  SKILL_TOO_LONG,
   valuesFor,
 } from './fix-profile';
 
@@ -179,6 +180,15 @@ describe('fixing skills the AI filled in', () => {
       'Card sorting',
     ]);
     expect(new Set(fixed.skills.map(({ id }) => id)).size).toBe(4);
+  });
+
+  it('says when a name written and not yet added is too long to be a skill, not a long list', () => {
+    expect(checkFix('skills', { adding: `Card sorting, ${'x'.repeat(101)}` })).toEqual({
+      adding: SKILL_TOO_LONG,
+    });
+    const many = Array.from({ length: 20 }, (_, each) => `Skill ${String(each)}`).join(', ');
+    expect(many.length).toBeGreaterThan(100);
+    expect(checkFix('skills', { adding: many })).toEqual({});
   });
 });
 

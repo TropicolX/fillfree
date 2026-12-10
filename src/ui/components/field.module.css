@@ -43,6 +43,19 @@
   padding-right: var(--target);
 }
 
+/* The box and a button beside it, such as "Add", level with each other; an error goes under
+   both. */
+.withAction {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.withAction > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 /* In a text area, the control sits at the top of its end, clear of the grip that resizes it. */
 .withEnd > .textarea + * {
   bottom: auto;
