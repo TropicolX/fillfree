@@ -7,6 +7,9 @@ import { giveResume } from './onboarding-steps';
  * highlighter sweeps in as the word first shows.
  */
 
+// Its tests are of the motion itself, which the rest run without (playwright.config.ts).
+test.use({ reducedMotion: 'no-preference' });
+
 /** When the title's highlighter starts to sweep, and when its word first shows, as CSS times. */
 function sweepAndWord(page: Page): Promise<{ sweep: string; shows: string }> {
   return page

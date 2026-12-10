@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { PRACTICE_POSTING } from '../src/app/onboarding/practice';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { bankShelf, giveResume, settled, storedSetting } from './onboarding-steps';
 
 /*
@@ -249,6 +249,7 @@ test('Stop stops it before the next field, and “Fill the rest” finishes it',
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await page.clock.install();
   await withAlexAtPractice(page, extensionId);
   // Time stands still, so the run waits after its first field until the test moves it on. A
@@ -429,6 +430,7 @@ test('when the card goes, the steps come back and nothing in the log rises in ag
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await withAlexAtPractice(page, extensionId);
   const panel = panelOf(page);
   await panel.getByRole('button', { name: 'Fill it' }).click();

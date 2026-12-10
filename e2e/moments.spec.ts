@@ -7,6 +7,9 @@ import { openGallery } from './gallery';
  * reduced motion each one is an instant change to the same final screen.
  */
 
+// Its tests are of the motion itself, which the rest run without (playwright.config.ts).
+test.use({ reducedMotion: 'no-preference' });
+
 /** Pixels either side of the highlighter's edge, which its rounding and smoothing may tint. */
 const CLEAR = 8;
 

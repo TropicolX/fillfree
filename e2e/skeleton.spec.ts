@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { openGallery } from './gallery';
 
 for (const theme of ['light', 'dark'] as const) {
@@ -6,6 +6,7 @@ for (const theme of ['light', 'dark'] as const) {
     page,
     extensionId,
   }) => {
+    await withMotion(page);
     await openGallery(page, extensionId, theme);
     const section = page.getByRole('region', { name: 'Loading' });
 

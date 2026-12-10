@@ -26,6 +26,17 @@ describe('what runs every check in full', () => {
     expect(inFull('src/engine/classify.ts', file)).toEqual(EVERY);
   });
 
+  it('but not for what no check reads in .github', () => {
+    expect(
+      inFull(
+        '.github/workflows/claude-code-review.yml',
+        '.github/workflows/secret-scan.yml',
+        '.github/ISSUE_TEMPLATE/bug-report.yml',
+        '.github/FUNDING.yml',
+      ),
+    ).toEqual([]);
+  });
+
   it('says which file made it', () => {
     expect(scope('lint', edited('README.md', 'pnpm-lock.yaml'))).toEqual({
       all: true,

@@ -23,7 +23,8 @@ const test = base.extend<{ openRouter: MockOpenRouter }>({
     await use(openRouter.browserArgs);
   },
 });
-test.use({ grantedSites: OPENROUTER_SITES });
+// Its tests are of the motion itself, which the rest run without (playwright.config.ts).
+test.use({ grantedSites: OPENROUTER_SITES, reducedMotion: 'no-preference' });
 
 const OPENROUTER = 'Free AI with OpenRouter';
 
