@@ -1,23 +1,67 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
+import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import type { Job } from '../../jobs/job';
+import { finder, isSet, type JobSearch } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
-import { EmptyState } from '../../ui/components/States';
+import { EmptyState, NothingFound } from '../../ui/components/States';
 import type { QueueItem } from '../../queue/item';
 import type { Live } from '../live';
 import type { NewJobs } from '../new-jobs';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
+import { useSearchAddress } from './search-address';
+import { SearchBar } from './SearchBar';
 
 /*
  * The feed's page (SPEC 4.3): every job fillfree keeps, newest first. It's read once
  * as the page opens, and again only at the person's word, so the list never moves under them
  * while the background's refresh keeps more: "Show 3 new jobs" brings those in. Opening it is
  * looking at the feed, so the rail's count goes, and what's new since the last look says so.
+ * Over the list, its search: the list shows what it finds, and the count line how many of all.
  */
+
+const NONE: readonly Job[] = [];
+
+const jobsCount = (count: number) => (count === 1 ? '1 job' : `${count.toLocaleString()} jobs`);
+
+/** How long the count waits to be said, so it's said once, as the typing stops. */
+const SAY_AFTER = 500;
+
+/** How long the region stays empty before it's given the words, for screen readers to notice. */
+const EMPTIED_FOR = 100;
+
+/**
+ * Words for a polite live region: what the count line says, once it has held for `SAY_AFTER`,
+ * and only after the search has changed, so opening the page says nothing. The region is emptied
+ * first, at once rather than with the next render, which could fold it into the words; so a new
+ * search with the same count is said again.
+ */
+function useSaidOnceSettled(words: string, search: JobSearch): string {
+  const [said, setSaid] = useState('');
+  const opened = useRef(search);
+  useEffect(() => {
+    if (search === opened.current) return;
+    let refill: ReturnType<typeof setTimeout> | undefined;
+    const timer = setTimeout(() => {
+      flushSync(() => {
+        setSaid('');
+      });
+      refill = setTimeout(() => {
+        setSaid(words);
+      }, EMPTIED_FOR);
+    }, SAY_AFTER);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(refill);
+    };
+  }, [words, search]);
+  return said;
+}
 
 /** What the feed's page reads, each a stand-in in tests. */
 export interface FeedServices {
@@ -35,12 +79,32 @@ export interface FeedServices {
   addToQueue: (job: Job) => Promise<unknown>;
 }
 
-type Shown = { is: 'loading' } | { is: 'failed' } | { is: 'shown'; jobs: Job[]; since: number };
+type Shown =
+  | { is: 'loading' }
+  | { is: 'failed' }
+  /** The jobs as read at `readAt`, and the person's last look before this one, `since`. */
+  | { is: 'shown'; jobs: Job[]; since: number; readAt: number };
 
 export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: FeedServices) {
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
+  const [search, setSearch] = useSearchAddress();
+  const searching = isSet(search);
+  const all = shown.is === 'shown' ? shown.jobs : NONE;
+  const readAt = shown.is === 'shown' ? shown.readAt : 0;
+  // Compiled once a search, so typing over thousands of jobs stays quick; "Posted" counts back
+  // from when the jobs were read, as the list is them as they were then.
+  const fits = useMemo(() => finder(search, readAt), [search, readAt]);
+  const found = useMemo(() => (searching ? all.filter(fits) : all), [all, fits, searching]);
+  const countLine = searching
+    ? `${found.length.toLocaleString()} of ${jobsCount(all.length)}`
+    : jobsCount(all.length);
+  const said = useSaidOnceSettled(
+    searching && found.length === 0 ? 'No jobs match this search.' : countLine,
+    search,
+  );
+  const bar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const gone = new AbortController();
@@ -52,7 +116,7 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
         // Seen as the jobs were read, not after: one kept in between is still new, and comes in
         // with "Show new jobs".
         fresh.seen(all[0]?.createdAt ?? since);
-        if (!gone.signal.aborted) setShown({ is: 'shown', jobs: all, since });
+        if (!gone.signal.aborted) setShown({ is: 'shown', jobs: all, since, readAt: Date.now() });
       } catch {
         if (!gone.signal.aborted) setShown({ is: 'failed' });
       }
@@ -67,7 +131,13 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
     const all = await jobs().catch(() => undefined);
     if (all === undefined) return;
     fresh.seen(all[0]?.createdAt ?? shown.since);
-    setShown({ is: 'shown', jobs: all, since: shown.since });
+    setShown({ is: 'shown', jobs: all, since: shown.since, readAt: Date.now() });
+  };
+
+  // The way pressed goes with the search, so the person carries on from its first field.
+  const clear = () => {
+    setSearch({});
+    bar.current?.querySelector('input')?.focus();
   };
 
   /** A job looked for, as kept: in its place in the list. */
@@ -110,23 +180,32 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
   }
   return (
     <div className={styles['feed']}>
+      <SearchBar ref={bar} search={search} jobs={shown.jobs} onChange={setSearch} />
       <div className={styles['summary']}>
-        <p className={styles['count']}>
-          {shown.jobs.length === 1 ? '1 job' : `${shown.jobs.length.toLocaleString()} jobs`}
-        </p>
+        <p className={styles['count']}>{countLine}</p>
+        {/* With nothing found, the state's own "Clear search" is the way. */}
+        {searching && found.length > 0 && (
+          <Button variant="link" onPress={clear}>
+            Clear search
+          </Button>
+        )}
+        <VisuallyHidden role="status">{said}</VisuallyHidden>
         {waiting > 0 && (
           <Button variant="secondary" onPress={() => void showNew()}>
             {waiting === 1 ? 'Show 1 new job' : `Show ${waiting.toLocaleString()} new jobs`}
           </Button>
         )}
       </div>
-      <FeedList
-        jobs={shown.jobs}
-        since={shown.since}
-        find={find}
-        queued={inQueue}
-        add={addToQueue}
-      />
+      {found.length === 0 ? (
+        <NothingFound
+          title="No jobs match this search."
+          action={{ label: 'Clear search', onPress: clear }}
+        >
+          Try fewer words, or fewer filters.
+        </NothingFound>
+      ) : (
+        <FeedList jobs={found} since={shown.since} find={find} queued={inQueue} add={addToQueue} />
+      )}
     </div>
   );
 }

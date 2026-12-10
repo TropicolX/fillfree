@@ -1,0 +1,161 @@
+/* The Jobs page's search (DESIGN.md section 7, "The Jobs page's search"): two fields, then the
+   filters as pills. */
+
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  container-type: inline-size;
+}
+
+/* "Role or company" and "Where", side by side, their tops level whatever is under either. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* Too narrow for two boxes a name fits in: one over the other. */
+@container (width < 440px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.filter {
+  display: inline-flex;
+}
+
+/* A filter's pill: a secondary pill saying its name, or what it's set to on the highlighter, as a
+   tab does. A 44px target. */
+.pill {
+  position: relative;
+  display: inline-flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  height: var(--target);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-button);
+  cursor: pointer;
+}
+
+.pill[data-set] {
+  border-color: var(--highlighter);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+/* Hover and press veil the pill with its own text colour, as the pill buttons do. */
+.pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.pill[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.pill[data-pressed]::after {
+  opacity: var(--veil-press);
+}
+
+.pill[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.pillWords {
+  max-width: var(--select-name-min);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  fill: none;
+  stroke: currentcolor;
+}
+
+/* A filter's floating list or panel: the menu's panel, as wide as what it holds. */
+.popover {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: var(--trigger-width);
+  max-width: var(--filter-list-width);
+  overflow: auto;
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow: var(--panel-shadow);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.popover[data-entering],
+.popover[data-exiting] {
+  opacity: 0;
+  transform: translateY(calc(var(--space-1) * -1));
+}
+
+/* The pay panel holds an amount, its currency and "a year" on one line: a dialog's width. After
+   `.popover`, which it widens. */
+.payPopover {
+  width: var(--dialog-width);
+  max-width: calc(100vw - var(--space-8));
+}
+
+/* The pay panel: the amount and its currency on a line, the checkbox, then "Done". */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-4);
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the dialog itself never shows focus; its controls do */
+  outline: none;
+}
+
+.panelLine {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+.payRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--currency-width) auto;
+  gap: var(--space-2);
+  align-items: end;
+  width: 100%;
+}
+
+/* "a year", level with the fields' boxes. */
+.perYear {
+  display: inline-flex;
+  align-items: center;
+  height: var(--target);
+  color: var(--panel-muted);
+  font: var(--type-body);
+}

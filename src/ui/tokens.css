@@ -208,6 +208,8 @@
   --field-short-width: 200px; /* added: a field for a short answer, such as a number */
   --select-name-width: 320px; /* added: a select of names, such as the profile shown */
   --select-name-min: 180px; /* added: the narrowest it gets before what's beside it goes under it */
+  --filter-list-width: 320px; /* added: the widest a filter's list gets */
+  --currency-width: 112px; /* added: a select of currency codes, "USD" and its chevron */
   --count-height: 20px; /* added: a count beside a page's name in the dashboard's rail */
   --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
   --feed-sources-width: 240px; /* added: the sources a job is on, beside it in the feed */

@@ -86,3 +86,29 @@ export function ErrorState({
     </div>
   );
 }
+
+/**
+ * A search that found nothing, in the list's place: the error state's words without its icon, as
+ * nothing went wrong, and the way back to everything.
+ */
+export function NothingFound({
+  title,
+  children,
+  action,
+}: {
+  /** What was looked for and not found: "No jobs match this search." */
+  title: string;
+  /** What to try instead, in one sentence. */
+  children: ReactNode;
+  action: Action;
+}) {
+  return (
+    <div className={styles['errorBody']}>
+      <p className={styles['errorTitle']}>{title}</p>
+      <p className={styles['errorText']}>{children}</p>
+      <Button variant="secondary" onPress={action.onPress}>
+        {action.label}
+      </Button>
+    </div>
+  );
+}
