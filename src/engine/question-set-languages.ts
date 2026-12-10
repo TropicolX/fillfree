@@ -557,11 +557,14 @@ const ITALIAN: readonly SetQuestion[] = [
     'Hai definito politiche di remunerazione?',
     'Hai esperienza con retribuzione e benefit?',
     'Come hai stimato il reddito attuale dell’azienda?',
-    // "In compenso" after a stop, a dash or a comma is "on the other hand", not pay.
+    // "In compenso" after a stop, a dash, a comma, a "but" or an "and" is "on the other
+    // hand", not pay.
     'Il ruolo prevede molte trasferte; in compenso, il venerdì si lavora da casa. Ti va bene?',
     'Il ruolo prevede trasferte, in compenso offriamo lo smart working. Ti va bene?',
     'Il ruolo è impegnativo! In compenso offriamo un bonus. Ti va bene?',
     'Molte trasferte – in compenso offriamo lo smart working. Ti va bene?',
+    'Molte trasferte, ma in compenso offriamo lo smart working. Ti va bene?',
+    'Il ruolo prevede trasferte e in compenso offriamo lo smart working. Ti va bene?',
     // Leaving anything but their job isn't why they'd leave.
     'Cosa ti spinge a lasciare un segno?',
     'Perché vuoi lavorare con noi?',
