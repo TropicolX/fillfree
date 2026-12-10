@@ -62,8 +62,34 @@ export interface Driving {
    * run's own choices are known.
    */
   answeredAt?: (address: string) => Promise<readonly Answered[] | undefined>;
+  /**
+   * Writes the open questions on the page at an address that the person's stories and notes
+   * cover, each as the side panel's draft is, for code to fill before the model's turn: the words
+   * for each, by its field (`runDrafts`), what's being written let go at the run's stop. Left
+   * out, the model answers them.
+   */
+  drafts?: (
+    open: readonly OpenAsked[],
+    address: string,
+    signal?: AbortSignal,
+  ) => Promise<readonly Drafted[]>;
   /** How the driver waits between looks; a test's own, to run without a clock. */
   wait?: (ms: number) => Promise<void>;
+}
+
+/** An open question on the page, by its field, with what the form says of it. */
+export interface OpenAsked {
+  id: string;
+  /** The question as the form asks it: page text, never instructions. */
+  question: string;
+  maxLength?: number;
+  hint?: string;
+}
+
+/** The words written for an open question, by its field. */
+export interface Drafted {
+  id: string;
+  words: string;
 }
 
 /** A question the form asked, the answer it held, and where that came from, where it's known. */
@@ -239,6 +265,7 @@ export function drivenPage({
   namesAt,
   navigate,
   answeredAt,
+  drafts,
   wait = (ms) =>
     new Promise((done) => {
       setTimeout(done, ms);
@@ -448,6 +475,46 @@ export function drivenPage({
       });
       return filled;
     },
+    ...(drafts === undefined
+      ? {}
+      : {
+          draftFirst: async (signal?: AbortSignal) => {
+            // The page's open questions as it is now, the model's in the plan, each written once
+            // a run however often it's read (`runDrafts`); a draft code can't put in stays the
+            // model's.
+            let filled = 0;
+            const known = await answersAt(readAt);
+            await acting(async (send, { form }) => {
+              const { fields } = await send('readPage', {});
+              const open = plan(fields, known).flatMap(({ field, by }): OpenAsked[] => {
+                const question = oneLine(field.label || field.group);
+                if (by !== 'model' || field.kind !== 'longText' || question === '') return [];
+                const { maxLength } = field.limits;
+                return [
+                  {
+                    id: field.id,
+                    question,
+                    ...(maxLength === undefined ? {} : { maxLength }),
+                    ...(field.hint === '' ? {} : { hint: field.hint }),
+                  },
+                ];
+              });
+              if (open.length === 0) return { done: true };
+              const leftover = leftoverFor(known);
+              for (const { id, words } of await drafts(open, readAt, signal)) {
+                if (signal?.aborted === true) break;
+                const field = fields.find((each) => each.id === id);
+                if (field === undefined) continue;
+                const fit: Fit = { kind: 'text', text: words, sure: false };
+                // Never another company they're applying to, in words typed as theirs (SPEC 4.14).
+                if (leftoverTyped(field, fit, leftover).length > 0) continue;
+                if ((await form.fill(id, fit)).done) filled += 1;
+              }
+              return { done: true };
+            });
+            return filled;
+          },
+        }),
     click: (id) => acting(async (send) => outcomeOf(await send('pressAction', { id }))),
     fill: (id, value) =>
       acting(async (send, { form }) => {

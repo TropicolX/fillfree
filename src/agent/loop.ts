@@ -42,6 +42,12 @@ export interface AgentPage {
   }>;
   /** Code first: fills what the profile and the saved answers cover here, and says how many. */
   codeFirst(): Promise<number>;
+  /**
+   * Then the open questions the person's stories and notes cover, each written from one on their
+   * AI as the side panel's draft is, and says how many it filled. Left out, the model answers them.
+   * A stop lets go of what's being written, and nothing more goes in.
+   */
+  draftFirst?(signal?: AbortSignal): Promise<number>;
   click(id: string): Promise<Outcome>;
   fill(id: string, value: string): Promise<Outcome>;
   scroll(direction: 'up' | 'down'): Promise<Outcome>;
@@ -53,6 +59,9 @@ export interface AgentPage {
    */
   sent(): Promise<'sent' | 'not-sent' | 'unknown'>;
 }
+
+/** Whether the person has stopped the run: read afresh, as a stop can come during any wait. */
+const stoppedBy = (signal: AbortSignal | undefined) => signal?.aborted === true;
 
 /** How much a run may take: turns, and milliseconds. */
 export interface Budget {
@@ -143,6 +152,8 @@ export type OneAction = Exclude<Action, { action: 'fill_page' | 'ask_user' | 'st
  */
 export type RunEvent =
   | { is: 'code'; filled: number }
+  /** What code filled with answers written from what the person told fillfree. */
+  | { is: 'drafted'; filled: number }
   | { is: 'doing'; action: OneAction; element?: AgentElement }
   | { is: 'done'; action: OneAction; element?: AgentElement; outcome: Outcome };
 
@@ -384,6 +395,21 @@ export async function runAgent({
       const told = onPage.length > PAGE_MOST ? [whole] : [...new Set(onPage.map(toldOf))];
       remembered.toldOf = [...toldBefore.filter((each) => !told.includes(each)), ...told];
       return { ending: { why: 'paused', pause: { why: 'assessment', found } }, log };
+    }
+    // The open questions their stories and notes cover are written from them once nothing holds
+    // the run here, before its model is asked anything of the page (SPEC 4.14), and are new words.
+    const drafted = (await page.draftFirst?.(signal)) ?? 0;
+    if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
+    if (drafted > 0) {
+      announce({ is: 'drafted', filled: drafted });
+      done.push(
+        `fillfree wrote ${String(drafted)} answer${drafted === 1 ? '' : 's'} from what the person told it`,
+      );
+      shown = await page.read();
+      if (shown.blocker !== undefined) {
+        return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
+      }
+      remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
     }
     const shape = shapeOf(shown);
     unchanged = shape === before ? unchanged + 1 : 0;

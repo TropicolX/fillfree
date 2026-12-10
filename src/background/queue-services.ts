@@ -1,11 +1,14 @@
 import { chatGptAccount } from '../ai/chatgpt/browser-account';
 import { Connections, forWork, providerFor } from '../ai/connections';
 import { UsageLog } from '../ai/usage-log';
-import { queuedAnswers, queueAnswersOf } from '../app/answers';
+import { runOnYourAi } from '../ai/your-ai';
+import { profileInUse, queuedAnswers, queueAnswersOf } from '../app/answers';
 import { agentPolicy } from '../app/panel/agent-policy';
 import type { AgentServices } from '../app/panel/agent-run';
 import { agentServices } from '../app/panel/agent-services';
 import { jobReads } from '../app/job-reads';
+import { applicationAt } from '../app/panel/drafts';
+import { runDrafts } from '../app/run-drafts';
 import { BankRepository } from '../bank/repository';
 import { theirsIn } from '../companies/applying';
 import { noAiChoiceAt } from '../companies/no-ai-choice';
@@ -23,6 +26,9 @@ import { SecretStore } from '../secrets/secret-store';
 import { getDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
 import { RecordsRepository } from '../tracker/records-repository';
+import { ChangesRepository } from '../writing/changes-repository';
+import { writeAnswer } from '../writing/checked';
+import { openingsFor } from '../writing/openings';
 
 /*
  * The agent's services for a queued application, as the side panel gives its runs
@@ -31,6 +37,9 @@ import { RecordsRepository } from '../tracker/records-repository';
  * is left out: it's too light to drive a page, and isn't there in the background. Nothing is
  * ringed on the page, as nobody watches a queued run.
  */
+
+/** How long one draft's request may take, as on the side panel. */
+const WRITING_TAKES_AT_MOST = 20_000;
 
 /** The services for each queued application's run, in its tab. */
 export function queueServices(): (item: QueueItem, tabId: number) => AgentServices {
@@ -50,6 +59,7 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
     files: new FilesRepository(db),
   };
   const jobs = new JobsRepository(db);
+  const changes = new ChangesRepository(db);
   // The queue's applications, for whose names count where an answer is checked (SPEC 4.14).
   const queue = new QueueRepository(db);
   /** The person's answers, for the item's job and the company it's for (`queuedAnswers`). */
@@ -70,6 +80,37 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
   const whereIs = (address: string) => {
     const posting = postingAt(address);
     return posting === undefined ? Promise.resolve(undefined) : whereIsJob(posting);
+  };
+  /**
+   * An application's drafts: each open question its stories and notes cover, written on their AI
+   * from the bank as it is then, with the side panel's request and checks, logged against it.
+   */
+  const draftsFor = (item: QueueItem) => {
+    const application = applicationAt(item.address, item.title);
+    return runDrafts({
+      entries: () => sources.bank.list(),
+      profile: () => profileInUse(sources),
+      ...(item.jobId === undefined ? {} : { jobId: item.jobId }),
+      polish: () => settings.get('writingPolish'),
+      chosen: () => settings.get('voiceChosen'),
+      changes: (profileId) => changes.under(profileId),
+      // How they opened at other applications than this one, its record kept at its own page.
+      openings: async (question, _, kind) =>
+        openingsFor(await records.list(), question, item.address, kind),
+      write: (answering, stop) =>
+        writeAnswer(answering, (task) =>
+          runOnYourAi(task, {
+            connections,
+            build: (connection) => providerFor(connection, working),
+            log: usage,
+            ...(application === undefined ? {} : { application }),
+            signal: AbortSignal.any([
+              AbortSignal.timeout(WRITING_TAKES_AT_MOST),
+              ...(stop === undefined ? [] : [stop]),
+            ]),
+          }),
+        ),
+    });
   };
   return (item, tabId) => {
     // Its job's posting and company, read as the side panel reads them: the company from the job
@@ -94,6 +135,7 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       keepRecord: (input) => records.keep(input),
       companyAt: reads.companyAt,
       answeredAt: async (address) => (await records.at(address))?.answers,
+      drafts: draftsFor(item),
       log: usage,
       startsAt: item.address,
       policy: () => agentPolicy(settings, records),
