@@ -51,6 +51,8 @@ const WHY_WORDS: Readonly<Record<TellTale, string>> = {
     'says they did more than they told fillfree: say what they did as their own words do, and no more strongly',
   'a job left, told as now':
     'tells a job they’ve left as if they’re still there: say what they did there in the past tense',
+  'fillfree named':
+    'names fillfree or what they tapped on it, which the employer never sees: say what drew them or what they did, not how they told fillfree',
 };
 
 /**

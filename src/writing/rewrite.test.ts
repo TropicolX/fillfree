@@ -44,6 +44,18 @@ describe('the request that rewrites tell-tale sentences', () => {
     expect(user?.content).toContain(block('the whole answer, as written', DRAFT));
   });
 
+  it('asks for a sentence that names fillfree or a tap to say the thing itself', async () => {
+    const draft = 'I tapped the people as the reason. I grew up on the island ferries.';
+    const provider = scriptedProvider([{ value: { sentences: ['a'] } }]);
+    await runTask(rewriteTask(draft, tellTalesIn(draft, 'The people')), {
+      connected: [provider],
+      log: { record: () => Promise.resolve() },
+    });
+    expect(provider.requests[0]?.messages[1]?.content).toContain(
+      '1. I tapped the people as the reason.\n   Why: names fillfree or what they tapped on it, which the employer never sees: say what drew them or what they did, not how they told fillfree.',
+    );
+  });
+
   it('asks for no more of their gender than the sentence shows', () => {
     expect(REWRITE_SYSTEM).toContain(
       'and the same person speaking, saying no more of their gender than the sentence does.',
