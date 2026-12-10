@@ -1,5 +1,8 @@
 import type { UsageApplication } from '../../ai/usage-log';
 import type { BankEntry } from '../../bank/entry';
+import { isNeverGuessed } from '../../engine/classify';
+import type { Step } from '../../engine/plan';
+import type { Profile } from '../../profiles/profile';
 import { byFit, fitOf } from '../../questions/best-fit';
 import type { QuestionKind } from '../../questions/kind-names';
 import { kindFromWording } from '../../questions/kinds';
@@ -7,6 +10,7 @@ import { whatToAsk, type Asking } from '../../questions/missing';
 import { fitting, STORY_THEMES, themeOf } from '../../questions/themes';
 import { pageOf } from '../../tracker/records-repository';
 import { isChanged, kindOfQuestion, type NewDraftChange } from '../../writing/draft-change';
+import { fromResume } from '../../writing/from-resume';
 import {
   ENDS,
   toCalibrate,
@@ -18,6 +22,7 @@ import {
 import { twoFit, type Answering, type Told, type Versions } from '../../writing/write';
 import { nameOf } from '../stories/story-rows';
 import { forThisJob } from './capture';
+import { cardsFor } from './cards';
 import type { Draft } from './seen';
 import type { StoryAsking } from './telling';
 
@@ -189,6 +194,30 @@ export function applicationAt(
 
 /** Whether a draft is shown: one of their own words that has none leaves the box empty, as before. */
 export const shows = ({ state, words }: Draft) => state !== 'own' || words !== '';
+
+/**
+ * The questions of a look a draft may be written for from the resume (DESIGN 6, "Other ways to
+ * answer"), by field ID: an open box of several lines, of a kind a resume speaks to, where a line
+ * of the resume shares a word with it (`fromResume`). Never one whose field fillfree never guesses
+ * (SPEC 2.4), whatever its wording reads as: its own card asks it.
+ */
+export const resumableIn = (
+  steps: readonly Step[],
+  profile: Profile | undefined,
+  kindOf: KindOf,
+): string[] =>
+  cardsFor(steps).flatMap(({ id, question, ask }) => {
+    const step = steps.find(({ field }) => field.id === id);
+    const kind = kindOf(question);
+    const open = ask.with === 'words' && ask.lines === 'several';
+    return open &&
+      step !== undefined &&
+      !isNeverGuessed(step.topic) &&
+      kind !== undefined &&
+      fromResume(question, kind, profile) !== undefined
+      ? [id]
+      : [];
+  });
 
 /** The themes a story is on besides a question's, by name as a line says them ("helping someone"). */
 export const coveredBesides = (kinds: readonly string[], question: string): string[] => {

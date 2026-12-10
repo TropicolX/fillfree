@@ -22,6 +22,8 @@ import { searching } from './searching';
 import { capturing } from './capturing';
 import { cardNow, cardsFor } from './cards';
 import { drafting } from './drafting';
+import { resumableIn } from './drafts';
+import { fromResume } from '../../writing/from-resume';
 import { done, startOf } from './start';
 import { noting } from './noting';
 import { tapping } from './tapping';
@@ -427,6 +429,10 @@ export function createApplication({
         undone: null,
         changeable: false,
         canTone: write !== undefined && asking?.canHear === true,
+        resumable:
+          ai.write !== undefined && asking?.canHear === true
+            ? resumableIn(steps, read.profile, kindOf)
+            : [],
         noAi: here,
         told: toldHere,
         changing: null,
@@ -661,6 +667,22 @@ export function createApplication({
         if (seen.is !== 'application' || cardShown(seen.tabId, seen.title) !== id) return;
         const captures = capturesOf.tell(seen.tabId, seen.title, id);
         if (captures !== undefined) show({ ...seen, ...captures });
+      }),
+    /**
+     * "Draft from my resume for now" on a question's card (DESIGN 6, "Other ways to answer"): its
+     * draft from the line of their resume that best answers it. A press while the page is busy
+     * waits for it, as `tell` does, and counts only where its question's card is still the one
+     * shown and may still have it.
+     */
+    resume: (id: string): Promise<void> =>
+      whenFree(() => {
+        if (seen.is !== 'application' || cardShown(seen.tabId, seen.title) !== id) return;
+        const card = cardsFor(seen.steps).find((one) => one.id === id);
+        if (card === undefined || !seen.resumable.includes(id)) return;
+        const kind = capturesOf.kindsAt(seen)(card.question);
+        const entry =
+          kind === undefined ? undefined : fromResume(card.question, kind, desk.held?.profile);
+        if (kind !== undefined && entry !== undefined) draft.resume(card, kind, entry);
       }),
     /**
      * "Write my own answers" or "Use my AI anyway" where an employer asks for no AI (DESIGN 6):

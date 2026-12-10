@@ -28,7 +28,7 @@ const RESUME = 'resume:';
  * Whether an entry is a line of the resume. Their AI is always asked whether it answers the
  * question: code picks it by the words it shares, which can't tell.
  */
-export const isFromResume = ({ id }: Told): boolean => id.startsWith(RESUME);
+export const isFromResume = ({ id }: Pick<Told, 'id'>): boolean => id.startsWith(RESUME);
 
 /** The most a label holds, as the bank's entries have it. */
 const LABEL = 120;
