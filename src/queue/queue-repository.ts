@@ -7,17 +7,19 @@ import { ANSWERS_MOST, QueueItem, type QueueInput } from './item';
 import { NotQueueable, queueable } from './rules';
 
 /**
- * What a pause keeps for the person: the question it asked, the site it was going to, what an
- * employer that asks for no AI said, or the assessments on its page; and the assessments and the
- * questions its runs have stopped for, which it keeps as it moves on.
+ * What a pause keeps for the person: the code of the error it stopped on, the question it asked,
+ * the site it was going to, what an employer that asks for no AI said, or the assessments on its
+ * page; and the assessments and the questions its runs have stopped for, which it keeps as it
+ * moves on.
  */
 export type Paused = Partial<
-  Pick<QueueItem, 'question' | 'site' | 'noAi' | 'assessments' | 'toldOf' | 'askedOf'>
+  Pick<QueueItem, 'code' | 'question' | 'site' | 'noAi' | 'assessments' | 'toldOf' | 'askedOf'>
 >;
 
 /** An application with why it paused or ended gone, and what its pause kept with it. */
 const settled = ({
   why: _why,
+  code: _code,
   question: _asked,
   site: _site,
   noAi: _said,

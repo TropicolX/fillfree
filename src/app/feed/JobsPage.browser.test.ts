@@ -7,6 +7,8 @@ import { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { ShownAt } from '../../errors/Failure';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { NewJobs } from '../new-jobs';
 import { JobsPage } from './JobsPage';
 
@@ -63,11 +65,12 @@ function counting() {
 }
 
 /** The queue as the page reads it, with what's added kept in `added`. */
-function queueOf(queued: ReadonlyMap<string, QueueItem['state']> = new Map()) {
+function queueOf(queued: ReadonlyMap<string, QueueItem['state']> = new Map(), fails = false) {
   const added: string[] = [];
   return {
     queued: { subscribe: () => () => undefined, value: () => queued },
     addToQueue: (each: Job) => {
+      if (fails) return Promise.reject(new Error('The queue can’t be written to.'));
       added.push(each.title);
       return Promise.resolve();
     },
@@ -87,15 +90,20 @@ function show(
   const shown = createRoot(host);
   root = shown;
   flushSync(() => {
+    // On the Jobs page, as the dashboard gives it (`SHOWN_ON`).
     shown.render(
-      createElement(JobsPage, {
-        jobs,
-        seenAt: () => Promise.resolve(seenAt),
-        fresh: counted.fresh,
-        lookUp,
-        queued: queue.queued,
-        addToQueue: queue.addToQueue,
-      }),
+      createElement(
+        ShownAt.Provider,
+        { value: { step: 'jobs' } },
+        createElement(JobsPage, {
+          jobs,
+          seenAt: () => Promise.resolve(seenAt),
+          fresh: counted.fresh,
+          lookUp,
+          queued: queue.queued,
+          addToQueue: queue.addToQueue,
+        }),
+      ),
     );
   });
   return counted;
@@ -221,6 +229,7 @@ describe('the feed’s page', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t read your jobs. Reload the page to try again.');
+    await expectReportIt('E125', 'jobs');
   });
 
   it('applies where the employer’s page is known, and looks for it at the person’s press where it isn’t', async () => {
@@ -293,11 +302,30 @@ describe('the feed’s page', () => {
       name: 'Try again to find where to apply: Harbour Pilot',
     });
     await expect.element(again).toHaveTextContent('Couldn’t reach the boards. Try again.');
+    await expectReportIt('E602', 'jobs');
     await userEvent.click(again);
 
     await expect
       .element(page.getByRole('link', { name: 'Open the listing: Harbour Pilot' }))
       .toBeVisible();
     expect(tries).toBe(2);
+  });
+
+  it('says so where a job couldn’t be added to the queue, with its code under its press', async () => {
+    const onBoard = job(4, 104, {
+      source: 'greenhouse',
+      sourceId: 'northwind/4',
+      listing: 'https://job-boards.greenhouse.io/northwind/jobs/4',
+    });
+    show(() => Promise.resolve([onBoard]), 0, undefined, queueOf(new Map(), true));
+
+    await userEvent.click(page.getByRole('button', { name: 'Add to your queue: Fleet Planner 4' }));
+
+    await expect
+      .element(
+        page.getByRole('button', { name: 'Try again to add to your queue: Fleet Planner 4' }),
+      )
+      .toHaveTextContent('Couldn’t add it. Try again');
+    await expectReportIt('E126', 'jobs');
   });
 });

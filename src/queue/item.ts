@@ -69,6 +69,14 @@ export const QueueItem = z.object({
    */
   why: z.string().min(1).max(60).optional(),
   /**
+   * The code of the error it stopped on, where it stopped on one, as the side panel showed it
+   * (DESIGN 7), for the queue's page to show under why. Gone once it moves on.
+   */
+  code: z
+    .string()
+    .regex(/^E[1-6]\d{2}$/u)
+    .optional(),
+  /**
    * The question the agent asked, where it paused for one only the person can answer, as it put
    * it, for the queue's page to show. Gone once the application moves on.
    */

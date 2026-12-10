@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -24,30 +26,34 @@ export function QueueAction({
 }) {
   const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState(false);
+  const shown = useContext(ShownAt);
   const address = whereToApply(job);
   if (address === undefined || !queueable(address).ok || queued === 'ended') return null;
   if (queued !== undefined) return <p className={styles['queued']}>In your queue</p>;
   return (
-    <button
-      type="button"
-      className={styles['apply']}
-      disabled={adding}
-      aria-label={`${failed ? 'Try again to add' : 'Add'} to your queue: ${job.title}`}
-      onClick={() => {
-        setAdding(true);
-        setFailed(false);
-        // Kept, its press stays off until the queue is read again and its row says it's in, so a
-        // second press can't add it twice; not, it says so.
-        add(job).then(
-          () => undefined,
-          () => {
-            setAdding(false);
-            setFailed(true);
-          },
-        );
-      }}
-    >
-      {failed ? 'Couldn’t add it. Try again' : 'Add to queue'}
-    </button>
+    <div className={styles['way']}>
+      <button
+        type="button"
+        className={styles['apply']}
+        disabled={adding}
+        aria-label={`${failed ? 'Try again to add' : 'Add'} to your queue: ${job.title}`}
+        onClick={() => {
+          setAdding(true);
+          setFailed(false);
+          // Kept, its press stays off until the queue is read again and its row says it's in, so a
+          // second press can't add it twice; not, it says so.
+          add(job).then(
+            () => undefined,
+            () => {
+              setAdding(false);
+              setFailed(true);
+            },
+          );
+        }}
+      >
+        {failed ? ERRORS.queueAddUnkept.words : 'Add to queue'}
+      </button>
+      {failed && <ErrorCode error={ERRORS.queueAddUnkept} {...shown} />}
+    </div>
   );
 }

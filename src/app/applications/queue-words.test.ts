@@ -100,6 +100,12 @@ describe('the queue’s words', () => {
         'needs-you',
         'Your AI couldn’t answer, so it stopped there.',
       ],
+      // A failure that wasn't its AI's, as the side panel says it.
+      [
+        { state: 'paused', why: 'ai-unknown' },
+        'needs-you',
+        'fillfree couldn’t carry on here, so it stopped. Try again.',
+      ],
       [
         { state: 'paused', why: 'asked', question: 'Which office would you work from?' },
         'needs-you',

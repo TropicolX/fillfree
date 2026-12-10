@@ -1,4 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
@@ -91,11 +93,7 @@ export function JobsPage({ jobs, seenAt, fresh, lookUp, queued, addToQueue }: Fe
     );
   }
   if (shown.is === 'failed') {
-    return (
-      <p className={styles['problem']} role="alert">
-        fillfree couldn’t read your jobs. Reload the page to try again.
-      </p>
-    );
+    return <Failure error={ERRORS.jobsUnread} className={styles['problem']} step="jobs" />;
   }
   if (shown.jobs.length === 0) {
     return (

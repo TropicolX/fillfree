@@ -1,4 +1,5 @@
-import { useId, useMemo, useState } from 'react';
+import { useContext, useId, useMemo, useState } from 'react';
+import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import styles from './applications.module.css';
 import { allowanceWords, type AllowanceToday } from './allowance-words';
@@ -51,6 +52,7 @@ export function QueueSection({
   allowance?: AllowanceToday | undefined;
 }) {
   const heading = useId();
+  const shown = useContext(ShownAt);
   // Whether what's up next is still being read for what it asks (`BeforeStart`).
   const [checking, setChecking] = useState(false);
   const waiting = useMemo(
@@ -127,6 +129,7 @@ export function QueueSection({
                   <p className={styles['title']}>{item.title}</p>
                   {company !== undefined && <p className={styles['meta']}>{company}</p>}
                   {words !== undefined && <p className={styles['words']}>{words}</p>}
+                  {item.code !== undefined && <ErrorCode error={{ code: item.code }} {...shown} />}
                   {group === 'ready' && answers !== undefined && <ReadyAnswers answers={answers} />}
                   {/* Fresh with each change to the row, so a way pressed is offered again where
                       it pauses again, as the page may not have seen it move. */}
