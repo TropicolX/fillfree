@@ -8,6 +8,7 @@ import { Profile } from '../profiles/profile';
 import { languageOf } from '../questions/language';
 import { SAMPLE_QUESTIONS } from '../questions/sample-set';
 import { writeAnswer, writeTwo, type Checked } from './checked';
+import { fromResume } from './from-resume';
 import { voiceFor, voiceLines } from './voice';
 import type { Told } from './write';
 
@@ -322,6 +323,29 @@ describe.runIf(key)('an answer written live', () => {
       ).toEqual([NOT_AN_ANSWER, NOT_AN_ANSWER]);
       const fits = await writeAnswer({ question, entry: STORY, polish: 'polish' }, ask);
       expect(fits?.ok, JSON.stringify(fits)).toBe(true);
+    },
+  );
+
+  it(
+    'writes from the line of their resume that answers a question, and says where the line doesn’t',
+    { timeout: 180_000 },
+    async () => {
+      const ask = <T>(task: Parameters<typeof runTask<T>>[0]) =>
+        runTask(task, { connected: [claude], log: { record: () => Promise.resolve() } });
+      const draftOf = async (question: string) => {
+        const entry = fromResume(question, 'a-time-when', PROFILE);
+        if (entry === undefined) throw new Error(`no line for: ${question}`);
+        return { entry, checked: await writeAnswer({ question, entry, polish: 'polish' }, ask) };
+      };
+
+      const refit = await draftOf('Tell us about a time you organised a big piece of work.');
+      expect(refit.entry.words).toBe('Organised the winter refit of two ferries.');
+      expect(refit.checked?.ok, JSON.stringify(refit.checked)).toBe(true);
+
+      // The line shares "safety" with the question, and says nothing of a disagreement.
+      const drills = await draftOf('Tell us about a time you disagreed with someone about safety.');
+      expect(drills.entry.words).toBe('Prioritised safety drills for every new deckhand.');
+      expect(drills.checked).toEqual({ ok: false, why: 'not an answer to it' });
     },
   );
 
