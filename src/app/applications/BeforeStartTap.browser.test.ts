@@ -1,0 +1,243 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import type { Topic } from '../../engine/classify';
+import { Profile } from '../../profiles/profile';
+import { QueueItem } from '../../queue/item';
+import type { QuestionKind } from '../../questions/kind-names';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import type { KeptTapKind } from '../panel/seen';
+import { tapFacts } from '../panel/tap-facts';
+import { BeforeStart, type StartAsking } from './BeforeStart';
+import type { CaptureAsked } from './start-questions';
+
+/*
+ * The tap cards asked before a made-up queue starts (DESIGN 7): the side panel's tap card, inside
+ * the step's card, for how they work, about them, an opinion or a skill check that nothing
+ * they've told answers.
+ */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const DRILL = 'How do you approach a safety drill?';
+const WINTER = 'What do you think about night crossings in winter?';
+
+const waiting = (id: string, title: string) =>
+  QueueItem.parse({
+    id,
+    createdAt: 1,
+    updatedAt: 1,
+    address: `https://job-boards.greenhouse.io/northwind/jobs/${id}`,
+    title,
+  });
+const QUEUE = [waiting('1', 'Fleet Planner'), waiting('2', 'Harbour Pilot')];
+
+/** A made-up deck officer, with one job on the resume and no tools named. */
+const DECK_OFFICER = Profile.parse({
+  id: 'p1',
+  createdAt: 1,
+  updatedAt: 1,
+  name: 'Deck officer',
+  contact: { fullName: 'Ola Brennan', email: 'ola.b@example.com' },
+  experience: [
+    {
+      id: 'j1',
+      company: 'Harbour Ferries',
+      title: 'Deck officer',
+      start: '2019-09',
+      current: true,
+    },
+  ],
+});
+
+/** A tap card's capture, with its questions as the step's read gives them. */
+const capture = (
+  question: string,
+  kind: 'how-you-work' | 'opinion',
+  from: string[],
+): CaptureAsked => ({
+  question,
+  kind,
+  topic: 'question',
+  tap: tapFacts(question, kind, { profile: DECK_OFFICER, entries: [], today: new Date() }),
+  from,
+});
+
+interface Shelved {
+  kind: KeptTapKind;
+  words: string;
+  taps: readonly string[];
+  profileId: string | null;
+}
+
+/**
+ * The step over the tap cards given, read again after each is done with: each answer kept under
+ * its question's words goes in `kept`, each put on a shelf in `shelved`, and each kind turned off
+ * in `off`. A capture whose question has a kept answer isn't asked again, as a run then fills it.
+ */
+function show(captures: readonly CaptureAsked[], { held = false, failing = 0 } = {}) {
+  // The first `failing` keeps fail, as a store that can't be written to would.
+  let fails = failing;
+  const kept: { question: string; topic: Topic; words: string }[] = [];
+  // Where `held`, each keep waits for `release` before it's kept.
+  const waiting: (() => void)[] = [];
+  const release = () => {
+    for (const keep of waiting.splice(0)) keep();
+  };
+  const shelved: Shelved[] = [];
+  const off: QuestionKind[] = [];
+  const asking: StartAsking = {
+    asks: () =>
+      Promise.resolve({
+        cards: [],
+        asked: [],
+        pieces: [],
+        captures: captures.filter(
+          ({ kind, question }) =>
+            !off.includes(kind) && !kept.some((answer) => answer.question === question),
+        ),
+        profile: DECK_OFFICER,
+      }),
+    save: () => Promise.resolve(),
+    keep: (answer) =>
+      fails-- > 0
+        ? Promise.reject(new Error('The answer couldn’t be kept.'))
+        : held
+          ? new Promise((done) => {
+              waiting.push(() => {
+                done(kept.push(answer));
+              });
+            })
+          : Promise.resolve(kept.push(answer)),
+    settle: () => Promise.resolve(),
+    telling: {
+      keep: () => Promise.resolve({ id: 'story-1' }),
+      shelve: (given) => Promise.resolve(shelved.push(given)),
+      turnOff: (kind) => Promise.resolve(off.push(kind)),
+    },
+  };
+  const host = document.createElement('main');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(createElement(BeforeStart, { waiting: QUEUE, asking }));
+  });
+  return {
+    kept,
+    shelved,
+    off,
+    release,
+    step: page.getByRole('region', { name: /^Before fillfree starts/ }),
+  };
+}
+
+const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+describe('the tap cards asked before a queue starts', () => {
+  it('asks a tap card inside the step’s card, and keeps its answer for the runs and on its shelf', async () => {
+    const { kept, shelved, step } = show([capture(DRILL, 'how-you-work', ['1', '2'])]);
+
+    await expect.element(step.getByRole('heading', { level: 4 })).toHaveTextContent(DRILL);
+    await expect.element(step.getByText('How do you treat it?')).toBeVisible();
+    await expect.element(step.getByText('Asked by Fleet Planner and Harbour Pilot.')).toBeVisible();
+    // Under the step's own heading, not the panel's card title.
+    await expect.element(page.getByText('One for you')).not.toBeInTheDocument();
+    await expect.element(button('Skip this question')).toBeVisible();
+    await expect.element(button('I’ll type it myself')).not.toBeInTheDocument();
+
+    await page.getByRole('radio', { name: 'A habit' }).click();
+    await page
+      .getByLabelText('In a line, how you do it')
+      .fill('I walk the muster list the night before.');
+    await button('Write it').click();
+    const draft = page.getByLabelText('The answer');
+    await expect.element(draft).toBeVisible();
+    const words = (draft.element() as HTMLTextAreaElement).value;
+    expect(words).toContain('It’s a habit for me.');
+    expect(words).toContain('I walk the muster list the night before.');
+    await button('Use this').click();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(kept).toEqual([{ question: DRILL, topic: 'question', words }]);
+    expect(shelved).toEqual([{ kind: 'how-you-work', words, taps: ['A habit'], profileId: 'p1' }]);
+  });
+
+  it('keeps an answer once, however many times “Use this” is pressed while it’s kept', async () => {
+    const { kept, shelved, step, release } = show([capture(DRILL, 'how-you-work', ['1'])], {
+      held: true,
+    });
+    await page.getByRole('radio', { name: 'A habit' }).click();
+    await button('Write it').click();
+
+    await button('Use this').click();
+    await button('Use this').click();
+    release();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(kept).toHaveLength(1);
+    expect(shelved).toHaveLength(1);
+  });
+
+  it('can be used again where keeping it failed', async () => {
+    const { kept, step } = show([capture(WINTER, 'opinion', ['2'])], { failing: 1 });
+    await page.getByLabelText('Your view, in a line').fill('Slower, with a second lookout on.');
+    await button('Write it').click();
+
+    await button('Use this').click();
+    await expect.element(page.getByLabelText('The answer')).toBeVisible();
+    expect(kept).toEqual([]);
+    await button('Use this').click();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(kept).toHaveLength(1);
+  });
+
+  it('keeps an opinion for the runs alone, as it has no shelf', async () => {
+    const { kept, shelved, step } = show([capture(WINTER, 'opinion', ['2'])]);
+
+    await page.getByLabelText('Your view, in a line').fill('Slower, with a second lookout on.');
+    await button('Write it').click();
+    await button('Use this').click();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(kept).toEqual([
+      { question: WINTER, topic: 'question', words: 'Slower, with a second lookout on.' },
+    ]);
+    expect(shelved).toEqual([]);
+  });
+
+  it('goes on to the next with “Skip this question”, keeping nothing', async () => {
+    const { kept, step } = show([
+      capture(DRILL, 'how-you-work', ['1']),
+      capture(WINTER, 'opinion', ['2']),
+    ]);
+
+    await button('Skip this question').click();
+
+    const next = step.getByRole('heading', { level: 4 });
+    await expect.element(next).toHaveTextContent(WINTER);
+    await expect.element(next).toHaveFocus();
+    expect(kept).toEqual([]);
+  });
+
+  it('asks no more cards of a kind once they say not to ask it again', async () => {
+    const { off, step } = show([
+      capture(DRILL, 'how-you-work', ['1']),
+      capture(WINTER, 'opinion', ['2']),
+    ]);
+
+    await button('Don’t ask me this kind again').click();
+
+    await expect.element(step.getByRole('heading', { level: 4 })).toHaveTextContent(WINTER);
+    expect(off).toEqual(['how-you-work']);
+  });
+});

@@ -14,6 +14,7 @@ import { StoryCard } from './StoryCard';
 import { NoAiWarning } from './NoAiWarning';
 import { ToldThem } from './ToldThem';
 import { StoryOffer } from './StoryOffer';
+import { longLineOf } from './tap-facts';
 import { tapDraft } from './tapping';
 import { boxesOf, leftLine } from './why-here';
 import { TapCard } from './TapCard';
@@ -286,11 +287,7 @@ function Run({
                   asks={tap.asks}
                   lineLabel={tap.lineLabel}
                   {...(tap.emptyWords === undefined ? {} : { emptyWords: tap.emptyWords })}
-                  longLine={
-                    tap.kind === 'about-you' ||
-                    tap.kind === 'opinion' ||
-                    (tap.kind === 'how-you-work' && tap.offered.length === 0)
-                  }
+                  longLine={longLineOf(tap.kind, tap.offered)}
                   write={(tapped, line, said) => tapDraft(tap, tapped, line, said)}
                   writeByAi={tap.byAi === true ? onWriteTaps : undefined}
                   parts={tap.parts === undefined ? [] : boxesOf(tap.parts)}

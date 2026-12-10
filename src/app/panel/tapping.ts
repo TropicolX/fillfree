@@ -7,11 +7,12 @@ import { stepsLeft } from '../../engine/run';
 import type { Card } from './cards';
 import type { Desk } from './desk';
 import { searchHooks, siteHooks, type Hooks, type SearchStep, type SiteStep } from './HookTicks';
-import { aboutAsks, aboutDraft, aboutFacts } from './about-you';
-import { howAsks, howDraft, toolsAsked } from './how-you-work';
+import { aboutDraft } from './about-you';
+import { howDraft } from './how-you-work';
 import { opinionAsks, opinionDraft } from './opinion';
-import { skillAsks, skillDraft, skillFacts } from './skill-check';
-import { whyAsks, whyDraft, whyParts, type PartWords } from './why-here';
+import { skillDraft } from './skill-check';
+import { tapFacts } from './tap-facts';
+import { whyDraft, whyParts, type PartWords } from './why-here';
 import { applicationAt } from './drafts';
 import type { Noting } from './noting';
 import type { Typed } from './offering';
@@ -21,8 +22,14 @@ import type { Tapped } from './TapCard';
 /** The tap card the panel shows. */
 type Tap = NonNullable<Applying['tap']>;
 
+/** What a tap card's draft is written from. */
+type Drafting = Pick<
+  Tap,
+  'kind' | 'about' | 'offered' | 'skill' | 'hooks' | 'site' | 'search' | 'parts'
+>;
+
 /** A why card's hooks: the posting's, then the site's, then the search's, as the card lists them. */
-const hooksOf = (tap: Tap): readonly Hook[] => [
+const hooksOf = (tap: Drafting): readonly Hook[] => [
   ...(tap.hooks === undefined || tap.hooks === 'reading' ? [] : tap.hooks),
   ...siteHooks(tap.hooks, tap.site),
   ...searchHooks(tap.hooks, tap.site, tap.search),
@@ -32,7 +39,12 @@ const hooksOf = (tap: Tap): readonly Hook[] => [
  * A tap card's draft, in code, as its kind writes one (SPEC 4.14), with what they said in a why
  * card's box for each part what drew them can't answer.
  */
-export function tapDraft(tap: Tap, tapped: Tapped, line: string, said: PartWords = {}): string {
+export function tapDraft(
+  tap: Drafting,
+  tapped: Tapped,
+  line: string,
+  said: PartWords = {},
+): string {
   if (tap.kind === 'about-you') return aboutDraft(tapped, line, tap.about);
   if (tap.kind === 'opinion') return opinionDraft(tapped, line);
   if (tap.kind === 'why') return whyDraft(tapped, line, hooksOf(tap), said, tap.parts);
@@ -280,27 +292,15 @@ export function tapping(
       } = { entries: [] },
     ): Applying['tap'] => {
       if (taps === undefined) return null;
-      const about = aboutFacts(answers.profile, bank.wants);
-      const skill =
-        kind === 'skill-check'
-          ? skillFacts(card.question, answers.profile, bank.entries, answers.today ?? new Date())
-          : undefined;
-      // A question the skill check can't name a skill in never gets its card (`captureFor`).
-      if (kind === 'skill-check' && skill === undefined) return null;
-      const { asks, lineLabel, emptyWords } =
-        kind === 'about-you'
-          ? aboutAsks(about)
-          : kind === 'opinion'
-            ? opinionAsks(card.question, viewed.get(slot(placeOf(tabId, title, card.question))))
-            : kind === 'why'
-              ? whyAsks()
-              : skill !== undefined
-                ? skillAsks(skill)
-                : howAsks(
-                    card.question,
-                    answers.profile,
-                    bank.taps === undefined || bank.taps.length === 0 ? undefined : bank.taps,
-                  );
+      const facts = tapFacts(card.question, kind, {
+        profile: answers.profile,
+        entries: bank.entries,
+        wants: bank.wants,
+        today: answers.today ?? new Date(),
+        views: viewed.get(slot(placeOf(tabId, title, card.question))),
+        taps: bank.taps,
+      });
+      if (facts === undefined) return null;
       // Each request their AI is asked for the card counts toward this application's (SPEC 4.14).
       const application = applicationAt(address, title);
       if (kind === 'opinion') {
@@ -324,12 +324,7 @@ export function tapping(
         id: card.id,
         question: card.question,
         kind,
-        asks,
-        lineLabel,
-        ...(emptyWords === undefined ? {} : { emptyWords }),
-        offered: kind === 'how-you-work' ? toolsAsked(card.question, answers.profile) : [],
-        about,
-        ...(skill === undefined ? {} : { skill }),
+        ...facts,
         ...(offering === undefined ? {} : { hooks: offering }),
         ...(siteStep === undefined ? {} : { site: siteStep }),
         ...(searchStep === undefined ? {} : { search: searchStep }),

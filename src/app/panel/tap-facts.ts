@@ -1,0 +1,126 @@
+import { defaultScope, type BankEntry, type BankEntryInput } from '../../bank/entry';
+import type { Profile } from '../../profiles/profile';
+import { aboutAsks, aboutFacts, type AboutFacts } from './about-you';
+import { howAsks, toolsAsked, type HowAsks } from './how-you-work';
+import { opinionAsks } from './opinion';
+import type { KeptTapKind, TapKind } from './seen';
+import { skillAsks, skillFacts, type SkillFacts } from './skill-check';
+import { whyAsks } from './why-here';
+
+/**
+ * What they want next, in their own words, for an about-you draft: the why shelf's entry for
+ * what they want next, offered under the profile in use (SPEC 4.14).
+ */
+export function wantsOf(
+  entries: readonly BankEntry[],
+  profile: Profile | undefined,
+): string | undefined {
+  const profileId = profile?.id ?? null;
+  return entries.find(
+    (entry) =>
+      entry.shelf === 'why' &&
+      entry.jobId === null &&
+      !entry.private &&
+      (entry.profileId === null || entry.profileId === profileId),
+  )?.words;
+}
+
+/** A tap card's questions, and what its draft is written from, as its kind has them. */
+export interface TapFacts extends HowAsks {
+  /** How you work: the tools it offers, the first the question's own. */
+  offered: readonly string[];
+  /** About you: what the resume and the bank give its draft. */
+  about: AboutFacts;
+  /** A skill check: the skill, the months the resume gives it, and the stories showing it. */
+  skill?: SkillFacts;
+}
+
+/**
+ * What a tap card of this kind asks for this question (DESIGN 6), from the profile in use and the
+ * bank, or nothing for a skill check that can't name a skill in it, which never gets its card
+ * (`captureFor`). An opinion card's views and how-you-work's uses of a tool are their AI's where
+ * it gave some; without them, each card asks what it asks with none.
+ */
+export function tapFacts(
+  question: string,
+  kind: TapKind,
+  {
+    profile,
+    entries,
+    wants,
+    today,
+    views,
+    taps,
+  }: {
+    profile: Profile | undefined;
+    /** The answer bank's entries: a skill check offers the stories among them that show it. */
+    entries: readonly BankEntry[];
+    /** What they want next, in their own words, where the bank has it: for about you. */
+    wants?: string | undefined;
+    today: Date;
+    /** Their AI's views on an opinion question, where it gave some. */
+    views?: readonly string[] | undefined;
+    /** Their AI's taps for the question, where it sorted it: a tool's uses. */
+    taps?: readonly string[] | undefined;
+  },
+): TapFacts | undefined {
+  const about = aboutFacts(profile, wants);
+  const skill = kind === 'skill-check' ? skillFacts(question, profile, entries, today) : undefined;
+  if (kind === 'skill-check' && skill === undefined) return undefined;
+  const { asks, lineLabel, emptyWords } =
+    kind === 'about-you'
+      ? aboutAsks(about)
+      : kind === 'opinion'
+        ? opinionAsks(question, views)
+        : kind === 'why'
+          ? whyAsks()
+          : skill !== undefined
+            ? skillAsks(skill)
+            : howAsks(
+                question,
+                profile,
+                taps === undefined || taps.length === 0 ? undefined : taps,
+              );
+  return {
+    asks,
+    lineLabel,
+    ...(emptyWords === undefined ? {} : { emptyWords }),
+    offered: kind === 'how-you-work' ? toolsAsked(question, profile) : [],
+    about,
+    ...(skill === undefined ? {} : { skill }),
+  };
+}
+
+/**
+ * Whether a tap card's line is the answer's heart, in a box of two lines that grows: about you, an
+ * opinion, and how they work where no tool on the resume is asked about.
+ */
+export const longLineOf = (kind: TapKind, offered: readonly string[]): boolean =>
+  kind === 'about-you' || kind === 'opinion' || (kind === 'how-you-work' && offered.length === 0);
+
+/**
+ * A tap card's answer as the bank keeps it on its kind's shelf (SPEC 4.14): how they work under the
+ * profile in use, what's true about them on the about-me shelf for every profile, with the taps it
+ * came from.
+ */
+export function tapEntry({
+  kind,
+  words,
+  taps,
+  profileId,
+}: {
+  kind: KeptTapKind;
+  words: string;
+  taps: readonly string[];
+  profileId: string | null;
+}): BankEntryInput {
+  const shelf = kind === 'about-you' ? 'about-me' : 'how-i-work';
+  return {
+    shelf,
+    profileId: defaultScope(shelf, profileId),
+    words,
+    taps: [...taps],
+    questionKinds: [kind],
+    source: 'typed',
+  };
+}

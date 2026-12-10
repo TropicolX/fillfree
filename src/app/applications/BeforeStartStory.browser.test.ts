@@ -59,6 +59,7 @@ const DECK_OFFICER = Profile.parse({
 const capture = (question: string, from: string[]): CaptureAsked => ({
   question,
   kind: 'a-time-when',
+  topic: 'question',
   from,
 });
 
@@ -92,6 +93,7 @@ function show(captures: readonly CaptureAsked[], { canHear = false } = {}) {
         return Promise.resolve({ id: at });
       },
       hear: () => Promise.resolve([]),
+      shelve: () => Promise.resolve(),
       turnOff: (kind) => Promise.resolve(off.push(kind)),
     },
   };

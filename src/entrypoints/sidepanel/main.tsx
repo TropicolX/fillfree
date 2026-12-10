@@ -19,6 +19,7 @@ import { agentPolicy } from '../../app/panel/agent-policy';
 import { agentServices } from '../../app/panel/agent-services';
 import { createApplication } from '../../app/panel/application';
 import { siteService } from '../../app/panel/site-service';
+import { tapEntry } from '../../app/panel/tap-facts';
 import { webSearchService } from '../../app/panel/web-search-service';
 import type { AgentRing } from '../../app/panel/rings';
 import { createSiteAccess } from '../../permissions/access';
@@ -30,7 +31,6 @@ import { holdRings } from '../../app/panel/rings';
 import { SidePanel } from '../../app/SidePanel';
 import { ThemeProvider } from '../../app/theme';
 import { categoryOf } from '../../bank/kept';
-import { defaultScope } from '../../bank/entry';
 import { BankRepository } from '../../bank/repository';
 import { settle } from '../../bank/settle';
 import { FilesRepository } from '../../files/files-repository';
@@ -174,19 +174,7 @@ async function start() {
     // What a how-you-work card gave, kept on the how-I-work shelf under the profile in use until
     // they share it (SPEC 4.14).
     taps: {
-      keep: ({ kind, words, taps, profileId }) => {
-        // How you work on its shelf, under the profile in use; what's true about them on the
-        // about-me shelf, for every profile (SPEC 4.14).
-        const shelf = kind === 'about-you' ? 'about-me' : 'how-i-work';
-        return sources.bank.create({
-          shelf,
-          profileId: defaultScope(shelf, profileId),
-          words,
-          taps: [...taps],
-          questionKinds: [kind],
-          source: 'typed',
-        });
-      },
+      keep: (given) => sources.bank.create(tapEntry(given)),
     },
     // Views on an opinion question from their AI, for the opinion card to offer (SPEC 4.14). Its
     // request is logged against the application, as each of the why card's below is.
