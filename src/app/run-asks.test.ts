@@ -34,6 +34,19 @@ const field = (label: string, more: Partial<Field> = {}): Field => ({
   ...more,
 });
 
+/** A story with no piece for what a disagreement question asks. */
+const UNTOLD = BankEntry.parse({
+  id: 'story-7',
+  createdAt: 1,
+  updatedAt: 1,
+  shelf: 'stories',
+  profileId: null,
+  label: 'Swapped the ferry rota',
+  where: null,
+  words: 'The skipper wanted the night rota kept, I wanted it swapped, and we tried mine.',
+  questionKinds: ['a-time-when', 'disagreement'],
+});
+
 /** An open question of the page, left to the model by its plan. */
 const open = (label: string, required = true): Step => ({
   field: field(label, { required }),
@@ -45,12 +58,17 @@ const open = (label: string, required = true): Step => ({
 const stops = (
   told: Told | (() => Promise<Told>) = { entries: [], notAsked: [] },
   read?: readonly Field[],
+  {
+    item = ITEM,
+    keepCapture = () => Promise.resolve(),
+  }: { item?: QueueItem; keepCapture?: () => Promise<unknown> } = {},
 ) =>
   runAsks({
-    item: ITEM,
+    item,
     told: typeof told === 'function' ? told : () => Promise.resolve(told),
     profile: () => Promise.resolve(undefined),
     read: () => Promise.resolve(read),
+    keepCapture,
   });
 
 describe('what a queued run stops for', () => {
@@ -66,21 +84,48 @@ describe('what a queued run stops for', () => {
   });
 
   it('stops for a piece an entry lacks, as the step would have asked it', async () => {
-    const untold = BankEntry.parse({
-      id: 'story-7',
-      createdAt: 1,
-      updatedAt: 1,
-      shelf: 'stories',
-      profileId: null,
-      label: 'Swapped the ferry rota',
-      where: null,
-      words: 'The skipper wanted the night rota kept, I wanted it swapped, and we tried mine.',
-      questionKinds: ['a-time-when', 'disagreement'],
-    });
-
-    expect(await stops({ entries: [untold], notAsked: [] })([open(DISAGREED)])).toEqual([
+    expect(await stops({ entries: [UNTOLD], notAsked: [] })([open(DISAGREED)])).toEqual([
       DISAGREED,
     ]);
+  });
+
+  it('asks no capture card where the step read the application’s form: it chose one there, or none', async () => {
+    // The form it read doesn't hold the page's question, which still has no card of its own.
+    expect(await stops(undefined, [field(DRILL)])([open(FAILED)])).toEqual([]);
+    // A piece an entry lacks still stops the run.
+    expect(
+      await stops({ entries: [UNTOLD], notAsked: [] }, [field(DRILL)])([open(DISAGREED)]),
+    ).toEqual([DISAGREED]);
+  });
+
+  it('asks an application one capture card, at the stop that asks it first, and keeps that on its row', async () => {
+    let kept = 0;
+    const ask = stops(undefined, undefined, {
+      keepCapture: () => {
+        kept += 1;
+        return Promise.resolve();
+      },
+    });
+
+    expect(await ask([open(FAILED), open(DISAGREED)])).toEqual([FAILED]);
+    expect(kept).toBe(1);
+    // Its card answered, the next question would have been the card's: it isn't.
+    expect(await ask([open(DISAGREED)])).toEqual([]);
+    // Nor in a run carried on, which reads it from the row.
+    const carried = QueueItem.parse({ ...ITEM, captureAsked: true });
+    expect(await stops(undefined, undefined, { item: carried })([open(DISAGREED)])).toEqual([]);
+    expect(
+      await stops({ entries: [UNTOLD], notAsked: [] }, undefined, { item: carried })([
+        open(DISAGREED),
+      ]),
+    ).toEqual([DISAGREED]);
+    expect(kept).toBe(1);
+    // Where the row can't keep it, the run still stops for this one.
+    expect(
+      await stops(undefined, undefined, {
+        keepCapture: () => Promise.reject(new Error('The queue can’t be written.')),
+      })([open(FAILED)]),
+    ).toEqual([FAILED]);
   });
 
   it('stops for none of a kind turned off, nor where what they’ve told can’t be read', async () => {
@@ -100,10 +145,11 @@ describe('what a queued run stops for', () => {
         reads += 1;
         return Promise.reject(new Error('The board didn’t answer.'));
       },
+      keepCapture: () => Promise.resolve(),
     });
 
     expect(await ask([open(FAILED)])).toEqual([FAILED]);
-    expect(await ask([open(DRILL)])).toEqual([DRILL]);
+    expect(await ask([open(DRILL, false)])).toEqual([]);
     expect(reads).toBe(1);
   });
 });

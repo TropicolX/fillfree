@@ -135,6 +135,7 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
         const posting = postingAt(item.address);
         return posting === undefined ? Promise.resolve(undefined) : questionsOf(posting);
       },
+      keepCapture: () => queue.learned(item.id, { captureAsked: true }),
     });
   return (item, tabId) => {
     // Its job's posting and company, read as the side panel reads them: the company from the job

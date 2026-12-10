@@ -12,11 +12,13 @@ import { askedBy } from './panel/run-words';
  * later page or a form its board doesn't give, which the step would have asked (`toldAsksOf`): a
  * piece an entry lacks, or the application's capture card. The run stops for them once code has
  * filled the rest, so the side panel asks them at "Go to it"; carried on, the run answers them.
+ * An application has one capture card at most, as on the side panel: the step's, where it read the
+ * form, or the one its first stop asked, which the row keeps for the runs after it.
  */
 
 /** What a run's stops are worked out from. */
 export interface RunAsking {
-  /** The application, for its job: a why for it counts. */
+  /** The application, for its job: a why for it counts; and whether a stop asked its capture. */
   item: QueueItem;
   /** What they've told fillfree, and the kinds they turned off, read afresh at each page. */
   told: () => Promise<Told>;
@@ -27,6 +29,8 @@ export interface RunAsking {
    * board gives none. Read once a run; where it can't be read, nothing counts as read.
    */
   read: () => Promise<readonly Field[] | undefined>;
+  /** Keeps on the row that a stop asked the application's capture card. */
+  keepCapture: () => Promise<unknown>;
   /** The day, for the months a skill check gives the resume's span of a skill. */
   today?: () => Date;
 }
@@ -35,15 +39,26 @@ export interface RunAsking {
  * The run's stops: given a page's plan, the questions on it to stop for, in the page's order, as
  * the side panel words them (`askedBy`). None where what they've told fillfree can't be read.
  */
-export function runAsks({ item, told, profile, read, today = () => new Date() }: RunAsking) {
-  let readOnce: Promise<ReadonlySet<string>> | undefined;
+export function runAsks({
+  item,
+  told,
+  profile,
+  read,
+  keepCapture,
+  today = () => new Date(),
+}: RunAsking) {
+  let readOnce: Promise<{ words: ReadonlySet<string>; form: boolean }> | undefined;
   const readBefore = () => {
     readOnce ??= read().then(
-      (fields) => new Set((fields ?? []).map((field) => wordsOf(askedBy(field)))),
-      () => new Set<string>(),
+      (fields = []) => ({
+        words: new Set(fields.map((field) => wordsOf(askedBy(field)))),
+        form: fields.length > 0,
+      }),
+      () => ({ words: new Set<string>(), form: false }),
     );
     return readOnce;
   };
+  let captured = item.captureAsked === true;
   return async (steps: readonly Step[]): Promise<string[]> => {
     if (!steps.some(({ by }) => by === 'model')) return [];
     const [theirs, known, before] = await Promise.all([
@@ -53,7 +68,7 @@ export function runAsks({ item, told, profile, read, today = () => new Date() }:
     ]);
     if (theirs === undefined) return [];
     // Only what the step never read: one it read was asked there, or answered, skipped or left.
-    const unread = steps.filter(({ field }) => !before.has(wordsOf(askedBy(field))));
+    const unread = steps.filter(({ field }) => !before.words.has(wordsOf(askedBy(field))));
     const { pieces, captures } = toldAsksOf(
       [{ id: item.id, steps: unread }],
       [item],
@@ -61,11 +76,20 @@ export function runAsks({ item, told, profile, read, today = () => new Date() }:
       known,
       today(),
     );
-    const asked = new Set([...pieces, ...captures].map(({ question }) => question));
-    return [
+    // The step chose the application's capture from the form it read, if any; and a stop that
+    // asked one asks no other, here or on a page after.
+    const capturing = before.form || captured ? [] : captures;
+    const asked = new Set([...pieces, ...capturing].map(({ question }) => question));
+    const questions = [
       ...new Set(
         unread.map(({ field }) => askedBy(field)).filter((question) => asked.has(question)),
       ),
     ];
+    if (capturing.length > 0) {
+      captured = true;
+      // Unkept, a carried-on run may ask another: the run still stops for this one.
+      await keepCapture().catch(() => undefined);
+    }
+    return questions;
   };
 }

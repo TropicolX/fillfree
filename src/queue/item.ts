@@ -107,6 +107,11 @@ export const QueueItem = z.object({
    */
   askedOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**
+   * That a run stopped for the application's one capture card, a story or a few taps (SPEC 4.14):
+   * a run carried on asks it no other, as the side panel keeps one an application.
+   */
+  captureAsked: z.literal(true).optional(),
+  /**
    * That the person chose to use their AI for this application, where its employer asks for no
    * AI: its runs go on with it, though the company's name isn't known to keep the choice by.
    */

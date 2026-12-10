@@ -155,8 +155,14 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
     }));
   }
 
-  /** Keeps what an application's run has learned: new words on a page, or a submit pressed. */
-  learned(id: string, what: { newWords: true } | { pressedAt: number }): Promise<QueueItem> {
+  /**
+   * Keeps what an application's run has learned: new words on a page, a submit pressed, or that it
+   * stopped for the application's capture card.
+   */
+  learned(
+    id: string,
+    what: { newWords: true } | { pressedAt: number } | { captureAsked: true },
+  ): Promise<QueueItem> {
     return this.update(id, what);
   }
 
