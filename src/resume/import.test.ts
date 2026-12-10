@@ -186,6 +186,24 @@ describe('importing a resume', () => {
     expect(await settings.get('profileInUse')).toBe(first.profileId);
   });
 
+  it('makes a profile, the one in use, where the one named and the one in use are gone', async () => {
+    const first = await importResume(file('sam-okoro.pdf'), {
+      profiles,
+      settings,
+      read: () => Promise.resolve(SAM),
+    });
+    await db.profiles.delete(first.profileId);
+
+    const second = await importResume(file('mei-tanaka.docx'), {
+      profiles,
+      settings,
+      into: 'a-profile-since-deleted',
+      read: () => Promise.resolve(MEI),
+    });
+
+    expect(await settings.get('profileInUse')).toBe(second.profileId);
+  });
+
   it('makes a profile, the one in use, where the one in use is gone', async () => {
     const first = await importResume(file('sam-okoro.pdf'), {
       profiles,

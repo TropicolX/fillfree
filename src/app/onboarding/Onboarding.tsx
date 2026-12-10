@@ -150,12 +150,12 @@ export function Onboarding({
   // so a later one always lands last, and shown as read when they come back to it.
   const [resume, setResume] = useState<ResumeState>({ status: 'empty' });
   useEffect(() => {
-    void settings
-      .get('resumeImport')
-      .catch(() => null)
-      .then((summary) => {
-        // The last resume read, unless it went into another profile than this visit's.
-        if (summary === null || (into !== undefined && summary.profileId !== into)) return;
+    void Promise.all([settings.get('resumeImport'), into ?? settings.get('profileInUse')])
+      .catch(() => [null, null] as const)
+      .then(([summary, target]) => {
+        // The last resume read, where it went into the profile a read now would: else it's
+        // another's, and this one has none yet.
+        if (summary?.profileId !== target) return;
         const file = { name: summary.fileName, size: summary.size };
         setResume((shown) =>
           shown.status === 'empty' ? { status: 'read', file, summary } : shown,
@@ -283,9 +283,15 @@ export function Onboarding({
   const openDashboard = () => {
     location.assign(browser.runtime.getURL('/dashboard.html'));
   };
-  /** Back to Profiles, showing the profile this visit read into where it named one. */
+  /**
+   * Back to Profiles, showing the profile this visit read into where it named one: the one read
+   * into, as one named and gone since leaves the read a profile of its own.
+   */
   const backToProfiles = () => {
-    location.assign(browser.runtime.getURL(profilesShowing(into)));
+    const readInto = resume.status === 'read' ? resume.summary.profileId : undefined;
+    location.assign(
+      browser.runtime.getURL(profilesShowing(into === undefined ? undefined : (readInto ?? into))),
+    );
   };
   /** On a visit from Profiles, the top bar's way out leads back there. */
   const outToProfiles = fromProfiles

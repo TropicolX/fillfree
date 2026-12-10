@@ -348,4 +348,33 @@ test('a resume read from Profiles for a profile of its own goes into it, and lea
     contact: read.contact,
   });
   expect(await keptFiles(page)).toHaveLength(2);
+
+  // That resume is the other profile's: a visit for the one forms get has none read yet.
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html?from=profiles#/resume`);
+  await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+});
+
+test('a resume read for a profile deleted meanwhile goes into one of its own, shown after', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+
+  await page.goto(
+    `chrome-extension://${extensionId}/onboarding.html?from=profiles&profile=since-deleted#/resume`,
+  );
+  await giveResume(page);
+  const { profileId: madeId } = (await storedSetting(page, 'resumeImport')) as {
+    profileId: string;
+  };
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+
+  expect(madeId).not.toBe(profileId);
+  await expect(page).toHaveURL(
+    `chrome-extension://${extensionId}/dashboard.html?profile=${madeId}#/profiles`,
+  );
+  expect(await storedSetting(page, 'profileInUse')).toBe(profileId);
 });

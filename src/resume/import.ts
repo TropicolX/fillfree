@@ -44,10 +44,12 @@ export async function importResume(
   const profile = existing
     ? await profiles.update(existing.id, (current) => ({ ...content, name: current.name }))
     : await profiles.create({ ...content, name: nameFor(content) });
-  // A profile named and gone since (deleted in another tab) leaves the one forms get alone.
-  if (existing === undefined && (into === undefined || inUse === null)) {
-    await settings.set('profileInUse', profile.id);
-  }
+  // Forms get this one where they get none that's kept: a profile named and gone since (deleted
+  // in another tab) leaves the one they get alone.
+  const inUseKept =
+    inUse !== null &&
+    (inUse === target ? existing !== undefined : (await profiles.get(inUse)) !== undefined);
+  if (!inUseKept) await settings.set('profileInUse', profile.id);
   const summary: ResumeSummary = {
     fileName: file.name.slice(0, 255),
     size: file.size,
