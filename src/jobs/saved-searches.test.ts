@@ -9,7 +9,6 @@ import {
   MOST_SAVED,
   nameFor,
   newFor,
-  payWords,
   removeSearch,
   restoreSearch,
   savedAs,
@@ -61,12 +60,6 @@ describe('a saved search’s name', () => {
     expect(nameFor({ role: 'pilot '.repeat(30) })).toBe(`Pilot${' pilot'.repeat(12)}`);
     expect(nameFor({ role: 'deckhand', where: 'x'.repeat(100) })).toBe('Deckhand');
     expect(nameFor({ role: 'x'.repeat(100) })).toHaveLength(LONGEST_NAME);
-  });
-
-  it('says pay as the pill does', () => {
-    expect(payWords({ pay: { atLeast: 50_000, currency: 'GBP' } })).toBe('£50,000+ a year');
-    expect(payWords({ showsPay: true })).toBe('Shows pay');
-    expect(payWords({})).toBeUndefined();
   });
 });
 

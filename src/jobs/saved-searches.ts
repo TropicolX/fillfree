@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import type { SettingsRepository } from '../storage/settings';
 import type { Job } from './job';
-import { finder, searchFrom, searchQuery, type JobSearch, type Level, type Posted } from './search';
+import {
+  finder,
+  payWords,
+  searchFrom,
+  searchQuery,
+  type JobSearch,
+  type Level,
+  type Posted,
+} from './search';
 
 /*
  * The searches the person saved on the Jobs page (SPEC 4.3), kept as a setting, so they're in the
@@ -40,21 +48,6 @@ export const savedAs = (
 ): SavedSearch | undefined => {
   const query = queryOf(search);
   return saved.find((each) => each.query === query);
-};
-
-/** An amount as it's said: "$120,000", "£50,000". */
-const amount = (atLeast: number, currency: string) =>
-  new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency,
-    currencyDisplay: 'narrowSymbol',
-    maximumFractionDigits: 0,
-  }).format(atLeast);
-
-/** What the pay filter asks for, in words: "$120,000+ a year", "Shows pay". */
-export const payWords = ({ pay, showsPay }: JobSearch): string | undefined => {
-  if (pay !== undefined) return `${amount(pay.atLeast, pay.currency)}+ a year`;
-  return showsPay === true ? 'Shows pay' : undefined;
 };
 
 const WORK_WORDS = { remote: 'remote', hybrid: 'hybrid', onsite: 'on site' } as const;
