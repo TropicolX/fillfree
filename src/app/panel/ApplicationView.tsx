@@ -131,6 +131,7 @@ function Run({
   onKeep,
   onKeepStory,
   onCloseStory,
+  onTypeStory,
   onTurnOffStory,
   onHearStory,
   onWriteDraft,
@@ -321,6 +322,10 @@ function Run({
                   onClose={() => {
                     setDealt(true);
                     onCloseStory();
+                  }}
+                  onType={() => {
+                    setDealt(true);
+                    onTypeStory();
                   }}
                   onNotAsked={() => {
                     setDealt(true);

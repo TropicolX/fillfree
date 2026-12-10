@@ -38,7 +38,8 @@ const EXAMPLE =
  * The story card (SPEC 4.14; DESIGN 6), for a "time when" question the person has no story for:
  * a spark to think of a moment, where it was, what happened, in their own words, and what the
  * story's missing, found in code. Every step can be skipped, and what they gave is kept as they
- * go (`onKeep`), so leaving half way still helps the next draft.
+ * go (`onKeep`), so leaving half way still helps the next draft. "I'll type it myself" leaves at
+ * any step, keeping what it was given, for the question's own card to ask it.
  */
 export function StoryCard({
   question,
@@ -46,6 +47,7 @@ export function StoryCard({
   wheres,
   onKeep,
   onClose,
+  onType,
   takeFocus = false,
   hear,
   known = [],
@@ -62,6 +64,11 @@ export function StoryCard({
   onKeep: (story: StoryDraft) => void;
   /** The card is done with: `kept` says whether anything was. */
   onClose: (kept: boolean) => void;
+  /**
+   * "I'll type it myself": the card is left before its last step, what it was given kept. Left
+   * out where there's no card of the question's own to type it on.
+   */
+  onType?: () => void;
   /** Whether its question takes the keyboard as it's shown, after a card just answered. */
   takeFocus?: boolean;
   /**
@@ -295,6 +302,21 @@ export function StoryCard({
           Skip
         </Button>
       </span>
+      {onType !== undefined && (
+        <span className={styles['skip']}>
+          <Button
+            variant="link"
+            onPress={() => {
+              // A name not yet answered is said as "someone", as Skip has it.
+              if (step === 'tell' && who !== undefined) keep(someone(latest.current, who));
+              setStep('closed');
+              onType();
+            }}
+          >
+            I’ll type it myself
+          </Button>
+        </span>
+      )}
       {onNotAsked !== undefined && (
         <span className={styles['skip']}>
           <Button variant="link" onPress={onNotAsked}>

@@ -103,6 +103,20 @@ describe('the story card’s payoff', () => {
     expect(made.world.writings).toEqual([]);
   });
 
+  it('drafts nothing from the story where they’d rather type it themselves', async () => {
+    const made = await asking();
+    await made.app.keepStory({ spark: SHARED, words: TOLD });
+    await made.app.typeStory();
+
+    expect(application(made.app.seen()).story).toMatchObject({ closed: true, told: TOLD });
+    expect(draftOf(made)).toBeUndefined();
+    made.world.changed();
+    await settled();
+    await made.app.writeDraft('e5');
+    expect(draftOf(made)).toBeUndefined();
+    expect(made.world.writings).toEqual([]);
+  });
+
   it('says nothing else it covers where the story is on the question’s theme alone', async () => {
     const made = await asking();
     await made.app.keepStory({ spark: 'You took charge when no one else did', words: TOLD });
