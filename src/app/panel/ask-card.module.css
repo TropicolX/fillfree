@@ -70,12 +70,13 @@
 }
 
 /* The card's links with "Skip" (DESIGN 6, "Other ways to answer"), on a row of their own under
-   "Fill it in" at every width, whatever comes or goes. */
+   "Fill it in" at every width, whatever comes or goes. Each link is a full target high, so links
+   that wrap need no gap between their rows. */
 .links {
   display: flex;
   flex-basis: 100%;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: 0 var(--space-4);
   align-items: center;
 }
 

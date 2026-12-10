@@ -112,6 +112,7 @@ function Run({
     story,
     tap,
     tellable,
+    resumable,
     storyOffer,
     drafts,
   },
@@ -146,6 +147,7 @@ function Run({
   onTypeTaps,
   onTurnOffTaps,
   onTell,
+  onResume,
   onReadSite,
   onSearchWeb,
   onKeepOffer,
@@ -352,6 +354,10 @@ function Run({
                   onTell={() => {
                     setDealt(true);
                     onTell(card.id);
+                  }}
+                  resumable={again === undefined && resumable.includes(card.id)}
+                  onResume={() => {
+                    onResume(card.id);
                   }}
                   onPickVersion={(at) => {
                     onPickVersion(card.id, at);

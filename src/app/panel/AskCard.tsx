@@ -71,6 +71,14 @@ interface AskCardProps {
   tell?: 'story' | 'taps' | undefined;
   /** Opens the capture card `tell` names, in the card's place. */
   onTell?: () => void;
+  /**
+   * Whether a draft can be written from the resume for it (DESIGN 6, "Other ways to answer"), by
+   * "Draft from my resume for now": offered while nothing from the bank, an earlier form or their
+   * own typing is in the box.
+   */
+  resumable?: boolean;
+  /** "Draft from my resume for now": its draft from the line of the resume that best answers it. */
+  onResume?: () => void;
   /** "Use this one" under the first or the second of a draft's two versions. */
   onPickVersion?: (at: 0 | 1) => void;
   /** "Not quite me" on a draft their AI wrote, with the one reason they gave. */
@@ -127,6 +135,8 @@ function Asking({
   onSwapDraft,
   tell,
   onTell,
+  resumable = false,
+  onResume,
   onPickVersion,
   onNotQuite,
   onTone,
@@ -165,16 +175,21 @@ function Asking({
   // Once they pick, or give a reason, the button they pressed has gone: the focus goes to the
   // box, where they'd change the version picked, or read what's written again.
   const reasoned = draft?.notQuite !== undefined;
-  const pressed = useRef({ two: false, reasoned });
+  // So does a draft from the resume once it's written, or none came, as its link goes with the
+  // focus it was pressed with; where the focus has gone elsewhere since, it stays there.
+  const resuming = resumed && writing;
+  const pressed = useRef({ two: false, reasoned, resuming });
   useEffect(() => {
+    const lost = document.activeElement === null || document.activeElement === document.body;
     if (
       (pressed.current.two && draft?.state === 'written') ||
-      (reasoned && !pressed.current.reasoned)
+      (reasoned && !pressed.current.reasoned) ||
+      (pressed.current.resuming && !resuming && draft?.state !== 'failed' && lost)
     ) {
       box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
     }
-    pressed.current = { two: draft?.state === 'two', reasoned };
-  }, [draft?.state, reasoned]);
+    pressed.current = { two: draft?.state === 'two', reasoned, resuming };
+  }, [draft?.state, reasoned, resuming]);
   // The rules a draft breaks, the question's and the hint's under it, said as they type and gone
   // once it keeps them: help, as only a limit the form itself holds stops what's filled in.
   const rules = useMemo(
@@ -270,6 +285,21 @@ function Asking({
           : fromStory
             ? 'Tell a new story'
             : 'Tell a story'}
+      </Button>
+    );
+  // A draft from the resume, the weaker way (DESIGN 6, "Other ways to answer"): where nothing from
+  // the bank or an earlier form is in the box, and nothing they typed, which a draft would replace.
+  // It waits while it's written, keeping its focus, and goes once a draft or the reason none came
+  // is on screen: after a request that failed, another press asks again.
+  const offersResume =
+    resumable &&
+    given === undefined &&
+    last === undefined &&
+    (draft === undefined ? words.trim() === '' : resumed && (writing || draft.state === 'failed'));
+  const resumeLink =
+    !offersResume || onResume === undefined ? undefined : (
+      <Button variant="link" isDisabled={going} isPending={writing} onPress={onResume}>
+        Draft from my resume for now
       </Button>
     );
   // A delicate question's tone (DESIGN 6), beside "Skip": "Back to my words" once it's written.
@@ -530,7 +560,10 @@ function Asking({
             <Button variant="primary" type="submit" isDisabled={going || nothingYet}>
               Fill it in
             </Button>
-            {another === undefined && tellLink === undefined && toneLink === undefined ? (
+            {another === undefined &&
+            tellLink === undefined &&
+            resumeLink === undefined &&
+            toneLink === undefined ? (
               skip
             ) : (
               // Two links or more keep a row of their own under "Fill it in", so the foot doesn't
@@ -538,6 +571,7 @@ function Asking({
               <div className={styles['links']}>
                 {another}
                 {tellLink}
+                {resumeLink}
                 {toneLink}
                 {skip}
               </div>
