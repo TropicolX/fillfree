@@ -85,6 +85,21 @@ describe('a draft as code takes it', () => {
     expect(check(parts, told)).toMatchObject({ ok: true });
   });
 
+  it('takes a sum they gave for a part said by its size', () => {
+    const why = answering('Why us? What have you run?', {
+      shelf: 'why',
+      words: '',
+      taps: ['Growth'],
+    });
+    const told = {
+      ...why,
+      theirParts: [{ part: 'What have you run?', words: 'a £250,000 refit' }],
+    };
+    expect(check(['I want to grow.', 'I ran a six-figure refit.'], told)).toMatchObject({
+      ok: true,
+    });
+  });
+
   it('takes a letter’s greeting, opening and sign-off off, and no draft that’s only a letter', () => {
     const letter = [
       'Dear Berth 7 Ferries team,',
