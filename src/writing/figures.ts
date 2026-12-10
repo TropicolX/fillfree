@@ -354,3 +354,31 @@ export function withoutSizes(words: string, story: string): string {
     counts.has(COUNTS[count.toLowerCase()] ?? count) ? figure : whole,
   );
 }
+
+/**
+ * What can follow "the two" or "the three" that points back at what was just named, as no noun
+ * can: a verb, a word that says how, or a phrase that says it ("the two go together", "the two
+ * in step", "these three were mine"). Not a bare "in" or "and", which a count can take too ("the
+ * ten in my team", "the twelve and trained them").
+ */
+const AFTER_POINTING_BACK = [
+  'go|goes|went|are|were|is|was|have|has|had|fit|fits|work|works|worked|meet|met|belong',
+  'connect|connected|overlap|seem|seemed|feel|felt|matter|mattered|sit|sat|come|came',
+  'can|could|will|would|should|must|might|may|together|alike|apart|both|each|also|always',
+  'never|often|in\\s+step|in\\s+sync|in\\s+line|in\\s+turn',
+].join('|');
+
+/**
+ * "Two" or "three" after "the", "these" or "those" with no noun after it, which counts nothing
+ * but what was just named ("the two go together", "between the two."). "The two crews" and "the
+ * two of us" are counts, and so is any bigger number, which is far more often a headcount
+ * ("I led the ten.").
+ */
+const POINTING_BACK = new RegExp(
+  '\\b(the|these|those)\\s+(?:two|three)' +
+    `(?=\\s*(?:[.,;:!?)]|$)|\\s+(?:${AFTER_POINTING_BACK})\\b)`,
+  'gi',
+);
+
+/** Some words without a number that points back (`POINTING_BACK`), for the check of figures. */
+export const withoutPointingBack = (words: string): string => words.replace(POINTING_BACK, '$1');

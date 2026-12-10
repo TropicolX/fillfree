@@ -1,5 +1,5 @@
 import { numbersIn } from '../questions/facts';
-import { hasGeneralSums, withoutSizes } from './figures';
+import { hasGeneralSums, withoutPointingBack, withoutSizes } from './figures';
 import { partsLeftOut } from '../questions/parts';
 import { brokenBy, isBulleted, wordsIn, type Broken } from '../questions/rules';
 import {
@@ -270,7 +270,9 @@ export function checkedAnswer({ parts }: ModelAnswer, answering: Answering): Che
   const given = figuresGiven(answering);
   // A sum sent by how big it is may be said so ("a six-figure saving"), and only so.
   const sized = answering.entry.exactFigures ? words : withoutSizes(words, toldIn(answering));
-  const said = [...numbersIn(withoutMarkers(sized))].filter((figure) => figure !== '1');
+  const said = [...numbersIn(withoutMarkers(withoutPointingBack(sized)))].filter(
+    (figure) => figure !== '1',
+  );
   if (said.some((figure) => !given.has(figure)))
     return { ok: false, why: 'a figure they never gave' };
   const toned = toneBroken(words, answering);
