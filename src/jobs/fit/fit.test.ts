@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { Profile, type ProfileInput } from '../../profiles/profile';
+import { keyOf, wordsOf, type PostingAsks, type Term } from './asks';
+import { fitter } from './fit';
+
+const NOW = new Date('2026-12-11');
+
+const term = (shown: string, weight: number, asked = true): Term => ({
+  key: keyOf(wordsOf(shown)),
+  shown,
+  weight,
+  asked,
+});
+
+/** A posting for a fleet planner asking for two things, five years and a bachelor's. */
+const ASKS: PostingAsks = {
+  title: ['fleet', 'planner'],
+  terms: [term('Route planning', 3), term('ECDIS', 3)],
+  years: 5,
+  degree: 'bachelor',
+  languages: ['Norwegian'],
+};
+
+const profileOf = (input: Partial<ProfileInput>) =>
+  Profile.parse({ id: 'p', createdAt: 0, updatedAt: 0, name: 'Pilotage roles', ...input });
+
+const role = (title: string, start: string, ...highlights: string[]) => ({
+  id: title,
+  company: 'Northwind Freight',
+  title,
+  start,
+  current: true,
+  highlights,
+});
+
+const PLANNER = profileOf({
+  experience: [role('Fleet Planner', '2018-01', 'Route planning for twelve ferries')],
+  skills: [{ id: 's', name: 'ECDIS' }],
+  education: [{ id: 'd', institution: 'Harbour College', degree: 'BSc', field: 'Navigation' }],
+  languages: [{ id: 'l', name: 'Norwegian' }],
+});
+
+const fitOf = (profile: Profile, asks: PostingAsks = ASKS, wants?: string) =>
+  fitter({ profile, now: NOW, ...(wants !== undefined && { wants }) })?.(asks);
+
+describe('a job’s fit against a profile', () => {
+  it('scores 0 to 100: its key terms, then its title, then the years, degree and languages', () => {
+    expect(fitOf(PLANNER)?.score).toBe(100);
+    // Half the terms' weight earns three quarters of their 60.
+    const half = profileOf({ ...PLANNER, skills: [] });
+    expect(fitOf(half)?.score).toBe(85);
+    // Neither term, the title or any of the three it asks.
+    const other = profileOf({ experience: [role('Deckhand', '2025-01', 'Mooring lines')] });
+    expect(fitOf(other)?.score).toBe(0);
+  });
+
+  it('counts the title where one of their roles, their headline or what they want next has it', () => {
+    const asks = { ...ASKS, terms: [], years: undefined, degree: undefined, languages: [] };
+    expect(fitOf(profileOf({ headline: 'Fleet planner and navigator' }), asks)?.score).toBe(100);
+    // Nothing asked of years, degree or languages counts as all of it met: 15 of 40.
+    const navigator = profileOf({ headline: 'Navigator' });
+    expect(fitOf(navigator, asks)?.score).toBe(38);
+    expect(fitOf(navigator, asks, 'A fleet planner role')?.score).toBe(100);
+    expect(fitOf(profileOf({ headline: 'Planner' }), asks)?.score).toBe(69);
+  });
+
+  it('leaves out of the number a part the posting doesn’t say', () => {
+    expect(fitOf(PLANNER, { ...ASKS, terms: [] })?.score).toBe(100);
+    const noTitle = { ...ASKS, title: [] };
+    expect(fitOf(PLANNER, noTitle)?.score).toBe(100);
+    // Half the terms: 45 of their 60, and the 15 it asks, of 75.
+    expect(fitOf(profileOf({ ...PLANNER, skills: [] }), noTitle)?.score).toBe(80);
+  });
+
+  it('has no fit for a posting with neither key terms nor a title to measure', () => {
+    expect(fitOf(PLANNER, { ...ASKS, terms: [], title: [] })).toBeUndefined();
+  });
+
+  it('counts only the terms it asks for, where it says what it asks', () => {
+    const asks = { ...ASKS, terms: [term('Route planning', 3), term('Tide tables', 9, false)] };
+    expect(fitOf(PLANNER, asks)?.score).toBe(100);
+    expect(fitOf(PLANNER, asks)?.words).toEqual([]);
+  });
+
+  it('gives half of a longer term where the profile has half its words, and doesn’t list it', () => {
+    const fit = fitOf(PLANNER, { ...ASKS, terms: [term('Night route planning', 4)] });
+    expect(fit?.words).toEqual([]);
+    // Half the weight: three quarters of 60, with the title, years, degree and language met.
+    expect(fit?.score).toBe(85);
+  });
+
+  it('matches a term in any case, with accents or hyphens, singular or plural', () => {
+    const asks = { ...ASKS, terms: [term('Chart systems', 3), term('Sjöfart', 3)] };
+    const skills = ['Chart-System', 'SJOFART'].map((name) => ({ id: name, name }));
+    expect(fitOf(profileOf({ ...PLANNER, skills }), asks)?.words).toEqual([]);
+  });
+
+  it('says what fits, the title first, then its three heaviest terms, then what it asks', () => {
+    const asks = {
+      ...ASKS,
+      terms: [term('ECDIS', 5), term('Route planning', 3), term('Sonar', 2), term('AIS', 1)],
+    };
+    const skills = ['ECDIS', 'AIS', 'Sonar'].map((name) => ({ id: name, name }));
+    const profile = profileOf({ ...PLANNER, skills });
+    expect(fitOf(profile, asks)?.fits).toEqual([
+      { kind: 'title', title: 'Fleet Planner' },
+      { kind: 'terms', terms: ['ECDIS', 'Route planning', 'Sonar'] },
+      { kind: 'years', have: 8, asked: 5 },
+    ]);
+  });
+
+  it('says what it asks that the profile doesn’t show, and how many years their roles add up to', () => {
+    const newer = profileOf({ experience: [role('Fleet Planner', '2024-06')] });
+    expect(fitOf(newer)?.gaps).toEqual([
+      { kind: 'years', asked: 5, have: 2 },
+      { kind: 'degree', asked: 'bachelor' },
+      { kind: 'language', language: 'Norwegian' },
+    ]);
+    const undated = profileOf({
+      experience: [{ ...role('Fleet Planner', '2024-06'), start: null }],
+    });
+    expect(fitOf(undated)?.gaps[0]).toEqual({ kind: 'years', asked: 5 });
+  });
+
+  it('takes a higher degree for the one asked, and not a lower one', () => {
+    const school = (degree: string) =>
+      profileOf({ ...PLANNER, education: [{ id: 'd', institution: 'Harbour College', degree }] });
+    expect(fitOf(school('MSc'))?.gaps).toEqual([]);
+    expect(fitOf(school('Associate of Arts'))?.gaps).toEqual([
+      { kind: 'degree', asked: 'bachelor' },
+    ]);
+  });
+
+  it('lists the terms it asks for that the profile doesn’t use, the heaviest first, eight at most', () => {
+    const many = Array.from({ length: 10 }, (_, at) => term(`Skill${String(at)}`, 10 - at));
+    expect(fitOf(PLANNER, { ...ASKS, terms: many })?.words).toEqual(
+      many.slice(0, 8).map((each) => each.shown),
+    );
+  });
+
+  it('has no fit for a profile with nothing to measure', () => {
+    expect(fitter({ profile: profileOf({}), now: NOW })).toBeUndefined();
+    expect(fitter({ profile: profileOf({ summary: 'Ferries.' }), now: NOW })).toBeDefined();
+  });
+});

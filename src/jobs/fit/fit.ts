@@ -1,0 +1,208 @@
+import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
+import { yearsWith } from '../../engine/years';
+import type { Profile } from '../../profiles/profile';
+import { keyOf, wordsOf, type PostingAsks, type Term } from './asks';
+
+/*
+ * A job's fit against a profile: a number from 0 to 100, what fits, what it asks for that the
+ * profile doesn't show, and its words the profile doesn't use. Worked out on the device from
+ * what the posting asks (`asksOf`) and the profile alone, so a job and a profile always give the
+ * same fit.
+ */
+
+/** Something the profile has that the job asks for. */
+export type FitPoint =
+  /** One of their roles, or their headline or what they want next, is the job's title. */
+  | { kind: 'title'; title: string }
+  /** Key terms of the posting the profile has, the heaviest first, three at most. */
+  | { kind: 'terms'; terms: readonly string[] }
+  | { kind: 'years'; have: number; asked: number }
+  | { kind: 'degree'; asked: DegreeLevel }
+  | { kind: 'language'; language: string };
+
+/** Something the job asks for that the profile doesn't show. */
+export type Gap =
+  /** `have` is the years their roles add up to, where their dates say. */
+  | { kind: 'years'; asked: number; have?: number }
+  | { kind: 'degree'; asked: DegreeLevel }
+  | { kind: 'language'; language: string };
+
+export interface JobFit {
+  /** 0 to 100. */
+  score: number;
+  /** Three at most, the strongest first. */
+  fits: readonly FitPoint[];
+  /** Three at most. */
+  gaps: readonly Gap[];
+  /** Key terms the posting asks for that the profile doesn't use, the heaviest first. */
+  words: readonly string[];
+}
+
+/** What a fit is measured against: the profile in use, what they want next, and today. */
+export interface FitAgainst {
+  profile: Profile;
+  /** Their answer to what they want next, where they gave one. */
+  wants?: string;
+  now: Date;
+}
+
+/** A score at or over this is a strong fit, on the highlighter. */
+export const STRONG_FIT = 70;
+const MOST_POINTS = 3;
+const MOST_WORDS = 8;
+/** How much of the number each part is. */
+const SHARE = { terms: 60, title: 25, asks: 15 };
+/**
+ * How much of the terms' part a share of their weight earns: each term counts for less than the
+ * last, as a resume says much of what a posting asks in other words. Half of them earns three
+ * quarters; all of them, all.
+ */
+const termsEarned = (share: number): number => 1 - (1 - share) ** 2;
+
+const DEGREES: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
+
+/** The most words a term's key has: three a phrase, hyphens apart. */
+const LONGEST_KEY = 6;
+
+/** A profile's words, as terms are compared, as every run of words a term's key could be. */
+function phrasesIn(texts: readonly string[]): Set<string> {
+  const found = new Set<string>();
+  for (const text of texts) {
+    const words = keyOf(wordsOf(text)).split(' ');
+    for (let at = 0; at < words.length; at += 1) {
+      for (let length = 1; length <= LONGEST_KEY && at + length <= words.length; length += 1) {
+        found.add(words.slice(at, at + length).join(' '));
+      }
+    }
+  }
+  return found;
+}
+
+/** Whether a profile says anything a fit can be measured on: a role, a skill, a summary. */
+const hasSubstance = ({ experience, skills, summary, headline }: Profile): boolean =>
+  experience.length > 0 || skills.length > 0 || summary !== '' || headline !== '';
+
+/**
+ * A fit for each posting's asks against one profile, compiled once for many jobs. Nothing for a
+ * profile with nothing to measure, nor for a posting with neither key terms nor a title to
+ * measure: what it asks in years, degree and languages alone says too little.
+ */
+export function fitter({ profile, wants, now }: FitAgainst) {
+  if (!hasSubstance(profile)) return undefined;
+  const has = phrasesIn([
+    profile.headline,
+    profile.summary,
+    ...profile.experience.flatMap((role) => [role.title, role.summary, ...role.highlights]),
+    ...profile.skills.map((skill) => skill.name),
+    ...profile.projects.flatMap((project) => [
+      project.name,
+      project.summary,
+      ...project.highlights,
+    ]),
+    ...profile.certifications.map((certification) => certification.name),
+    ...profile.education.flatMap((school) => [school.degree, school.field, ...school.highlights]),
+  ]);
+  const titles = [
+    ...profile.experience.map((role) => role.title),
+    profile.headline,
+    wants ?? '',
+  ].filter((title) => title !== '');
+  const titleSets = titles.map((title) => new Set(keyOf(wordsOf(title)).split(' ')));
+  const years = yearsWith(profile, { of: 'all-work' }, now);
+  const degrees = profile.education
+    .map((school) => degreeLevel(school.degree))
+    .filter((level) => level !== undefined)
+    .map((level) => DEGREES.indexOf(level));
+  const languages = new Set(profile.languages.map((language) => keyOf(wordsOf(language.name))));
+  /**
+   * How much of a term the profile has: all of it, as a phrase; half, where it has at least half
+   * of a longer term's words ("SaaS sales" for "B2B SaaS sales"); or none.
+   */
+  const credit = ({ key }: Term): number => {
+    if (has.has(key)) return 1;
+    const words = key.split(' ');
+    const found = words.filter((word) => has.has(word)).length;
+    return words.length > 1 && found / words.length >= 0.5 ? 0.5 : 0;
+  };
+
+  return (asks: PostingAsks): JobFit | undefined => {
+    const fits: FitPoint[] = [];
+    const gaps: Gap[] = [];
+
+    // The title: how many of its main words the closest of their titles has.
+    const shared = titleSets.map(
+      (words) => asks.title.filter((word) => words.has(word)).length / asks.title.length,
+    );
+    const titleShare = asks.title.length === 0 ? undefined : Math.max(0, ...shared);
+    const whole = shared.findIndex((share) => share === 1);
+    if (whole !== -1) fits.push({ kind: 'title', title: titles[whole] ?? '' });
+
+    // The key terms, by weight: those it asks for, where it says what it asks.
+    const anyAsked = asks.terms.some((term) => term.asked);
+    const counted = anyAsked ? asks.terms.filter((term) => term.asked) : asks.terms;
+    const total = counted.reduce((sum, term) => sum + term.weight, 0);
+    const credited = counted.reduce((sum, term) => sum + term.weight * credit(term), 0);
+    const termShare = total === 0 ? undefined : termsEarned(credited / total);
+    if (termShare === undefined && titleShare === undefined) return undefined;
+    const matched = asks.terms.filter((term) => credit(term) === 1);
+    if (matched.length > 0) {
+      fits.push({ kind: 'terms', terms: matched.slice(0, 3).map((term) => term.shown) });
+    }
+
+    // What it asks in years, degree and languages.
+    let asked = 0;
+    let met = 0;
+    if (asks.years !== undefined) {
+      asked += 1;
+      if (years !== undefined && years >= asks.years) {
+        met += 1;
+        fits.push({ kind: 'years', have: years, asked: asks.years });
+      } else {
+        gaps.push({
+          kind: 'years',
+          asked: asks.years,
+          ...(years !== undefined && { have: years }),
+        });
+      }
+    }
+    const { degree } = asks;
+    if (degree !== undefined) {
+      asked += 1;
+      if (degrees.some((level) => level >= DEGREES.indexOf(degree))) {
+        met += 1;
+        fits.push({ kind: 'degree', asked: degree });
+      } else {
+        gaps.push({ kind: 'degree', asked: degree });
+      }
+    }
+    for (const language of asks.languages) {
+      asked += 1;
+      if (languages.has(keyOf(wordsOf(language)))) {
+        met += 1;
+        fits.push({ kind: 'language', language });
+      } else {
+        gaps.push({ kind: 'language', language });
+      }
+    }
+
+    const parts = [
+      [SHARE.terms, termShare],
+      [SHARE.title, titleShare],
+      [SHARE.asks, asked === 0 ? 1 : met / asked],
+    ] as const;
+    const known = parts.filter(([, share]) => share !== undefined);
+    const out = known.reduce((sum, [most]) => sum + most, 0);
+    const score = Math.round(
+      (known.reduce((sum, [most, share = 0]) => sum + most * share, 0) / out) * 100,
+    );
+    return {
+      score,
+      fits: fits.slice(0, MOST_POINTS),
+      gaps: gaps.slice(0, MOST_POINTS),
+      words: counted
+        .filter((term) => credit(term) === 0)
+        .slice(0, MOST_WORDS)
+        .map((term) => term.shown),
+    };
+  };
+}
