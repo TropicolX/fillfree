@@ -208,6 +208,28 @@ describe('the Profiles page', () => {
     await expect.element(page.getByText('Links · 2')).toBeVisible();
   });
 
+  it('adds a summary where there was none, and changes it with its Edit', async () => {
+    const profile = services({ profile: linnea, unsure: [] });
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Add what wasn’t found' }));
+    await userEvent.click(page.getByRole('menuitem', { name: 'Add a summary' }));
+    const summary = page.getByRole('textbox', { name: 'Summary' });
+    await userEvent.fill(summary, 'Keeps ferries running on time, in any weather.');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect
+      .element(page.getByText('Keeps ferries running on time, in any weather.'))
+      .toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Edit summary' }));
+    await expect.element(summary).toHaveValue('Keeps ferries running on time, in any weather.');
+    await userEvent.fill(summary, 'Keeps ferries and their crews running on time.');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect
+      .element(page.getByText('Keeps ferries and their crews running on time.'))
+      .toBeVisible();
+    expect(profile.fix).toHaveBeenCalledTimes(2);
+  });
+
   it('adds skills by Enter or “Add”, each once, and keeps one typed at “Done”', async () => {
     const skilled = Profile.parse({
       ...linnea,
