@@ -15,6 +15,8 @@ import {
 } from './edited';
 import { nameOf } from './story-rows';
 import styles from './stories.module.css';
+import { ERRORS, type ErrorEntry } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 
 /*
  * A story changed on the Stories page (SPEC 4.14's "edit"): its name, their words, and
@@ -50,7 +52,7 @@ export function StoryEditor({
   const [unnamed, setUnnamed] = useState(false);
   const [saving, setSaving] = useState(false);
   // What went wrong with the last save or delete, as it's said.
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<ErrorEntry>();
   const form = useRef<HTMLFormElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const addBox = useRef<HTMLDivElement>(null);
@@ -139,7 +141,7 @@ export function StoryEditor({
         setProblem(undefined);
         changes.edit(story.id, edit).then(onDone, () => {
           setSaving(false);
-          setProblem('fillfree couldn’t save that. Try again.');
+          setProblem(ERRORS.storySaved);
         });
       }}
     >
@@ -209,9 +211,7 @@ export function StoryEditor({
         )}
       </div>
       {problem !== undefined && (
-        <p role="alert" className={styles['failed']}>
-          {problem}
-        </p>
+        <Failure error={problem} step="stories" className={styles['failed']} />
       )}
       <div className={styles['editActions']}>
         <Button variant="primary" type="submit" isDisabled={saving}>
@@ -230,7 +230,7 @@ export function StoryEditor({
               setProblem(undefined);
               onDelete().catch(() => {
                 setSaving(false);
-                setProblem('fillfree couldn’t delete it. Try again.');
+                setProblem(ERRORS.storyDeleted);
               });
             }}
           >

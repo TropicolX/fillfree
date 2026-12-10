@@ -8,6 +8,8 @@ import { FACTS_MOST } from './edited';
 import { clashesOf, clashKey, merged, type Answers, type Right } from './merged';
 import { storyRow } from './story-rows';
 import styles from './stories.module.css';
+import { ERRORS, withCode } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 
 /*
  * Another story merged into this one (SPEC 4.14's "merge"), in place of its parts, as
@@ -94,7 +96,7 @@ export function StoryMerge({
       try {
         await changes.restore(...was);
       } catch {
-        showToast({ text: 'fillfree couldn’t put the stories back. Try again.', undo });
+        showToast({ text: withCode(ERRORS.mergeUndone), undo });
       }
     };
     showToast({ text: 'Stories merged.', undo });
@@ -195,9 +197,7 @@ export function StoryMerge({
         </p>
       )}
       {failed && (
-        <p role="alert" className={styles['failed']}>
-          fillfree couldn’t merge them. Try again.
-        </p>
+        <Failure error={ERRORS.storiesMerged} step="stories" className={styles['failed']} />
       )}
       <div className={styles['editActions']}>
         {result?.kind === 'merged' && (

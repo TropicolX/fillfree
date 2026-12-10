@@ -6,6 +6,8 @@ import chips from '../../ui/components/tap-card.module.css';
 import type { StoryChanges } from './changes';
 import styles from './stories.module.css';
 import { useSaved } from './use-saved';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 
 /*
  * The themes a story is a good answer for, on the story (SPEC 4.14's coverage of common
@@ -55,11 +57,7 @@ export function StoryThemes({
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      {failed && (
-        <p role="alert" className={styles['failed']}>
-          fillfree couldn’t save that. Try again.
-        </p>
-      )}
+      {failed && <Failure error={ERRORS.storySaved} step="stories" className={styles['failed']} />}
     </section>
   );
 }

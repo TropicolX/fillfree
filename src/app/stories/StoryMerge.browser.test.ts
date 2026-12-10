@@ -10,6 +10,7 @@ import type { Live } from '../live';
 import type { StoryChanges } from './changes';
 import { clashesOf, clashKey, type Answers } from './merged';
 import { StoriesPage } from './StoriesPage';
+import { expectReportIt } from '../../errors/report-it.fixture';
 
 /* Merging one of a made-up deck officer's stories into another, on the Stories page. */
 
@@ -269,6 +270,7 @@ describe('merging another story into one', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t merge them. Try again.');
+    await expectReportIt('E103', 'stories');
     await expect.element(mergeButton()).toBeEnabled();
     await expect.element(page.getByRole('region', { name: 'The story it makes' })).toBeVisible();
   });
@@ -292,7 +294,7 @@ describe('merging another story into one', () => {
     await toasts().getByRole('button', { name: 'Undo' }).click();
     await expect
       .element(toasts())
-      .toHaveTextContent('fillfree couldn’t put the stories back. Try again.Undo');
+      .toHaveTextContent('fillfree couldn’t put the stories back. Try again. Code E104.Undo');
     await toasts().getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => restores).toEqual([[FOG, AGAIN]]);
   });
