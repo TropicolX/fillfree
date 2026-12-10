@@ -6,6 +6,9 @@ import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { SiteAccessDenied } from '../../ai/sites';
 import { failureWords, refOf } from './failure-words';
 
+/** What a failure says in settings, without its code. */
+const said = (...args: Parameters<typeof failureWords>) => failureWords(...args).words;
+
 const connection = (kind: Connection['kind'], extra: Partial<Connection> = {}): Connection => ({
   id: kind,
   kind,
@@ -17,17 +20,12 @@ const connection = (kind: Connection['kind'], extra: Partial<Connection> = {}): 
 describe('what a failed request says in settings', () => {
   it('says what happened, then what to do, in the AI layer’s words', () => {
     expect(
-      failureWords(
-        new ProviderError('overloaded', 'Service busy'),
-        connection('gemini'),
-        false,
-        'row',
-      ),
+      said(new ProviderError('overloaded', 'Service busy'), connection('gemini'), false, 'row'),
     ).toBe("Gemini is busy right now. This is on Gemini's side. Try again in a few minutes.");
   });
 
   it('says a request that ran out of its minute didn’t answer, not that it took too long', () => {
-    expect(failureWords(new Error('aborted'), connection('ollama'), true, 'row')).toBe(
+    expect(said(new Error('aborted'), connection('ollama'), true, 'row')).toBe(
       'Ollama didn’t answer within a minute. Try again in a moment.',
     );
   });
@@ -37,24 +35,24 @@ describe('what a failed request says in settings', () => {
     const openai = connection('openai');
 
     // On a connection's row, "Change" is beside its model; in "Change model", they're choosing.
-    expect(failureWords(gone, openai, false, 'row')).toBe(
+    expect(said(gone, openai, false, 'row')).toBe(
       "OpenAI doesn't have that model. Choose another with “Change”, beside the model.",
     );
-    expect(failureWords(gone, openai, false, 'choosing')).toBe(
+    expect(said(gone, openai, false, 'choosing')).toBe(
       "OpenAI doesn't have that model. Choose another one.",
     );
     const refused = new ProviderError('bad-request', 'Bad request');
-    expect(failureWords(refused, openai, false, 'row')).toBe(
+    expect(said(refused, openai, false, 'row')).toBe(
       "OpenAI couldn't handle that request. Try again, or choose another model with “Change”.",
     );
-    expect(failureWords(refused, openai, false, 'choosing')).toBe(
+    expect(said(refused, openai, false, 'choosing')).toBe(
       "OpenAI couldn't handle that request. Try again, or choose another one.",
     );
     // With no list got, there's nothing to choose from and no "Change" in sight.
-    expect(failureWords(refused, openai, false, 'listing')).toBe(
+    expect(said(refused, openai, false, 'listing')).toBe(
       "OpenAI couldn't handle that request. Try again in a moment.",
     );
-    expect(failureWords(gone, openai, false, 'listing')).toBe(
+    expect(said(gone, openai, false, 'listing')).toBe(
       "OpenAI doesn't have that model. Try again in a moment.",
     );
   });
@@ -62,36 +60,27 @@ describe('what a failed request says in settings', () => {
   it('never points at “Change” on a row that has none: Chrome’s built-in AI has one model', () => {
     const chrome = connection('chrome-ai');
 
-    expect(
-      failureWords(new ProviderError('bad-request', 'Bad request'), chrome, false, 'row'),
-    ).toBe("Chrome's built-in AI couldn't handle that request. Try again in a moment.");
-    expect(
-      failureWords(new ProviderError('model-not-found', 'No such model.'), chrome, false, 'row'),
-    ).toBe("Chrome's built-in AI doesn't have that model. Try again in a moment.");
+    expect(said(new ProviderError('bad-request', 'Bad request'), chrome, false, 'row')).toBe(
+      "Chrome's built-in AI couldn't handle that request. Try again in a moment.",
+    );
+    expect(said(new ProviderError('model-not-found', 'No such model.'), chrome, false, 'row')).toBe(
+      "Chrome's built-in AI doesn't have that model. Try again in a moment.",
+    );
   });
 
   it('in “Change key”, says to paste the key again there, and what a model failure means for it', () => {
     const openai = connection('openai');
 
-    expect(
-      failureWords(new ProviderError('auth', 'Incorrect API key.'), openai, false, 'pasting'),
-    ).toBe(
+    expect(said(new ProviderError('auth', 'Incorrect API key.'), openai, false, 'pasting')).toBe(
       "OpenAI didn't accept the key. Check that the whole key was copied, then paste it again.",
     );
     // The key is tried on the connection's model: with that gone, the key hasn't been judged.
     expect(
-      failureWords(
-        new ProviderError('model-not-found', 'No such model.'),
-        openai,
-        false,
-        'pasting',
-      ),
+      said(new ProviderError('model-not-found', 'No such model.'), openai, false, 'pasting'),
     ).toBe(
       "OpenAI doesn't have that model. Choose another model with “Change” first, then try the key again.",
     );
-    expect(
-      failureWords(new ProviderError('bad-request', 'Bad request'), openai, false, 'pasting'),
-    ).toBe(
+    expect(said(new ProviderError('bad-request', 'Bad request'), openai, false, 'pasting')).toBe(
       "OpenAI couldn't handle that request. Try again, or choose another model with “Change” first.",
     );
   });
@@ -101,14 +90,14 @@ describe('what a failed request says in settings', () => {
     const openai = connection('openai');
     const title = "OpenAI didn't accept the key.";
 
-    expect(failureWords(refused, openai, false, 'row')).toBe(
+    expect(said(refused, openai, false, 'row')).toBe(
       `${title} Check that the whole key was copied, then paste it again with “Change key”.`,
     );
     // In "Change model", the way to paste one is behind the dialog, on the row.
-    expect(failureWords(refused, openai, false, 'listing')).toBe(
+    expect(said(refused, openai, false, 'listing')).toBe(
       `${title} Paste the key again with “Change key”, on its row.`,
     );
-    expect(failureWords(refused, openai, false, 'choosing')).toBe(
+    expect(said(refused, openai, false, 'choosing')).toBe(
       `${title} Paste the key again with “Change key”, on its row.`,
     );
   });
@@ -117,13 +106,11 @@ describe('what a failed request says in settings', () => {
     const refused = new ProviderError('auth', 'Refused.');
 
     // The key "Connect with OpenRouter" made was signed in for: it's connected again.
-    expect(
-      failureWords(refused, connection('openrouter', { id: FREE_CONNECTION_ID }), false, 'row'),
-    ).toBe(
+    expect(said(refused, connection('openrouter', { id: FREE_CONNECTION_ID }), false, 'row')).toBe(
       "OpenRouter didn't accept the key. Remove it, then connect OpenRouter again with “Connect another AI”.",
     );
     // The ChatGPT plan's is a sign-in that ended, said as the AI layer says it.
-    expect(failureWords(refused, connection('chatgpt'), false, 'row')).toBe(
+    expect(said(refused, connection('chatgpt'), false, 'row')).toBe(
       'Your ChatGPT sign-in has ended. Sign in again to keep using your ChatGPT plan in fillfree.',
     );
   });
@@ -132,18 +119,31 @@ describe('what a failed request says in settings', () => {
     const denied = new SiteAccessDenied(['https://auth.openai.com/*', 'https://api.openai.com/*']);
 
     // Even with the minute run out while the browser's question was open.
-    expect(failureWords(denied, connection('chatgpt'), true, 'row')).toBe(
+    expect(said(denied, connection('chatgpt'), true, 'row')).toBe(
       'fillfree can’t reach ChatGPT yet. Your browser asks before fillfree talks to auth.openai.com and api.openai.com. Try again, and choose Allow.',
     );
     expect(
-      failureWords(
-        new SiteAccessDenied(['http://localhost/*']),
-        connection('ollama'),
-        false,
-        'pasting',
-      ),
+      said(new SiteAccessDenied(['http://localhost/*']), connection('ollama'), false, 'pasting'),
     ).toBe(
       'fillfree can’t reach Ollama yet. Your browser asks before fillfree talks to localhost. Try again, and choose Allow.',
+    );
+  });
+
+  it('gives each failure the code of what happened, wherever it’s said', () => {
+    const openai = connection('openai');
+    const code = (error: unknown, late = false) =>
+      (['row', 'choosing', 'listing', 'pasting'] as const).map(
+        (where) => failureWords(error, openai, late, where).code,
+      );
+
+    expect(code(new ProviderError('overloaded', 'Service busy'))).toEqual(Array(4).fill('E208'));
+    expect(code(new ProviderError('auth', 'Incorrect API key.'))).toEqual(Array(4).fill('E203'));
+    expect(code(new ProviderError('model-not-found', 'No such model.'))).toEqual(
+      Array(4).fill('E213'),
+    );
+    expect(code(new Error('aborted'), true)).toEqual(Array(4).fill('E219'));
+    expect(code(new SiteAccessDenied(['https://api.openai.com/*']), true)).toEqual(
+      Array(4).fill('E501'),
     );
   });
 

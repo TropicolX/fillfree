@@ -1,4 +1,5 @@
 import { capitalized } from '../lib/text';
+import { AI_ERRORS, type AiErrorName, type AiNames } from '../errors/ai';
 import type { ProviderError } from './errors';
 import { PROVIDERS, providerName, type ProviderRef } from './providers';
 
@@ -8,11 +9,15 @@ export type ErrorAction =
   | { kind: 'sign-in'; label: string }
   | { kind: 'link'; label: string; href: string };
 
-/** An error as the user reads it: what happened, what to do, and the one button that does it. */
+/**
+ * An error as the user reads it: what happened, what to do, and the one button that does it, with
+ * its code (`src/errors/ai.ts`). A stop the person asked for isn't an error, and has none.
+ */
 export interface HumanError {
   title: string;
   body: string;
   action?: ErrorAction;
+  code?: string;
 }
 
 /** OpenAI's Sign in with ChatGPT guidelines make this the primary action at a usage limit. */
@@ -32,141 +37,94 @@ export function waitPhrase(ms: number): string {
 }
 
 /**
- * Words for every failure, in fillfree's voice (DESIGN.md section 4): sentence case, product names
- * in their own case, "fillfree" always lowercase, and OpenAI's required labels exactly as OpenAI
- * words them. A line that starts with a provider's name starts with a capital: "Your endpoint is
- * busy right now".
+ * Words for every failure, from the table of the AI's failures (`AI_ERRORS`), each with its code:
+ * sentence case, product names in their own case, "fillfree" always lowercase. A line that starts
+ * with a provider's name starts with a capital: "Your endpoint is busy right now".
  */
 export function describeError(error: ProviderError, provider: ProviderRef): HumanError {
-  const { title, body, action } = wordsFor(error, provider);
-  return { title: capitalized(title), body: capitalized(body), ...(action ? { action } : {}) };
+  const named = entryFor(error, provider);
+  if (named === undefined)
+    return { title: 'Stopped', body: 'You stopped it, so nothing was changed.' };
+  const entry = AI_ERRORS[named];
+  const name = providerName(provider);
+  const wait = error.details.retryAfterMs;
+  const names: AiNames = {
+    name,
+    where: provider.host ? `${name} at ${provider.host}` : name,
+    wait: wait === undefined ? 'a minute' : waitPhrase(wait),
+    sites: name,
+  };
+  const action = actionFor(error, provider);
+  return {
+    code: entry.code,
+    title: capitalized(entry.title(names)),
+    body: capitalized(entry.body(names)),
+    ...(action ? { action } : {}),
+  };
 }
 
-/** The words for a failure, before their first letter is set. */
-function wordsFor(error: ProviderError, provider: ProviderRef): HumanError {
-  const name = providerName(provider);
-  const where = provider.host ? `${name} at ${provider.host}` : name;
+/** Which of the AI's failures an error is, for this provider; none for a stop they asked for. */
+function entryFor(error: ProviderError, provider: ProviderRef): AiErrorName | undefined {
   switch (error.kind) {
     case 'auth':
+      if (provider.kind !== 'chatgpt') return 'keyRefused';
       // OpenAI: explain it, and don't send the person through a sign-in that can't change it.
-      if (
-        provider.kind === 'chatgpt' &&
-        error.details.code === 'subscription_sharing_user_not_eligible'
-      ) {
-        return {
-          title: "This ChatGPT account can't use its plan here",
-          body: 'ChatGPT Plus and Pro plans can run apps like fillfree. You can connect another provider in settings.',
-          action: settings,
-        };
-      }
-      if (provider.kind === 'chatgpt') {
-        return {
-          title: 'Your ChatGPT sign-in has ended',
-          body: 'Sign in again to keep using your ChatGPT plan in fillfree.',
-          action: { kind: 'sign-in', label: 'Continue with ChatGPT' },
-        };
-      }
-      return {
-        title: `${name} didn't accept the key`,
-        body: 'Check that the whole key was copied, then paste it again in settings.',
-        action: settings,
-      };
-    case 'rate-limit': {
-      const wait = error.details.retryAfterMs;
-      return {
-        title: `${name} asked fillfree to slow down`,
-        body: `It only takes so many requests at a time. Try again in ${wait === undefined ? 'a minute' : waitPhrase(wait)}.`,
-        action: retry,
-      };
-    }
+      return error.details.code === 'subscription_sharing_user_not_eligible'
+        ? 'planNotEligible'
+        : 'signInEnded';
+    case 'rate-limit':
+      return 'slowDown';
     case 'quota':
-      if (provider.kind === 'chatgpt') {
-        return {
-          title: "You've reached your ChatGPT usage limit",
-          body: 'You can see when it resets, or change how much fillfree may use, in your ChatGPT settings.',
-          action: { kind: 'link', label: 'Manage usage', href: CHATGPT_MANAGE_USAGE },
-        };
-      }
-      if (provider.kind === 'gemini') {
-        return {
-          title: "Gemini's daily limit is used up",
-          // Google: "Requests per day (RPD) quotas reset at midnight Pacific time."
-          body: 'It resets at midnight Pacific time. Until then you can switch to another provider in settings.',
-          action: settings,
-        };
-      }
-      return {
-        title: `${name} has no credit left`,
-        body: `Add credit with ${name}, or switch to another provider in settings.`,
-        action: settings,
-      };
+      if (provider.kind === 'chatgpt') return 'usageLimit';
+      return provider.kind === 'gemini' ? 'dailyLimit' : 'noCredit';
     case 'overloaded':
-      return {
-        title: `${name} is busy right now`,
-        body: `This is on ${name}'s side. Try again in a few minutes.`,
-        action: retry,
-      };
+      return 'busy';
     case 'network':
-      return PROVIDERS[provider.kind].local
-        ? {
-            title: `fillfree couldn't reach ${where}`,
-            body: `Check that ${name} is running, then try again.`,
-            action: retry,
-          }
-        : {
-            title: `fillfree couldn't reach ${name}`,
-            body: 'Check your internet connection, then try again.',
-            action: retry,
-          };
+      return PROVIDERS[provider.kind].local ? 'serverUnreached' : 'unreached';
     case 'timeout':
-      return {
-        title: `${name} took too long to answer`,
-        body: 'Try again. Long documents can take a while on slower models.',
-        action: retry,
-      };
-    case 'cancelled':
-      return { title: 'Stopped', body: 'You stopped it, so nothing was changed.' };
+      return 'tooLong';
     case 'bad-request':
-      return {
-        title: `${name} couldn't handle that request`,
-        body: 'Try again, or pick another model in settings.',
-        action: settings,
-      };
+      return 'cantHandle';
     case 'model-not-found':
-      return {
-        title: `${name} doesn't have that model`,
-        body: 'Pick another model in settings.',
-        action: settings,
-      };
+      return 'noSuchModel';
     case 'refused':
-      return {
-        title: `${name} declined this request`,
-        body: 'Its safety rules stopped it. Try different wording, or another provider.',
-        action: settings,
-      };
+      return 'declined';
     case 'invalid-output':
-      return {
-        title: `${name}'s answer came back in the wrong shape`,
-        body: 'Try again. If it keeps happening, a stronger model will do better.',
-        action: retry,
-      };
+      return 'wrongShape';
     case 'too-large':
-      return {
-        title: `That's more than ${name} can read at once`,
-        body: 'Try a shorter document, or a provider that reads more at once, such as Gemini.',
-        action: settings,
-      };
+      return 'tooLarge';
     case 'unavailable':
-      return provider.kind === 'chrome-ai'
-        ? {
-            title: "Chrome's built-in AI isn't available here",
-            body: 'It needs a recent Chrome on a supported computer, with the model downloaded. fillfree can use another provider instead.',
-            action: settings,
-          }
-        : {
-            title: `${name} isn't available`,
-            body: 'Connect another provider in settings.',
-            action: settings,
-          };
+      return provider.kind === 'chrome-ai' ? 'chromeAiUnavailable' : 'unavailable';
+    case 'cancelled':
+      return undefined;
+  }
+}
+
+/** The one button a failure offers. */
+function actionFor(error: ProviderError, provider: ProviderRef): ErrorAction | undefined {
+  switch (error.kind) {
+    case 'auth':
+      return provider.kind === 'chatgpt' &&
+        error.details.code !== 'subscription_sharing_user_not_eligible'
+        ? { kind: 'sign-in', label: 'Continue with ChatGPT' }
+        : settings;
+    case 'quota':
+      return provider.kind === 'chatgpt'
+        ? { kind: 'link', label: 'Manage usage', href: CHATGPT_MANAGE_USAGE }
+        : settings;
+    case 'rate-limit':
+    case 'overloaded':
+    case 'network':
+    case 'timeout':
+    case 'invalid-output':
+      return retry;
+    case 'bad-request':
+    case 'model-not-found':
+    case 'refused':
+    case 'too-large':
+    case 'unavailable':
+      return settings;
+    case 'cancelled':
+      return undefined;
   }
 }

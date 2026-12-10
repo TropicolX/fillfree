@@ -4,6 +4,7 @@ import { ProviderError } from '../../ai/errors';
 import { SiteAccessDenied } from '../../ai/sites';
 import { connection, show, unmount } from './your-ai.fixture';
 import { answeredIn } from './YourAi';
+import { expectReportIt } from '../../errors/report-it.fixture';
 
 /* Settings' "Your AI" on its own, with a stand-in for the person's connections. */
 
@@ -331,8 +332,9 @@ describe('settings’ “Your AI”', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(
-        /fillfree can’t reach Ollama yet\. Your browser asks before fillfree talks to localhost\. Try again, and choose Allow\.$/,
+        /fillfree can’t reach Ollama yet\. Your browser asks before fillfree talks to localhost\. Try again, and choose Allow\.Code E501 · Report it$/,
       );
+    await expectReportIt('E501', 'settings');
   });
 
   it('offers no model to change on Chrome’s built-in AI, which has one', async () => {
@@ -353,7 +355,7 @@ describe('settings’ “Your AI”', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(
-        /OpenAI doesn't have that model\. Choose another with “Change”, beside the model\.$/,
+        /OpenAI doesn't have that model\. Choose another with “Change”, beside the model\.Code E213 · Report it$/,
       );
   });
 

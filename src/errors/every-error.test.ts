@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { AI_ERRORS } from './ai';
 import { ERRORS } from './errors';
 
 /*
@@ -30,6 +31,10 @@ const NOT_ERRORS = new Map([
     'Something not working? Tell the person who makes fillfree.',
     'Settings’ way to report a problem',
   ],
+  [
+    'Request … (…) wasn’t recorded: record again.',
+    'the sample checks’ replay of recorded AI answers, which only tests run',
+  ],
 ]);
 
 /**
@@ -40,12 +45,6 @@ const STILL_TO_MOVE = [
   'src/agent/action.ts',
   'src/agent/driver.ts',
   'src/agent/loop.ts',
-  'src/ai/chatgpt/account.ts',
-  'src/ai/error-messages.ts',
-  'src/ai/logged.ts',
-  'src/ai/recorded.ts',
-  'src/ai/run-task.ts',
-  'src/ai/sites.ts',
   'src/app/applications/QueueWays.tsx',
   'src/app/applications/queue-words.ts',
   'src/app/feed/ApplyAction.tsx',
@@ -85,11 +84,8 @@ const STILL_TO_MOVE = [
   'src/app/settings/Usage.tsx',
   'src/app/settings/YourAi.tsx',
   'src/app/settings/YourData.tsx',
-  'src/app/settings/failure-words.ts',
   'src/app/settings/removal-words.ts',
-  'src/app/theme.tsx',
   'src/entrypoints/gallery/main.tsx',
-  'src/entrypoints/onboarding/main.tsx',
   'src/questions/made-up-people.ts',
   'src/questions/practice.ts',
   'src/questions/sample-cards.ts',
@@ -98,7 +94,6 @@ const STILL_TO_MOVE = [
   'src/questions/themes.ts',
   'src/queue/rules.ts',
   'src/resume/parse.ts',
-  'src/storage/delete-all.ts',
   'src/ui/components/SayIt.tsx',
   'src/writing/figures.ts',
   'src/writing/rewrite.ts',
@@ -114,12 +109,19 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Whether a string is thrown or logged: words for whoever reads the code, not the person. */
+/**
+ * Whether a string is thrown or logged: words for whoever reads the code, not the person. An
+ * error's own message, given to `super` in its class, is one.
+ */
 function thrown(node: ts.Node): boolean {
   for (let up = node.parent; !ts.isSourceFile(up); up = up.parent) {
     if (ts.isThrowStatement(up)) return true;
     if (ts.isNewExpression(up) && up.expression.getText().endsWith('Error')) return true;
-    if (ts.isCallExpression(up) && up.expression.getText().startsWith('console.')) return true;
+    if (ts.isCallExpression(up)) {
+      const called = up.expression.getText();
+      if (called.startsWith('console.') || called.startsWith('logger.')) return true;
+      if (up.expression.kind === ts.SyntaxKind.SuperKeyword) return true;
+    }
     if (ts.isBlock(up)) return false;
   }
   return false;
@@ -163,14 +165,16 @@ describe('every error fillfree shows', () => {
     expect(STILL_TO_MOVE.filter((file) => !shown.has(file))).toEqual([]);
   });
 
-  it('has a code of its own in the table, by where the cause is, and words of its own', () => {
+  it('has a code of its own in the tables, by where the cause is, and words of its own', () => {
     const entries = Object.values(ERRORS);
-    for (const { code, cause, words } of entries) {
+    const named = Object.values(AI_ERRORS);
+    for (const { code, cause } of [...entries, ...named]) {
       expect(code).toMatch(/^E[1-6]\d{2}$/u);
       expect(cause).not.toBe('');
-      expect(words).not.toBe('');
     }
-    expect(new Set(entries.map(({ code }) => code)).size).toBe(entries.length);
+    for (const { words } of entries) expect(words).not.toBe('');
+    const codes = [...entries, ...named].map(({ code }) => code);
+    expect(new Set(codes).size).toBe(codes.length);
     expect(new Set(entries.map(({ words }) => words)).size).toBe(entries.length);
   });
 });

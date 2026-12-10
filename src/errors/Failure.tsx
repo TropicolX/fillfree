@@ -13,7 +13,7 @@ export interface Shown {
  * the report with the code, the step and the site filled, in a tab of its own, so nothing the
  * person was doing is lost. It's a link in a line of text, as Settings' about line has.
  */
-export function ErrorCode({ error, step, site }: Shown & { error: ErrorEntry }) {
+export function ErrorCode({ error, step, site }: Shown & { error: Pick<ErrorEntry, 'code'> }) {
   const href = reportAddress('', {
     code: error.code,
     step,
@@ -33,19 +33,24 @@ export function ErrorCode({ error, step, site }: Shown & { error: ErrorEntry }) 
 /**
  * An error's words, said as they appear, and under them its code. The words keep the look of the
  * place they're in (`className`); the code line is outside what's said, so it isn't read out with
- * them.
+ * them. Words said with the names in them come with their entry's code; a stop the person asked
+ * for has none, and no line.
  */
 export function Failure({
   error,
   className,
   ...shown
-}: Shown & { error: ErrorEntry; className?: string | undefined }) {
+}: Shown & {
+  error: Pick<ErrorEntry, 'words'> & { code?: string | undefined };
+  className?: string | undefined;
+}) {
+  const { code } = error;
   return (
     <div className={styles['failure']}>
       <p role="alert" className={className}>
         {error.words}
       </p>
-      <ErrorCode error={error} {...shown} />
+      {code !== undefined && <ErrorCode error={{ code }} {...shown} />}
     </div>
   );
 }

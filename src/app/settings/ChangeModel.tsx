@@ -6,7 +6,8 @@ import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { Select } from '../../ui/components/Select';
 import { connectionName } from './connection-name';
-import { failureWords } from './failure-words';
+import { Failure } from '../../errors/Failure';
+import { failureWords, type Failed } from './failure-words';
 import styles from './your-ai.module.css';
 
 /** What "Change model" asks of the AI layer. */
@@ -17,10 +18,10 @@ export interface ModelChange {
   change: (connection: Connection, model: OfferedModel, signal: AbortSignal) => Promise<Connection>;
 }
 
-/** The provider's list: asked for, not got (said in words), or got, which may be empty. */
+/** The provider's list: asked for, not got (said in words, with a code), or got, maybe empty. */
 type Found =
   | { status: 'finding' }
-  | { status: 'failed'; words: string }
+  | { status: 'failed'; failed: Failed }
   | { status: 'found'; models: readonly OfferedModel[] };
 
 interface ChooseProps extends ModelChange {
@@ -76,7 +77,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
   const [asked, setAsked] = useState(listing);
   const [chosen, setChosen] = useState<string | null>(null);
   const [trying, setTrying] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<Failed>();
   useEffect(() => {
     let open = true;
     asked.then(
@@ -88,7 +89,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
       },
       (error: unknown) => {
         if (open) {
-          setFound({ status: 'failed', words: failureWords(error, connection, false, 'listing') });
+          setFound({ status: 'failed', failed: failureWords(error, connection, false, 'listing') });
         }
       },
     );
@@ -145,9 +146,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
         </p>
       )}
       {found.status === 'failed' && (
-        <p role="alert" className={styles['failed']}>
-          {found.words}
-        </p>
+        <Failure error={found.failed} step="settings" className={styles['failed']} />
       )}
       {none && (
         <p role="alert" className={styles['failed']}>
@@ -170,9 +169,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
         />
       )}
       {problem !== undefined && (
-        <p role="alert" className={styles['failed']}>
-          {problem}
-        </p>
+        <Failure error={problem} step="settings" className={styles['failed']} />
       )}
       <OverlayActions>
         {list.length > 0 && (
