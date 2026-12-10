@@ -186,7 +186,7 @@ function addTo<Each extends { from: string[] }>(
  * 4.14), each as the side panel asks it of an application (`missingIn`, `captureFor`): a piece an
  * entry lacks, once for every question it would answer, as it's kept on the entry; and the capture
  * card, one an application at most and only for a question the form requires, once for every
- * application asking it in the same words. Only what the model would write is asked, and only where
+ * application asking it in the same words, but a why, which is each application's own. Only what the model would write is asked, and only where
  * the wording says its kind: sorting a question by their AI would cost a request before the start.
  */
 export function toldAsksOf(
@@ -227,7 +227,9 @@ export function toldAsksOf(
     const capture = captureFor(required, entries, asking, notAsked, CAPTURE_KINDS, taken);
     if (capture === undefined) continue;
     const { question, kind } = capture;
-    addTo(captures, `${kind}|${wordsOf(question)}`, id, () => ({ question, kind, from: [id] }));
+    // A why is asked of each company, and answers no other job: never one card for two.
+    const key = kind === 'why' ? `why|${id}` : `${kind}|${wordsOf(question)}`;
+    addTo(captures, key, id, () => ({ question, kind, from: [id] }));
   }
   return { pieces: [...pieces.values()], captures: [...captures.values()] };
 }
