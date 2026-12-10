@@ -43,6 +43,24 @@ export const forThisJob = (entries: readonly BankEntry[], asking: Asking): BankE
   );
 
 /**
+ * The capture a question can have, and so which card: only an open question (a box of several
+ * lines) of a kind whose card the page can show, and a skill check only for their level with a
+ * skill it can name: a knowledge test ("How would you design a rate limiter?") is an assessment,
+ * and theirs (SPEC 2.4). None where it can't have one.
+ */
+export function capturable(
+  card: Card,
+  kind: QuestionKind | undefined,
+  kinds: readonly CaptureKind[] = CAPTURE_KINDS,
+): Capture | undefined {
+  if (card.ask.with !== 'words' || card.ask.lines !== 'several') return undefined;
+  if (kind === 'skill-check' && levelAsked(card.question) === undefined) return undefined;
+  return built(kind) && kinds.includes(kind)
+    ? { id: card.id, question: card.question, kind }
+    : undefined;
+}
+
+/**
  * Which of a form's questions gets the application's one capture card (SPEC 4.14), and so which
  * card: the first open question (a box of several lines) of a kind whose card is built that the
  * bank has nothing for, where the person didn't turn the kind off (`asksFor`). Nothing for it is
@@ -67,14 +85,8 @@ export function captureFor(
   kindOf: (question: string) => QuestionKind | undefined = kindFromWording,
 ): Capture | undefined {
   const open = cards.flatMap((card): Capture[] => {
-    if (card.ask.with !== 'words' || card.ask.lines !== 'several') return [];
-    const kind = kindOf(card.question);
-    // A skill check's card only for their level with a skill it can name: a knowledge test ("How
-    // would you design a rate limiter?") is an assessment, and theirs (SPEC 2.4).
-    if (kind === 'skill-check' && levelAsked(card.question) === undefined) return [];
-    return built(kind) && kinds.includes(kind)
-      ? [{ id: card.id, question: card.question, kind }]
-      : [];
+    const capture = capturable(card, kindOf(card.question), kinds);
+    return capture === undefined ? [] : [capture];
   });
   const theirs = forThisJob(entries, asking);
   const asks = asksFor(

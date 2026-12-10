@@ -50,12 +50,13 @@ export function telling(
   turnOffKind: PanelServices['turnOffKind'],
 ) {
   const told = new Map<string, Told>();
+  const afresh = (): Told => ({ draft: {}, words: '', closed: false, saving: Promise.resolve() });
   // The application each card's story is told at, by where it is: its request is logged under it.
   const applications = new Map<string, UsageApplication | undefined>();
   const toldAt = (place: string): Told => {
     const known = told.get(place);
     if (known !== undefined) return known;
-    const fresh: Told = { draft: {}, words: '', closed: false, saving: Promise.resolve() };
+    const fresh = afresh();
     told.set(place, fresh);
     return fresh;
   };
@@ -171,6 +172,14 @@ export function telling(
       if (after?.at === now.at) {
         desk.show({ ...after.seen, story: { ...after.story, closed: true, told: story.words } });
       }
+    },
+
+    /**
+     * Starts the story at a question afresh, for a story card the person asked for on its own
+     * card: what's told next is a new story, and one told there before stays as it was kept.
+     */
+    restart: (tabId: number, title: string, question: string): void => {
+      told.set(placeOf(tabId, title, question), afresh());
     },
 
     /**
