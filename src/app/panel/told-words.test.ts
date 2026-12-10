@@ -57,6 +57,18 @@ describe('what you told them, in words', () => {
     );
   });
 
+  it('names a profile renamed between two once, by the name the latest went with', () => {
+    const latest = { sentAt: DEC_3, profile: { id: 'p2', name: 'Pilotage roles' } };
+    const before = { sentAt: 1, profile: { id: 'p2', name: 'Pilotage' } };
+    const here = { sentAt: 2, profile: { id: 'p1', name: 'Harbour operations' } };
+    expect(toldLine('Harbour Ferries', [latest, before], NOW, 'p1')).toBe(
+      'You applied to Harbour Ferries twice before, with your Pilotage roles profile.',
+    );
+    expect(toldLine('Harbour Ferries', [latest, here, before], NOW, 'p1')).toBe(
+      'You applied to Harbour Ferries 3 times before, twice with your Pilotage roles profile.',
+    );
+  });
+
   it('names no profile where it went with this one, or either isn’t known', () => {
     const there = { sentAt: DEC_3, profile: { id: 'p2', name: 'Pilotage roles' } };
     const plain = `You applied to Harbour Ferries on 3${NBSP}December.`;

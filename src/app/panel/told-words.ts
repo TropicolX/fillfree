@@ -30,13 +30,13 @@ const times = (count: number) =>
   count === 1 ? 'once' : count === 2 ? 'twice' : `${count.toLocaleString()} times`;
 
 /**
- * The name, then, of the profile one went with, where that isn't the one this form fills from;
+ * The profile one went with, by its name then, where that isn't the one this form fills from;
  * nothing where either isn't known.
  */
 const otherProfile = ({ profile }: Went, profileId: string | undefined) =>
   profileId === undefined || profile === undefined || profile.id === profileId
     ? undefined
-    : profile.name;
+    : profile;
 
 /**
  * ", with your Pilotage roles profile" where every one went with others, ", once with your
@@ -44,7 +44,11 @@ const otherProfile = ({ profile }: Went, profileId: string | undefined) =>
  */
 function withOthers(sent: readonly Went[], profileId: string | undefined): string {
   const others = sent.flatMap((each) => otherProfile(each, profileId) ?? []);
-  const names = [...new Set(others)];
+  // One name a profile, by its id, the latest it went under (`sent` is the latest first): one
+  // renamed between two is still one.
+  const named = new Map<string, string>();
+  for (const { id, name } of others) if (!named.has(id)) named.set(id, name);
+  const names = [...named.values()];
   const [only] = names;
   if (only === undefined) return '';
   if (others.length < sent.length) {
@@ -76,7 +80,7 @@ export function toldLine(
 
 /** "Fleet Planner, 3 December", with ", with your Pilotage roles profile" for another's. */
 export function toldHeading(sent: Went & { title: string }, now: Date, profileId?: string) {
-  const other = otherProfile(sent, profileId);
+  const other = otherProfile(sent, profileId)?.name;
   const heading = `${sent.title}, ${sentDay(sent.sentAt, now)}`;
   return other === undefined ? heading : `${heading}, with your ${other} profile`;
 }
