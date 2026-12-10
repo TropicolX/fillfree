@@ -2,6 +2,7 @@
   {
     "sent": "385993bc66babf51e660ae7777a889dc8765098b956106709e8d3786b4436471",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 978, "outputTokens": 187 }
@@ -9,6 +10,7 @@
   {
     "sent": "d1574e5d0f4f48a62c190e2be6b64cc1070785d2274e1b132768f674dd2d6ede",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 1242, "outputTokens": 264 }
@@ -16,6 +18,7 @@
   {
     "sent": "553de879c8b1bb5a48e8764a37394ea245a967fb56ec074dd59aa509d7718e6d",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 1157, "outputTokens": 325 }
@@ -23,6 +26,7 @@
   {
     "sent": "505845655d177f045ad8d092211bbb44e9d6d8081840f3515ec783d038658ef7",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
@@ -47,6 +51,7 @@
   {
     "sent": "e6bd859d1af14c2f4904091fb5557afd5744f8c9ed41a114f1696840b5094fe2",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 1008, "outputTokens": 438 }
@@ -54,6 +59,7 @@
   {
     "sent": "33764335d0a307221c670455a1024ecf8cdaaf208f5391dadd8e328088775f73",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
@@ -79,6 +85,7 @@
   {
     "sent": "6af9fab3897b849f365e2bc2017bab8b7684123717c3ff70062f7b09bb8dec93",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
@@ -96,6 +103,7 @@
   {
     "sent": "8ad6ec6fed852cbe16e530cc44e05a876fd6c95fca41872a569948d0b832aa46",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
@@ -135,6 +143,7 @@
   {
     "sent": "33344795264e367acc5b92bc5b6c0f928283a757e2130a676d6b5b75310f0d37",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 812, "outputTokens": 303 }
@@ -142,6 +151,7 @@
   {
     "sent": "9d6c34fa571e404e69ade20c3c724b6c521fc105067f64edb0c2f9a4a927e028",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
@@ -160,6 +170,7 @@
   {
     "sent": "d32e3b4d6f85039efd1ae9bb480df62b31aa596d201c2319ec41f9baadbd2af0",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
@@ -177,6 +188,7 @@
   {
     "sent": "b81c46222ec58ca26c42dbaf0682cff945aced14eb94d27e86cbe60cbeaef945",
     "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {

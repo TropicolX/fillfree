@@ -3,6 +3,7 @@
     {
       "sent": "b2376ef6c684080b2d38a2c5b735b35a191f87062f471a9a93b2982bb68b0142",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Learning the planning side properly is the main draw for me. I want to grow, and I'd like that to be where I do it. I'm drawn to the people here as well."
@@ -14,6 +15,7 @@
     {
       "sent": "135e3e5886a8f7029b37da10a834073386b3d61899fc16070ea8f99a6b3894b7",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": ["It's the people. A small team where everyone knows the plan suits me."]
       },
@@ -23,6 +25,7 @@
     {
       "sent": "f8140cad4573aa2c910210d07b7b50edf57f54d6152f1adc1e3ed56f518d4276",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "I want to see how the routes get planned. I've run the floor, and now I'd like to learn the part that comes before it. This internship is a chance for me to grow into that side of the work.",
@@ -35,6 +38,7 @@
     {
       "sent": "f9d26e5a10541d3e02858e4c1132ca3010272864128ae659b5615646b07e25c1",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Creo que encajo bien porque aquí puedo seguir creciendo. Me atraen mucho las herramientas con las que trabajáis. Quiero aprender a sacarles todo el partido.",
@@ -47,6 +51,7 @@
     {
       "sent": "fc42464942981c617ecdccdf7ed8126248ced7bf5cf3369a1435d7d9b285dbb1",
       "name": "opinion_views",
+      "shape": "8bb43fe6c18d067378c465739669d7bc9d2d2419f409ea2479c601eebdca0aa8",
       "value": {
         "views": [
           "A viral trend, remade as a hands-on workshop",
@@ -63,6 +68,7 @@
     {
       "sent": "ee06848ac02e970d178b70118ca582818642aab9a5437b87d0f93c78b5d91705",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "It's the people and the product, and most of all the chance to work somewhere designers and engineers actually sit together and ship every week, which is something I'd really love to be a part of. When it comes to the people, I'd want us all working side by side, with design and engineering right next to each other instead of off in separate corners. When it comes to the product, I'd love for us to be shipping every single week, so the things we build together actually get out the door."
@@ -74,6 +80,7 @@
     {
       "sent": "472e09598c705d085cf8adcaf55e6ec7277da67fd39d618501c86aa658e1a75b",
       "name": "rewrites",
+      "shape": "5ad253a136ffdf2f5395b97f67acf2fc3b262ad4620068a85ff54156ef57ff5d",
       "value": {
         "sentences": [
           "When it comes to the people, I'd want everyone working side by side, with designers and engineers sitting right next to each other instead of off in separate corners.",
@@ -86,6 +93,7 @@
     {
       "sent": "ea007d5e9400bf4b54ea61e9915201c8e97e5e7b827585532101341e25ac8f85",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Your tools are honestly the thing I end up recommending to every team I work with, because I use them myself and I really believe in the mission behind them, so Practice Studio is a place I'd really like to be."
@@ -97,6 +105,7 @@
     {
       "sent": "a2706587462dd94d79ca594778cbc72f8d0feeceaaf201bf1c91cb88c9dd3db1",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "I'm really curious about the operations side of things, and an internship at Harbour Ferries feels like a pretty honest way to learn it, because it's a chance to grow into that work properly instead of just guessing at what it involves.",
@@ -109,6 +118,7 @@
     {
       "sent": "6f2ac662f78c0f56af56996c1565cee6564b27d3d1cd8b6c3c3ed5efe9dc8303",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Me interesa mucho el producto que están construyendo, y que el puesto sea en remoto encaja muy bien con la forma de trabajar que busco.",
@@ -121,6 +131,7 @@
     {
       "sent": "fc42464942981c617ecdccdf7ed8126248ced7bf5cf3369a1435d7d9b285dbb1",
       "name": "opinion_views",
+      "shape": "8bb43fe6c18d067378c465739669d7bc9d2d2419f409ea2479c601eebdca0aa8",
       "value": {
         "views": [
           "A niche creator trend worth a live workshop",
@@ -137,6 +148,7 @@
     {
       "sent": "26502c348b7e5065767f0b48933ab80b6dac19afa1a16aece2f95aa251309c6a",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "The mission is what draws me to Northwind. My work is on evaluation, and it is an area I would like to see used well. I would like that work to inform decisions that matter beyond a benchmark."
@@ -148,6 +160,7 @@
     {
       "sent": "1f4de8dbbe26c0904891305cc6ffe8b48fc247eb4e631ccf450e35388707eda6",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "I am looking for colleagues who review one another's work rigorously, and it is the people at Practice Studio that draw me to the role. I want to work where we hold each other's work to a high standard, as I believe that close scrutiny is how I will continue to grow."
@@ -159,6 +172,7 @@
     {
       "sent": "8075564f4dc1e3c8a54925f8433679e0a237d55b22f38f435255900cc8f5a64f",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "This internship would allow me to apply my research methods to operational problems at Harbour Ferries, and I therefore see it as a real opportunity for growth.",
@@ -171,6 +185,7 @@
     {
       "sent": "90ffef93b485dec3fa2728560fe16801c149975c6800d6f622fb8918048b4618",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Valoro el trabajo en el que la evidencia decide, y es así como me gusta abordar cada tarea. Además, me atraen tanto la misión como el producto, por lo que considero que encajaría bien en este puesto.",
@@ -183,6 +198,7 @@
     {
       "sent": "fc42464942981c617ecdccdf7ed8126248ced7bf5cf3369a1435d7d9b285dbb1",
       "name": "opinion_views",
+      "shape": "8bb43fe6c18d067378c465739669d7bc9d2d2419f409ea2479c601eebdca0aa8",
       "value": {
         "views": [
           "A niche creator trend worth turning into a live event",
@@ -199,6 +215,7 @@
     {
       "sent": "9d619593992d1d6ce00c686d3415d55986b6cc11a333589b1bded3313dacffaf",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Northwind builds a product that people use every day, and that is really the kind of product I want to work on. The product itself is a big part of it for me, since I want what we build to be something people actually reach for in their daily lives. I am also looking for a place where I can grow a lot, and I see Northwind as somewhere I can do that."
@@ -210,6 +227,7 @@
     {
       "sent": "da0d0693daa01bbae9c9cc75282c4d37fba91dd49b918f8cacdda961add63f2f",
       "name": "rewrites",
+      "shape": "5ad253a136ffdf2f5395b97f67acf2fc3b262ad4620068a85ff54156ef57ff5d",
       "value": {
         "sentences": [
           "I want to work on a product that people use every day, and that is really what draws me to Northwind.",
@@ -222,6 +240,7 @@
     {
       "sent": "943958ae51ee8bd5a1297806eec919175822497f236fb62b2573651af1efad2e",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "I really like working on small teams where we test ideas fast, and that is the kind of work I am looking for. The people at Practice Studio are a big reason I am applying, and so is being able to work remotely."
@@ -233,6 +252,7 @@
     {
       "sent": "aa65ead564091fca2c9fdcafa46d780b795e329e24e8e6771f6b303b5c873de3",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Growth is the main reason. I really want a place where I can learn a lot and keep getting better at what I do, and this internship looks like a good place for that to happen.",
@@ -245,6 +265,7 @@
     {
       "sent": "7db82677a0b7fa44a66bb9cc4fc22b5563c59733f02c08d5038462e9010298f4",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Creo que encajo bien en este puesto porque me gusta mucho trabajar con datos claros y pruebas pequeñas. Además, me atraen realmente el producto y el trabajo de crecimiento.",
@@ -257,6 +278,7 @@
     {
       "sent": "fc42464942981c617ecdccdf7ed8126248ced7bf5cf3369a1435d7d9b285dbb1",
       "name": "opinion_views",
+      "shape": "8bb43fe6c18d067378c465739669d7bc9d2d2419f409ea2479c601eebdca0aa8",
       "value": {
         "views": [
           "A short-video trend, turned into a live workshop",

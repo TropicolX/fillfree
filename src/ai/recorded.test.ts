@@ -40,9 +40,11 @@ describe('a recording', () => {
     const [kept, ...more] = live.recorded;
     expect(more).toEqual([]);
     expect(kept?.sent).toMatch(/^[0-9a-f]{64}$/);
-    expect({ ...kept, sent: '' }).toEqual({
+    expect(kept?.shape).toMatch(/^[0-9a-f]{64}$/);
+    expect({ ...kept, sent: '', shape: '' }).toEqual({
       sent: '',
       name: 'job_fit',
+      shape: '',
       value: { score: 82 },
       model: 'scripted',
     });
@@ -76,6 +78,65 @@ describe('a recording', () => {
     await live.structured(asked('A deckhand.'));
 
     expect(live.recorded.map(({ value }) => value)).toEqual([{ score: 82 }]);
+  });
+
+  it('gives an answer kept before again, to a request sent the same way, and asks the rest', async () => {
+    const kept = await recorded();
+    const provider = scriptedProvider([{ value: { score: 7 } }]);
+    const live = recording(provider, kept);
+
+    expect((await live.structured(asked('A deckhand, for a bank job.'))).value).toEqual({
+      score: 40,
+    });
+    expect((await live.text({ messages: [{ role: 'user', content: 'In a word?' }] })).text).toBe(
+      'Fair.',
+    );
+    expect((await live.structured(asked('A deckhand, for a café job.'))).value).toEqual({
+      score: 7,
+    });
+    expect(provider.requests).toHaveLength(1);
+    expect(live.recorded.map(({ value, text }) => value ?? text)).toEqual([
+      { score: 40 },
+      'Fair.',
+      { score: 7 },
+    ]);
+  });
+
+  it('gives each answer kept before once, and asks again for one that no longer fits', async () => {
+    const kept = await recorded();
+    const provider = scriptedProvider([{ value: { score: 9 } }, { value: { level: 'high' } }]);
+    const live = recording(provider, kept);
+
+    await live.structured(asked('A deckhand, for a bank job.'));
+    expect((await live.structured(asked('A deckhand, for a bank job.'))).value).toEqual({
+      score: 9,
+    });
+    const shape = {
+      ...asked('A deckhand, for a ferry job.'),
+      schema: z.object({ level: z.string() }),
+    };
+    expect((await live.structured(shape)).value).toEqual({ level: 'high' });
+    expect(provider.requests).toHaveLength(2);
+  });
+
+  it('asks again where the shape asked for changed, or a kept answer has none', async () => {
+    const kept = await recorded();
+    const provider = scriptedProvider([{ value: { score: 5 } }, { value: { score: 6 } }]);
+    // The first kept with no shape, as a recording from before shapes were kept.
+    const live = recording(
+      provider,
+      kept.slice(0, 2).map((step, at) => (at === 0 ? { ...step, shape: undefined } : step)),
+    );
+    const described = {
+      ...asked('A deckhand, for a bank job.'),
+      schema: FIT.describe('Out of 100'),
+    };
+
+    expect((await live.structured(asked('A deckhand, for a ferry job.'))).value).toEqual({
+      score: 5,
+    });
+    expect((await live.structured(described)).value).toEqual({ score: 6 });
+    expect(provider.requests).toHaveLength(2);
   });
 
   it('keeps no streams: one fails when it’s read', async () => {

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { ProviderError } from './errors';
 import type {
   Capabilities,
@@ -13,7 +14,9 @@ import type { ProviderRef } from './providers';
  * Live answers kept, for checks that run on them with no key: every request a live run sends is
  * kept as a fixture, so the checks run in every `pnpm verify`, and recorded again with
  * LIVE_CHECKS=1. A recording passes each request through to a real provider and keeps
- * what came back; a replay gives each back once, to a request sent the same way, in whatever order
+ * what came back, but where an earlier recording answered a request sent the same way, it gives
+ * that answer again, so a recording made again asks only what's sent otherwise now; a replay gives
+ * each back once, to a request sent the same way, in whatever order
  * they're sent. A request is known by a hash of what it sends, so the fixture holds no prompt, and
  * a request the code now sends differently gets no answer: what was recorded isn't an answer to it.
  */
@@ -24,6 +27,11 @@ export interface Recorded {
   readonly sent: string;
   /** A structured request's name for its shape ("answer"), or "text". */
   readonly name: string;
+  /**
+   * A SHA-256 of the JSON schema a structured request asked for, which the model is sent too: a
+   * recording made again gives the answer again only to a request asking for the same.
+   */
+  readonly shape?: string;
   /** A structured answer's value, as the model gave it. */
   readonly value?: unknown;
   /** A text answer's words. */
@@ -49,16 +57,25 @@ export interface Replay extends Provider {
   remaining(): number;
 }
 
-/** A hash of what a request sends, as a hex string. */
-async function sentOf(name: string, { messages, maxOutputTokens }: Request): Promise<string> {
-  const key = JSON.stringify([
-    name,
-    messages.map(({ role, content }) => [role, content]),
-    maxOutputTokens ?? null,
-  ]);
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+/** A SHA-256 of some text, as a hex string. */
+async function hashOf(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
+
+/** A hash of what a request sends, as a hex string: its kind, its messages and its cap. */
+const sentOf = (name: string, { messages, maxOutputTokens }: Request): Promise<string> =>
+  hashOf(
+    JSON.stringify([
+      name,
+      messages.map(({ role, content }) => [role, content]),
+      maxOutputTokens ?? null,
+    ]),
+  );
+
+/** A hash of the JSON schema a structured request asks for, as the model is sent it. */
+const shapeOf = (schema: z.ZodType): Promise<string> =>
+  hashOf(JSON.stringify(z.toJSONSchema(schema)));
 
 /** A stream, which a recording doesn't keep: it fails when it's read. */
 const none = (): AsyncIterable<StreamEvent> => ({
@@ -67,9 +84,28 @@ const none = (): AsyncIterable<StreamEvent> => ({
   }),
 });
 
-/** `provider`, keeping each request it answers: what a live run sends and gets. */
-export function recording(provider: Provider): Recording {
+/**
+ * `provider`, keeping each request it answers: what a live run sends and gets. An answer `kept`
+ * from an earlier recording, to a request sent the same way, is given again and kept, each once,
+ * and `provider` isn't asked; one to a structured request that asked for another shape, or kept
+ * with none, is asked again.
+ */
+export function recording(provider: Provider, kept: readonly Recorded[] = []): Recording {
   const recorded: Recorded[] = [];
+  const given = new Set<number>();
+
+  /** The answer kept for a request sent so, not given yet, that `fits`, marked as given. */
+  function again(sent: string, name: string, fits: (step: Recorded) => boolean = () => true) {
+    const at = kept.findIndex(
+      (step, index) => !given.has(index) && step.sent === sent && step.name === name && fits(step),
+    );
+    const step = kept[at];
+    if (step === undefined) return undefined;
+    given.add(at);
+    recorded.push(step);
+    return step;
+  }
+
   return {
     id: provider.id,
     ref: provider.ref,
@@ -77,6 +113,8 @@ export function recording(provider: Provider): Recording {
     recorded,
     async text(request) {
       const sent = await sentOf('text', request);
+      const step = again(sent, 'text');
+      if (step !== undefined) return { text: step.text ?? '', model: step.model, ...usageOf(step) };
       const answer = await provider.text(request);
       recorded.push({
         sent,
@@ -89,10 +127,19 @@ export function recording(provider: Provider): Recording {
     },
     async structured<T>(request: StructuredRequest<T>) {
       const sent = await sentOf(request.name, request);
+      const shape = await shapeOf(request.schema);
+      const fits = (step: Recorded) =>
+        step.shape === shape && request.schema.safeParse(step.value).success;
+      const step = again(sent, request.name, fits);
+      if (step !== undefined) {
+        const value = request.schema.parse(step.value);
+        return { value, model: step.model, ...usageOf(step) };
+      }
       const answer = await provider.structured(request);
       recorded.push({
         sent,
         name: request.name,
+        shape,
         value: answer.value,
         model: answer.model,
         ...usageOf(answer),
