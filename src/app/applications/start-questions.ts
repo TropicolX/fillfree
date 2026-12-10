@@ -185,9 +185,9 @@ function addTo<Each extends { from: string[] }>(
  * What the waiting applications' open questions ask of the person's stories and notes (SPEC
  * 4.14), each as the side panel asks it of an application (`missingIn`, `captureFor`): a piece an
  * entry lacks, once for every question it would answer, as it's kept on the entry; and the capture
- * card, one an application at most, once for every application asking it in the same words. Only
- * what the model would write is asked, and only where the wording says its kind: sorting a question
- * by their AI would cost a request before the start.
+ * card, one an application at most and only for a question the form requires, once for every
+ * application asking it in the same words. Only what the model would write is asked, and only where
+ * the wording says its kind: sorting a question by their AI would cost a request before the start.
  */
 export function toldAsksOf(
   planned: readonly Planned[],
@@ -203,7 +203,8 @@ export function toldAsksOf(
   for (const { id, steps } of planned) {
     const jobId = jobs.get(id);
     const asking = { profileId, ...(jobId === undefined ? {} : { jobId }) };
-    const cards = cardsFor(steps.filter(({ by }) => by === 'model'));
+    const open = steps.filter(({ by }) => by === 'model');
+    const cards = cardsFor(open);
     // The story each question would be written from, so none is used twice in one application.
     const each = storyEach(
       cards.map(({ question }) => question),
@@ -218,7 +219,12 @@ export function toldAsksOf(
       if (oneTap === undefined) continue;
       addTo(pieces, key, id, () => ({ missing, oneTap, question: card.question, from: [id] }));
     }
-    const capture = captureFor(cards, entries, asking, notAsked, CAPTURE_KINDS, taken);
+    // Only a question the form requires gets a capture, as on the side panel: an optional box is
+    // theirs to leave, and takes no application's one card from a required question after it.
+    const required = cards.filter(({ id }) =>
+      open.some(({ field }) => field.id === id && field.required),
+    );
+    const capture = captureFor(required, entries, asking, notAsked, CAPTURE_KINDS, taken);
     if (capture === undefined) continue;
     const { question, kind } = capture;
     addTo(captures, `${kind}|${wordsOf(question)}`, id, () => ({ question, kind, from: [id] }));
