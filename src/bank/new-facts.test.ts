@@ -67,6 +67,14 @@ describe('new facts in what they wrote', () => {
     expect(newFacts('Two.', known)).toEqual([]);
   });
 
+  it('reads a number in words only as a whole word, in any language', () => {
+    // "Tenía" holds "ten", but no figure: a crew named so is no count of anything.
+    expect(newFacts('I trained the Tenía crew on the night run.', known)).toEqual([]);
+    expect(newFacts('I trained ten deckhands on the night run.', known)).toEqual([
+      'I trained ten deckhands on the night run',
+    ]);
+  });
+
   it('finds none already on their resume or in their bank, however it’s written', () => {
     expect(newFacts('I trained three new deckhands on the radar!', known)).toEqual([]);
     expect(newFacts('we brought the ferry in through fog, with two engines down', known)).toEqual(

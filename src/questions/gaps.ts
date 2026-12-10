@@ -15,7 +15,8 @@ const ENDING =
 
 /** A figure: digits, a percentage, or any number in words. */
 const NUMBER =
-  /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(thir|four|fif|six|seven|eigh|nine)teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|(hundred|thousand|million|billion|dozen)s?|half|double|twice)\b/i;
+  // A number in words is one only as a whole word, in any language's letters: "tenía" isn't "ten".
+  /\d|(?<![\p{L}\p{N}])(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(thir|four|fif|six|seven|eigh|nine)teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|(hundred|thousand|million|billion|dozen)s?|half|double|twice)(?![\p{L}\p{N}])/iu;
 
 /** The pieces a story's own words have. */
 export function piecesIn(words: string): ReadonlySet<Piece> {

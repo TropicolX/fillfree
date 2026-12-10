@@ -235,4 +235,14 @@ describe('the numbers in some words', () => {
       '0.5',
     ]);
   });
+
+  it('reads a number in words only as a whole word, whatever letters run on from it', () => {
+    expect([...numbersIn('one team of ten, and a hundred thousand more')]).toEqual([
+      '1',
+      '10',
+      '100000',
+    ]);
+    // "tenía" isn't "ten": an accented letter is a letter too.
+    expect([...numbersIn('Cada equipo tenía su idea. Tenía razón.')]).toEqual([]);
+  });
 });

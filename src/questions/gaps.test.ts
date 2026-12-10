@@ -36,6 +36,12 @@ describe('a told story’s gaps, found in code', () => {
     expect(piecesIn('We carried the passengers across.').has('number')).toBe(false);
   });
 
+  it('reads a number in words only as a whole word, in any language', () => {
+    expect(piecesIn('Cada equipo tenía su idea, así que los reuní.').has('number')).toBe(false);
+    expect(piecesIn('Tenía dos semanas.').has('number')).toBe(false);
+    expect(piecesIn('We were ten, then twelve.').has('number')).toBe(true);
+  });
+
   it('reads a curly apostrophe as a straight one', () => {
     expect(piecesIn('It didn’t work, so I learned to ask sooner.').has('ending')).toBe(true);
   });
