@@ -72,6 +72,16 @@ describe('sharedPhrases', () => {
     ).toEqual([]);
   });
 
+  it('leaves out the question said back with “you” as “me”', () => {
+    const asked = 'What draws you to Northwind?';
+    expect(
+      sharedPhrases([
+        said('Ada', 'The ferries are what draws me to Northwind.', { asked }),
+        said('Ben', 'Mostly the crew, which is what draws me to Northwind.', { asked }),
+      ]),
+    ).toEqual([]);
+  });
+
   it('counts a word beyond the question’s with it, as a question said back and then answered', () => {
     const asked = 'Why do you want to join Northwind?';
     expect(
@@ -93,6 +103,41 @@ describe('sharedPhrases', () => {
       { between: ['Ada', 'Cal'], phrase: 'i grew up in a' },
       { between: ['Ben', 'Cal'], phrase: 'i grew up in a' },
     ]);
+  });
+
+  it('counts a company’s name as one word, so a phrase’s length isn’t the name’s', () => {
+    const names = ['Practice Studio'];
+    const asked = 'Why Practice Studio?';
+    expect(
+      sharedPhrases(
+        [
+          said('Ada', 'It’s the people at Practice Studio.', { asked }),
+          said('Ben', 'The people at Practice Studio, mostly.', { asked }),
+        ],
+        names,
+      ),
+    ).toEqual([]);
+    expect(
+      sharedPhrases(
+        [
+          said('Ada', 'I like the crew at Practice Studio every morning.', { asked }),
+          said('Ben', 'I see the crew at Practice Studio every week.', { asked }),
+        ],
+        names,
+      ),
+    ).toEqual([{ between: ['Ada', 'Ben'], phrase: 'the crew at practice studio every' }]);
+  });
+
+  it('reads a name only as a whole word', () => {
+    expect(
+      sharedPhrases(
+        [
+          said('Ada', 'I sailed with the Northwinds crew last summer.'),
+          said('Ben', 'We raced the Northwinds crew last summer.'),
+        ],
+        ['Northwind'],
+      ),
+    ).toEqual([{ between: ['Ada', 'Ben'], phrase: 'the northwinds crew last summer' }]);
   });
 
   it('gives each phrase once for two people, the longest of those found', () => {
