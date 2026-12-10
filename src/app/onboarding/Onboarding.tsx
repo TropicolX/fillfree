@@ -34,7 +34,16 @@ import type { WhyDraft, WhyRequest } from './why-draft';
 import { YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
 import { Welcome } from './Welcome';
-import { addressOf, nextStep, stepOf, STEPS, visitFrom, type StepId } from './steps';
+import {
+  addressOf,
+  nextStep,
+  profilesShowing,
+  stepOf,
+  STEPS,
+  visitFrom,
+  visitInto,
+  type StepId,
+} from './steps';
 
 /** The provider an address asks to connect: `#/connect/gemini` connects Gemini. */
 const connecting = (hash: string) => /^#\/connect\/([a-z-]+)$/.exec(hash)?.[1];
@@ -72,8 +81,11 @@ export function Onboarding({
   settings: Pick<SettingsRepository, 'get' | 'set' | 'update'>;
   /** Restores a backup file, or throws with what to tell the person. */
   restore: (file: File) => Promise<void>;
-  /** Reads a resume into a profile, or throws a ResumeError in the person's words. */
-  importResume: (file: File) => Promise<ResumeSummary>;
+  /**
+   * Reads a resume into a profile, the one named or else the one forms get, or throws a
+   * ResumeError in the person's words.
+   */
+  importResume: (file: File, into?: string) => Promise<ResumeSummary>;
   /**
    * Has the person's AI fill in what code missed in the resume, once per resume; resolves with how
    * many parts it filled. `onSending` is told when a request goes out.
@@ -95,6 +107,8 @@ export function Onboarding({
   draftWhy?: (request: WhyRequest, signal: AbortSignal) => Promise<WhyDraft | undefined>;
 }) {
   const [hash, setHash] = useState(() => location.hash);
+  // On a visit from Profiles for a new profile's "Another resume", the profile it's read into.
+  const into = visitInto(location.search);
   // A resume read on this visit to the resume step finished it: the bar's segment plays SPEC 4.1's
   // medium moment, as the AI step's.
   const [resumeJustFinished, setResumeJustFinished] = useState(false);
@@ -140,13 +154,14 @@ export function Onboarding({
       .get('resumeImport')
       .catch(() => null)
       .then((summary) => {
-        if (summary === null) return;
+        // The last resume read, unless it went into another profile than this visit's.
+        if (summary === null || (into !== undefined && summary.profileId !== into)) return;
         const file = { name: summary.fileName, size: summary.size };
         setResume((shown) =>
           shown.status === 'empty' ? { status: 'read', file, summary } : shown,
         );
       });
-  }, [settings]);
+  }, [settings, into]);
   const reads = useRef({ queue: Promise.resolve(), latest: 0 });
   // The person's AI reading the resume for what code missed (SPEC 4.1, step 3), in the background:
   // when onboarding opens, when an AI connects, and when a resume has been read. One at a time;
@@ -209,7 +224,7 @@ export function Onboarding({
       setResume({ status: 'reading', file: shown });
       reads.current.queue = reads.current.queue.then(async () => {
         try {
-          const summary = await importResume(file);
+          const summary = await importResume(file, into);
           if (ticket !== reads.current.latest) return;
           // News for the next step only if it lands there: read while they're still on the step,
           // they see it finished, and the pill on the next one is settled, not rolled up again.
@@ -235,7 +250,7 @@ export function Onboarding({
         }
       });
     },
-    [importResume, readWithAi],
+    [importResume, into, readWithAi],
   );
   // Opened from settings to connect an AI, or from Profiles to add a resume, this is a visit, not
   // setup going on.
@@ -268,8 +283,9 @@ export function Onboarding({
   const openDashboard = () => {
     location.assign(browser.runtime.getURL('/dashboard.html'));
   };
+  /** Back to Profiles, showing the profile this visit read into where it named one. */
   const backToProfiles = () => {
-    location.assign(browser.runtime.getURL('/dashboard.html#/profiles'));
+    location.assign(browser.runtime.getURL(profilesShowing(into)));
   };
   /** On a visit from Profiles, the top bar's way out leads back there. */
   const outToProfiles = fromProfiles

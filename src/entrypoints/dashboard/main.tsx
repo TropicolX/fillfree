@@ -22,7 +22,7 @@ import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
 import { jobReads } from '../../app/job-reads';
 import { FinishSetup } from '../../app/onboarding/FinishSetup';
-import { FROM_PROFILES, FROM_SETTINGS } from '../../app/onboarding/steps';
+import { FROM_SETTINGS, resumeVisit, shownFirst } from '../../app/onboarding/steps';
 import { allowanceToday } from '../../app/applications/allowance-today';
 import { queueActions } from '../../app/applications/queue-actions';
 import { queueControl } from '../../app/applications/queue-control';
@@ -216,8 +216,10 @@ async function start() {
       remove: (profileId, field) => removeFromProfile(profileStores, profileId, field),
       restore: (profileId, removed) => restoreToProfile(profileStores, profileId, removed),
       addResume: () => {
-        location.assign(browser.runtime.getURL(`/onboarding.html?${FROM_PROFILES}#/resume`));
+        location.assign(browser.runtime.getURL(resumeVisit()));
       },
+      // Back from setup's "check your profile" for a profile of its own, that one.
+      showFirst: shownFirst(location.search),
     },
     // Stocking up (SPEC 4.14): the resume in use, as forms are filled from; the stories in
     // something pasted and what's heard in a story, by their AI where there's one, else in code;

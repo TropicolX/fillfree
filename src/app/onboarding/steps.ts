@@ -41,6 +41,38 @@ export const FROM_SETTINGS = 'from=settings';
  */
 export const FROM_PROFILES = 'from=profiles';
 
+/** Where a visit from Profiles reads the resume, and which profile Profiles shows after it. */
+const PROFILE = 'profile';
+
+/** A profile's id from an address, where there's one. */
+const named = (id: string | null) => (id === null || id === '' ? undefined : id);
+
+/**
+ * Onboarding's resume step on a visit from Profiles: read into `profileId` where given, as for a
+ * new profile's "Another resume", else into the one forms get.
+ */
+export const resumeVisit = (profileId?: string): `/onboarding.html${string}` =>
+  `/onboarding.html?${FROM_PROFILES}${
+    profileId === undefined ? '' : `&${PROFILE}=${encodeURIComponent(profileId)}`
+  }#/resume`;
+
+/** The profile a visit from Profiles reads a resume into, from its address; else nothing. */
+export function visitInto(search: string): string | undefined {
+  const query = new URLSearchParams(search);
+  if (query.get('from') !== 'profiles') return undefined;
+  return named(query.get(PROFILE));
+}
+
+/** The Profiles page, showing `profileId` first where given, as a visit that read into it ends. */
+export const profilesShowing = (profileId?: string): `/dashboard.html${string}` =>
+  `/dashboard.html${
+    profileId === undefined ? '' : `?${PROFILE}=${encodeURIComponent(profileId)}`
+  }#/profiles`;
+
+/** The profile the Profiles page shows first, from the dashboard's address; else nothing. */
+export const shownFirst = (search: string): string | undefined =>
+  named(new URLSearchParams(search).get(PROFILE));
+
 /**
  * The dashboard's page that opened onboarding for a visit, from its address's query: a visit
  * leads back there and leaves setup where it was. Nothing, for setup itself.

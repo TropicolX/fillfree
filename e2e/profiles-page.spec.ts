@@ -305,3 +305,47 @@ test('a profile made here copies the one shown, its resume and a new answer of i
     ]),
   );
 });
+
+test('a resume read from Profiles for a profile of its own goes into it, and leads back to it', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+  const read = (await readStore(page, 'fillfree', 'profiles', profileId)) as {
+    createdAt: number;
+    contact: unknown;
+  };
+  // A profile made for "Another resume": nothing in it yet.
+  await putRecord(page, 'fillfree', 'profiles', {
+    ...read,
+    id: 'profile-for-pilotage',
+    createdAt: read.createdAt + 1,
+    name: 'Pilotage roles',
+    contact: {},
+    experience: [],
+  });
+
+  await page.goto(
+    `chrome-extension://${extensionId}/onboarding.html?from=profiles&profile=profile-for-pilotage#/resume`,
+  );
+  // The resume read for the other profile isn't this one's: the step asks for a file.
+  await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+  await giveResume(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('region', { name: 'What fillfree read' })).toBeVisible();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+
+  await expect(page).toHaveURL(
+    `chrome-extension://${extensionId}/dashboard.html?profile=profile-for-pilotage#/profiles`,
+  );
+  await expect(page.getByRole('button', { name: /\bProfile\b/u })).toContainText('Pilotage roles');
+  await expect(page.getByText(/^Forms get .+\. Use this one instead$/u)).toBeVisible();
+  expect(await storedSetting(page, 'profileInUse')).toBe(profileId);
+  expect(await readStore(page, 'fillfree', 'profiles', 'profile-for-pilotage')).toMatchObject({
+    name: 'Pilotage roles',
+    contact: read.contact,
+  });
+  expect(await keptFiles(page)).toHaveLength(2);
+});

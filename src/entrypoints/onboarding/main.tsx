@@ -57,7 +57,14 @@ async function start() {
                   connections={connections}
                   settings={settings}
                   restore={(file) => restoreBackup(db, file)}
-                  importResume={(file) => importResume(file, { profiles, settings, files })}
+                  importResume={(file, into) =>
+                    importResume(file, {
+                      profiles,
+                      settings,
+                      files,
+                      ...(into !== undefined && { into }),
+                    })
+                  }
                   profiles={profiles}
                   bank={bank}
                   toolbar={browser.action}

@@ -4,13 +4,17 @@ import {
   FROM_PROFILES,
   FROM_SETTINGS,
   nextStep,
+  profilesShowing,
+  resumeVisit,
   segmentOf,
   segmentsOn,
+  shownFirst,
   stepOf,
   STEPS,
   stepWords,
   unfinished,
   visitFrom,
+  visitInto,
 } from './steps';
 
 describe('onboarding steps', () => {
@@ -44,6 +48,21 @@ describe('onboarding steps', () => {
     expect(visitFrom(`?${FROM_PROFILES}`)).toBe('profiles');
     expect(visitFrom('')).toBeUndefined();
     expect(visitFrom('?from=elsewhere')).toBeUndefined();
+  });
+
+  it('carries the profile a visit from Profiles reads into, there and back', () => {
+    const searchOf = (address: string) => new URL(address, 'https://fillfree.test').search;
+    expect(resumeVisit()).toBe(`/onboarding.html?${FROM_PROFILES}#/resume`);
+    const there = resumeVisit('profile 2');
+    expect(visitFrom(searchOf(there))).toBe('profiles');
+    expect(visitInto(searchOf(there))).toBe('profile 2');
+    expect(visitInto(`?${FROM_PROFILES}`)).toBeUndefined();
+    // Only a visit from Profiles reads into another profile.
+    expect(visitInto(`?${FROM_SETTINGS}&profile=p2`)).toBeUndefined();
+
+    expect(profilesShowing()).toBe('/dashboard.html#/profiles');
+    expect(shownFirst(searchOf(profilesShowing('profile 2')))).toBe('profile 2');
+    expect(shownFirst('')).toBeUndefined();
   });
 
   it('reads a step from its address, and nothing from an address that names none', () => {

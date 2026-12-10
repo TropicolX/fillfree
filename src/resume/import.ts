@@ -15,29 +15,39 @@ export interface ImportDeps {
   settings: SettingsRepository;
   /** Where the file itself is kept, to attach to applications later (SPEC 4.7). */
   files?: Pick<FilesRepository, 'keepResume'>;
+  /**
+   * The profile to read it into, as a new profile's "Another resume" is, leaving the one forms get
+   * as it is. Left out, the one forms get.
+   */
+  into?: string;
   read?: (file: Blob) => Promise<ResumeLine[]>;
   now?: () => number;
 }
 
 /**
- * Reads a resume on this device into the profile in use (SPEC 4.1 and 4.2) and keeps its summary,
- * and the file itself where there's somewhere to keep it. Another file replaces what that profile
- * holds, under the name it has now, and the file kept for it. With no profile in use, it makes one,
- * and it's the one in use. A file that can't be read throws its ResumeError and changes nothing.
+ * Reads a resume on this device into the profile in use (SPEC 4.1 and 4.2), or the one named, and
+ * keeps its summary, and the file itself where there's somewhere to keep it. Another file replaces
+ * what that profile holds, under the name it has now, and the file kept for it. With no profile to
+ * read into, it makes one, and where none is in use, it's the one in use. A file that can't be read
+ * throws its ResumeError and changes nothing.
  */
 export async function importResume(
   file: File,
-  { profiles, settings, files, read = readResume, now = Date.now }: ImportDeps,
+  { profiles, settings, files, into, read = readResume, now = Date.now }: ImportDeps,
 ): Promise<ResumeSummary> {
   const lines = await read(file);
   const parsed = parseResume(lines, { fileName: file.name });
   const { content, cut } = fitted(parsed.profile);
   const inUse = await settings.get('profileInUse');
-  const existing = inUse === null ? undefined : await profiles.get(inUse);
+  const target = into ?? inUse;
+  const existing = target === null ? undefined : await profiles.get(target);
   const profile = existing
     ? await profiles.update(existing.id, (current) => ({ ...content, name: current.name }))
     : await profiles.create({ ...content, name: nameFor(content) });
-  if (existing === undefined) await settings.set('profileInUse', profile.id);
+  // A profile named and gone since (deleted in another tab) leaves the one forms get alone.
+  if (existing === undefined && (into === undefined || inUse === null)) {
+    await settings.set('profileInUse', profile.id);
+  }
   const summary: ResumeSummary = {
     fileName: file.name.slice(0, 255),
     size: file.size,

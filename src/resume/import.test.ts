@@ -134,6 +134,58 @@ describe('importing a resume', () => {
     });
   });
 
+  it('reads into the profile named, under its name, and leaves the one forms get', async () => {
+    const files = new FilesRepository(db);
+    const first = await importResume(file('sam-okoro.pdf', 1_200), {
+      profiles,
+      settings,
+      files,
+      read: () => Promise.resolve(SAM),
+    });
+    const made = await profiles.create({ name: 'Design roles' });
+
+    const second = await importResume(file('mei-tanaka.docx', 800), {
+      profiles,
+      settings,
+      files,
+      into: made.id,
+      read: () => Promise.resolve(MEI),
+    });
+
+    expect(second.profileId).toBe(made.id);
+    expect(await settings.get('profileInUse')).toBe(first.profileId);
+    expect(await profiles.get(made.id)).toMatchObject({
+      name: 'Design roles',
+      contact: { fullName: 'Mei Tanaka' },
+    });
+    expect(await profiles.get(first.profileId)).toMatchObject({
+      contact: { fullName: 'Sam Okoro' },
+    });
+    expect(await files.resumeOf(made.id)).toMatchObject({ name: 'mei-tanaka.docx' });
+    expect(await files.resumeOf(first.profileId)).toMatchObject({ name: 'sam-okoro.pdf' });
+  });
+
+  it('makes a profile where the one named is gone, and leaves the one forms get', async () => {
+    const first = await importResume(file('sam-okoro.pdf'), {
+      profiles,
+      settings,
+      read: () => Promise.resolve(SAM),
+    });
+
+    const second = await importResume(file('mei-tanaka.docx'), {
+      profiles,
+      settings,
+      into: 'a-profile-since-deleted',
+      read: () => Promise.resolve(MEI),
+    });
+
+    expect(second.profileId).not.toBe(first.profileId);
+    expect(await profiles.get(second.profileId)).toMatchObject({
+      contact: { fullName: 'Mei Tanaka' },
+    });
+    expect(await settings.get('profileInUse')).toBe(first.profileId);
+  });
+
   it('makes a profile, the one in use, where the one in use is gone', async () => {
     const first = await importResume(file('sam-okoro.pdf'), {
       profiles,
