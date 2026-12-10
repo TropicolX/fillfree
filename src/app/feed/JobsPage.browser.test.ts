@@ -9,8 +9,16 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import {
+  removeSearch,
+  restoreSearch,
+  saveSearch,
+  type SavedSearch,
+} from '../../jobs/saved-searches';
+import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
 import { JobsPage } from './JobsPage';
+import type { SavedSearchServices } from './SavedSearches';
 
 /* The feed's page, over made-up jobs and stand-ins for what it reads. */
 
@@ -78,11 +86,41 @@ function queueOf(queued: ReadonlyMap<string, QueueItem['state']> = new Map(), fa
   };
 }
 
+/**
+ * Saved searches kept in memory, through the same saving, removing and putting back as the
+ * setting's, with what's kept in `list()`.
+ */
+function savedOf(initial: SavedSearch[] = []) {
+  let list: readonly SavedSearch[] = initial;
+  const listeners = new Set<() => void>();
+  const kept = {
+    update: (_key: string, change: (now: readonly SavedSearch[]) => SavedSearch[]) => {
+      list = change(list);
+      for (const each of listeners) each();
+      return Promise.resolve(list);
+    },
+  } as unknown as Pick<SettingsRepository, 'update'>;
+  const searches: SavedSearchServices = {
+    saved: {
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      value: () => list,
+    },
+    save: (name, search) => saveSearch(kept, name, search),
+    remove: (id) => removeSearch(kept, id),
+    restore: (search, at) => restoreSearch(kept, search, at),
+  };
+  return { searches, list: () => list };
+}
+
 function show(
   jobs: () => Promise<Job[]>,
   seenAt = 0,
   lookUp: (job: Job) => Promise<Job> = (each) => Promise.resolve(each),
   queue = queueOf(),
+  searches = savedOf().searches,
 ) {
   const counted = counting();
   const host = document.createElement('div');
@@ -102,6 +140,7 @@ function show(
           lookUp,
           queued: queue.queued,
           addToQueue: queue.addToQueue,
+          searches,
         }),
       ),
     );
@@ -516,5 +555,167 @@ describe('the Jobs page’s search', () => {
     await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
     await expect.element(counted('3 jobs')).toBeVisible();
     await expect.element(role()).toHaveFocus();
+  });
+});
+
+describe('the Jobs page’s saved searches', () => {
+  afterEach(() => {
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+  });
+
+  /** Three made-up jobs, the first kept last: one hybrid, one remote, one saying neither. */
+  const three = () =>
+    Promise.resolve([
+      job(1, 3, { title: 'Product Designer', workplace: 'hybrid' }),
+      job(2, 2, { title: 'Senior Deckhand', place: 'Anywhere', workplace: 'remote' }),
+      job(3, 1, { title: 'Pilotage Planner' }),
+    ]);
+
+  const saved = (id: string, name: string, query: string): SavedSearch => ({ id, name, query });
+  const yours = () => page.getByRole('grid', { name: 'Your searches' });
+  const pill = (name: string) => yours().getByRole('row', { name: new RegExp(`^${name}`) });
+  const counted = (words: string) =>
+    page.getByText(words, { exact: true }).and(page.getByRole('paragraph'));
+  const dialog = () => page.getByRole('dialog', { name: 'Save this search' });
+  const name = () => dialog().getByRole('textbox', { name: 'Name' });
+
+  it('saves a search under a name made from it, then shows it in use over the fields', async () => {
+    const store = savedOf();
+    show(three, 10, undefined, undefined, store.searches);
+    await expect.element(counted('3 jobs')).toBeVisible();
+    expect(page.getByRole('button', { name: 'Save this search' }).elements()).toHaveLength(0);
+    await expect.element(yours()).not.toBeInTheDocument();
+
+    await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'remote');
+    await userEvent.click(page.getByRole('search').getByRole('button', { name: /Level/ }));
+    await userEvent.click(page.getByRole('option', { name: 'Senior' }));
+    await userEvent.click(page.getByRole('button', { name: 'Save this search' }));
+
+    // Its name is filled in and selected, so typing replaces it.
+    await expect.element(name()).toHaveValue('Remote, senior');
+    await expect.element(name()).toHaveFocus();
+    const field = name().element() as HTMLInputElement;
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 'Remote, senior'.length]);
+    await userEvent.click(dialog().getByRole('button', { name: 'Save' }));
+
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(store.list().map(({ name, query }) => ({ name, query }))).toEqual([
+      { name: 'Remote, senior', query: 'where=remote&level=senior' },
+    ]);
+    await expect.element(pill('Remote, senior')).toHaveAttribute('aria-selected', 'true');
+    await expect.element(pill('Remote, senior')).toHaveFocus();
+    expect(page.getByRole('button', { name: 'Save this search' }).elements()).toHaveLength(0);
+  });
+
+  it('turns back a name left empty or one a saved search has, and saves nothing', async () => {
+    const store = savedOf([saved('a', 'Pilots', 'role=pilot')]);
+    show(three, 10, undefined, undefined, store.searches);
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'design');
+    await userEvent.click(page.getByRole('button', { name: 'Save this search' }));
+
+    await userEvent.fill(name(), '  ');
+    await userEvent.click(dialog().getByRole('button', { name: 'Save' }));
+    await expect.element(dialog().getByText('Give it a name.')).toBeVisible();
+    await expect.element(name()).toHaveFocus();
+
+    await userEvent.fill(name(), 'pilots');
+    await userEvent.click(dialog().getByRole('button', { name: 'Save' }));
+    await expect
+      .element(dialog().getByText('A saved search has that name already. Give this one another.'))
+      .toBeVisible();
+    expect(store.list()).toHaveLength(1);
+
+    await userEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(store.list()).toHaveLength(1);
+  });
+
+  it('says to remove one where as many are saved as are kept', async () => {
+    const twenty = Array.from({ length: 20 }, (_, at) =>
+      saved(String(at), `Search ${String(at)}`, `role=r${String(at)}`),
+    );
+    show(three, 10, undefined, undefined, savedOf(twenty).searches);
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'design');
+    await userEvent.click(page.getByRole('button', { name: 'Save this search' }));
+
+    await expect
+      .element(
+        dialog().getByText(
+          '20 searches are saved, the most fillfree keeps. Remove one to save another.',
+        ),
+      )
+      .toBeVisible();
+    expect(name().elements()).toHaveLength(0);
+    await userEvent.click(dialog().getByRole('button', { name: 'Close' }));
+    await expect.element(dialog()).not.toBeInTheDocument();
+  });
+
+  it('puts a saved search in the fields and filters at a press, each saying what came since the last look', async () => {
+    const store = savedOf([
+      saved('a', 'Remote', 'where=remote'),
+      saved('b', 'Hybrid', 'work=hybrid'),
+    ]);
+    // Seen last after the second job: only the first, kept at 3, is new.
+    show(three, 2, undefined, undefined, store.searches);
+    await expect.element(pill('Hybrid')).toMatchTextContent(/^Hybrid1 new$/);
+    await expect.element(pill('Remote')).toMatchTextContent(/^Remote$/);
+
+    await userEvent.click(pill('Remote'));
+    await expect.element(counted('1 of 3 jobs')).toBeVisible();
+    await expect.element(page.getByRole('textbox', { name: 'Where' })).toHaveValue('remote');
+    await expect.element(pill('Remote')).toHaveAttribute('aria-selected', 'true');
+    expect(location.hash).toBe('#/jobs?where=remote');
+
+    await userEvent.click(pill('Hybrid'));
+    await expect.element(page.getByRole('textbox', { name: 'Where' })).toHaveValue('');
+    await expect
+      .element(page.getByRole('search').getByRole('button', { name: /Way of working$/ }))
+      .toHaveTextContent('Hybrid');
+    await expect.element(pill('Remote')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('removes one at its own button, and "Undo" puts it back where it was', async () => {
+    const store = savedOf([
+      saved('a', 'Remote', 'where=remote'),
+      saved('b', 'Hybrid', 'work=hybrid'),
+      saved('c', 'Pilots', 'role=pilot'),
+    ]);
+    show(three, 10, undefined, undefined, store.searches);
+
+    await userEvent.click(yours().getByRole('button', { name: 'Remove Hybrid' }));
+    await expect.element(pill('Hybrid')).not.toBeInTheDocument();
+    expect(store.list().map(({ name }) => name)).toEqual(['Remote', 'Pilots']);
+    await expect.element(page.getByText('Search removed.')).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(pill('Hybrid')).toHaveFocus();
+    expect(store.list().map(({ name }) => name)).toEqual(['Remote', 'Hybrid', 'Pilots']);
+  });
+
+  it('says why "Undo" puts nothing back, where another search took its name meanwhile', async () => {
+    const store = savedOf([
+      saved('a', 'Remote', 'where=remote'),
+      saved('b', 'Hybrid', 'work=hybrid'),
+    ]);
+    show(three, 10, undefined, undefined, store.searches);
+
+    await userEvent.click(yours().getByRole('button', { name: 'Remove Hybrid' }));
+    await expect.element(page.getByText('Search removed.')).toBeVisible();
+    await store.searches.save('hybrid', { role: 'deck' });
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect
+      .element(page.getByText('Another search has its name now, so this one stays removed.'))
+      .toBeVisible();
+    expect(store.list().map(({ name }) => name)).toEqual(['Remote', 'hybrid']);
+  });
+
+  it('goes with the last one removed, and leaves the person in the first field', async () => {
+    const store = savedOf([saved('a', 'Remote', 'where=remote')]);
+    show(three, 10, undefined, undefined, store.searches);
+
+    await userEvent.click(yours().getByRole('button', { name: 'Remove Remote' }));
+    await expect.element(yours()).not.toBeInTheDocument();
+    await expect.element(page.getByRole('textbox', { name: 'Role or company' })).toHaveFocus();
   });
 });

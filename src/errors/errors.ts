@@ -201,6 +201,21 @@ export const ERRORS = {
     cause: 'A profile from "New profile" couldn’t be made.',
     words: 'fillfree couldn’t make the profile. Try again.',
   },
+  searchUnsaved: {
+    code: 'E135',
+    cause: 'A search from "Save this search", on the Jobs page, couldn’t be kept.',
+    words: 'fillfree couldn’t save the search. Try again.',
+  },
+  searchUnremoved: {
+    code: 'E136',
+    cause: 'A saved search removed on the Jobs page couldn’t be taken out.',
+    words: 'fillfree couldn’t remove the search. Try again.',
+  },
+  searchUnrestored: {
+    code: 'E137',
+    cause: 'Undoing a saved search’s removal didn’t put it back.',
+    words: 'fillfree couldn’t put the search back. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

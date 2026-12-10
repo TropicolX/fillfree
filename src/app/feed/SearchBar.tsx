@@ -1,4 +1,4 @@
-import { useMemo, type Ref } from 'react';
+import { useMemo, type ReactNode, type Ref } from 'react';
 import type { Workplace } from '../../jobs/facts';
 import type { Job } from '../../jobs/job';
 import {
@@ -42,11 +42,14 @@ const POSTED: readonly FilterOption<Posted>[] = [
 
 export function SearchBar({
   ref,
+  saved,
   search,
   jobs,
   onChange,
 }: {
   ref?: Ref<HTMLDivElement>;
+  /** The saved searches, over the fields. */
+  saved?: ReactNode;
   search: JobSearch;
   /** Every job, for what the filters offer. */
   jobs: readonly Job[];
@@ -71,6 +74,7 @@ export function SearchBar({
   }));
   return (
     <div ref={ref} role="search" aria-label="Jobs" className={styles['search']}>
+      {saved}
       <div className={styles['fields']}>
         <Field
           label="Role or company"

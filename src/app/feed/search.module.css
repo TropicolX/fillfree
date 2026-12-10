@@ -159,3 +159,146 @@
   color: var(--panel-muted);
   font: var(--type-body);
 }
+
+/* "Your searches": its label over a wrapping row of pills, over the fields. */
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.savedLabel {
+  color: var(--panel-text);
+  font: var(--type-field-label);
+}
+
+.savedList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A saved search: a filter pill's look, its name, what's new in it, and its remove button. The one
+   in use is on the highlighter, as a set filter is. */
+.savedPill {
+  position: relative;
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--target);
+  padding: 0 var(--space-1-5) 0 var(--space-4);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-button);
+  cursor: pointer;
+}
+
+.savedPill[data-selected] {
+  border-color: var(--highlighter);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+.savedPill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.savedPill[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.savedPill[data-pressed]::after {
+  opacity: var(--veil-press);
+}
+
+.savedPill[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.savedWords {
+  max-width: var(--select-name-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "3 new", as the rows' "New": on the highlighter, or in ink on a pill that's on it already. */
+.newCount {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-label);
+  line-height: var(--count-height);
+  white-space: nowrap;
+}
+
+.savedPill[data-selected] .newCount {
+  background: var(--on-highlighter);
+  color: var(--highlighter);
+}
+
+.savedRemove {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--fixed-check);
+  height: var(--fixed-check);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.savedRemove svg {
+  width: var(--fixed-check-mark);
+  height: var(--fixed-check-mark);
+  fill: none;
+  stroke: currentcolor;
+}
+
+.savedRemove[data-hovered],
+.savedRemove[data-pressed] {
+  background: var(--upcoming-segment);
+}
+
+.savedRemove[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--space-0-5);
+}
+
+/* "Save this search": its name, then its buttons; or, past the most kept, a line saying so. */
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dialogLine {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-body);
+}

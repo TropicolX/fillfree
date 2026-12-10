@@ -33,6 +33,7 @@ import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { newJobs } from '../../app/new-jobs';
 import { employerAt } from '../../feed/add-employer';
+import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
 import { pagesFor } from '../../app/pages';
 import { Shell } from '../../app/Shell';
 import { ThemeProvider } from '../../app/theme';
@@ -405,6 +406,12 @@ async function start() {
         return address === undefined
           ? Promise.reject(new Error('This job’s application page isn’t known yet.'))
           : queue.add([{ jobId: job.id, address, title: job.title }]);
+      },
+      searches: {
+        saved: live(() => settings.get('savedSearches'), []),
+        save: (name, search) => saveSearch(settings, name, search),
+        remove: (id) => removeSearch(settings, id),
+        restore: (search, at) => restoreSearch(settings, search, at),
       },
     },
     notAsked: {
