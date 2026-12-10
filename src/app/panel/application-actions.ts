@@ -3,6 +3,7 @@ import type { Speech } from '../../ui/components/SayIt';
 import type { Checked } from '../../writing/checked';
 import type { NotQuite } from '../../writing/not-quite';
 import type { Card } from './cards';
+import type { OneTapAnswer } from './seen';
 import type { StoryDraft } from './story';
 import type { Tapped } from './TapCard';
 import type { PartWords } from './why-here';
@@ -53,6 +54,10 @@ export interface ApplicationActions {
   onTell: (id: string) => void;
   /** "Draft from my resume for now" on a question's card: its draft from the resume. */
   onResume: (id: string) => void;
+  /** A tap on a question's one tap question: kept, then its draft or the next piece. */
+  onAnswerOneTap: (id: string, answer: OneTapAnswer) => Promise<void>;
+  /** "I'll type it myself" on a question's one tap question: the empty box in its place. */
+  onTypeOneTap: (id: string) => void;
   /** What the person's AI hears in a story, for the story card's check of the facts. */
   onHearStory: (words: string, told: readonly Said[]) => Promise<readonly string[]>;
   /** Writes the draft of a question the bank covers, as its card shows it. */

@@ -176,6 +176,8 @@ export function SidePanel({
               onTypeStory={() => void application.typeStory()}
               onTell={(id) => void application.tell(id)}
               onResume={(id) => void application.resume(id)}
+              onAnswerOneTap={application.answerOneTap}
+              onTypeOneTap={application.typeOneTap}
               speech={speech}
               onTurnOffStory={application.turnOffStory}
               onHearStory={application.hearStory}

@@ -113,6 +113,7 @@ function Run({
     tap,
     tellable,
     resumable,
+    oneTaps,
     storyOffer,
     drafts,
   },
@@ -148,6 +149,8 @@ function Run({
   onTurnOffTaps,
   onTell,
   onResume,
+  onAnswerOneTap,
+  onTypeOneTap,
   onReadSite,
   onSearchWeb,
   onKeepOffer,
@@ -358,6 +361,13 @@ function Run({
                   resumable={again === undefined && resumable.includes(card.id)}
                   onResume={() => {
                     onResume(card.id);
+                  }}
+                  oneTap={
+                    again === undefined ? oneTaps.find(({ id }) => id === card.id) : undefined
+                  }
+                  onAnswerOneTap={(answer) => onAnswerOneTap(card.id, answer)}
+                  onTypeOneTap={() => {
+                    onTypeOneTap(card.id);
                   }}
                   onPickVersion={(at) => {
                     onPickVersion(card.id, at);
