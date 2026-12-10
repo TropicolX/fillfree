@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
+import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import type { Job } from '../../jobs/job';
@@ -31,26 +32,32 @@ const jobsCount = (count: number) => (count === 1 ? '1 job' : `${count.toLocaleS
 /** How long the count waits to be said, so it's said once, as the typing stops. */
 const SAY_AFTER = 500;
 
+/** How long the region stays empty before it's given the words, for screen readers to notice. */
+const EMPTIED_FOR = 100;
+
 /**
  * Words for a polite live region: what the count line says, once it has held for `SAY_AFTER`,
  * and only after the search has changed, so opening the page says nothing. The region is emptied
- * first and given the words a frame later, so a new search with the same count is said again.
+ * first, at once rather than with the next render, which could fold it into the words; so a new
+ * search with the same count is said again.
  */
 function useSaidOnceSettled(words: string, search: JobSearch): string {
   const [said, setSaid] = useState('');
   const opened = useRef(search);
   useEffect(() => {
     if (search === opened.current) return;
-    let frame = 0;
+    let refill: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
-      setSaid('');
-      frame = requestAnimationFrame(() => {
-        setSaid(words);
+      flushSync(() => {
+        setSaid('');
       });
+      refill = setTimeout(() => {
+        setSaid(words);
+      }, EMPTIED_FOR);
     }, SAY_AFTER);
     return () => {
       clearTimeout(timer);
-      cancelAnimationFrame(frame);
+      clearTimeout(refill);
     };
   }, [words, search]);
   return said;

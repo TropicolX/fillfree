@@ -488,7 +488,7 @@ describe('the Jobs page’s search', () => {
     await userEvent.click(page.getByRole('button', { name: 'Done' }));
     await userEvent.fill(role(), 'design');
 
-    await expect.element(page.getByText('No jobs match this search.')).toBeVisible();
+    await expect.element(counted('No jobs match this search.')).toBeVisible();
     await expect.element(page.getByText('Try fewer words, or fewer filters.')).toBeVisible();
     await expect.element(counted('0 of 3 jobs')).toBeVisible();
     await expect.poll(said).toBe('No jobs match this search.');
