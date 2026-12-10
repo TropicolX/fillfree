@@ -216,12 +216,20 @@ const withoutMarkers = (text: string) => text.replace(/^\s*(?:[-•*]|\d+[.)])\s
  * tapped, where and when it happened, the question itself, and the company's hooks they ticked,
  * each in the company's own words, checked against the page it came from.
  */
-function figuresGiven({ question, entry, ticked = [] }: Answering): Set<string> {
+function figuresGiven(answering: Answering): Set<string> {
+  const { question, entry, ticked = [], theirParts = [] } = answering;
   const when = [entry.when?.start ?? '', entry.when?.end ?? ''].join(' ');
+  const parts = theirParts.map(({ words }) => words);
   return numbersIn(
-    [toldOf(entry), entry.taps.join('\n'), entry.where?.name ?? '', when, question, ...ticked].join(
-      '\n',
-    ),
+    [
+      toldOf(entry),
+      ...parts,
+      entry.taps.join('\n'),
+      entry.where?.name ?? '',
+      when,
+      question,
+      ...ticked,
+    ].join('\n'),
   );
 }
 

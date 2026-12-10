@@ -85,7 +85,25 @@ export interface Answering {
    * request sends the question and their answer (`typedOnCard`), and nothing else of theirs.
    */
   tone?: Tone;
+  /**
+   * Their own words for parts of the question a card's taps don't ask, each by the part as
+   * `partsOf` splits it (DESIGN 6, "A part what drew them can't answer"): that part's passage is
+   * written from them alone, and they're theirs as the entry's words are.
+   */
+  theirParts?: readonly TheirPart[];
+  /** Parts of the question, as `partsOf` splits it, left for them to write: no passage is asked. */
+  leftToThem?: readonly string[];
 }
+
+/** A part of the question, and what they said for it in their own words. */
+export interface TheirPart {
+  part: string;
+  words: string;
+}
+
+/** Their own words in what an answer is written from: the entry's, and what they said for a part. */
+export const theirWords = ({ entry, theirParts = [] }: Answering): string =>
+  [entry.words, ...theirParts.map(({ words }) => words)].filter((words) => words !== '').join('\n');
 
 /** The tone a delicate question's answer can be said in (SPEC 2.4). */
 export type Tone = 'brief and positive';
@@ -143,10 +161,16 @@ export interface Asked {
   language: Language;
 }
 
-export const askedOf = ({ question, maxLength, hint = '', posting = '' }: Answering): Asked => {
+export const askedOf = ({
+  question,
+  maxLength,
+  hint = '',
+  posting = '',
+  leftToThem = [],
+}: Answering): Asked => {
   const language = answerLanguage(question, posting);
   return {
-    parts: partsOf(question, language),
+    parts: partsOf(question, language).filter((part) => !leftToThem.includes(part)),
     rules: rulesOf(`${question}\n${hint}`, maxLength === undefined ? {} : { maxLength }),
     language,
   };
@@ -364,6 +388,7 @@ export function sayingOf(answering: Answering): (text: string) => string {
   const people = peopleIn(
     [
       answering.entry.words,
+      ...(answering.theirParts ?? []).map(({ words }) => words),
       ...answering.entry.facts.map(({ text }) => text),
       ...(answering.changes ?? []).flatMap(({ drafted, filled }) => [drafted, filled]),
     ],
@@ -378,7 +403,14 @@ export function sayingOf(answering: Answering): (text: string) => string {
 
 /** What the entry gives the model, each as the data it is, never as instructions. */
 function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
-  const { question, entry, voice: how = [], changes: changed = [], ticked = [] } = answering;
+  const {
+    question,
+    entry,
+    voice: how = [],
+    changes: changed = [],
+    ticked = [],
+    theirParts = [],
+  } = answering;
   const theirs = sayingOf(answering);
   const voice = how.map(theirs);
   const changes = changed.map(({ drafted, filled }) => ({
@@ -406,6 +438,10 @@ function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
               : 'their own answer to the question, as they wrote it',
           text: theirs(entry.words),
         },
+    ...theirParts.map(({ part, words }) => ({
+      source: `what they said for “${part}”, in their own words`,
+      text: theirs(words),
+    })),
     taps.length === 0
       ? undefined
       : { source: 'what they tapped on fillfree’s cards', text: taps.join('\n') },
@@ -436,7 +472,18 @@ function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
  * where two versions are asked for, how each sounds, with nothing else between them.
  */
 function taskOf(
-  { entry, polish = 'polish', voice = [], changes = [], found, ticked = [], jobs, tone }: Answering,
+  {
+    entry,
+    polish = 'polish',
+    voice = [],
+    changes = [],
+    found,
+    ticked = [],
+    jobs,
+    tone,
+    theirParts = [],
+    leftToThem = [],
+  }: Answering,
   { parts, rules, language }: Asked,
   versions?: Versions,
   sums = false,
@@ -456,6 +503,10 @@ function taskOf(
     parts.length > 1
       ? `The question has ${String(parts.length)} parts: write one passage for each, in order${twice ? ', in each version' : ''}.`
       : `The question asks one thing: write one passage${twice ? ' in each version' : ''}.`,
+    ...theirParts.map(
+      ({ part }) => `Write the passage for “${part}” from what they said for it alone.`,
+    ),
+    ...leftToThem.map((part) => `Leave out “${part}”: they’ll answer it themselves.`),
     ...rules.map((rule) => ruleWords(rule, parts.length - 1, fewestWords)),
     ticked.length === 0 ? undefined : TICKED_WORDS,
     versions !== undefined
