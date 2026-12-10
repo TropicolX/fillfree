@@ -2,8 +2,12 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
+import { BankRepository } from '../bank/repository';
+import { FilesRepository } from '../files/files-repository';
 import { AppDb } from '../storage/db';
 import { RecordNotFoundError } from '../storage/entity-repository';
+import { SettingsRepository } from '../storage/settings';
+import { ChangesRepository } from '../writing/changes-repository';
 import { ProfilesRepository } from './profiles-repository';
 
 let db: AppDb;
@@ -126,5 +130,102 @@ describe('ProfilesRepository', () => {
     const { id } = await profiles.create({ name: 'Designer' });
     await profiles.delete(id);
     expect(await profiles.get(id)).toBeUndefined();
+  });
+});
+
+describe('taking a profile out, and putting it back', () => {
+  /** A profile with what's kept to it alone, beside an answer offered under every profile. */
+  async function kept(name: string) {
+    const profile = await profiles.create({ name });
+    const bank = new BankRepository(db);
+    const own = await bank.create({
+      shelf: 'answers',
+      profileId: profile.id,
+      question: 'Why this kind of role?',
+      words: `Because of ${name}.`,
+      category: 'general',
+    });
+    const file = await new FilesRepository(db).keepResume(
+      profile.id,
+      new File([new Uint8Array([37, 80, 68, 70])], `${name}.pdf`, { type: 'application/pdf' }),
+    );
+    const change = await new ChangesRepository(db).create({
+      profileId: profile.id,
+      entryId: 'story-fog',
+      question: 'Tell us about a time you took the lead.',
+      kind: 'a-time-when',
+      theme: 'lead',
+      drafted: 'I led the crossing through thick fog.',
+      filled: 'I took us across in thick fog.',
+    });
+    return { profile, own, file, change };
+  }
+  const shared = () =>
+    new BankRepository(db).create({
+      shelf: 'answers',
+      profileId: null,
+      question: 'Will you need visa sponsorship?',
+      words: 'No',
+      category: 'visa-sponsorship',
+    });
+  const settings = () => new SettingsRepository(db);
+
+  it('takes out its details, file, own answers and changed drafts, and puts them back', async () => {
+    const everyone = await shared();
+    const pilot = await kept('Pilotage roles');
+    clock += 1;
+    const deck = await kept('Deck roles');
+    await settings().set('profileInUse', deck.profile.id);
+
+    const taken = await profiles.takeOut(pilot.profile.id);
+    expect(taken).toEqual({
+      profile: pilot.profile,
+      entries: [pilot.own],
+      files: [pilot.file],
+      changes: [pilot.change],
+    });
+    expect(await profiles.get(pilot.profile.id)).toBeUndefined();
+    expect(await db.bank.toArray()).toEqual(expect.arrayContaining([everyone, deck.own]));
+    expect(await db.bank.count()).toBe(2);
+    expect(await db.files.toArray()).toEqual([deck.file]);
+    expect(await db.changes.toArray()).toEqual([deck.change]);
+    expect(await settings().get('profileInUse')).toBe(deck.profile.id);
+
+    if (taken === undefined) throw new Error('Nothing was taken out');
+    await profiles.putBack(taken);
+    expect(await profiles.get(pilot.profile.id)).toEqual(pilot.profile);
+    expect(await db.bank.count()).toBe(3);
+    expect(await db.files.count()).toBe(2);
+    expect(await db.changes.count()).toBe(2);
+    expect(await settings().get('profileInUse')).toBe(deck.profile.id);
+  });
+
+  it('gives forms the one made most recently of the rest, and the first back with it', async () => {
+    const first = await kept('First');
+    clock += 1;
+    const second = await kept('Second');
+    clock += 1;
+    const third = await kept('Third');
+    // Changed last, so most recently changed isn't most recently made.
+    clock += 1;
+    await profiles.update(second.profile.id, { headline: 'Edited' });
+    await settings().set('profileInUse', first.profile.id);
+
+    const taken = await profiles.takeOut(first.profile.id);
+    expect(taken?.inUseNow?.id).toBe(third.profile.id);
+    expect(await settings().get('profileInUse')).toBe(third.profile.id);
+
+    if (taken === undefined) throw new Error('Nothing was taken out');
+    await profiles.putBack(taken);
+    expect(await settings().get('profileInUse')).toBe(first.profile.id);
+  });
+
+  it('leaves none in use where the last one goes, and nothing to take where it’s gone', async () => {
+    const only = await kept('Only');
+    await settings().set('profileInUse', only.profile.id);
+    const taken = await profiles.takeOut(only.profile.id);
+    expect(taken?.inUseNow).toBeNull();
+    expect(await settings().get('profileInUse')).toBeNull();
+    expect(await profiles.takeOut(only.profile.id)).toBeUndefined();
   });
 });

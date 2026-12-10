@@ -1,10 +1,30 @@
+import type { BankEntry } from '../bank/entry';
+import type { KeptFile } from '../files/kept-file';
 import type { AppDb } from '../storage/db';
 import {
   EntityRepository,
   RecordNotFoundError,
   type RepositoryOptions,
 } from '../storage/entity-repository';
+import { SettingsRepository } from '../storage/settings';
+import type { DraftChange } from '../writing/draft-change';
 import { Profile, type ProfileInput } from './profile';
+
+/** A profile taken out, with what was kept to it alone, to put back as it was. */
+export interface TakenOut {
+  profile: Profile;
+  /** The answer-bank entries kept to it alone. */
+  entries: readonly BankEntry[];
+  /** The resume file kept for it. */
+  files: readonly KeptFile[];
+  /** The drafts they changed under it, which say how they write there. */
+  changes: readonly DraftChange[];
+  /**
+   * Where forms got it, the one they get now: the one made most recently of the rest, or null with
+   * none left. Left out where forms got another.
+   */
+  inUseNow?: Profile | null;
+}
 
 export class ProfilesRepository extends EntityRepository<Profile, ProfileInput> {
   constructor(
@@ -14,16 +34,52 @@ export class ProfilesRepository extends EntityRepository<Profile, ProfileInput> 
     super(db.profiles, Profile, options);
   }
 
-  /**
-   * Deletes the profile, the answer-bank entries kept to it alone, and the resume file kept for
-   * it. Entries offered under every profile stay.
-   */
+  /** Deletes the profile and what was kept to it alone, as `takeOut` does. */
   override async delete(id: string): Promise<void> {
-    const { profiles, bank, files } = this.db;
-    await this.db.transaction('rw', [profiles, bank, files], async () => {
-      await bank.filter((entry) => entry.profileId === id).delete();
-      await files.where({ profileId: id }).delete();
+    await this.takeOut(id);
+  }
+
+  /**
+   * Deletes the profile, the answer-bank entries kept to it alone, the resume file kept for it and
+   * the drafts they changed under it, all at once; entries offered under every profile stay. Where forms got it, they get the
+   * one made most recently of the rest, in the same go, so forms never get a profile that's gone.
+   * Resolves with all of it, to put back; nothing where it's already gone.
+   */
+  async takeOut(id: string): Promise<TakenOut | undefined> {
+    const { profiles, bank, files, changes, settings } = this.db;
+    const kept = new SettingsRepository(this.db);
+    return this.db.transaction('rw', [profiles, bank, files, changes, settings], async () => {
+      const profile = await profiles.get(id);
+      if (profile === undefined) return undefined;
+      const mine = (row: { profileId: string | null }) => row.profileId === id;
+      const entries = await bank.filter(mine).toArray();
+      const itsFiles = await files.where({ profileId: id }).toArray();
+      const itsChanges = await changes.filter(mine).toArray();
+      await bank.bulkDelete(entries.map((entry) => entry.id));
+      await files.bulkDelete(itsFiles.map((file) => file.id));
+      await changes.bulkDelete(itsChanges.map((change) => change.id));
       await profiles.delete(id);
+      const taken = { profile, entries, files: itsFiles, changes: itsChanges };
+      if ((await kept.get('profileInUse')) !== id) return taken;
+      const latest = (await profiles.toArray()).reduce<Profile | undefined>(
+        (made, each) => (made === undefined || each.createdAt > made.createdAt ? each : made),
+        undefined,
+      );
+      await kept.set('profileInUse', latest?.id ?? null);
+      return { ...taken, inUseNow: latest ?? null };
+    });
+  }
+
+  /** Puts back a profile taken out, and what was kept to it, as they were, forms' one included. */
+  async putBack(taken: TakenOut): Promise<void> {
+    const { profiles, bank, files, changes, settings } = this.db;
+    const kept = new SettingsRepository(this.db);
+    await this.db.transaction('rw', [profiles, bank, files, changes, settings], async () => {
+      await profiles.put(taken.profile);
+      await bank.bulkPut([...taken.entries]);
+      await files.bulkPut([...taken.files]);
+      await changes.bulkPut([...taken.changes]);
+      if (taken.inUseNow !== undefined) await kept.set('profileInUse', taken.profile.id);
     });
   }
 
