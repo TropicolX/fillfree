@@ -40,9 +40,11 @@ describe('a recording', () => {
     const [kept, ...more] = live.recorded;
     expect(more).toEqual([]);
     expect(kept?.sent).toMatch(/^[0-9a-f]{64}$/);
-    expect({ ...kept, sent: '' }).toEqual({
+    expect(kept?.shape).toMatch(/^[0-9a-f]{64}$/);
+    expect({ ...kept, sent: '', shape: '' }).toEqual({
       sent: '',
       name: 'job_fit',
+      shape: '',
       value: { score: 82 },
       model: 'scripted',
     });
@@ -114,6 +116,26 @@ describe('a recording', () => {
       schema: z.object({ level: z.string() }),
     };
     expect((await live.structured(shape)).value).toEqual({ level: 'high' });
+    expect(provider.requests).toHaveLength(2);
+  });
+
+  it('asks again where the shape asked for changed, or a kept answer has none', async () => {
+    const kept = await recorded();
+    const provider = scriptedProvider([{ value: { score: 5 } }, { value: { score: 6 } }]);
+    // The first kept with no shape, as a recording from before shapes were kept.
+    const live = recording(
+      provider,
+      kept.slice(0, 2).map((step, at) => (at === 0 ? { ...step, shape: undefined } : step)),
+    );
+    const described = {
+      ...asked('A deckhand, for a bank job.'),
+      schema: FIT.describe('Out of 100'),
+    };
+
+    expect((await live.structured(asked('A deckhand, for a ferry job.'))).value).toEqual({
+      score: 5,
+    });
+    expect((await live.structured(described)).value).toEqual({ score: 6 });
     expect(provider.requests).toHaveLength(2);
   });
 

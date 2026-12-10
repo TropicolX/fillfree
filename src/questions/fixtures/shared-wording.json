@@ -2,6 +2,7 @@
   {
     "sent": "21c369811032b403ab8661509baf216db7dab0faadde086752c82cf743a13fe3",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 873, "outputTokens": 263 }
@@ -9,6 +10,7 @@
   {
     "sent": "eb31e4b2ba581bce8fd235c178e6d7ee4d5674a8a5781e065e68076ed15d51e7",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 1137, "outputTokens": 338 }
@@ -16,6 +18,7 @@
   {
     "sent": "5b5bb5edefa8583d662b8b5e5c23770d2da7f1af46c3b4079cf747aff1dfca01",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": {
       "shared": [
         { "wording": "the first link", "in": ["A", "C"] },
@@ -28,6 +31,7 @@
   {
     "sent": "6fca13bed65b3f4f4a17fe01ae60b3c31b1199b9c3734a9ad97fc4903cb588d6",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 1052, "outputTokens": 550 }
@@ -35,6 +39,7 @@
   {
     "sent": "889f49c1fd211e056ac26337fb3838e7d9bca229b7213f7ae061d5d704405994",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": { "shared": [{ "wording": "outside work", "in": ["A", "C"] }] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 747, "outputTokens": 391 }
@@ -42,6 +47,7 @@
   {
     "sent": "54c517e6d10bfb0412c54baa67ed5dd3665ab709b798ddc6bc7f69b974be59ec",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": {
       "shared": [
         { "wording": "don't let it", "in": ["A", "B", "D"] },
@@ -54,6 +60,7 @@
   {
     "sent": "0c12903649189e0002eb61e53aa44439fd6a7b5b187e78272e718fdcd5e0e041",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": {
       "shared": [
         { "wording": "Outside work", "in": ["A", "B", "D"] },
@@ -66,6 +73,7 @@
   {
     "sent": "e426cfc860ea81d64e53a79217e4c3d45164389e8d070380c4996adb2ed561f9",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 903, "outputTokens": 485 }
@@ -73,6 +81,7 @@
   {
     "sent": "21b4dcd231ac16b7b093d64a357aed373c698a6a2f95fe24510c4851b1cea8dd",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": {
       "shared": [
         { "wording": "grow into", "in": ["A", "B", "C"] },
@@ -85,6 +94,7 @@
   {
     "sent": "990c0934d230d34158a5d7eb562874f67c5daa5ab2ca253084c690c0cd4b6d53",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 707, "outputTokens": 737 }
@@ -92,6 +102,7 @@
   {
     "sent": "ecf7c18bf8c77e9867570b71df0b317fdda04d09bd81f3db1e655bcbbbd6466e",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": {
       "shared": [
         { "wording": "me atraen", "in": ["A", "B", "C"] },
@@ -104,6 +115,7 @@
   {
     "sent": "c4fa153bf24e8bbd5e4a97176900becabb2ca60d8f8e01947ad66b77ebd723fa",
     "name": "shared",
+    "shape": "475075dc14a0960bc6e66930abe0d10c49f96d8ff47fb9da58c5625c9584e887",
     "value": {
       "shared": [
         { "wording": "the people", "in": ["A", "C", "D"] },

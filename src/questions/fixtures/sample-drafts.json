@@ -3,6 +3,7 @@
     {
       "sent": "24dd26c889d8b8a50214e8c12c379809909fc0f21aa41294cb45463bfce7769d",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "At Greyfield Freight, it was the returns cage. Nobody owned it. Stuff piled up for weeks because it wasn't anyone's job. So I asked if I could sort it.",
@@ -17,6 +18,7 @@
     {
       "sent": "3385470f169dab50cc3432974bc0e1983a705ebf4c0c6d3afedfa945ee3c873c",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1555, "outputTokens": 19 }
@@ -24,6 +26,7 @@
     {
       "sent": "4fd288cae935b3e0879dba978115c962c90a0048282245258bcbe87b579f761e",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -38,6 +41,7 @@
     {
       "sent": "1c34bf2810b1322fac37f51d5ee5a08fb0bbd2d6271a47642f32c7dfc286f716",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "A one-page starter guide for the scanners at Calder Parcel. New starters kept getting lost on the scanners. So I wrote a one-page guide with a photo of each screen. I kept it really short on purpose. The managers put a copy in every locker. After that, new starters made far fewer mistakes in their first week."
@@ -49,6 +53,7 @@
     {
       "sent": "bb1cf6803645dea58fddffbb63bf0d8197ab38fb0008ed78acf02eeae3276edd",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -65,6 +70,7 @@
     {
       "sent": "e11d74c724bb2597c6fad6497dae751d33dfe0dd3f9b73f540fa9bec905f6011",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", "", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1572, "outputTokens": 120 }
@@ -72,6 +78,7 @@
     {
       "sent": "115f8d2b2997db9de92eb92a7fb41ee90899c2bf76db5a7454775073696ecef7",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -88,6 +95,7 @@
     {
       "sent": "5947424a4ca8416b67b41e4a40fb680640be9e30cf3be93b1bd2fd2d5d70ead0",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1305, "outputTokens": 76 }
@@ -95,6 +103,7 @@
     {
       "sent": "3c2ee47fc66ff134536528543dd0dc8023eaaa8758776d2ef0c93e4377ca89bf",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -107,6 +116,7 @@
     {
       "sent": "552cd22ae6e1d79934ac22b46edffb30224853c4367c2518f3e17485364bec76",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1410, "outputTokens": 18 }
@@ -114,6 +124,7 @@
     {
       "sent": "4263d040cfd2acb994faeac00f8eadc92e9873524d01b09507698040de06fd83",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1421, "outputTokens": 18 }
@@ -121,6 +132,7 @@
     {
       "sent": "e6797941343b981a393a24e2ddea18ea8a324e9c1dfa3ab2d0eb326131851e7b",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -133,6 +145,7 @@
     {
       "sent": "bbefbd3e9df2b8d4f3bf3182fc92708a5f7271b4c1e3bdf71af8753bf23c5208",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1337, "outputTokens": 17 }
@@ -140,6 +153,7 @@
     {
       "sent": "82b2743a21c9b6b68b9f19f662fffbff397b46c756f5e78cc5be9f6f4e4becf3",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1329, "outputTokens": 17 }
@@ -147,6 +161,7 @@
     {
       "sent": "ce9fd2028fee90cacb5f1d00110d7d4a171eff5c1459ef04e62142b88bb85ea2",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1339, "outputTokens": 17 }
@@ -154,6 +169,7 @@
     {
       "sent": "122b4a413aedec705e0267589dd4462501bae07663c4469dd4ae0e375b8e97ca",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1331, "outputTokens": 110 }
@@ -161,6 +177,7 @@
     {
       "sent": "769ced28992aca3214cc5c3ef5bd6691890e3723e9cacf6187a80b26c1e48a1a",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1407, "outputTokens": 19 }
@@ -168,6 +185,7 @@
     {
       "sent": "54a307ec95404c5317bd065502cbe3194d65aa58ecdcda020fd338760f236cad",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1399, "outputTokens": 19 }
@@ -175,6 +193,7 @@
     {
       "sent": "9922d8a897d36adb0c759bd32c3a104ede621b812c486a65f02fe96195e4918e",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -187,6 +206,7 @@
     {
       "sent": "8e416d3fbc804eafd5d552e704d94454346b74b3b5e20dbff16f0d3ca83c5695",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1298, "outputTokens": 17 }
@@ -194,6 +214,7 @@
     {
       "sent": "3cab376035d4b5b9d17c1601f8ea7ca26d519d25608a0ed37dc4303ace82ea99",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1290, "outputTokens": 17 }
@@ -201,6 +222,7 @@
     {
       "sent": "4793374b34aea9450ade1a1cd8a932f2440079424afcc3c7141dc9aef0c7fb7f",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1316, "outputTokens": 17 }
@@ -208,6 +230,7 @@
     {
       "sent": "9955f42ca15556838ea39de24bc114e3fde7daf08e421d19a784097e770d7bae",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1308, "outputTokens": 17 }
@@ -217,6 +240,7 @@
     {
       "sent": "1b6de01a888b535fe417fe93bbb58b12e6306bc7a3fd3057ee2e2e8be4aa0961",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "Nobody really owned the failed-payment emails at Lumen Ledger, so when support told us people were panicking and calling in, we pulled design, engineering and support into one room and spent a week mapping every message a customer could get after a payment bounced, which is how we realized that half of them contradicted each other.",
@@ -231,6 +255,7 @@
     {
       "sent": "2796aab4f96bf90bc9d182b1e6f9ebf214e727e7ab170256548f4f0846a28fd8",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1608, "outputTokens": 19 }
@@ -238,6 +263,7 @@
     {
       "sent": "93f00eee5a081c1b5dcd29745c518130234e3f3fd9325f099a8c51b6d4c5c6bd",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1596, "outputTokens": 335 }
@@ -245,6 +271,7 @@
     {
       "sent": "6700d76a288790c30cd7b28c6621ffa695365313b631ce6faa34ba17f963d968",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "I built a little color-contrast checker for our design team at Brightwater Studio, because we kept shipping pale gray text that nobody could read on a phone in the sun. It was just a plugin that flagged any text below the contrast we'd agreed on, but it caught dozens of problems before they ever reached a client, and a couple of other studios asked if they could use it too."
@@ -256,6 +283,7 @@
     {
       "sent": "cc665c1695b1c067f51f1e8e5b1d381ba3bfdb638248a2085d11d84b2fc52e4d",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", "", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1590, "outputTokens": 180 }
@@ -263,6 +291,7 @@
     {
       "sent": "afd7c1ab5ab7aaeff23c55e88f8f681995f37280a53498ba07c8532f9bb0ea52",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", "", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1578, "outputTokens": 146 }
@@ -270,6 +299,7 @@
     {
       "sent": "2b17d362780aa6625f00964b487163680a4933d12e57c2641d0589bb6fd43d8f",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -286,6 +316,7 @@
     {
       "sent": "10c637897e7310ac071b90c7ab864c9d0fe6712a3bc112b9d47792cf6d846e36",
       "name": "rewrites",
+      "shape": "5ad253a136ffdf2f5395b97f67acf2fc3b262ad4620068a85ff54156ef57ff5d",
       "value": {
         "sentences": ["We wrote the guide together and kept it short, and it used those screens."]
       },
@@ -295,6 +326,7 @@
     {
       "sent": "f061526f0b8bc4c71629a1716c757debf6a539a7f05d17d0b4728213334b12c0",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1307, "outputTokens": 77 }
@@ -302,6 +334,7 @@
     {
       "sent": "88c05c1beff406d964fa9cedffcfdcffaa94aa6172b43fbd04f4ea76257f4028",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -314,6 +347,7 @@
     {
       "sent": "27db0cdacc875941b3d300a674c309c10c8e36ed039de16647315916b3748b55",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1412, "outputTokens": 18 }
@@ -321,6 +355,7 @@
     {
       "sent": "4bde0f5f097b16063f41afb6ff811b252d5a995ff9fb36da2b46c2084356cb6f",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1457, "outputTokens": 18 }
@@ -328,6 +363,7 @@
     {
       "sent": "5263967c08578a76cd18ebddf3fbe8e08f4418a8ec7699e916dabf9cf65608a6",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -340,6 +376,7 @@
     {
       "sent": "8a7207dcae84fd42eab4405eccdb56388f3d07010f9c0aedda7dfdc08432fec3",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1330, "outputTokens": 17 }
@@ -347,6 +384,7 @@
     {
       "sent": "1d0b438bc10570ed7e1239334b03355b129e48f4a91942718f2f7b7fb99e40c5",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1340, "outputTokens": 73 }
@@ -354,6 +392,7 @@
     {
       "sent": "baf8a89365886e7646259ee5ecd05665c274ee8c20c5c3baeb33f7521e56559e",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1332, "outputTokens": 17 }
@@ -361,6 +400,7 @@
     {
       "sent": "91a31a5fae0d5ee270f10e35ced1af154e863b08eb343c2994b334608860bf32",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1342, "outputTokens": 121 }
@@ -368,6 +408,7 @@
     {
       "sent": "07f4a3436697b549f6ed595c86cfb14700acb552bd4f4d29b33d056adc2a96e4",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1400, "outputTokens": 96 }
@@ -375,6 +416,7 @@
     {
       "sent": "42acdc5139984fc354ca03abfb2309aef4c396e1d33fc91aa2f879a09127e0b2",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1410, "outputTokens": 138 }
@@ -382,6 +424,7 @@
     {
       "sent": "46e8f6278235407e390219d020424a09baa64ea9e1024826d626d0ead9c448b0",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -394,6 +437,7 @@
     {
       "sent": "765c9ca7b7e52ba65ce16b52af17346822b2eee1bbc3468a9342736b2b272aa9",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1291, "outputTokens": 17 }
@@ -401,6 +445,7 @@
     {
       "sent": "243c18ac3b9cebd955d4eb6c7ecab25e8abe9c34f911014df1bd0dc05b819482",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1301, "outputTokens": 73 }
@@ -408,6 +453,7 @@
     {
       "sent": "8084304cc230292b40c93ed161de4943c6ceff30ac1526d85056575e2672bff5",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1309, "outputTokens": 17 }
@@ -415,6 +461,7 @@
     {
       "sent": "84d10930424ebad21458cb4adfc1867ec7d901541778ab5fdf07e63a2e457fc5",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1319, "outputTokens": 74 }
@@ -424,6 +471,7 @@
     {
       "sent": "4b9e5c1bc1317f05b21b4979e5ec5ccf0ba49a0d072274fb23fc079d82939835",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "The cost of our data labelling at Tarnwell Labs had doubled in a year, and no team considered it their responsibility. I analysed where the labels were used and found that a third of them were never read by any model.",
@@ -438,6 +486,7 @@
     {
       "sent": "ccf7d6c3a0edc6cbbed9a38654805a706def995bfed49a8a39195991ec235527",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1625, "outputTokens": 94 }
@@ -445,6 +494,7 @@
     {
       "sent": "4aed73bd4dff3f08274190ab8f3a295473cd2b6ef8e599b5a530e4280e16d882",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1565, "outputTokens": 76 }
@@ -452,6 +502,7 @@
     {
       "sent": "23744a04f2492b77f06fb39bf43b65ba61304f693559dc37fa4aaf0cd5fe462e",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "I am proudest of a short guide I wrote during my doctorate at the University of Wexmoor for new students learning to use our group's computing cluster. Prior to the guide, new students in our group spent their first month simply learning to use the cluster. I therefore organised the guide around the tasks a new student actually faces, rather than around the system itself. I tested each section with two first-year students, and I rewrote the parts they did not follow. It is still the first document the group gives to new members."
@@ -463,6 +514,7 @@
     {
       "sent": "939ce9bec8fdac420092cd44f59e1caa70c2fa57cc49d48b65179f58ee66e9dc",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", "", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1607, "outputTokens": 348 }
@@ -470,6 +522,7 @@
     {
       "sent": "fdafd3f56338da7d815bcb5efca3e7225b245c4dd9f4958bb57decc62cbef103",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", "", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1547, "outputTokens": 168 }
@@ -477,6 +530,7 @@
     {
       "sent": "e39bbee73eeda67b1c0aa874885bfc34ea87af207638ab61d960127304760bcb",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -493,6 +547,7 @@
     {
       "sent": "38f12d25034dd8e5d5b81a1791287394dd5ad0282855c292b0734aa24db868fe",
       "name": "rewrites",
+      "shape": "5ad253a136ffdf2f5395b97f67acf2fc3b262ad4620068a85ff54156ef57ff5d",
       "value": {
         "sentences": [
           "At Tarnwell Labs, I analysed our data labelling and turned that into a proposal for how it should be owned and reviewed, which our leads accepted."
@@ -504,6 +559,7 @@
     {
       "sent": "8faa0605750ae3cb8eecbf07a0890c6370434294e9592ac3b37b73637ea7762b",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1315, "outputTokens": 92 }
@@ -511,6 +567,7 @@
     {
       "sent": "a97beef92508a8c4a0b6aafdf335b69d9dc6be0ebdeef92e218593d09c7bf5a1",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -523,6 +580,7 @@
     {
       "sent": "3f77393da5c06d61f49046d591c1ed17b9a1ee0e2a36a11ccb61956631c06eff",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1420, "outputTokens": 18 }
@@ -530,6 +588,7 @@
     {
       "sent": "6d652214613448c7a2e9476694e2f847da8c896ddd024dc77af1066152a83939",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1431, "outputTokens": 18 }
@@ -537,6 +596,7 @@
     {
       "sent": "1a4d996b35e5d6b04c79427ee296c92ef10e6d155e92fc93a7d010166dc68ad5",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1284, "outputTokens": 162 }
@@ -544,6 +604,7 @@
     {
       "sent": "fe3161f454a9900f995153503c71fff7a21419932d788f6b478514a35b9347b3",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1289, "outputTokens": 229 }
@@ -551,6 +612,7 @@
     {
       "sent": "3cb75ae644311592a12dde9bbb7311f0eccbd885ebffc52b6695ded271a1b8cd",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1323, "outputTokens": 17 }
@@ -558,6 +620,7 @@
     {
       "sent": "459f1495c392aa91b379a11056c84e124c1fdc90adf6d3bd7abf65af57905d15",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1328, "outputTokens": 17 }
@@ -565,6 +628,7 @@
     {
       "sent": "baa61f2cdab7661a72c17f1a90c092328a26d8fee211d9727b9fba91a0519ba8",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1325, "outputTokens": 17 }
@@ -572,6 +636,7 @@
     {
       "sent": "14390097fd27c3a1e4f06ba4c90b599013d3f86681435011948f543f1c20d306",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1330, "outputTokens": 118 }
@@ -579,6 +644,7 @@
     {
       "sent": "b99dae90eae88398947b9db6d470961be2dba43d46d2c47065e35fc45ea7d24d",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1393, "outputTokens": 19 }
@@ -586,6 +652,7 @@
     {
       "sent": "d7a556f446afeb64ff7cc73470f9a0ac83f7b5f2a510a4988766977a1493db2f",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1398, "outputTokens": 109 }
@@ -593,6 +660,7 @@
     {
       "sent": "983951a40f1a27e36d7a580c302ad42bc3c8b1ecdea8ca534558a4cc147ef47d",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -605,6 +673,7 @@
     {
       "sent": "179d72f6b654c23d075efc64ab8b3027ec789730afb559022ab6a6ec1d56281e",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1284, "outputTokens": 17 }
@@ -612,6 +681,7 @@
     {
       "sent": "b4d35f5c9317dcf08e938100389b9b2ed78481fa803d2a9e00b107c6ab6d2779",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1289, "outputTokens": 89 }
@@ -619,6 +689,7 @@
     {
       "sent": "878f0b6200e8acdeacab0345dbb144175a34c2562f131ad5a2ed54e1797d3091",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1302, "outputTokens": 81 }
@@ -626,6 +697,7 @@
     {
       "sent": "ef14a0ecacc8a1bd5bcd32500caf2f7593d81bc5ef003373487f85936bb44431",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1307, "outputTokens": 287 }
@@ -635,6 +707,7 @@
     {
       "sent": "07630f974ce4a593dc2854c66f160cd6872b31aacbe3e064d214e028b41f7631",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "In 2023 at Pinemark Games, our cost per install basically doubled in two months, and nobody really owned the problem. We got marketing, product and data in one room and looked at every step from the ad to the first game. That is how we found the store page was still showing old screenshots, and that was costing us a lot of installs.",
@@ -649,6 +722,7 @@
     {
       "sent": "4ec49b0d1f50dbac5dc8cceea0beb58b2751baa963f791a56abe8782cd684a88",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -663,6 +737,7 @@
     {
       "sent": "3802dfc4b4d452a53f39574f4bc89bd8fc6b20df9f92493c7115736c61ef4388",
       "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
           "A simple dashboard I built at Pinemark Games with the five campaign numbers people really ask about. Our team was answering the same questions about campaign results every day in chat, so I put those five numbers in one place and gave each one a color. We tested it with the sales team first, because they are the ones who ask the most. Now it is the first link in our channel, and we get a lot fewer questions."
@@ -674,6 +749,7 @@
     {
       "sent": "6578c6040ff629fea11a38cf2f109a8ff377100c39a34459850327d35781f82a",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", "", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1568, "outputTokens": 177 }
@@ -681,6 +757,7 @@
     {
       "sent": "21b3045baa93e461742d5c04f83d64634fbf92ebd9bb95bc1c188fbe425b64d3",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -697,6 +774,7 @@
     {
       "sent": "2ae8092506036d489cdc258ae676d058451f02ab5cffb92edbb65f2703ad8f60",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -713,6 +791,7 @@
     {
       "sent": "869ff443d9a9c4b4b05f844dd7b9ec8fb14b101fdc74e125c01c1b60f4ae88c8",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1281, "outputTokens": 73 }
@@ -720,6 +799,7 @@
     {
       "sent": "65b94f873ac92ac2e11cc4e736c461dbd951a76b3712149693a85c3c11e3be89",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -732,6 +812,7 @@
     {
       "sent": "aced97a74d8ed34d8bdde35a002643128a55905e5f457a642a3ac48a1a2c7e41",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1386, "outputTokens": 95 }
@@ -739,6 +820,7 @@
     {
       "sent": "0764950e37e47d43c46787fd884170d53a8bdd33cfd2eb7de1a1831829514e97",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1426, "outputTokens": 18 }
@@ -746,6 +828,7 @@
     {
       "sent": "3fb22b68589203c5c1c31d9459fb0ac48fddf0b1974ee4c94081b394a77839dc",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1284, "outputTokens": 190 }
@@ -753,6 +836,7 @@
     {
       "sent": "58c41f053c301d7524051de4f4e08287e84289072fab91cfe869496c7b66c46d",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -765,6 +849,7 @@
     {
       "sent": "940d1ba2cf51f7d5b3f3dc434f2f06b4e97e85c47d10c17e735149bec905e155",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1323, "outputTokens": 17 }
@@ -772,6 +857,7 @@
     {
       "sent": "e6e801c9a44e73354b39cae6c35bde9713539601d0cc5c70d05c67611ce9cc4e",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1329, "outputTokens": 17 }
@@ -779,6 +865,7 @@
     {
       "sent": "f9dadc1951533997f85bf21367320c0a020e90ef7cfef4c8e13551e02b8b6069",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1325, "outputTokens": 71 }
@@ -786,6 +873,7 @@
     {
       "sent": "c4bc2517e948c6b68547bf753ddcd91109c7ffd6d2d4489e164a5720c8ed1286",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1331, "outputTokens": 17 }
@@ -793,6 +881,7 @@
     {
       "sent": "8bfd0e16a995fe3c0e8b5720f08829dbfaed27feed9157508f51149b3abe3550",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1393, "outputTokens": 19 }
@@ -800,6 +889,7 @@
     {
       "sent": "3167759d92625e95ac80e0ccad2d49e75bd22301d52c4c6155dcaddbc712ed47",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": ["", "", ""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1399, "outputTokens": 108 }
@@ -807,6 +897,7 @@
     {
       "sent": "aff9bcaccfa864d72d799910b04329a168b57fc8fd06ed3fbd485dba1cf0e4f2",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
@@ -819,6 +910,7 @@
     {
       "sent": "0103ac4b0adae9b56a830b0b31d9c81ece087f8df4015e32e5b2fc96dd9911a9",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1284, "outputTokens": 17 }
@@ -826,6 +918,7 @@
     {
       "sent": "32c202a5f7bb937f74c01e2f329e1bce9ac918e3020a330be86b854e0c8e7b86",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1290, "outputTokens": 17 }
@@ -833,6 +926,7 @@
     {
       "sent": "fd6a004dfff493cc230d98f482760e142d51b02b4c8fe3aa3ec335037b7b6fd4",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1302, "outputTokens": 17 }
@@ -840,6 +934,7 @@
     {
       "sent": "5968dd1e495502d4105b78065b03216c758fc0b0b54185d5a2725ae9252eb1e6",
       "name": "answer",
+      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": { "fits": false, "parts": [""] },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1308, "outputTokens": 17 }
