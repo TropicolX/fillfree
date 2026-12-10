@@ -13,7 +13,7 @@ import { Button } from '../../ui/components/Button';
 import { AiStep, type AiRead } from './AiStep';
 import { ConnectKey } from './ConnectKey';
 import { ConnectServer, isServerKind } from './ConnectServer';
-import { applyFix, removeEntry, restoreEntry, type Removed } from './fix-profile';
+import { applyFix, removeEntry, restoreEntry, type Removed } from '../profile/fix-profile';
 import { CheckProfile } from './ProfileStep';
 import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
