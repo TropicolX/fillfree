@@ -2,7 +2,7 @@ import type { Worker } from '@playwright/test';
 import { expect } from './fixtures';
 import { setUp } from './agent-setup';
 import { lineUpOnly, rowsOf, test } from './queue-steps';
-import { answerBoards, STAND_IN_QUESTIONS, type ReadField } from './sites';
+import { answerBoards, standInQuestions, type ReadField } from './sites';
 
 /*
  * SPEC 4.9: "Before starting, fillfree checks the queued applications for questions that the
@@ -21,8 +21,8 @@ const yesNo = [
 
 /**
  * The stand-in job's form as Greenhouse's API gives a job's questions: the two the stand-in's
- * page asks about the job's own country, and its open questions. Its board doesn't say where the
- * job is, so nothing saved can answer the two: only the person can.
+ * page asks about the job's own country, and its open questions, the same for both jobs. Its board
+ * doesn't say where the job is, so nothing saved can answer the two: only the person can.
  */
 const FORM = {
   questions: [
@@ -41,7 +41,7 @@ const FORM = {
       required: true,
       fields: [{ name: 'question_4103', type: 'multi_value_single_select', values: yesNo }],
     },
-    ...STAND_IN_QUESTIONS,
+    ...standInQuestions(4101),
   ],
 };
 
@@ -85,10 +85,13 @@ test('asks what only the person can answer before the queue starts, all in one s
   await before.getByRole('button', { name: 'Yes' }).click();
   await expect(question).toHaveText(SPONSORSHIP);
   await before.getByRole('button', { name: 'No' }).click();
-  // Then the story card for the first open question nothing of theirs answers: skipped, it's the
-  // run's, as one nothing covers is.
-  await expect(question).toHaveText('Tell us about a time you took the lead on a crossing.');
-  await before.getByRole('button', { name: 'Skip this question' }).click();
+  // Then the why each asks of its own, which nothing of theirs answers: skipped, it's the run's,
+  // as one nothing covers is.
+  for (const title of ['Harbour Pilot 1', 'Harbour Pilot 2']) {
+    await expect(question).toHaveText('What draws you to working on the water?');
+    await expect(before).toContainText(`Asked by ${title}`);
+    await before.getByRole('button', { name: 'Skip this question' }).click();
+  }
   await expect(before).toBeHidden();
   expect((await rowsOf(page)).map(({ state }) => state)).toEqual(['waiting', 'waiting']);
 
