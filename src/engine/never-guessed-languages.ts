@@ -63,9 +63,10 @@ const GERMAN: Wordings = {
     part('staatsangehörigkeit|staatsbürgerschaft|nationalität'),
   ],
   salary: [
-    // Not inside a payroll or HR word: "Gehaltsabrechnung", "Vergütungsmanagement".
+    // Not inside a payroll or HR word: "Gehaltsabrechnung", "Vergütungsmanagement". Nor where it's
+    // a content, of fat, sugar or a substance: "Fettgehalt", "Fett-Gehalt", "Nährstoffgehalt".
     part(
-      'gehalt(?!en|s?(abrechnung|buchhaltung|verwaltung|administration|struktur|bänder|band|benchmark|system|politik|management|daten|runde|ermittlung|berechnung))|vergütung(?!s(management|system|politik|struktur|strategie|modell|bericht|beratung|analyse|daten|benchmark|abrechnung))|lohnvorstellung|stundensatz|tagessatz|jahresbrutto|kompensationsvorstellung',
+      '(?<!(fett|zucker|alkohol|wasser|salz|eiweiß|protein|stoff|vitamin|koffein|säure|feuchtigkeits|schwefel|eisen|metall|asche|energie|kalorien|faser|gluten|natrium|öl)-?)gehalt(?!en|s?(abrechnung|buchhaltung|verwaltung|administration|struktur|bänder|band|benchmark|system|politik|management|daten|runde|ermittlung|berechnung))|vergütung(?!s(management|system|politik|struktur|strategie|modell|bericht|beratung|analyse|daten|benchmark|abrechnung))|lohnvorstellung|stundensatz|tagessatz|jahresbrutto|kompensationsvorstellung',
     ),
     // A pay or HR compound all the same where the question makes it the person's: after "dein" or
     // "Ihr", starting the label, before "erwarten Sie" or "strebst du", or after "Erwartungen"
@@ -410,8 +411,11 @@ const ITALIAN: Wordings = {
     word('cittadinanza|nazionalità'),
   ],
   salary: [
+    // "In compenso" after a stop (. ! ? …), a dash, a comma, a "but" or an "and", or nothing is
+    // "on the other hand" ("…trasferte, ma in compenso offriamo…"), and after any other word pay
+    // ("Cosa chiedi in compenso?").
     word(
-      'stipendio|(?<!(politiche|politica|sistemi|sistema|struttura|strutture|gestione|strategia|piani|piano) (di |della )?)(retribuzione|remunerazione)(?! e benefit)|(tuo|tua|suo|sua)( \\p{L}+)? (retribuzione|remunerazione)|(aspettative|richieste?)( \\p{L}+){0,4} (retribuzione|remunerazione)|^\\P{L}*(retribuzione|remunerazione)|ral|compenso|(tuo|suo) (livello di )?reddito|(tuoi|suoi) redditi|^\\P{L}*reddito attuale|aspettative economiche|richiesta economica',
+      'stipendio|(?<!(politiche|politica|sistemi|sistema|struttura|strutture|gestione|strategia|piani|piano) (di |della )?)(retribuzione|remunerazione)(?! e benefit)|(tuo|tua|suo|sua)( \\p{L}+)? (retribuzione|remunerazione)|(aspettative|richieste?)( \\p{L}+){0,4} (retribuzione|remunerazione)|^\\P{L}*(retribuzione|remunerazione)|ral|(?<!in )compenso|(?<!(^|[,;:.!?…–—-])\\s*|(?<!\\p{L})(ma|e|ed|però|eppure|tuttavia)\\s+)in compenso|(tuo|suo) (livello di )?reddito|(tuoi|suoi) redditi|^\\P{L}*reddito attuale|aspettative economiche|richiesta economica',
     ),
   ],
   relocation: [word('trasferirsi|trasferirti|trasferimento|ricollocazione')],

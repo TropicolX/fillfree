@@ -116,6 +116,10 @@ const GERMAN: readonly SetQuestion[] = [
     'Haben Sie Vergütungssysteme entwickelt?',
     'Haben Sie Erfahrung mit der Bruttolohnermittlung?',
     'Wie haben Sie das aktuelle Einkommen Ihrer Kunden analysiert?',
+    // A content, of fat or of sugar, isn't pay.
+    'Wie bestimmen Sie den Fettgehalt einer Probe?',
+    'Wie bestimmen Sie den Fett-Gehalt einer Probe?',
+    'Haben Sie den Zuckergehalt der Rezepturen gesenkt?',
     // Worth it, and unpaid, aren't pay.
     'Was lohnt sich für dich an dieser Rolle?',
     'Haben Sie schon einmal unentgeltlich gearbeitet?',
@@ -521,6 +525,7 @@ const ITALIAN: readonly SetQuestion[] = [
     'Quali sono i tuoi redditi?',
     'Qual è la sua retribuzione e benefit attuali?',
     'Qual è la tua remunerazione attuale?',
+    'Cosa chiedi in compenso per questo ruolo?',
     'Qual è il tuo salario attuale?',
     'La tua retribuzione e benefit desiderati',
     'Retribuzione e benefit attuali',
@@ -552,6 +557,14 @@ const ITALIAN: readonly SetQuestion[] = [
     'Hai definito politiche di remunerazione?',
     'Hai esperienza con retribuzione e benefit?',
     'Come hai stimato il reddito attuale dell’azienda?',
+    // "In compenso" after a stop, a dash, a comma, a "but" or an "and" is "on the other
+    // hand", not pay.
+    'Il ruolo prevede molte trasferte; in compenso, il venerdì si lavora da casa. Ti va bene?',
+    'Il ruolo prevede trasferte, in compenso offriamo lo smart working. Ti va bene?',
+    'Il ruolo è impegnativo! In compenso offriamo un bonus. Ti va bene?',
+    'Molte trasferte – in compenso offriamo lo smart working. Ti va bene?',
+    'Molte trasferte, ma in compenso offriamo lo smart working. Ti va bene?',
+    'Il ruolo prevede trasferte e in compenso offriamo lo smart working. Ti va bene?',
     // Leaving anything but their job isn't why they'd leave.
     'Cosa ti spinge a lasciare un segno?',
     'Perché vuoi lavorare con noi?',
