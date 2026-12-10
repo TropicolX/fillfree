@@ -1,5 +1,5 @@
 import type { Profile } from '../../profiles/profile';
-import type { ProfilesRepository } from '../../profiles/profiles-repository';
+import type { ProfilesRepository, TakenOut } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
 import type { ResumeSummary } from '../../resume/summary';
 import type { SettingsRepository } from '../../storage/settings';
@@ -65,6 +65,21 @@ export const renameProfile = (
   profileId: string,
   name: string,
 ): Promise<Profile> => profiles.update(profileId, { name });
+
+/**
+ * Deletes a profile and what's kept to it alone, handing forms another where they got it; resolves
+ * with all of it, for "Undo", and nothing where it's already gone.
+ */
+export const deleteProfile = (
+  { profiles }: { profiles: Pick<ProfilesRepository, 'takeOut'> },
+  profileId: string,
+): Promise<TakenOut | undefined> => profiles.takeOut(profileId);
+
+/** Puts back a profile "Delete" took out, as it was. */
+export const undeleteProfile = (
+  { profiles }: { profiles: Pick<ProfilesRepository, 'putBack'> },
+  taken: TakenOut,
+): Promise<void> => profiles.putBack(taken);
 
 /** The profile in use, the one forms get, with its doubts; null where none is, or it's gone. */
 export async function readInUse(

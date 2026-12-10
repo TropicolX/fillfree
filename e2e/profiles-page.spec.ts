@@ -214,3 +214,37 @@ test('a profile renamed here keeps its new name', async ({ page, extensionId }) 
   await page.getByRole('button', { name: /\bProfile\b/u }).click();
   await expect(page.getByRole('option', { name: 'Harbour pilot roles' })).toBeVisible();
 });
+
+test('a profile deleted here goes from what fillfree keeps, and Undo puts it back', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+  const read = (await readStore(page, 'fillfree', 'profiles', profileId)) as { createdAt: number };
+  await putRecord(page, 'fillfree', 'profiles', {
+    ...read,
+    id: 'profile-for-pilotage',
+    createdAt: read.createdAt + 1,
+    name: 'Pilotage roles',
+  });
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  // The one forms get: forms get the other once it's gone.
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Profile deleted. Forms get Pilotage roles now.')).toBeVisible();
+  expect(await readStore(page, 'fillfree', 'profiles', profileId)).toBeUndefined();
+  expect(await storedSetting(page, 'profileInUse')).toBe('profile-for-pilotage');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Forms get this one.')).toBeVisible();
+  expect(await readStore(page, 'fillfree', 'profiles', profileId)).toMatchObject({ id: profileId });
+  expect(await storedSetting(page, 'profileInUse')).toBe(profileId);
+
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Profile deleted.', { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /\bProfile\b/u })).toHaveCount(0);
+  expect(await readStore(page, 'fillfree', 'profiles', profileId)).toBeUndefined();
+});

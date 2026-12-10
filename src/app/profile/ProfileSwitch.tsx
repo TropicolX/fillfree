@@ -10,7 +10,8 @@ import styles from './profiles-page.module.css';
  * Which profile the page shows, and which one forms get (DESIGN.md section 7, "More than one
  * profile"). Showing one changes nothing else, so a form being filled from one isn't changed while
  * another is edited; "Use this one instead" makes the one shown the one forms get, and focus goes
- * back to the select once it's kept. "Rename" beside the select renames the one shown.
+ * back to the select once it's kept. "Rename" beside the select renames the one shown, and "Delete"
+ * deletes it at once, with "Undo" on the toast that says so.
  */
 export function ProfileSwitch({
   names,
@@ -19,6 +20,7 @@ export function ProfileSwitch({
   onShow,
   onUse,
   onRename,
+  onDelete,
 }: {
   /** Every profile, in the order they were made. */
   names: readonly ProfileName[];
@@ -29,6 +31,8 @@ export function ProfileSwitch({
   onUse: () => Promise<boolean>;
   /** Gives the one shown a new name; rejects where it can't be kept. */
   onRename: (name: string) => Promise<void>;
+  /** Deletes the one shown. */
+  onDelete: () => Promise<void>;
 }) {
   const switcher = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState(false);
@@ -54,6 +58,14 @@ export function ProfileSwitch({
             }}
           >
             Rename
+          </AriaButton>
+          <AriaButton
+            className={panel['fix']}
+            onPress={() => {
+              void onDelete();
+            }}
+          >
+            Delete
           </AriaButton>
         </div>
       </div>

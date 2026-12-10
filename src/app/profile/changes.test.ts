@@ -6,6 +6,7 @@ import type { ResumeSummary } from '../../resume/summary';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import {
+  deleteProfile,
   fixProfile,
   profileNames,
   putInUse,
@@ -14,6 +15,7 @@ import {
   removeFromProfile,
   renameProfile,
   restoreToProfile,
+  undeleteProfile,
 } from './changes';
 
 /* The profile in use, read and changed where it's kept, as setup and the Profiles page do. */
@@ -120,6 +122,20 @@ describe('more than one profile', () => {
       { id: other.id, name: 'Harbour pilot roles' },
     ]);
     expect((await stores.profiles.get(read.id))?.contact).toEqual(read.contact);
+  });
+
+  it('deletes the one in use, handing forms the other, and puts both back as they were', async () => {
+    const read = await readFromResume();
+    const other = await stores.profiles.create({ name: 'Pilotage roles' });
+    const taken = await deleteProfile(stores, read.id);
+    expect(taken?.inUseNow?.id).toBe(other.id);
+    expect(await profileNames(stores)).toEqual([{ id: other.id, name: 'Pilotage roles' }]);
+    expect((await readInUse(stores))?.profile.id).toBe(other.id);
+
+    if (taken === undefined) throw new Error('Nothing was deleted');
+    await undeleteProfile(stores, taken);
+    expect((await readInUse(stores))?.profile).toEqual(read);
+    expect(await readInUse(stores)).toMatchObject({ unsure: { length: 2 } });
   });
 });
 
