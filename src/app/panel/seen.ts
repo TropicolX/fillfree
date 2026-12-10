@@ -427,6 +427,12 @@ export type Seen =
         told: string;
       } | null;
       /**
+       * The questions whose capture card the person may ask for on their own card (DESIGN 6,
+       * "Other ways to answer"), by field ID: the story card for "a time when", the tap card for
+       * the others. None where the panel can't show the card.
+       */
+      tellable: Readonly<Record<string, 'story' | 'taps'>>;
+      /**
        * The question that gets the tap card for how you work (SPEC 4.14), by its field's ID and
        * in the form's words, with its tap questions, its line's label, the tools it offered and
        * the profile in use. Once it's closed, the question's own card asks it. None where no

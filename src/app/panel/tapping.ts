@@ -477,6 +477,11 @@ export function tapping(
         });
     },
 
+    /** Opens a tap card closed at a question again, as the person asked for it on its own card. */
+    reopen: (tabId: number, title: string, question: string): void => {
+      closed.delete(placeOf(tabId, title, question));
+    },
+
     /** They'd rather write it themselves: the question's own card asks it. */
     type: (): void => {
       close();

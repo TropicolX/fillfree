@@ -649,6 +649,15 @@ export function createApplication({
     /** "Don't ask me this kind again" on the tap card. */
     turnOffTaps: tap.turnOff,
     /**
+     * "Tell a story" or "Ask me a few questions" on a question's card (DESIGN 6, "Other ways to
+     * answer"): its capture card, in the card's place at once.
+     */
+    tell: (id: string): void => {
+      if (seen.is !== 'application') return;
+      const captures = capturesOf.tell(seen.tabId, seen.title, id);
+      if (captures !== undefined) show({ ...seen, ...captures });
+    },
+    /**
      * "Write my own answers" or "Use my AI anyway" where an employer asks for no AI (DESIGN 6):
      * kept for its company, else for this application alone, and the page looked at again with
      * it. Writing their own holds their AI at once, before the look, and a look begun before the
