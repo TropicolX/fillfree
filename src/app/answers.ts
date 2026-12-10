@@ -1,3 +1,4 @@
+import type { Kept } from '../bank/kept';
 import type { BankRepository } from '../bank/repository';
 import { companyHere } from '../companies/here';
 import type { Theirs } from '../companies/leftover';
@@ -80,19 +81,29 @@ export function queuedAnswers(
     address,
     job,
     theirs,
+    own,
   }: {
     address: string;
     job?: { company: string; source: string } | undefined;
     /** Whose names count, where they can be read, for the check before anything is sent. */
     theirs?: Theirs | undefined;
+    /** The answers the person gave for this application alone (`QueueItem.answers`). */
+    own?: readonly Kept[] | undefined;
   },
 ): Answers {
   const heard = job === undefined ? undefined : heardOn(job.source);
   const company = companyHere(address, { job: job?.company });
   return {
-    ...told,
+    ...withOwn(told, own),
     ...(heard === undefined ? {} : { heard }),
     ...(company === undefined ? {} : { company }),
     ...(theirs === undefined ? {} : { theirs }),
   };
 }
+
+/**
+ * The answers for one queued application, with those the person gave for it alone first among
+ * the kept, so its run fills them before any kept from another form under the same words.
+ */
+export const withOwn = (answers: Answers, own: readonly Kept[] = []): Answers =>
+  own.length === 0 ? answers : { ...answers, kept: [...own, ...(answers.kept ?? [])] };

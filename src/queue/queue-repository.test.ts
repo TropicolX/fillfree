@@ -277,6 +277,28 @@ describe('the agent’s queue', () => {
     expect(back).toMatchObject({ state: 'waiting', newWords: true, pressedAt: 6_000 });
   });
 
+  it('keeps an answer for one application alone, one to a question, as it moves on', async () => {
+    const { queue: kept } = queue();
+    const [first, second] = await kept.add([application(1), application(2)]);
+    if (first === undefined || second === undefined) throw new Error('Nothing was added.');
+    const WHY = 'Why do you want to work at Northwind?';
+
+    await kept.answer(first.id, { question: WHY, words: 'The night routes.' });
+    await kept.answer(first.id, { question: 'Anything else?', words: 'No.' });
+    // The same question, however it's cased and stopped: the later answer takes its place.
+    await kept.answer(first.id, {
+      question: 'why do you want to work at Northwind',
+      words: 'The crews.',
+    });
+    await kept.start(first.id, { tabId: 41, windowId: 7 }, 5_000);
+
+    expect((await kept.get(first.id))?.answers).toEqual([
+      { question: 'Anything else?', words: 'No.' },
+      { question: 'why do you want to work at Northwind', words: 'The crews.' },
+    ]);
+    expect((await kept.get(second.id))?.answers).toBeUndefined();
+  });
+
   it('keeps a rate-limited one in its tab to run later, counting the times, and forgets it once over', async () => {
     const { queue: kept } = queue();
     const [only] = await kept.add([application(1)]);
