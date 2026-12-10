@@ -13,7 +13,7 @@ import { Button } from '../../ui/components/Button';
 import { AiStep, type AiRead } from './AiStep';
 import { ConnectKey } from './ConnectKey';
 import { ConnectServer, isServerKind } from './ConnectServer';
-import { applyFix, removeEntry, restoreEntry, type Removed } from '../profile/fix-profile';
+import { fixProfile, removeFromProfile, restoreToProfile } from '../profile/changes';
 import { CheckProfile } from './ProfileStep';
 import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
@@ -433,33 +433,19 @@ export function Onboarding({
         // The profile the resume filled is gone (deleted, or replaced by a restore).
         missing={plainStep('profile')}
         onFix={async (field, values) => {
-          const { profileId } = resume.summary;
-          const fixed = await profiles.update(profileId, (current) =>
-            applyFix(current, field, values),
-          );
-          const summary = await settings.update(
-            'resumeImport',
-            (stored) =>
-              stored && { ...stored, unsure: stored.unsure.filter((each) => each.field !== field) },
+          const { profile, summary } = await fixProfile(
+            { settings, profiles },
+            resume.summary.profileId,
+            field,
+            values,
           );
           if (summary) {
             setResume((shown) => (shown.status === 'read' ? { ...shown, summary } : shown));
           }
-          return fixed;
+          return profile;
         }}
-        onRemove={async (field) => {
-          // The entry as it was, for "Undo", from the profile as it's stored right now.
-          const taken: { removed?: Removed } = {};
-          const profile = await profiles.update(resume.summary.profileId, (current) => {
-            const result = removeEntry(current, field);
-            taken.removed = result?.removed;
-            return result?.profile ?? current;
-          });
-          return taken.removed === undefined ? undefined : { profile, removed: taken.removed };
-        }}
-        onRestore={(removed) =>
-          profiles.update(resume.summary.profileId, (current) => restoreEntry(current, removed))
-        }
+        onRemove={(field) => removeFromProfile({ profiles }, resume.summary.profileId, field)}
+        onRestore={(removed) => restoreToProfile({ profiles }, resume.summary.profileId, removed)}
       />
     );
   }
