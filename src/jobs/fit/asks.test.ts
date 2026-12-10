@@ -41,6 +41,12 @@ describe('what a posting asks for', () => {
     ).toEqual([['Tidal modelling', 3, true]]);
   });
 
+  it('reads a part on who they’re looking for as what it asks', () => {
+    for (const heading of ['Who we are looking for', 'Who we’re looking for']) {
+      expect(termsOf([part(heading, 'Sonar mapping')])).toEqual([['Sonar mapping', 3, true]]);
+    }
+  });
+
   it('reads a line that calls itself a bonus as one, wherever it is', () => {
     expect(termsOf([part('Requirements', 'Nice to have: sonar mapping')])).toEqual([
       ['sonar mapping', 0.75, true],
