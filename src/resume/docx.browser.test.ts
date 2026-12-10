@@ -50,5 +50,9 @@ describe('reading a Word resume', () => {
 
   it("says so when a file isn't a Word document", async () => {
     await expect(readDocx(new TextEncoder().encode('%PDF-1.7'))).rejects.toThrow(ResumeError);
+    await expect(readDocx(new TextEncoder().encode('%PDF-1.7'))).rejects.toMatchObject({
+      message: "fillfree couldn't open that Word file.",
+      code: 'E405',
+    });
   });
 });

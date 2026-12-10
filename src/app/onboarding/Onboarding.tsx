@@ -5,6 +5,7 @@ import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { NoRouteError } from '../../ai/run-task';
 import { logger } from '../../lib/logger';
 import type { ResumeSummary } from '../../resume/summary';
+import { ERRORS } from '../../errors/errors';
 import { ResumeError } from '../../resume/text';
 import type { SettingsRepository } from '../../storage/settings';
 import { Highlighter, PanelLogo } from '../../ui/components/Brand';
@@ -221,11 +222,16 @@ export function Onboarding({
           readWithAi();
         } catch (error) {
           if (ticket !== reads.current.latest) return;
-          const message =
+          const { words, code } =
             error instanceof ResumeError
-              ? error.message
-              : "fillfree couldn't read that file. Try another, or type the basics.";
-          setResume({ status: 'error', file: shown, message });
+              ? { words: error.message, code: error.code }
+              : ERRORS.resumeUnread;
+          setResume({
+            status: 'error',
+            file: shown,
+            message: words,
+            ...(code === undefined ? {} : { code }),
+          });
         }
       });
     },

@@ -342,6 +342,7 @@ describe('reading a PDF resume, band by band', () => {
     await expect(readPdf(new Uint8Array(), brokenPage)).rejects.toMatchObject({
       problem: 'unreadable',
       message: "fillfree couldn't open that PDF. It may be damaged or locked.",
+      code: 'E403',
     });
   });
 });
@@ -356,9 +357,11 @@ describe('reading any resume file', () => {
       problem: 'empty',
       message:
         'That PDF has no text fillfree can read. It may be a scan; one saved from a document works.',
+      code: 'E404',
     });
     await expect(readResume(new Blob(['%PDF-1.7 and nothing else']))).rejects.toMatchObject({
       problem: 'unreadable',
+      code: 'E403',
     });
     // Notes, and a Word file from before .docx: neither is a resume fillfree can read.
     for (const file of [
@@ -369,6 +372,8 @@ describe('reading any resume file', () => {
         problem: 'unsupported',
         message:
           'fillfree reads a PDF or a Word (.docx) file. Save your resume as one, then try again.',
+        // A file of a kind fillfree doesn't read is the person's to change: no code.
+        code: undefined,
       });
     }
   });

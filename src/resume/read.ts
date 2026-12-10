@@ -17,8 +17,7 @@ export async function readResume(file: Blob): Promise<ResumeLine[]> {
   if (isPdf(bytes)) return (await import('./pdf')).readPdf(bytes);
   // A zip, as every .docx is.
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) return (await import('./docx')).readDocx(bytes);
-  throw new ResumeError(
-    'unsupported',
-    'fillfree reads a PDF or a Word (.docx) file. Save your resume as one, then try again.',
-  );
+  throw new ResumeError('unsupported', {
+    words: 'fillfree reads a PDF or a Word (.docx) file. Save your resume as one, then try again.',
+  });
 }

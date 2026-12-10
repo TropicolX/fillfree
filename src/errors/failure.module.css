@@ -18,3 +18,12 @@
   font-weight: 600;
   text-underline-offset: var(--link-underline-offset);
 }
+
+/* On the brand ground, its own quiet and white, as its links are: cobalt on cobalt can't be seen. */
+[data-surface='brand'] .code {
+  color: var(--brand-muted);
+}
+
+[data-surface='brand'] .code a {
+  color: var(--brand-text);
+}

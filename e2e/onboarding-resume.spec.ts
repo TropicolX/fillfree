@@ -150,10 +150,37 @@ test("says plainly when it can't read a file, and keeps the ways on", async ({
     'fillfree reads a PDF or a Word (.docx) file. Save your resume as one, then try again.',
   );
   await expect(page.getByRole('button', { name: 'Choose a different file' })).toBeVisible();
+  // A file of a kind fillfree doesn't read is the person's to change, so it has no code.
+  await expect(page.getByRole('link', { name: 'Report it' })).toHaveCount(0);
   // Without a resume it can read, the way to make one stays.
   await expect(page.getByText(/^No resume\?/)).toBeVisible();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page).toHaveURL(/#\/ai$/);
+});
+
+test('gives a PDF it couldn’t open its code, and a way to report it on the dashboard', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'resume.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7 and nothing else'),
+    });
+
+  await expect(page.getByRole('status')).toHaveText(
+    "fillfree couldn't open that PDF. It may be damaged or locked.",
+  );
+  const report = page.getByRole('link', { name: 'Report it' });
+  await expect(report.locator('..')).toHaveText('Code E403 · Report it');
+  await expect(report).toHaveAttribute(
+    'href',
+    `chrome-extension://${extensionId}/dashboard.html#/report?code=E403&step=resume`,
+  );
 });
 
 test('shows the resume it read when the person comes back, and Enter goes on', async ({

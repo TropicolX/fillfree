@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import type { ResumeSummary } from '../../resume/summary';
 import { Button } from '../../ui/components/Button';
+import { ErrorCode } from '../../errors/Failure';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { useEnterToContinue } from './enter';
@@ -19,7 +20,7 @@ export type ResumeState =
   | { status: 'empty' }
   | { status: 'reading'; file: ShownFile }
   | { status: 'read'; file: ShownFile; summary: ResumeSummary; fresh?: boolean }
-  | { status: 'error'; file: ShownFile; message: string };
+  | { status: 'error'; file: ShownFile; message: string; code?: string };
 
 const ACCEPTED = [
   'application/pdf',
@@ -238,10 +239,15 @@ export function ResumeStep({
                   </span>
                 </span>
               </div>
-              <p className={styles['message']}>
-                {message[0] !== '' && <strong>{message[0]} </strong>}
-                {message[1]}
-              </p>
+              <div className={styles['said']}>
+                <p className={styles['message']}>
+                  {message[0] !== '' && <strong>{message[0]} </strong>}
+                  {message[1]}
+                </p>
+                {state.status === 'error' && state.code !== undefined && (
+                  <ErrorCode error={{ code: state.code }} step="resume" />
+                )}
+              </div>
               <FileTrigger acceptedFileTypes={ACCEPTED} onSelect={choose}>
                 <Button variant={state.status === 'error' ? 'primary' : 'link'}>
                   Choose a different file
