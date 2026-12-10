@@ -130,6 +130,15 @@ describe('sharedWording', () => {
       );
     });
 
+    it('takes a quote with a word more than the wording as it', async () => {
+      const answers = [
+        said('Ada', 'A small team suits me.', 'A small team suits me.'),
+        said('Ben', 'I like small friendly teams.', 'I like small friendly teams.'),
+      ];
+      const wording = 'small team';
+      expect(await sharedIn(answers, quotes(wording, wording, 'small friendly teams'))).toEqual([]);
+    });
+
     it('trusts no quote that isn’t in its answer', async () => {
       const answers = [
         said('Ada', 'A small team suits me.', 'A small team suits me.'),
@@ -167,6 +176,18 @@ describe('sharedWording', () => {
       ];
       const wording = 'what draws me to Copperline Maps';
       expect(await sharedIn(answers, quotes(wording, wording, wording))).toEqual([]);
+    });
+
+    it('trusts no quote that’s a word of the wording, or other words of the answer', async () => {
+      const answers = [
+        said('Ada', 'It’s a chance to grow into planning.', 'A chance to grow into planning.'),
+        said('Ben', 'The people. A chance to grow into the role.', 'Growth\nThe people'),
+      ];
+      const wording = 'a chance to grow into';
+      const kept = [{ asked, wording, between: ['Ada', 'Ben'] }];
+      expect(await sharedIn(answers, quotes(wording, wording, 'grow'))).toEqual(kept);
+      expect(await sharedIn(answers, quotes(wording, wording, 'The people'))).toEqual(kept);
+      expect(await sharedIn(answers, quotes(wording, wording, 'a chance'))).toEqual(kept);
     });
 
     it('keeps wording with two words of fillfree’s in a row', async () => {
