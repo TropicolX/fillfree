@@ -127,6 +127,27 @@ describe('the story card in the side panel', () => {
     }
   });
 
+  it('asks for none on a question fillfree never guesses, whatever its wording reads as', async () => {
+    // Each reads as a "time when" ("give an example", "the biggest… you"), and its field is one
+    // fillfree never guesses: the card asks it, and no story card does.
+    for (const question of [
+      'What is the biggest weakness you have?',
+      'Give an example of your salary expectations.',
+    ]) {
+      const made = panel([
+        field('e1', 'First name'),
+        field('e5', question, { kind: 'longText', required: true }),
+      ]);
+      made.app.start();
+      await settled();
+      await made.app.fill();
+      const seen = application(made.app.seen());
+
+      expect(seen.story, question).toBeNull();
+      expect(cardNow(seen.steps, seen.aside)?.question).toBe(question);
+    }
+  });
+
   it('can hear a story only where the person has an AI, with who’s who, and hears none where it fails', async () => {
     const without = await filled();
     expect(application(without.app.seen()).story?.canHear).toBe(false);
