@@ -44,6 +44,14 @@ const NOT_ERRORS = new Map([
     ', … didn’t go through',
   ].map((record) => [record, 'Settings’ Usage list, a record of what happened'] as const),
   [
+    "… didn't accept this key. Check that the whole key was copied.",
+    'a key refused on the field it was typed in asks them to change what they typed',
+  ],
+  [
+    "This computer can't run it. fillfree checked for you.",
+    'Chrome’s card on the AI step, saying the computer can’t run it before anything was asked of it',
+  ],
+  [
     'Your profile, answers, jobs and applications, keys and sign-ins, and the sites you allowed. Deleting them can’t be undone.',
     'says what Settings’ “Delete all my data” deletes',
   ],
@@ -62,13 +70,7 @@ const STILL_TO_MOVE = [
   'src/app/feed/ApplyAction.tsx',
   'src/app/feed/JobsPage.tsx',
   'src/app/feed/QueueAction.tsx',
-  'src/app/onboarding/AiStep.tsx',
-  'src/app/onboarding/ChatGptCard.tsx',
-  'src/app/onboarding/ChromeAiCard.tsx',
-  'src/app/onboarding/ConnectKey.tsx',
-  'src/app/onboarding/ConnectServer.tsx',
   'src/app/onboarding/Onboarding.tsx',
-  'src/app/onboarding/OpenRouterCard.tsx',
   'src/app/onboarding/ProfileStep.tsx',
   'src/app/onboarding/ResumeNews.tsx',
   'src/app/onboarding/ResumeStep.tsx',

@@ -6,7 +6,10 @@ export interface AiNames {
   name: string;
   /** "Ollama at localhost:11434" for a server on a host, else the name. */
   where: string;
-  /** "26 seconds", "about 3 minutes", or "a minute" where the AI didn't say. */
+  /**
+   * "26 seconds", "about 3 minutes", or "a minute" where the AI didn't say; for a limit that ends
+   * at a time of day, the time: "01:00".
+   */
   wait: string;
   /** The sites the browser asks about before fillfree talks to the AI: "api.openai.com". */
   sites: string;
@@ -143,6 +146,49 @@ export const AI_ERRORS = {
     cause: 'A small request from Settings got no answer within its minute.',
     title: ({ name }) => `${name} didn’t answer within a minute`,
     body: () => 'Try again in a moment.',
+  },
+  aiResumeRead: {
+    code: 'E221',
+    cause: 'The AI connected during setup couldn’t read the resume for what fillfree missed.',
+    title: () => "Your AI couldn't read your resume this time",
+    body: () => 'fillfree will try again later.',
+  },
+  signInUnfinished: {
+    code: 'E222',
+    cause:
+      'Signing in to the AI’s company, to connect a ChatGPT plan or OpenRouter, didn’t finish, for a reason other than the person stopping it.',
+    title: () => "The sign-in didn't finish",
+    body: ({ name }) => `Try again. If it keeps happening, ${name} may be having trouble.`,
+  },
+  madeKeyRefused: {
+    code: 'E223',
+    cause: 'OpenRouter refused the key its own sign-in had just made.',
+    title: ({ name }) => `${name} turned down the key it just made`,
+    body: () => 'Try again.',
+  },
+  signInExpired: {
+    code: 'E224',
+    cause: 'A sign-in to connect OpenRouter ran out of time before it came back.',
+    title: () => 'That sign-in ran out before it finished',
+    body: () => 'Try again.',
+  },
+  noFreeModels: {
+    code: 'E225',
+    cause: 'The OpenRouter account signed in to offered no free model fillfree can use.',
+    title: ({ name }) => `Your ${name} account has no free models fillfree can use`,
+    body: () => 'Its privacy settings may be holding them back.',
+  },
+  freeRequestsUsed: {
+    code: 'E226',
+    cause: 'The day’s free requests on OpenRouter were used up while connecting it.',
+    title: ({ name }) => `Today's free requests on ${name} are used up`,
+    body: ({ wait }) => `They come back at ${wait}.`,
+  },
+  freeModelsBusy: {
+    code: 'E227',
+    cause: 'Every free OpenRouter model tried while connecting was busy, gone or broken.',
+    title: ({ name }) => `${name}'s free models are busy right now`,
+    body: () => 'Try again in a minute.',
   },
   siteNotAllowed: {
     code: 'E501',

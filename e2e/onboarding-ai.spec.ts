@@ -215,6 +215,26 @@ test('moves past a free model that is busy to the next one', async ({
   ]);
 });
 
+test('says so, with its code, when every free model is busy, and keeps nothing', async ({
+  page,
+  extensionId,
+  openRouter,
+}) => {
+  openRouter.busy.add('heron/lark-70b:free');
+  openRouter.busy.add('wren/two-8b:free');
+  await openAiStep(page, extensionId);
+  const openRouterCard = card(page, 'Free AI with OpenRouter');
+  await openRouterCard.getByRole('button', { name: 'Connect OpenRouter' }).click();
+
+  await expect(
+    openRouterCard.getByText("OpenRouter's free models are busy right now. Try again in a minute."),
+  ).toBeVisible();
+  const report = openRouterCard.getByRole('link', { name: 'Report it' });
+  await expect(report).toHaveAttribute('href', '#/report?code=E227&step=ai');
+  await expect(report.locator('..')).toHaveText('Code E227 · Report it');
+  expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
+});
+
 test("says so when the person says no on OpenRouter's page, and keeps nothing", async ({
   page,
   extensionId,

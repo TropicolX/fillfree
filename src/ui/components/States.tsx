@@ -47,14 +47,20 @@ export function ErrorState({
   title,
   children,
   action,
+  code,
 }: {
   /** What happened: "Couldn’t load the feed." */
   title: string;
   /** What to do next, in one sentence. */
   children: ReactNode;
   action?: Action;
+  /**
+   * Its code and "Report it" (DESIGN.md section 7): under the button, in line with the words, and
+   * outside what's announced, so the words are said alone.
+   */
+  code?: ReactNode;
 }) {
-  return (
+  const state = (
     <div className={styles['error']} role="alert">
       <svg className={styles['errorIcon']} viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">
         <circle cx="12" cy="12" r="9.5" />
@@ -69,6 +75,14 @@ export function ErrorState({
           </Button>
         )}
       </div>
+    </div>
+  );
+  return code === undefined ? (
+    state
+  ) : (
+    <div className={styles['errorWithCode']}>
+      {state}
+      <div className={styles['errorCode']}>{code}</div>
     </div>
   );
 }

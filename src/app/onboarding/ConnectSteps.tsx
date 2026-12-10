@@ -1,6 +1,7 @@
 import { Button } from '../../ui/components/Button';
 import { Select } from '../../ui/components/Select';
 import { ErrorState } from '../../ui/components/States';
+import { ErrorCode } from '../../errors/Failure';
 import { capitalized } from '../../lib/text';
 import type { ConnectFlow } from './connect-flow';
 import styles from './onboarding.module.css';
@@ -70,7 +71,15 @@ export function Connected({
 
 /** The last failure, below the form. */
 export function Problem({ flow }: { flow: ConnectFlow }) {
-  return flow.problem ? (
-    <ErrorState title={flow.problem.title}>{flow.problem.body}</ErrorState>
-  ) : null;
+  const { problem } = flow;
+  if (problem === undefined) return null;
+  const { code } = problem;
+  return (
+    <ErrorState
+      title={problem.title}
+      {...(code === undefined ? {} : { code: <ErrorCode error={{ code }} step="ai" /> })}
+    >
+      {problem.body}
+    </ErrorState>
+  );
 }

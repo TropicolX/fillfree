@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AI_ERRORS } from '../errors/ai';
-import { CHATGPT_MANAGE_USAGE, describeError, waitPhrase } from './error-messages';
+import { aiWords, CHATGPT_MANAGE_USAGE, describeError, waitPhrase } from './error-messages';
 import { ProviderError, type ProviderErrorKind } from './errors';
 import { PROVIDER_KINDS, type ProviderRef } from './providers';
 
@@ -100,6 +100,32 @@ describe('describeError', () => {
     expect(describeError(err('overloaded'), { kind: 'local' }).title).toBe(
       'Your local model server is busy right now',
     );
+  });
+});
+
+describe('aiWords', () => {
+  it('says one of the AI’s failures by name, where the place knows which it is', () => {
+    expect(
+      aiWords('siteNotAllowed', { name: 'Gemini', sites: 'generativelanguage.googleapis.com' }),
+    ).toEqual({
+      code: 'E501',
+      title: 'fillfree can’t reach Gemini yet',
+      body: 'Your browser asks before fillfree talks to generativelanguage.googleapis.com. Try again, and choose Allow.',
+    });
+    // With no site named, the AI's name stands for it.
+    expect(aiWords('siteNotAllowed', { name: 'OpenAI' }).body).toBe(
+      'Your browser asks before fillfree talks to OpenAI. Try again, and choose Allow.',
+    );
+    expect(aiWords('signInUnfinished', { name: 'OpenRouter' })).toEqual({
+      code: 'E222',
+      title: "The sign-in didn't finish",
+      body: 'Try again. If it keeps happening, OpenRouter may be having trouble.',
+    });
+    expect(aiWords('freeRequestsUsed', { name: 'OpenRouter', wait: '01:00' })).toEqual({
+      code: 'E226',
+      title: "Today's free requests on OpenRouter are used up",
+      body: 'They come back at 01:00.',
+    });
   });
 });
 
