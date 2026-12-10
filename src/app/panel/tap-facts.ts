@@ -5,7 +5,7 @@ import { howAsks, toolsAsked, type HowAsks } from './how-you-work';
 import { opinionAsks } from './opinion';
 import type { KeptTapKind, TapKind } from './seen';
 import { skillAsks, skillFacts, type SkillFacts } from './skill-check';
-import { whyAsks } from './why-here';
+import { whyAsks, whyParts, type WhyParts } from './why-here';
 
 /**
  * What they want next, in their own words, for an about-you draft: the why shelf's entry for
@@ -33,6 +33,11 @@ export interface TapFacts extends HowAsks {
   about: AboutFacts;
   /** A skill check: the skill, the months the resume gives it, and the stories showing it. */
   skill?: SkillFacts;
+  /**
+   * Why: the question's parts, and those what drew them answers; any other gets a box of its own
+   * (DESIGN 6, "A part what drew them can't answer").
+   */
+  parts?: WhyParts;
 }
 
 /**
@@ -88,6 +93,7 @@ export function tapFacts(
     offered: kind === 'how-you-work' ? toolsAsked(question, profile) : [],
     about,
     ...(skill === undefined ? {} : { skill }),
+    ...(kind === 'why' ? { parts: whyParts(question) } : {}),
   };
 }
 

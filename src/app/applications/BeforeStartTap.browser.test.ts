@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import type { Topic } from '../../engine/classify';
 import { Profile } from '../../profiles/profile';
+import type { Hook } from '../../research/hooks';
 import { QueueItem } from '../../queue/item';
 import type { QuestionKind } from '../../questions/kind-names';
 import '../../ui/tokens.css';
@@ -29,6 +30,7 @@ afterEach(() => {
 });
 
 const DRILL = 'How do you approach a safety drill?';
+const WHY = 'Why do you want to work here?';
 const WINTER = 'What do you think about night crossings in winter?';
 
 const waiting = (id: string, title: string) =>
@@ -62,7 +64,7 @@ const DECK_OFFICER = Profile.parse({
 /** A tap card's capture, with its questions as the step's read gives them. */
 const capture = (
   question: string,
-  kind: 'how-you-work' | 'opinion',
+  kind: 'how-you-work' | 'opinion' | 'why',
   from: string[],
 ): CaptureAsked => ({
   question,
@@ -71,6 +73,14 @@ const capture = (
   tap: tapFacts(question, kind, { profile: DECK_OFFICER, entries: [], today: new Date() }),
   from,
 });
+
+/** A made-up ferry company's hook, from its posting. */
+const FOUR_DAYS: Hook = {
+  words: 'the four-day week',
+  said: 'the four-day week',
+  passage: 'Our crews work a four-day week',
+  source: 'posting',
+};
 
 interface Shelved {
   kind: KeptTapKind;
@@ -84,7 +94,14 @@ interface Shelved {
  * its question's words goes in `kept`, each put on a shelf in `shelved`, and each kind turned off
  * in `off`. A capture whose question has a kept answer isn't asked again, as a run then fills it.
  */
-function show(captures: readonly CaptureAsked[], { held = false, failing = 0 } = {}) {
+function show(
+  captures: readonly CaptureAsked[],
+  {
+    held = false,
+    failing = 0,
+    companies = new Map<string, string>(),
+  }: { held?: boolean; failing?: number; companies?: ReadonlyMap<string, string> } = {},
+) {
   // The first `failing` keeps fail, as a store that can't be written to would.
   let fails = failing;
   const kept: { question: string; topic: Topic; words: string }[] = [];
@@ -95,6 +112,9 @@ function show(captures: readonly CaptureAsked[], { held = false, failing = 0 } =
   };
   const shelved: Shelved[] = [];
   const off: QuestionKind[] = [];
+  // A why kept for one application, by its ID; and the postings whose hooks were read.
+  const answered: { id: string; question: string; words: string }[] = [];
+  const postings: string[] = [];
   const asking: StartAsking = {
     asks: () =>
       Promise.resolve({
@@ -102,8 +122,10 @@ function show(captures: readonly CaptureAsked[], { held = false, failing = 0 } =
         asked: [],
         pieces: [],
         captures: captures.filter(
-          ({ kind, question }) =>
-            !off.includes(kind) && !kept.some((answer) => answer.question === question),
+          ({ kind, question, from }) =>
+            !off.includes(kind) &&
+            !kept.some((answer) => answer.question === question) &&
+            !answered.some(({ id }) => from.includes(id)),
         ),
         profile: DECK_OFFICER,
       }),
@@ -123,18 +145,25 @@ function show(captures: readonly CaptureAsked[], { held = false, failing = 0 } =
       keep: () => Promise.resolve({ id: 'story-1' }),
       shelve: (given) => Promise.resolve(shelved.push(given)),
       turnOff: (kind) => Promise.resolve(off.push(kind)),
+      answerFor: (id, answer) => Promise.resolve(answered.push({ id, ...answer })),
+      hooksAt: (address) => {
+        postings.push(address);
+        return Promise.resolve([FOUR_DAYS]);
+      },
     },
   };
   const host = document.createElement('main');
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
-    root?.render(createElement(BeforeStart, { waiting: QUEUE, asking }));
+    root?.render(createElement(BeforeStart, { waiting: QUEUE, companies, asking }));
   });
   return {
     kept,
     shelved,
     off,
+    answered,
+    postings,
     release,
     step: page.getByRole('region', { name: /^Before fillfree starts/ }),
   };
@@ -213,6 +242,38 @@ describe('the tap cards asked before a queue starts', () => {
       { question: WINTER, topic: 'question', words: 'Slower, with a second lookout on.' },
     ]);
     expect(shelved).toEqual([]);
+  });
+
+  it('asks a why card with its posting’s hooks, and keeps the answer for its application alone', async () => {
+    const { kept, shelved, answered, postings, step } = show(
+      [capture(WHY, 'why', ['2']), capture(WHY, 'why', ['1'])],
+      { companies: new Map([['2', 'Northwind Ferries']]) },
+    );
+
+    await expect.element(step.getByRole('heading', { level: 4 })).toHaveTextContent(WHY);
+    // "Here" is the company, where it's known.
+    await expect
+      .element(step.getByText('Asked by Harbour Pilot at Northwind Ferries.'))
+      .toBeVisible();
+    const hook = page.getByRole('checkbox', { name: 'the four-day week', exact: true });
+    await expect.element(hook).toBeVisible();
+    expect(postings).toEqual(['https://job-boards.greenhouse.io/northwind/jobs/2']);
+    await page.getByRole('button', { name: 'The people' }).click();
+    await page.getByText('the four-day week', { exact: true }).click();
+    await button('Write it').click();
+    const words = (page.getByLabelText('The answer').element() as HTMLTextAreaElement).value;
+    expect(words).toContain('the four-day week');
+    await button('Use this').click();
+
+    // The next application's why is its own card, with its own posting's hooks.
+    await expect.element(step.getByText('Asked by Fleet Planner.')).toBeVisible();
+    expect(answered).toEqual([{ id: '2', question: WHY, words }]);
+    expect(kept).toEqual([]);
+    expect(shelved).toEqual([]);
+    expect(postings).toEqual([
+      'https://job-boards.greenhouse.io/northwind/jobs/2',
+      'https://job-boards.greenhouse.io/northwind/jobs/1',
+    ]);
   });
 
   it('goes on to the next with “Skip this question”, keeping nothing', async () => {

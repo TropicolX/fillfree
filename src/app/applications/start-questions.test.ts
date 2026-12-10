@@ -7,6 +7,7 @@ import { QueueItem } from '../../queue/item';
 import type { Asked } from '../../queue/questions';
 import { heardOn, type Heard } from '../../questions/heard';
 import { tapFacts } from '../panel/tap-facts';
+import { whyAsks, whyParts } from '../panel/why-here';
 import { asksOf, startQuestions, toldAsksOf, type StartAsks } from './start-questions';
 
 /* What a made-up queue asks before it starts: on "answer once" cards, or in a form's own words. */
@@ -308,6 +309,9 @@ describe('what a queue’s open questions ask before it starts', () => {
       { question: WHY, kind: 'why', from: ['1'] },
       { question: WHY, kind: 'why', from: ['2'] },
     ]);
+    // Each a why card, with the question's parts as the side panel's has them.
+    expect(asks.captures.map(({ tap }) => tap?.asks)).toEqual([whyAsks().asks, whyAsks().asks]);
+    expect(asks.captures[0]?.tap?.parts).toEqual(whyParts(WHY));
   });
 
   it('gives each capture its question’s topic, and a tap card the side panel’s questions for it', () => {
@@ -430,7 +434,7 @@ describe('what a queue’s open questions ask before it starts', () => {
       answers: [{ question: WHY, words: 'The night routes, and the crews who run them.' }],
     });
 
-    expect((await read([answered, waiting('2')])).captures).toEqual([
+    expect(capturesIn(await read([answered, waiting('2')]))).toEqual([
       { question: WHY, kind: 'why', from: ['2'] },
     ]);
   });

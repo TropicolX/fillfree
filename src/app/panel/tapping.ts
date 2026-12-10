@@ -12,7 +12,7 @@ import { howDraft } from './how-you-work';
 import { opinionAsks, opinionDraft } from './opinion';
 import { skillDraft } from './skill-check';
 import { tapFacts } from './tap-facts';
-import { whyDraft, whyParts, type PartWords } from './why-here';
+import { whyDraft, type PartWords } from './why-here';
 import { applicationAt } from './drafts';
 import type { Noting } from './noting';
 import type { Typed } from './offering';
@@ -331,7 +331,6 @@ export function tapping(
         ...(kind === 'why' && note !== undefined && bank.canWrite === true
           ? { byAi: true as const }
           : {}),
-        ...(kind === 'why' ? { parts: whyParts(card.question) } : {}),
         profileId: answers.profile?.id ?? null,
         closed: closed.has(placeOf(tabId, title, card.question)),
       };

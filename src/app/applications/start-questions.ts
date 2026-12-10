@@ -78,8 +78,8 @@ export interface CaptureAsked {
   /** What the question is about, for an answer kept under its words. */
   topic: Topic;
   /**
-   * A tap card's questions and what its draft is written from, for how they work, about them, an
-   * opinion or a skill check. None on a story card, or a why card.
+   * A tap card's questions and what its draft is written from, for how they work, why, about
+   * them, an opinion or a skill check. None on a story card.
    */
   tap?: TapFacts;
   /** The applications it's the capture card of, by their IDs, in the queue's order. */
@@ -254,7 +254,7 @@ export function toldAsksOf(
     const { question, kind } = capture;
     const topic = open.find(({ field }) => field.id === capture.id)?.topic ?? 'question';
     const tap =
-      kind === 'a-time-when' || kind === 'why'
+      kind === 'a-time-when'
         ? undefined
         : tapFacts(question, kind, {
             profile,
