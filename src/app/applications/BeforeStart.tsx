@@ -119,6 +119,9 @@ export function BeforeStart({
   const [failed, setFailed] = useState<readonly string[]>([]);
   const question = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  // The tap card whose answer is being kept, by its key: pressed again meanwhile, it isn't kept
+  // twice.
+  const keepingTaps = useRef<string>(undefined);
   // What each story card has been told, kept as it's told.
   const telling = asking.telling;
   const stories = useMemo(
@@ -200,19 +203,23 @@ export function BeforeStart({
   };
   // A tap card's answer, kept under the question's words for every run asking it alike, and on
   // its kind's shelf where it has one, as the side panel keeps it. Kept, it goes as an answer on
-  // "answer once" does; not, the card stays with their draft.
-  const using = (capture: CaptureAsked, words: string, tapped: Tapped) => {
+  // "answer once" does; not, the card stays with their draft, to use again.
+  const keepTaps = (capture: CaptureAsked, words: string, tapped: Tapped) => {
+    const { key } = now;
+    if (keepingTaps.current === key) return;
+    keepingTaps.current = key;
     const { question: asked, kind, topic } = capture;
-    keeping(
-      words,
-      asking.keep({ question: asked, topic, words }).then(async () => {
-        if (kind !== 'how-you-work' && kind !== 'about-you') return;
-        const taps = Object.values(tapped).flat();
-        const profileId = asks?.profile?.id ?? null;
-        // Kept on its shelf or not, the answer is kept for the runs.
-        await telling?.shelve({ kind, words, taps, profileId }).catch(() => undefined);
-      }),
-    );
+    const kept = asking.keep({ question: asked, topic, words }).then(async () => {
+      if (kind !== 'how-you-work' && kind !== 'about-you') return;
+      const taps = Object.values(tapped).flat();
+      const profileId = asks?.profile?.id ?? null;
+      // Kept on its shelf or not, the answer is kept for the runs.
+      await telling?.shelve({ kind, words, taps, profileId }).catch(() => undefined);
+    });
+    kept.catch(() => {
+      if (keepingTaps.current === key) keepingTaps.current = undefined;
+    });
+    keeping(words, kept);
   };
   // "Don't ask me this kind again": the card goes, and the questions are read again without it.
   const turnOff = (kind: QuestionKind) => {
@@ -270,7 +277,7 @@ export function BeforeStart({
             tap={tapping.tap}
             heading={question}
             onUse={({ words, tapped }) => {
-              using(now.capture, words, tapped);
+              keepTaps(now.capture, words, tapped);
             }}
             onDone={later}
             onNotAsked={() => {

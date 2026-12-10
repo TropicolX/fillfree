@@ -84,8 +84,15 @@ interface Shelved {
  * its question's words goes in `kept`, each put on a shelf in `shelved`, and each kind turned off
  * in `off`. A capture whose question has a kept answer isn't asked again, as a run then fills it.
  */
-function show(captures: readonly CaptureAsked[]) {
+function show(captures: readonly CaptureAsked[], { held = false, failing = 0 } = {}) {
+  // The first `failing` keeps fail, as a store that can't be written to would.
+  let fails = failing;
   const kept: { question: string; topic: Topic; words: string }[] = [];
+  // Where `held`, each keep waits for `release` before it's kept.
+  const waiting: (() => void)[] = [];
+  const release = () => {
+    for (const keep of waiting.splice(0)) keep();
+  };
   const shelved: Shelved[] = [];
   const off: QuestionKind[] = [];
   const asking: StartAsking = {
@@ -101,7 +108,16 @@ function show(captures: readonly CaptureAsked[]) {
         profile: DECK_OFFICER,
       }),
     save: () => Promise.resolve(),
-    keep: (answer) => Promise.resolve(kept.push(answer)),
+    keep: (answer) =>
+      fails-- > 0
+        ? Promise.reject(new Error('The answer couldn’t be kept.'))
+        : held
+          ? new Promise((done) => {
+              waiting.push(() => {
+                done(kept.push(answer));
+              });
+            })
+          : Promise.resolve(kept.push(answer)),
     settle: () => Promise.resolve(),
     telling: {
       keep: () => Promise.resolve({ id: 'story-1' }),
@@ -119,6 +135,7 @@ function show(captures: readonly CaptureAsked[]) {
     kept,
     shelved,
     off,
+    release,
     step: page.getByRole('region', { name: /^Before fillfree starts/ }),
   };
 }
@@ -152,6 +169,36 @@ describe('the tap cards asked before a queue starts', () => {
     await expect.element(step).not.toBeInTheDocument();
     expect(kept).toEqual([{ question: DRILL, topic: 'question', words }]);
     expect(shelved).toEqual([{ kind: 'how-you-work', words, taps: ['A habit'], profileId: 'p1' }]);
+  });
+
+  it('keeps an answer once, however many times “Use this” is pressed while it’s kept', async () => {
+    const { kept, shelved, step, release } = show([capture(DRILL, 'how-you-work', ['1'])], {
+      held: true,
+    });
+    await page.getByRole('radio', { name: 'A habit' }).click();
+    await button('Write it').click();
+
+    await button('Use this').click();
+    await button('Use this').click();
+    release();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(kept).toHaveLength(1);
+    expect(shelved).toHaveLength(1);
+  });
+
+  it('can be used again where keeping it failed', async () => {
+    const { kept, step } = show([capture(WINTER, 'opinion', ['2'])], { failing: 1 });
+    await page.getByLabelText('Your view, in a line').fill('Slower, with a second lookout on.');
+    await button('Write it').click();
+
+    await button('Use this').click();
+    await expect.element(page.getByLabelText('The answer')).toBeVisible();
+    expect(kept).toEqual([]);
+    await button('Use this').click();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(kept).toHaveLength(1);
   });
 
   it('keeps an opinion for the runs alone, as it has no shelf', async () => {
