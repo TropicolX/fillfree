@@ -54,15 +54,18 @@
 }
 
 /* How it went, across the row under it: quiet while it's made, the text's colour once it is, the
-   error's when it couldn't be. With nothing to say it takes no room. */
+   error's when it couldn't be, with its code under it. With nothing to say it takes no room. */
 .result {
+  display: flex;
   grid-column: 1 / -1;
+  flex-direction: column;
+  gap: var(--space-1);
   color: var(--panel-muted);
   font: var(--type-small);
   text-wrap: pretty;
 }
 
-.result:empty {
+.result:not([data-status]) {
   display: none;
 }
 
@@ -72,6 +75,13 @@
 
 .result[data-status='failed'] {
   color: var(--error-text);
+}
+
+/* What to do about it, with the code close under it, as under any error's words. */
+.advice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 /* What a deletion couldn't remove, one to a line, in the dialog. */

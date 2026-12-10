@@ -3,7 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { AI_ERRORS } from './ai';
-import { ERRORS } from './errors';
+import { ERRORS, NAMED_ERRORS } from './errors';
 
 /*
  * Every error fillfree shows takes its words from the table, with its code (SPEC 4.15). The words
@@ -34,6 +34,18 @@ const NOT_ERRORS = new Map([
   [
     'Request … (…) wasn’t recorded: record again.',
     'the sample checks’ replay of recorded AI answers, which only tests run',
+  ],
+  ...[
+    'Couldn’t reach it',
+    'The request was turned down',
+    'The model wasn’t found',
+    'Its answer couldn’t be used',
+    'Couldn’t run here',
+    ', … didn’t go through',
+  ].map((record) => [record, 'Settings’ Usage list, a record of what happened'] as const),
+  [
+    'Your profile, answers, jobs and applications, keys and sign-ins, and the sites you allowed. Deleting them can’t be undone.',
+    'says what Settings’ “Delete all my data” deletes',
   ],
 ]);
 
@@ -76,15 +88,6 @@ const STILL_TO_MOVE = [
   'src/app/panel/draft-lines.ts',
   'src/app/panel/run-words.ts',
   'src/app/panel/use-tone.ts',
-  'src/app/settings/ApplyingForYou.tsx',
-  'src/app/settings/HowYouWrite.tsx',
-  'src/app/settings/JobFeed.tsx',
-  'src/app/settings/QuestionsNotAsked.tsx',
-  'src/app/settings/Sites.tsx',
-  'src/app/settings/Usage.tsx',
-  'src/app/settings/YourAi.tsx',
-  'src/app/settings/YourData.tsx',
-  'src/app/settings/removal-words.ts',
   'src/entrypoints/gallery/main.tsx',
   'src/questions/made-up-people.ts',
   'src/questions/practice.ts',
@@ -166,7 +169,14 @@ describe('every error fillfree shows', () => {
   });
 
   it('has a code of its own in the tables, by where the cause is, and words of its own', () => {
-    const entries = Object.values(ERRORS);
+    const entries = [
+      ...Object.values(ERRORS),
+      ...Object.values(NAMED_ERRORS).map(({ code, cause, words }) => ({
+        code,
+        cause,
+        words: words('Harbour Ferries'),
+      })),
+    ];
     const named = Object.values(AI_ERRORS);
     for (const { code, cause } of [...entries, ...named]) {
       expect(code).toMatch(/^E[1-6]\d{2}$/u);

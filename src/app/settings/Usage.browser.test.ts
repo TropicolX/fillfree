@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { Connection } from '../../ai/connection';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import {
   KEEP_MS,
@@ -258,6 +259,7 @@ describe('settings’ “Usage”', () => {
         section().getByText('fillfree couldn’t read the list. Reload the page to try again.'),
       )
       .toBeVisible();
+    await expectReportIt('E113', 'settings');
     expect(section().getByText('Nothing yet', { exact: false }).all()).toHaveLength(0);
   });
 

@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { Connection } from '../../ai/connection';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { REQUIRED_HOSTS } from '../../permissions/hosts';
 import type { SitesInUse } from '../../permissions/sites-in-use';
@@ -219,6 +220,7 @@ describe('settings’ “Sites fillfree may use”', () => {
       .toHaveTextContent(
         'fillfree couldn’t ask your browser for www.linkedin.com. Try again, or allow it in your browser’s settings.',
       );
+    await expectReportIt('E503', 'settings');
   });
 
   it('follows the browser’s list as it changes in the browser’s own settings', async () => {
@@ -243,6 +245,7 @@ describe('settings’ “Sites fillfree may use”', () => {
       .toHaveTextContent(
         'fillfree couldn’t remove careers.example.com. Try again, or remove it in your browser’s settings.',
       );
+    await expectReportIt('E502', 'settings');
     await expect.element(allowed()).toHaveLength(1);
   });
 
@@ -254,6 +257,7 @@ describe('settings’ “Sites fillfree may use”', () => {
       .toHaveTextContent(
         'fillfree couldn’t read which sites it may use. Reload the page to try again.',
       );
+    await expectReportIt('E504', 'settings');
     await expect.element(page.getByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
   });
 });

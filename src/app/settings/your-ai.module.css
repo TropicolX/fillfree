@@ -168,6 +168,13 @@
   font: var(--type-body);
 }
 
+/* After a sign-out OpenAI didn't confirm: the words, and their code under them. */
+.unconfirmed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* Heard, not seen: what changed, said aloud. */
 .spoken {
   position: absolute;

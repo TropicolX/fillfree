@@ -42,11 +42,39 @@ describe('settings’ “Your AI”', () => {
     expect(document.activeElement?.textContent).toBe('Ollama');
   });
 
+  it('says under its row where it couldn’t switch, with its code, and keeps the one in use', async () => {
+    let tries = 0;
+    show(
+      [
+        connection('openrouter-free', 'openrouter', 'heron/lark-70b:free'),
+        connection('ollama', 'ollama', 'llama-local'),
+      ],
+      undefined,
+      {
+        switching: () => {
+          tries += 1;
+          if (tries === 1) throw new Error('IndexedDB closed');
+        },
+      },
+    );
+    await userEvent.click(rows().nth(1).getByRole('button', { name: 'Use this one' }));
+    await expect
+      .element(rows().nth(1).getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t switch. Try again.');
+    await expectReportIt('E115', 'settings');
+    await expect.element(rows().first()).toMatchTextContent(/In use$/);
+    // Trying again from there works, and the words go.
+    await userEvent.click(rows().nth(1).getByRole('button', { name: 'Use this one' }));
+    await expect.element(rows().nth(1)).toMatchTextContent(/In use$/);
+    expect(page.getByRole('alert').all()).toHaveLength(0);
+  });
+
   it('says when it couldn’t read the connections, not that there are none', async () => {
     show([connection('ollama', 'ollama', 'llama-local')], undefined, { reads: 0 });
     await expect
       .element(page.getByText('fillfree couldn’t read your AI.', { exact: false }))
       .toHaveTextContent('fillfree couldn’t read your AI. Reload the page to try again.');
+    await expectReportIt('E114', 'settings');
     expect(document.body.textContent).not.toContain('No AI connected');
   });
 
@@ -230,10 +258,11 @@ describe('settings’ “Your AI”', () => {
     await expect.element(status).toHaveTextContent(`${warning} fillfree uses your Gemini key now.`);
     expect(status.element().textContent).not.toContain('Signed out');
     expect(removed.map(({ id }) => id)).toEqual(['chatgpt']);
-    // Seen: the same words stay in view under the list.
+    // Seen: the same words stay in view under the list, with their code.
     const said = page.getByText(warning, { exact: false }).all();
     expect(said).toHaveLength(2);
     await expect.element(page.getByText(warning, { exact: true })).toBeVisible();
+    await expectReportIt('E220', 'settings');
   });
 
   it('says so in the dialog when it couldn’t be removed, and keeps it', async () => {
@@ -251,6 +280,7 @@ describe('settings’ “Your AI”', () => {
     await expect
       .element(dialog.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t remove it. Try again.');
+    await expectReportIt('E116', 'settings');
     // In the error colour: the dialog's own colour for its paragraphs doesn't take it over.
     const errorColour = document.createElement('span');
     errorColour.style.color = 'var(--error-text)';

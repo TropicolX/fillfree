@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import type { DraftChange } from '../../writing/draft-change';
 import type { Voice, VoiceChoice } from '../../writing/voice';
@@ -245,6 +246,7 @@ describe('settings’ “How fillfree writes as you”', () => {
 
     await press('American');
     await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expectReportIt('E109', 'settings');
     await expect.element(radio('British')).toBeChecked();
     await expect
       .element(row('Spelling'))
@@ -322,6 +324,7 @@ describe('settings’ “How fillfree writes as you”', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t read these settings. Reload the page to try again.');
+    await expectReportIt('E108', 'settings');
     await expect.element(radio('Polish it')).not.toBeInTheDocument();
   });
 
@@ -373,7 +376,7 @@ describe('settings’ “How fillfree writes as you”', () => {
     await expect.element(page.getByText('fillfree forgot the draft you changed.')).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
     await expect
-      .element(page.getByText('fillfree couldn’t put them back. Try again.'))
+      .element(page.getByText('fillfree couldn’t put them back. Try again. Code E112.'))
       .toBeVisible();
     await expect.element(page.getByText(/Learned from/u)).not.toBeInTheDocument();
   });
@@ -385,6 +388,7 @@ describe('settings’ “How fillfree writes as you”', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t forget them. Try again.');
+    await expectReportIt('E111', 'settings');
     expect(kept()).toHaveLength(2);
     await expect.element(page.getByText(/^Learned from 2 drafts you changed\./u)).toBeVisible();
   });

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { Added } from '../../feed/add-employer';
 import type { Employer } from '../../feed/employer-board';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { JobFeed } from './JobFeed';
@@ -133,6 +134,7 @@ describe('settings’ “Job feed”', () => {
     await userEvent.click(page.getByRole('button', { name: 'Remove Pike And Harrow' }));
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expectReportIt('E109', 'settings');
     await expect.element(listed()).toHaveLength(2);
   });
 
@@ -146,5 +148,6 @@ describe('settings’ “Job feed”', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t read your job feed. Reload the page to try again.');
+    await expectReportIt('E110', 'settings');
   });
 });

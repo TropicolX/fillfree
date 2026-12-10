@@ -3,13 +3,14 @@ import { pastedKey } from '../../ai/change-key';
 import { canChangeModel, type OfferedModel } from '../../ai/change-model';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode, Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import shell from '../shell.module.css';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { ChangeModel, type ModelChange } from './ChangeModel';
 import { connectionName, connectionNameInSentence } from './connection-name';
-import { ErrorCode } from '../../errors/Failure';
 import { failureWords, type Failed } from './failure-words';
 import { removalWords } from './removal-words';
 import styles from './your-ai.module.css';
@@ -38,10 +39,6 @@ export const answeredIn = (ms: number): string =>
  * just starting can take most of one to load before it answers.
  */
 const TEST_LIMIT_MS = 60_000;
-
-/** Said in view and aloud after a sign-out OpenAI didn't confirm. */
-const UNCONFIRMED =
-  'fillfree has forgotten your ChatGPT sign-in, but OpenAI didn’t confirm the sign-out. To be sure, end the session in your ChatGPT settings too.';
 
 /**
  * Settings' "Your AI" (SPEC 4.1: every provider in 2.3 can be tested, switched and removed): every
@@ -81,6 +78,8 @@ export function YourAi({
   const shown = typeof loaded === 'object' ? loaded : undefined;
   const [said, setSaid] = useState('');
   const [tested, setTested] = useState<Readonly<Record<string, Tested>>>({});
+  // The one "Use this one" couldn't switch to: said under its row, with its code.
+  const [unswitched, setUnswitched] = useState<string>();
   // A test still under way when the page goes, or when its connection is removed, is stopped.
   const running = useRef(new Map<AbortController, string>());
   useEffect(() => {
@@ -179,10 +178,12 @@ export function YourAi({
     setAsking(false);
     setRemoval('ready');
     setUnconfirmed(!confirmed);
+    // What's in use may have changed with it, so a switch that failed before is no longer news.
+    setUnswitched(undefined);
     setTested(({ [gone.id]: _, ...others }) => others);
     const next = gone.id === shown.inUse ? rest[0] : undefined;
     // Heard as it's seen: "signed out" alone would say more than fillfree knows.
-    const signedOut = confirmed ? 'Signed out of ChatGPT.' : UNCONFIRMED;
+    const signedOut = confirmed ? 'Signed out of ChatGPT.' : ERRORS.signOutUnconfirmed.words;
     const went = gone.kind === 'chatgpt' ? signedOut : `${connectionName(gone)} is removed.`;
     setSaid(
       next === undefined ? went : `${went} fillfree uses ${connectionNameInSentence(next)} now.`,
@@ -213,10 +214,12 @@ export function YourAi({
   };
 
   const use = async (connection: Connection) => {
+    setUnswitched(undefined);
     try {
       await connections.makeDefault(connection.id);
     } catch {
-      setSaid('fillfree couldn’t switch. Try again.');
+      setSaid('');
+      setUnswitched(connection.id);
       return;
     }
     // Saved, so it's in use whether or not the list reads back: marked from what was chosen if not.
@@ -239,9 +242,7 @@ export function YourAi({
         next role. Check that it works, or choose another.
       </p>
       {loaded === 'failed' && (
-        <p className={styles['none']}>
-          fillfree couldn’t read your AI. Reload the page to try again.
-        </p>
+        <Failure error={ERRORS.aiRead} step="settings" className={styles['none']} />
       )}
       {shown !== undefined &&
         (shown.all.length === 0 ? (
@@ -379,6 +380,15 @@ export function YourAi({
                         )}
                       </div>
                     )}
+                    {unswitched === connection.id && (
+                      <div className={styles['result']} data-status="failed">
+                        <Failure
+                          error={ERRORS.aiSwitched}
+                          step="settings"
+                          className={styles['resultWords']}
+                        />
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -390,7 +400,13 @@ export function YourAi({
             </div>
           </>
         ))}
-      {unconfirmed && <p className={styles['none']}>{UNCONFIRMED}</p>}
+      {/* Said aloud with what's in use now, so in view only, with its code under it. */}
+      {unconfirmed && (
+        <div className={styles['unconfirmed']}>
+          <p className={styles['none']}>{ERRORS.signOutUnconfirmed.words}</p>
+          <ErrorCode error={ERRORS.signOutUnconfirmed} step="settings" />
+        </div>
+      )}
       <p role="status" className={styles['spoken']}>
         {said}
       </p>
@@ -453,9 +469,7 @@ export function YourAi({
             <p>{words.body}</p>
             {words.after !== '' && <p>{words.after}</p>}
             {removal === 'failed' && (
-              <p role="alert" className={styles['failed']}>
-                {words.failed}
-              </p>
+              <Failure error={words.failed} step="settings" className={styles['failed']} />
             )}
             <OverlayActions>
               <Button variant="primary" onPress={() => void confirm()}>

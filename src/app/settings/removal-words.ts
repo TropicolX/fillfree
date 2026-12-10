@@ -1,5 +1,6 @@
 import { KEY_KEPT } from '../../ai/change-key';
 import type { Connection } from '../../ai/connection';
+import { ERRORS, type ErrorEntry } from '../../errors/errors';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { connectionNameInSentence } from './connection-name';
 
@@ -17,7 +18,14 @@ const FORGETS = {
 export function removalWords(
   connection: Connection,
   { all, inUse }: { all: readonly Connection[]; inUse: string | undefined },
-): { title: string; body: string; after: string; action: string; doing: string; failed: string } {
+): {
+  title: string;
+  body: string;
+  after: string;
+  action: string;
+  doing: string;
+  failed: ErrorEntry;
+} {
   const rest = all.filter(({ id }) => id !== connection.id);
   const next = rest[0];
   const after =
@@ -35,7 +43,7 @@ export function removalWords(
       action: 'Sign out',
       doing: 'Signing out…',
       // The sign-out itself may have gone through, with forgetting the plan left to do.
-      failed: 'fillfree couldn’t finish signing out. Try again.',
+      failed: ERRORS.signOutFinished,
     };
   }
   // The key Connect with OpenRouter made is the person's to delete at OpenRouter: fillfree can't.
@@ -49,6 +57,6 @@ export function removalWords(
     after,
     action: 'Remove',
     doing: 'Removing…',
-    failed: 'fillfree couldn’t remove it. Try again.',
+    failed: ERRORS.aiRemoved,
   };
 }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { QUESTION_KINDS, type QuestionKind } from '../../questions/kind-names';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import shell from '../shell.module.css';
 import styles from './questions-not-asked.module.css';
@@ -110,9 +112,7 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
         </ul>
       )}
       {unsaved && (
-        <p className={styles['problem']} role="alert">
-          fillfree couldn’t save that. Try again.
-        </p>
+        <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
       )}
     </section>
   );

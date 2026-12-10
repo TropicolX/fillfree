@@ -9,6 +9,8 @@ import {
   type UsageEntry,
   type UsageLog,
 } from '../../ai/usage-log';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import { applicationName } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import shell from '../shell.module.css';
@@ -127,9 +129,7 @@ export function Usage({
         and none of what was sent is in it.
       </p>
       {loaded === 'failed' && (
-        <p className={styles['none']}>
-          fillfree couldn’t read the list. Reload the page to try again.
-        </p>
+        <Failure error={ERRORS.usageRead} step="settings" className={styles['none']} />
       )}
       {shown !== undefined &&
         (shown.recent.length === 0 ? (

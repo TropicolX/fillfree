@@ -54,7 +54,120 @@ export const ERRORS = {
     cause: 'The applications a story was used in couldn’t be read.',
     words: 'fillfree couldn’t read where it was used. Reload the page to try again.',
   },
+  settingsRead: {
+    code: 'E108',
+    cause:
+      'The choices in Settings’ Applying for you, or How fillfree writes as you, couldn’t be read.',
+    words: 'fillfree couldn’t read these settings. Reload the page to try again.',
+  },
+  settingSaved: {
+    code: 'E109',
+    cause:
+      'A change made in Settings wasn’t saved: a choice, an employer added to the job feed or taken off it, or a kind of question asked about again.',
+    words: 'That didn’t save. Try again.',
+  },
+  feedRead: {
+    code: 'E110',
+    cause: 'The employers in the job feed couldn’t be read.',
+    words: 'fillfree couldn’t read your job feed. Reload the page to try again.',
+  },
+  draftsForgotten: {
+    code: 'E111',
+    cause: 'The drafts the person changed, which their AI is shown as examples, weren’t forgotten.',
+    words: 'fillfree couldn’t forget them. Try again.',
+  },
+  draftsPutBack: {
+    code: 'E112',
+    cause: 'Undoing “Forget them” didn’t put the changed drafts back.',
+    words: 'fillfree couldn’t put them back. Try again.',
+  },
+  usageRead: {
+    code: 'E113',
+    cause: 'Settings’ Usage list couldn’t be read.',
+    words: 'fillfree couldn’t read the list. Reload the page to try again.',
+  },
+  aiRead: {
+    code: 'E114',
+    cause: 'The AIs connected, or which one is in use, couldn’t be read.',
+    words: 'fillfree couldn’t read your AI. Reload the page to try again.',
+  },
+  aiSwitched: {
+    code: 'E115',
+    cause: 'The AI chosen with “Use this one” wasn’t saved as the one in use.',
+    words: 'fillfree couldn’t switch. Try again.',
+  },
+  aiRemoved: {
+    code: 'E116',
+    cause: 'Removing an AI, and deleting its key where it has one, didn’t finish.',
+    words: 'fillfree couldn’t remove it. Try again.',
+  },
+  signOutFinished: {
+    code: 'E117',
+    cause:
+      'Signing out of a ChatGPT plan didn’t finish: the sign-out may have gone through, with forgetting the plan left to do.',
+    words: 'fillfree couldn’t finish signing out. Try again.',
+  },
+  dataLeft: {
+    code: 'E118',
+    cause: 'Deleting everything fillfree keeps left some of it, listed in the dialog.',
+    words:
+      'Try again. If it still can’t, removing fillfree from your browser deletes what it keeps there.',
+  },
+  signOutUnconfirmed: {
+    code: 'E220',
+    cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
+    words:
+      'fillfree has forgotten your ChatGPT sign-in, but OpenAI didn’t confirm the sign-out. To be sure, end the session in your ChatGPT settings too.',
+  },
+  backupRead: {
+    code: 'E401',
+    cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',
+    words: 'That backup couldn’t be read, so nothing changed.',
+  },
+  backupMade: {
+    code: 'E402',
+    cause: 'A backup couldn’t be made, or handed to the browser to download.',
+    words: 'fillfree couldn’t make the backup. Try again.',
+  },
+  sitesRead: {
+    code: 'E504',
+    cause: 'Which sites fillfree may use couldn’t be read from the browser.',
+    words: 'fillfree couldn’t read which sites it may use. Reload the page to try again.',
+  },
 } as const satisfies Readonly<Record<string, ErrorEntry>>;
+
+/** The title and the line before the list, in the dialog `ERRORS.dataLeft` ends. */
+export const DATA_LEFT = {
+  title: 'Some of it couldn’t be deleted',
+  lead: 'The rest is gone. fillfree couldn’t delete:',
+} as const;
+
+/** An error whose words name what it was about, as a site. */
+export interface NamedErrorEntry extends Pick<ErrorEntry, 'code' | 'cause'> {
+  readonly words: (name: string) => string;
+}
+
+export const NAMED_ERRORS = {
+  siteRemoved: {
+    code: 'E502',
+    cause:
+      'A site the person allowed wasn’t taken off the browser’s list of sites fillfree may use.',
+    words: (site) =>
+      `fillfree couldn’t remove ${site}. Try again, or remove it in your browser’s settings.`,
+  },
+  siteAsked: {
+    code: 'E503',
+    cause: 'The browser couldn’t be asked to allow again a site fillfree came with.',
+    words: (site) =>
+      `fillfree couldn’t ask your browser for ${site}. Try again, or allow it in your browser’s settings.`,
+  },
+} as const satisfies Readonly<Record<string, NamedErrorEntry>>;
+
+/** A named error's code, and its words with the name in them. */
+export const named = ({ code, words }: NamedErrorEntry, name: string) => ({
+  code,
+  words: words(name),
+});
 
 export type ErrorName = keyof typeof ERRORS;
 
