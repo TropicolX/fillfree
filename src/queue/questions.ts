@@ -1,6 +1,6 @@
 import type { Topic } from '../engine/classify';
 import { keptWords } from '../engine/kept-words';
-import { plan, type Answers } from '../engine/plan';
+import { plan, type Answers, type Step } from '../engine/plan';
 import type { Field } from '../page/snapshot/fields';
 import type { QueueItem } from './item';
 
@@ -9,8 +9,9 @@ import type { QueueItem } from './item';
  * is read from its board, with no tab open, and planned with what the person has told fillfree.
  * What only the person can answer, which would stop a run partway, is gathered here, each
  * question once however many applications ask it, so it can all be asked before the first runs.
- * Open questions are left out: the model writes those as it goes, and the person reviews them
- * before anything is sent. So are assessments: they're done on the page, by the person (SPEC 2.4).
+ * Open questions aren't among them: each form's plan is given whole (`planned`), for what the
+ * person's stories and notes answer (SPEC 4.14). Nor are assessments: they're done on the page,
+ * by the person (SPEC 2.4).
  */
 
 /** Why a question is the person's: never guessed, a value the profile lacks, or one that won't fit. */
@@ -34,9 +35,18 @@ export interface Asked {
   keptAs?: string;
 }
 
+/** A waiting application's form as read before the start, planned with what the person told. */
+export interface Planned {
+  /** The queued application, by its ID. */
+  id: string;
+  steps: readonly Step[];
+}
+
 /** What's to be asked before a queue starts. */
 export interface BeforeStarting {
   asked: Asked[];
+  /** Each application whose form was read, planned, in the queue's order. */
+  planned: Planned[];
   /**
    * The applications whose form can't be read before it's opened, by their IDs: a board that
    * doesn't give its forms, or an employer's own page. Their questions come as each runs.
@@ -56,7 +66,7 @@ export interface QuestionSources {
 }
 
 /** A question's words as asked, so two forms asking it the same way ask it once. */
-const wordsOf = (label: string) =>
+export const wordsOf = (label: string) =>
   label
     .toLowerCase()
     .replace(/[\s*:?.]+$/u, '')
@@ -69,6 +79,7 @@ export async function beforeStarting(
   { formOf, answersFor }: QuestionSources,
 ): Promise<BeforeStarting> {
   const asked = new Map<string, Asked>();
+  const planned: Planned[] = [];
   const unread: string[] = [];
   for (const item of waiting) {
     const form = await formOf(item.address).catch(() => undefined);
@@ -82,7 +93,9 @@ export async function beforeStarting(
       unread.push(item.id);
       continue;
     }
-    for (const step of plan(form, answers)) {
+    const steps = plan(form, answers);
+    planned.push({ id: item.id, steps });
+    for (const step of steps) {
       if (step.by !== 'person' || step.why === 'assessment') continue;
       const key = `${step.topic}|${wordsOf(step.field.label)}`;
       const keptAs = keptWords(step.field, form);
@@ -105,5 +118,5 @@ export async function beforeStarting(
       }
     }
   }
-  return { asked: [...asked.values()], unread };
+  return { asked: [...asked.values()], planned, unread };
 }

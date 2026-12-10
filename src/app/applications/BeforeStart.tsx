@@ -81,7 +81,7 @@ export function BeforeStart({
       },
       // Unread, nothing is asked here: each application asks as it comes up.
       () => {
-        if (!gone) setAsks({ cards: [], asked: [] });
+        if (!gone) setAsks({ cards: [], asked: [], pieces: [], captures: [] });
       },
     );
     return () => {
