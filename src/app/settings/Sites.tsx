@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
 import { sitesOf } from '../../ai/sites';
+import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import { REQUIRED_HOSTS } from '../../permissions/hosts';
 import type { SitesInUse } from '../../permissions/sites-in-use';
 import { Button } from '../../ui/components/Button';
@@ -23,11 +25,8 @@ interface Read {
   connections: readonly Connection[];
 }
 
-/** What the section has said of the last press: how it went. */
-interface Said {
-  words: string;
-  problem: boolean;
-}
+/** What the section has said of the last press: how it went, and a failure's code. */
+type Said = { words: string; problem: false } | { words: string; problem: true; code: string };
 
 const REQUIRED = new Set<string>(REQUIRED_HOSTS.map(({ pattern }) => pattern));
 
@@ -90,10 +89,7 @@ export function Sites({
         allowedTitle.current?.focus();
       },
       () => {
-        setSaid({
-          words: `fillfree couldn’t remove ${name}. Try again, or remove it in your browser’s settings.`,
-          problem: true,
-        });
+        setSaid({ ...named(NAMED_ERRORS.siteRemoved, name), problem: true });
       },
     );
   };
@@ -109,10 +105,7 @@ export function Sites({
         setAsked(allowed ? undefined : { words: `${name} is still turned off.`, problem: false });
       },
       () => {
-        setAsked({
-          words: `fillfree couldn’t ask your browser for ${name}. Try again, or allow it in your browser’s settings.`,
-          problem: true,
-        });
+        setAsked({ ...named(NAMED_ERRORS.siteAsked, name), problem: true });
       },
     );
   };
@@ -134,9 +127,7 @@ export function Sites({
         These are the only sites fillfree may read or send to. For any other, it asks you first.
       </p>
       {read === 'unread' && (
-        <p className={styles['problem']} role="alert">
-          fillfree couldn’t read which sites it may use. Reload the page to try again.
-        </p>
+        <Failure error={ERRORS.sitesRead} step="settings" className={styles['problem']} />
       )}
       {shown && (
         <>
@@ -176,9 +167,7 @@ export function Sites({
             {said?.problem === false ? said.words : ''}
           </p>
           {said?.problem === true && (
-            <p role="alert" className={styles['problem']}>
-              {said.words}
-            </p>
+            <Failure error={said} step="settings" className={styles['problem']} />
           )}
           <h3 id={`${id}-came`} className={styles['subTitle']}>
             Sites it came with
@@ -215,9 +204,7 @@ export function Sites({
                 {asked?.problem === false ? asked.words : ''}
               </p>
               {asked?.problem === true && (
-                <p role="alert" className={styles['problem']}>
-                  {asked.words}
-                </p>
+                <Failure error={asked} step="settings" className={styles['problem']} />
               )}
             </>
           )}

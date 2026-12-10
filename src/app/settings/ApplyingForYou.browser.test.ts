@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { Mode } from '../../agent/policy';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ApplyingForYou, capOf, type AgentSettings } from './ApplyingForYou';
@@ -121,6 +122,7 @@ describe('settings’ “Applying for you”', () => {
     await press('Submit for me');
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expectReportIt('E109', 'settings');
     await expect.element(choice('Review before submit')).toBeChecked();
   });
 
@@ -130,6 +132,7 @@ describe('settings’ “Applying for you”', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t read these settings. Reload the page to try again.');
+    await expectReportIt('E108', 'settings');
     await expect.element(page.getByRole('radiogroup')).not.toBeInTheDocument();
   });
 

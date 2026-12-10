@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Added } from '../../feed/add-employer';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import type { Employer } from '../../feed/employer-board';
 import { sourceName } from '../../feed/names';
 import { Button } from '../../ui/components/Button';
@@ -104,9 +106,7 @@ export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
         fillfree reads these employers’ job boards every 20 minutes, with Hacker News and Remote OK.
       </p>
       {employers === 'unread' && (
-        <p className={styles['problem']} role="alert">
-          fillfree couldn’t read your job feed. Reload the page to try again.
-        </p>
+        <Failure error={ERRORS.feedRead} step="settings" className={styles['problem']} />
       )}
       {employers !== undefined && employers !== 'unread' && (
         <>
@@ -156,9 +156,7 @@ export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
             </Button>
           </form>
           {unsaved && (
-            <p className={styles['problem']} role="alert">
-              That didn’t save. Try again.
-            </p>
+            <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
           )}
         </>
       )}

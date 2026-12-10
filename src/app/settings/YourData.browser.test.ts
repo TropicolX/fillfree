@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { ImportError, type ExportFile } from '../../storage/backup';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { backupName, dayOf, YourData, type DataServices } from './YourData';
@@ -128,6 +129,7 @@ describe('settings’ “Your data”', () => {
     await expect
       .element(left.getByRole('listitem'))
       .toHaveTextContent('Your ChatGPT sign-in at OpenAI');
+    await expectReportIt('E118', 'settings');
     expect(wiped.startedOver).toBe(0);
 
     await left.getByRole('button', { name: 'Try again' }).click();
@@ -184,6 +186,7 @@ describe('settings’ “Your data”', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('fillfree couldn’t make the backup. Try again.');
+    await expectReportIt('E402', 'settings');
     expect(saved).toEqual([]);
   });
 
@@ -232,6 +235,8 @@ describe('settings’ “Your data”', () => {
       );
     expect(dialog().elements()).toHaveLength(0);
     expect(restored).toEqual([]);
+    // Theirs to change, so neither has a code.
+    expect(page.getByRole('link', { name: 'Report it' }).all()).toHaveLength(0);
   });
 
   it('says so under the row when the restore itself is refused, and closes the question', async () => {
@@ -245,6 +250,7 @@ describe('settings’ “Your data”', () => {
     await expect
       .element(problem())
       .toHaveTextContent('That backup couldn’t be read, so nothing changed.');
+    await expectReportIt('E401', 'settings');
   });
 
   it('on the visit after a restore, says which backup it was, with the keyboard on the title', async () => {

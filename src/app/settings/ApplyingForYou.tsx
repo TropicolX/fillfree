@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DAILY_CAP, type Mode } from '../../agent/policy';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import shell from '../shell.module.css';
@@ -138,9 +140,7 @@ export function ApplyingForYou({
         When you let fillfree apply, it fills in the application for you.
       </p>
       {shown === 'unread' && (
-        <p className={styles['problem']} role="alert">
-          fillfree couldn’t read these settings. Reload the page to try again.
-        </p>
+        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
       )}
       {shown !== undefined && shown !== 'unread' && (
         <div className={styles['choices']}>
@@ -192,9 +192,7 @@ export function ApplyingForYou({
             ))}
           </RadioGroup>
           {unsaved && (
-            <p className={styles['problem']} role="alert">
-              That didn’t save. Try again.
-            </p>
+            <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
           )}
         </div>
       )}

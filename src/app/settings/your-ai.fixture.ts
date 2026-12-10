@@ -41,15 +41,16 @@ const MODELS: OfferedModel[] = [
 
 /**
  * The section, over `connected` with `chosen` in use, the store it switches (its reads failing
- * after `reads`), `test` for "Test it", `changeKey` for "Change key", and how "Remove" goes:
- * `removal` says whether OpenAI confirmed a sign-out, or throws. What was asked to be removed is
- * in the list it gives back.
+ * after `reads`, a switch failing where `switching` throws), `test` for "Test it", `changeKey` for
+ * "Change key", and how "Remove" goes: `removal` says whether OpenAI confirmed a sign-out, or
+ * throws. What was asked to be removed is in the list it gives back.
  */
 export function show(
   connected: Connection[],
   chosen?: string,
   {
     reads = Infinity,
+    switching = () => undefined,
     test = () => Promise.resolve(),
     limit,
     removal = () => true,
@@ -57,6 +58,7 @@ export function show(
     models = () => Promise.resolve(MODELS),
   }: {
     reads?: number;
+    switching?: () => void;
     test?: Test;
     limit?: number;
     removal?: () => boolean;
@@ -75,10 +77,11 @@ export function show(
       return left < 0 ? Promise.reject(new Error('IndexedDB closed')) : Promise.resolve(all);
     },
     default: () => Promise.resolve(all.find(({ id }) => id === inUse) ?? all[0]),
-    makeDefault: (id: string) => {
-      inUse = id;
-      return Promise.resolve();
-    },
+    makeDefault: (id: string) =>
+      Promise.resolve().then(() => {
+        switching();
+        inUse = id;
+      }),
   };
   const remove = (gone: Connection) =>
     Promise.resolve().then(() => {

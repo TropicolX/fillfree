@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { QuestionKind } from '../../questions/kind-names';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { QuestionsNotAsked } from './QuestionsNotAsked';
@@ -80,9 +81,8 @@ describe('Settings’ questions fillfree leaves to you', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Ask again about How you work' }));
 
-    await expect
-      .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t save that. Try again.');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expectReportIt('E109', 'settings');
     await expect
       .element(page.getByRole('button', { name: 'Ask again about How you work' }))
       .toBeVisible();

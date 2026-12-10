@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
+import { DATA_LEFT, ERRORS } from '../../errors/errors';
+import { ErrorCode } from '../../errors/Failure';
 import { saveFile } from '../../lib/save-file';
 import {
   CURRENT_SCHEMA_VERSION,
@@ -37,12 +39,23 @@ export interface DataServices {
   startOver: () => void;
 }
 
-/** Why a file can't be restored, in a working surface's words. Each says nothing changed. */
-const REFUSED: Readonly<Record<ImportProblem, string>> = {
-  'not-fillfree': 'That file isn’t a fillfree backup. Nothing changed.',
-  newer:
-    'That backup comes from a newer fillfree, so nothing changed. Update fillfree, then try again.',
-  invalid: 'That backup couldn’t be read, so nothing changed.',
+/** What a file not restored is said with: its words, and a code where it's an error. */
+interface Refused {
+  words: string;
+  code?: string;
+}
+
+/**
+ * Why a file can't be restored, in a working surface's words. Each says nothing changed. A file
+ * that isn't a backup, or comes from a newer fillfree, is theirs to change, so it has no code.
+ */
+const REFUSED: Readonly<Record<ImportProblem, Refused>> = {
+  'not-fillfree': { words: 'That file isn’t a fillfree backup. Nothing changed.' },
+  newer: {
+    words:
+      'That backup comes from a newer fillfree, so nothing changed. Update fillfree, then try again.',
+  },
+  invalid: ERRORS.backupRead,
 };
 
 /** A backup's day, as people write one: "30 November 2026". */
@@ -101,7 +114,7 @@ export function YourData({
   const [chosen, setChosen] = useState<ExportFile>();
   const [asking, setAsking] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const [refused, setRefused] = useState<string>();
+  const [refused, setRefused] = useState<Refused>();
   const choose = async (files: FileList | null) => {
     const file = files?.[0];
     if (file === undefined) return;
@@ -169,7 +182,7 @@ export function YourData({
         ? 'Making your backup…'
         : made.status === 'made'
           ? `Backup made: ${made.name}. Look for it in your browser’s downloads.`
-          : 'fillfree couldn’t make the backup. Try again.';
+          : ERRORS.backupMade.words;
   return (
     <section className={shell['section']} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} ref={title} tabIndex={-1} className={shell['sectionTitle']}>
@@ -202,9 +215,10 @@ export function YourData({
             Download a backup
           </Button>
           {/* Under the row, across it, and said aloud as it changes. */}
-          <span role="status" className={styles['result']} data-status={made?.status}>
-            {said}
-          </span>
+          <div className={styles['result']} data-status={made?.status}>
+            <span role="status">{said}</span>
+            {made?.status === 'failed' && <ErrorCode error={ERRORS.backupMade} step="settings" />}
+          </div>
         </li>
         <li className={styles['row']}>
           <span className={styles['what']}>
@@ -224,9 +238,12 @@ export function YourData({
             </Button>
           </FileTrigger>
           {/* Why a file wasn't restored, under the row. */}
-          <span role="alert" className={styles['result']} data-status="failed">
-            {refused}
-          </span>
+          <div className={styles['result']} data-status={refused && 'failed'}>
+            <span role="alert">{refused?.words}</span>
+            {refused?.code !== undefined && (
+              <ErrorCode error={{ code: refused.code }} step="settings" />
+            )}
+          </div>
         </li>
         <li className={styles['row']}>
           <span className={styles['what']}>
@@ -252,7 +269,7 @@ export function YourData({
       </ul>
       {/* Asked before anything goes, with a backup offered first: none of it comes back. */}
       <Dialog
-        title={left === undefined ? 'Delete all your data?' : 'Some of it couldn’t be deleted'}
+        title={left === undefined ? 'Delete all your data?' : DATA_LEFT.title}
         isOpen={deleting}
         onOpenChange={(open) => {
           if (!open && !wiping) setDeleting(false);
@@ -284,16 +301,16 @@ export function YourData({
           </>
         ) : (
           <>
-            <p>The rest is gone. fillfree couldn’t delete:</p>
+            <p>{DATA_LEFT.lead}</p>
             <ul className={styles['left']}>
               {left.map((label) => (
                 <li key={label}>{label}</li>
               ))}
             </ul>
-            <p>
-              Try again. If it still can’t, removing fillfree from your browser deletes what it
-              keeps there.
-            </p>
+            <div className={styles['advice']}>
+              <p>{ERRORS.dataLeft.words}</p>
+              <ErrorCode error={ERRORS.dataLeft} step="settings" />
+            </div>
             <OverlayActions>
               <Button variant="primary" onPress={() => void deleteAll()}>
                 {wiping ? 'Deleting…' : 'Try again'}

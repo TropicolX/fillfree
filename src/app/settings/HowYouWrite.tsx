@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { ERRORS, withCode } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
 import { Segmented } from '../../ui/components/Tabs';
@@ -280,7 +282,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
       try {
         await putBack(forgotten);
       } catch {
-        showToast({ text: 'fillfree couldn’t put them back. Try again.', undo });
+        showToast({ text: withCode(ERRORS.draftsPutBack), undo });
         return;
       }
       forgetAgain.current = true;
@@ -311,9 +313,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
         you’ve told it, and you can change any of it.
       </p>
       {shown === 'unread' && (
-        <p className={styles['problem']} role="alert">
-          fillfree couldn’t read these settings. Reload the page to try again.
-        </p>
+        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
       )}
       {shown !== undefined && shown !== 'unread' && (
         <div className={styles['choices']}>
@@ -416,14 +416,10 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
             </p>
           )}
           {unforgotten && (
-            <p className={styles['problem']} role="alert">
-              fillfree couldn’t forget them. Try again.
-            </p>
+            <Failure error={ERRORS.draftsForgotten} step="settings" className={styles['problem']} />
           )}
           {unsaved && (
-            <p className={styles['problem']} role="alert">
-              That didn’t save. Try again.
-            </p>
+            <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
           )}
         </div>
       )}
