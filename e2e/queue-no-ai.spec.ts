@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { API, IN_OSLO, setUp } from './agent-setup';
-import { queued, rowsOf, test } from './queue-steps';
+import { queued, rowsOf, startApplying, test } from './queue-steps';
 import { answerBoards, siteSaw } from './sites';
 import { putRecord, readStore } from './storage';
 
@@ -59,7 +59,7 @@ async function startTheJob(
   );
   // Written past Dexie, which a page's live reads don't hear of: the page is read afresh.
   await page.reload();
-  await page.getByRole('button', { name: 'Start applying' }).click();
+  await startApplying(page);
   await stopped(page);
 }
 
@@ -275,7 +275,7 @@ test('SPEC 2.4 in a queue: the application pauses while the others go on, and th
   await putRecord(page, 'fillfree', 'queue', { ...queued(2), jobId: second.id });
   await putRecord(page, 'fillfree', 'queue', queued(3));
   await page.reload();
-  await page.getByRole('button', { name: 'Start applying' }).click();
+  await startApplying(page);
   await stopped(page);
 
   expect(await standing(page)).toEqual([

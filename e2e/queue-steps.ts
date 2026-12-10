@@ -58,10 +58,24 @@ export async function lineUpOnly(page: Page, jobs: number[]) {
   await page.reload();
 }
 
+/**
+ * Presses "Start applying" once the step above it has read what the applications ask, as a person
+ * presses it once it stays put: what the step asks comes in above the button as its reading ends
+ * and moves it down, so a press meanwhile lands where the button was.
+ */
+export async function startApplying(page: Page) {
+  const start = page.getByRole('button', { name: 'Start applying' });
+  await expect(start).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Checking what these applications ask' }),
+  ).toBeHidden({ timeout: 15_000 });
+  await start.click();
+}
+
 /** Lines up applications, then starts the queue as a person does: "Start applying". */
 export async function lineUp(page: Page, jobs: number[]) {
   await lineUpOnly(page, jobs);
-  await page.getByRole('button', { name: 'Start applying' }).click();
+  await startApplying(page);
 }
 
 export interface Row {
