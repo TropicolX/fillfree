@@ -124,7 +124,7 @@ jobs:
       # Four workers, one a core: Playwright's default is half the cores, and the tests mostly wait
       # on the browser and the stand-in servers. E2E_SHARD names this runner's files, split by
       # time rather than Playwright's `--shard`, which splits by count.
-      - run: pnpm exec playwright test --project=chromium --workers=4
+      - run: pnpm exec playwright test --project=chromium --workers=6
         env:
           E2E_SHARD: ${{ matrix.shard }}
       # A failure's trace, to read without running it again. The tests type only invented values.
