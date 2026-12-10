@@ -3,13 +3,15 @@ import { flushSync } from 'react-dom';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
-import type { TakenOut } from '../../profiles/profiles-repository';
+import type { NewProfile as Made, TakenOut } from '../../profiles/profiles-repository';
 import { Highlighter } from '../../ui/components/Brand';
+import { Button } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
-import type { ProfileName, ProfileWithDoubts } from './changes';
+import type { NextRole, ProfileName, ProfileWithDoubts } from './changes';
 import type { Removed } from './fix-profile';
+import { NewProfile, type Making } from './NewProfile';
 import { doubtsIn, ProfilePanel } from './ProfilePanel';
 import { ProfileSwitch } from './ProfileSwitch';
 import styles from './profiles-page.module.css';
@@ -33,6 +35,10 @@ export interface ProfileServices {
   deleteProfile: (profileId: string) => Promise<TakenOut | undefined>;
   /** Puts back a profile "Delete" took out, as it was. */
   putBack: (taken: TakenOut) => Promise<void>;
+  /** What they want next under that profile alone, for a new one to keep too; nothing unsaid. */
+  lookingFor: (profileId: string) => Promise<NextRole | undefined>;
+  /** Makes a profile; resolves with it as it's kept. */
+  make: (made: Made) => Promise<Profile>;
   /** Keeps a change to a field; resolves with the profile and its doubts as they now are. */
   fix: (
     profileId: string,
@@ -79,8 +85,9 @@ const withProfile =
 /**
  * The Profiles page (SPEC 4.2; DESIGN.md section 7): the profile in use, in the panel setup's
  * "check your profile" showed it in, each line changed in place and kept at its "Done". What setup
- * left for later stays on the highlighter, with a line saying how much. With more than one profile,
- * a select shows another, and the one shown can be made the one forms get.
+ * left for later stays on the highlighter, with a line saying how much. "New profile" makes
+ * another, a copy of the one shown or empty. With more than one, a select shows another, and the one
+ * shown can be made the one forms get.
  */
 export function ProfilesPage({
   read,
@@ -90,6 +97,8 @@ export function ProfilesPage({
   rename,
   deleteProfile,
   putBack,
+  lookingFor,
+  make,
   fix,
   remove,
   restore,
@@ -102,6 +111,8 @@ export function ProfilesPage({
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
   const page = useRef<HTMLDivElement>(null);
+  /** "New profile" while it's open, with what they want next under the one shown. */
+  const [asking, setAsking] = useState<{ lookingFor: NextRole | undefined }>();
   /**
    * Reads every profile again, as a delete or its "Undo" changes them, and shows `showing`, else
    * the one forms get.
@@ -124,6 +135,29 @@ export function ProfilesPage({
       page.current?.querySelector<HTMLElement>(`.${CSS.escape(styles['switch'] ?? '')} button`) ??
       document.querySelector<HTMLElement>('h1')
     )?.focus();
+  };
+  /** Opens "New profile", offering what they want next under the one shown where they've said. */
+  const startNew = async (shownId: string) => {
+    const said = await lookingFor(shownId).catch(() => undefined);
+    setAsking({ lookingFor: said });
+  };
+  /**
+   * Makes it, then shows it with focus on the select; forms get the one they did, as a form half
+   * filled isn't changed under them, and the line under the select says so.
+   */
+  const makeFrom = async (from: string, { name, copy, nextRole }: Making) => {
+    const made = await make({
+      name,
+      ...(copy && { copyOf: from }),
+      ...(nextRole !== undefined && { nextRole }),
+    });
+    await reread(made.id).catch(() => {
+      setShown('unread');
+    });
+    flushSync(() => {
+      setAsking(undefined);
+    });
+    focusSwitch();
   };
   useEffect(() => {
     let reading = true;
@@ -187,6 +221,17 @@ export function ProfilesPage({
   return (
     <div ref={page} className={styles['page']}>
       {lead}
+      {listed?.names.length === 1 && (
+        <div className={styles['more']}>
+          <p className={styles['moreLine']}>
+            <span>Applying for more than one kind of role?</span>{' '}
+            <span>Keep a profile for each.</span>
+          </p>
+          <Button variant="secondary" onPress={() => void startNew(profile.id)}>
+            New profile
+          </Button>
+        </div>
+      )}
       {listed !== undefined && listed.names.length > 1 && (
         <ProfileSwitch
           names={listed.names}
@@ -255,8 +300,19 @@ export function ProfilesPage({
             };
             showToast({ text: deletedWords(taken), undo });
           }}
+          onNew={() => void startNew(profile.id)}
         />
       )}
+      <NewProfile
+        isOpen={asking !== undefined}
+        shown={profile.name}
+        names={listed?.names.map(({ name }) => name) ?? [profile.name]}
+        lookingFor={asking?.lookingFor}
+        onMake={(making) => makeFrom(profile.id, making)}
+        onClose={() => {
+          setAsking(undefined);
+        }}
+      />
       <div className={styles['profile']}>
         {count > 0 && <p className={styles['toCheck']}>{toCheck(count)}</p>}
         <ProfilePanel

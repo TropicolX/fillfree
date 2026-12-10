@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { giveResume, putSetting, storedSetting } from './onboarding-steps';
+import { bankShelf, giveResume, keptFiles, putSetting, storedSetting } from './onboarding-steps';
 import { GREENHOUSE, panelBeside, runStatus, siteSaw } from './sites';
 import { putRecord, readStore } from './storage';
 
@@ -247,4 +247,61 @@ test('a profile deleted here goes from what fillfree keeps, and Undo puts it bac
   await page.reload();
   await expect(page.getByRole('button', { name: /\bProfile\b/u })).toHaveCount(0);
   expect(await readStore(page, 'fillfree', 'profiles', profileId)).toBeUndefined();
+});
+
+test('a profile made here copies the one shown, its resume and a new answer of its own', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+  const read = (await readStore(page, 'fillfree', 'profiles', profileId)) as { contact: unknown };
+  // What she's looking for under it, as setup's practice run keeps it.
+  await putRecord(page, 'fillfree', 'bank', {
+    id: 'what-she-wants-next',
+    createdAt: 1,
+    updatedAt: 1,
+    shelf: 'why',
+    jobId: null,
+    profileId,
+    label: 'What I want next',
+    questionKinds: ['what you want next'],
+    words: 'A pilotage post on a busy estuary.',
+    taps: [],
+    source: 'typed',
+  });
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
+  await page.getByRole('button', { name: 'New profile' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New profile' });
+  await expect(dialog.getByText('“A pilotage post on a busy estuary.”')).toBeVisible();
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Harbour operations');
+  await dialog.getByText('Write a new one').click();
+  await dialog
+    .getByRole('textbox', { name: 'Your answer for this profile' })
+    .fill('Running the day shifts at a small port.');
+  await dialog.getByRole('button', { name: 'Make profile' }).click();
+
+  await expect(page.getByRole('button', { name: /\bProfile\b/u })).toContainText(
+    'Harbour operations',
+  );
+  expect(await storedSetting(page, 'profileInUse')).toBe(profileId);
+  const ids = (await readStore(page, 'fillfree', 'profiles')) as string[];
+  const madeId = ids.find((id) => id !== profileId) ?? '';
+  expect(await readStore(page, 'fillfree', 'profiles', madeId)).toMatchObject({
+    name: 'Harbour operations',
+    contact: read.contact,
+  });
+  const [kept] = await keptFiles(page);
+  expect(await keptFiles(page)).toEqual([kept, kept]);
+  expect(await bankShelf(page, 'why')).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ profileId, words: 'A pilotage post on a busy estuary.' }),
+      expect.objectContaining({
+        profileId: madeId,
+        words: 'Running the day shifts at a small port.',
+      }),
+    ]),
+  );
 });

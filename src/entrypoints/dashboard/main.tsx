@@ -77,6 +77,8 @@ import {
   renameProfile,
   deleteProfile,
   undeleteProfile,
+  lookingFor,
+  makeProfile,
   readInUse,
   readProfile,
   removeFromProfile,
@@ -205,6 +207,8 @@ async function start() {
       rename: (profileId, name) => renameProfile(profileStores, profileId, name),
       deleteProfile: (profileId) => deleteProfile(profileStores, profileId),
       putBack: (taken) => undeleteProfile(profileStores, taken),
+      lookingFor: (profileId) => lookingFor({ bank }, profileId),
+      make: (made) => makeProfile(profileStores, made),
       fix: async (profileId, field, values) => {
         const { profile, summary } = await fixProfile(profileStores, profileId, field, values);
         return { profile, unsure: doubtsOn(summary, profileId) };

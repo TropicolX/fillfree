@@ -4,13 +4,8 @@ import { ERRORS } from '../../errors/errors';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
+import { NAME_LONGEST, nameProblem } from './profile-name';
 import styles from './profiles-page.module.css';
-
-/** The longest a profile's name may be, as the profile keeps it. */
-const LONGEST = 80;
-
-/** A name as it's compared with another's: "Design lead " and "design lead" are the same. */
-const plain = (name: string) => name.trim().toLocaleLowerCase();
 
 interface RenameProps {
   /** The profile's name now. */
@@ -51,12 +46,7 @@ function Rename({ name, others, onRename, onClose }: RenameProps) {
   const opening = useRef(true);
   const form = useRef<HTMLFormElement>(null);
   const wanted = typed.trim();
-  const wrong =
-    wanted === ''
-      ? 'Give this profile a name.'
-      : others.some((other) => plain(other) === plain(wanted))
-        ? 'Another profile has that name. Give this one its own.'
-        : undefined;
+  const wrong = nameProblem(wanted, others);
   const save = async () => {
     if (saving) return;
     if (wrong !== undefined) {
@@ -81,7 +71,7 @@ function Rename({ name, others, onRename, onClose }: RenameProps) {
   return (
     <form
       ref={form}
-      className={styles['rename']}
+      className={styles['dialogForm']}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -92,7 +82,7 @@ function Rename({ name, others, onRename, onClose }: RenameProps) {
         help="What it’s for, such as “Design lead”. Only you see it."
         value={typed}
         onChange={setTyped}
-        maxLength={LONGEST}
+        maxLength={NAME_LONGEST}
         // The dialog opens for this one field, on their own press, with the name ready to replace.
         // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into a dialog they opened
         autoFocus
