@@ -165,12 +165,13 @@ function yearsIn(lines: readonly string[]): number | undefined {
 
 /**
  * A degree named in a line, with a "degree" after it taken in: its name with "'s", "of" or
- * "degree" ("Master’s degree", "Associate of Arts"), so "master your craft" and an associate
- * planner aren't one, or its letters where a field, another degree or "degree" follows ("BS in
- * Physics", "BS/MS", "B.S., M.S."), so "MS Office" isn't a master's.
+ * "degree" ("Master’s degree", "Associate of Arts"), a bachelor's or master's before a field
+ * ("Bachelor in Finance"), or any before another degree ("Associate or Bachelor’s"), so "master
+ * your craft" and an associate planner aren't one; or its letters where a field, another degree
+ * or "degree" follows ("BS in Physics", "BS/MS", "B.S., M.S."), so "MS Office" isn't a master's.
  */
 const NAMED_DEGREE =
-  /\b((?:associate|bachelor|master)(?:['’]?s(?:\s+degree)?|\s+of|\s+degree)|ph\.?\s?d(?:\s+degree)?|doctorate|mba|(?:b\.?\s?sc?|m\.?\s?sc?|b\.?a|m\.?a)(?=\.?\s*(?:\/|in\b|or\b|degree|,\s*(?:[bm]\.?\s?(?:sc?|a)|ph\.?\s?d)\b)))/gi;
+  /\b((?:associate|bachelor|master)(?:['’]?s(?:\s+degree)?|\s+of|\s+degree)|(?:bachelor|master)(?=\s+in\b)|(?:associate|bachelor|master)(?=\s+or\s+(?:an?\s+)?(?:associate|bachelor|master|ph\.?\s?d|doctorate))|ph\.?\s?d(?:\s+degree)?|doctorate|mba|(?:b\.?\s?sc?|m\.?\s?sc?|b\.?a|m\.?a)(?=\.?\s*(?:\/|in\b|or\b|degree|,\s*(?:[bm]\.?\s?(?:sc?|a)|ph\.?\s?d)\b)))/gi;
 /** A degree no name says the level of, read as a bachelor's where the line names none. */
 const ANY_DEGREE = /\bdegree\b/i;
 const LEVELS: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
