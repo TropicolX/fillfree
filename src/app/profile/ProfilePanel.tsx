@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
-import { Failure } from '../../errors/Failure';
+import { Failure, ShownAt } from '../../errors/Failure';
 import { ERRORS } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
 import type { Unsure } from '../../resume/parse';
@@ -105,6 +105,8 @@ function FixEditor({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Setup or the Profiles page, for the report a failed save opens.
+  const shown = useContext(ShownAt);
   const form = useRef<HTMLFormElement>(null);
   // Focus starts in the first field, and goes to the first one in error only after a "done" the
   // check turned back: ticking a box that clears an error leaves it where it is.
@@ -247,9 +249,7 @@ function FixEditor({
           ),
         )}
       </div>
-      {failed && (
-        <Failure error={ERRORS.profileUnsaved} className={styles['problem']} step="onboarding" />
-      )}
+      {failed && <Failure error={ERRORS.profileUnsaved} className={styles['problem']} {...shown} />}
       <div className={styles['editorActions']}>
         <Button variant="secondary" type="submit" isDisabled={saving}>
           Done
@@ -692,9 +692,12 @@ export function ProfilePanel({
   onFix,
   onRemove,
   onwards,
+  framed = true,
 }: {
   profile: Profile;
   unsure: readonly Unsure[];
+  /** In a card of its own, as on setup's canvas; on a page that's a panel itself, without one. */
+  framed?: boolean;
   /** Keeps the person's fix of a doubt; the profile and the doubts then come in fixed. */
   onFix?: (field: string, values: Record<string, string>) => Promise<void>;
   /** Takes an entry out of the profile; the profile then comes in without it. */
@@ -896,6 +899,7 @@ export function ProfilePanel({
       ref={panel}
       aria-label="What fillfree read"
       className={`${styles['panel'] ?? ''} ${moment['up'] ?? ''}`}
+      data-framed={framed}
       {...at(1)}
     >
       {contactParts.length > 0 && (

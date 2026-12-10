@@ -14,6 +14,7 @@ import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
 import { JobsPage, type FeedServices } from './feed/JobsPage';
 import type { Live } from './live';
+import { ProfilesPage, type ProfileServices } from './profile/ProfilesPage';
 import { ReportPage } from './report/ReportPage';
 import type { Route } from './router';
 import type { AgentSettingsServices } from './settings/ApplyingForYou';
@@ -47,6 +48,7 @@ export const TITLES: Readonly<Record<Route, string>> = {
 export const SHOWN_ON: Readonly<Partial<Record<Route, Shown>>> = {
   jobs: { step: 'jobs' },
   applications: { step: 'applications' },
+  profiles: { step: 'profiles' },
   stories: { step: 'stories' },
   settings: { step: 'settings' },
 };
@@ -100,6 +102,8 @@ export interface PageServices {
   queue: Live<readonly Lined[] | undefined>;
   /** Starting and stopping the queue. */
   queueControl: QueueControl;
+  /** The profile in use, read and changed as the Profiles page shows it (SPEC 4.2). */
+  profile: ProfileServices;
   /** The stories in the answer bank, newest first, as the Stories page lists them (SPEC 4.14). */
   stories: Live<readonly BankEntry[] | undefined>;
   /** Stocking up's ways to add a story there (SPEC 4.14). */
@@ -133,11 +137,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       add your calendar’s private link, and interviews show up here.
     </EmptyState>
   ),
-  profiles: (
-    <EmptyState title={<>no profile {yet}</>}>
-      import your resume, and fillfree builds your first profile from it.
-    </EmptyState>
-  ),
+  profiles: <ProfilesPage {...services.profile} />,
   stories: (
     <StoriesPage
       stories={services.stories}

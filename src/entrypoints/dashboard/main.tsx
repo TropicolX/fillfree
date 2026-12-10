@@ -68,6 +68,12 @@ import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { profileInUse } from '../../app/answers';
+import {
+  fixProfile,
+  readInUse,
+  removeFromProfile,
+  restoreToProfile,
+} from '../../app/profile/changes';
 import { settledBy } from '../../app/panel/one-tap';
 import { tapEntry } from '../../app/panel/tap-facts';
 import { namedOn } from '../../writing/people';
@@ -176,11 +182,25 @@ async function start() {
         signal: AbortSignal.timeout(takes),
       });
   // The profile their resume was read into, the one in use.
-  const inUse = () => profileInUse({ settings, profiles: new ProfilesRepository(getDb()) });
+  const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
+  const inUse = () => profileInUse(profileStores);
   const pages = pagesFor({
     queue: queueView(queue, jobs, new RecordsRepository(getDb())),
     // The stories kept, newest first, read again as more are kept (in the side panel too).
     stories: live(() => bank.onShelf('stories'), undefined),
+    // The profile in use, changed as setup's "check your profile" changes it.
+    profile: {
+      read: () => readInUse(profileStores),
+      fix: async (profileId, field, values) => {
+        const { profile, summary } = await fixProfile(profileStores, profileId, field, values);
+        return { profile, unsure: summary?.unsure ?? [] };
+      },
+      remove: (profileId, field) => removeFromProfile(profileStores, profileId, field),
+      restore: (profileId, removed) => restoreToProfile(profileStores, profileId, removed),
+      addResume: () => {
+        location.assign(browser.runtime.getURL('/onboarding.html#/resume'));
+      },
+    },
     // Stocking up (SPEC 4.14): the resume in use, as forms are filled from; the stories in
     // something pasted and what's heard in a story, by their AI where there's one, else in code;
     // and keeping it.

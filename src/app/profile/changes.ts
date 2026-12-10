@@ -1,5 +1,6 @@
 import type { Profile } from '../../profiles/profile';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
+import type { Unsure } from '../../resume/parse';
 import type { ResumeSummary } from '../../resume/summary';
 import type { SettingsRepository } from '../../storage/settings';
 import { applyFix, removeEntry, restoreEntry, type Removed } from './fix-profile';
@@ -8,6 +9,23 @@ import { applyFix, removeEntry, restoreEntry, type Removed } from './fix-profile
 export interface ProfileStores {
   settings: Pick<SettingsRepository, 'get' | 'update'>;
   profiles: Pick<ProfilesRepository, 'get' | 'update'>;
+}
+
+/** The profile in use, with what fillfree still doubts in it from the resume it was read from. */
+export interface InUse {
+  profile: Profile;
+  unsure: readonly Unsure[];
+}
+
+/**
+ * The profile in use, the one the resume was read into, and its doubts left open; null where no
+ * resume was read, or the profile it filled is gone.
+ */
+export async function readInUse({ settings, profiles }: ProfileStores): Promise<InUse | null> {
+  const summary = await settings.get('resumeImport');
+  if (summary === null) return null;
+  const profile = await profiles.get(summary.profileId);
+  return profile === undefined ? null : { profile, unsure: summary.unsure };
 }
 
 /**

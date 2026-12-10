@@ -151,7 +151,7 @@ test("says so when a fix can't be saved, and keeps what the person wrote", async
   await page.getByRole('button', { name: 'Done' }).click();
 
   await expect(page.getByRole('alert')).toHaveText(
-    'fillfree couldn’t save that. Try again, or fix it later.',
+    'fillfree couldn’t save that to your profile. Try again.',
   );
   await expect(page.getByRole('link', { name: 'Report it' }).locator('..')).toHaveText(
     'Code E127 · Report it',

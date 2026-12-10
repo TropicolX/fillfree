@@ -13,6 +13,14 @@
   background: var(--panel);
 }
 
+/* On a page that's a panel itself, its rows sit on the page, in line with what's above them. */
+.panel[data-framed='false'] {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
 /* A label and what was read under it, on the label's baseline. */
 .row {
   display: grid;
