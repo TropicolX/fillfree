@@ -179,7 +179,8 @@ const oneOf = <T extends string>(values: readonly T[], text: string | null): T |
 /** A search from its address (`#/jobs?role=designer&work=remote`), leaving out what can't be read. */
 export function searchFrom(query: URLSearchParams): JobSearch {
   const words = (key: string) => {
-    const said = query.get(key)?.trim().slice(0, LONGEST);
+    // Trimmed again after the cut, which can end on a space, so a search read twice reads the same.
+    const said = query.get(key)?.trim().slice(0, LONGEST).trim();
     return said === '' ? undefined : said;
   };
   const atLeast = amountOf(query.get('pay'));

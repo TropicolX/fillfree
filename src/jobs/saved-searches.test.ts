@@ -97,6 +97,15 @@ describe('saving a search', () => {
     expect(await settings.get('savedSearches')).toHaveLength(1);
   });
 
+  it('keeps a search cut on a space as a reload reads it', async () => {
+    // Cut to 200 as it's read, this ends on the space before "b".
+    const first = await saveSearch(settings, 'Long', { role: `${'a'.repeat(199)} b` });
+    const kept = await settings.get('savedSearches');
+
+    expect(kept[0]?.query).toBe(`role=${'a'.repeat(199)}`);
+    expect(kept[0] && savedAs(kept, searchOf(kept[0]))).toEqual(first);
+  });
+
   it('keeps a search of the longest words, written out', async () => {
     // Each of these is cut to 200 as it's read, and "ö" is written "%C3%B6", 6 characters.
     const long = 'ö'.repeat(500);
@@ -148,7 +157,7 @@ describe('removing a saved search', () => {
     expect((await settings.get('savedSearches')).map(({ name }) => name)).toEqual(['One', 'Three']);
     expect(await removeSearch(settings, two.id)).toBeUndefined();
 
-    await restoreSearch(settings, two, 1);
+    expect(await restoreSearch(settings, two, 1)).toBeUndefined();
     expect((await settings.get('savedSearches')).map(({ name }) => name)).toEqual([
       'One',
       'Two',
@@ -156,14 +165,33 @@ describe('removing a saved search', () => {
     ]);
   });
 
-  it('isn’t put back where the same search was saved again meanwhile', async () => {
+  it('isn’t put back where the same search was saved again meanwhile, or its name was taken', async () => {
     const two = await saveSearch(settings, 'Two', { role: 'two' });
     if (typeof two === 'string') throw new Error('Two wasn’t saved.');
     await removeSearch(settings, two.id);
     await saveSearch(settings, 'Two again', { role: 'two' });
 
-    await restoreSearch(settings, two, 0);
+    expect(await restoreSearch(settings, two, 0)).toBe('saved-again');
     expect((await settings.get('savedSearches')).map(({ name }) => name)).toEqual(['Two again']);
+
+    const again = (await settings.get('savedSearches'))[0];
+    if (again === undefined) throw new Error('Two again wasn’t saved.');
+    await removeSearch(settings, again.id);
+    await saveSearch(settings, 'two', { role: 'deck' });
+    expect(await restoreSearch(settings, two, 0)).toBe('name-taken');
+    expect((await settings.get('savedSearches')).map(({ name }) => name)).toEqual(['two']);
+  });
+
+  it('isn’t put back past the most kept', async () => {
+    const gone = await saveSearch(settings, 'Gone', { role: 'gone' });
+    if (typeof gone === 'string') throw new Error('Gone wasn’t saved.');
+    await removeSearch(settings, gone.id);
+    for (let each = 0; each < MOST_SAVED; each += 1) {
+      await saveSearch(settings, `Search ${String(each)}`, { role: `role${String(each)}` });
+    }
+
+    expect(await restoreSearch(settings, gone, 0)).toBe('full');
+    expect(await settings.get('savedSearches')).toHaveLength(MOST_SAVED);
   });
 });
 

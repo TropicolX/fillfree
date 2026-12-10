@@ -177,17 +177,30 @@ export async function removeSearch(settings: Kept, id: string): Promise<number |
 }
 
 /**
- * Puts a removed search back where it was, as "Undo" does. Not where the same search was saved
- * again meanwhile, nor past the most kept.
+ * Why a removed search wasn't put back: the same search is saved again, as many are saved as are
+ * kept, or another has its name now.
  */
+export type NotRestored = 'saved-again' | 'full' | 'name-taken';
+
+/** Puts a removed search back where it was, as "Undo" does; or gives why it wasn't. */
 export async function restoreSearch(
   settings: Kept,
   removed: SavedSearch,
   at: number,
-): Promise<void> {
+): Promise<NotRestored | undefined> {
+  let why: NotRestored | undefined;
   await settings.update('savedSearches', (saved) => {
-    if (saved.length >= MOST_SAVED) return saved;
-    if (saved.some((each) => each.id === removed.id || each.query === removed.query)) return saved;
-    return [...saved.slice(0, at), removed, ...saved.slice(at)];
+    const name = removed.name.toLowerCase();
+    if (saved.some((each) => each.id === removed.id || each.query === removed.query)) {
+      why = 'saved-again';
+    } else if (saved.length >= MOST_SAVED) {
+      why = 'full';
+    } else if (saved.some((each) => each.name.toLowerCase() === name)) {
+      why = 'name-taken';
+    } else {
+      return [...saved.slice(0, at), removed, ...saved.slice(at)];
+    }
+    return saved;
   });
+  return why;
 }
