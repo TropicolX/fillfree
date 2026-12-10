@@ -6,6 +6,7 @@ import { AT_ONCE } from '../queue/at-once';
 import { Employer } from '../feed/employer-board';
 import { STARTER_EMPLOYERS } from '../feed/starter';
 import { CountryCode } from '../bank/standing';
+import { SavedSearches } from '../jobs/saved-searches';
 import { QUESTION_KINDS, type QuestionKind } from '../questions/kind-names';
 import { RESUME_TEXT_LIMIT, ResumeSummary } from '../resume/summary';
 import { POLISHES, VoiceChoice } from '../writing/voice';
@@ -77,6 +78,8 @@ const SETTINGS = {
   feedEmployers: { schema: z.array(Employer).max(500), fallback: STARTER_EMPLOYERS },
   /** When the person last looked at the feed: a job first kept after it is new (SPEC 4.3). */
   feedSeenAt: { schema: z.number().int().nonnegative(), fallback: 0 },
+  /** The searches the person saved on the Jobs page (SPEC 4.3), in the order they saved them. */
+  savedSearches: { schema: SavedSearches, fallback: [] },
   /** When the feed last read each source, by its key (`Source.key`), so each keeps its pace. */
   feedReadAt: {
     schema: z.record(z.string().max(200), z.number().int().nonnegative()),
