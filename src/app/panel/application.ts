@@ -60,6 +60,7 @@ export function createApplication({
   look,
   watch,
   answers,
+  profileCount,
   formIn,
   reload,
   keepResume,
@@ -326,11 +327,12 @@ export function createApplication({
       // and whose names count, but this application's, for the check before an answer goes in
       // (SPEC 4.14's company names). A look that waited for them may be overtaken.
       const address = beside.address;
-      const [jobIn, company, named, rule] = await Promise.all([
+      const [jobIn, company, named, rule, profiles] = await Promise.all([
         address === undefined ? undefined : placesOf(address),
         address === undefined ? undefined : companyAt?.(address).catch(() => undefined),
         theirs?.(address).catch(() => undefined),
         noAiRule(address, beside.fields),
+        profileCount?.().catch(() => 1),
       ]);
       if (!wanted()) return;
       // Where the employer asks for no AI and they have one, what they chose at the company; and
@@ -440,7 +442,7 @@ export function createApplication({
         ...(address === undefined ? {} : { site: siteNamed(address) }),
         steps,
         proposed: proposedOf(steps, read, desk.adds),
-        run: startOf(steps, read, desk.adds),
+        run: startOf(steps, read, desk.adds, (profiles ?? 1) > 1),
         filled: [],
         unsure: [],
         aside: [],

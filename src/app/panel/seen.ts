@@ -65,6 +65,11 @@ export interface PanelServices {
   /** What the person has told fillfree: their profile and their saved answers. */
   answers: () => Promise<Answers>;
   /**
+   * How many profiles the person keeps: with more than one, the ready line says which it fills
+   * from. Left out, or where it can't be read, it says none.
+   */
+  profileCount?: () => Promise<number>;
+  /**
    * Where the job at an address is posted, as country and region codes, from its employer's
    * board; nothing where that can't be told. Left out, no question is answered for the job's place.
    */

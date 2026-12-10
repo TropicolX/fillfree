@@ -156,3 +156,29 @@ test('a visit from Profiles to “check your profile” with no resume read lead
   await expect(page).toHaveURL(profiles);
   expect((await storedSetting(page, 'onboardingDone')) ?? []).not.toContain('profile');
 });
+
+test('with another profile kept, the side panel says which one it fills from', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+  const read = (await readStore(page, 'fillfree', 'profiles', profileId)) as {
+    createdAt: number;
+    name: string;
+  };
+
+  const { panel } = await panelBeside(context, extensionId, GREENHOUSE);
+  await expect(runStatus(panel)).toHaveText('Ready to fill 7 of 16 fields.');
+
+  await putRecord(page, 'fillfree', 'profiles', {
+    ...read,
+    id: 'profile-for-pilotage',
+    createdAt: read.createdAt + 1,
+    name: 'Pilotage roles',
+  });
+  await panel.reload();
+  await expect(runStatus(panel)).toHaveText(`Ready to fill 7 of 16 fields from ${read.name}.`);
+});

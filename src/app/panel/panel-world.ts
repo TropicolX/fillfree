@@ -22,6 +22,8 @@ import type { Said } from '../../bank/entry';
 /** What a test's stand-ins hold and were asked. */
 export interface World {
   beside: Beside;
+  /** How many profiles the person keeps; null where that can't be read. */
+  profiles: number | null;
   /** Answers for the next looks, in turn, in place of `beside`: a look a test holds open. */
   pending: Promise<Beside>[];
   looks: number;

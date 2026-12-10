@@ -25,6 +25,30 @@ describe('a run’s state in a sentence', () => {
       { state: 'ready', fillable: 3, total: 5, adding: { jobs: 0, schools: 2 } } as const,
       'Ready to fill 3 of 5 fields, and add 2 schools.',
     ],
+    [
+      { state: 'ready', fillable: 7, total: 16, from: 'Pilotage roles' } as const,
+      'Ready to fill 7 of 16 fields from Pilotage roles.',
+    ],
+    [
+      {
+        state: 'ready',
+        fillable: 3,
+        total: 5,
+        adding: { jobs: 2, schools: 0 },
+        from: 'Pilotage roles',
+      } as const,
+      'Ready to fill 3 of 5 fields from Pilotage roles, and add 2 jobs.',
+    ],
+    [
+      {
+        state: 'ready',
+        fillable: 0,
+        total: 0,
+        adding: { jobs: 1, schools: 0 },
+        from: 'Pilotage roles',
+      } as const,
+      'Ready to add a job from Pilotage roles.',
+    ],
     [{ state: 'filling' } as const, 'Filling the form.'],
     [{ state: 'stopped', filled: 2, total: 9 } as const, 'Stopped after 2 of 9 fields.'],
     [

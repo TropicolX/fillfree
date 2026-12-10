@@ -132,6 +132,7 @@ async function start() {
     look: (at, asked) => lookBeside({ at, asked }),
     watch: (changed) => watchBeside(changed),
     answers: () => answersOf(sources),
+    profileCount: () => sources.profiles.count(),
     formIn: (tabId, frame) => formIn(tabId, frame),
     reload: (tabId) => void browser.tabs.reload(tabId),
     keepResume: (profileId, file) => sources.files.keepResume(profileId, file),

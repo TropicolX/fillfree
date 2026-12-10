@@ -69,6 +69,7 @@ export const versionOf = (line: string): Checked => ({
 export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
   const world: World = {
     beside: { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields },
+    profiles: 1,
     pending: [],
     looks: 0,
     fills: [],
@@ -290,6 +291,10 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       };
     },
     answers: () => Promise.resolve(answers),
+    profileCount: () =>
+      world.profiles === null
+        ? Promise.reject(new Error('The profiles can’t be read'))
+        : Promise.resolve(world.profiles),
     formIn: (tabId, frame) => {
       world.forms.push([tabId, frame]);
       return page;

@@ -36,6 +36,31 @@ describe('the side panel beside a page', () => {
     expect(world.looks).toBe(1);
   });
 
+  it('names the profile it fills from where the person keeps more than one', async () => {
+    const { app, world } = panel();
+    world.profiles = 2;
+
+    app.start();
+    await settled();
+
+    expect(application(app.seen()).run).toEqual({
+      state: 'ready',
+      fillable: 3,
+      total: 5,
+      from: 'Harbour work',
+    });
+  });
+
+  it('names none where it can’t tell how many profiles there are', async () => {
+    const { app, world } = panel();
+    world.profiles = null;
+
+    app.start();
+    await settled();
+
+    expect(application(app.seen()).run).toEqual({ state: 'ready', fillable: 3, total: 5 });
+  });
+
   it.each<Beside>([{ is: 'elsewhere' }, { is: 'unread', tabId: 7 }])(
     'shows a page that isn’t an application it can read as it is: %o',
     async (beside) => {

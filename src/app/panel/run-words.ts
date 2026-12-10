@@ -15,8 +15,17 @@ export type RunState =
   | { state: 'empty' }
   /** A profile, but nothing in it or in the saved answers that this form asks for. */
   | { state: 'nothing'; yours: number }
-  /** With `adding`, the jobs and schools a run adds to the form with its own "Add". */
-  | { state: 'ready'; fillable: number; total: number; adding?: { jobs: number; schools: number } }
+  /**
+   * With `adding`, the jobs and schools a run adds to the form with its own "Add"; with `from`, the
+   * name of the profile it fills from, said where the person keeps more than one.
+   */
+  | {
+      state: 'ready';
+      fillable: number;
+      total: number;
+      adding?: { jobs: number; schools: number };
+      from?: string;
+    }
   | { state: 'filling' }
   /** The person stopped it, with fields still to fill. */
   | { state: 'stopped'; filled: number; total: number }
@@ -45,8 +54,9 @@ export function statusOf(run: RunState): string {
         : `Nothing here fillfree can fill. ${String(run.yours)} for you.`;
     case 'ready': {
       const adding = run.adding === undefined ? '' : addingWords(run.adding);
-      if (adding !== '' && run.fillable === 0) return `Ready to add ${adding}.`;
-      const filling = `Ready to fill ${String(run.fillable)} of ${String(run.total)} ${fields(run.total)}`;
+      const from = run.from === undefined ? '' : ` from ${run.from}`;
+      if (adding !== '' && run.fillable === 0) return `Ready to add ${adding}${from}.`;
+      const filling = `Ready to fill ${String(run.fillable)} of ${String(run.total)} ${fields(run.total)}${from}`;
       return adding === '' ? `${filling}.` : `${filling}, and add ${adding}.`;
     }
     case 'filling':
