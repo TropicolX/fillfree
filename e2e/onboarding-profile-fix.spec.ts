@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { giveResume, putSetting, storedSetting } from './onboarding-steps';
 import { readStore } from './storage';
 
@@ -200,6 +200,7 @@ test('a fix lands with the small moment: the highlight wipes away and the check 
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await checkProfile(page, extensionId);
   await fixes(page).first().click();
   await page.getByRole('button', { name: 'Done' }).click();
@@ -214,6 +215,7 @@ test('the title’s count turns as the highlight finishes wiping, not before', a
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await page.clock.install();
   await checkProfile(page, extensionId);
   await fixes(page).first().click();
@@ -250,6 +252,7 @@ test('a fix pays off by 300 ms, and leaves its line spaced as any other', async 
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await checkProfile(page, extensionId);
   await fixes(page).first().click();
   await page.getByRole('button', { name: 'Done' }).click();
@@ -313,6 +316,7 @@ test('a fix lands once: its line drawn again, as when a fix beside it closes, sh
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await checkProfile(page, extensionId);
   // The role's title is fixed, then its dates are opened and left as they were.
   await fixes(page).nth(1).click();

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { storedSetting } from './onboarding-steps';
 
 /*
@@ -186,6 +186,7 @@ const pinNow = (page: Page) =>
   });
 
 test('pinned while the step is open, the medium moment plays', async ({ page, extensionId }) => {
+  await withMotion(page);
   await atPin(page, extensionId);
   expect(await playing(page, '_drop_|_pulse_|_pop_|sweep')).toBe(0);
   await pinNow(page);
@@ -219,6 +220,7 @@ test('pinned, the drawing shows it first, the steps check off, then the title sa
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await atPin(page, extensionId);
   // When fillfree's button first drops into the drawing, and when the title first says it's pinned.
   await page.evaluate(() => {
@@ -249,6 +251,7 @@ test('pinned, it pays off within 300 ms, each step’s number turning to its che
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await atPin(page, extensionId);
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
@@ -281,6 +284,7 @@ test('pinned already as the step opens, it says so with no moment', async ({
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await atPin(page, extensionId, { pinned: true });
   await expect(title(page)).toHaveText('fillfree is pinned.');
   expect(await playing(page, '_drop_|_pulse_|_pop_|sweep')).toBe(0);

@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { CURRENT_SCHEMA_VERSION } from '../src/storage/backup';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { settled } from './onboarding-steps';
 
 /*
@@ -121,6 +121,7 @@ test('its moment plays once and settles, and reduced motion shows the same scree
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   const running = () =>
     page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
   await open(page, extensionId);

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { giveResume, settled } from './onboarding-steps';
 
 /*
@@ -46,6 +46,7 @@ test('shows how long it took, what was filled, the answer saved, and nothing sen
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
@@ -164,6 +165,7 @@ test('a number that rolled up leaves nothing of an earlier digit beside it', asy
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   // At the reference's window, where the hairline stood in every run.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
@@ -206,6 +208,7 @@ test('a number that rolled up leaves nothing of an earlier digit beside it', asy
 });
 
 test('everything on it is in by 400 ms, “Finish setup” too', async ({ page, extensionId }) => {
+  await withMotion(page);
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
@@ -272,6 +275,7 @@ test('a field cleared and filled again counts once, in the panel and after', asy
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await page.clock.install();
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');

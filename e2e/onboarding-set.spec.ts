@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
 
 /*
@@ -115,6 +115,7 @@ const playing = (page: Page, pattern: string) =>
   );
 
 test('the biggest moment plays as it appears', async ({ page, extensionId }) => {
+  await withMotion(page);
   await atSet(page, extensionId);
   // SPEC 4.1: the welcome's three fields rise from the bottom edge, the middle one fills like the
   // logo with its caret moving across, the check pops, and "set" gets the highlighter.
@@ -129,6 +130,7 @@ test('its headline leads, and the fields rise after it, not before any words sho
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await atSet(page, extensionId);
   // Held 250 ms in: the headline is most of the way in, and no field has begun to rise.
   await page.evaluate(() => {
@@ -157,6 +159,7 @@ test('its count rolls as its line comes in, and the highlight and the button are
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await withResumeAndAnswers(page, extensionId);
   // The count is timed in code, so the page's clock holds it from the moment the screen appears.
   await page.clock.install();
