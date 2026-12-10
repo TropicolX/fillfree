@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ask } from '../boards/lookup';
+import { factsOf, payOf, secondsOf } from '../jobs/facts';
 import { EVERY_20_MINUTES, listingOf, type Source } from './source';
 
 /**
@@ -13,6 +14,9 @@ const Posting = z.object({
   company: z.string().nullish(),
   location: z.string().nullish(),
   url: z.string(),
+  epoch: z.unknown().optional(),
+  salary_min: z.unknown().optional(),
+  salary_max: z.unknown().optional(),
 });
 
 /**
@@ -44,6 +48,17 @@ export const REMOTE_OK: Source = {
         company: posting.company ?? '',
         place: posting.location ?? '',
         listing: posting.url,
+        // Every job on it is remote, and its pay is in US dollars a year; none listed is 0.
+        ...factsOf({
+          postedAt: secondsOf(posting.epoch),
+          workplace: 'remote',
+          pay: payOf({
+            currency: 'USD',
+            min: posting.salary_min,
+            max: posting.salary_max,
+            per: 'year',
+          }),
+        }),
       });
       return listing === undefined ? [] : [listing];
     });

@@ -242,6 +242,7 @@ describe('an employer’s own board, as a source of the feed', () => {
 
 describe('Remote OK, as a source of the feed', () => {
   it('names itself and links back, as its terms ask, and gives its jobs past its terms entry', async () => {
+    // When it was posted and its pay are as its API gave them on 2026-12-10.
     const { send } = network({
       'https://remoteok.com/api': [
         { last_updated: 1796059242, legal: 'Please link back to the URL on Remote OK.' },
@@ -254,6 +255,20 @@ describe('Remote OK, as a source of the feed', () => {
           url: 'https://remoteOK.com/remote-jobs/remote-fleet-planner-northwind-1138366',
           apply_url: 'https://remoteOK.com/remote-jobs/remote-fleet-planner-northwind-1138366',
           tags: ['harbour-planning'],
+          date: '2026-12-09T18:40:16+00:00',
+          epoch: Date.UTC(2026, 11, 9, 18, 40, 16) / 1000,
+          salary_min: 70000,
+          salary_max: 90000,
+        },
+        {
+          id: '1138367',
+          position: 'Deck Hand',
+          company: 'Northwind Freight',
+          location: '',
+          url: 'https://remoteOK.com/remote-jobs/remote-deck-hand-northwind-1138367',
+          epoch: Date.UTC(2026, 11, 8) / 1000,
+          salary_min: 0,
+          salary_max: 0,
         },
       ],
     });
@@ -273,6 +288,21 @@ describe('Remote OK, as a source of the feed', () => {
         company: 'Northwind Freight',
         place: 'Europe',
         listing: 'https://remoteOK.com/remote-jobs/remote-fleet-planner-northwind-1138366',
+        // Every job on it is remote, and its pay is in US dollars a year.
+        postedAt: Date.UTC(2026, 11, 9, 18, 40, 16),
+        workplace: 'remote',
+        pay: { currency: 'USD', min: 70000, max: 90000, per: 'year' },
+      },
+      {
+        source: 'remote-ok',
+        sourceId: '1138367',
+        title: 'Deck Hand',
+        company: 'Northwind Freight',
+        place: '',
+        listing: 'https://remoteOK.com/remote-jobs/remote-deck-hand-northwind-1138367',
+        // A pay of 0 is none listed.
+        postedAt: Date.UTC(2026, 11, 8),
+        workplace: 'remote',
       },
     ]);
   });

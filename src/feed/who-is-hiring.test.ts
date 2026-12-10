@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { EVERY_20_MINUTES } from './source';
 import { postedJob, WHO_IS_HIRING } from './who-is-hiring';
 
-/* Made-up posts, in the shape Algolia's API for Hacker News gave on 2026-12-02. */
+/*
+ * Made-up posts, in the shape Algolia's API for Hacker News gave on 2026-12-02, with when each was
+ * posted as it gave it on 2026-12-10.
+ */
 
 const ALGOLIA = 'https://hn.algolia.com/api/v1';
 const THREADS = `${ALGOLIA}/search_by_date?tags=story,author_whoishiring&hitsPerPage=10`;
@@ -34,6 +37,7 @@ describe('a post in the thread, read as who’s hiring for what and where', () =
       company: 'Northwind Freight',
       title: 'Senior Fleet Planner',
       place: 'Ystad, Sweden',
+      workplace: 'onsite',
     });
     expect(
       postedJob('Pike &amp; Harrow (YC W24) | Remote (EU) | Founding Engineer, Deck Hand | $120k'),
@@ -41,6 +45,7 @@ describe('a post in the thread, read as who’s hiring for what and where', () =
       company: 'Pike & Harrow',
       title: 'Founding Engineer, Deck Hand',
       place: 'Remote (EU)',
+      workplace: 'remote',
     });
     expect(postedJob('Tidewater | Norway | Operations Lead | Full-time')).toEqual({
       company: 'Tidewater',
@@ -66,8 +71,26 @@ describe('a post in the thread, read as who’s hiring for what and where', () =
       company: 'Northwind &#x110000; &#1114112;',
       title: 'Deck Hand',
       place: 'Remote',
+      workplace: 'remote',
     });
     expect(postedJob('')).toBeUndefined();
+  });
+});
+
+describe('how a post says it’s worked', () => {
+  it('reads it from the first line, remote first where it says more than one', () => {
+    const working = (line: string) => postedJob(line)?.workplace;
+    expect(working('Northwind | Fleet Planner | Ystad, Sweden | ONSITE or REMOTE')).toBe('remote');
+    expect(working('Northwind | Fleet Planner | London | Hybrid, 3 days in office')).toBe('hybrid');
+    expect(working('Northwind | Fleet Planner | Oslo | In-office')).toBe('onsite');
+    // "No remote" isn't remote, and the job's own title isn't how it's worked.
+    expect(working('Northwind | Fleet Planner | Oslo | Onsite (no remote)')).toBe('onsite');
+    expect(working('Northwind | Fleet Planner | Oslo | Remote: No, onsite')).toBe('onsite');
+    expect(working('Northwind | Fleet Planner | Oslo | REMOTE? no | In-person')).toBe('onsite');
+    expect(working('Northwind | Fleet Planner | Oslo | Hybrid: n/a | Remote')).toBe('remote');
+    expect(working('Northwind | Fleet Planner | NYC, USA | In person')).toBe('onsite');
+    expect(working('Northwind | Remote Sensing Engineer | Tromsø, Norway')).toBeUndefined();
+    expect(working('Northwind | Fleet Planner | Ystad, Sweden')).toBeUndefined();
   });
 });
 
@@ -88,6 +111,8 @@ describe('the newest “Who is hiring?” thread, as a source of the feed', () =
             id: 46000101,
             author: 'northwind',
             text: 'Northwind Freight | Fleet Planner | Ystad, Sweden<p>Ferries.',
+            created_at: '2026-12-01T16:02:00.000Z',
+            created_at_i: Date.UTC(2026, 11, 1, 16, 2) / 1000,
             children: [{ id: 46000201, text: 'Is this still open?' }],
           },
           // Taken down: no words.
@@ -112,6 +137,7 @@ describe('the newest “Who is hiring?” thread, as a source of the feed', () =
         title: 'Fleet Planner',
         place: 'Ystad, Sweden',
         listing: 'https://news.ycombinator.com/item?id=46000101',
+        postedAt: Date.UTC(2026, 11, 1, 16, 2),
       },
     ]);
     expect(asked).toEqual([THREADS, `${ALGOLIA}/items/46000001`]);

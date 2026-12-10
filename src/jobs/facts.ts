@@ -58,6 +58,10 @@ export function momentOf(value: unknown): number | undefined {
   return Number.isSafeInteger(at) && at > 0 ? at : undefined;
 }
 
+/** A moment a source gives in seconds since 1970, as Hacker News and Remote OK do. */
+export const secondsOf = (value: unknown): number | undefined =>
+  typeof value === 'number' ? momentOf(value * 1000) : undefined;
+
 /** How a job is worked, from a source's word for it: "Remote", "OnSite", "on-site", "hybrid". */
 export function workplaceOf(word: unknown): Workplace | undefined {
   if (typeof word !== 'string') return undefined;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ask } from '../boards/lookup';
+import { factsOf, secondsOf } from '../jobs/facts';
 import { saysWhere } from './says-where';
 import { EVERY_20_MINUTES, listingOf, type Source } from './source';
 
@@ -22,6 +23,7 @@ const Story = z.object({
   type: z.literal('job'),
   title: z.string(),
   url: z.string().optional(),
+  time: z.unknown().optional(),
   dead: z.boolean().optional(),
   deleted: z.boolean().optional(),
 });
@@ -90,6 +92,7 @@ export const HACKER_NEWS_JOBS: Source = {
         sourceId: String(story.id),
         ...hiringIn(story.title),
         listing: story.url ?? `https://news.ycombinator.com/item?id=${String(story.id)}`,
+        ...factsOf({ postedAt: secondsOf(story.time) }),
       });
       return listing === undefined ? [] : [listing];
     });

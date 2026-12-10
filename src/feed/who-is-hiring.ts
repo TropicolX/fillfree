@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ask } from '../boards/lookup';
+import { factsOf, secondsOf, type Workplace } from '../jobs/facts';
 import { saysWhere } from './says-where';
 import { EVERY_20_MINUTES, listingOf, type Source } from './source';
 
@@ -19,7 +20,13 @@ const Threads = z.object({
 /** A thread with its posts, as Algolia gave one on 2026-12-02. */
 const Thread = z.object({
   children: z.array(
-    z.object({ id: z.number().int().positive(), text: z.string().nullish() }).loose(),
+    z
+      .object({
+        id: z.number().int().positive(),
+        text: z.string().nullish(),
+        created_at_i: z.unknown().optional(),
+      })
+      .loose(),
   ),
 });
 
@@ -60,19 +67,47 @@ const ADDRESS = /^(https?:\/\/|www\.)\S+$/i;
 const ROLE =
   /\b(engineers?|developers?|designers?|managers?|scientists?|analysts?|leads?|head|directors?|architects?|administrators?|specialists?|consultants?|recruiters?|writers?|editors?|researchers?|founding|cto|vp|officers?|operations|support|success|planners?|technicians?|accountants?|counsel|associates?|coordinators?|representatives?|devops|sre|qa|testers?|marketers?|marketing|sales|product|roles?|positions?|hands?)\b/i;
 
+/**
+ * The ways of working a post's first line can say, the one that lets most people apply first: a
+ * post open to remote and on site is one they can do from home.
+ */
+const WORKING: readonly (readonly [Workplace, string])[] = [
+  ['remote', 'remote'],
+  ['hybrid', 'hybrid'],
+  ['onsite', 'on-?\\s?site|in[- ](?:office|person)'],
+];
+
+/**
+ * Each way of working as words that say it, and words that say no to it, before or after:
+ * "no remote", "non-remote", "Remote: No", "Remote? No".
+ */
+const SAYS = WORKING.map(([way, words]) => ({
+  way,
+  says: new RegExp(`\\b(?:${words})\\b`, 'i'),
+  not: new RegExp(
+    `\\b(?:no|not|non)[- ](?:${words})\\b|\\b(?:${words})\\s*[:?]?\\s*(?:no|not possible|n/a)\\b`,
+    'i',
+  ),
+}));
+
+/** How a post's parts say it's worked, other than its job's: nothing where they don't say. */
+const workingIn = (parts: readonly string[]): Workplace | undefined =>
+  SAYS.find(({ says, not }) => parts.some((part) => says.test(part) && !not.test(part)))?.way;
+
 /** A part that could be the job: not how it's worked, what it pays, or an address. */
 const couldBeTheJob = (part: string) =>
   !NOT_THE_JOB.test(part) && !MONEY.test(part) && !ADDRESS.test(part);
 
 /**
- * A post read as who's hiring for what and where; nothing for one not in the thread's form. Posts
+ * A post read as who's hiring for what and where, and how it's worked where its first line says;
+ * nothing for one not in the thread's form. Posts
  * put the job and the place in either order, so the job is the part with a word that names one,
  * and the place is a part that says where (`saysWhere`): a way of working, a country or a US
  * state. A town alone, or a stack, isn't taken for a place, the cautious side.
  */
 export function postedJob(
   html: string,
-): { company: string; title: string; place: string } | undefined {
+): { company: string; title: string; place: string; workplace?: Workplace } | undefined {
   const [first = ''] = html.split(/<p>/i);
   const parts = wordsOf(first)
     .split('|')
@@ -88,7 +123,13 @@ export function postedJob(
     rest.find((part) => ROLE.test(part) && couldBeTheJob(part)) ??
     rest.find((part) => couldBeTheJob(part) && !saysWhere(part));
   const place = rest.find((part) => part !== title && saysWhere(part)) ?? '';
-  return { company, title: title ?? 'Open roles', place };
+  const workplace = workingIn(rest.filter((part) => part !== title));
+  return {
+    company,
+    title: title ?? 'Open roles',
+    place,
+    ...(workplace !== undefined && { workplace }),
+  };
 }
 
 /** The newest "Who is hiring?" thread's posts, as a source of the feed. */
@@ -112,7 +153,7 @@ export const WHO_IS_HIRING: Source = {
     const thread = Thread.safeParse(
       await ask(`${ALGOLIA}/items/${encodeURIComponent(newest.objectID)}`, send),
     ).data;
-    return (thread?.children ?? []).flatMap(({ id, text }) => {
+    return (thread?.children ?? []).flatMap(({ id, text, created_at_i: postedAt }) => {
       // A post taken down has no words, and one that can't be read is passed over: anyone
       // writes these, and one is no reason to lose the thread's others.
       let job: ReturnType<typeof postedJob>;
@@ -127,6 +168,7 @@ export const WHO_IS_HIRING: Source = {
         sourceId: String(id),
         ...job,
         listing: `https://news.ycombinator.com/item?id=${String(id)}`,
+        ...factsOf({ postedAt: secondsOf(postedAt) }),
       });
       return listing === undefined ? [] : [listing];
     });
