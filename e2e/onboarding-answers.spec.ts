@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
 import { readStore } from './storage';
 
@@ -781,6 +781,7 @@ test('an answer lands with the small moment, then the next card is the only one'
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await atAnswers(page, extensionId);
   await expect(question(page, 'Would you move for a job?')).toBeVisible();
   // The pill pressed is marked, to find it again in the picture the card leaves.
@@ -817,6 +818,7 @@ test('a saved answer turns its row where its question was, and the next turns as
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await atAnswers(page, extensionId);
   await expect(question(page, 'Would you move for a job?')).toBeVisible();
   const still = page.getByRole('list', { name: 'Still to answer' });
@@ -857,6 +859,7 @@ test('the countries land as an answer does: each row turns in place, the count t
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await atAnswersWithResume(page, extensionId);
   await row(page, 'Nigeria').getByText('No sponsorship needed').click();
   await page.getByRole('combobox', { name: 'Add a country' }).fill('Canada');
@@ -935,6 +938,7 @@ test('once an answered card goes, the card eases to the next one’s height', as
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await atAnswers(page, extensionId);
   await startToSalary(page);
   // From the height the two shared to the next one's, rather than jumping, over --moment-in (the

@@ -34,7 +34,12 @@ const test = base.extend<{ openRouter: MockOpenRouter }>({
   },
 });
 
-test.use({ grantedSites: OPENROUTER_SITES, viewport: { width: 1440, height: 900 } });
+// Its pictures hold the moments as they play, which the suite otherwise runs without.
+test.use({
+  grantedSites: OPENROUTER_SITES,
+  viewport: { width: 1440, height: 900 },
+  reducedMotion: 'no-preference',
+});
 test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 
 /** What fillfree is unsure of on step 3, as the reference draws it: three things to check. */

@@ -125,6 +125,13 @@ export const test = base.extend<ExtensionFixtures>({
 
 export const { expect } = test;
 
+/**
+ * Turns motion on for `page`, for a test of the motion itself: the tests run with reduced motion
+ * (playwright.config.ts). A file of only such tests turns it on for all of them instead, with
+ * `test.use({ reducedMotion: 'no-preference' })`.
+ */
+export const withMotion = (page: Page) => page.emulateMedia({ reducedMotion: 'no-preference' });
+
 /** The service worker of the loaded extension whose manifest has this name. */
 export async function extensionWorker(context: BrowserContext, name: string): Promise<Worker> {
   for (;;) {

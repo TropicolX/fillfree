@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { giveResume, holdReads, releaseReads } from './onboarding-steps';
 
 /* How the resume read went, in step 2's top bar (SPEC 4.1's medium moment). */
@@ -35,6 +35,7 @@ test('read on step 1, the pill on step 2 is settled: no news played again', asyn
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   await open(page, extensionId);
   await giveResume(page);
   // They saw it read on step 1 ("Read. Found 2 roles…"), so step 2 doesn't roll it up again.
@@ -51,6 +52,7 @@ test('as the pill comes in, its check is with it, and each number reads with its
   page,
   extensionId,
 }) => {
+  await withMotion(page);
   // Read once they've gone on, so it's news on step 2.
   await holdReads(page);
   await open(page, extensionId);
