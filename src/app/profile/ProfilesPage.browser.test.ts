@@ -128,7 +128,7 @@ describe('the Profiles page', () => {
   it('has no line to check where setup’s doubts are all done', async () => {
     show(services({ profile: linnea, unsure: [] }));
     await expect.element(page.getByText('Linnea Haverkamp')).toBeVisible();
-    expect(page.getByText('need a look', { exact: false }).elements()).toHaveLength(0);
+    expect(page.getByText('on the highlighter', { exact: false }).elements()).toHaveLength(0);
   });
 
   it('takes out an entry, and puts it back with Undo', async () => {
