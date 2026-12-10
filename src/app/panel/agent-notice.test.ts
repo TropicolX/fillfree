@@ -16,12 +16,17 @@ describe('what the person is told as the agent’s run stops', () => {
       title: TITLE,
       message: 'There’s a check on the page only you can do. Do it, then carry on.',
     });
-    expect(noticeOf({ title: '', state: { is: 'failed', kind: 'rate-limit', lines: [] } })).toEqual(
-      {
-        title: 'Your application',
-        message: 'Your AI asked fillfree to slow down. Try again in a minute.',
-      },
-    );
+    const slowDown = {
+      words: 'Anthropic asked fillfree to slow down. Try again in a minute.',
+      code: 'E204',
+    };
+    // A notification carries no code: a press on it opens the panel, where the code is.
+    expect(
+      noticeOf({
+        title: '',
+        state: { is: 'failed', kind: 'rate-limit', said: slowDown, lines: [] },
+      }),
+    ).toEqual({ title: 'Your application', message: slowDown.words });
     expect(noticeOf(ended({ why: 'sent' }))?.message).toBe('Sent. The page said it went through.');
   });
 

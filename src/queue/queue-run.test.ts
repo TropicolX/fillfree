@@ -2,10 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { PAGE_MOST, type AgentPage } from '../agent/loop';
 import type { Policy } from '../agent/policy';
+import { ProviderError, type ProviderErrorKind } from '../ai/errors';
 import type { AgentServices, AgentState } from '../app/panel/agent-run';
+import { failedSaid } from '../app/panel/agent-words';
 import { AtCap } from './cap';
 import { ASSESSMENTS_MOST, QueueItem, TOLD_MOST } from './item';
 import { outcomeOf, runQueued, type Learned, type QueueOutcome } from './queue-run';
+
+/** A run whose AI, an Anthropic key, failed so. */
+const failed = (kind: ProviderErrorKind): AgentState => ({
+  is: 'failed',
+  kind,
+  said: failedSaid(new ProviderError(kind, 'It failed.'), { kind: 'anthropic' }),
+  lines: [],
+});
 
 /* One application's run in the agent's queue, on a made-up page and a scripted model. */
 
@@ -457,25 +467,16 @@ describe('one application’s run in the queue', () => {
         { is: 'no-ai', why: 'none-connected' },
         { state: 'paused', why: 'no-ai' },
       ],
-      [
-        { is: 'failed', kind: 'auth', lines: [] },
-        { state: 'paused', why: 'ai-auth' },
-      ],
+      [failed('auth'), { state: 'paused', why: 'ai-auth' }],
       // A rate limit the AI layer's retries didn't get past slows the queue, and ends nothing.
-      [
-        { is: 'failed', kind: 'rate-limit', lines: [] },
-        { state: 'later', why: 'rate-limit' },
-      ],
+      [failed('rate-limit'), { state: 'later', why: 'rate-limit' }],
       // A used-up allowance, as the route says before anything's asked, or the last free AI
       // refuses mid-run: out till one comes back, where it's a free one's (the runner asks).
       [
         { is: 'no-ai', why: 'all-spent' },
         { state: 'out', why: 'allowance' },
       ],
-      [
-        { is: 'failed', kind: 'quota', lines: [] },
-        { state: 'out', why: 'allowance' },
-      ],
+      [failed('quota'), { state: 'out', why: 'allowance' }],
     ];
     expect(cases.map(([state]) => outcomeOf(state))).toEqual(cases.map(([, outcome]) => outcome));
   });

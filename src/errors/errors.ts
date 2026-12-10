@@ -154,6 +154,12 @@ export const ERRORS = {
       'A field a run filled from the profile or saved answers wasn’t holding it when the run ended: the page didn’t take it.',
     words: 'fillfree couldn’t fill this one.',
   },
+  runStopped: {
+    code: 'E308',
+    cause:
+      'The agent’s run failed on an error that wasn’t its AI’s: a tab gone, storage, the page’s script, or fillfree’s own code.',
+    words: 'fillfree couldn’t carry on here, so it stopped. Try again.',
+  },
   backupRead: {
     code: 'E401',
     cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',

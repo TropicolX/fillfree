@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
+import { ProviderError, type ProviderErrorKind } from '../../ai/errors';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { scriptedProvider } from '../../ai/scripted-provider';
 import type { Ending } from '../../agent/loop';
 import type { AgentState } from './agent-run';
-import { agentStatus, handOverOf, movedLine } from './agent-words';
+import { agentStatus, failedSaid, handOverOf, movedLine } from './agent-words';
 
 /* What the side panel says of the agent's run: where it is, how it ended, and what's next. */
 
 const CLICK = { action: 'click' as const, id: 'e12' };
 const ended = (ending: Ending): AgentState => ({ is: 'ended', ending, lines: [] });
+/** A run whose AI, an Anthropic key, failed so; or, `unknown`, that failed on something else. */
+const failed = (kind: ProviderErrorKind | 'unknown'): AgentState => ({
+  is: 'failed',
+  kind,
+  said: failedSaid(
+    kind === 'unknown' ? new Error('The tab was closed.') : new ProviderError(kind, 'It failed.'),
+    { kind: 'anthropic' },
+  ),
+  lines: [],
+});
 const NO_AI = 'Please do not use AI tools to write your answers.';
 const AT = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
 const TIMED = { assessment: 'timed', label: 'Start the 30-minute test' } as const;
@@ -54,11 +65,11 @@ const EVERY: AgentState[] = [
   { is: 'no-ai', why: 'needs-stronger' },
   { is: 'no-ai', why: 'needs-structured' },
   { is: 'no-ai', why: 'all-spent' },
-  { is: 'failed', kind: 'rate-limit', lines: [] },
-  { is: 'failed', kind: 'quota', lines: [] },
-  { is: 'failed', kind: 'auth', lines: [] },
-  { is: 'failed', kind: 'network', lines: [] },
-  { is: 'failed', kind: 'unknown', lines: [] },
+  failed('rate-limit'),
+  failed('quota'),
+  failed('auth'),
+  failed('network'),
+  failed('unknown'),
 ];
 
 describe('what the panel says of the agent’s run', () => {
@@ -123,6 +134,30 @@ describe('what the panel says of the agent’s run', () => {
       // DESIGN 3: no em dashes, no exclamation marks, and nothing of the harness's.
       expect(words).not.toMatch(/[—!]|\be\d+\b|Three answers|waits?\b/);
     }
+  });
+
+  it('says how its AI failed as fillfree says it everywhere, by name and with its code', () => {
+    const anthropic = { kind: 'anthropic' } as const;
+    expect(failedSaid(new ProviderError('rate-limit', 'Slow down.'), anthropic)).toEqual({
+      words:
+        'Anthropic asked fillfree to slow down. It only takes so many requests at a time. Try again in a minute.',
+      code: 'E204',
+    });
+    expect(failedSaid(new ProviderError('network', 'Offline.'), anthropic)).toEqual({
+      words: "fillfree couldn't reach Anthropic. Check your internet connection, then try again.",
+      code: 'E210',
+    });
+    // Anything else that ended it is the run's own, and so is an AI failing before it was known.
+    const own = {
+      words: 'fillfree couldn’t carry on here, so it stopped. Try again.',
+      code: 'E308',
+    };
+    expect(failedSaid(new Error('The tab was closed.'), anthropic)).toEqual(own);
+    expect(failedSaid(new ProviderError('network', 'Offline.'), undefined)).toEqual(own);
+    // Cut off by their stop: what a stop says, with no code.
+    expect(failedSaid(new ProviderError('cancelled', 'Aborted.'), anthropic)).toEqual({
+      words: 'Stopped. Nothing more will be done.',
+    });
   });
 
   it('says each way a run can end differently, so the person knows which', () => {

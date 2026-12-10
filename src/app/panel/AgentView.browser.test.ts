@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { LogEntry } from '../../ui/components/ActivityLog';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { AgentShown } from './agent-panel';
 import { AgentView } from './AgentView';
 
@@ -113,10 +114,24 @@ describe('the agent’s run in the side panel', () => {
     const { pressed, draw } = show({ title: TITLE, state: { is: 'no-ai', why: 'none-connected' } });
     await page.getByRole('button', { name: 'Connect an AI' }).click();
 
-    draw({ title: TITLE, state: { is: 'failed', kind: 'rate-limit', lines: [] } });
+    draw({
+      title: TITLE,
+      site: 'Lever',
+      state: {
+        is: 'failed',
+        kind: 'rate-limit',
+        said: {
+          words: 'Anthropic asked fillfree to slow down. Try again in a minute.',
+          code: 'E204',
+        },
+        lines: [],
+      },
+    });
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('Your AI asked fillfree to slow down. Try again in a minute.');
+      .toHaveTextContent('Anthropic asked fillfree to slow down. Try again in a minute.');
+    // Its code under it, and a report that names the board the run was on.
+    await expectReportIt('E204', 'form', 'Lever');
     await page.getByRole('button', { name: 'Try again' }).click();
 
     expect(pressed).toEqual(['connect', 'again']);

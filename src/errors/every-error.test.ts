@@ -73,6 +73,14 @@ const NOT_ERRORS = new Map([
     'a page opened before fillfree was installed or updated: nothing failed, and loading it again is the way on',
   ],
   [
+    'fillfree can’t work on … yet. That’s your call.',
+    'the agent’s pause at a site fillfree may not use yet, asking them to allow it or not',
+  ],
+  [
+    'fillfree pressed submit but can’t tell if it went. Check the page before you do anything else.',
+    'the agent’s pause after a submit, a check on the page only they can do',
+  ],
+  [
     'Your profile, answers, jobs and applications, keys and sign-ins, and the sites you allowed. Deleting them can’t be undone.',
     'says what Settings’ “Delete all my data” deletes',
   ],
@@ -98,7 +106,6 @@ const STILL_TO_MOVE = [
   'src/app/panel/StoryCard.tsx',
   'src/app/panel/StoryGaps.tsx',
   'src/app/panel/StoryOffer.tsx',
-  'src/app/panel/agent-words.ts',
   'src/app/panel/draft-lines.ts',
   'src/app/panel/use-tone.ts',
   'src/entrypoints/gallery/main.tsx',

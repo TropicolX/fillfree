@@ -3,6 +3,7 @@ import type { NoAiChoice } from '../../companies/no-ai-choice';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { Button } from '../../ui/components/Button';
 import { OneForYou } from '../../ui/components/OneForYou';
+import { ErrorCode } from '../../errors/Failure';
 import type { AgentShown } from './agent-panel';
 import { agentStatus, handOverOf } from './agent-words';
 import styles from './application.module.css';
@@ -16,7 +17,7 @@ import own from './agent-view.module.css';
  * the trouble, trying again or connecting one.
  */
 export function AgentView({
-  shown: { state, title },
+  shown: { state, title, site: where },
   onBack,
   onAgain,
   onConnect,
@@ -73,9 +74,16 @@ export function AgentView({
           {title.trim() || 'This application'}
         </h1>
       </header>
-      <p role="status" className={styles['status']}>
-        {agentStatus(state)}
-      </p>
+      {/* Where the run is, and a failure's code close under it (DESIGN 7). The status is always
+          there, so each change is heard. */}
+      <div className={own['said']}>
+        <p role="status" className={styles['status']}>
+          {agentStatus(state)}
+        </p>
+        {state.is === 'failed' && state.said.code !== undefined && (
+          <ErrorCode error={{ code: state.said.code }} step="form" site={where} />
+        )}
+      </div>
       {handOver !== undefined && (
         <OneForYou
           question={handOver.question}

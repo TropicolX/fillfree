@@ -49,6 +49,23 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.shown()).toEqual({ state: { is: 'ready' }, title: '' });
   });
 
+  it('keeps the site it was pressed on for a report, through a run and the next press of again', async () => {
+    const tabs: number[] = [];
+    const panel = agentPanel(
+      servicesFor(
+        [step({ action: 'stop', reason: 'Done.' }), step({ action: 'stop', reason: 'Done.' })],
+        tabs,
+      ),
+    );
+
+    panel.apply(7, 'Harbour Pilot', 'Lever');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(panel.shown().site).toBe('Lever');
+    panel.again();
+    await expect.poll(() => tabs).toEqual([7, 7]);
+    expect(panel.shown().site).toBe('Lever');
+  });
+
   it('runs one at a time: a press while one works, or back, does nothing; again runs the same one', async () => {
     const tabs: number[] = [];
     const panel = agentPanel(

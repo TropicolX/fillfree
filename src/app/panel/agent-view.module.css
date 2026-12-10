@@ -4,3 +4,10 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+/* What the run says, and under it a failure's code. */
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
