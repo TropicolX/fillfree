@@ -32,11 +32,9 @@ export function RemovableTags({
         {(item) => (
           <Tag id={item.id} textValue={item.name} className={styles['tag']}>
             {item.name}
-            <AriaButton
-              slot="remove"
-              className={styles['remove']}
-              aria-label={`Remove ${item.name}`}
-            >
+            {/* React Aria names it, its "Remove" then the tag's own name: a label of ours would
+                stand in for the "Remove" only, and the name would be said twice. */}
+            <AriaButton slot="remove" className={styles['remove']}>
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
