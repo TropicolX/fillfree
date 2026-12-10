@@ -20,6 +20,7 @@ import {
   newEntryField,
   removalOf,
   valuesFor,
+  type AddableList,
   type FixField,
 } from './fix-profile';
 import { PointsField } from './PointsField';
@@ -475,7 +476,10 @@ const ADDABLE = [
   { field: 'summary', label: 'Summary', name: 'a summary' },
 ] as const;
 
-/** The lists fillfree can find none of and the person can add to: one entry, named or a link. */
+/**
+ * The lists the person can add to, where fillfree found none or, on the whole profile, one more:
+ * the label of their row and what one entry is called.
+ */
 const ADDABLE_LISTS = [
   { list: 'experience', label: 'Experience', name: 'a role' },
   { list: 'education', label: 'Education', name: 'a degree' },
@@ -560,8 +564,9 @@ function Missing({ profile, fixing }: { profile: Profile; fixing?: Fixing | unde
 
 /**
  * One row: its label and count, the entries fillfree doubts (or the first, when it doubts none),
- * and the rest folded away under "N more". Chips, as skills are, show the first six; a doubt about
- * them all is fixed by removing the ones that aren't the person's.
+ * and the rest folded away under "N more", or every entry, `whole`. Chips, as skills are, show the
+ * first six; a doubt about them all is fixed by removing the ones that aren't the person's. A list
+ * that `adds` ends with "Add a role" or the like, which opens an empty editor at its end.
  */
 function Row({
   label,
@@ -569,6 +574,8 @@ function Row({
   entries,
   chips,
   fixing,
+  whole = false,
+  adds,
 }: {
   label: string;
   count?: number;
@@ -582,10 +589,22 @@ function Row({
     landing?: boolean;
   };
   fixing?: Fixing | undefined;
+  /** Every entry in view, none folded away. */
+  whole?: boolean;
+  /** The list the row's entries are in, and what one is called ("a role"), to add one more. */
+  adds?: { list: AddableList; name: string } | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  // The field of the entry "Add a role" opened: made once, when it's pressed.
+  const [adding, setAdding] = useState<string>();
   const flagged = entries.filter(standsOut);
-  const folded = chips ? entries.slice(0, 6) : flagged.length > 0 ? flagged : entries.slice(0, 1);
+  const folded = whole
+    ? entries
+    : chips
+      ? entries.slice(0, 6)
+      : flagged.length > 0
+        ? flagged
+        : entries.slice(0, 1);
   const shown = open ? entries : folded;
   const more = entries.length - folded.length;
   if (chips && fixing?.open === chips.field) {
@@ -667,6 +686,29 @@ function Row({
             Edit
           </AriaButton>
         )}
+        {adds !== undefined &&
+          fixing &&
+          (adding !== undefined && fixing.open === adding ? (
+            <FixEditor
+              field={adding}
+              fields={fixFieldsFor(adding) ?? []}
+              start={valuesFor(fixing.profile, adding)}
+              onDone={(values) => fixing.save(adding, values)}
+              onCancel={fixing.cancel}
+            />
+          ) : (
+            <AriaButton
+              className={`${styles['fix'] ?? ''} ${styles['addOne'] ?? ''}`}
+              data-add={adds.list}
+              onPress={() => {
+                const field = newEntryField(adds.list);
+                setAdding(field);
+                fixing.start(field);
+              }}
+            >
+              {`Add ${adds.name}`}
+            </AriaButton>
+          ))}
       </div>
     </div>
   );
@@ -693,11 +735,17 @@ export function ProfilePanel({
   onRemove,
   onwards,
   framed = true,
+  whole = false,
 }: {
   profile: Profile;
   unsure: readonly Unsure[];
   /** In a card of its own, as on setup's canvas; on a page that's a panel itself, without one. */
   framed?: boolean;
+  /**
+   * The whole profile, as the Profiles page shows it: every entry in view, and each list that has
+   * entries ending with a way to add one more.
+   */
+  whole?: boolean;
   /** Keeps the person's fix of a doubt; the profile and the doubts then come in fixed. */
   onFix?: (field: string, values: Record<string, string>) => Promise<void>;
   /** Takes an entry out of the profile; the profile then comes in without it. */
@@ -793,15 +841,17 @@ export function ProfilePanel({
     if (after === undefined) return;
     focusAfter.current = undefined;
     // After an edit or an add: its "Edit"; else, for an add left unkept, "Not found"'s "Add" that
-    // opened it; else its line's "Edit" (a kept phone's is the contact line's);
-    // else, while something is still missing, that "Add", in order.
+    // opened it; else its line's "Edit" (a kept phone's is the contact line's); else its list's
+    // "Add a role" that opened it; else, while something is still missing, that "Add", in order.
     const find = (selector: string) => panel.current?.querySelector<HTMLElement>(selector);
+    const first = after.edit?.split('.')[0] ?? '';
     const target =
       after.edit === undefined
         ? find(after.fix === undefined ? '[data-fix]' : `[data-fix="${CSS.escape(after.fix)}"]`)
         : (find(`[data-edit="${CSS.escape(after.edit)}"]`) ??
           (after.added === true && after.kept !== true ? find('[data-adds]') : null) ??
-          find(`[data-edit="${CSS.escape(after.edit.split('.')[0] ?? after.edit)}"]`) ??
+          find(`[data-edit="${CSS.escape(first)}"]`) ??
+          find(`[data-add="${CSS.escape(first)}"]`) ??
           find('[data-adds]'));
     (target ?? onwards?.current)?.focus();
   }, [closed, onwards]);
@@ -878,9 +928,13 @@ export function ProfilePanel({
     ...line(`${list}.${id}`, text),
     parts: [{ text }],
   });
+  /** A list's "Add a role" and the like, on the whole profile. */
+  const addsTo = (list: AddableList) =>
+    whole ? ADDABLE_LISTS.find((each) => each.list === list) : undefined;
   const others = [
     [
       'Projects',
+      'projects',
       profile.projects.map(({ id, name, highlights }) => ({
         ...single('projects', id, name),
         parts: [{ text: name }, ...pointsPart(highlights)],
@@ -888,10 +942,15 @@ export function ProfilePanel({
     ],
     [
       'Certifications',
+      'certifications',
       profile.certifications.map(({ id, name }) => single('certifications', id, name)),
     ],
-    ['Languages', profile.languages.map(({ id, name }) => single('languages', id, name))],
-    ['Links', profile.links.map(({ id, url }) => single('links', id, url))],
+    [
+      'Languages',
+      'languages',
+      profile.languages.map(({ id, name }) => single('languages', id, name)),
+    ],
+    ['Links', 'links', profile.links.map(({ id, url }) => single('links', id, url))],
   ] as const;
 
   return (
@@ -937,10 +996,24 @@ export function ProfilePanel({
         />
       )}
       {roles.length > 0 && (
-        <Row label="Experience" count={roles.length} entries={roles} fixing={fixing} />
+        <Row
+          label="Experience"
+          count={roles.length}
+          entries={roles}
+          fixing={fixing}
+          whole={whole}
+          adds={addsTo('experience')}
+        />
       )}
       {degrees.length > 0 && (
-        <Row label="Education" count={degrees.length} entries={degrees} fixing={fixing} />
+        <Row
+          label="Education"
+          count={degrees.length}
+          entries={degrees}
+          fixing={fixing}
+          whole={whole}
+          adds={addsTo('education')}
+        />
       )}
       {skills.length > 0 && (
         <Row
@@ -949,10 +1022,11 @@ export function ProfilePanel({
           entries={plain(skills)}
           chips={{ ...about('skills') }}
           fixing={fixing}
+          whole={whole}
         />
       )}
       {others.map(
-        ([label, entries]) =>
+        ([label, list, entries]) =>
           entries.length > 0 && (
             <Row
               key={label}
@@ -960,6 +1034,8 @@ export function ProfilePanel({
               count={entries.length}
               entries={entries}
               fixing={fixing}
+              whole={whole}
+              adds={addsTo(list)}
             />
           ),
       )}

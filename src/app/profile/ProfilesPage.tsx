@@ -117,6 +117,7 @@ export function ProfilesPage({ read, fix, remove, restore, addResume }: ProfileS
         {count > 0 && <p className={styles['toCheck']}>{toCheck(count)}</p>}
         <ProfilePanel
           framed={false}
+          whole
           profile={profile}
           unsure={unsure}
           onFix={async (field, values) => {

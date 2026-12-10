@@ -131,6 +131,83 @@ describe('the Profiles page', () => {
     expect(page.getByText('on the highlighter', { exact: false }).elements()).toHaveLength(0);
   });
 
+  it('shows every entry, none folded away', async () => {
+    const skills = ['Pilotage', 'Radar', 'First aid', 'Knots', 'Charts', 'Radio', 'Tides'];
+    const many = Profile.parse({
+      ...linnea,
+      skills: skills.map((name, at) => ({ id: `skill-${String(at)}`, name })),
+    });
+    show(services({ profile: many, unsure: [] }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deckhand, Northwind' }))
+      .toBeVisible();
+    await expect.element(page.getByText('Tides', { exact: true })).toBeVisible();
+    expect(page.getByRole('button', { name: /more$/ }).elements()).toHaveLength(0);
+  });
+
+  it('adds a role at the end of its list, kept at its Done, with focus on its Edit', async () => {
+    const profile = services({ profile: linnea, unsure: [] });
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Add a role' }));
+    await expect.element(page.getByRole('textbox', { name: 'Role' })).toHaveFocus();
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role' }), 'Second officer');
+    await userEvent.fill(page.getByRole('textbox', { name: 'Company' }), 'Saltmarsh Shipping');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Second officer, Saltmarsh Shipping' }))
+      .toHaveFocus();
+    await expect.element(page.getByText('Experience · 3')).toBeVisible();
+    await expect.element(page.getByText('Added', { exact: true })).toBeVisible();
+    expect(profile.fix).toHaveBeenCalledWith(
+      'p1',
+      expect.stringMatching(/^experience\.experience-[\da-f]{8}$/u),
+      expect.objectContaining({ title: 'Second officer', company: 'Saltmarsh Shipping' }),
+    );
+    // The list can take one more after it.
+    await expect.element(page.getByRole('button', { name: 'Add a role' })).toBeVisible();
+  });
+
+  it('keeps nothing from an add left with Cancel, and gives focus back to its button', async () => {
+    const profile = services({ profile: linnea, unsure: [] });
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Add a role' }));
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role' }), 'Second officer');
+    await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+    await expect.element(page.getByRole('button', { name: 'Add a role' })).toHaveFocus();
+    await expect.element(page.getByText('Experience · 2')).toBeVisible();
+    expect(profile.fix).not.toHaveBeenCalled();
+  });
+
+  it('adds one more to each list that has entries, each named for its list', async () => {
+    const full = Profile.parse({
+      ...linnea,
+      education: [{ id: 'education-1', institution: 'Kestrel Maritime College' }],
+      projects: [{ id: 'project-1', name: 'Tide tables' }],
+      certifications: [{ id: 'certification-1', name: 'STCW basic safety' }],
+      languages: [{ id: 'language-1', name: 'Dutch' }],
+      links: [{ id: 'link-1', url: 'https://example.com/linnea', kind: 'website' }],
+    });
+    const profile = services({ profile: full, unsure: [] });
+    show(profile);
+    for (const name of ['a role', 'a degree', 'a project', 'a certification', 'a language']) {
+      await expect.element(page.getByRole('button', { name: `Add ${name}` })).toBeVisible();
+    }
+    await userEvent.click(page.getByRole('button', { name: 'Add a link' }));
+    await userEvent.fill(
+      page.getByRole('textbox', { name: 'Link' }),
+      'https://example.org/logbook',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit https://example.org/logbook' }))
+      .toHaveFocus();
+    await expect.element(page.getByText('Links · 2')).toBeVisible();
+  });
+
   it('takes out an entry, and puts it back with Undo', async () => {
     const profile = services({ profile: linnea, unsure: [] });
     show(profile);
