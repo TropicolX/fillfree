@@ -85,6 +85,10 @@ describe('how a post says it’s worked', () => {
     expect(working('Northwind | Fleet Planner | Oslo | In-office')).toBe('onsite');
     // "No remote" isn't remote, and the job's own title isn't how it's worked.
     expect(working('Northwind | Fleet Planner | Oslo | Onsite (no remote)')).toBe('onsite');
+    expect(working('Northwind | Fleet Planner | Oslo | Remote: No, onsite')).toBe('onsite');
+    expect(working('Northwind | Fleet Planner | Oslo | REMOTE? no | In-person')).toBe('onsite');
+    expect(working('Northwind | Fleet Planner | Oslo | Hybrid: n/a | Remote')).toBe('remote');
+    expect(working('Northwind | Fleet Planner | NYC, USA | In person')).toBe('onsite');
     expect(working('Northwind | Remote Sensing Engineer | Tromsø, Norway')).toBeUndefined();
     expect(working('Northwind | Fleet Planner | Ystad, Sweden')).toBeUndefined();
   });

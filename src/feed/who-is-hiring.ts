@@ -71,19 +71,28 @@ const ROLE =
  * The ways of working a post's first line can say, the one that lets most people apply first: a
  * post open to remote and on site is one they can do from home.
  */
-const WORKING: readonly (readonly [Workplace, RegExp])[] = [
-  ['remote', /\bremote\b/i],
-  ['hybrid', /\bhybrid\b/i],
-  ['onsite', /\b(on-?\s?site|in[- ]office)\b/i],
+const WORKING: readonly (readonly [Workplace, string])[] = [
+  ['remote', 'remote'],
+  ['hybrid', 'hybrid'],
+  ['onsite', 'on-?\\s?site|in[- ](?:office|person)'],
 ];
-/** A part that says it isn't remote: "no remote", "not remote", "non-remote". */
-const NOT_REMOTE = /\b(no|not|non)[- ]remote\b/i;
+
+/**
+ * Each way of working as words that say it, and words that say no to it, before or after:
+ * "no remote", "non-remote", "Remote: No", "Remote? No".
+ */
+const SAYS = WORKING.map(([way, words]) => ({
+  way,
+  says: new RegExp(`\\b(?:${words})\\b`, 'i'),
+  not: new RegExp(
+    `\\b(?:no|not|non)[- ](?:${words})\\b|\\b(?:${words})\\s*[:?]?\\s*(?:no|not possible|n/a)\\b`,
+    'i',
+  ),
+}));
 
 /** How a post's parts say it's worked, other than its job's: nothing where they don't say. */
 const workingIn = (parts: readonly string[]): Workplace | undefined =>
-  WORKING.find(([way, says]) =>
-    parts.some((part) => says.test(part) && !(way === 'remote' && NOT_REMOTE.test(part))),
-  )?.[0];
+  SAYS.find(({ says, not }) => parts.some((part) => says.test(part) && !not.test(part)))?.way;
 
 /** A part that could be the job: not how it's worked, what it pays, or an address. */
 const couldBeTheJob = (part: string) =>
