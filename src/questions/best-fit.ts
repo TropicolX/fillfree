@@ -74,18 +74,21 @@ interface Kept {
   facts: readonly { text: string }[];
 }
 
+/** An entry's label, words and facts, as its fit to a question is read from. */
+const keptText = ({ label, words, facts }: Kept): string =>
+  [label, words, ...facts.map(({ text }) => text)].join(' ');
+
+/** How many of a question's words an entry's label, words and facts share. */
+export const fitOf = (question: string, entry: Kept): number =>
+  sharedWords(question, keptText(entry));
+
 /**
  * Entries in the order a question's draft tries them: the one whose label, words and facts share
  * most of the question's words first, and newest first among those that share as many.
  */
 export function byFit<Entry extends Kept>(question: string, entries: readonly Entry[]): Entry[] {
   const asked = telling(question);
-  const shared = new Map(
-    entries.map((entry) => [
-      entry,
-      sharing(asked, [entry.label, entry.words, ...entry.facts.map(({ text }) => text)].join(' ')),
-    ]),
-  );
+  const shared = new Map(entries.map((entry) => [entry, sharing(asked, keptText(entry))]));
   return [...entries].sort(
     (one, other) =>
       (shared.get(other) ?? 0) - (shared.get(one) ?? 0) || other.createdAt - one.createdAt,

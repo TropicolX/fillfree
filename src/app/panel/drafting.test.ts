@@ -162,6 +162,24 @@ describe('the story each question of an application has (no story twice)', () =>
     expect(storyEach(both, [newer], asking, new Map())).toEqual(new Map([[DISAGREED, newer.id]]));
   });
 
+  it('gives a story first to the question it fits best, though another comes before it', () => {
+    const story = { questionKinds: ['a-time-when'] };
+    const other = entry('stories', story);
+    const automated = entry('stories', {
+      ...story,
+      words: 'I automated the ferry rota with a script, so nobody filled it in by hand.',
+    });
+    const adapted = 'Tell us about a time you had to adapt quickly.';
+    const automating = 'Tell us about a time you automated a manual process.';
+
+    expect(storyEach([adapted, automating], [other, automated], asking, new Map())).toEqual(
+      new Map([
+        [automating, automated.id],
+        [adapted, other.id],
+      ]),
+    );
+  });
+
   it('counts only stories: an entry on another shelf answers every question it fits', () => {
     const howIWork = entry('how-i-work', { words: 'I write the plan down before the shift.' });
     const asked = ['What’s your working style?', 'How do you like to work?'];
