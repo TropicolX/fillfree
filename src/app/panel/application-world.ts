@@ -1,5 +1,6 @@
 import { fitWords } from '../../engine/fit';
 import { BankEntry } from '../../bank/entry';
+import { settle } from '../../bank/settle';
 import type { Answers } from '../../engine/plan';
 import type { FormPage } from '../../engine/run';
 import { MessageError } from '../../messaging/protocol';
@@ -112,6 +113,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     cannotKeepStory: false,
     storiesInBank: false,
     storiesHeld: null,
+    settled: [],
+    cannotSettle: false,
     heard: undefined,
     hearings: [],
     heardWho: [],
@@ -368,6 +371,16 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         return held === null
           ? Promise.resolve(save())
           : new Promise<void>((go) => held.push(go)).then(save);
+      },
+      settle: (id, settled) => {
+        if (world.cannotSettle) return Promise.reject(new Error('The store can’t be written to.'));
+        world.settled.push([id, settled]);
+        if (world.bank !== 'unreadable') {
+          world.bank = world.bank.map((entry) =>
+            entry.id === id ? settle(entry, settled) : entry,
+          );
+        }
+        return Promise.resolve();
       },
       hear: (words, told, application) => {
         world.hearings.push(words);

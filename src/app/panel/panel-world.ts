@@ -1,5 +1,6 @@
 import type { UsageApplication } from '../../ai/usage-log';
 import type { BankEntry, StoryFields } from '../../bank/entry';
+import type { Settled } from '../../bank/settle';
 import type { CompanyHere } from '../../companies/here';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 import type { Theirs } from '../../companies/leftover';
@@ -113,6 +114,10 @@ export interface World {
   storiesInBank: boolean;
   /** Each story's save, held until the test lets it go; none is held where it's `null`. */
   storiesHeld: (() => void)[] | null;
+  /** What each one tap question kept, on the entry by its ID, in `bank` as the real bank does. */
+  settled: [string, Settled][];
+  /** Whether keeping what a one tap question was told fails, as a store that can't be written to. */
+  cannotSettle: boolean;
   /** What the person's AI hears in a story, that it fails, or that they have none (`undefined`). */
   heard: readonly string[] | 'fails' | undefined;
   /** Each story their AI was asked to hear. */

@@ -60,6 +60,7 @@ const beside = (
   tap: null,
   tellable: {},
   resumable: [],
+  oneTaps: [],
   storyOffer: null,
   drafts: [],
 });

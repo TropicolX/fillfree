@@ -32,6 +32,7 @@ import { ThemeProvider } from '../../app/theme';
 import { categoryOf } from '../../bank/kept';
 import { defaultScope } from '../../bank/entry';
 import { BankRepository } from '../../bank/repository';
+import { settle } from '../../bank/settle';
 import { FilesRepository } from '../../files/files-repository';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
 import { getDb } from '../../storage/db';
@@ -148,6 +149,8 @@ async function start() {
         twoShown: await settings.get('twoVersionsShown'),
       }),
       keep: (story, id) => sources.bank.keepStory(story, id),
+      // What a question's one tap question was told, kept on the entry it asked about.
+      settle: (id, settled) => sources.bank.update(id, (entry) => settle(entry, settled)),
       // What the profile in use names isn't a person (SPEC 4.14): "Harbour Ferries asked me" stays.
       // Who the people in it are goes as the person said on the card.
       // Its request is logged against the application the story is told at.
