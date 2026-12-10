@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
@@ -48,14 +48,19 @@ const toCheck = (count: number) =>
 
 type Shown = ProfileWithDoubts | null | 'unread' | undefined;
 
+/** Whether the page shows that profile. */
+const showing = (shown: Shown, profileId: string): shown is ProfileWithDoubts =>
+  shown !== null && typeof shown === 'object' && shown.profile.id === profileId;
+
 /**
- * The page's state with `profile` in place of the one shown, and its doubts as they are now: a
- * doubt fixed while "Undo" is offered stays fixed once the entry comes back.
+ * The page's state with `profile` as it now is, where it's the one shown, and its doubts as they
+ * are now: a doubt fixed while "Undo" is offered stays fixed once the entry comes back. A change
+ * kept after another profile was chosen leaves that one shown.
  */
 const withProfile =
   (profile: Profile) =>
   (shown: Shown): Shown =>
-    shown !== null && typeof shown === 'object' ? { ...shown, profile } : shown;
+    showing(shown, profile.id) ? { ...shown, profile } : shown;
 
 /**
  * The Profiles page (SPEC 4.2; DESIGN.md section 7): the profile in use, in the panel setup's
@@ -77,11 +82,14 @@ export function ProfilesPage({
   const [shown, setShown] = useState<Shown>();
   /** Every profile, and the one forms get. */
   const [listed, setListed] = useState<{ names: readonly ProfileName[]; inUse: string }>();
+  /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
+  const chosen = useRef<string>(undefined);
   useEffect(() => {
     let reading = true;
     Promise.all([read(), list()]).then(
       ([inUse, names]) => {
         if (!reading) return;
+        chosen.current = inUse?.profile.id;
         setShown(inUse);
         setListed(inUse === null ? undefined : { names, inUse: inUse.profile.id });
       },
@@ -144,9 +152,13 @@ export function ProfilesPage({
           shown={profile.id}
           inUse={listed.inUse}
           onShow={async (profileId) => {
+            chosen.current = profileId;
             const opened = await open(profileId).catch(() => null);
-            if (opened === null) showToast({ text: withCode(ERRORS.profileUnopened) });
-            else setShown(opened);
+            if (chosen.current !== profileId) return;
+            if (opened === null) {
+              chosen.current = profile.id;
+              showToast({ text: withCode(ERRORS.profileUnopened) });
+            } else setShown(opened);
           }}
           onUse={async () => {
             try {
@@ -155,7 +167,7 @@ export function ProfilesPage({
               showToast({ text: withCode(ERRORS.profileUnused) });
               return false;
             }
-            setListed({ ...listed, inUse: profile.id });
+            setListed((now) => now && { ...now, inUse: profile.id });
             return true;
           }}
         />
@@ -170,7 +182,8 @@ export function ProfilesPage({
           profile={profile}
           unsure={unsure}
           onFix={async (field, values) => {
-            setShown(await fix(profile.id, field, values));
+            const fixed = await fix(profile.id, field, values);
+            setShown((now) => (showing(now, profile.id) ? fixed : now));
           }}
           onRemove={async ({ field, line, name }) => {
             const taken = await remove(profile.id, field);
@@ -180,11 +193,13 @@ export function ProfilesPage({
               text: `Removed ${name}.`,
               undo: async () => {
                 const back = await restore(profile.id, taken.removed);
-                // Back where it was, its "Edit" has focus, taken before the toast closes and the
-                // region hands focus back.
                 flushSync(() => {
                   setShown(withProfile(back));
                 });
+                // Put back after another profile was chosen, it's there when this one is again.
+                if (chosen.current !== profile.id) return;
+                // Back where it was, its "Edit" has focus, taken before the toast closes and the
+                // region hands focus back.
                 document
                   .querySelector<HTMLElement>(
                     `[data-edit="${CSS.escape(line)}"], [data-fix^="${CSS.escape(line)}."]`,

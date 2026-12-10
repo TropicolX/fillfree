@@ -108,6 +108,19 @@ function both(overrides: Partial<ProfileServices> = {}): ProfileServices {
     read: vi.fn(() => Promise.resolve(withDoubts(inUse))),
     list: vi.fn(() => Promise.resolve([...kept.values()].map(({ id, name }) => ({ id, name })))),
     open: vi.fn((id: string) => Promise.resolve(withDoubts(id))),
+    remove: vi.fn((id: string, field: string) => {
+      const profile = kept.get(id);
+      const taken = profile === undefined ? undefined : removeEntry(profile, field);
+      if (taken !== undefined) kept.set(id, taken.profile);
+      return Promise.resolve(taken);
+    }),
+    restore: vi.fn((id: string, removed: Removed) => {
+      const profile = kept.get(id);
+      if (profile === undefined) return Promise.reject(new Error('Gone'));
+      const back = restoreEntry(profile, removed);
+      kept.set(id, back);
+      return Promise.resolve(back);
+    }),
     putInUse: vi.fn((id: string) => {
       inUse = id;
       return Promise.resolve();
@@ -480,6 +493,36 @@ describe('the Profiles page with more than one profile', () => {
       .toBeVisible();
     await expect
       .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
+      .toBeVisible();
+  });
+
+  it('puts an entry back with Undo after another is shown, and leaves that one shown', async () => {
+    const profiles = both();
+    show(profiles);
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await userEvent.click(
+      page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }),
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Linnea Haverkamp' }));
+    const doubts = page.getByText('2 of these need a look', { exact: false });
+    await expect.element(doubts).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    // The toast closes once the entry is back.
+    await expect
+      .element(page.getByText('Removed Harbour pilot, Saltmarsh Shipping.'))
+      .not.toBeInTheDocument();
+    expect(profiles.restore).toHaveBeenCalledWith('p2', expect.anything());
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+    await expect.element(doubts).toBeVisible();
+
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }))
       .toBeVisible();
   });
 
