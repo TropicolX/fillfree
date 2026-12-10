@@ -70,7 +70,7 @@ export function employerBoard(employer: Employer): Source {
     },
     async jobs(send = fetch) {
       const listed = (await listedOn(board, name, send, eu === true, FEED_WAIT)) ?? [];
-      return listed.flatMap(({ job, title, place }) => {
+      return listed.flatMap(({ job, title, place, ...facts }) => {
         const listing = listingOf({
           source: board,
           sourceId: `${name}/${job}`,
@@ -78,6 +78,7 @@ export function employerBoard(employer: Employer): Source {
           company,
           place,
           listing: pageOf(employer, job),
+          ...facts,
         });
         return listing === undefined ? [] : [listing];
       });

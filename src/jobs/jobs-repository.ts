@@ -74,10 +74,14 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
   }
 }
 
-/** A job with a listing it's kept as seen again: its own words, or its address on another source. */
+/**
+ * A job with a listing it's kept as seen again: its own words and what its source says of it, or
+ * its address on another source.
+ */
 function seenAgain(job: Job, listing: Listing): Job {
   if (job.source === listing.source && job.sourceId === listing.sourceId) {
-    return { ...job, ...listing };
+    // What its source says of it is as it says now: pay it no longer shows isn't kept.
+    return saying(job, listing);
   }
   const alsoOn = job.alsoOn.map((other) =>
     listedKey(other) === listedKey(listing) ? asListed(listing) : other,
@@ -85,13 +89,19 @@ function seenAgain(job: Job, listing: Listing): Job {
   return { ...job, alsoOn };
 }
 
+/** A job as a listing says it: its words, and what its source says of it, none of another's. */
+function saying(job: Job, listing: Listing): Job {
+  const { postedAt, workplace, pay, ...kept } = job;
+  return { ...kept, ...listing };
+}
+
 /**
- * A job with the same job from another source: the employer's own page first, its words the
- * job's, and every other listing kept with it.
+ * A job with the same job from another source: the employer's own page first, its words and what
+ * it says of it the job's, and every other listing kept with it.
  */
 function joined(job: Job, listing: Listing): Job {
   if (employers(listing.listing) && !employers(job.listing)) {
-    return { ...job, ...listing, alsoOn: [asListed(job), ...job.alsoOn] };
+    return { ...saying(job, listing), alsoOn: [asListed(job), ...job.alsoOn] };
   }
   return { ...job, alsoOn: [...job.alsoOn, asListed(listing)] };
 }

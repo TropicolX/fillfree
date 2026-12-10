@@ -78,6 +78,24 @@ describe('the jobs fillfree keeps', () => {
     expect(await jobs.list()).toHaveLength(2);
   });
 
+  it('keeps what a listing’s source says of it as it says now, and none of what it stops saying', async () => {
+    const jobs = new JobsRepository(freshDb());
+    const facts = {
+      postedAt: Date.UTC(2026, 10, 27, 9),
+      workplace: 'hybrid',
+      pay: { currency: 'SEK', min: 42000, max: 48000, per: 'month' },
+    } as const;
+    const first = await jobs.keep({ ...LISTING, ...facts });
+    expect(first).toMatchObject(facts);
+
+    const again = await jobs.keep({ ...LISTING, workplace: 'remote' });
+
+    expect(again).toMatchObject({ id: first.id, workplace: 'remote' });
+    expect(again).not.toHaveProperty('postedAt');
+    expect(again).not.toHaveProperty('pay');
+    expect(await jobs.get(first.id)).toEqual(again);
+  });
+
   it('records where a job is applied to: found, one of several, or not found', async () => {
     const jobs = new JobsRepository(freshDb(), { now: () => 1_000 });
     const { id } = await jobs.keep(LISTING);
@@ -149,8 +167,9 @@ describe('the jobs fillfree keeps', () => {
     it('is kept once, its employer’s page first, with every source’s link', async () => {
       const jobs = new JobsRepository(freshDb());
 
-      await jobs.keep(AGGREGATOR);
-      const kept = await jobs.keep(BOARD);
+      const pay = { currency: 'USD', min: 90000, per: 'year' } as const;
+      await jobs.keep({ ...AGGREGATOR, workplace: 'remote', pay });
+      const kept = await jobs.keep({ ...BOARD, postedAt: Date.UTC(2026, 10, 28) });
 
       expect(await jobs.list()).toHaveLength(1);
       expect(kept).toMatchObject({
@@ -158,7 +177,11 @@ describe('the jobs fillfree keeps', () => {
         listing: BOARD.listing,
         title: 'Senior Fleet Planner',
         alsoOn: [{ source: 'remote-harbour', sourceId: 'rh-90412', listing: LISTING.listing }],
+        // What it says of the job is the employer's page's too, and none of the other's.
+        postedAt: Date.UTC(2026, 10, 28),
       });
+      expect(kept).not.toHaveProperty('workplace');
+      expect(kept).not.toHaveProperty('pay');
       // Seen again from either source, it's the same job; a new address on one is kept.
       await jobs.keep(BOARD);
       const moved = 'https://remote-harbour.example/jobs/rh-90412?moved=1';

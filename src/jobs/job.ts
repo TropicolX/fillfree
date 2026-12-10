@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Posting } from '../boards/posting';
+import { Pay, Workplace } from './facts';
 import { matchOf } from './match';
 
 /** An address of a web page: never a script's, a file's or anything else's. */
@@ -94,6 +95,12 @@ export const JobFields = z.object({
   place: z.string().max(300).default(''),
   /** The listing's own address on its source, which it's shown from, with the source's name. */
   listing: WebAddress,
+  /** When its source says it was posted, where it says (`facts.ts`). */
+  postedAt: Moment.optional(),
+  /** How it's worked, where its source says: remote, hybrid or on site. */
+  workplace: Workplace.optional(),
+  /** What it pays, where its listing says. */
+  pay: Pay.optional(),
   application: Application.default({ state: 'unknown' }),
   /**
    * The same job on other sources, each kept for its own link back and its source's name, as some
