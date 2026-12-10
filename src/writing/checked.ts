@@ -1,5 +1,6 @@
 import { numbersIn } from '../questions/facts';
-import { hasGeneralSums, withoutPointingBack, withoutSizes } from './figures';
+import { figuresGiven, toldIn } from './given';
+import { hasGeneralSums, hasUnconfirmed, withoutPointingBack, withoutSizes } from './figures';
 import { partsLeftOut } from '../questions/parts';
 import { brokenBy, isBulleted, wordsIn, type Broken } from '../questions/rules';
 import {
@@ -211,37 +212,6 @@ function withoutLetter(passages: readonly string[]): string[] {
 const withoutMarkers = (text: string) => text.replace(/^\s*(?:[-•*]|\d+[.)])\s+/gm, '');
 
 /**
- * The figures an answer may say: those in the facts they confirmed where the entry has facts
- * (only confirmed chips reach an answer, SPEC 4.14), else in their own words; and in what they
- * tapped, where and when it happened, the question itself, and the company's hooks they ticked,
- * each in the company's own words, checked against the page it came from.
- */
-function figuresGiven(answering: Answering): Set<string> {
-  const { question, entry, ticked = [] } = answering;
-  const when = [entry.when?.start ?? '', entry.when?.end ?? ''].join(' ');
-  return numbersIn(
-    [
-      toldIn(answering),
-      entry.taps.join('\n'),
-      entry.where?.name ?? '',
-      when,
-      question,
-      ...ticked,
-    ].join('\n'),
-  );
-}
-
-/** What they told, as figures are held to it: the facts they confirmed, else their words. */
-function toldOf({ facts, words }: Answering['entry']): string {
-  const confirmed = facts.filter((fact) => fact.confirmed).map(({ text }) => text);
-  return facts.length > 0 ? confirmed.join('\n') : words;
-}
-
-/** What they told, and what they said for each part of the question. */
-const toldIn = ({ entry, theirParts = [] }: Answering): string =>
-  [toldOf(entry), ...theirParts.map(({ words }) => words)].join('\n');
-
-/**
  * The model's answer as code takes it: each passage plain, a letter's start and end taken off,
  * and joined by a blank line, with the rules it breaks; or, with why, not taken. "One" isn't
  * held to what they gave: it's too common a word ("one night") to be a claim.
@@ -265,7 +235,8 @@ export function checkedAnswer({ parts }: ModelAnswer, answering: Answering): Che
   if (!bullets && passages.some(isBulleted)) return { ok: false, why: 'a list' };
   const words = passages.join('\n\n');
   // A sum made general copied as it was sent ("[a sum in …]") never reaches a form.
-  if (hasGeneralSums(words)) return { ok: false, why: 'a figure they never gave' };
+  if (hasGeneralSums(words) || hasUnconfirmed(words))
+    return { ok: false, why: 'a figure they never gave' };
   if (gapsIn(words, answering).length > 0) return { ok: false, why: 'a gap left for them' };
   const given = figuresGiven(answering);
   // A sum sent by how big it is may be said so ("a six-figure saving"), and only so.
@@ -346,7 +317,8 @@ async function toldPlainly(checked: Checked, answering: Answering, ask: Ask): Pr
   }
   if (leftAsNow(words, answering).length > 0) return { ok: false, why: 'a job left, told as now' };
   // Nor one a rewrite copied in.
-  if (hasGeneralSums(words)) return { ok: false, why: 'a figure they never gave' };
+  if (hasGeneralSums(words) || hasUnconfirmed(words))
+    return { ok: false, why: 'a figure they never gave' };
   // Nor a tone's draft a rewrite made longer, or had name something.
   const toned = toneBroken(words, answering);
   if (toned !== undefined) return { ok: false, why: toned };

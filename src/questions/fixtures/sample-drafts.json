@@ -647,54 +647,39 @@
       "usage": { "inputTokens": 1307, "outputTokens": 287 }
     },
     {
-      "sent": "e6215f0170cc2a4506d920523cd409d5a5aa4934e85288e7eda2c6e2e170ce88",
+      "sent": "9828793224d9a61aa2ff1ae62312dcb79648ca1d3284291c38f02da6a66a86a2",
       "name": "answer",
       "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
-          "At Tarnwell Labs in 2023, I moved our model evaluation from a manual review to an automated pipeline. Prior to that, the review took two researchers most of each Friday.",
-          "The scoring rules were mine. I proposed the move to an automated pipeline and wrote the rules myself. We also agreed in advance which cases would still go to a person, in order to keep judgement where it mattered.",
-          "The review took under an hour, down from most of a Friday for two researchers. It was also run on every change rather than once a week."
+          "Our model evaluation at Tarnwell Labs was a manual review that took researchers most of each Friday, and in 2023 I moved it to an automated pipeline. I was the one who proposed the change.",
+          "I wrote the scoring rules myself. As a team, we agreed in advance which cases would still go to a person, in order to keep judgement where it mattered.",
+          "The review took under an hour, down from most of a Friday. It was also run on every change rather than once a week."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1603, "outputTokens": 653 }
+      "usage": { "inputTokens": 1644, "outputTokens": 752 }
     },
     {
-      "sent": "f4f9e3dc6c150fba88a350fac25fca6dfcf62ee1a7ee0ab048af116adc7a24f0",
+      "sent": "6e03bc1f975cda9138c43220c534d8b12631f113d0171cf3111c36c3cf11b53e",
       "name": "answer",
       "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
       "value": {
         "fits": true,
         "parts": [
-          "An obstacle I did not see coming at Tarnwell Labs was a problem in our data, which threatened a paper we were preparing for a workshop.",
+          "An overlap in our data that I did not see coming threatened a paper my team and I had prepared at Tarnwell Labs.",
           "Our goal was to present our forecasting results at a workshop in March.",
-          "Shortly prior to the deadline, I found that the test data overlapped with the training data.",
+          "Prior to the deadline, I found that the test data overlapped with the training data.",
           "I did not submit the paper as it stood. Instead, we rebuilt the split, reran every experiment and reported the smaller improvement.",
           "The paper was accepted, and the reviewers noted the care taken over the evaluation."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1600, "outputTokens": 935 }
+      "usage": { "inputTokens": 1640, "outputTokens": 607 }
     }
   ],
   "Tomás": [
-    {
-      "sent": "07630f974ce4a593dc2854c66f160cd6872b31aacbe3e064d214e028b41f7631",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "In 2023 at Pinemark Games, our cost per install basically doubled in two months, and nobody really owned the problem. We got marketing, product and data in one room and looked at every step from the ad to the first game. That is how we found the store page was still showing old screenshots, and that was costing us a lot of installs.",
-          "We decided to ship new screenshots first instead of waiting for the full store page redesign. The rest of the fixes could come later.",
-          "We gave up doing the redesign all in one go. The other fixes to the page waited until after the screenshots were live.",
-          "We measured it by the cost per install, the same number that told us something was wrong. It went down by 40% in six weeks."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1495, "outputTokens": 542 }
-    },
     {
       "sent": "3802dfc4b4d452a53f39574f4bc89bd8fc6b20df9f92493c7115736c61ef4388",
       "name": "answer",
@@ -914,6 +899,21 @@
       },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 1571, "outputTokens": 424 }
+    },
+    {
+      "sent": "9545178cc613205ede1a14de58805dc0d087ba285615bc8361d48dd832b6a51e",
+      "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
+      "value": {
+        "parts": [
+          "At Pinemark Games in 2023, our cost per install basically doubled within a few months, and nobody really owned the problem. We got marketing, product and data in one room and looked at every step from the ad to the first game. That is how we found the store page was still showing old screenshots, and that was costing us a lot of installs.",
+          "We decided to ship new screenshots first instead of waiting for the full store page redesign.",
+          "We gave up fixing everything at once in the full redesign. The rest of the page was fixed later.",
+          "We measured it by cost per install, the same number that had doubled. It went down by 40% in six weeks."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1536, "outputTokens": 500 }
     }
   ]
 }

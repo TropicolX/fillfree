@@ -23,7 +23,7 @@ import {
   type Answering,
   type Told,
 } from './write';
-import { SUMS_WORDS } from './figures';
+import { SUMS_WORDS, UNCONFIRMED, UNCONFIRMED_WORDS } from './figures';
 
 /** A made-up deck officer's story, as the story card keeps one. */
 const STORY = 'Two of the crew left in launch week, so I ran the handover and we sailed on time.';
@@ -83,7 +83,8 @@ describe('the request that writes an answer', () => {
     expect(user).toContain(
       [
         block('the question on the application form', answering.question),
-        block('what they told fillfree, in their own words', STORY),
+        // No fact they confirmed gives the crew's "two", so it's held back.
+        block('what they told fillfree, in their own words', STORY.replace('Two', UNCONFIRMED)),
         block('what they tapped on fillfree’s cards', 'Shipped on time'),
         block('facts they confirmed', 'ran the handover'),
       ].join('\n\n'),
@@ -98,6 +99,7 @@ describe('the request that writes an answer', () => {
       'The question asks one thing: write one passage.',
       'Keep it short: a few sentences for each part, and no more than it takes.',
       `${POLISHED} Spell as they do.`,
+      UNCONFIRMED_WORDS,
       'Write the answer in English, whatever language their own words are in.',
       'Write the answer.',
     ]);
@@ -313,6 +315,45 @@ describe('the request that writes an answer', () => {
     });
     expect(user).toContain('I wrote it in Ruby, and my manager reviewed it.');
     expect(user).not.toContain('Okafor');
+  });
+
+  it('holds back from their words a figure no fact they confirmed gives, where they have facts', async () => {
+    const words =
+      'Two researchers spent most of each Friday on the review. It takes under an hour now, ' +
+      'and we saved £30k.';
+    const heard = await asked({
+      question: 'Tell us about a time you automated something.',
+      entry: entry({
+        words,
+        facts: [
+          {
+            id: 'f1',
+            text: 'The review takes under an hour, down from most of a Friday',
+            confirmed: true,
+          },
+          { id: 'f2', text: 'Saved £30k a year', confirmed: true },
+          { id: 'f3', text: '2 researchers on it', confirmed: false },
+        ],
+      }),
+    });
+    expect(heard.user).toContain(
+      `${UNCONFIRMED} researchers spent most of each Friday on the review. It takes under an ` +
+        'hour now, and we saved [a sum in the tens of thousands of pounds].',
+    );
+    expect(heard.user).toContain(UNCONFIRMED_WORDS);
+
+    // One the question gives is theirs to say, and with no facts, every figure in their words is.
+    const asking = await asked({
+      question: 'Tell us about a time two of you shared the work.',
+      entry: entry({ words, facts: [{ id: 'f1', text: 'Took under an hour', confirmed: true }] }),
+    });
+    expect(asking.user).toContain('Two researchers spent most of each Friday');
+    const told = await asked({
+      question: 'Tell us about a time you automated something.',
+      entry: entry({ words }),
+    });
+    expect(told.user).toContain('Two researchers spent most of each Friday');
+    expect(told.user).not.toContain(UNCONFIRMED_WORDS);
   });
 
   it('sends their sums of money by how big they are, unless they keep them as told', async () => {

@@ -124,14 +124,29 @@ const NUMBER = new RegExp(
  */
 export const numbersIn = (words: string): Set<string> =>
   new Set(
-    [...words.matchAll(NUMBER)].map(([, said = '', scale = '', short = '']) => {
-      const word = IN_WORDS[said.toLowerCase()];
-      const base = word === undefined ? numberOf(said) : Number(word);
-      const by = (scale || short).trim().toLowerCase();
-      if (by === '%' || by === 'percent' || by === 'per cent') return `${String(base)}%`;
-      return String(base * (SCALES[by] ?? 1));
-    }),
+    [...words.matchAll(NUMBER)].map(([, said = '', scale = '', short = '']) =>
+      valueOf(said, scale, short),
+    ),
   );
+
+/** What a number `NUMBER` found is worth, its scale multiplied in, a share kept as one. */
+function valueOf(said: string, scale: string, short: string): string {
+  const word = IN_WORDS[said.toLowerCase()];
+  const base = word === undefined ? numberOf(said) : Number(word);
+  const by = (scale || short).trim().toLowerCase();
+  if (by === '%' || by === 'percent' || by === 'per cent') return `${String(base)}%`;
+  return String(base * (SCALES[by] ?? 1));
+}
+
+/**
+ * Some words with each number they say that isn't `given` put as `marker`, its scale with it
+ * ("30k", "40%"). "One" stays, as too common a word to be a claim ("one night").
+ */
+export const heldBack = (words: string, given: ReadonlySet<string>, marker: string): string =>
+  words.replace(NUMBER, (whole: string, said?: string, scale?: string, short?: string) => {
+    const value = valueOf(said ?? '', scale ?? '', short ?? '');
+    return value === '1' || given.has(value) ? whole : marker;
+  });
 
 /**
  * Claims a fact can make stronger than the story did, each with every form of its verb: a fact

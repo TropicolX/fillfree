@@ -8,7 +8,16 @@ import { partsOf } from '../questions/parts';
 import { rulesOf, type Rule } from '../questions/rules';
 import { themeOf } from '../questions/themes';
 import type { Rewritten } from './not-quite';
-import { hasGeneralSums, madeGeneral, SUMS_WORDS } from './figures';
+import {
+  hasGeneralSums,
+  hasUnconfirmed,
+  madeGeneral,
+  SUMS_WORDS,
+  UNCONFIRMED,
+  UNCONFIRMED_WORDS,
+} from './figures';
+import { figuresGiven } from './given';
+import { heldBack } from '../questions/facts';
 import { keptIn, namesIn, peopleIn, saidByRole } from './people';
 import { timingOf, type Jobs, type Timing } from './tense';
 import type { Polish } from './voice';
@@ -408,6 +417,16 @@ export function sayingOf(answering: Answering): (text: string) => string {
   return (text) => saidByRole(sums(text), people, leave);
 }
 
+/**
+ * Their words as the request sends them: where they have facts, a figure no fact they confirmed
+ * gives is held back (`UNCONFIRMED`), as the check would refuse a draft that said it (SPEC 4.14:
+ * only confirmed chips reach an answer).
+ */
+const confirmedIn = (answering: Answering): string =>
+  answering.entry.facts.length === 0
+    ? answering.entry.words
+    : heldBack(answering.entry.words, figuresGiven(answering), UNCONFIRMED);
+
 /** What the entry gives the model, each as the data it is, never as instructions. */
 function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
   const {
@@ -443,7 +462,7 @@ function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
             answering.tone === undefined
               ? 'what they told fillfree, in their own words'
               : 'their own answer to the question, as they wrote it',
-          text: theirs(entry.words),
+          text: theirs(confirmedIn(answering)),
         },
     ...theirParts.map(({ part, words }) => ({
       source: `what they said for “${part}”, in their own words`,
@@ -474,6 +493,12 @@ function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
   return pages.filter((page) => page !== undefined);
 }
 
+/** Which of their figures the pages send by a marker: sums made general, and figures held back. */
+interface Marked {
+  sums: boolean;
+  held: boolean;
+}
+
 /**
  * What to write, in fillfree's words: where and when, the parts, the rules and the language; and,
  * where two versions are asked for, how each sounds, with nothing else between them.
@@ -493,7 +518,7 @@ function taskOf(
   }: Answering,
   { parts, rules, language }: Asked,
   versions?: Versions,
-  sums = false,
+  marked: Marked = { sums: false, held: false },
   fit = false,
 ): string {
   const when = whenWords(entry.when);
@@ -527,7 +552,8 @@ function taskOf(
     `${tone === undefined ? POLISH_WORDS[polish] : TONE_WORDS} ${spellingWords(voice)}`,
     changes.length === 0 ? undefined : CHANGES_WORDS,
     found === undefined ? undefined : FOUND_WORDS[found],
-    sums ? SUMS_WORDS : undefined,
+    marked.sums ? SUMS_WORDS : undefined,
+    marked.held ? UNCONFIRMED_WORDS : undefined,
     writeIn(language),
     versions === undefined ? 'Write the answer.' : 'Write both versions.',
   ]
@@ -574,8 +600,11 @@ function writing<T>(
   const asked = askedOf(sent);
   const pages = pagesOf(sent, asked);
   const size = pages.reduce((sum, { text }) => sum + text.length, 0);
-  const sums = pages.some(({ text }) => hasGeneralSums(text));
-  const task = taskOf(sent, asked, how.versions, sums, asksFit(sent));
+  const marked = {
+    sums: pages.some(({ text }) => hasGeneralSums(text)),
+    held: pages.some(({ text }) => hasUnconfirmed(text)),
+  };
+  const task = taskOf(sent, asked, how.versions, marked, asksFit(sent));
   const system = toned ? TONE_SYSTEM : WRITE_SYSTEM;
   return {
     name: how.name,

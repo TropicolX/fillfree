@@ -4,6 +4,7 @@ import { runTask, type Task } from '../ai/run-task';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { BankEntry } from '../bank/entry';
 import { checkedAnswer, opensStock, writeAnswer, writeTwo } from './checked';
+import { UNCONFIRMED } from './figures';
 import { typedOnCard, type Answering, type Told } from './write';
 
 /** A made-up deck officer's story, as the story card keeps one. */
@@ -417,6 +418,20 @@ describe('a draft as code takes it', () => {
       'I led the ten.',
     ])
       expect(check([count], told), count).toEqual({ ok: false, why: 'a figure they never gave' });
+  });
+
+  it('takes no draft that copies a figure held back as it was sent', () => {
+    const told = answering(ONE_PART, {
+      words: 'Two researchers ran the review, and I rewrote it.',
+      facts: [{ id: 'f1', text: 'Rewrote the review', confirmed: true }],
+    });
+    expect(check([`${UNCONFIRMED} researchers ran the review, and I rewrote it.`], told)).toEqual({
+      ok: false,
+      why: 'a figure they never gave',
+    });
+    expect(check(['The researchers ran the review, and I rewrote it.'], told)).toMatchObject({
+      ok: true,
+    });
   });
 
   it('holds a draft to the figures they confirmed as their language writes them', () => {
