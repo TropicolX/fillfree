@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
+import type { TakenOut } from '../../profiles/profiles-repository';
 import { Highlighter } from '../../ui/components/Brand';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState } from '../../ui/components/States';
@@ -25,6 +26,13 @@ export interface ProfileServices {
   putInUse: (profileId: string) => Promise<void>;
   /** Gives a profile a new name; resolves with the profile as it now is. */
   rename: (profileId: string, name: string) => Promise<Profile>;
+  /**
+   * Deletes a profile and what's kept to it alone, handing forms another where they got it;
+   * resolves with all of it, for "Undo", and nothing where it's already gone.
+   */
+  deleteProfile: (profileId: string) => Promise<TakenOut | undefined>;
+  /** Puts back a profile "Delete" took out, as it was. */
+  putBack: (taken: TakenOut) => Promise<void>;
   /** Keeps a change to a field; resolves with the profile and its doubts as they now are. */
   fix: (
     profileId: string,
@@ -41,6 +49,10 @@ export interface ProfileServices {
   /** Opens setup's resume step, for someone with no profile yet. */
   addResume: () => void;
 }
+
+/** What the toast says once a profile is deleted: and, where forms got it, which they get now. */
+const deletedWords = ({ inUseNow }: TakenOut) =>
+  inUseNow ? `Profile deleted. Forms get ${inUseNow.name} now.` : 'Profile deleted.';
 
 /** "2 of these need a look. They’re on the highlighter." */
 const toCheck = (count: number) =>
@@ -76,6 +88,8 @@ export function ProfilesPage({
   open,
   putInUse,
   rename,
+  deleteProfile,
+  putBack,
   fix,
   remove,
   restore,
@@ -87,6 +101,30 @@ export function ProfilesPage({
   const [listed, setListed] = useState<{ names: readonly ProfileName[]; inUse: string }>();
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
+  const page = useRef<HTMLDivElement>(null);
+  /**
+   * Reads every profile again, as a delete or its "Undo" changes them, and shows `showing`, else
+   * the one forms get.
+   */
+  const reread = async (showing?: string) => {
+    const [inUse, names] = await Promise.all([read(), list()]);
+    const shownNow =
+      showing === undefined || showing === inUse?.profile.id
+        ? inUse
+        : ((await open(showing)) ?? inUse);
+    chosen.current = shownNow?.profile.id;
+    flushSync(() => {
+      setShown(shownNow);
+      setListed(inUse === null ? undefined : { names, inUse: inUse.profile.id });
+    });
+  };
+  /** Focus on the select, or on the page's title where one profile is left and there's none. */
+  const focusSwitch = () => {
+    (
+      page.current?.querySelector<HTMLElement>(`.${CSS.escape(styles['switch'] ?? '')} button`) ??
+      document.querySelector<HTMLElement>('h1')
+    )?.focus();
+  };
   useEffect(() => {
     let reading = true;
     Promise.all([read(), list()]).then(
@@ -147,7 +185,7 @@ export function ProfilesPage({
   const { profile, unsure } = shown;
   const count = doubtsIn(profile, unsure).length;
   return (
-    <div className={styles['page']}>
+    <div ref={page} className={styles['page']}>
       {lead}
       {listed !== undefined && listed.names.length > 1 && (
         <ProfileSwitch
@@ -185,6 +223,37 @@ export function ProfilesPage({
                   ),
                 },
             );
+          }}
+          onDelete={async () => {
+            const gone = profile.id;
+            let taken: TakenOut | undefined;
+            try {
+              taken = await deleteProfile(gone);
+            } catch {
+              showToast({ text: withCode(ERRORS.profileUndeleted) });
+              return;
+            }
+            await reread().catch(() => {
+              setShown('unread');
+            });
+            focusSwitch();
+            // Already gone, as from another tab: there's nothing to put back.
+            if (taken === undefined) return;
+            const back = taken;
+            // Where it can't be put back, the toast says so, and its "Undo" tries again.
+            const undo = async () => {
+              try {
+                await putBack(back);
+              } catch {
+                showToast({ text: withCode(ERRORS.profileUnrestored), undo });
+                return;
+              }
+              await reread(gone).catch(() => {
+                setShown('unread');
+              });
+              focusSwitch();
+            };
+            showToast({ text: deletedWords(taken), undo });
           }}
         />
       )}

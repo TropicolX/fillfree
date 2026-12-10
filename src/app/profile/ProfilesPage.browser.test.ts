@@ -7,6 +7,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
+import type { TakenOut } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
 import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
@@ -81,6 +82,22 @@ function services(
       kept = { ...kept, profile: { ...kept.profile, name } };
       return Promise.resolve(kept.profile);
     }),
+    deleteProfile: vi.fn(() => {
+      if (kept === null) return Promise.resolve(undefined);
+      const taken: TakenOut = {
+        profile: kept.profile,
+        entries: [],
+        files: [],
+        changes: [],
+        inUseNow: null,
+      };
+      kept = null;
+      return Promise.resolve(taken);
+    }),
+    putBack: vi.fn(({ profile }: TakenOut) => {
+      kept = { profile, unsure: [] };
+      return Promise.resolve();
+    }),
     addResume: vi.fn(),
     ...overrides,
   };
@@ -136,6 +153,22 @@ function both(overrides: Partial<ProfileServices> = {}): ProfileServices {
       const renamed = { ...profile, name };
       kept.set(id, renamed);
       return Promise.resolve(renamed);
+    }),
+    // As the repository does: where forms got it, the one made most recently of the rest.
+    deleteProfile: vi.fn((id: string) => {
+      const profile = kept.get(id);
+      if (profile === undefined) return Promise.resolve(undefined);
+      kept.delete(id);
+      const taken: TakenOut = { profile, entries: [], files: [], changes: [] };
+      if (inUse !== id) return Promise.resolve(taken);
+      const latest = [...kept.values()].sort((one, other) => other.createdAt - one.createdAt)[0];
+      inUse = latest?.id ?? '';
+      return Promise.resolve({ ...taken, inUseNow: latest ?? null });
+    }),
+    putBack: vi.fn((taken: TakenOut) => {
+      kept.set(taken.profile.id, taken.profile);
+      if (taken.inUseNow !== undefined) inUse = taken.profile.id;
+      return Promise.resolve();
     }),
     ...overrides,
   });
@@ -601,6 +634,82 @@ describe('the Profiles page with more than one profile', () => {
       .toHaveTextContent('fillfree couldn’t rename the profile. Try again.');
     await expectReportIt('E131', 'profiles');
     await expect.element(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Deck roles');
+  });
+
+  it('deletes the one shown at once, and puts it back with Undo', async () => {
+    const profiles = both();
+    show(profiles);
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }))
+      .toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Delete', exact: true }));
+
+    await expect.element(page.getByText('Profile deleted.', { exact: true })).toBeVisible();
+    expect(profiles.deleteProfile).toHaveBeenCalledWith('p2');
+    // One is left: the one forms get, with no select, and focus on the page's title.
+    await expect.element(page.getByText('2 of these need a look', { exact: false })).toBeVisible();
+    expect(profileSelect().elements()).toHaveLength(0);
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveFocus();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }))
+      .toBeVisible();
+    await expect.element(profileSelect()).toHaveTextContent('Pilotage roles');
+    await expect.element(profileSelect()).toHaveFocus();
+    await expect
+      .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
+      .toBeVisible();
+  });
+
+  it('says which one forms get now where they got the one deleted, and gives it back', async () => {
+    const profiles = both();
+    show(profiles);
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Delete', exact: true }));
+
+    await expect
+      .element(page.getByText('Profile deleted. Forms get Pilotage roles now.'))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }))
+      .toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    await expect.element(page.getByText('2 of these need a look', { exact: false })).toBeVisible();
+  });
+
+  it('says so, with its code, where the one shown can’t be deleted, and keeps it', async () => {
+    const profiles = both({ deleteProfile: vi.fn(() => Promise.reject(new Error('Locked'))) });
+    show(profiles);
+    await userEvent.click(page.getByRole('button', { name: 'Delete', exact: true }));
+
+    await expect
+      .element(page.getByText('fillfree couldn’t delete the profile. Try again. Code E132.'))
+      .toBeVisible();
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+  });
+
+  it('says so where Undo can’t put it back, and its Undo tries again', async () => {
+    const putBack = vi
+      .fn<ProfileServices['putBack']>()
+      .mockRejectedValueOnce(new Error('Locked'))
+      .mockResolvedValue(undefined);
+    show(both({ putBack }));
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await userEvent.click(page.getByRole('button', { name: 'Delete', exact: true }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect
+      .element(page.getByText('fillfree couldn’t put the profile back. Try again. Code E133.'))
+      .toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    expect(putBack).toHaveBeenCalledTimes(2);
   });
 
   it('says so, with its code, where another can’t be read, and stays on the one shown', async () => {

@@ -75,6 +75,8 @@ import {
   profileNames,
   putInUse,
   renameProfile,
+  deleteProfile,
+  undeleteProfile,
   readInUse,
   readProfile,
   removeFromProfile,
@@ -201,6 +203,8 @@ async function start() {
       open: (profileId) => readProfile(profileStores, profileId),
       putInUse: (profileId) => putInUse(profileStores, profileId),
       rename: (profileId, name) => renameProfile(profileStores, profileId, name),
+      deleteProfile: (profileId) => deleteProfile(profileStores, profileId),
+      putBack: (taken) => undeleteProfile(profileStores, taken),
       fix: async (profileId, field, values) => {
         const { profile, summary } = await fixProfile(profileStores, profileId, field, values);
         return { profile, unsure: doubtsOn(summary, profileId) };

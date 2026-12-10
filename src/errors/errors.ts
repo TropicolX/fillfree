@@ -186,6 +186,16 @@ export const ERRORS = {
     cause: 'A profile’s new name, from "Rename profile", couldn’t be saved.',
     words: 'fillfree couldn’t rename the profile. Try again.',
   },
+  profileUndeleted: {
+    code: 'E132',
+    cause: 'A profile deleted on the Profiles page couldn’t be taken out.',
+    words: 'fillfree couldn’t delete the profile. Try again.',
+  },
+  profileUnrestored: {
+    code: 'E133',
+    cause: 'Undoing a profile’s delete didn’t put it back.',
+    words: 'fillfree couldn’t put the profile back. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
