@@ -11,7 +11,7 @@ import type { Unsure } from '../../resume/parse';
 import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
 import type { InUse } from './changes';
-import { applyFix, removeEntry, restoreEntry, type Removed } from './fix-profile';
+import { applyFix, removeEntry, restoreEntry, SKILL_TOO_LONG, type Removed } from './fix-profile';
 import { ProfilesPage, type ProfileServices } from './ProfilesPage';
 
 /*
@@ -206,6 +206,82 @@ describe('the Profiles page', () => {
       .element(page.getByRole('button', { name: 'Edit https://example.org/logbook' }))
       .toHaveFocus();
     await expect.element(page.getByText('Links · 2')).toBeVisible();
+  });
+
+  it('adds skills by Enter or “Add”, each once, and keeps one typed at “Done”', async () => {
+    const skilled = Profile.parse({
+      ...linnea,
+      skills: [
+        { id: 'skill-0', name: 'Radar' },
+        { id: 'skill-1', name: 'Tides' },
+      ],
+    });
+    const profile = services({ profile: skilled, unsure: [] });
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Edit skills' }));
+    const adding = page.getByRole('textbox', { name: 'Add a skill' });
+    await userEvent.fill(adding, 'Pilotage');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('button', { name: 'Remove Pilotage' })).toBeVisible();
+    await expect.element(adding).toHaveValue('');
+    await expect.element(adding).toHaveFocus();
+
+    // Commas add each; one listed already, whatever its case, isn't listed twice.
+    await userEvent.fill(adding, 'Knots, tides');
+    await userEvent.click(page.getByRole('button', { name: 'Add', exact: true }));
+    await expect.element(page.getByRole('button', { name: 'Remove Knots' })).toBeVisible();
+    expect(page.getByRole('button', { name: /^Remove tides$/iu }).elements()).toHaveLength(1);
+
+    await userEvent.click(page.getByRole('button', { name: 'Remove Pilotage' }));
+    await userEvent.fill(adding, 'Charts');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+
+    await expect.element(page.getByText('Skills · 4')).toBeVisible();
+    for (const name of ['Radar', 'Tides', 'Knots', 'Charts']) {
+      await expect.element(page.getByText(name, { exact: true })).toBeVisible();
+    }
+    expect(page.getByText('Pilotage', { exact: true }).elements()).toHaveLength(0);
+    expect(profile.fix).toHaveBeenCalledOnce();
+  });
+
+  it('adds no name too long to be a skill, and says so until it is shortened', async () => {
+    const skilled = Profile.parse({ ...linnea, skills: [{ id: 'skill-0', name: 'Radar' }] });
+    const profile = services({ profile: skilled, unsure: [] });
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Edit skills' }));
+    const adding = page.getByRole('textbox', { name: 'Add a skill' });
+    await userEvent.fill(adding, `Knots, ${'x'.repeat(101)}`);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByText(SKILL_TOO_LONG)).toBeVisible();
+    await expect.element(adding).toHaveAttribute('aria-invalid', 'true');
+    expect(page.getByRole('button', { name: 'Remove Knots' }).elements()).toHaveLength(0);
+
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect.element(page.getByText(SKILL_TOO_LONG)).toBeVisible();
+    expect(profile.fix).not.toHaveBeenCalled();
+
+    // A long list of short names is fine: only each name is held to a skill's length.
+    const names = [
+      'Knots',
+      'Charts',
+      'Star sights',
+      'Ship handling',
+      'Mooring',
+      'Cargo stowage',
+      'Ballast control',
+      'Watchkeeping',
+      'Port state control',
+      'Tide tables',
+    ];
+    await userEvent.fill(adding, names.join(', '));
+    expect(page.getByText(SKILL_TOO_LONG).elements()).toHaveLength(0);
+    await userEvent.keyboard('{Enter}');
+    for (const name of names) {
+      await expect.element(page.getByRole('button', { name: `Remove ${name}` })).toBeVisible();
+    }
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect.element(page.getByText('Skills · 11')).toBeVisible();
+    expect(profile.fix).toHaveBeenCalledOnce();
   });
 
   it('takes out an entry, and puts it back with Undo', async () => {

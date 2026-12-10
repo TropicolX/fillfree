@@ -210,6 +210,32 @@ export function newEntryField(list: AddableList): string {
   return `${list}.${ID_PREFIX[list]}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
+/** The longest a skill's name is: one longer is a sentence. */
+export const SKILL_LONGEST = 100;
+
+/** What's said of a skill too long to be one: likely a few written without commas. */
+export const SKILL_TOO_LONG = `A skill is ${String(SKILL_LONGEST)} characters at most: put commas between them.`;
+
+/** The names written in a field of skills, as commas part them. */
+export const skillsIn = (text: string): string[] =>
+  text
+    .split(',')
+    .map((each) => each.trim())
+    .filter((each) => each !== '');
+
+/** What a fix holds a line each, as skills' ids are, without the empty ones. */
+export const linesOf = (text: string): string[] => text.split('\n').filter((line) => line !== '');
+
+/** Skills added by name at the end of the profile's, each once, however it's written. */
+function addSkills(profile: Profile, names: readonly string[]): void {
+  const known = new Set(profile.skills.map(({ name }) => name.toLowerCase()));
+  for (const name of names.map((each) => each.trim())) {
+    if (name === '' || name.length > SKILL_LONGEST || known.has(name.toLowerCase())) continue;
+    known.add(name.toLowerCase());
+    profile.skills.push(Skill.parse({ id: `skill-${crypto.randomUUID().slice(0, 8)}`, name }));
+  }
+}
+
 /** Points as a fix holds them: a list in JSON, or nothing when there are none. */
 export const pointsText = (points: readonly string[]): string =>
   points.length === 0 ? '' : JSON.stringify(points);
@@ -299,9 +325,14 @@ export function checkFix(
       .map((each) => each.trim())
       .filter((each) => each !== '');
     if (pieces.length === 0) errors['skills'] = 'Write a skill, or a few with commas between.';
-    else if (pieces.some((each) => each.length > 100)) {
-      errors['skills'] = 'A skill is 100 characters at most: put commas between them.';
-    }
+    else if (pieces.some((each) => each.length > SKILL_LONGEST)) errors['skills'] = SKILL_TOO_LONG;
+  }
+  // A skill written in "Add a skill" and not yet added is kept at "Done", so it's checked as one.
+  if (
+    field === 'skills' &&
+    skillsIn(values['adding'] ?? '').some((each) => each.length > SKILL_LONGEST)
+  ) {
+    errors['adding'] = SKILL_TOO_LONG;
   }
   // A whole role or degree is named: it can't be kept, or added, with dates alone.
   const [, list, , part] = ENTRY.exec(field) ?? [];
@@ -359,19 +390,15 @@ export function applyFix(
           .slice(0, most);
   const next = structuredClone(profile);
   if (field === 'skills.new') {
-    const known = new Set(next.skills.map(({ name }) => name.toLowerCase()));
-    for (const name of (given['skills'] ?? '').split(/[,\n]/).map((each) => each.trim())) {
-      // A skill is a name, not a sentence: one too long for one is left out.
-      if (name === '' || name.length > 100 || known.has(name.toLowerCase())) continue;
-      known.add(name.toLowerCase());
-      next.skills.push(Skill.parse({ id: `skill-${crypto.randomUUID().slice(0, 8)}`, name }));
-    }
+    addSkills(next, (given['skills'] ?? '').split(/[,\n]/));
     return next;
   }
   if (field === 'skills') {
-    // Only removing: the skills kept are the ones still listed.
-    const kept = new Set((values['skills'] ?? '').split('\n'));
+    // The skills kept are the ones still listed, then those added, and one written in "Add a
+    // skill" and not yet added, as what's typed before "Done" is kept.
+    const kept = new Set(linesOf(values['skills'] ?? ''));
     next.skills = next.skills.filter(({ id }) => kept.has(id));
+    addSkills(next, [...linesOf(values['added'] ?? ''), ...skillsIn(values['adding'] ?? '')]);
     return next;
   }
   if (field.startsWith('contact')) {

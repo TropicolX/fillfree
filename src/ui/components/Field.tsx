@@ -30,10 +30,21 @@ export interface FieldProps extends Omit<TextFieldProps, 'className' | 'style' |
    * Nothing there where it's left out, or empty.
    */
   end?: ReactNode;
+  /** A button beside the box, such as "Add", so an error under them doesn't move it. */
+  action?: ReactNode;
 }
 
 /** A labelled text field with its help or error (DESIGN.md section 6). */
-export function Field({ label, help, error, placeholder, multiline, end, ...props }: FieldProps) {
+export function Field({
+  label,
+  help,
+  error,
+  placeholder,
+  multiline,
+  end,
+  action,
+  ...props
+}: FieldProps) {
   const input = [styles['input'], multiline && styles['textarea']].filter(Boolean).join(' ');
   // A text area is as tall as what's in it, set from outside or typed, so all of it shows.
   const area = useRef<HTMLTextAreaElement>(null);
@@ -61,12 +72,12 @@ export function Field({ label, help, error, placeholder, multiline, end, ...prop
       {({ isInvalid }) => (
         <>
           {label !== undefined && <Label className={styles['label']}>{label}</Label>}
-          {end === undefined || end === null ? (
-            box
+          {action === undefined ? (
+            withEnd(box, end)
           ) : (
-            <div className={styles['withEnd']}>
-              {box}
-              {end}
+            <div className={styles['withAction']}>
+              {withEnd(box, end)}
+              {action}
             </div>
           )}
           {help !== undefined && !isInvalid && (
@@ -80,6 +91,17 @@ export function Field({ label, help, error, placeholder, multiline, end, ...prop
     </TextField>
   );
 }
+
+/** The box, with its control in its end where it has one. */
+const withEnd = (box: ReactNode, end: ReactNode) =>
+  end === undefined || end === null ? (
+    box
+  ) : (
+    <div className={styles['withEnd']}>
+      {box}
+      {end}
+    </div>
+  );
 
 /**
  * A field's error, with an icon so colour isn't the only sign: one from outside the field, or

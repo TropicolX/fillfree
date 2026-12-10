@@ -9,7 +9,6 @@ import { Checkbox } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import { Menu, MenuTrigger } from '../../ui/components/Menu';
 import { at } from '../../ui/components/moment';
-import { RemovableTags } from '../../ui/components/Tags';
 import moment from '../../ui/components/moment.module.css';
 import { preview } from './preview';
 import {
@@ -24,6 +23,7 @@ import {
   type FixField,
 } from './fix-profile';
 import { PointsField } from './PointsField';
+import { SkillsField } from './SkillsField';
 import styles from './profile-panel.module.css';
 
 /**
@@ -88,6 +88,7 @@ function FixEditor({
   fields,
   start,
   skills = [],
+  addsSkills = false,
   onDone,
   onCancel,
   removal,
@@ -97,6 +98,8 @@ function FixEditor({
   start: Record<string, string>;
   /** The profile's skills, for a fix that removes some. */
   skills?: readonly { id: string; name: string }[];
+  /** Whether skills are added here too, as on the whole profile. */
+  addsSkills?: boolean;
   onDone: (values: Record<string, string>) => Promise<void>;
   onCancel: () => void;
   /** "Remove this role", for an editor whose entry can be taken out of the profile. */
@@ -144,24 +147,18 @@ function FixEditor({
   /** A field, drawn as its kind is: tags, points, a checkbox, or a text field. */
   const one = ({ name, label, max, maxItems, multiline, long, kind }: FixField) =>
     kind === 'tags' ? (
-      <div key={name} className={styles['wide']}>
-        <RemovableTags
-          label={label}
-          items={(values[name] ?? '')
-            .split('\n')
-            .flatMap((id) => skills.filter((skill) => skill.id === id))}
-          onRemove={(ids) => {
-            setValues((shown) => ({
-              ...shown,
-              [name]: (shown[name] ?? '')
-                .split('\n')
-                .filter((id) => id !== '' && !ids.has(id))
-                .join('\n'),
-            }));
-          }}
-        />
-        <p className={styles['tagsHelp']}>Remove what isn&apos;t yours. fillfree keeps the rest.</p>
-      </div>
+      <SkillsField
+        key={name}
+        label={label}
+        skills={skills}
+        kept={values[name] ?? ''}
+        added={values['added'] ?? ''}
+        adding={addsSkills ? (values['adding'] ?? '') : undefined}
+        error={errors['adding']}
+        onChange={(change) => {
+          setValues((shown) => ({ ...shown, ...change }));
+        }}
+      />
     ) : kind === 'points' ? (
       <div key={name} className={styles['wide']}>
         <PointsField
@@ -617,6 +614,7 @@ function Row({
           fields={fixFieldsFor(field) ?? []}
           start={valuesFor(fixing.profile, field)}
           skills={fixing.profile.skills}
+          addsSkills={whole}
           onDone={(values) => fixing.save(field, values)}
           onCancel={fixing.cancel}
         />

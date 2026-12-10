@@ -298,6 +298,11 @@
   font: var(--type-caption);
 }
 
+/* "Add a skill" and its "Add", under the help and apart from it. */
+.addTag {
+  margin-top: var(--space-3);
+}
+
 /* A fix that couldn't be saved, said under its fields. */
 .problem {
   margin: 0;
