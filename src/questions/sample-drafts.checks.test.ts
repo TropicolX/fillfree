@@ -14,7 +14,7 @@ import { numbersIn } from './facts';
 import { FROM_THE_BANK } from './sample-drafting';
 import { PEOPLE } from './made-up-people';
 import { RECORDED_ON_THIS_WORDING, takenBy, type RecordedFor, type Taken } from './sample-taken';
-import { SAMPLE_QUESTIONS } from './sample-set';
+import { SAMPLE_EMPLOYERS, SAMPLE_QUESTIONS } from './sample-set';
 import { brokenBy, isBulleted } from './rules';
 import { sharedPhrases, type Said } from './shared-phrases';
 
@@ -29,9 +29,6 @@ import { sharedPhrases, type Said } from './shared-phrases';
  * blind judges' shared phrasing: no answer opens as another person's answer to the
  * question opens, and no phrase of five words or more is in one person's answers and another's.
  */
-
-/** The invented employers the set's questions name, each applied to on its own questions. */
-const EMPLOYERS = ['Harbour Ferries', 'Practice Studio', 'Northwind'];
 
 const load = (file: string) =>
   JSON.parse(readFileSync(resolve(import.meta.dirname, file), 'utf8')) as RecordedFor;
@@ -106,8 +103,10 @@ describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)(
 
     it('names no other company they’re applying to', () => {
       for (const { asked, words } of taken) {
-        const company = EMPLOYERS.filter((name) => asked.includes(name));
-        expect(leftoverIn(words, { company, applying: EMPLOYERS, worked }), asked).toEqual([]);
+        const company = SAMPLE_EMPLOYERS.filter((name) => asked.includes(name));
+        expect(leftoverIn(words, { company, applying: SAMPLE_EMPLOYERS, worked }), asked).toEqual(
+          [],
+        );
       }
     });
 
@@ -172,7 +171,7 @@ describe.runIf(RECORDED_ON_THIS_WORDING)(
 
     // SPEC 4.14's pass mark: no phrase of five words or more, with each employer's name one word.
     it('shares no phrase with another person’s answers beyond the question’s and theirs', () => {
-      expect(sharedPhrases(said, EMPLOYERS)).toEqual([]);
+      expect(sharedPhrases(said, SAMPLE_EMPLOYERS)).toEqual([]);
     });
 
     it('opens no answer to a question as another person’s answer to it opens', () => {
@@ -209,7 +208,7 @@ describe('the set’s story questions on one form', () => {
   });
 
   it('names each of the set’s employers in a question of the set', () => {
-    for (const name of EMPLOYERS) {
+    for (const name of SAMPLE_EMPLOYERS) {
       expect(
         SAMPLE_QUESTIONS.some(({ asked }) => asked.includes(name)),
         name,
