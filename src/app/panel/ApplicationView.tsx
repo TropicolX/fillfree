@@ -111,6 +111,7 @@ function Run({
     changing,
     story,
     tap,
+    tellable,
     storyOffer,
     drafts,
   },
@@ -144,6 +145,7 @@ function Run({
   onWriteTaps,
   onTypeTaps,
   onTurnOffTaps,
+  onTell,
   onReadSite,
   onSearchWeb,
   onKeepOffer,
@@ -345,6 +347,11 @@ function Run({
                   }}
                   onSwapDraft={(words) => {
                     onSwapDraft(card.id, words);
+                  }}
+                  tell={again === undefined ? tellable[card.id] : undefined}
+                  onTell={() => {
+                    setDealt(true);
+                    onTell(card.id);
                   }}
                   onPickVersion={(at) => {
                     onPickVersion(card.id, at);

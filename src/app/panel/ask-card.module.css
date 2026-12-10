@@ -69,16 +69,9 @@
   justify-content: space-between;
 }
 
-/* "Use another story" and "Skip", together at the foot's end. */
+/* The card's links with "Skip" (DESIGN 6, "Other ways to answer"), on a row of their own under
+   "Fill it in" at every width, whatever comes or goes. */
 .links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  align-items: center;
-}
-
-/* A tone's links, under "Fill it in" at every width, whether they offer the tone or go back. */
-.toneLinks {
   display: flex;
   flex-basis: 100%;
   flex-wrap: wrap;
