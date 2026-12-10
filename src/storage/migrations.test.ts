@@ -135,6 +135,33 @@ describe('AppDb', () => {
     expect(await upgraded.bank.get('s1')).not.toHaveProperty('company');
   });
 
+  it('keeps the profile the last resume went into as the one in use, from version 17', async () => {
+    const name = crypto.randomUUID();
+    const v16 = new AppDb(name, MIGRATIONS.slice(0, 16));
+    await v16.table('settings').add({ key: 'resumeImport', value: { profileId: 'p1' } });
+    v16.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(await upgraded.settings.get('profileInUse')).toEqual({
+      key: 'profileInUse',
+      value: 'p1',
+    });
+  });
+
+  it('leaves the profile in use unset where no resume was read', async () => {
+    const name = crypto.randomUUID();
+    const v16 = new AppDb(name, MIGRATIONS.slice(0, 16));
+    await v16.open();
+    v16.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(await upgraded.settings.get('profileInUse')).toBeUndefined();
+  });
+
   it('opens with the current schema', async () => {
     const db = track(new AppDb(crypto.randomUUID()));
     await db.open();

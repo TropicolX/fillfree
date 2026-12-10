@@ -20,10 +20,10 @@ export interface ImportDeps {
 }
 
 /**
- * Reads a resume on this device into a profile (SPEC 4.1 and 4.2) and keeps its summary, and
- * the file itself where there's somewhere to keep it. A second file replaces what the first filled
- * in, under the same profile and the name it has now, and replaces the file kept. A file that
- * can't be read throws its ResumeError and changes nothing.
+ * Reads a resume on this device into the profile in use (SPEC 4.1 and 4.2) and keeps its summary,
+ * and the file itself where there's somewhere to keep it. Another file replaces what that profile
+ * holds, under the name it has now, and the file kept for it. With no profile in use, it makes one,
+ * and it's the one in use. A file that can't be read throws its ResumeError and changes nothing.
  */
 export async function importResume(
   file: File,
@@ -32,11 +32,12 @@ export async function importResume(
   const lines = await read(file);
   const parsed = parseResume(lines, { fileName: file.name });
   const { content, cut } = fitted(parsed.profile);
-  const previous = await settings.get('resumeImport');
-  const existing = previous ? await profiles.get(previous.profileId) : undefined;
+  const inUse = await settings.get('profileInUse');
+  const existing = inUse === null ? undefined : await profiles.get(inUse);
   const profile = existing
     ? await profiles.update(existing.id, (current) => ({ ...content, name: current.name }))
     : await profiles.create({ ...content, name: nameFor(content) });
+  if (existing === undefined) await settings.set('profileInUse', profile.id);
   const summary: ResumeSummary = {
     fileName: file.name.slice(0, 255),
     size: file.size,

@@ -18,14 +18,18 @@ export interface InUse {
 }
 
 /**
- * The profile in use, the one the resume was read into, and its doubts left open; null where no
- * resume was read, or the profile it filled is gone.
+ * The profile in use, the one forms get, and the doubts left open on it; null where there's none,
+ * or it's gone. Setup's doubts are about the last resume read, so they're only on the profile it
+ * was read into.
  */
 export async function readInUse({ settings, profiles }: ProfileStores): Promise<InUse | null> {
-  const summary = await settings.get('resumeImport');
-  if (summary === null) return null;
-  const profile = await profiles.get(summary.profileId);
-  return profile === undefined ? null : { profile, unsure: summary.unsure };
+  const [id, summary] = await Promise.all([
+    settings.get('profileInUse'),
+    settings.get('resumeImport'),
+  ]);
+  const profile = id === null ? undefined : await profiles.get(id);
+  if (profile === undefined) return null;
+  return { profile, unsure: summary?.profileId === profile.id ? summary.unsure : [] };
 }
 
 /**

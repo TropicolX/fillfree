@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BankRepository } from '../../bank/repository';
+import { profileInUse } from '../answers';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { SettingsRepository } from '../../storage/settings';
 import { Highlighter, Lockup } from '../../ui/components/Brand';
@@ -50,9 +51,7 @@ export function YouAreSet({
   const [read, setRead] = useState<{ name: string; answers: number }>();
   useEffect(() => {
     let open = true;
-    const name = settings
-      .get('resumeImport')
-      .then((summary) => (summary === null ? undefined : profiles.get(summary.profileId)))
+    const name = profileInUse({ settings, profiles })
       .then((profile) => firstNameOf(profile?.contact.fullName ?? ''))
       .catch(() => '');
     // Every answer saved: the ones that never get guessed, and what they want next, which practice

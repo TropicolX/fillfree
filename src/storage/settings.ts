@@ -58,6 +58,12 @@ const SETTINGS = {
   /** The resume onboarding read, if any: its profile, counts and what's unsure (SPEC 4.1). */
   resumeImport: { schema: ResumeSummary.nullable(), fallback: null },
   /**
+   * The profile forms get (SPEC 4.2): the one the first resume was read into, until the person
+   * picks another. Kept apart from `resumeImport`, the last resume read, as a resume can be read
+   * into a profile that isn't the one in use.
+   */
+  profileInUse: { schema: z.string().min(1).nullable(), fallback: null },
+  /**
    * That resume's text, in reading order, kept on this device so an AI connected later can fill in
    * what code missed (SPEC 4.1, step 3). The next resume replaces it.
    */

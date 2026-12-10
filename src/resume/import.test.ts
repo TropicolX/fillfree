@@ -78,6 +78,7 @@ describe('importing a resume', () => {
       unsure: [],
     });
     expect(await settings.get('resumeImport')).toEqual(summary);
+    expect(await settings.get('profileInUse')).toBe(summary.profileId);
     // Its text stays on this device, for an AI connected later to fill what code missed.
     expect(await settings.get('resumeText')).toBe(
       'Sam Okoro\nData Analyst\nCONTACT\nsam.okoro@example.com\nSKILLS\nSQL, Python, Tableau',
@@ -105,6 +106,50 @@ describe('importing a resume', () => {
     expect(await settings.get('resumeText')).toBe(
       'Mei Tanaka\nmei.tanaka@example.com\nSKILLS\nFigma, prototyping',
     );
+  });
+
+  it('reads another file into the profile in use, not where the last one went', async () => {
+    const first = await importResume(file('sam-okoro.pdf'), {
+      profiles,
+      settings,
+      read: () => Promise.resolve(SAM),
+    });
+    const chosen = await profiles.create({ name: 'Design roles' });
+    await settings.set('profileInUse', chosen.id);
+
+    const second = await importResume(file('mei-tanaka.docx'), {
+      profiles,
+      settings,
+      read: () => Promise.resolve(MEI),
+    });
+
+    expect(second.profileId).toBe(chosen.id);
+    expect(await settings.get('profileInUse')).toBe(chosen.id);
+    expect(await profiles.get(chosen.id)).toMatchObject({
+      name: 'Design roles',
+      contact: { fullName: 'Mei Tanaka' },
+    });
+    expect(await profiles.get(first.profileId)).toMatchObject({
+      contact: { fullName: 'Sam Okoro' },
+    });
+  });
+
+  it('makes a profile, the one in use, where the one in use is gone', async () => {
+    const first = await importResume(file('sam-okoro.pdf'), {
+      profiles,
+      settings,
+      read: () => Promise.resolve(SAM),
+    });
+    await profiles.delete(first.profileId);
+
+    const second = await importResume(file('mei-tanaka.docx'), {
+      profiles,
+      settings,
+      read: () => Promise.resolve(MEI),
+    });
+
+    expect(second.profileId).not.toBe(first.profileId);
+    expect(await settings.get('profileInUse')).toBe(second.profileId);
   });
 
   it('cuts what goes past what a profile keeps, and says what it cut', async () => {

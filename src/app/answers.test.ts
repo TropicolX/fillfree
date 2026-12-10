@@ -32,13 +32,7 @@ const sources = ({ read = true } = {}) => ({
   settings: {
     get: ((key: string) =>
       Promise.resolve(
-        key === 'resumeImport'
-          ? read
-            ? { profileId: 'p1' }
-            : null
-          : key === 'workIn'
-            ? ['SE']
-            : null,
+        key === 'profileInUse' ? (read ? 'p1' : null) : key === 'workIn' ? ['SE'] : null,
       )) as never,
   },
   profiles: { get: (id: string) => Promise.resolve(id === 'p1' ? profile : undefined) },
