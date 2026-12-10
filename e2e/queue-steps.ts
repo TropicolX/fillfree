@@ -2,17 +2,17 @@ import type { Page, Worker } from '@playwright/test';
 import { RESUME_ALARM } from '../src/background/queue-allowance';
 import { expect } from './fixtures';
 import { test as agentTest } from './agent-setup';
-import { GREENHOUSE } from './sites';
+import { answerStandInBoard, GREENHOUSE } from './sites';
 import { joinedArgs, serveStandIns, type StandInServer } from './stand-in-server';
 import { putRecord } from './storage';
 
 /*
  * What the queue's end-to-end proofs share: the agent's setup with the Greenhouse stand-in served
- * under its real host for the tabs the queue opens itself, its jobs lined up as rows, and the
- * rows read back.
+ * under its real host for the tabs the queue opens itself, and its board's API answered with the
+ * page's open questions; its jobs lined up as rows, and the rows read back.
  */
 
-export const test = agentTest.extend<{ sites: StandInServer }>({
+export const test = agentTest.extend<{ sites: StandInServer; standInBoard: undefined }>({
   // Playwright's fixture syntax needs the empty pattern: this fixture depends on no other fixture.
   // eslint-disable-next-line no-empty-pattern
   sites: async ({}, use) => {
@@ -23,6 +23,15 @@ export const test = agentTest.extend<{ sites: StandInServer }>({
   browserArgs: async ({ openRouter, sites }, use) => {
     await use(joinedArgs(openRouter.browserArgs, sites.browserArgs));
   },
+  // The stand-in's board says what its page asks, as Greenhouse's does: so the queue's step reads
+  // its open questions before the start, and no run stops for one it never read.
+  standInBoard: [
+    async ({ context }, use) => {
+      await answerStandInBoard(context);
+      await use(undefined);
+    },
+    { auto: true },
+  ],
 });
 
 /** A queue's application, as its row is kept: one of the stand-in board's jobs. */
