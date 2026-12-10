@@ -110,7 +110,8 @@ const SCALES: Readonly<Record<string, number>> = {
  */
 const DIGITS = String.raw`\d{1,3}(?:[ '’\u00a0\u202f]\d{3})+(?:[.,]\d+)?(?![\d\p{L}-]|[ '’\u00a0\u202f.,]\d)|\d+(?:[.,]\d+)*`;
 const NUMBER = new RegExp(
-  `(${DIGITS}|\\b(?:${Object.keys(IN_WORDS).join('|')})\\b)` +
+  // A number in words is one only as a whole word, in any language's letters: "tenía" isn't "ten".
+  `(${DIGITS}|(?<![\\p{L}\\p{N}])(?:${Object.keys(IN_WORDS).join('|')})(?![\\p{L}\\p{N}]))` +
     '(?:\\s*(thousand|million|billion|hundred|percent|per cent)\\b|(k|m|bn|\\s?%)(?![a-z]))?',
   'giu',
 );
