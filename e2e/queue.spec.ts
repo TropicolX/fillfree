@@ -1,7 +1,8 @@
 import type { Page, Worker } from '@playwright/test';
+import { RESUME_ALARM } from '../src/background/queue-allowance';
 import { expect, extensionWorker } from './fixtures';
 import { QUESTION, setUp } from './agent-setup';
-import { lineUp, rowsOf, test } from './queue-steps';
+import { lineUp, rowsOf, stopWorker, test } from './queue-steps';
 
 /*
  * The agent's queue run from the background (SPEC 4.9's batch applying): the real
@@ -11,22 +12,10 @@ import { lineUp, rowsOf, test } from './queue-steps';
  */
 
 /**
- * Stops fillfree's service worker, as the browser does to one it puts to sleep: by its version,
- * from one of fillfree's pages.
+ * The queue's alarm each minute while it has work, by its name in `src/background/queue.ts`,
+ * which the end-to-end project can't import: it brings the panel's styles with it.
  */
-async function stopWorker(page: Page, worker: Worker) {
-  const devTools = await page.context().newCDPSession(page);
-  const statuses: { versionId: string; scriptURL: string; runningStatus: string }[] = [];
-  devTools.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
-    statuses.push(...versions);
-  });
-  await devTools.send('ServiceWorker.enable');
-  const status = () => statuses.findLast(({ scriptURL }) => scriptURL === worker.url());
-  await expect.poll(() => status()?.runningStatus).toBe('running');
-  await devTools.send('ServiceWorker.stopWorker', { versionId: status()?.versionId ?? '' });
-  await expect.poll(() => status()?.runningStatus).toBe('stopped');
-  await devTools.detach();
-}
+const QUEUE_ALARM = 'queue-tick';
 
 /** The window that has focus, as the browser says. */
 const focusedWindow = (worker: Worker) =>
@@ -98,7 +87,7 @@ test('a queue carries on after the browser stops its service worker mid-run', as
   openRouter,
   sites,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(90_000);
   await setUp(page, extensionId);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
   // The model's turns wait, so the worker is stopped with two runs under way.
@@ -113,11 +102,16 @@ test('a queue carries on after the browser stops its service worker mid-run', as
   await stopWorker(page, serviceWorker);
   turns.resolve(undefined);
 
-  // Within the minute, the alarm the browser kept starts a new worker. It carries the two on in
-  // their tabs and runs the other two.
+  // The browser kept the queue's alarm, which goes off each minute and starts a new worker; the
+  // test sets the queue's one-off alarm off now, not to wait for it, and a new worker started by
+  // either looks at the queue as it starts. It carries the two on in their tabs and runs the
+  // other two.
+  const kept = await page.evaluate((name) => chrome.alarms.get(name), QUEUE_ALARM);
+  expect(kept?.periodInMinutes).toBe(1);
+  await page.evaluate((name) => chrome.alarms.create(name, { when: Date.now() }), RESUME_ALARM);
   await expect
     .poll(async () => (await rowsOf(page)).map(({ state, why }) => `${state} ${String(why)}`), {
-      timeout: 100_000,
+      timeout: 30_000,
       intervals: [1_000],
     })
     .toEqual(['paused stopped', 'paused stopped', 'paused stopped', 'paused stopped']);

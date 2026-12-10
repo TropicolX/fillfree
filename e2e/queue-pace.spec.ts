@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { setUp } from './agent-setup';
-import { lineUp, rowsOf, test } from './queue-steps';
+import { lineUp, rowsOf, skipWaits, test } from './queue-steps';
 
 /*
  * SPEC 4.9: "It runs 2 applications at a time by default, and the user can choose 1 to 3. When
@@ -74,7 +74,7 @@ test('a provider answering with rate limits slows the queue, and every applicati
   extensionId,
   openRouter,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(120_000);
   await setUp(page, extensionId);
   // The provider says "too many requests" to the first two turns.
   openRouter.agentLimited = 2;
@@ -83,20 +83,23 @@ test('a provider answering with rate limits slows the queue, and every applicati
 
   await lineUp(page, jobs);
   // The queue's own slowing down, seen on the rows: each refused turn's application waits in
-  // its tab, not before a minute's time. Nothing below the queue retries an agent's turn.
-  const waited = new Set<string>();
+  // its tab, not before a minute's time, which the test cuts short once it's seen. Nothing below
+  // the queue retries an agent's turn.
+  const waited: Record<string, number> = {};
   await expect
     .poll(
       async () => {
+        Object.assign(waited, await skipWaits(page));
         const rows = await rowsOf(page);
-        for (const { title, notBefore } of rows) if (notBefore !== undefined) waited.add(title);
         return rows.filter(({ state }) => state === 'waiting' || state === 'running').length;
       },
-      { timeout: 220_000, intervals: [1_000] },
+      { timeout: 90_000, intervals: [1_000] },
     )
     .toBe(0);
 
-  expect([...waited].sort()).toEqual(['Harbour Pilot 1', 'Harbour Pilot 2']);
+  expect(Object.keys(waited).sort()).toEqual(['Harbour Pilot 1', 'Harbour Pilot 2']);
+  // Each was to wait about a minute: what's left once seen is most of it.
+  for (const left of Object.values(waited)) expect(left).toBeGreaterThan(45_000);
   // None failed for it: each ran to the model's last turn, the two refused asked again.
   expect(await outcomes(page)).toEqual(jobs.map(() => 'paused stopped'));
   expect(openRouter.agentLimited).toBe(0);
