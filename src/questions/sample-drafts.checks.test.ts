@@ -27,7 +27,7 @@ import { sharedPhrases, type Said } from './shared-phrases';
  * list unless the question asks for bullet points, and no stock opening. Each check here is code's
  * own, run again on what code took, apart from the drafting that ran it first. And for the
  * blind judges' shared phrasing: no answer opens as another person's answer to the
- * question opens, and the phrases one person's answers share with another's are those known.
+ * question opens, and no phrase of five words or more is in one person's answers and another's.
  */
 
 /** The invented employers the set's questions name, each applied to on its own questions. */
@@ -158,18 +158,6 @@ describe.runIf(RECORDED_ON_THIS_WORDING).each(PEOPLE)(
   },
 );
 
-/*
- * The phrases of five words or more one person's answers share with another's, beyond the
- * question's own words and theirs, as code finds them on this recording. SPEC 4.14's pass
- * mark is none. Both are in their why cards' drafts. Ines and Tomás both tapped "The people" for
- * Practice Studio, which their AI says in the same words, and "what draws me to Northwind" is five
- * words of plain English, for the blind judges to weigh.
- */
-const SHARED = [
-  { between: ['Ines', 'Tomás'], phrase: 'what draws me to northwind' },
-  { between: ['Ines', 'Tomás'], phrase: 'the people at practice studio' },
-];
-
 describe.runIf(RECORDED_ON_THIS_WORDING)(
   'the set’s answers, one person’s against another’s',
   () => {
@@ -182,8 +170,9 @@ describe.runIf(RECORDED_ON_THIS_WORDING)(
       }
     });
 
-    it('shares no phrase with another person’s answers beyond the question’s and theirs, but those known', () => {
-      expect(sharedPhrases(said)).toEqual(SHARED);
+    // SPEC 4.14's pass mark: no phrase of five words or more, with each employer's name one word.
+    it('shares no phrase with another person’s answers beyond the question’s and theirs', () => {
+      expect(sharedPhrases(said, EMPLOYERS)).toEqual([]);
     });
 
     it('opens no answer to a question as another person’s answer to it opens', () => {
