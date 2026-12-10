@@ -4,7 +4,7 @@ import { Button } from '../../ui/components/Button';
 import field from '../../ui/components/field.module.css';
 import { grow } from '../../ui/grow';
 import { pointsIn, pointsText } from './fix-profile';
-import styles from './profile-step.module.css';
+import styles from './profile-panel.module.css';
 
 /** A point in the editor, with a key of its own, so focus and its words stay with it as others go. */
 interface Point {
