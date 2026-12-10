@@ -140,10 +140,12 @@ async function start() {
       const job = jobId === undefined ? undefined : await jobs.get(jobId);
       return job === undefined ? undefined : heardOn(job.source);
     },
-    // Their stories and notes, and the kinds they turned off, for what the open questions ask.
+    // Their stories and notes, and the kinds they turned off, for what the open questions ask,
+    // and whether an AI is connected to hear a story with.
     told: async () => ({
       entries: await bank.list(),
       notAsked: await settings.get('notAskedKinds'),
+      canHear: (await connections.list()).length > 0,
     }),
   });
   const control = queueControl(settings, {
