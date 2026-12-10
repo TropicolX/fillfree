@@ -105,7 +105,7 @@ describe('a job story’s title, read as who’s hiring for what', () => {
 });
 
 describe('Hacker News’ job stories, as a source of the feed', () => {
-  it('gives the newest stories, each linked where it links, or to itself', async () => {
+  it('gives the newest stories, each linked where it links, or to itself, and when it was posted', async () => {
     const { send, asked } = network({
       [`${API}/jobstories.json`]: [41002, 41001, 41000],
       ...story(41002, 'Northwind Freight (YC S21) Is Hiring a Fleet Planner (Sweden)', {
@@ -131,6 +131,8 @@ describe('Hacker News’ job stories, as a source of the feed', () => {
         title: 'Fleet Planner',
         place: 'Sweden',
         listing: 'https://jobs.ashbyhq.com/northwind-freight/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
+        // When it was posted, as the story's `time` says it, in seconds.
+        postedAt: 1796170000_000,
       },
       {
         source: 'hacker-news',
@@ -139,6 +141,7 @@ describe('Hacker News’ job stories, as a source of the feed', () => {
         title: 'Open roles',
         place: '',
         listing: 'https://news.ycombinator.com/item?id=41001',
+        postedAt: 1796170000_000,
       },
     ]);
     expect(asked[0]).toBe(`${API}/jobstories.json`);
