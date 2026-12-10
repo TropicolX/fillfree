@@ -208,6 +208,42 @@ describe('the Profiles page', () => {
     await expect.element(page.getByText('Links · 2')).toBeVisible();
   });
 
+  it('adds skills by Enter or “Add”, each once, and keeps one typed at “Done”', async () => {
+    const skilled = Profile.parse({
+      ...linnea,
+      skills: [
+        { id: 'skill-0', name: 'Radar' },
+        { id: 'skill-1', name: 'Tides' },
+      ],
+    });
+    const profile = services({ profile: skilled, unsure: [] });
+    show(profile);
+    await userEvent.click(page.getByRole('button', { name: 'Edit skills' }));
+    const adding = page.getByRole('textbox', { name: 'Add a skill' });
+    await userEvent.fill(adding, 'Pilotage');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('button', { name: 'Remove Pilotage' })).toBeVisible();
+    await expect.element(adding).toHaveValue('');
+    await expect.element(adding).toHaveFocus();
+
+    // Commas add each; one listed already, whatever its case, isn't listed twice.
+    await userEvent.fill(adding, 'Knots, tides');
+    await userEvent.click(page.getByRole('button', { name: 'Add', exact: true }));
+    await expect.element(page.getByRole('button', { name: 'Remove Knots' })).toBeVisible();
+    expect(page.getByRole('button', { name: /^Remove tides$/iu }).elements()).toHaveLength(1);
+
+    await userEvent.click(page.getByRole('button', { name: 'Remove Pilotage' }));
+    await userEvent.fill(adding, 'Charts');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+
+    await expect.element(page.getByText('Skills · 4')).toBeVisible();
+    for (const name of ['Radar', 'Tides', 'Knots', 'Charts']) {
+      await expect.element(page.getByText(name, { exact: true })).toBeVisible();
+    }
+    expect(page.getByText('Pilotage', { exact: true }).elements()).toHaveLength(0);
+    expect(profile.fix).toHaveBeenCalledOnce();
+  });
+
   it('takes out an entry, and puts it back with Undo', async () => {
     const profile = services({ profile: linnea, unsure: [] });
     show(profile);

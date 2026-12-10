@@ -154,7 +154,7 @@ describe('fixing skills the AI filled in', () => {
     ],
   });
 
-  it('lists them, and keeps only those still listed: a fix only removes', () => {
+  it('lists them, and keeps only those still listed', () => {
     expect(fixFieldsFor('skills')).toEqual([
       { name: 'skills', label: 'Skills', max: 0, kind: 'tags' },
     ]);
@@ -164,6 +164,21 @@ describe('fixing skills the AI filled in', () => {
         ({ name }) => name,
       ),
     ).toEqual(['Figma', 'user research']);
+  });
+
+  it('adds those named after the ones kept, each once, with one written and not yet added', () => {
+    const fixed = applyFix(skilled, 'skills', {
+      skills: 'skill-0\nskill-2',
+      added: `Wireframing\nfigma\n${'x'.repeat(101)}`,
+      adding: ' Card sorting, wireframing ,',
+    });
+    expect(fixed.skills.map(({ name }) => name)).toEqual([
+      'Figma',
+      'user research',
+      'Wireframing',
+      'Card sorting',
+    ]);
+    expect(new Set(fixed.skills.map(({ id }) => id)).size).toBe(4);
   });
 });
 

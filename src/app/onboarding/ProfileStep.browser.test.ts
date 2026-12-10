@@ -69,6 +69,13 @@ describe('the profile step', () => {
     expect(onFix).toHaveBeenCalledOnce();
   });
 
+  it('only removes skills in their editor, with no way to add one', async () => {
+    show(vi.fn(), Profile.parse({ ...profile, skills: [{ id: 'skill-0', name: 'Radar' }] }));
+    await userEvent.click(page.getByRole('button', { name: 'Edit skills' }));
+    await expect.element(page.getByRole('button', { name: 'Remove Radar' })).toBeVisible();
+    expect(page.getByRole('textbox', { name: 'Add a skill' }).elements()).toHaveLength(0);
+  });
+
   it('folds a list to its first entry, with no way to add one more', async () => {
     const roles = Profile.parse({
       ...profile,

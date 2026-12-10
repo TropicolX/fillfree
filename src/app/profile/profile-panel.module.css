@@ -298,6 +298,18 @@
   font: var(--type-caption);
 }
 
+/* "Add a skill" and its "Add", side by side under the help, the field taking the room. */
+.addTag {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin-top: var(--space-3);
+}
+
+.addTag > :first-child {
+  flex: 1;
+}
+
 /* A fix that couldn't be saved, said under its fields. */
 .problem {
   margin: 0;
