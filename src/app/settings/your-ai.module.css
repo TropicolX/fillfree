@@ -71,7 +71,14 @@
 }
 
 .result[data-status='failed'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   color: var(--error-text);
+}
+
+.resultWords {
+  margin: 0;
 }
 
 /* "Test it", "Change key" where there's a key to change, and "Remove": a column each. */

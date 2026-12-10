@@ -7,7 +7,8 @@ import { Field } from '../../ui/components/Field';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { isKeyKind, KEY_PROVIDERS } from '../onboarding/key-providers';
 import { connectionName } from './connection-name';
-import { failureWords } from './failure-words';
+import { Failure } from '../../errors/Failure';
+import { failureWords, type Failed } from './failure-words';
 import styles from './your-ai.module.css';
 
 /** What "Change key" asks of the AI layer. */
@@ -62,7 +63,7 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
   const [trying, setTrying] = useState(false);
   // A key the provider refused shows on the field that fixes it; anything else, under it.
   const [refused, setRefused] = useState<string>();
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<Failed>();
   // A try still under way when the dialog goes is stopped: nothing is kept from it.
   const running = useRef(new Set<AbortController>());
   useEffect(() => {
@@ -95,9 +96,10 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
       onChanged(connection, pasted !== '');
     } catch (error) {
       if (controller.signal.aborted) return;
-      const words = failureWords(error, connection, late.aborted, 'pasting');
-      if (!late.aborted && toProviderError(error).kind === 'auth') setRefused(words);
-      else setProblem(words);
+      const failed = failureWords(error, connection, late.aborted, 'pasting');
+      // A refused key is said on the field they typed it in, with no code: it's theirs to change.
+      if (!late.aborted && toProviderError(error).kind === 'auth') setRefused(failed.words);
+      else setProblem(failed);
     } finally {
       running.current.delete(controller);
       setTrying(false);
@@ -132,9 +134,7 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
         isDisabled={trying}
       />
       {problem !== undefined && (
-        <p role="alert" className={styles['failed']}>
-          {problem}
-        </p>
+        <Failure error={problem} step="settings" className={styles['failed']} />
       )}
       <OverlayActions>
         <Button variant="primary" onPress={() => void use()} isDisabled={!ready}>

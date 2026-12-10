@@ -6,6 +6,7 @@ import { toProviderError } from '../../ai/errors';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { providerName, type ProviderRef } from '../../ai/providers';
 import { SiteAccessDenied } from '../../ai/sites';
+import { AI_ERRORS, type AiErrorEntry, type AiNames } from '../../errors/ai';
 
 /** Where a local server or an endpoint is, for words that name it: "localhost:11434". */
 function hostOf({ baseUrl }: Connection): string | undefined {
@@ -71,38 +72,53 @@ const PASTE_AGAIN: Readonly<Record<Where, string>> = {
 /** And where it was signed in for, by "Connect with OpenRouter": there's no key to paste. */
 const CONNECT_AGAIN = 'Remove it, then connect OpenRouter again with “Connect another AI”.';
 
+/** A failure as settings says it: its words, and its code where it's an error. */
+export interface Failed {
+  words: string;
+  code?: string;
+}
+
+/** One of the AI's failures said whole, what happened then what to do, with its code. */
+const said = (entry: AiErrorEntry, names: AiNames): Failed => ({
+  words: `${entry.title(names)}. ${entry.body(names)}`,
+  code: entry.code,
+});
+
 /**
- * What one small request that failed says in settings: what happened, then what to do. One that
- * ran out of its minute (`late`) says that, not what a long request's "took too long" would:
- * nothing long was asked. `where` has no default: each caller says where it is, so one place's
- * advice is never shown in another.
+ * What one small request that failed says in settings: what happened, then what to do, with its
+ * code. One that ran out of its minute (`late`) says that, not what a long request's "took too
+ * long" would: nothing long was asked. `where` has no default: each caller says where it is, so
+ * one place's advice is never shown in another.
  */
 export function failureWords(
   error: unknown,
   connection: Connection,
   late: boolean,
   where: Where,
-): string {
+): Failed {
   const ref = refOf(connection);
+  const name = providerName(ref);
+  const names = (sites = name): AiNames => ({ name, where: name, wait: 'a minute', sites });
   // Before anything was sent: the browser asked for the provider's site, and the answer was no.
   // Said first, since the minute may have run out while its question was open.
   if (error instanceof SiteAccessDenied) {
     const hosts = error.sites.map((site) => site.replace(/^https?:\/\//, '').replace(/\/\*$/, ''));
-    return `fillfree can’t reach ${providerName(ref)} yet. Your browser asks before fillfree talks to ${hosts.join(' and ')}. Try again, and choose Allow.`;
+    return said(AI_ERRORS.siteNotAllowed, names(hosts.join(' and ')));
   }
-  if (late) return `${providerName(ref)} didn’t answer within a minute. Try again in a moment.`;
+  if (late) return said(AI_ERRORS.noAnswerInAMinute, names());
   const failure = toProviderError(error);
-  const { title, body } = describeError(failure, ref);
+  const { title, body, code } = describeError(failure, ref);
+  const failed = (words: string): Failed => (code === undefined ? { words } : { words, code });
   // A connection with one model has no "Change" on its row, and nothing else to choose: its row
   // says what a list that couldn't be got says.
   const place: Where = where === 'row' && !canChangeModel(connection) ? 'listing' : where;
   if (failure.kind === 'model-not-found' || failure.kind === 'bad-request') {
-    return `${title}. ${ANOTHER[failure.kind][place]}`;
+    return failed(`${title}. ${ANOTHER[failure.kind][place]}`);
   }
   // A refused key. The ChatGPT plan's is a sign-in that ended, which the AI layer says already.
   if (failure.kind === 'auth' && connection.kind !== 'chatgpt') {
-    if (pastedKey(connection) !== 'never') return `${title}. ${PASTE_AGAIN[where]}`;
-    if (connection.id === FREE_CONNECTION_ID) return `${title}. ${CONNECT_AGAIN}`;
+    if (pastedKey(connection) !== 'never') return failed(`${title}. ${PASTE_AGAIN[where]}`);
+    if (connection.id === FREE_CONNECTION_ID) return failed(`${title}. ${CONNECT_AGAIN}`);
   }
-  return `${title}. ${body}`;
+  return failed(`${title}. ${body}`);
 }

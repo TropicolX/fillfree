@@ -9,6 +9,7 @@ import { ProviderError } from '../../ai/errors';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ChangeKey, type KeyChange } from './ChangeKey';
+import { expectReportIt } from '../../errors/report-it.fixture';
 
 /*
  * Settings' "Change key" on its own, as a person uses it: a key pasted, tried in place of the one
@@ -116,6 +117,8 @@ describe('settings’ “Change key”', () => {
       .toHaveAccessibleDescription(
         "OpenAI didn't accept the key. Check that the whole key was copied, then paste it again.",
       );
+    // About what they typed: no code, and nothing to report.
+    expect(dialog().getByRole('link', { name: 'Report it' }).elements()).toHaveLength(0);
     expect(seen.changed).toEqual([]);
     // Typing again clears what the last try said.
     await userEvent.fill(field(), `${NEW}-again`);
@@ -134,6 +137,7 @@ describe('settings’ “Change key”', () => {
       .toHaveTextContent(
         "Gemini is busy right now. This is on Gemini's side. Try again in a few minutes.",
       );
+    await expectReportIt('E208', 'settings');
   });
 
   it('lets a server that may ask for no key be left with none', async () => {

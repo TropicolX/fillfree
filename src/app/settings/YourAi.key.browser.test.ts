@@ -74,7 +74,7 @@ describe('settings’ “Change key”, from a connection’s row', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(
-        /OpenAI didn't accept the key\. Check that the whole key was copied, then paste it again with “Change key”\.$/,
+        /OpenAI didn't accept the key\. Check that the whole key was copied, then paste it again with “Change key”\.Code E203 · Report it$/,
       );
   });
 
@@ -86,7 +86,7 @@ describe('settings’ “Change key”, from a connection’s row', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(
-        /OpenRouter didn't accept the key\. Remove it, then connect OpenRouter again with “Connect another AI”\.$/,
+        /OpenRouter didn't accept the key\. Remove it, then connect OpenRouter again with “Connect another AI”\.Code E203 · Report it$/,
       );
   });
 });

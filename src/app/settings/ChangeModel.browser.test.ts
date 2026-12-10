@@ -11,6 +11,7 @@ import { SiteAccessDenied } from '../../ai/sites';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ChangeModel, type ModelChange } from './ChangeModel';
+import { expectReportIt } from '../../errors/report-it.fixture';
 
 /*
  * Settings' "Change model" on its own, as a person uses it: the provider's models, one chosen,
@@ -124,6 +125,7 @@ describe('settings’ “Change model”', () => {
     await expect
       .element(dialog().getByRole('alert'))
       .toHaveTextContent("OpenAI doesn't have that model. Choose another one.");
+    await expectReportIt('E213', 'settings');
     expect(seen.changed).toEqual([]);
     // In the error colour, as an error's line is in any dialog.
     const errorColour = document.createElement('span');
@@ -165,6 +167,7 @@ describe('settings’ “Change model”', () => {
       .toHaveTextContent(
         "fillfree couldn't reach Ollama. Check that Ollama is running, then try again.",
       );
+    await expectReportIt('E209', 'settings');
     expect(dialog().getByRole('button', { name: 'Test and use it' }).elements()).toHaveLength(0);
     await userEvent.click(dialog().getByRole('button', { name: 'Try again' }));
     await expect.element(model()).toMatchTextContent(/llama-local/);

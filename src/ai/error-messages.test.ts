@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AI_ERRORS } from '../errors/ai';
 import { CHATGPT_MANAGE_USAGE, describeError, waitPhrase } from './error-messages';
 import { ProviderError, type ProviderErrorKind } from './errors';
 import { PROVIDER_KINDS, type ProviderRef } from './providers';
@@ -37,6 +38,21 @@ describe('describeError', () => {
       }
     }
   });
+
+  it.each(PROVIDER_KINDS)(
+    'gives every failure of %s its code from the table, and a stop none',
+    (kind) => {
+      const codes = new Set(Object.values(AI_ERRORS).map(({ code }) => code));
+      for (const errorKind of KINDS) {
+        const { code } = describeError(err(errorKind), { kind });
+        if (errorKind === 'cancelled') expect(code).toBeUndefined();
+        else expect(codes).toContain(code);
+      }
+      expect(describeError(err('quota'), { kind: 'gemini' }).code).toBe('E206');
+      expect(describeError(err('network'), { kind: 'ollama' }).code).toBe('E209');
+      expect(describeError(err('network'), { kind: 'anthropic' }).code).toBe('E210');
+    },
+  );
 
   it('sends a ChatGPT usage limit to "Manage usage", as OpenAI asks', () => {
     expect(describeError(err('quota'), { kind: 'chatgpt' }).action).toEqual({

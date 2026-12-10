@@ -9,7 +9,8 @@ import shell from '../shell.module.css';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { ChangeModel, type ModelChange } from './ChangeModel';
 import { connectionName, connectionNameInSentence } from './connection-name';
-import { failureWords } from './failure-words';
+import { ErrorCode } from '../../errors/Failure';
+import { failureWords, type Failed } from './failure-words';
 import { removalWords } from './removal-words';
 import styles from './your-ai.module.css';
 
@@ -24,7 +25,7 @@ type Loaded = Shown | 'failed' | undefined;
 
 /** How a connection's test went: under way, answered after `ms`, or failed, said in words. */
 type Tested =
-  { status: 'testing' } | { status: 'answered'; ms: number } | { status: 'failed'; words: string };
+  { status: 'testing' } | { status: 'answered'; ms: number } | { status: 'failed'; failed: Failed };
 
 /** "It answered in under a second.", "It answered in 1.2 seconds." */
 export const answeredIn = (ms: number): string =>
@@ -136,9 +137,9 @@ export function YourAi({
       setSaid(`${name}: ${answeredIn(ms)}`);
     } catch (error) {
       if (controller.signal.aborted) return;
-      const words = failureWords(error, connection, late.aborted, 'row');
-      setTested((all) => ({ ...all, [connection.id]: { status: 'failed', words } }));
-      setSaid(`${name}: ${words}`);
+      const failed = failureWords(error, connection, late.aborted, 'row');
+      setTested((all) => ({ ...all, [connection.id]: { status: 'failed', failed } }));
+      setSaid(`${name}: ${failed.words}`);
     } finally {
       running.current.delete(controller);
     }
@@ -363,13 +364,20 @@ export function YourAi({
                     </span>
                     {/* Under the row, across it, so an error's words have the room to be read. */}
                     {result !== undefined && (
-                      <span className={styles['result']} data-status={result.status}>
-                        {result.status === 'testing'
-                          ? 'Testing…'
-                          : result.status === 'answered'
-                            ? answeredIn(result.ms)
-                            : result.words}
-                      </span>
+                      <div className={styles['result']} data-status={result.status}>
+                        {result.status === 'testing' ? (
+                          'Testing…'
+                        ) : result.status === 'answered' ? (
+                          answeredIn(result.ms)
+                        ) : (
+                          <>
+                            <p className={styles['resultWords']}>{result.failed.words}</p>
+                            {result.failed.code !== undefined && (
+                              <ErrorCode error={{ code: result.failed.code }} step="settings" />
+                            )}
+                          </>
+                        )}
+                      </div>
                     )}
                   </li>
                 );
