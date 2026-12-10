@@ -26,16 +26,24 @@ export const LONGEST_NAME = 80;
 export const SavedSearch = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(LONGEST_NAME),
-  /** The search as its address writes it: "role=designer&work=remote". */
-  query: z.string().max(2_000),
+  /**
+   * The search as its address writes it: "role=designer&work=remote". Its three kinds of words are
+   * cut to 200 each as they're read, and a word's character is at most 9 written, so it fits.
+   */
+  query: z.string().max(6_000),
 });
 export type SavedSearch = z.infer<typeof SavedSearch>;
 
 /** The searches as kept, in the order they were saved. */
 export const SavedSearches = z.array(SavedSearch).max(MOST_SAVED);
 
-/** A search as it's kept, and compared: two that find the same jobs write the same. */
-export const queryOf = (search: JobSearch): string => searchQuery(search).toString();
+/**
+ * A search as it's kept, and compared: as its address reads it back, trimmed and cut, so what's
+ * typed ("pilot ") and what a reload reads ("pilot") are one search, and two that find the same
+ * jobs write the same.
+ */
+export const queryOf = (search: JobSearch): string =>
+  searchQuery(searchFrom(searchQuery(search))).toString();
 
 /** The search a saved one holds. */
 export const searchOf = (saved: SavedSearch): JobSearch =>
@@ -116,8 +124,11 @@ export function newFor(
 /** Where the saved searches are kept. */
 type Kept = Pick<SettingsRepository, 'update'>;
 
-/** Why a search wasn't saved: as many are saved as are kept, or one has its name already. */
-export type NotSaved = 'full' | 'name-taken';
+/**
+ * Why a search wasn't saved: as many are saved as are kept, one has its name already, or its name
+ * has no words.
+ */
+export type NotSaved = 'full' | 'name-taken' | 'no-name';
 
 /**
  * Saves a search under a name, after those saved already, and gives it as saved; or why it
@@ -129,7 +140,8 @@ export async function saveSearch(
   search: JobSearch,
 ): Promise<SavedSearch | NotSaved> {
   const query = queryOf(search);
-  const named = name.trim().slice(0, LONGEST_NAME);
+  const named = name.trim().slice(0, LONGEST_NAME).trim();
+  if (named === '') return 'no-name';
   let result = 'full' as SavedSearch | NotSaved;
   await settings.update('savedSearches', (saved) => {
     const already = saved.find((each) => each.query === query);

@@ -87,6 +87,34 @@ describe('saving a search', () => {
     expect(await settings.get('savedSearches')).toHaveLength(1);
   });
 
+  it('keeps a search as a reload reads it back, so it’s still the one saved after', async () => {
+    const first = await saveSearch(settings, 'Pilots', { role: 'pilot ', where: '  Oslo' });
+    const kept = await settings.get('savedSearches');
+
+    expect(kept[0]?.query).toBe('role=pilot&where=Oslo');
+    expect(kept[0] && savedAs(kept, searchOf(kept[0]))).toEqual(first);
+    expect(await saveSearch(settings, 'Again', { role: 'pilot', where: 'Oslo' })).toEqual(first);
+    expect(await settings.get('savedSearches')).toHaveLength(1);
+  });
+
+  it('keeps a search of the longest words, written out', async () => {
+    // Each of these is cut to 200 as it's read, and "ö" is written "%C3%B6", 6 characters.
+    const long = 'ö'.repeat(500);
+    const saved = await saveSearch(settings, 'Long', {
+      role: long,
+      where: long,
+      foundOn: long,
+      work: 'remote',
+    });
+    expect(typeof saved).toBe('object');
+    expect(await settings.get('savedSearches')).toHaveLength(1);
+  });
+
+  it('says why where its name has no words, and keeps nothing', async () => {
+    expect(await saveSearch(settings, '   ', { role: 'pilot' })).toBe('no-name');
+    expect(await settings.get('savedSearches')).toEqual([]);
+  });
+
   it('says why where a name is taken, or as many are saved as are kept', async () => {
     await saveSearch(settings, 'Pilots', { role: 'pilot' });
     expect(await saveSearch(settings, 'pilots', { role: 'deck' })).toBe('name-taken');
