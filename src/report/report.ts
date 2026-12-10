@@ -45,6 +45,9 @@ const CODE = /^E\d{3}$/u;
 /** The most of a note a report keeps. */
 export const NOTE_MOST = 1000;
 
+/** The note as kept: trimmed, and cut by characters so an emoji is never split. */
+const keptNote = (note = '') => Array.from(note.trim()).slice(0, NOTE_MOST).join('');
+
 /** What an error tells its report: its code, the site's name and the step. */
 export interface About {
   code?: string;
@@ -122,7 +125,7 @@ export function reportText({ code, site, step, version, browser, note }: Report)
   const where = [site, step === undefined ? undefined : STEPS[step]].filter(
     (part) => part !== undefined,
   );
-  const kept = note?.trim().slice(0, NOTE_MOST) ?? '';
+  const kept = keptNote(note);
   return [
     ...(code === undefined ? [] : [`Error code: ${code}`]),
     ...(where.length === 0 ? [] : [`Where: ${where.join(', ')}`]),
@@ -148,7 +151,7 @@ export function emailLink(report: Report): string {
 /** The report as a new issue on the repo's "Report a problem" form, each field from it. */
 export function issueLink(report: Report): string {
   const { code, site, step, version, browser, note } = report;
-  const kept = note?.trim().slice(0, NOTE_MOST) ?? '';
+  const kept = keptNote(note);
   const query = new URLSearchParams({
     template: 'bug-report.yml',
     title: titleOf(report),

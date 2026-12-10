@@ -170,4 +170,14 @@ describe('a report of a problem', () => {
       version: '0.1.0',
     });
   });
+
+  it('keeps a note to its most by characters, never half of an emoji', () => {
+    // The thousandth character is an emoji: two UTF-16 units, the second past the most.
+    const report: Report = { version: '0.1.0', note: `${'a'.repeat(NOTE_MOST - 1)}🚢 and more` };
+    const kept = `${'a'.repeat(NOTE_MOST - 1)}🚢`;
+
+    expect(reportText(report)).toBe(['fillfree: 0.1.0', `Note: ${kept}`].join('\n'));
+    expect(new URL(emailLink(report)).searchParams.get('body')).toBe(reportText(report));
+    expect(new URL(issueLink(report)).searchParams.get('note')).toBe(kept);
+  });
 });
