@@ -1,0 +1,20 @@
+/* An error's words and, under them, its code and "Report it" (DESIGN.md section 7). */
+
+.failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Quiet, as a caption is: the words above are what the person reads first. */
+.code {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-caption);
+}
+
+.code a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: var(--link-underline-offset);
+}

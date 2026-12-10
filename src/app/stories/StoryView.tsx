@@ -13,6 +13,8 @@ import { StoryPrivate } from './StoryPrivate';
 import { StoryThemes } from './StoryThemes';
 import { usedIn, usedOn, type Applications, type UsedIn } from './used-in';
 import styles from './stories.module.css';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode } from '../../errors/Failure';
 
 /*
  * A story seen whole, on the Stories page at its own address (SPEC 4.14's "view"): its
@@ -289,9 +291,10 @@ function Uses({ uses, applications }: { uses: BankEntry['uses']; applications: A
   }
   if (used === 'failed') {
     return (
-      <p className={styles['none']}>
-        fillfree couldn’t read where it was used. Reload the page to try again.
-      </p>
+      <>
+        <p className={styles['none']}>{ERRORS.usesRead.words}</p>
+        <ErrorCode error={ERRORS.usesRead} step="stories" />
+      </>
     );
   }
   if (used.length === 0) {

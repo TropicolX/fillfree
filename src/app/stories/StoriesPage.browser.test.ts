@@ -15,6 +15,7 @@ import type { StoryChanges } from './changes';
 import { edited, FACTS_MOST, type StoryEdit } from './edited';
 import { usedOn, type Applications } from './used-in';
 import { Profile } from '../../profiles/profile';
+import { expectReportIt } from '../../errors/report-it.fixture';
 
 /* The Stories page, over a made-up deck officer's bank as the dashboard reads it. */
 
@@ -305,6 +306,7 @@ describe('a story seen whole', () => {
       await expect
         .element(page.getByRole('alert'))
         .toHaveTextContent('fillfree couldn’t save that. Try again.');
+      await expectReportIt('E101', 'stories');
       await expect.element(chip('A mistake')).toHaveAttribute('aria-pressed', 'false');
       await expect.element(chip('A disagreement')).toHaveAttribute('aria-pressed', 'true');
     });
@@ -641,6 +643,7 @@ describe('a story seen whole', () => {
       await expect
         .element(page.getByRole('alert'))
         .toHaveTextContent('fillfree couldn’t save that. Try again.');
+      await expectReportIt('E101', 'stories');
       await expect.element(field('Name')).toHaveValue('Brought her in on one engine');
     });
 
@@ -759,7 +762,7 @@ describe('a story seen whole', () => {
       await toasts().getByRole('button', { name: 'Undo' }).click();
       await expect
         .element(toasts())
-        .toHaveTextContent('fillfree couldn’t put the story back. Try again.Undo');
+        .toHaveTextContent('fillfree couldn’t put the story back. Try again. Code E105.Undo');
       expect(restored).toEqual([]);
       await expect.element(fog()).not.toBeInTheDocument();
 
@@ -781,6 +784,7 @@ describe('a story seen whole', () => {
       await expect
         .element(page.getByRole('alert'))
         .toHaveTextContent('fillfree couldn’t delete it. Try again.');
+      await expectReportIt('E102', 'stories');
       expect(location.hash).toBe('#/stories/s5');
       await expect
         .element(page.getByRole('textbox', { name: 'Name', exact: true }))
@@ -863,8 +867,9 @@ describe('a story seen whole', () => {
       await expect
         .element(page.getByRole('region', { name: 'Used in' }))
         .toHaveTextContent(
-          'Used infillfree couldn’t read where it was used. Reload the page to try again.',
+          'Used infillfree couldn’t read where it was used. Reload the page to try again.Code E107 · Report it',
         );
+      await expectReportIt('E107', 'stories');
     });
   });
 });

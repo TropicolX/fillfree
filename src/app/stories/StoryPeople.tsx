@@ -5,6 +5,8 @@ import type { StoryChanges } from './changes';
 import { AS_WORDS, namedIn, NO_ONE, THEIR_NAME, WHO, withChoice } from './named';
 import styles from './stories.module.css';
 import { useSaved } from './use-saved';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 
 /*
  * "People in it", on a story (SPEC 4.14: "Other people's names become 'a client' or 'my
@@ -59,11 +61,7 @@ export function StoryPeople({
           />
         ))}
       </div>
-      {failed && (
-        <p role="alert" className={styles['failed']}>
-          fillfree couldn’t save that. Try again.
-        </p>
-      )}
+      {failed && <Failure error={ERRORS.storySaved} step="stories" className={styles['failed']} />}
     </section>
   );
 }

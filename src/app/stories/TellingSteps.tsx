@@ -6,6 +6,8 @@ import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { StoryCheck } from '../panel/StoryCheck';
 import story from '../panel/story-card.module.css';
 import styles from './stories.module.css';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode } from '../../errors/Failure';
 
 /** A step of a way in: what's asked, and how a story told for it is kept. */
 export interface TellingStep {
@@ -224,7 +226,7 @@ export function TellingSteps({
         {telling.step === 'failed' && (
           <>
             <p role="alert" className={styles['failed']}>
-              fillfree couldn’t keep it. Try again.
+              {ERRORS.storyKept.words}
             </p>
             <span>
               <Button
@@ -236,6 +238,8 @@ export function TellingSteps({
                 Try again
               </Button>
             </span>
+            {/* Under its button, as an error state's code is. */}
+            <ErrorCode error={ERRORS.storyKept} step="stories" />
           </>
         )}
       </div>

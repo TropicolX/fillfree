@@ -4,6 +4,8 @@ import { sumsIn } from '../../writing/figures';
 import type { StoryChanges } from './changes';
 import styles from './stories.module.css';
 import { useSaved } from './use-saved';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 
 /*
  * Sending a story's sums of money as told, on the story (SPEC 4.14: "… and sensitive figures are
@@ -32,11 +34,7 @@ export function StoryFigures({
       >
         Send exact sums
       </Switch>
-      {failed && (
-        <p role="alert" className={styles['failed']}>
-          fillfree couldn’t save that. Try again.
-        </p>
-      )}
+      {failed && <Failure error={ERRORS.storySaved} step="stories" className={styles['failed']} />}
     </div>
   );
 }

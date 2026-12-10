@@ -8,6 +8,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { ResumeLine } from './behind';
 import { DigBehind } from './DigBehind';
+import { expectReportIt } from '../../errors/report-it.fixture';
 
 /* "From your resume"'s steps, over two lines of a made-up deck officer's resume. */
 
@@ -217,6 +218,7 @@ describe('"From your resume", a line at a time', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t keep it. Try again.');
+    await expectReportIt('E106', 'stories');
     await expect.element(page.getByRole('button', { name: 'Skip this one' })).toBeEnabled();
     expect(kept).toEqual([]);
     await page.getByRole('button', { name: 'Try again' }).click();

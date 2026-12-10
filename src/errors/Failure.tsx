@@ -1,0 +1,51 @@
+import { reportAddress, type SiteName, type Step } from '../report/report';
+import type { ErrorEntry } from './errors';
+import styles from './failure.module.css';
+
+/** Where an error was shown, as its report names it: the step, and the site where there's one. */
+export interface Shown {
+  step: Step;
+  site?: SiteName;
+}
+
+/**
+ * The line under an error's words: "Code E101 · Report it" (DESIGN.md section 7). "Report it" opens
+ * the report with the code, the step and the site filled, in a tab of its own, so nothing the
+ * person was doing is lost. It's a link in a line of text, as Settings' about line has.
+ */
+export function ErrorCode({ error, step, site }: Shown & { error: ErrorEntry }) {
+  const href = reportAddress('', {
+    code: error.code,
+    step,
+    ...(site === undefined ? {} : { site }),
+  });
+  return (
+    <p className={styles['code']}>
+      Code {error.code}
+      <span aria-hidden="true"> · </span>
+      <a href={href} target="_blank" rel="noreferrer">
+        Report it
+      </a>
+    </p>
+  );
+}
+
+/**
+ * An error's words, said as they appear, and under them its code. The words keep the look of the
+ * place they're in (`className`); the code line is outside what's said, so it isn't read out with
+ * them.
+ */
+export function Failure({
+  error,
+  className,
+  ...shown
+}: Shown & { error: ErrorEntry; className?: string | undefined }) {
+  return (
+    <div className={styles['failure']}>
+      <p role="alert" className={className}>
+        {error.words}
+      </p>
+      <ErrorCode error={error} {...shown} />
+    </div>
+  );
+}

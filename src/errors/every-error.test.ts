@@ -1,0 +1,176 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+import { ERRORS } from './errors';
+
+/*
+ * Every error fillfree shows takes its words from the table, with its code (SPEC 4.15). The words
+ * of the source are read as TypeScript reads them, and a line that reads as a failure is an error
+ * shown without an entry, unless it's in the table, is one of the lines below that only sound like
+ * one, or is in a file still to move.
+ */
+
+const ROOT = resolve(import.meta.dirname, '../..');
+
+/** What a failure says: something didn't happen, or couldn't. */
+const FAILURE =
+  /\b(couldn[’']t|could not|didn[’']t|wasn[’']t|isn[’']t working|went wrong|failed|can[’']t|cannot|unable|not working|turned down|no longer)\b/iu;
+
+/**
+ * Lines that read as a failure and aren't errors, each with why: a line asking the person to
+ * change what they typed, a pause, or a way to report. They have no code.
+ */
+const NOT_ERRORS = new Map([
+  [
+    'I couldn’t find anything to keep in that. Say what you did and how it ended.',
+    'asks them to tell more of the story (Stories)',
+  ],
+  [
+    'Something not working? Tell the person who makes fillfree.',
+    'Settings’ way to report a problem',
+  ],
+]);
+
+/**
+ * Files whose errors aren't in the table yet. Each one moved comes off, and the test fails on a
+ * file here with nothing left to move, so the list only shrinks.
+ */
+const STILL_TO_MOVE = [
+  'src/agent/action.ts',
+  'src/agent/driver.ts',
+  'src/agent/loop.ts',
+  'src/ai/chatgpt/account.ts',
+  'src/ai/error-messages.ts',
+  'src/ai/logged.ts',
+  'src/ai/recorded.ts',
+  'src/ai/run-task.ts',
+  'src/ai/sites.ts',
+  'src/app/applications/QueueWays.tsx',
+  'src/app/applications/queue-words.ts',
+  'src/app/feed/ApplyAction.tsx',
+  'src/app/feed/JobsPage.tsx',
+  'src/app/feed/QueueAction.tsx',
+  'src/app/onboarding/AiStep.tsx',
+  'src/app/onboarding/ChatGptCard.tsx',
+  'src/app/onboarding/ChromeAiCard.tsx',
+  'src/app/onboarding/ConnectKey.tsx',
+  'src/app/onboarding/ConnectServer.tsx',
+  'src/app/onboarding/Onboarding.tsx',
+  'src/app/onboarding/OpenRouterCard.tsx',
+  'src/app/onboarding/ProfileStep.tsx',
+  'src/app/onboarding/ResumeNews.tsx',
+  'src/app/onboarding/ResumeStep.tsx',
+  'src/app/onboarding/WhyCard.tsx',
+  'src/app/onboarding/restore.ts',
+  'src/app/onboarding/why-draft.ts',
+  'src/app/onboarding/work-rights.ts',
+  'src/app/panel/ApplicationView.tsx',
+  'src/app/panel/AskOneTap.tsx',
+  'src/app/panel/HookParts.tsx',
+  'src/app/panel/HookTicks.tsx',
+  'src/app/panel/SearchSource.tsx',
+  'src/app/panel/StoryCard.tsx',
+  'src/app/panel/StoryGaps.tsx',
+  'src/app/panel/StoryOffer.tsx',
+  'src/app/panel/agent-words.ts',
+  'src/app/panel/draft-lines.ts',
+  'src/app/panel/run-words.ts',
+  'src/app/panel/use-tone.ts',
+  'src/app/settings/ApplyingForYou.tsx',
+  'src/app/settings/HowYouWrite.tsx',
+  'src/app/settings/JobFeed.tsx',
+  'src/app/settings/QuestionsNotAsked.tsx',
+  'src/app/settings/Sites.tsx',
+  'src/app/settings/Usage.tsx',
+  'src/app/settings/YourAi.tsx',
+  'src/app/settings/YourData.tsx',
+  'src/app/settings/failure-words.ts',
+  'src/app/settings/removal-words.ts',
+  'src/app/theme.tsx',
+  'src/entrypoints/gallery/main.tsx',
+  'src/entrypoints/onboarding/main.tsx',
+  'src/questions/made-up-people.ts',
+  'src/questions/practice.ts',
+  'src/questions/sample-cards.ts',
+  'src/questions/sample-set.ts',
+  'src/questions/sparks.ts',
+  'src/questions/themes.ts',
+  'src/queue/rules.ts',
+  'src/resume/parse.ts',
+  'src/storage/delete-all.ts',
+  'src/ui/components/SayIt.tsx',
+  'src/writing/figures.ts',
+  'src/writing/rewrite.ts',
+  'src/writing/write.ts',
+];
+
+/** The source that ships: no tests, fixtures or type declarations. */
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) return sources(full);
+    return /\.tsx?$/u.test(name) && !/\.test\.|\.fixture\.|\.d\.ts$/u.test(name) ? [full] : [];
+  });
+}
+
+/** Whether a string is thrown or logged: words for whoever reads the code, not the person. */
+function thrown(node: ts.Node): boolean {
+  for (let up = node.parent; !ts.isSourceFile(up); up = up.parent) {
+    if (ts.isThrowStatement(up)) return true;
+    if (ts.isNewExpression(up) && up.expression.getText().endsWith('Error')) return true;
+    if (ts.isCallExpression(up) && up.expression.getText().startsWith('console.')) return true;
+    if (ts.isBlock(up)) return false;
+  }
+  return false;
+}
+
+/** The lines in a file that read as a failure: strings and JSX text with a space in them. */
+function failuresIn(file: string): string[] {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const found: string[] = [];
+  const visit = (node: ts.Node) => {
+    let text: string | undefined;
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) text = node.text;
+    else if (ts.isTemplateExpression(node))
+      text = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join('…');
+    else if (ts.isJsxText(node)) text = node.text.replace(/\s+/gu, ' ').trim();
+    if (text?.includes(' ') === true && FAILURE.test(text) && !thrown(node)) found.push(text);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found.filter((text) => !NOT_ERRORS.has(text));
+}
+
+describe('every error fillfree shows', () => {
+  const shown = new Map(
+    sources(join(ROOT, 'src'))
+      .map((file) => [relative(ROOT, file), failuresIn(file)] as const)
+      .filter(([file, found]) => !file.startsWith('src/errors/') && found.length > 0),
+  );
+
+  it('takes its words from the table, apart from the files still to move', () => {
+    const outside = [...shown].filter(([file]) => !STILL_TO_MOVE.includes(file));
+    expect(Object.fromEntries(outside)).toEqual({});
+  });
+
+  it('has no file on the list still to move that has nothing left to move', () => {
+    expect(STILL_TO_MOVE.filter((file) => !shown.has(file))).toEqual([]);
+  });
+
+  it('has a code of its own in the table, by where the cause is, and words of its own', () => {
+    const entries = Object.values(ERRORS);
+    for (const { code, cause, words } of entries) {
+      expect(code).toMatch(/^E[1-6]\d{2}$/u);
+      expect(cause).not.toBe('');
+      expect(words).not.toBe('');
+    }
+    expect(new Set(entries.map(({ code }) => code)).size).toBe(entries.length);
+    expect(new Set(entries.map(({ words }) => words)).size).toBe(entries.length);
+  });
+});

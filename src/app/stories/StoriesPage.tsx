@@ -14,6 +14,7 @@ import { StoryView } from './StoryView';
 import type { Applications } from './used-in';
 import styles from './stories.module.css';
 import { namedOn } from '../../writing/people';
+import { ERRORS, withCode } from '../../errors/errors';
 
 /*
  * The Stories page (DESIGN 7; SPEC 4.14's "your stories" page): the stories the person told
@@ -92,7 +93,7 @@ export function StoriesPage({
         await changes.restore(story);
       } catch {
         restored.current = undefined;
-        showToast({ text: 'fillfree couldn’t put the story back. Try again.', undo });
+        showToast({ text: withCode(ERRORS.deleteUndone), undo });
       }
     };
     showToast({ text: 'Story deleted.', undo });
