@@ -156,13 +156,14 @@ export function listsThree(words: string): boolean {
 /**
  * Each sentence of the draft that trips a tell-tale, with why. `theirs` is what they gave the
  * request (their story, line and taps): a buzzword, "I'm excited" or a word of fillfree's cards
- * ("tapped") they wrote themselves is theirs to keep.
+ * ("tapped") they wrote themselves is theirs to keep. `asked` is the employer's words, the question
+ * and the form's hint under it: a word of fillfree's cards there is theirs ("our chip designs").
  */
-export function tellTalesIn(text: string, theirs = ''): Tripped[] {
+export function tellTalesIn(text: string, theirs = '', asked = ''): Tripped[] {
   const sentences = sentencesOf(text);
   const buzzwords = BUZZWORDS.filter((word) => !word.test(theirs));
   const excited = !EXCITED.test(theirs);
-  const cardWords = CARD_WORDS.filter((word) => !word.test(theirs));
+  const cardWords = CARD_WORDS.filter((word) => !word.test(theirs) && !word.test(asked));
   const dashes = (text.match(SPACED_DASH) ?? []).length + text.split('—').length - 1;
   const threes = sentences.filter(({ words }) => listsThree(words)).length;
   const tripped: Tripped[] = [];

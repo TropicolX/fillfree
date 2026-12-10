@@ -142,6 +142,9 @@ describe('tell-tale phrases', () => {
     const theirs = 'I tapped every keg on the night shift and logged the chips we sold.';
     expect(found('I tapped the kegs each night. We sold more chips.', theirs)).toEqual([]);
     expect(found('I kept the taproom and the tape library in order.')).toEqual([]);
+    // Nor is the employer's: a word the question asks with.
+    const asked = 'Why do you want to work on our chip designs?';
+    expect(tellTalesIn('I want to work on your chip designs.', '', asked)).toEqual([]);
   });
 
   it('finds nothing in drafts that read like a person', () => {

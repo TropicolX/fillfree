@@ -161,6 +161,36 @@ describe('a draft without its tell-tales', () => {
     });
   });
 
+  it('sends nothing more for a word of fillfree’s cards the question or its hint gives', async () => {
+    const asked = answering(
+      { shelf: 'why', words: 'I grew up near the fab.', taps: ['The product'] },
+      {
+        question: 'Why do you want to work on our chips?',
+        hint: 'Tell us what you’d tap into here.',
+      },
+    );
+    const draft = 'I grew up near the fab. Your chips are what I’d want to tap into.';
+    const wrote = theirAi([{ value: { parts: [draft] } }]);
+    expect(await writeAnswer(asked, wrote.ask)).toEqual({ ok: true, words: draft, broken: [] });
+    expect(wrote.provider.requests).toHaveLength(1);
+  });
+
+  it('takes a rewrite that keeps a word of the question’s', async () => {
+    const asked = answering(
+      { shelf: 'why', words: 'I grew up near the fab.', taps: ['The product'] },
+      { question: 'What drew you to chips?' },
+    );
+    const wrote = theirAi([
+      { value: { parts: ['I grew up near the fab. I tapped chips as the reason!'] } },
+      { value: { sentences: ['Chips are what drew me.'] } },
+    ]);
+    expect(await writeAnswer(asked, wrote.ask)).toEqual({
+      ok: true,
+      words: 'I grew up near the fab. Chips are what drew me.',
+      broken: [],
+    });
+  });
+
   it('takes a rewrite that keeps a buzzword they gave', async () => {
     const wrote = theirAi([
       { value: { parts: [`${FIRST} I thrive at night!`] } },

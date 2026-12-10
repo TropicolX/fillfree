@@ -169,6 +169,7 @@ function stands(
   theirs: string,
   avoid: readonly string[],
   language: Language | undefined,
+  asked: string,
 ): boolean {
   const words = wordsOf(rewrite);
   // In the answer's own language: one that reads as another isn't taken, whatever the request
@@ -199,13 +200,14 @@ function stands(
   if (opensLike(words, avoid)) return false;
   // A claim beyond theirs is gone, whoever the rewrite says made it.
   if (why.includes('a stronger claim') && claimsIn(words, theirs).length > 0) return false;
-  return tellTalesIn(words, theirs).length === 0;
+  return tellTalesIn(words, theirs, asked).length === 0;
 }
 
 /**
  * The draft with each tripped sentence replaced by its rewrite where code takes it, mended where
- * it doesn't, and every other character as it was. `theirs` is what they gave the request, and
- * `openings` how their answers to questions like it opened at other applications.
+ * it doesn't, and every other character as it was. `theirs` is what they gave the request,
+ * `openings` how their answers to questions like it opened at other applications, and `asked` the
+ * employer's words, the question and its hint.
  */
 export function withRewrites(
   draft: string,
@@ -213,6 +215,7 @@ export function withRewrites(
   into: readonly string[] | undefined,
   theirs = '',
   openings: readonly string[] = [],
+  asked = '',
 ): string {
   const first = sentencesOf(draft)[0]?.start;
   const language = languageOf(draft);
@@ -222,7 +225,7 @@ export function withRewrites(
     tripped.map((sentence, at) => {
       const rewrite = into?.[at];
       const avoid = sentence.start === first ? openings : [];
-      return rewrite !== undefined && stands(rewrite, sentence, theirs, avoid, language)
+      return rewrite !== undefined && stands(rewrite, sentence, theirs, avoid, language, asked)
         ? wordsOf(rewrite)
         : mended(sentence.words, sentence.why);
     }),
@@ -267,12 +270,14 @@ export async function withoutTellTales(
   const theirs = theirsIn(answering);
   const own = evened(theirs);
   const openings = answering.openings ?? [];
-  const opened = withOpening(tellTalesIn(draft, theirs), draft, openings);
+  // The employer's words: a word of fillfree's cards in them is theirs to use.
+  const asked = [answering.question, answering.hint ?? ''].join('\n');
+  const opened = withOpening(tellTalesIn(draft, theirs, asked), draft, openings);
   const claimed = alsoTripped(opened, claiming(draft, theirs), 'a stronger claim').filter(
     ({ words }) => !own.includes(evened(words)),
   );
   const tripped = alsoTripped(claimed, leftAsNow(draft, answering), 'a job left, told as now');
   if (tripped.length === 0) return draft;
   const rewrites = await ask(rewriteTask(draft, tripped, theirs)).catch(() => undefined);
-  return withRewrites(draft, tripped, rewrites?.sentences, theirs, openings);
+  return withRewrites(draft, tripped, rewrites?.sentences, theirs, openings, asked);
 }
