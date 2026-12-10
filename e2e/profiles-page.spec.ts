@@ -68,6 +68,9 @@ test('a change made here is what the next form is filled with', async ({
   await giveResume(page);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
   await page.getByRole('button', { name: 'Edit contact details' }).click();
+  // The editor puts focus in its first field a frame after it opens: typing in another before
+  // then can land in that one.
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
   await page.getByLabel('Email').fill('alex.r@example.org');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('alex.r@example.org')).toBeVisible();
