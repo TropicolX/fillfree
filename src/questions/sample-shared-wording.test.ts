@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { replaying, type Recorded, type Replay } from '../ai/recorded';
 import { PEOPLE } from './made-up-people';
 import { RECORDED_ON_THIS_WORDING, type RecordedFor } from './sample-taken';
+import { SAMPLE_EMPLOYERS } from './sample-set';
 import { byQuestion, sharedWording, type Shared } from './shared-wording';
 import { JUDGE_MODEL, toJudge } from './whose-writing';
 
@@ -26,18 +27,16 @@ const JUDGED = read('fixtures/shared-wording.json') as readonly Recorded[];
 
 /*
  * What the judge found when it was recorded, in the set's order, each with whose answers it's in,
- * in the order it read them. Of the 13 it gave, 7 were wording every one of them wrote themselves
- * (like "Outside work"), which isn't counted. Of these, "don't let it" is how three of them say what
- * they keep their AI away from; "small team" is in Nell's and Tomás's own lines on the why card,
- * his as "small teams"; two are in the internship's why answer, "grow into" and "a chance"; and two
- * are in the Spanish why answer, where their AI says what they tapped with "me atraen" and how they
- * work as a "forma de trabajar".
+ * in the order it read them. Of the 13 it gave, 10 have no two words in a row of fillfree's, once
+ * the question's words, the employer's name and what each of them gave fillfree are taken out
+ * ("Outside work"; "don't let it", which Tomás gave as "do not let it"; "the people at Practice
+ * Studio", from two people who tapped "The people"), which isn't counted. These three are their
+ * AI's: "grow into", in the internship's why answer, for "Growth"; and in the Spanish why answer,
+ * "me atraen" for what they tapped, and "forma de trabajar" in the part about a challenge, which
+ * the card never asks.
  */
 const FOUND: readonly Pick<Shared, 'between' | 'wording'>[] = [
-  { between: ['Nell', 'Dana', 'Tomás'], wording: "don't let it" },
-  { between: ['Nell', 'Tomás'], wording: 'small team' },
   { between: ['Tomás', 'Nell', 'Dana'], wording: 'grow into' },
-  { between: ['Nell', 'Dana'], wording: 'a chance' },
   { between: ['Ines', 'Tomás', 'Nell'], wording: 'me atraen' },
   { between: ['Ines', 'Tomás', 'Dana'], wording: 'forma de trabajar' },
 ];
@@ -49,7 +48,7 @@ describe.runIf(RECORDED_ON_THIS_WORDING)('the blind judge of wording the answers
     replay = replaying(JUDGED);
     const questions = byQuestion(await toJudge(PEOPLE, RECORDED));
     for (const [at, answers] of questions.entries()) {
-      found.push(...(await sharedWording(replay, answers, at).catch(() => [])));
+      found.push(...(await sharedWording(replay, answers, at, SAMPLE_EMPLOYERS).catch(() => [])));
     }
   });
 

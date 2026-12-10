@@ -1,116 +1,203 @@
 [
   {
-    "sent": "21c369811032b403ab8661509baf216db7dab0faadde086752c82cf743a13fe3",
+    "sent": "385993bc66babf51e660ae7777a889dc8765098b956106709e8d3786b4436471",
     "name": "shared",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 873, "outputTokens": 263 }
+    "usage": { "inputTokens": 978, "outputTokens": 187 }
   },
   {
-    "sent": "eb31e4b2ba581bce8fd235c178e6d7ee4d5674a8a5781e065e68076ed15d51e7",
+    "sent": "d1574e5d0f4f48a62c190e2be6b64cc1070785d2274e1b132768f674dd2d6ede",
     "name": "shared",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1137, "outputTokens": 338 }
+    "usage": { "inputTokens": 1242, "outputTokens": 264 }
   },
   {
-    "sent": "5b5bb5edefa8583d662b8b5e5c23770d2da7f1af46c3b4079cf747aff1dfca01",
-    "name": "shared",
-    "value": {
-      "shared": [
-        { "wording": "the first link", "in": ["A", "C"] },
-        { "wording": "the same questions about", "in": ["A", "C"] }
-      ]
-    },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1399, "outputTokens": 665 }
-  },
-  {
-    "sent": "6fca13bed65b3f4f4a17fe01ae60b3c31b1199b9c3734a9ad97fc4903cb588d6",
+    "sent": "553de879c8b1bb5a48e8764a37394ea245a967fb56ec074dd59aa509d7718e6d",
     "name": "shared",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1052, "outputTokens": 550 }
+    "usage": { "inputTokens": 1157, "outputTokens": 325 }
   },
   {
-    "sent": "889f49c1fd211e056ac26337fb3838e7d9bca229b7213f7ae061d5d704405994",
-    "name": "shared",
-    "value": { "shared": [{ "wording": "outside work", "in": ["A", "C"] }] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 747, "outputTokens": 391 }
-  },
-  {
-    "sent": "54c517e6d10bfb0412c54baa67ed5dd3665ab709b798ddc6bc7f69b974be59ec",
+    "sent": "505845655d177f045ad8d092211bbb44e9d6d8081840f3515ec783d038658ef7",
     "name": "shared",
     "value": {
       "shared": [
-        { "wording": "don't let it", "in": ["A", "B", "D"] },
-        { "wording": "it doesn't know", "in": ["A", "B"] }
+        {
+          "wording": "the first link",
+          "in": [
+            { "answer": "A", "written": "the first link" },
+            { "answer": "C", "written": "the first link" }
+          ]
+        },
+        {
+          "wording": "the same questions",
+          "in": [
+            { "answer": "A", "written": "the same questions" },
+            { "answer": "C", "written": "the same questions" }
+          ]
+        }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 927, "outputTokens": 526 }
+    "usage": { "inputTokens": 1504, "outputTokens": 667 }
   },
   {
-    "sent": "0c12903649189e0002eb61e53aa44439fd6a7b5b187e78272e718fdcd5e0e041",
-    "name": "shared",
-    "value": {
-      "shared": [
-        { "wording": "Outside work", "in": ["A", "B", "D"] },
-        { "wording": "it's taught me", "in": ["C", "D"] }
-      ]
-    },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 758, "outputTokens": 432 }
-  },
-  {
-    "sent": "e426cfc860ea81d64e53a79217e4c3d45164389e8d070380c4996adb2ed561f9",
+    "sent": "e6bd859d1af14c2f4904091fb5557afd5744f8c9ed41a114f1696840b5094fe2",
     "name": "shared",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 903, "outputTokens": 485 }
+    "usage": { "inputTokens": 1008, "outputTokens": 438 }
   },
   {
-    "sent": "21b4dcd231ac16b7b093d64a357aed373c698a6a2f95fe24510c4851b1cea8dd",
+    "sent": "33764335d0a307221c670455a1024ecf8cdaaf208f5391dadd8e328088775f73",
     "name": "shared",
     "value": {
       "shared": [
-        { "wording": "grow into", "in": ["A", "B", "C"] },
-        { "wording": "a chance", "in": ["B", "C"] }
+        {
+          "wording": "Outside work",
+          "in": [
+            { "answer": "A", "written": "Outside work" },
+            { "answer": "B", "written": "Outside of work" },
+            { "answer": "D", "written": "Outside work" }
+          ]
+        },
+        {
+          "wording": "it's taught me",
+          "in": [
+            { "answer": "C", "written": "It's taught me" },
+            { "answer": "D", "written": "it's taught me" }
+          ]
+        }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1025, "outputTokens": 639 }
+    "usage": { "inputTokens": 863, "outputTokens": 573 }
   },
   {
-    "sent": "990c0934d230d34158a5d7eb562874f67c5daa5ab2ca253084c690c0cd4b6d53",
+    "sent": "6af9fab3897b849f365e2bc2017bab8b7684123717c3ff70062f7b09bb8dec93",
+    "name": "shared",
+    "value": {
+      "shared": [
+        {
+          "wording": "outside work",
+          "in": [
+            { "answer": "A", "written": "outside work" },
+            { "answer": "C", "written": "outside work" }
+          ]
+        }
+      ]
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 852, "outputTokens": 636 }
+  },
+  {
+    "sent": "8ad6ec6fed852cbe16e530cc44e05a876fd6c95fca41872a569948d0b832aa46",
+    "name": "shared",
+    "value": {
+      "shared": [
+        {
+          "wording": "doesn't know",
+          "in": [
+            { "answer": "A", "written": "doesn't know" },
+            { "answer": "B", "written": "doesn't know" }
+          ]
+        },
+        {
+          "wording": "don't let it",
+          "in": [
+            { "answer": "A", "written": "don't let it" },
+            { "answer": "B", "written": "don't let it" },
+            { "answer": "D", "written": "do not let it" }
+          ]
+        },
+        {
+          "wording": "to summarise",
+          "in": [
+            { "answer": "A", "written": "to summarise" },
+            { "answer": "C", "written": "to summarise" }
+          ]
+        },
+        {
+          "wording": "pretty good",
+          "in": [
+            { "answer": "B", "written": "pretty good" },
+            { "answer": "D", "written": "pretty good" }
+          ]
+        }
+      ]
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1032, "outputTokens": 921 }
+  },
+  {
+    "sent": "33344795264e367acc5b92bc5b6c0f928283a757e2130a676d6b5b75310f0d37",
     "name": "shared",
     "value": { "shared": [] },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 707, "outputTokens": 737 }
+    "usage": { "inputTokens": 812, "outputTokens": 303 }
   },
   {
-    "sent": "ecf7c18bf8c77e9867570b71df0b317fdda04d09bd81f3db1e655bcbbbd6466e",
+    "sent": "9d6c34fa571e404e69ade20c3c724b6c521fc105067f64edb0c2f9a4a927e028",
     "name": "shared",
     "value": {
       "shared": [
-        { "wording": "me atraen", "in": ["A", "B", "C"] },
-        { "wording": "forma de trabajar", "in": ["A", "B", "D"] }
+        {
+          "wording": "grow into",
+          "in": [
+            { "answer": "A", "written": "grow into" },
+            { "answer": "B", "written": "grow into" },
+            { "answer": "C", "written": "grow into" }
+          ]
+        }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1133, "outputTokens": 661 }
+    "usage": { "inputTokens": 1130, "outputTokens": 608 }
   },
   {
-    "sent": "c4fa153bf24e8bbd5e4a97176900becabb2ca60d8f8e01947ad66b77ebd723fa",
+    "sent": "d32e3b4d6f85039efd1ae9bb480df62b31aa596d201c2319ec41f9baadbd2af0",
     "name": "shared",
     "value": {
       "shared": [
-        { "wording": "the people", "in": ["A", "C", "D"] },
-        { "wording": "small team", "in": ["A", "D"] }
+        {
+          "wording": "the people at Practice Studio",
+          "in": [
+            { "answer": "C", "written": "the people at Practice Studio" },
+            { "answer": "D", "written": "The people at Practice Studio" }
+          ]
+        }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 782, "outputTokens": 540 }
+    "usage": { "inputTokens": 887, "outputTokens": 816 }
+  },
+  {
+    "sent": "b81c46222ec58ca26c42dbaf0682cff945aced14eb94d27e86cbe60cbeaef945",
+    "name": "shared",
+    "value": {
+      "shared": [
+        {
+          "wording": "me atraen",
+          "in": [
+            { "answer": "A", "written": "me atraen" },
+            { "answer": "B", "written": "me atraen" },
+            { "answer": "C", "written": "Me atraen" }
+          ]
+        },
+        {
+          "wording": "forma de trabajar",
+          "in": [
+            { "answer": "A", "written": "forma de trabajar" },
+            { "answer": "B", "written": "forma de trabajar" },
+            { "answer": "D", "written": "forma de trabajar" }
+          ]
+        }
+      ]
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1238, "outputTokens": 1053 }
   }
 ]
