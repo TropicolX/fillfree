@@ -2,6 +2,7 @@ import type { Step } from '../../engine/plan';
 import type { Assessment } from '../../questions/assessment';
 import { nameOf } from './assessment-words';
 import { stepsLeft } from '../../engine/run';
+import { ERRORS } from '../../errors/errors';
 
 /*
  * What fillfree's panel says about a run, beside the practice form in onboarding and beside an
@@ -84,6 +85,8 @@ export interface Left {
   id: string;
   label: string;
   why: string;
+  /** Where it's left because the page didn't take what a run put in: that error's code. */
+  code?: string;
 }
 
 /** What an assessment is, as the line under it says: "A timed test." (SPEC 2.4). */
@@ -120,7 +123,7 @@ export function whyLeft(step: Step): string {
       return 'Yours to answer.';
     // Planned for code and still there after a run: the page didn't take it.
     case 'code':
-      return 'fillfree couldn’t fill this one.';
+      return ERRORS.fillRefused.words;
     case 'nobody':
       return '';
   }
@@ -136,4 +139,5 @@ export const leftFor = (steps: readonly Step[]): Left[] =>
     id: step.field.id,
     label: askedBy(step.field),
     why: whyLeft(step),
+    ...(step.by === 'code' ? { code: ERRORS.fillRefused.code } : {}),
   }));

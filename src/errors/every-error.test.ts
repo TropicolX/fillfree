@@ -69,6 +69,10 @@ const NOT_ERRORS = new Map([
     'says what an empty list of countries means on setup’s work rights step',
   ],
   [
+    'fillfree can’t read this page yet.',
+    'a page opened before fillfree was installed or updated: nothing failed, and loading it again is the way on',
+  ],
+  [
     'Your profile, answers, jobs and applications, keys and sign-ins, and the sites you allowed. Deleting them can’t be undone.',
     'says what Settings’ “Delete all my data” deletes',
   ],
@@ -87,7 +91,6 @@ const STILL_TO_MOVE = [
   'src/app/feed/ApplyAction.tsx',
   'src/app/feed/JobsPage.tsx',
   'src/app/feed/QueueAction.tsx',
-  'src/app/panel/ApplicationView.tsx',
   'src/app/panel/AskOneTap.tsx',
   'src/app/panel/HookParts.tsx',
   'src/app/panel/HookTicks.tsx',
@@ -97,7 +100,6 @@ const STILL_TO_MOVE = [
   'src/app/panel/StoryOffer.tsx',
   'src/app/panel/agent-words.ts',
   'src/app/panel/draft-lines.ts',
-  'src/app/panel/run-words.ts',
   'src/app/panel/use-tone.ts',
   'src/entrypoints/gallery/main.tsx',
   'src/questions/made-up-people.ts',

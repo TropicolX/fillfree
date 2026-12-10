@@ -29,6 +29,7 @@ import { toldTo } from '../../tracker/told';
 import { formIn, lookBeside, ringLine, watchBeside } from '../../app/panel/beside';
 import { holdRings } from '../../app/panel/rings';
 import { SidePanel } from '../../app/SidePanel';
+import { DashboardAddress } from '../../errors/Failure';
 import { ThemeProvider } from '../../app/theme';
 import { categoryOf } from '../../bank/kept';
 import { BankRepository } from '../../bank/repository';
@@ -395,24 +396,27 @@ async function start() {
     createRoot(root).render(
       <StrictMode>
         <ThemeProvider initial={theme} settings={settings}>
-          <SidePanel
-            notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
-            application={application}
-            agent={agent}
-            onAddResume={() => {
-              openOnboarding(addressOf('resume'));
-            }}
-            onConnectAi={() => {
-              openOnboarding(addressOf('ai'));
-            }}
-            onAllowSite={(url) => access.request(url)}
-            onAllowMicrophone={() => {
-              // Settings, at its "Microphone": the browser can ask there, as it can't here.
-              void browser.tabs.create({
-                url: browser.runtime.getURL('/dashboard.html?focus=microphone#/settings'),
-              });
-            }}
-          />
+          {/* "Report it" opens the report on the dashboard: the panel's own page has none. */}
+          <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
+            <SidePanel
+              notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
+              application={application}
+              agent={agent}
+              onAddResume={() => {
+                openOnboarding(addressOf('resume'));
+              }}
+              onConnectAi={() => {
+                openOnboarding(addressOf('ai'));
+              }}
+              onAllowSite={(url) => access.request(url)}
+              onAllowMicrophone={() => {
+                // Settings, at its "Microphone": the browser can ask there, as it can't here.
+                void browser.tabs.create({
+                  url: browser.runtime.getURL('/dashboard.html?focus=microphone#/settings'),
+                });
+              }}
+            />
+          </DashboardAddress.Provider>
         </ThemeProvider>
       </StrictMode>,
     );

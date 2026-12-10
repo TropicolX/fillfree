@@ -355,6 +355,13 @@ test('when the page’s answer isn’t what fillfree expects, says so, and “Tr
 
   const alert = panel.getByRole('alert');
   await expect(alert).toContainText('fillfree couldn’t read this page.');
+  // Its code under it, and "Report it" opens the report on the dashboard: the panel has none.
+  const report = panel.getByRole('link', { name: 'Report it' });
+  await expect(report.locator('..')).toHaveText('Code E301 · Report it');
+  await expect(report).toHaveAttribute(
+    'href',
+    `chrome-extension://${extensionId}/dashboard.html#/report?code=E301&step=form`,
+  );
   await panel.evaluate(() => {
     (window as unknown as { pageAnswers?: boolean }).pageAnswers = true;
   });

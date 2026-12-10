@@ -10,6 +10,7 @@ import type { Desk } from './desk';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import { companyKey } from '../../jobs/match';
 import { noAiAsked } from '../../research/no-ai';
+import { siteNamed } from '../../report/report';
 import { holding } from './holding';
 import { opening } from './opening';
 import { offering, type Typed } from './offering';
@@ -436,6 +437,7 @@ export function createApplication({
         tabId,
         frame,
         title,
+        ...(address === undefined ? {} : { site: siteNamed(address) }),
         steps,
         proposed: proposedOf(steps, read, desk.adds),
         run: startOf(steps, read, desk.adds),

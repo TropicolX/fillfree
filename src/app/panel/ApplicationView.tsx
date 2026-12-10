@@ -5,6 +5,8 @@ import { Button } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
 import { Segments, Steps } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
+import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
+import { ErrorCode, Failure } from '../../errors/Failure';
 import { narrate } from '../onboarding/narrate';
 import type { Seen } from './application';
 
@@ -24,19 +26,27 @@ import { cardNow, cardProblem, cardsFor } from './cards';
 import { askedBy, leftFor, quoted, statusOf, type RunState } from './run-words';
 import styles from './application.module.css';
 
-/** What the panel says of a question that just went wrong: what happened, and what to do. */
-function noticeOf(what: NonNullable<Went>['what'], asked: string): string {
+/**
+ * What the panel says of a question that just went wrong: what happened, and what to do, with the
+ * error's code. A file too big to pass on is held back by fillfree, as it means to: no code.
+ */
+function noticeOf(
+  what: NonNullable<Went>['what'],
+  asked: string,
+): { words: string; code?: string } {
   switch (what) {
     case 'refused':
-      return 'The page didn’t take that answer. Answer it on the page itself.';
+      return ERRORS.answerRefused;
     case 'unread':
-      return `fillfree couldn’t read the choices for “${asked}”. Answer it on the page itself.`;
+      return named(NAMED_ERRORS.choicesUnread, asked);
     case 'unattached':
-      return 'The page didn’t take that file. Attach it on the page itself.';
+      return ERRORS.fileUnattached;
     case 'too-big':
-      return 'That file is too big for fillfree to pass on. Attach it on the page itself.';
+      return {
+        words: 'That file is too big for fillfree to pass on. Attach it on the page itself.',
+      };
     case 'unchanged':
-      return 'The page didn’t take that change, so what you answered first is still there. Change it on the page itself.';
+      return ERRORS.changeRefused;
   }
 }
 
@@ -77,8 +87,9 @@ export function ApplicationView({
   if (seen.is === 'failed') {
     return (
       <ErrorState
-        title="fillfree couldn’t read this page."
+        title={ERRORS.pageUnread.words}
         action={{ label: 'Try again', onPress: actions.onAgain }}
+        code={<ErrorCode error={ERRORS.pageUnread} step="form" />}
       >
         If it keeps happening, load the page again.
       </ErrorState>
@@ -91,6 +102,7 @@ function Run({
   seen: {
     tabId,
     title,
+    site,
     steps,
     proposed,
     run,
@@ -251,9 +263,13 @@ function Run({
             </div>
           )}
           {said !== null && (
-            <p role="status" className={styles['refused']}>
-              {noticeOf(said.what, quoted(unread))}
-            </p>
+            <Failure
+              error={noticeOf(said.what, quoted(unread))}
+              role="status"
+              className={styles['refused']}
+              step="form"
+              site={site}
+            />
           )}
           {/* The employer asks for no AI (DESIGN 6): about the whole application, so over the
               card, and before anything their AI would write. */}
@@ -430,10 +446,11 @@ function Run({
                 Still to do on the page
               </h2>
               <ul className={styles['leftList']}>
-                {left.map(({ id, label, why }) => (
+                {left.map(({ id, label, why, code }) => (
                   <li key={id} className={styles['leftItem']}>
                     <span className={styles['question']}>{label}</span>
                     <span className={styles['why']}>{why}</span>
+                    {code !== undefined && <ErrorCode error={{ code }} step="form" site={site} />}
                   </li>
                 ))}
               </ul>
@@ -445,16 +462,23 @@ function Run({
             </section>
           )}
           {/* What an undo did, said as it happens: all out, or what's left to change by hand. */}
-          {undone !== null && (
-            <p
-              aria-live="polite"
-              className={undone.length === 0 ? styles['reading'] : styles['refused']}
-            >
-              {undone.length === 0
-                ? 'Took out what fillfree filled. What you changed or answered yourself is as it was.'
-                : `fillfree couldn’t take ${undone.length === 1 ? 'this one' : 'these'} out. Change ${undone.length === 1 ? 'it' : 'them'} on the page: ${undone.map((asked) => `“${quoted(asked)}”`).join(', ')}.`}
-            </p>
-          )}
+          {undone !== null &&
+            (undone.length === 0 ? (
+              <p aria-live="polite" className={styles['reading']}>
+                Took out what fillfree filled. What you changed or answered yourself is as it was.
+              </p>
+            ) : (
+              <Failure
+                error={named(
+                  NAMED_ERRORS.notTakenOut,
+                  undone.map((asked) => `“${quoted(asked)}”`).join(', '),
+                )}
+                role="status"
+                className={styles['refused']}
+                step="form"
+                site={site}
+              />
+            ))}
           {entries.length > 0 && (
             <div className={styles['log']}>
               <ActivityLog entries={entries} rise folded={card !== undefined} />
