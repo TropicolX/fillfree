@@ -9,11 +9,13 @@ import type { RunState } from './run-words';
  * open for a saved answer counts: it's filled once the run opens it and finds the choice that
  * says the answer, so a form with nothing else to fill still has a run to offer.
  * So does the resume's own file, where the form asks for one and fillfree kept it.
+ * `named`, where the person keeps more than one profile, has it say which it fills from.
  */
 export function startOf(
   steps: readonly Step[],
   answers: Answers,
   adds: readonly AddButton[] = [],
+  named = false,
 ): RunState {
   const fillable =
     codeSteps(steps).length +
@@ -33,8 +35,9 @@ export function startOf(
     added.job.length + added.school.length > 0
       ? { adding: { jobs: added.job.length, schools: added.school.length } }
       : {};
+  const from = named && answers.profile !== undefined ? { from: answers.profile.name } : {};
   if (fillable > 0 || 'adding' in adding) {
-    return { state: 'ready', fillable, total: steps.length, ...adding };
+    return { state: 'ready', fillable, total: steps.length, ...adding, ...from };
   }
   // With no resume read and no answer saved there's nothing to fill any form with.
   return answers.profile === undefined && answers.saved.length === 0

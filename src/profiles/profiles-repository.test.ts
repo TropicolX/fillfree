@@ -101,6 +101,13 @@ describe('ProfilesRepository', () => {
     expect((await profiles.list()).map((profile) => profile.name)).toEqual(['First', 'Second']);
   });
 
+  it('counts the profiles kept', async () => {
+    expect(await profiles.count()).toBe(0);
+    await profiles.create({ name: 'First' });
+    await profiles.create({ name: 'Second' });
+    expect(await profiles.count()).toBe(2);
+  });
+
   it('duplicates a profile under a new id and a copy name', async () => {
     const original = await profiles.create({
       name: 'Designer',

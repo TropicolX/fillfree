@@ -58,6 +58,11 @@ export class EntityRepository<T extends Entity, C = NewEntity<T>> {
     return this.table.orderBy('updatedAt').reverse().toArray();
   }
 
+  /** How many records there are. */
+  count(): Promise<number> {
+    return this.table.count();
+  }
+
   create(input: C): Promise<T> {
     return this.createAt(input, this.now());
   }
