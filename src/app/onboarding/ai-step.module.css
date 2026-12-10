@@ -40,6 +40,13 @@
   text-wrap: pretty;
 }
 
+/* The read's line, and its code under it where the read failed. */
+.read {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* What the person's AI is doing with their resume, under the cards: quiet, as background work is,
    even when it didn't work out, since fillfree tries again by itself. */
 .reading {
@@ -54,10 +61,17 @@
   flex: 1 1 100%;
 }
 
-/* Why a card didn't connect, under its button: in the error colour for a failure, and quiet when
-   the person chose it, as when they said no on OpenRouter's page. */
-.problem {
+/* Why a card didn't connect, on a line of its own under its button, with its code under it. */
+.outcome {
+  display: flex;
   flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* In the error colour for a failure, and quiet when the person chose it, as when they said no on
+   OpenRouter's page. */
+.problem {
   margin: 0;
   color: var(--error-text);
   font: var(--type-choice-line);

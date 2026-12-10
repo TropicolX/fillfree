@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
+import { aiWords, describeError } from '../../ai/error-messages';
 import { toProviderError, type ProviderError } from '../../ai/errors';
 import { connectFreeOpenRouter } from '../../ai/openrouter/free-connection';
 import { OpenRouterSignInError } from '../../ai/openrouter/sign-in';
 import { Button } from '../../ui/components/Button';
 import { ConnectCard } from '../../ui/components/ConnectCard';
 import styles from './ai-step.module.css';
+import { CardProblem, type Outcome } from './CardProblem';
 import { MoreInfo } from './MoreInfo';
 
 const TITLE = 'Free AI with OpenRouter';
@@ -28,46 +30,50 @@ function nextUtcMidnight(now = new Date()): string {
   return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at);
 }
 
-/** Why a try didn't connect. `quiet` when it was the person's own choice, not a failure. */
-interface Outcome {
-  words: string;
-  quiet?: boolean;
-}
-
 /** What went wrong, in the person's words, or nothing when they stopped it themselves. */
 function outcomeOf(error: unknown): Outcome | undefined {
   const failure = toProviderError(error);
   if (failure.kind === 'cancelled') return undefined;
-  const words = problemOf(failure);
-  return failure instanceof OpenRouterSignInError && failure.reason === 'denied'
-    ? { words, quiet: true }
-    : { words };
+  return problemOf(failure);
 }
 
-/** A failure's words: what happened and the one thing to do next. */
-function problemOf(failure: ProviderError): string {
+/** A failure's words, what happened and the one thing to do next, and its code. */
+function problemOf(failure: ProviderError): Outcome {
+  const said = (
+    named: Parameters<typeof aiWords>[0],
+    names: Partial<Parameters<typeof aiWords>[1]> = {},
+  ): Outcome => {
+    const { title, body, code } = aiWords(named, { name: 'OpenRouter', ...names });
+    return { words: `${title}. ${body}`, code };
+  };
   if (failure instanceof OpenRouterSignInError) {
     switch (failure.reason) {
-      case 'no-access':
-        return 'Your browser asks before fillfree talks to OpenRouter. Try again, and choose Allow.';
+      case 'no-access': {
+        const { body, code } = aiWords('siteNotAllowed', { name: 'OpenRouter' });
+        return { words: body, code };
+      }
       case 'denied':
-        return 'Nothing was connected. You can try again whenever you like.';
-      case 'expired':
-        return 'That sign-in ran out before it finished. Try again.';
+        return {
+          words: 'Nothing was connected. You can try again whenever you like.',
+          quiet: true,
+        };
       case 'failed':
-        return "The sign-in didn't finish. Try again. If it keeps happening, OpenRouter may be having trouble.";
+        return said('signInUnfinished');
+      case 'expired':
+        return said('signInExpired');
       case 'no-free-models':
-        return 'Your OpenRouter account has no free models fillfree can use. Its privacy settings may be holding them back.';
+        return said('noFreeModels');
     }
   }
-  if (failure.kind === 'quota') {
-    return `Today's free requests on OpenRouter are used up. They come back at ${nextUtcMidnight()}.`;
-  }
+  if (failure.kind === 'quota') return said('freeRequestsUsed', { wait: nextUtcMidnight() });
+  // The key OpenRouter's own sign-in just made: not one the person pasted.
+  if (failure.kind === 'auth') return said('madeKeyRefused');
   if (failure.kind === 'network') {
-    return "fillfree couldn't reach OpenRouter. Check your connection, then try again.";
+    const { title, body, code } = describeError(failure, { kind: 'openrouter' });
+    return { words: `${title}. ${body}`, ...(code === undefined ? {} : { code }) };
   }
-  if (failure.kind === 'auth') return 'OpenRouter turned down the key it just made. Try again.';
-  return "OpenRouter's free models are busy right now. Try again in a minute.";
+  // Each free model tried was busy, gone or broken: another try may find one free.
+  return said('freeModelsBusy');
 }
 
 /** Where what's sent to a free model goes, with the longer answer a press away (SPEC 2.3). */
@@ -182,11 +188,7 @@ export function OpenRouterCard({
             <Button variant="secondary" onPress={connect} ref={connectButton}>
               Connect OpenRouter
             </Button>
-            {problem !== undefined && (
-              <p className={styles['problem']} data-quiet={problem.quiet}>
-                {problem.words}
-              </p>
-            )}
+            {problem !== undefined && <CardProblem problem={problem} />}
           </>
         )
       }

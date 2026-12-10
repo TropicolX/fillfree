@@ -51,6 +51,17 @@
   font: var(--type-card-title);
 }
 
+/* An error state with its code: the code line under it, lined up with its words. */
+.errorWithCode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.errorCode {
+  padding-inline-start: calc(var(--icon-state) + var(--space-3));
+}
+
 .errorBody {
   display: flex;
   flex-direction: column;
@@ -72,4 +83,9 @@
   color: var(--panel-muted);
   font: var(--type-body);
   overflow-wrap: anywhere;
+}
+
+/* With no button, the code line sits close under the words, as under any error's. */
+.errorWithCode .errorText:last-child {
+  margin-bottom: 0;
 }

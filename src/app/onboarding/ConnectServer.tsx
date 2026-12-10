@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { Connections } from '../../ai/connections';
-import { describeError } from '../../ai/error-messages';
+import { aiWords, describeError } from '../../ai/error-messages';
 import { listModels } from '../../ai/models';
 import { capitalized } from '../../lib/text';
 import { PROVIDERS } from '../../ai/providers';
@@ -159,10 +159,7 @@ export function ConnectServer({
                 allow: siteAccess(sitePattern(url.href)),
                 list: () =>
                   listModels(kind, { baseUrl: url.href, apiKey: key.trim() || undefined }),
-                denied: {
-                  title: `fillfree can't reach ${url.host} yet`,
-                  body: 'Your browser asks before fillfree talks to it. Try again, and choose Allow.',
-                },
+                denied: aiWords('siteNotAllowed', { name: url.host }),
                 none: { title: capitalized(`${name} has no models yet`), body: server.noModels },
               });
             }}

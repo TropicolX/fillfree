@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Connections } from '../../ai/connections';
-import { describeError } from '../../ai/error-messages';
+import { aiWords, describeError } from '../../ai/error-messages';
 import { listModels } from '../../ai/models';
 import { PROVIDERS } from '../../ai/providers';
 import { Button } from '../../ui/components/Button';
@@ -72,10 +72,7 @@ export function ConnectKey({
               flow.findModels({
                 allow: siteAccess(site),
                 list: () => listModels(kind, { apiKey: key.trim() }),
-                denied: {
-                  title: `fillfree can't reach ${name} yet`,
-                  body: `Your browser asks before fillfree talks to ${host}. Try again, and choose Allow.`,
-                },
+                denied: aiWords('siteNotAllowed', { name, sites: host }),
                 none: {
                   title: `Your ${name} account has no models fillfree can use`,
                   body: 'Check the key belongs to the account you meant, then try again.',

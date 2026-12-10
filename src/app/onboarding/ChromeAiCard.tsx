@@ -19,6 +19,7 @@ import { ConnectCard } from '../../ui/components/ConnectCard';
 import { Value } from '../../ui/components/OneForYou';
 import { Progress, type StepState } from '../../ui/components/Progress';
 import styles from './ai-step.module.css';
+import { CardProblem, type Outcome } from './CardProblem';
 import { MoreInfo } from './MoreInfo';
 
 type Status = Availability | 'unsupported' | 'checking';
@@ -79,7 +80,7 @@ export function ChromeAiCard({
   /** How much of the download is in, while the card follows it. */
   const [loaded, setLoaded] = useState<number>();
   const [trying, setTrying] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<Outcome>();
   const button = useRef<HTMLButtonElement>(null);
   const [tried, setTried] = useState(false);
   useEffect(() => {
@@ -96,8 +97,8 @@ export function ChromeAiCard({
   }, [tried, trying, loaded]);
 
   const fail = (error: unknown) => {
-    const { title, body } = describeError(toProviderError(error), { kind: 'chrome-ai' });
-    setProblem(`${title}. ${body}`);
+    const { title, body, code } = describeError(toProviderError(error), { kind: 'chrome-ai' });
+    setProblem({ words: `${title}. ${body}`, ...(code === undefined ? {} : { code }) });
     say(`${title}. ${body}`);
     setTried(true);
     // Chrome may have dropped the model since (it does when space runs low): ask again, so the
@@ -220,7 +221,7 @@ export function ChromeAiCard({
                   ? 'Download it'
                   : 'Follow the download'}
             </Button>
-            {problem !== undefined && <p className={styles['problem']}>{problem}</p>}
+            {problem !== undefined && <CardProblem problem={problem} />}
           </>
         )
       }

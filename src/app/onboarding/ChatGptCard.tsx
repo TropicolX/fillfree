@@ -4,14 +4,16 @@ import { chatGptAccount } from '../../ai/chatgpt/browser-account';
 import { connectChatGpt } from '../../ai/chatgpt/connect';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
-import { describeError } from '../../ai/error-messages';
+import { aiWords, describeError } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
+import { AI_ERRORS } from '../../errors/ai';
 import type { SettingsRepository } from '../../storage/settings';
 import { Button } from '../../ui/components/Button';
 import { ChatGptButton, ChatGptLogo } from '../../ui/components/ChatGptButton';
 import { ConnectCard } from '../../ui/components/ConnectCard';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import styles from './ai-step.module.css';
+import { CardProblem, type Outcome } from './CardProblem';
 
 const TITLE = 'Your ChatGPT plan';
 /** What it is, once it's the AI in use. */
@@ -25,23 +27,16 @@ const CHOOSING = (
 const SIGNING_IN = "Finish signing in on OpenAI's page, in the tab fillfree opened.";
 const checking = (who: string) => `Signed in as ${who}. Checking your plan's models.`;
 
-/** Why a try didn't connect: its words, quiet when it was the person's own choice, and a link. */
-interface Outcome {
-  words: string;
-  quiet?: boolean;
-  link?: { label: string; href: string };
-}
-
 /** What went wrong, in the person's words, or nothing when they stopped it themselves. */
 function outcomeOf(error: unknown): Outcome | undefined {
   const failure = toProviderError(error);
   if (failure.kind === 'cancelled') return undefined;
   if (failure instanceof SignInError) {
     switch (failure.reason) {
-      case 'no-access':
-        return {
-          words: 'Your browser asks before fillfree talks to OpenAI. Try again, and choose Allow.',
-        };
+      case 'no-access': {
+        const { body, code } = aiWords('siteNotAllowed', { name: 'OpenAI' });
+        return { words: body, code };
+      }
       case 'denied':
         return {
           words: 'Nothing was connected. You can try again whenever you like.',
@@ -51,21 +46,22 @@ function outcomeOf(error: unknown): Outcome | undefined {
         return {
           words:
             'This ChatGPT account has no Plus or Pro plan fillfree can use. Sign in with the one that does.',
+          code: AI_ERRORS.planNotEligible.code,
         };
       // Trying again is the way for each: an unregistered client registers anew on the next try.
       case 'failed':
       case 'signed-out':
-      case 'unregistered':
-        return {
-          words:
-            "The sign-in didn't finish. Try again. If it keeps happening, OpenAI may be having trouble.",
-        };
+      case 'unregistered': {
+        const { title, body, code } = aiWords('signInUnfinished', { name: 'OpenAI' });
+        return { words: `${title}. ${body}`, code };
+      }
     }
   }
   // The AI layer's words, so a used-up plan leads to OpenAI's "Manage usage", as its guidelines ask.
-  const { title, body, action } = describeError(failure, { kind: 'chatgpt' });
+  const { title, body, action, code } = describeError(failure, { kind: 'chatgpt' });
   return {
     words: `${title}. ${body}`,
+    ...(code === undefined ? {} : { code }),
     ...(action?.kind === 'link' ? { link: { label: action.label, href: action.href } } : {}),
   };
 }
@@ -174,19 +170,7 @@ export function ChatGptCard({
         ) : (
           <>
             <ChatGptButton onPress={connect} ref={signInButton} />
-            {problem !== undefined && (
-              <p className={styles['problem']} data-quiet={problem.quiet}>
-                {problem.words}
-                {problem.link !== undefined && (
-                  <>
-                    {' '}
-                    <a href={problem.link.href} target="_blank" rel="noreferrer">
-                      {problem.link.label}
-                    </a>
-                  </>
-                )}
-              </p>
-            )}
+            {problem !== undefined && <CardProblem problem={problem} />}
           </>
         )
       }

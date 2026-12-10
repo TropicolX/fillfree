@@ -3,7 +3,9 @@ import { CHATGPT_CONNECTION_ID } from '../../ai/chatgpt/connect';
 import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
+import { aiWords } from '../../ai/error-messages';
 import { PROVIDERS, type ProviderKind } from '../../ai/providers';
+import { ErrorCode } from '../../errors/Failure';
 import { capitalized } from '../../lib/text';
 import type { SettingsRepository } from '../../storage/settings';
 import { Button } from '../../ui/components/Button';
@@ -43,6 +45,9 @@ export type AiRead =
   | { status: 'read'; filled: number }
   | { status: 'failed' };
 
+/** Your AI's read of the resume, when it failed: it's tried again later. */
+const RESUME_UNREAD = aiWords('aiResumeRead', { name: 'Your AI' });
+
 /** What the step says about it, in a line under the cards. */
 function readWords(read: AiRead): string {
   switch (read.status) {
@@ -56,8 +61,10 @@ function readWords(read: AiRead): string {
         : read.filled === 1
           ? "Your AI filled in 1 part of your profile. You'll check it in step 3."
           : `Your AI filled in ${String(read.filled)} parts of your profile. You'll check them in step 3.`;
-    case 'failed':
-      return "Your AI couldn't read your resume this time. fillfree will try again later.";
+    case 'failed': {
+      const { title, body } = RESUME_UNREAD;
+      return `${title}. ${body}`;
+    }
   }
 }
 
@@ -312,7 +319,12 @@ export function AiStep({
           </div>
         ))}
       </div>
-      {aiRead.status !== 'idle' && <p className={styles['reading']}>{readWords(aiRead)}</p>}
+      {aiRead.status !== 'idle' && (
+        <div className={styles['read']}>
+          <p className={styles['reading']}>{readWords(aiRead)}</p>
+          {aiRead.status === 'failed' && <ErrorCode error={RESUME_UNREAD} step="resume" />}
+        </div>
+      )}
       {any && (
         <div className={styles['actions']}>
           <Button variant="primary" onPress={onContinue} ref={continueButton}>

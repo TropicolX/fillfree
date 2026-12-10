@@ -45,21 +45,34 @@ export function describeError(error: ProviderError, provider: ProviderRef): Huma
   const named = entryFor(error, provider);
   if (named === undefined)
     return { title: 'Stopped', body: 'You stopped it, so nothing was changed.' };
-  const entry = AI_ERRORS[named];
   const name = providerName(provider);
   const wait = error.details.retryAfterMs;
-  const names: AiNames = {
-    name,
-    where: provider.host ? `${name} at ${provider.host}` : name,
-    wait: wait === undefined ? 'a minute' : waitPhrase(wait),
-    sites: name,
-  };
   const action = actionFor(error, provider);
   return {
-    code: entry.code,
-    title: capitalized(entry.title(names)),
-    body: capitalized(entry.body(names)),
+    ...aiWords(named, {
+      name,
+      where: provider.host ? `${name} at ${provider.host}` : name,
+      wait: wait === undefined ? 'a minute' : waitPhrase(wait),
+    }),
     ...(action ? { action } : {}),
+  };
+}
+
+/**
+ * One of the AI's failures, said with `names`, for where the place knows which it is: a sign-in
+ * that didn't finish, a site the browser wasn't let reach. Where a name isn't given, the AI's name
+ * stands for it, and the wait is "a minute".
+ */
+export function aiWords(
+  named: AiErrorName,
+  names: Pick<AiNames, 'name'> & Partial<AiNames>,
+): Required<Pick<HumanError, 'code' | 'title' | 'body'>> {
+  const entry = AI_ERRORS[named];
+  const all: AiNames = { where: names.name, wait: 'a minute', sites: names.name, ...names };
+  return {
+    code: entry.code,
+    title: capitalized(entry.title(all)),
+    body: capitalized(entry.body(all)),
   };
 }
 
