@@ -1,7 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
 import type { NewJobs } from './new-jobs';
-import { TITLES } from './pages';
+import { SHOWN_ON, TITLES } from './pages';
 import { hrefOf, RAIL, useRoute, type Route } from './router';
 import styles from './shell.module.css';
 
@@ -38,6 +39,8 @@ export function Shell({
     opened.current = true;
   }, [route]);
 
+  // A page's errors report it as their step: a card or SayIt can't know which page it's on.
+  const shownOn = SHOWN_ON[route];
   return (
     <div className={styles['shell']}>
       {/* A button, not a #main link: the address is the router's, so a link would change pages. */}
@@ -82,7 +85,11 @@ export function Shell({
           {TITLES[route]}
         </h1>
         {route === 'jobs' && notice}
-        {pages[route]}
+        {shownOn === undefined ? (
+          pages[route]
+        ) : (
+          <ShownAt.Provider value={shownOn}>{pages[route]}</ShownAt.Provider>
+        )}
       </main>
     </div>
   );

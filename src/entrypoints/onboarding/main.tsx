@@ -8,7 +8,7 @@ import { NoRouteError } from '../../ai/run-task';
 import { runOnYourAi } from '../../ai/your-ai';
 import { browser } from 'wxt/browser';
 import { Onboarding } from '../../app/onboarding/Onboarding';
-import { DashboardAddress } from '../../errors/Failure';
+import { DashboardAddress, ShownAt } from '../../errors/Failure';
 import { whichBrowser } from '../../app/onboarding/pin-words';
 import { restoreBackup } from '../../app/onboarding/restore';
 import { checkedDraft, whyDraftTask } from '../../app/onboarding/why-draft';
@@ -50,45 +50,47 @@ async function start() {
       <StrictMode>
         <ThemeProvider initial={theme} settings={settings}>
           <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
-            <Onboarding
-              connections={connections}
-              settings={settings}
-              restore={(file) => restoreBackup(db, file)}
-              importResume={(file) => importResume(file, { profiles, settings, files })}
-              profiles={profiles}
-              bank={bank}
-              toolbar={browser.action}
-              browserName={whichBrowser()}
-              draftWhy={(request, signal) =>
-                runOnYourAi(whyDraftTask(request), {
-                  connections,
-                  build: (connection) => providerFor(connection, working),
-                  onDevice: () => readyOnDevice(deps.languageModel),
-                  log,
-                  signal,
-                }).then(checkedDraft, (error: unknown) => {
-                  // No AI connected, or the card stopped waiting, is no failure: the card writes the
-                  // draft itself.
-                  if (!(error instanceof NoRouteError) && !signal.aborted) {
-                    logger.warn('Onboarding: the AI could not write the why card draft', error);
-                  }
-                  return undefined;
-                })
-              }
-              fillResume={(onSending) =>
-                fillWithAi({
-                  profiles,
-                  settings,
-                  run: (task) =>
-                    runOnYourAi(task, {
-                      connections,
-                      build: (connection) => providerFor(connection, working),
-                      log,
-                      onSending,
-                    }),
-                })
-              }
-            />
+            <ShownAt.Provider value={{ step: 'onboarding' }}>
+              <Onboarding
+                connections={connections}
+                settings={settings}
+                restore={(file) => restoreBackup(db, file)}
+                importResume={(file) => importResume(file, { profiles, settings, files })}
+                profiles={profiles}
+                bank={bank}
+                toolbar={browser.action}
+                browserName={whichBrowser()}
+                draftWhy={(request, signal) =>
+                  runOnYourAi(whyDraftTask(request), {
+                    connections,
+                    build: (connection) => providerFor(connection, working),
+                    onDevice: () => readyOnDevice(deps.languageModel),
+                    log,
+                    signal,
+                  }).then(checkedDraft, (error: unknown) => {
+                    // No AI connected, or the card stopped waiting, is no failure: the card writes the
+                    // draft itself.
+                    if (!(error instanceof NoRouteError) && !signal.aborted) {
+                      logger.warn('Onboarding: the AI could not write the why card draft', error);
+                    }
+                    return undefined;
+                  })
+                }
+                fillResume={(onSending) =>
+                  fillWithAi({
+                    profiles,
+                    settings,
+                    run: (task) =>
+                      runOnYourAi(task, {
+                        connections,
+                        build: (connection) => providerFor(connection, working),
+                        log,
+                        onSending,
+                      }),
+                  })
+                }
+              />
+            </ShownAt.Provider>
           </DashboardAddress.Provider>
         </ThemeProvider>
       </StrictMode>,

@@ -78,13 +78,12 @@
 /* Scrolled to as it's said, with room under it: in a card that scrolls, down to the card's end. */
 .ask,
 .status,
-.problem,
-.refused {
+.problemWith {
   scroll-margin-bottom: var(--space-2);
 }
 
-/* A refused microphone, and the way to allow it elsewhere, under it. */
-.refused {
+/* What went wrong, and under it the way to allow the microphone elsewhere, or its code. */
+.problemWith {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);

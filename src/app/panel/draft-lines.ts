@@ -1,3 +1,4 @@
+import { ERRORS } from '../../errors/errors';
 import { isFromResume } from '../../writing/from-resume';
 import type { Draft } from './seen';
 
@@ -12,7 +13,7 @@ export function draftLine({ state, from, swap, notQuite }: Draft): string {
   // answer"): its box is as it was.
   const resumed = isFromResume(from);
   if (state === 'unanswered') return 'Your resume doesn’t say enough for this one.';
-  if (state === 'failed') return 'Your AI didn’t answer. Write it in the box, or try again.';
+  if (state === 'failed') return ERRORS.draftUnwritten.words;
   const story = from.shelf === 'stories' && !resumed;
   if (state === 'waiting' || state === 'writing') {
     if (notQuite !== undefined) return 'Writing it again…';
@@ -27,6 +28,10 @@ export function draftLine({ state, from, swap, notQuite }: Draft): string {
     ? 'Your story is in the box. Change it, or fill it in as it is.'
     : 'What you told me is in the box. Change it, or fill it in as it is.';
 }
+
+/** The error a draft's line says, for its code under it: a draft their AI didn't write. */
+export const draftError = ({ state }: Draft) =>
+  state === 'failed' ? ERRORS.draftUnwritten : undefined;
 
 /**
  * What a draft is written from, under its box: "From your story: Swapped the ferry rota." One from

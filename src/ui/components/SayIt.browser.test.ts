@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { Hearing, Recognition, RecognitionClass } from '../../speech/hear';
 import { SayIt } from './SayIt';
 
@@ -219,6 +220,8 @@ describe('Say it', () => {
       .toHaveTextContent(
         'fillfree can’t use the microphone here yet. Allow it once in Settings, or type it.',
       );
+    // A microphone not yet allowed is theirs to allow: no code.
+    expect(page.getByRole('link', { name: 'Report it' }).all()).toEqual([]);
     await userEvent.click(page.getByRole('button', { name: 'Allow the microphone' }));
     expect(allowed).toEqual([true]);
 
@@ -230,6 +233,7 @@ describe('Say it', () => {
       .toHaveTextContent(
         'Your browser won’t let fillfree use its speech service here. Type it instead.',
       );
+    await expectReportIt('E505', 'form');
     expect(document.body.textContent).not.toContain('Allow the microphone');
 
     // With nowhere to send them, it says to allow it in the browser, as before.
@@ -242,6 +246,26 @@ describe('Say it', () => {
         'fillfree can’t use the microphone. Allow it for fillfree in your browser’s settings, or type it.',
       );
     expect(document.body.textContent).not.toContain('Allow the microphone');
+    expect(page.getByRole('link', { name: 'Report it' }).all()).toEqual([]);
+  });
+
+  it('gives what went wrong in the browser its code, and nothing heard none', async () => {
+    const { Class, made } = fakeRecognition();
+    for (const [error, says, code] of [
+      ['network', 'Couldn’t reach the speech service. Try again, or type it.', 'E506'],
+      ['language-not-supported', 'That didn’t work. Type it instead.', 'E507'],
+      ['no-speech', 'Didn’t catch anything. Try again, or type it.', undefined],
+    ] as const) {
+      show({ kind: 'device' }, Class);
+      await userEvent.click(sayIt());
+      made.at(-1)?.onerror?.({ error });
+      await expect.element(page.getByRole('alert')).toHaveTextContent(says);
+      if (code === undefined)
+        expect(page.getByRole('link', { name: 'Report it' }).all()).toEqual([]);
+      else await expectReportIt(code, 'form');
+      root?.unmount();
+      document.body.replaceChildren();
+    }
   });
 
   it('asks before the download, and listens on the device once it’s there', async () => {
@@ -279,6 +303,7 @@ describe('Say it', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('Chrome couldn’t get its speech pack. Type it instead.');
+    await expectReportIt('E508', 'form');
   });
 
   it('names whose servers would hear, and asks once a visit', async () => {

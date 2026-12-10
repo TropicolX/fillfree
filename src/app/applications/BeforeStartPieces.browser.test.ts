@@ -10,6 +10,7 @@ import { Profile } from '../../profiles/profile';
 import { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import type { OneTapAnswer } from '../panel/seen';
 import { BeforeStart, type StartAsking } from './BeforeStart';
@@ -139,7 +140,14 @@ function show(pieces: readonly PieceAsked[], failing: () => boolean = () => fals
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
-    root?.render(createElement(BeforeStart, { waiting: QUEUE, asking }));
+    // On the Applications page, as the dashboard gives it (`SHOWN_ON`).
+    root?.render(
+      createElement(
+        ShownAt.Provider,
+        { value: { step: 'applications' } },
+        createElement(BeforeStart, { waiting: QUEUE, asking }),
+      ),
+    );
   });
   return { settled, step: page.getByRole('region', { name: /^Before fillfree starts/ }) };
 }

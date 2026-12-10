@@ -137,6 +137,18 @@ export const ERRORS = {
       'A web search for the company on the person’s AI failed: the search, or the request for the hooks in what it found.',
     words: 'The search didn’t work.',
   },
+  draftUnwritten: {
+    code: 'E229',
+    cause:
+      'A draft for a question’s card wasn’t written: the request to their AI failed, or what came back couldn’t be used.',
+    words: 'Your AI didn’t answer. Write it in the box, or try again.',
+  },
+  toneUnanswered: {
+    code: 'E230',
+    cause:
+      'Their AI was asked to make an answer to a delicate question brief and positive, and the request failed.',
+    words: 'Your AI didn’t answer, so your words are as you wrote them.',
+  },
   pageUnread: {
     code: 'E301',
     cause:
@@ -218,6 +230,27 @@ export const ERRORS = {
     code: 'E504',
     cause: 'Which sites fillfree may use couldn’t be read from the browser.',
     words: 'fillfree couldn’t read which sites it may use. Reload the page to try again.',
+  },
+  speechRefused: {
+    code: 'E505',
+    cause: 'The browser’s speech service refused to listen, though the microphone was allowed.',
+    words: 'Your browser won’t let fillfree use its speech service here. Type it instead.',
+  },
+  speechUnreached: {
+    code: 'E506',
+    cause: 'The browser’s speech service, on its maker’s servers, couldn’t be reached.',
+    words: 'Couldn’t reach the speech service. Try again, or type it.',
+  },
+  speechFailed: {
+    code: 'E507',
+    cause:
+      'Listening failed with an error from the browser that the other speech codes don’t name.',
+    words: 'That didn’t work. Type it instead.',
+  },
+  speechPackMissing: {
+    code: 'E508',
+    cause: 'Chrome couldn’t download the speech pack that hears on this device.',
+    words: 'Chrome couldn’t get its speech pack. Type it instead.',
   },
 } as const satisfies Readonly<Record<string, ErrorEntry>>;
 
