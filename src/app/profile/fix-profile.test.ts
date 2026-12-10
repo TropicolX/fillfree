@@ -192,6 +192,23 @@ describe('fixing skills the AI filled in', () => {
   });
 });
 
+describe('editing the headline and the summary', () => {
+  const summarised = Profile.parse({ ...profile, summary: 'Designs tools for small teams.' });
+
+  it('starts from what the profile holds, and keeps new words trimmed, nothing else', () => {
+    expect(valuesFor(summarised, 'summary')).toEqual({ summary: 'Designs tools for small teams.' });
+    const fixed = applyFix(summarised, 'summary', {
+      summary: ' Designs tide charts for harbour crews. ',
+      headline: 'Chart designer',
+    });
+    expect(fixed.summary).toBe('Designs tide charts for harbour crews.');
+    expect({ ...fixed, summary: summarised.summary }).toEqual(summarised);
+    expect(applyFix(summarised, 'headline', { headline: ' Chart designer ' }).headline).toBe(
+      'Chart designer',
+    );
+  });
+});
+
 describe('editing a whole line, doubted or not', () => {
   const full = Profile.parse({
     ...profile,
