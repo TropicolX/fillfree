@@ -56,6 +56,12 @@
   gap: var(--space-3);
 }
 
+/* What a piece's answer is written from, over its one tap question, as the side panel says it. */
+.pieceLine {
+  margin: 0;
+  font: var(--type-body);
+}
+
 .asked,
 .checking {
   margin: 0;

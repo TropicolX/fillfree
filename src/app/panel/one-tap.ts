@@ -55,17 +55,25 @@ const aboutOf = (missing: Missing): string[] =>
     ? [missing.disagreement.first.entryId, missing.disagreement.second.entryId]
     : [missing.entry.id];
 
-/** A one tap question as its card shows it: none where its entry has no shelf to answer from. */
-function shownAs(
-  { card, missing }: Asked,
+/**
+ * A piece as a one tap question shows it, under `id`: none where its entry has no shelf to answer
+ * from. The places to pick from are the profile's jobs and the rest (`wheresFrom`).
+ */
+export function oneTapOf(
+  id: string,
+  missing: Missing,
   profile: Profile | undefined,
   failed: boolean,
 ): OneTap | undefined {
   const { entry } = missing;
   if (entry.shelf === 'answers') return undefined;
   const from = { id: entry.id, name: nameOf(entry), shelf: entry.shelf };
-  return { id: card.id, from, ask: askOf(missing, profile), failed };
+  return { id, from, ask: askOf(missing, profile), failed };
 }
+
+/** A question's one tap question as its card shows it. */
+const shownAs = ({ card, missing }: Asked, profile: Profile | undefined, failed: boolean) =>
+  oneTapOf(card.id, missing, profile, failed);
 
 /** The one piece a one tap question asks, with its choices. */
 function askOf(missing: Missing, profile: Profile | undefined): OneTap['ask'] {
@@ -86,7 +94,7 @@ function askOf(missing: Missing, profile: Profile | undefined): OneTap['ask'] {
  * taken off, or the figure picked in the place of the other entry's. None for an answer to
  * another piece, or a place that isn't one of the choices.
  */
-function settledBy(
+export function settledBy(
   missing: Missing,
   answer: OneTapAnswer,
   profile: Profile | undefined,

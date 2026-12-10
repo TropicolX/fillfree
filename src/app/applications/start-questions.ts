@@ -4,6 +4,7 @@ import { entryOf } from '../../engine/entries';
 import type { Topic } from '../../engine/classify';
 import type { Answers } from '../../engine/plan';
 import type { QueueItem } from '../../queue/item';
+import type { Profile } from '../../profiles/profile';
 import type { Heard } from '../../questions/heard';
 import type { QuestionKind } from '../../questions/kind-names';
 import { kindFromWording } from '../../questions/kinds';
@@ -18,7 +19,8 @@ import {
 import { CAPTURE_KINDS, captureFor, type CaptureKind } from '../panel/capture';
 import { askFor, cardsFor, type Ask } from '../panel/cards';
 import { storyEach, takenFrom } from '../panel/drafts';
-import { missingIn } from '../panel/one-tap';
+import { missingIn, oneTapOf } from '../panel/one-tap';
+import type { OneTap } from '../panel/seen';
 
 /*
  * What the queue asks before it starts (SPEC 4.9: "checks the queued applications
@@ -58,6 +60,8 @@ export interface OwnAsked extends Asked {
 export interface PieceAsked {
   /** What's missing, of which entry (`whatToAsk`). */
   missing: Missing;
+  /** It as the side panel's one tap question asks it, by what it asks of which entry. */
+  oneTap: OneTap;
   /** The question it's asked for, in the first form's words. */
   question: string;
   /** The applications whose question it would answer, by their IDs, in the queue's order. */
@@ -189,8 +193,10 @@ export function toldAsksOf(
   planned: readonly Planned[],
   waiting: readonly QueueItem[],
   { entries, notAsked }: Told,
-  profileId: string | null,
+  /** The profile the runs fill from: whose entries count, and whose jobs a place is picked from. */
+  profile: Profile | undefined,
 ): Pick<StartAsks, 'pieces' | 'captures'> {
+  const profileId = profile?.id ?? null;
   const jobs = new Map(waiting.map(({ id, jobId }) => [id, jobId]));
   const pieces = new Map<string, PieceAsked>();
   const captures = new Map<string, CaptureAsked>();
@@ -208,7 +214,10 @@ export function toldAsksOf(
     );
     const taken = (question: string) => takenFrom(each, question);
     for (const { card, missing } of missingIn(cards, entries, asking, taken, kindFromWording)) {
-      addTo(pieces, pieceOf(missing), id, () => ({ missing, question: card.question, from: [id] }));
+      const key = pieceOf(missing);
+      const oneTap = oneTapOf(key, missing, profile, false);
+      if (oneTap === undefined) continue;
+      addTo(pieces, key, id, () => ({ missing, oneTap, question: card.question, from: [id] }));
     }
     // Only a question the form requires gets a capture, as on the side panel: an optional box is
     // theirs to leave, and takes no application's one card from a required question after it.
@@ -314,7 +323,7 @@ export function startQuestions({
       ...asksOf(asked, waiting, topics),
       ...(theirs === undefined
         ? { pieces: [], captures: [] }
-        : toldAsksOf(planned, waiting, theirs, profile?.id ?? null)),
+        : toldAsksOf(planned, waiting, theirs, profile)),
     };
   };
 }

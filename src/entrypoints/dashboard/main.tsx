@@ -47,6 +47,7 @@ import { queueAnswersOf } from '../../app/answers';
 import { startQuestions } from '../../app/applications/start-questions';
 import { categoryOf } from '../../bank/kept';
 import { BankRepository } from '../../bank/repository';
+import { settle } from '../../bank/settle';
 import { postingAt } from '../../boards/posting';
 import { questionsOf } from '../../boards/questions';
 import { whereIsJob } from '../../boards/where';
@@ -64,6 +65,7 @@ import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { profileInUse } from '../../app/answers';
+import { settledBy } from '../../app/panel/one-tap';
 import { namedOn } from '../../writing/people';
 
 /**
@@ -138,6 +140,11 @@ async function start() {
       const job = jobId === undefined ? undefined : await jobs.get(jobId);
       return job === undefined ? undefined : heardOn(job.source);
     },
+    // Their stories and notes, and the kinds they turned off, for what the open questions ask.
+    told: async () => ({
+      entries: await bank.list(),
+      notAsked: await settings.get('notAskedKinds'),
+    }),
   });
   const control = queueControl(settings, {
     permissions: browser.permissions,
@@ -219,6 +226,13 @@ async function start() {
       save: (standing) => bank.saveStanding(standing),
       keep: ({ question, topic, words }) =>
         bank.keepAnswer({ question, category: categoryOf(topic), words }),
+      // A piece's tap, kept on its entry as the side panel keeps one, with the places picked from
+      // the profile in use, as the step asked from it.
+      settle: async ({ missing }, answer) => {
+        const kept = settledBy(missing, answer, await inUse());
+        if (kept === undefined) throw new Error('That answer isn’t one of the choices.');
+        return bank.update(kept.entryId, (entry) => settle(entry, kept.settled));
+      },
     },
     queueActions: queueActions(
       queue,
