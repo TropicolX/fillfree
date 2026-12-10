@@ -11,7 +11,7 @@ const ASKED = [
   'https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs',
   'https://api.lever.co/v0/postings/practice-studio?mode=json',
   'https://api.eu.lever.co/v0/postings/practice-studio?mode=json',
-  'https://api.ashbyhq.com/posting-api/job-board/practice-studio',
+  'https://api.ashbyhq.com/posting-api/job-board/practice-studio?includeCompensation=true',
   'https://apply.workable.com/api/v1/widget/accounts/practice-studio',
   'https://hacker-news.firebaseio.com/v0/jobstories.json',
   'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=10',

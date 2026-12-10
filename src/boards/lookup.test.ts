@@ -47,11 +47,11 @@ describe('finding a listing on the employers’ boards', () => {
     ]);
     // The first guess was asked of every board, and the second no further than the one that had it.
     expect(asked).toEqual([
-      'https://api.ashbyhq.com/posting-api/job-board/northwindfreight',
+      'https://api.ashbyhq.com/posting-api/job-board/northwindfreight?includeCompensation=true',
       'https://api.lever.co/v0/postings/northwindfreight?mode=json',
       'https://boards-api.greenhouse.io/v1/boards/northwindfreight/jobs',
       'https://apply.workable.com/api/v1/widget/accounts/northwindfreight',
-      'https://api.ashbyhq.com/posting-api/job-board/northwind-freight',
+      'https://api.ashbyhq.com/posting-api/job-board/northwind-freight?includeCompensation=true',
       'https://api.lever.co/v0/postings/northwind-freight?mode=json',
     ]);
   });
@@ -118,10 +118,13 @@ describe('finding a listing on the employers’ boards', () => {
       );
 
     expect(
-      await found('https://api.ashbyhq.com/posting-api/job-board/brightwater', {
-        apiVersion: '1',
-        jobs: [{ id: JOB, title: 'Fleet Planner', location: 'Ystad', isListed: true }],
-      }),
+      await found(
+        'https://api.ashbyhq.com/posting-api/job-board/brightwater?includeCompensation=true',
+        {
+          apiVersion: '1',
+          jobs: [{ id: JOB, title: 'Fleet Planner', location: 'Ystad', isListed: true }],
+        },
+      ),
     ).toEqual([
       {
         posting: { board: 'ashby', company: 'brightwater', job: JOB, applying: false },
@@ -165,7 +168,7 @@ describe('finding a listing on the employers’ boards', () => {
 
   it('finds nothing when a board answers to the name and holds no such job: a name alone is no proof', async () => {
     const { send, asked } = boards({
-      'https://api.ashbyhq.com/posting-api/job-board/brightwater': {
+      'https://api.ashbyhq.com/posting-api/job-board/brightwater?includeCompensation=true': {
         jobs: [{ id: JOB, title: 'Harbour Pilot' }],
       },
     });
@@ -178,7 +181,7 @@ describe('finding a listing on the employers’ boards', () => {
 
   it('leaves out a job a board has taken off its list', async () => {
     const { send } = boards({
-      'https://api.ashbyhq.com/posting-api/job-board/brightwater': {
+      'https://api.ashbyhq.com/posting-api/job-board/brightwater?includeCompensation=true': {
         jobs: [{ id: JOB, title: 'Fleet Planner', isListed: false }],
       },
     });
@@ -190,7 +193,8 @@ describe('finding a listing on the employers’ boards', () => {
 
   it('goes on past a board that answers with something else, or not at all', async () => {
     const { send } = boards({
-      'https://api.ashbyhq.com/posting-api/job-board/brightwater': '<html>Just a moment</html>',
+      'https://api.ashbyhq.com/posting-api/job-board/brightwater?includeCompensation=true':
+        '<html>Just a moment</html>',
       'https://api.lever.co/v0/postings/brightwater?mode=json': { jobs: 'not a list' },
       'https://boards-api.greenhouse.io/v1/boards/brightwater/jobs': {
         jobs: [{ id: 7, title: 'Fleet Planner' }],

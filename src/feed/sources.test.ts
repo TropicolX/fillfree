@@ -27,7 +27,9 @@ const NORTHWIND = { name: 'northwind-freight', company: 'Northwind Freight' };
 
 /**
  * Each board's public list of an employer's jobs, as its API gave one on 2026-12-01: where it's
- * asked, and one made-up job and one it can't show (no title, or taken off its list).
+ * asked, and one made-up job and one it can't show (no title, or taken off its list). The job's
+ * date, way of working and pay are in the shapes each gave on 2026-12-10, and `facts` is what's
+ * kept of them.
  */
 const BOARDS = {
   greenhouse: {
@@ -41,6 +43,7 @@ const BOARDS = {
           location: { name: 'Ystad, Sweden' },
           absolute_url: 'https://job-boards.greenhouse.io/northwind-freight/jobs/4417702',
           updated_at: '2026-11-30T10:00:00-05:00',
+          first_published: '2026-11-28T09:00:00-05:00',
         },
         { id: 4417703, title: ' ', location: { name: 'Ystad' } },
       ],
@@ -48,6 +51,7 @@ const BOARDS = {
     },
     page: 'https://job-boards.greenhouse.io/northwind-freight/jobs/4417702',
     job: '4417702',
+    facts: { postedAt: Date.UTC(2026, 10, 28, 14) },
   },
   lever: {
     at: 'https://api.lever.co/v0/postings/northwind-freight?mode=json',
@@ -57,14 +61,22 @@ const BOARDS = {
         text: 'Fleet Planner',
         categories: { location: 'Ystad, Sweden', team: 'Routes', commitment: 'Full-time' },
         hostedUrl: 'https://jobs.lever.co/northwind-freight/3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c',
+        createdAt: Date.UTC(2026, 10, 27, 9),
+        workplaceType: 'hybrid',
+        salaryRange: { currency: 'SEK', interval: 'per-month-salary', min: 42000, max: 48000 },
       },
       { id: '9a8b7c6d-0000-4000-8000-000000000001', text: '', categories: {} },
     ],
     page: 'https://jobs.lever.co/northwind-freight/3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c',
     job: '3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c',
+    facts: {
+      postedAt: Date.UTC(2026, 10, 27, 9),
+      workplace: 'hybrid',
+      pay: { currency: 'SEK', min: 42000, max: 48000, per: 'month' },
+    },
   },
   ashby: {
-    at: 'https://api.ashbyhq.com/posting-api/job-board/northwind-freight',
+    at: 'https://api.ashbyhq.com/posting-api/job-board/northwind-freight?includeCompensation=true',
     answer: {
       apiVersion: '1',
       jobs: [
@@ -74,12 +86,40 @@ const BOARDS = {
           location: 'Ystad, Sweden',
           isListed: true,
           jobUrl: 'https://jobs.ashbyhq.com/northwind-freight/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
+          publishedAt: '2026-11-29T08:41:19.683+00:00',
+          isRemote: false,
+          workplaceType: 'OnSite',
+          compensation: {
+            compensationTierSummary: 'SEK 520K – 600K',
+            scrapeableCompensationSalarySummary: 'SEK 520K - 600K',
+            summaryComponents: [
+              {
+                compensationType: 'EquityPercentage',
+                interval: 'NONE',
+                currencyCode: null,
+                minValue: null,
+                maxValue: null,
+              },
+              {
+                compensationType: 'Salary',
+                interval: '1 YEAR',
+                currencyCode: 'SEK',
+                minValue: 520000,
+                maxValue: 600000,
+              },
+            ],
+          },
         },
         { id: '7c1d2e3f-0000-4c6d-8e9f-000000000002', title: 'Deck Hand', isListed: false },
       ],
     },
     page: 'https://jobs.ashbyhq.com/northwind-freight/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
     job: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
+    facts: {
+      postedAt: Date.UTC(2026, 10, 29, 8, 41, 19, 683),
+      workplace: 'onsite',
+      pay: { currency: 'SEK', min: 520000, max: 600000, per: 'year' },
+    },
   },
   workable: {
     at: 'https://apply.workable.com/api/v1/widget/accounts/northwind-freight',
@@ -93,20 +133,23 @@ const BOARDS = {
           state: '',
           country: 'Sweden',
           url: 'https://apply.workable.com/j/A1B2C3D4E5',
+          published_on: '2026-11-26',
+          telecommuting: true,
         },
         { shortcode: 'F6G7H8I9J0', title: '' },
       ],
     },
     page: 'https://apply.workable.com/northwind-freight/j/A1B2C3D4E5/',
     job: 'A1B2C3D4E5',
+    facts: { postedAt: Date.UTC(2026, 10, 26), workplace: 'remote' },
   },
 } as const;
 
 describe('an employer’s own board, as a source of the feed', () => {
-  for (const [board, { at, answer, page, job }] of Object.entries(BOARDS)) {
+  for (const [board, { at, answer, page, job, facts }] of Object.entries(BOARDS)) {
     const feedBoard = board as keyof typeof BOARDS;
 
-    it(`gives an employer’s ${board} jobs, each linked to its own page there, and asks with no cookies`, async () => {
+    it(`gives an employer’s ${board} jobs, each linked to its own page there and with what it says of it, and asks with no cookies`, async () => {
       const { send, asked } = network({ [at]: answer });
       const source = employerBoard({ board: feedBoard, ...NORTHWIND });
 
@@ -129,6 +172,7 @@ describe('an employer’s own board, as a source of the feed', () => {
           company: 'Northwind Freight',
           place: 'Ystad, Sweden',
           listing: page,
+          ...facts,
         },
       ]);
       // The page is the employer's own posting, as fillfree reads a board's addresses.
@@ -154,6 +198,37 @@ describe('an employer’s own board, as a source of the feed', () => {
     expect(only?.listing).toBe(
       'https://jobs.eu.lever.co/northwind-freight/3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c',
     );
+  });
+
+  it('keeps a job whose date, way of working or pay is in a shape it doesn’t know, without them', async () => {
+    const [ashby] = BOARDS.ashby.answer.jobs;
+    const [lever] = BOARDS.lever.answer;
+    const odd = network({
+      [BOARDS.ashby.at]: {
+        jobs: [
+          {
+            ...ashby,
+            publishedAt: 'last week',
+            workplaceType: 'Flexible',
+            compensation: { summaryComponents: 'on request' },
+          },
+        ],
+      },
+      [BOARDS.lever.at]: [{ ...lever, createdAt: -1, salaryRange: 'competitive' }],
+    });
+
+    const [fromAshby] = await employerBoard({ board: 'ashby', ...NORTHWIND }).jobs(odd.send);
+    const [fromLever] = await employerBoard({ board: 'lever', ...NORTHWIND }).jobs(odd.send);
+
+    expect(fromAshby).toEqual(expect.objectContaining({ title: 'Fleet Planner' }));
+    expect(fromAshby).not.toHaveProperty('postedAt');
+    expect(fromAshby).not.toHaveProperty('workplace');
+    expect(fromAshby).not.toHaveProperty('pay');
+    expect(fromLever).toEqual(
+      expect.objectContaining({ title: 'Fleet Planner', workplace: 'hybrid' }),
+    );
+    expect(fromLever).not.toHaveProperty('postedAt');
+    expect(fromLever).not.toHaveProperty('pay');
   });
 
   it('gives nothing where the board doesn’t answer, or answers in a shape it doesn’t know', async () => {

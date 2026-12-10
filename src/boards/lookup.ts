@@ -1,10 +1,14 @@
 import { z } from 'zod';
 import { plain } from '../engine/fit';
+import { factsOf, momentOf, payOf, workplaceOf, type Facts } from '../jobs/facts';
 import { boardNamesFor, titlesAmong } from './names';
 import type { Board, Posting } from './posting';
 
-/** A job as a board lists it: the board's own name for it, its title, and where it is. */
-export interface Listed {
+/**
+ * A job as a board lists it: the board's own name for it, its title, where it is, and what else
+ * the board says of it.
+ */
+export interface Listed extends Facts {
   job: string;
   title: string;
   place: string;
@@ -14,6 +18,9 @@ export interface Listed {
 const line = (...parts: (string | null | undefined)[]) =>
   parts.filter((part) => typeof part === 'string' && part.trim() !== '').join(', ');
 
+/** Pay in a board's own shape, or nothing where it's in another: never the job left out for it. */
+const PayParts = <T extends z.ZodRawShape>(shape: T) => z.object(shape).nullish().catch(undefined);
+
 const Ashby = z.object({
   jobs: z.array(
     z.object({
@@ -21,6 +28,20 @@ const Ashby = z.object({
       title: z.string(),
       location: z.string().nullish(),
       isListed: z.boolean().optional(),
+      publishedAt: z.unknown().optional(),
+      workplaceType: z.unknown().optional(),
+      isRemote: z.unknown().optional(),
+      compensation: PayParts({
+        summaryComponents: z.array(
+          z.object({
+            compensationType: z.unknown().optional(),
+            interval: z.unknown().optional(),
+            currencyCode: z.unknown().optional(),
+            minValue: z.unknown().optional(),
+            maxValue: z.unknown().optional(),
+          }),
+        ),
+      }),
     }),
   ),
 });
@@ -29,6 +50,14 @@ const Lever = z.array(
     id: z.string(),
     text: z.string(),
     categories: z.object({ location: z.string().nullish() }).nullish(),
+    createdAt: z.unknown().optional(),
+    workplaceType: z.unknown().optional(),
+    salaryRange: PayParts({
+      currency: z.unknown().optional(),
+      interval: z.unknown().optional(),
+      min: z.unknown().optional(),
+      max: z.unknown().optional(),
+    }),
   }),
 );
 const Greenhouse = z.object({
@@ -37,6 +66,7 @@ const Greenhouse = z.object({
       id: z.number(),
       title: z.string(),
       location: z.object({ name: z.string().nullish() }).nullish(),
+      first_published: z.unknown().optional(),
     }),
   ),
 });
@@ -48,9 +78,26 @@ const Workable = z.object({
       city: z.string().nullish(),
       state: z.string().nullish(),
       country: z.string().nullish(),
+      published_on: z.unknown().optional(),
+      telecommuting: z.unknown().optional(),
     }),
   ),
 });
+
+/** An Ashby job's salary, from the parts of its pay: its equity and the like aren't pay here. */
+const ashbyPay = (pay: z.infer<typeof Ashby>['jobs'][number]['compensation']) => {
+  const salary = pay?.summaryComponents.find(
+    ({ compensationType }) => compensationType === 'Salary',
+  );
+  return salary === undefined
+    ? undefined
+    : payOf({
+        currency: salary.currencyCode,
+        min: salary.minValue,
+        max: salary.maxValue,
+        per: salary.interval,
+      });
+};
 
 /**
  * Each board's public list of an employer's jobs, most likely board first (a sample
@@ -66,40 +113,65 @@ const BOARDS: readonly {
 }[] = [
   {
     board: 'ashby',
-    at: (name) => `https://api.ashbyhq.com/posting-api/job-board/${name}`,
+    // Its pay only comes when asked for.
+    at: (name) => `https://api.ashbyhq.com/posting-api/job-board/${name}?includeCompensation=true`,
     read: (answer) =>
       Ashby.safeParse(answer)
         .data?.jobs.filter((job) => job.isListed !== false)
-        .map(({ id, title, location }) => ({ job: id, title, place: line(location) })),
+        .map((job) => ({
+          job: job.id,
+          title: job.title,
+          place: line(job.location),
+          ...factsOf({
+            postedAt: momentOf(job.publishedAt),
+            workplace:
+              workplaceOf(job.workplaceType) ?? (job.isRemote === true ? 'remote' : undefined),
+            pay: ashbyPay(job.compensation),
+          }),
+        })),
   },
   {
     board: 'lever',
     at: (name) => `https://api.lever.co/v0/postings/${name}?mode=json`,
     read: (answer) =>
-      Lever.safeParse(answer).data?.map(({ id, text, categories }) => ({
-        job: id,
-        title: text,
-        place: line(categories?.location),
+      Lever.safeParse(answer).data?.map((job) => ({
+        job: job.id,
+        title: job.text,
+        place: line(job.categories?.location),
+        ...factsOf({
+          postedAt: momentOf(job.createdAt),
+          workplace: workplaceOf(job.workplaceType),
+          pay:
+            job.salaryRange === undefined || job.salaryRange === null
+              ? undefined
+              : payOf({ ...job.salaryRange, per: job.salaryRange.interval }),
+        }),
       })),
   },
   {
     board: 'greenhouse',
     at: (name) => `https://boards-api.greenhouse.io/v1/boards/${name}/jobs`,
     read: (answer) =>
-      Greenhouse.safeParse(answer).data?.jobs.map(({ id, title, location }) => ({
-        job: String(id),
-        title,
-        place: line(location?.name),
+      Greenhouse.safeParse(answer).data?.jobs.map((job) => ({
+        job: String(job.id),
+        title: job.title,
+        place: line(job.location?.name),
+        ...factsOf({ postedAt: momentOf(job.first_published) }),
       })),
   },
   {
     board: 'workable',
     at: (name) => `https://apply.workable.com/api/v1/widget/accounts/${name}`,
     read: (answer) =>
-      Workable.safeParse(answer).data?.jobs.map(({ shortcode, title, city, state, country }) => ({
-        job: shortcode,
-        title,
-        place: line(city, state, country),
+      Workable.safeParse(answer).data?.jobs.map((job) => ({
+        job: job.shortcode,
+        title: job.title,
+        place: line(job.city, job.state, job.country),
+        // Not working from home isn't said to be on site: it may be hybrid.
+        ...factsOf({
+          postedAt: momentOf(job.published_on),
+          workplace: job.telecommuting === true ? 'remote' : undefined,
+        }),
       })),
   },
 ];

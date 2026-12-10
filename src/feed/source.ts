@@ -1,3 +1,4 @@
+import { factsOf, type Facts } from '../jobs/facts';
 import { JobFields, type Listing } from '../jobs/job';
 
 /*
@@ -50,25 +51,33 @@ const Checked = JobFields.pick({
   company: true,
   place: true,
   listing: true,
+  postedAt: true,
+  workplace: true,
+  pay: true,
 });
 
 /**
- * A listing as a job can keep it, with its words cut to the lengths a job keeps; nothing for one
- * with no title, or an address that isn't a web page's.
+ * A listing as a job can keep it, with its words cut to the lengths a job keeps, and what its
+ * source says of it beyond them; nothing for one with no title, or an address that isn't a web
+ * page's.
  */
-export function listingOf(parts: {
-  source: string;
-  sourceId: string;
-  title: string;
-  company: string;
-  place: string;
-  listing: string;
-}): Listing | undefined {
+export function listingOf(
+  parts: {
+    source: string;
+    sourceId: string;
+    title: string;
+    company: string;
+    place: string;
+    listing: string;
+  } & Facts,
+): Listing | undefined {
   const cut = (words: string) => words.trim().slice(0, 300);
+  const { postedAt, workplace, pay, ...said } = parts;
   return Checked.safeParse({
-    ...parts,
-    title: cut(parts.title),
-    company: cut(parts.company),
-    place: cut(parts.place),
+    ...said,
+    ...factsOf({ postedAt, workplace, pay }),
+    title: cut(said.title),
+    company: cut(said.company),
+    place: cut(said.place),
   }).data;
 }
