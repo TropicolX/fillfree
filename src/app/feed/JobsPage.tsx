@@ -33,18 +33,24 @@ const SAY_AFTER = 500;
 
 /**
  * Words for a polite live region: what the count line says, once it has held for `SAY_AFTER`,
- * and only after the search has changed, so opening the page says nothing.
+ * and only after the search has changed, so opening the page says nothing. The region is emptied
+ * first and given the words a frame later, so a new search with the same count is said again.
  */
 function useSaidOnceSettled(words: string, search: JobSearch): string {
   const [said, setSaid] = useState('');
   const opened = useRef(search);
   useEffect(() => {
     if (search === opened.current) return;
+    let frame = 0;
     const timer = setTimeout(() => {
-      setSaid(words);
+      setSaid('');
+      frame = requestAnimationFrame(() => {
+        setSaid(words);
+      });
     }, SAY_AFTER);
     return () => {
       clearTimeout(timer);
+      cancelAnimationFrame(frame);
     };
   }, [words, search]);
   return said;

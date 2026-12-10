@@ -391,9 +391,17 @@ describe('the Jobs page’s search', () => {
     expect(location.hash).toBe('#/jobs?role=design');
     await expect.poll(said).toBe('1 of 3 jobs');
 
+    // The same count again is said again: the region is emptied, then given it.
+    const region = document.querySelector('[role="status"]');
+    if (region === null) throw new Error('No status region.');
+    const heard: (string | null)[] = [];
+    const listening = new MutationObserver(() => heard.push(region.textContent));
+    listening.observe(region, { childList: true, characterData: true, subtree: true });
     await userEvent.fill(role(), 'practice');
     await expect.element(counted('1 of 3 jobs')).toBeVisible();
     expect(titles()).toEqual(['Pilotage Planner']);
+    await expect.poll(() => heard).toEqual(['', '1 of 3 jobs']);
+    listening.disconnect();
 
     await userEvent.fill(role(), '');
     await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'remote');
