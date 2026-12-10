@@ -35,6 +35,17 @@ const toCheck = (count: number) =>
     ? '1 of these needs a look. It’s on the highlighter.'
     : `${count.toLocaleString()} of these need a look. They’re on the highlighter.`;
 
+type Shown = InUse | null | 'unread' | undefined;
+
+/**
+ * The page's state with `profile` in place of the one shown, and its doubts as they are now: a
+ * doubt fixed while "Undo" is offered stays fixed once the entry comes back.
+ */
+const withProfile =
+  (profile: Profile) =>
+  (shown: Shown): Shown =>
+    shown !== null && typeof shown === 'object' ? { ...shown, profile } : shown;
+
 /**
  * The Profiles page (SPEC 4.2; DESIGN.md section 7): the profile in use, in the panel setup's
  * "check your profile" showed it in, each line changed in place and kept at its "Done". What setup
@@ -42,7 +53,7 @@ const toCheck = (count: number) =>
  */
 export function ProfilesPage({ read, fix, remove, restore, addResume }: ProfileServices) {
   /** Undefined while it's read; null with no profile; "unread" where it can't be read. */
-  const [shown, setShown] = useState<InUse | null | 'unread'>();
+  const [shown, setShown] = useState<Shown>();
   useEffect(() => {
     let open = true;
     read().then(
@@ -114,7 +125,7 @@ export function ProfilesPage({ read, fix, remove, restore, addResume }: ProfileS
           onRemove={async ({ field, line, name }) => {
             const taken = await remove(profile.id, field);
             if (taken === undefined) return;
-            setShown({ profile: taken.profile, unsure });
+            setShown(withProfile(taken.profile));
             showToast({
               text: `Removed ${name}.`,
               undo: async () => {
@@ -122,7 +133,7 @@ export function ProfilesPage({ read, fix, remove, restore, addResume }: ProfileS
                 // Back where it was, its "Edit" has focus, taken before the toast closes and the
                 // region hands focus back.
                 flushSync(() => {
-                  setShown({ profile: back, unsure });
+                  setShown(withProfile(back));
                 });
                 document
                   .querySelector<HTMLElement>(

@@ -146,6 +146,25 @@ describe('the Profiles page', () => {
     expect(profile.restore).toHaveBeenCalledOnce();
   });
 
+  it('keeps a doubt fixed while Undo is offered fixed once the entry comes back', async () => {
+    const doubt = { field: 'contact.fullName', reason: 'It was all in capitals' };
+    show(services({ profile: linnea, unsure: [doubt] }));
+    await userEvent.click(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }));
+    await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    await userEvent.click(fixes().first());
+    await userEvent.fill(page.getByRole('textbox', { name: 'Name' }), 'Linnea M. Haverkamp');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect
+      .element(page.getByText('on the highlighter', { exact: false }))
+      .not.toBeInTheDocument();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
+      .toHaveFocus();
+    expect(page.getByText('on the highlighter', { exact: false }).elements()).toHaveLength(0);
+  });
+
   it('keeps a change open and says so, with its code, where it can’t be saved', async () => {
     show(
       services({ profile: linnea, unsure: [] }, { fix: () => Promise.reject(new Error('Locked')) }),
