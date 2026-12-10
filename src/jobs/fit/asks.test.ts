@@ -41,6 +41,31 @@ describe('what a posting asks for', () => {
     ).toEqual([['Tidal modelling', 3, true]]);
   });
 
+  it('stops a part at a notice’s own wording, not at words a job can ask for', () => {
+    expect(
+      termsOf([
+        part(
+          'Requirements',
+          'Protecting personal data under GDPR',
+          'Services for people with disabilities',
+          'Drafting privacy policies',
+          'Sonar',
+        ),
+      ])?.map(([shown]) => shown),
+    ).toEqual(['Protecting personal data', 'privacy policies', 'GDPR', 'disabilities', 'Sonar']);
+    const notices = [
+      'Harbour Ferries is an equal opportunity employer.',
+      'Ask us for a reasonable accommodation at any step.',
+      'Any personal data contained in your application is kept for a year.',
+      'Read our applicant privacy notice.',
+    ];
+    for (const notice of notices) {
+      expect(termsOf([part('Requirements', 'Tidal modelling', notice, 'Sonar')])).toEqual([
+        ['Tidal modelling', 3, true],
+      ]);
+    }
+  });
+
   it('reads a part on who they’re looking for as what it asks', () => {
     for (const heading of ['Who we are looking for', 'Who we’re looking for']) {
       expect(termsOf([part(heading, 'Sonar mapping')])).toEqual([['Sonar mapping', 3, true]]);

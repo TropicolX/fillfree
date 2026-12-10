@@ -50,9 +50,12 @@ const BONUS =
 const OTHER =
   /\b(about (us|the company|the team)|who we are(?! (looking|seeking|hiring))|our (mission|values|culture|commitment|story)|benefits?|perks?|we offer|take care|compensation|pay|salary|equal|inclusion|belonging|diversity|accommodations?|location|how to apply|interview|privacy|eeo|life at|why (join|work)|disclosure|notices?|referral)\b/;
 
-/** A line where a posting's notices start: nothing after it in its part is the job's. */
+/**
+ * A line where a posting's notices start, by a notice's own wording: nothing after it in its part
+ * is the job's. Never a word alone that a job can ask for ("personal data", "disabilities").
+ */
 const NOTICE =
-  /(equal (employment )?opportunit|reasonable accommodation|disabilit|personal data|privacy (notice|policy)|application limits|pay (range|transparency)|salary range|base (pay|salary)|#li-|e-?verify)/i;
+  /(equal (employment )?opportunity employer|\b(a|any|provide|provided|providing|request) reasonable accommodation|personal (data|information) contained|(applicant|candidate|our) privacy (notice|policy)|application limits|pay (range|transparency)|salary range|base (pay|salary)|#li-|e-?verify)/i;
 /** The most words a line has and still says what's asked, not the company's story. */
 const LONGEST_LINE = 40;
 
