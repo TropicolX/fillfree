@@ -3,7 +3,7 @@ import type { Standing } from '../bank/standing';
 import type { KeptFile } from '../files/kept-file';
 import { Profile } from '../profiles/profile';
 import { heardOn } from '../questions/heard';
-import { answersOf, queuedAnswers, queueAnswersOf } from './answers';
+import { answersOf, queuedAnswers, queueAnswersOf, withOwn } from './answers';
 
 /* What the engine is given to fill a form with, read from where a made-up person's answers are kept. */
 
@@ -138,6 +138,21 @@ describe('a queued application’s answers', () => {
       }),
     ).toEqual({ ...told, company: { name: 'Pier Cafe', names: ['Pier Cafe'] } });
     expect(queuedAnswers(told, { address: 'https://example.com/careers/deckhand' })).toEqual(told);
+  });
+
+  it('fill what the person answered for it alone first, before an answer kept from another form', () => {
+    const WHY = 'Why do you want to work here?';
+    const fromAnother = { question: WHY, words: 'The night routes.', company: 'Pier Cafe' };
+    const own = { question: WHY, words: 'The crews.' };
+
+    expect(
+      queuedAnswers({ ...told, kept: [fromAnother] }, { address: LEVER, own: [own] }).kept,
+    ).toEqual([own, fromAnother]);
+    expect(queuedAnswers({ ...told, kept: [fromAnother] }, { address: LEVER }).kept).toEqual([
+      fromAnother,
+    ]);
+    expect(withOwn(told, [own]).kept).toEqual([own]);
+    expect(withOwn(told, [])).toBe(told);
   });
 
   it('carry whose names count, where they could be read', () => {
