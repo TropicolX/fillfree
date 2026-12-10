@@ -9,7 +9,7 @@ import { ERRORS, NAMED_ERRORS } from './errors';
  * Every error fillfree shows takes its words from the table, with its code (SPEC 4.15). The words
  * of the source are read as TypeScript reads them, and a line that reads as a failure is an error
  * shown without an entry, unless it's in the table, is one of the lines below that only sound like
- * one, or is in a file still to move.
+ * one, or is in a file whose words are never fillfree's own to the person.
  */
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -113,29 +113,50 @@ const NOT_ERRORS = new Map([
     'fillfree can’t use the microphone here yet. Allow it once in Settings, or type it.',
     'the side panel’s ask to allow the microphone once, from a page that can ask: a step',
   ],
+  ...[
+    "… can't be changed.",
+    'it is no longer on the page',
+    'it cannot be changed',
+    'fillfree cannot fill this kind of field yet',
+    'the page cannot be scrolled here',
+    'this run cannot go to another page',
+    "didn't take (…)",
+  ].map((said) => [said, 'tells the agent’s model what came of what it did, never shown'] as const),
+  [
+    'Tell me about something that went wrong, and what you did about it.',
+    'a practice question, asked to tell a story',
+  ],
+  ['Something went wrong, and you handled it', 'a spark to start a story from'],
+  ['You picked up something you didn’t know', 'a story’s theme'],
+  [
+    'Our scanners went down for two nights in a month we’d promised no missed trailers. I went back to paper lists. We still didn’t miss one.',
+    'a sample card’s made-up answer',
+  ],
+  [
+    "Tell us about a time an obstacle you didn't see coming threatened a goal that mattered to you. What was the goal, what stood in the way, and what exactly did you do to recover? How did it turn out?",
+    'a sample question, as a form asks it',
+  ],
+  [
+    "LinkedIn jobs can't be queued. They stay hands-on: open the job and fill it from the side panel.",
+    'why a LinkedIn job stays out of the queue: a rule, said before anything is tried',
+  ],
+  ...["It wasn't at the top", "It wasn't set as a heading"].map(
+    (doubt) =>
+      [doubt, 'why fillfree isn’t sure of the name on a resume, for them to check'] as const,
+  ),
 ]);
 
 /**
- * Files whose errors aren't in the table yet. Each one moved comes off, and the test fails on a
- * file here with nothing left to move, so the list only shrinks.
+ * Files whose words are never fillfree's own to the person, each with why: what their AI is told,
+ * made-up people's answers, and pages left out of release builds. A file with none comes off.
  */
-const STILL_TO_MOVE = [
-  'src/agent/action.ts',
-  'src/agent/driver.ts',
-  'src/agent/loop.ts',
-  'src/entrypoints/gallery/main.tsx',
-  'src/questions/made-up-people.ts',
-  'src/questions/practice.ts',
-  'src/questions/sample-cards.ts',
-  'src/questions/sample-set.ts',
-  'src/questions/sparks.ts',
-  'src/questions/themes.ts',
-  'src/queue/rules.ts',
-  'src/resume/parse.ts',
-  'src/writing/figures.ts',
-  'src/writing/rewrite.ts',
-  'src/writing/write.ts',
-];
+const NEVER_SAID = new Map([
+  ['src/entrypoints/gallery/main.tsx', 'the component gallery, for tests and screenshots only'],
+  ['src/questions/made-up-people.ts', 'made-up people’s stories and answers, for practice'],
+  ['src/writing/figures.ts', 'what their AI is told of the figures they didn’t confirm'],
+  ['src/writing/rewrite.ts', 'what their AI is told when a sentence is written again'],
+  ['src/writing/write.ts', 'what their AI is told when it writes an answer'],
+]);
 
 /** The source that ships: no tests, fixtures or type declarations. */
 function sources(dir: string): string[] {
@@ -193,13 +214,13 @@ describe('every error fillfree shows', () => {
       .filter(([file, found]) => !file.startsWith('src/errors/') && found.length > 0),
   );
 
-  it('takes its words from the table, apart from the files still to move', () => {
-    const outside = [...shown].filter(([file]) => !STILL_TO_MOVE.includes(file));
+  it('takes its words from the table', () => {
+    const outside = [...shown].filter(([file]) => !NEVER_SAID.has(file));
     expect(Object.fromEntries(outside)).toEqual({});
   });
 
-  it('has no file on the list still to move that has nothing left to move', () => {
-    expect(STILL_TO_MOVE.filter((file) => !shown.has(file))).toEqual([]);
+  it('has no file on the list of words never said to them that has none to excuse', () => {
+    expect([...NEVER_SAID.keys()].filter((file) => !shown.has(file))).toEqual([]);
   });
 
   it('has a code of its own in the tables, by where the cause is, and words of its own', () => {
