@@ -250,11 +250,21 @@ describe('what a queue’s open questions ask before it starts', () => {
       ],
       ['1', '2', '3'].map(waiting),
       { entries: [untold], notAsked: [] },
-      null,
+      undefined,
     );
 
     expect(asks.pieces).toEqual([
-      { missing: { piece: 'where', entry: untold }, question: DISAGREED, from: ['1', '2'] },
+      {
+        missing: { piece: 'where', entry: untold },
+        oneTap: {
+          id: JSON.stringify(['where', 'story-7']),
+          from: { id: 'story-7', name: 'Swapped the ferry rota', shelf: 'stories' },
+          ask: { piece: 'where', choices: expect.any(Array) as unknown },
+          failed: false,
+        },
+        question: DISAGREED,
+        from: ['1', '2'],
+      },
     ]);
     expect(asks.captures).toEqual([{ question: FAILED, kind: 'a-time-when', from: ['2', '3'] }]);
   });
@@ -267,7 +277,7 @@ describe('what a queue’s open questions ask before it starts', () => {
       ],
       ['1', '2'].map(waiting),
       { entries: [], notAsked: ['a-time-when'] },
-      null,
+      undefined,
     );
 
     expect(asks.captures).toEqual([
@@ -289,7 +299,7 @@ describe('what a queue’s open questions ask before it starts', () => {
       [{ id: '1', steps: [open(DISAGREED), theirs, open('Please elaborate on the above.')] }],
       [waiting('1')],
       { entries: [story({ kind: 'job', name: 'Harbour Ferries' })], notAsked: [] },
-      null,
+      undefined,
     );
 
     expect(asks).toEqual({ pieces: [], captures: [] });

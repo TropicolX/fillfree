@@ -110,6 +110,7 @@ function askingOf(cards: StartAsks['cards'] = [], asked: StartAsks['asked'] = []
     },
     save: (standing) => Promise.resolve(saved.push(standing)),
     keep: ({ question, words }) => Promise.resolve(kept.push({ question, words })),
+    settle: () => Promise.resolve(),
   };
   return { asking, saved, kept, reads };
 }
@@ -758,6 +759,7 @@ describe('the Applications page', () => {
       asks: () => Promise.resolve({ cards: [], asked: [record], pieces: [], captures: [] }),
       save: () => Promise.resolve(),
       keep: ({ words }) => Promise.resolve(kept.push(words)),
+      settle: () => Promise.resolve(),
     };
     show([queued('1', 'Harbour Pilot', {})], undefined, undefined, asking);
     const before = page.getByRole('region', { name: /^Before fillfree starts/ });
@@ -773,6 +775,7 @@ describe('the Applications page', () => {
       asks: () => new Promise(() => undefined),
       save: () => Promise.resolve(),
       keep: () => Promise.resolve(),
+      settle: () => Promise.resolve(),
     };
     show([queued('1', 'Fleet Planner', {})], undefined, undefined, reading);
 
@@ -802,6 +805,7 @@ describe('the Applications page', () => {
       asks: () => read.promise,
       save: () => Promise.resolve(),
       keep: () => Promise.resolve(),
+      settle: () => Promise.resolve(),
     };
     show([queued('1', 'Fleet Planner', {})], undefined, undefined, reading);
     const start = page.getByRole('button', { name: 'Start applying' });
