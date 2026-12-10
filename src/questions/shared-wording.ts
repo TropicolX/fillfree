@@ -58,7 +58,7 @@ function isQuoteOf(quote: string, wording: string, names: readonly string[]): bo
  * back, or that they gave fillfree themselves. So "the people at Practice Studio", from someone who
  * tapped "The people", has one word of fillfree's, "at", and a phrase is two words or more.
  */
-function hasFillfrees(wording: string, { asked, theirs }: ToJudge, names: readonly string[]) {
+function hasPhraseNotTheirs(wording: string, { asked, theirs }: ToJudge, names: readonly string[]) {
   const words = wordsOf(wording, names);
   const named = new Set(names.map((name) => wordsOf(name, names).join(' ')));
   const given = new Set([
@@ -77,10 +77,10 @@ function hasFillfrees(wording: string, { asked, theirs }: ToJudge, names: readon
 /**
  * Wording the judge found in more than one person's answers to a question, but for wording with no
  * phrase of fillfree's in any of them, as in code's own check: the question's words, the employer's
- * name and what each gave fillfree themselves aren't fillfree's (`hasFillfrees`). Each answer is
- * read as the judge gave the wording and as it quotes that answer, where the quote is that wording
- * (`isQuoteOf`), so one who wrote "do not let it" gave "don't let it", and one whose own words say
- * "Outside work" gave it, whatever their answer made of it.
+ * name and what each gave fillfree themselves aren't fillfree's (`hasPhraseNotTheirs`). Each
+ * answer is read as the judge gave the wording and as it quotes that answer, where the quote is
+ * that wording (`isQuoteOf`), so one who wrote "do not let it" gave "don't let it", and one whose
+ * own words say "Outside work" gave it, whatever their answer made of it.
  */
 export interface Shared {
   readonly asked: string;
@@ -134,7 +134,7 @@ export async function sharedWording(
       if (quote === undefined) return [];
       const quoted = has(answer.words, quote.written) && isQuoteOf(quote.written, wording, names);
       const readings = quoted ? [wording, quote.written] : [wording];
-      return [{ answer, gave: readings.some((one) => !hasFillfrees(one, answer, names)) }];
+      return [{ answer, gave: readings.some((one) => !hasPhraseNotTheirs(one, answer, names)) }];
     });
     const between = [...new Set(inAnswers.map(({ answer }) => answer.who))];
     const allGave = inAnswers.every(({ gave }) => gave);
