@@ -1,4 +1,5 @@
 import type { BankEntry } from '../bank/entry';
+import { BankRepository } from '../bank/repository';
 import type { KeptFile } from '../files/kept-file';
 import type { AppDb } from '../storage/db';
 import {
@@ -24,6 +25,21 @@ export interface TakenOut {
    * none left. Left out where forms got another.
    */
   inUseNow?: Profile | null;
+}
+
+/** What a new profile starts from (DESIGN.md section 7, "New profile"). */
+export interface NewProfile {
+  name: string;
+  /**
+   * The profile it copies: every detail and the resume file kept for it, but nothing told under
+   * that one alone. Left out, it starts empty.
+   */
+  copyOf?: string;
+  /**
+   * What they want next, kept under it as setup's practice run keeps it. Left out, a form that
+   * asks has it asked again.
+   */
+  nextRole?: { words: string; taps: readonly string[]; source: 'typed' | 'edited-draft' };
 }
 
 export class ProfilesRepository extends EntityRepository<Profile, ProfileInput> {
@@ -80,6 +96,34 @@ export class ProfilesRepository extends EntityRepository<Profile, ProfileInput> 
       await files.bulkPut([...taken.files]);
       await changes.bulkPut([...taken.changes]);
       if (taken.inUseNow !== undefined) await kept.set('profileInUse', taken.profile.id);
+    });
+  }
+
+  /**
+   * Makes a profile, empty or a copy of another with its resume file, and keeps what they want
+   * next under it, all at once: a profile is never made without what they chose for it.
+   */
+  async make({ name, copyOf, nextRole }: NewProfile): Promise<Profile> {
+    const { profiles, files, bank } = this.db;
+    return this.db.transaction('rw', [profiles, files, bank], async () => {
+      const made =
+        copyOf === undefined ? await this.create({ name }) : await this.duplicate(copyOf, name);
+      const file =
+        copyOf === undefined ? undefined : await files.where({ profileId: copyOf }).first();
+      if (file !== undefined) {
+        const at = this.now();
+        await files.add({
+          ...file,
+          id: crypto.randomUUID(),
+          profileId: made.id,
+          createdAt: at,
+          updatedAt: at,
+        });
+      }
+      if (nextRole !== undefined) {
+        await new BankRepository(this.db).saveNextRole({ profileId: made.id, ...nextRole });
+      }
+      return made;
     });
   }
 
