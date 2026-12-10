@@ -494,6 +494,8 @@ describe('the Profiles page', () => {
     await expect.element(page.getByRole('heading', { name: 'no profile yet.' })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'add your resume' }));
     expect(profile.addResume).toHaveBeenCalledOnce();
+    // Into the one forms get, as there's none yet: no profile named.
+    expect(profile.addResume).toHaveBeenCalledWith();
   });
 });
 
@@ -866,6 +868,22 @@ describe('a new profile on the Profiles page', () => {
       },
     });
     await expect.element(profileSelect()).toHaveTextContent('Tug masters');
+  });
+
+  it('makes one for another resume and goes on to read it into that one', async () => {
+    const profiles = both();
+    show(profiles);
+    await userEvent.click(page.getByRole('button', { name: 'New profile' }));
+    const dialog = newDialog();
+    await userEvent.keyboard('Harbour operations');
+    await userEvent.click(dialog.getByText('Another resume'));
+    await expect
+      .element(dialog.getByRole('radio', { name: 'Another resume' }))
+      .toHaveAccessibleDescription('You add it next, and check what fillfree read.');
+    await userEvent.click(dialog.getByRole('button', { name: 'Make profile' }));
+
+    await expect.poll(() => profiles.addResume).toHaveBeenCalledWith('p3');
+    expect(profiles.make).toHaveBeenCalledWith({ name: 'Harbour operations' });
   });
 
   it('says so in the dialog, with its code, where it can’t be made, and keeps what was given', async () => {

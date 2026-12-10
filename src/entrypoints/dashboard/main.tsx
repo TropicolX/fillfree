@@ -215,8 +215,8 @@ async function start() {
       },
       remove: (profileId, field) => removeFromProfile(profileStores, profileId, field),
       restore: (profileId, removed) => restoreToProfile(profileStores, profileId, removed),
-      addResume: () => {
-        location.assign(browser.runtime.getURL(resumeVisit()));
+      addResume: (profileId) => {
+        location.assign(browser.runtime.getURL(resumeVisit(profileId)));
       },
       // Back from setup's "check your profile" for a profile of its own, that one.
       showFirst: shownFirst(location.search),
