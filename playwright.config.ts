@@ -19,6 +19,10 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   use: {
+    // With reduced motion, as a person can ask for in their system's settings, as the unit tests
+    // run (`scripts/test/motion.ts`): with motion, each press waited for what it pressed to stop
+    // moving, about a second a card. A test of the motion itself turns it on for its page.
+    reducedMotion: 'reduce',
     // Traces record typed values, so they are kept only for failures and never for live checks.
     trace: 'retain-on-failure',
   },
@@ -29,7 +33,13 @@ export default defineConfig({
     // the welcome's "ready within 300 ms" measured anything from 72 to 355 ms, and 84 to 157 ms
     // alone, so the suite's own load was what the bound was catching. The practice run's ring and
     // flash failed the same way.
-    { name: 'timed', grep: TIMED, testIgnore: [...ELSEWHERE] },
+    // They time what a person waits for with motion, as most people have it.
+    {
+      name: 'timed',
+      grep: TIMED,
+      testIgnore: [...ELSEWHERE],
+      use: { reducedMotion: 'no-preference' },
+    },
     { name: 'chromium', grepInvert: TIMED, testIgnore: [...ELSEWHERE], ...shardFiles },
     // Firefox runs a smoke test of the main flows (SPEC 6) in stock Firefox, over WebDriver BiDi.
     { name: 'firefox', testMatch: '**/*.firefox.spec.ts', testIgnore: '**/release/**' },

@@ -68,7 +68,15 @@ export const test = base.extend<ExtensionFixtures>({
   // to three starts of 20 seconds (launch.ts), and the first-run tab's wait.
   context: [
     async (
-      { browserChannel, extraExtensions, grantedSites, browserArgs, keepFirstRunTab, viewport },
+      {
+        browserChannel,
+        extraExtensions,
+        grantedSites,
+        browserArgs,
+        keepFirstRunTab,
+        viewport,
+        reducedMotion,
+      },
       use,
     ) => {
       const fillfree = grantedSites.length === 0 ? EXTENSION_PATH : await granting(grantedSites);
@@ -83,6 +91,7 @@ export const test = base.extend<ExtensionFixtures>({
           // back: a test of one sets none (`viewport: null`). Only that is
           // passed on; any other leaves the default as it was.
           ...(viewport === null ? { viewport: null } : {}),
+          reducedMotion,
           args: [
             `--disable-extensions-except=${paths}`,
             `--load-extension=${paths}`,
