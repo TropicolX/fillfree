@@ -399,6 +399,23 @@ describe('a draft as code takes it', () => {
     });
   });
 
+  it('reads "the two" that points back at what it named as no figure, and "the two crews" as one', () => {
+    const told = answering(ONE_PART, { words: 'I rewrote the rota and the handover notes.' });
+    for (const back of [
+      'I rewrote the rota and the handover notes, and the two go together.',
+      'The rota and the notes: I kept the two in step.',
+      'I had to choose between the two.',
+      'The rota, the notes and the timetable: these three were mine.',
+    ])
+      expect(check([back], told), back).toMatchObject({ ok: true });
+    for (const count of [
+      'I rewrote the rota for the two crews.',
+      'The two of us rewrote the rota.',
+      'I rewrote the rota in two weeks.',
+    ])
+      expect(check([count], told), count).toEqual({ ok: false, why: 'a figure they never gave' });
+  });
+
   it('holds a draft to the figures they confirmed as their language writes them', () => {
     const contado = answering(ONE_PART, {
       words: 'Lanzamos el juego en México y llegamos a 200.000 descargas, un 12,5 % más.',

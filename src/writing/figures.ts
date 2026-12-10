@@ -354,3 +354,29 @@ export function withoutSizes(words: string, story: string): string {
     counts.has(COUNTS[count.toLowerCase()] ?? count) ? figure : whole,
   );
 }
+
+/**
+ * What can follow a number in words that points back at what was just named, as no noun can:
+ * a verb, a word that joins, or one that says where or how ("the two go together", "the two in
+ * step", "these three were mine").
+ */
+const AFTER_POINTING_BACK = [
+  'go|goes|went|are|were|is|was|have|has|had|fit|fits|work|works|worked|meet|met|belong',
+  'connect|connected|overlap|seem|seemed|feel|felt|matter|mattered|sit|sat|come|came',
+  'can|could|will|would|should|must|might|may|together|alike|apart|both|each|also|always',
+  'never|often|and|or|but|in',
+].join('|');
+
+/**
+ * A number in words after "the", "these" or "those" with no noun after it, which counts nothing
+ * but what was just named ("the two go together", "between the two."), where "the two crews"
+ * and "the two of us" are counts.
+ */
+const POINTING_BACK = new RegExp(
+  `\\b(the|these|those)\\s+(?:${Object.keys(COUNTS).join('|')})` +
+    `(?=\\s*(?:[.,;:!?)]|$)|\\s+(?:${AFTER_POINTING_BACK})\\b)`,
+  'gi',
+);
+
+/** Some words without a number that points back (`POINTING_BACK`), for the check of figures. */
+export const withoutPointingBack = (words: string): string => words.replace(POINTING_BACK, '$1');
