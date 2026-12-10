@@ -307,8 +307,15 @@ export function StoryCard({
           <Button
             variant="link"
             onPress={() => {
-              // A name not yet answered is said as "someone", as Skip has it.
+              // A name not yet answered is said as "someone", as Skip has it. What's typed and not
+              // yet sent with "Next" is kept too, as it's what they'd go on to type, and with no
+              // one asked who's who, every name in it that an AI would hear is "someone".
+              const said = words.trim();
               if (step === 'tell' && who !== undefined) keep(someone(latest.current, who));
+              else if (step === 'tell' && said !== '') {
+                const next = { ...latest.current, words: said };
+                keep(someone(next, hear === undefined ? [] : unplaced([said], known, next.people)));
+              }
               setStep('closed');
               onType();
             }}
