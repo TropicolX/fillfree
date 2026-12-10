@@ -290,12 +290,13 @@ function Asking({
   // A draft from the resume, the weaker way (DESIGN 6, "Other ways to answer"): where nothing from
   // the bank or an earlier form is in the box, and nothing they typed, which a draft would replace.
   // It waits while it's written, keeping its focus, and goes once a draft or the reason none came
-  // is on screen: after a request that failed, another press asks again.
+  // is on screen: after a request that failed, another press asks again, until they type.
+  const empty = words.trim() === '';
   const offersResume =
     resumable &&
     given === undefined &&
     last === undefined &&
-    (draft === undefined ? words.trim() === '' : resumed && (writing || draft.state === 'failed'));
+    (draft === undefined ? empty : resumed && (writing || (draft.state === 'failed' && empty)));
   const resumeLink =
     !offersResume || onResume === undefined ? undefined : (
       <Button variant="link" isDisabled={going} isPending={writing} onPress={onResume}>

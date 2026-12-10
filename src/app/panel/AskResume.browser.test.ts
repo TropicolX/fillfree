@@ -201,5 +201,11 @@ describe('a draft from the resume for now', () => {
     await expect.element(link(RESUME)).toHaveFocus();
     await userEvent.click(link(RESUME));
     expect(onResume).toHaveBeenCalledTimes(2);
+
+    // What they type after it is theirs: another draft would replace it.
+    await box().fill('I rebuilt the rota.');
+    await expect.element(link(RESUME)).not.toBeInTheDocument();
+    await box().fill('');
+    await expect.element(link(RESUME)).toBeVisible();
   });
 });
