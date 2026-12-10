@@ -286,6 +286,25 @@ describe('what a queue’s open questions ask before it starts', () => {
     ]);
   });
 
+  it('asks a why of each application on its own, however alike they word it', () => {
+    const WHY = 'Why do you want to work here?';
+
+    const asks = toldAsksOf(
+      [
+        { id: '1', steps: [open(WHY)] },
+        { id: '2', steps: [open(WHY)] },
+      ],
+      ['1', '2'].map(waiting),
+      { entries: [], notAsked: [] },
+      undefined,
+    );
+
+    expect(asks.captures).toEqual([
+      { question: WHY, kind: 'why', from: ['1'] },
+      { question: WHY, kind: 'why', from: ['2'] },
+    ]);
+  });
+
   it('opens no capture card for a question the form doesn’t require, which takes no application’s one card', () => {
     const asks = toldAsksOf(
       [
