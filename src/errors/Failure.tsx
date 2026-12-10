@@ -17,6 +17,12 @@ export interface Shown {
 export const DashboardAddress = createContext('');
 
 /**
+ * Where a card is shown, for the codes under its errors: the side panel's form, with its site,
+ * unless a page that shows the same cards says otherwise, as the dashboard's applications do.
+ */
+export const ShownAt = createContext<Shown>({ step: 'form' });
+
+/**
  * The line under an error's words: "Code E101 · Report it" (DESIGN.md section 7). "Report it" opens
  * the report with the code, the step and the site filled, in a tab of its own, so nothing the
  * person was doing is lost. It's a link in a line of text, as Settings' about line has.

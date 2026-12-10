@@ -1,5 +1,7 @@
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
+import { NAMED_ERRORS } from '../../errors/errors';
+import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { hookKey } from '../../research/ai-hooks';
 import type { Hook } from '../../research/hooks';
 import { Button } from '../../ui/components/Button';
@@ -84,6 +86,7 @@ function SiteSource({
   const question = useId();
   const why = useId();
   const said = useId();
+  const shown = useContext(ShownAt);
   const { line, pressed } = useLineAfterPress(site.step);
   const { domain } = site;
 
@@ -121,7 +124,7 @@ function SiteSource({
         ? `From ${domain}.${first ? ` ${NOTE}` : ''}`
         : `Nothing more on ${domain} to tick.`,
     refused: `fillfree didn’t read ${domain}.`,
-    failed: `${domain} couldn’t be read.`,
+    failed: NAMED_ERRORS.siteUnread.words(domain),
   }[site.step];
   return (
     <div className={styles['source']}>
@@ -140,9 +143,12 @@ function SiteSource({
           onTick={onTick}
         />
       )}
-      <p id={said} ref={line} role="status" tabIndex={-1} className={styles['from']}>
-        {words}
-      </p>
+      <div className={styles['said']}>
+        <p id={said} ref={line} role="status" tabIndex={-1} className={styles['from']}>
+          {words}
+        </p>
+        {site.step === 'failed' && <ErrorCode error={NAMED_ERRORS.siteUnread} {...shown} />}
+      </div>
       {site.step === 'read' && <PlantedLines planted={site.planted} on={() => domain} />}
     </div>
   );

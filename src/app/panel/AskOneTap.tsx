@@ -1,4 +1,6 @@
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Failure, ShownAt } from '../../errors/Failure';
 import { Pills } from '../../ui/components/Pills';
 import { oneTapChoices, oneTapQuestion } from './one-tap-lines';
 import type { OneTap, OneTapAnswer } from './seen';
@@ -22,6 +24,7 @@ export function AskOneTap({
   onAnswer: (answer: OneTapAnswer) => Promise<void>;
 }) {
   const label = useId();
+  const shown = useContext(ShownAt);
   const [picked, setPicked] = useState<string>();
   const choices = oneTapChoices(oneTap);
   return (
@@ -30,9 +33,7 @@ export function AskOneTap({
         {oneTapQuestion(oneTap)}
       </p>
       {oneTap.failed && picked === undefined && (
-        <p role="alert" className={styles['failed']}>
-          fillfree couldn’t keep it. Try again.
-        </p>
+        <Failure error={ERRORS.pieceUnkept} className={styles['failed']} {...shown} />
       )}
       <Pills
         choices={choices}

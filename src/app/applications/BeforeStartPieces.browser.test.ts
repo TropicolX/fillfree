@@ -10,6 +10,7 @@ import { Profile } from '../../profiles/profile';
 import { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { OneTapAnswer } from '../panel/seen';
 import { BeforeStart, type StartAsking } from './BeforeStart';
 import { toldAsksOf, type PieceAsked } from './start-questions';
@@ -173,7 +174,8 @@ describe('the pieces asked before a queue starts', () => {
 
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t keep it. Try again.');
+      .toHaveTextContent('fillfree couldn’t keep your answer. Try again.');
+    await expectReportIt('E120', 'applications');
     expect(settled).toEqual([]);
 
     fails = false;

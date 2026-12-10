@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Hook } from '../../research/hooks';
 import type { Speech } from '../../ui/components/SayIt';
@@ -603,8 +604,10 @@ describe('a why card’s look at the company’s site', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent(`fillfree didn’t read ${DOMAIN}.`);
+    expect(page.getByRole('link', { name: 'Report it' }).all()).toEqual([]);
     render([], { domain: DOMAIN, step: 'failed' });
     await expect.element(page.getByRole('status')).toHaveTextContent(`${DOMAIN} couldn’t be read.`);
+    await expectReportIt('E601', 'form');
     render([], { domain: DOMAIN, step: 'read', hooks: [], planted: [] });
     await expect
       .element(page.getByRole('status'))

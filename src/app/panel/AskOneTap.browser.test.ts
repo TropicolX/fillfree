@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { AskCard } from './AskCard';
 import type { Card } from './cards';
 import type { Draft, OneTap, OneTapAnswer } from './seen';
@@ -172,11 +173,12 @@ describe('one thing first on a question’s card', () => {
     expect(made.onAnswerOneTap).toHaveBeenCalledWith({ piece: 'which', picked: 1 });
   });
 
-  it('says so over the pills where what it was told couldn’t be kept', async () => {
+  it('says so over the pills where what it was told couldn’t be kept, with its code', async () => {
     show({ oneTap: { ...WHERE, failed: true } });
     await expect
       .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t keep it. Try again.');
+      .toHaveTextContent('fillfree couldn’t keep your answer. Try again.');
+    await expectReportIt('E120', 'form');
     await expect.element(button('School')).toBeVisible();
   });
 

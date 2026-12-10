@@ -46,7 +46,8 @@ export const ERRORS = {
   },
   storyKept: {
     code: 'E106',
-    cause: 'A story added a step at a time, from one of the ways to add them, wasn’t kept.',
+    cause:
+      'A story wasn’t kept: one added a step at a time, from one of the ways to add them, or one offered from what the person wrote on a form.',
     words: 'fillfree couldn’t keep it. Try again.',
   },
   usesRead: {
@@ -119,11 +120,22 @@ export const ERRORS = {
       'The why written on setup’s practice form went into the form, but wasn’t saved for later forms.',
     words: 'It’s in the form, but fillfree couldn’t save it for next time.',
   },
+  pieceUnkept: {
+    code: 'E120',
+    cause: 'A piece answered on a one tap question couldn’t be saved to the entry it fills in.',
+    words: 'fillfree couldn’t keep your answer. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
     words:
       'fillfree has forgotten your ChatGPT sign-in, but OpenAI didn’t confirm the sign-out. To be sure, end the session in your ChatGPT settings too.',
+  },
+  searchFailed: {
+    code: 'E228',
+    cause:
+      'A web search for the company on the person’s AI failed: the search, or the request for the hooks in what it found.',
+    words: 'The search didn’t work.',
   },
   pageUnread: {
     code: 'E301',
@@ -246,6 +258,12 @@ export const NAMED_ERRORS = {
     cause: 'The browser couldn’t be asked to allow again a site fillfree came with.',
     words: (site) =>
       `fillfree couldn’t ask your browser for ${site}. Try again, or allow it in your browser’s settings.`,
+  },
+  siteUnread: {
+    code: 'E601',
+    cause:
+      'Reading the company’s own site for hooks gave nothing: no page on it could be fetched, or their AI’s request for the hooks failed.',
+    words: (domain) => `${domain} couldn’t be read.`,
   },
 } as const satisfies Readonly<Record<string, NamedErrorEntry>>;
 

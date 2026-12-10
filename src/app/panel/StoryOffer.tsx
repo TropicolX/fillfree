@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef } from 'react';
+import { useContext, useEffect, useId, useRef } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Failure, ShownAt } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import styles from './story-offer.module.css';
 
@@ -27,6 +29,7 @@ interface StoryOfferProps {
  */
 export function StoryOffer({ facts, state, onKeep, onDrop }: StoryOfferProps) {
   const heading = useId();
+  const shown = useContext(ShownAt);
   const title = useRef<HTMLHeadingElement>(null);
   // Whether "Keep it" was pressed here, so the heading takes focus only from it.
   const pressed = useRef(false);
@@ -63,9 +66,7 @@ export function StoryOffer({ facts, state, onKeep, onDrop }: StoryOfferProps) {
         <>
           <p className={styles['why']}>fillfree can use it in later answers.</p>
           {state === 'failed' && (
-            <p role="alert" className={styles['failed']}>
-              fillfree couldn’t keep it. Try again.
-            </p>
+            <Failure error={ERRORS.storyKept} className={styles['failed']} {...shown} />
           )}
           <div className={styles['actions']}>
             <Button

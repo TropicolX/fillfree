@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import type { Hook } from '../../research/hooks';
 import type { Hooks, SearchStep, SiteStep } from './HookTicks';
@@ -217,6 +218,7 @@ describe('a why card’s web search for the company', () => {
   it('says when the search didn’t work, or found nothing more to tick', async () => {
     const { render } = show([POSTING_HOOK], { name: NAME, step: 'failed' });
     await expect.element(page.getByText('The search didn’t work.')).toBeVisible();
+    await expectReportIt('E228', 'form');
     render(found([{ ...SEARCH_HOOK, words: 'the Four-Day  Week' }]));
     await expect.element(page.getByText('The search found nothing more to tick.')).toBeVisible();
     expect(page.getByRole('checkbox').all()).toHaveLength(1);

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
@@ -101,5 +101,36 @@ describe('the side panel’s errors on the page', () => {
         'fillfree couldn’t take out what it filled in for “First name”, “Email”. Change it on the page.',
       );
     await expectReportIt('E307', 'form', 'Greenhouse');
+  });
+
+  it('gives a card’s error the board too, as a story that couldn’t be kept', async () => {
+    const last = 'What did you do on your last ship?';
+    await besideAForm(
+      [
+        field('e1', 'First name'),
+        field('e5', last, { kind: 'longText' }),
+        field('e6', 'What else should we know?', { kind: 'longText' }),
+      ],
+      (world) => {
+        world.answersInBank = true;
+        world.cannotKeepStory = true;
+      },
+      ADDRESS,
+    );
+
+    await userEvent.fill(
+      page.getByRole('textbox', { name: last }),
+      'I like the sea. I mentored two juniors on the night watch.',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Fill it in' }));
+    await page
+      .getByRole('region', { name: 'Keep this as a story?' })
+      .getByRole('button', { name: 'Keep it' })
+      .click();
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t keep it. Try again.');
+    await expectReportIt('E106', 'form', 'Greenhouse');
   });
 });

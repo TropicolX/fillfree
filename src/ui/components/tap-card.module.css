@@ -305,6 +305,13 @@ textarea.box.gives {
   margin-block-start: var(--space-2);
 }
 
+/* A source's line, and where it couldn't be read, its code under it, as close as an error's. */
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* A line written for an AI is a notice of its own, not the source's line above it: set apart from
    that, its words kept with what introduces them. */
 .planted {
