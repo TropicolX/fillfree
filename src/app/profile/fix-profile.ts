@@ -199,7 +199,7 @@ const ID_PREFIX = {
   links: 'link',
 } as const;
 
-/** A list an entry can be added to on "check your profile" with the editor its lines use. */
+/** A list an entry can be added to, with the editor its lines use. */
 export type AddableList = keyof typeof ID_PREFIX;
 
 /**
@@ -411,7 +411,8 @@ export function applyFix(
     if (certification && date !== undefined) certification.date = readDate(date) ?? null;
     return next;
   }
-  // An entry added where fillfree found none: made once its name, or a link's address, is written.
+  // An entry added, the list's first or one more: made once its name, or a link's address, is
+  // written.
   const [, list, id = ''] = ENTRY.exec(field) ?? [];
   const name = given['name'] ?? '';
   const url = given['url'] ?? '';
@@ -435,8 +436,7 @@ export function applyFix(
       next.languages.push(Language.parse({ id, name, proficiency: given['proficiency'] ?? '' }));
     }
   }
-  // A role or degree added where fillfree found none: made once it's named, then filled as one
-  // edited is.
+  // A role or degree added: made once it's named, then filled as one edited is.
   const written = (...names: string[]) => names.some((each) => (given[each] ?? '') !== '');
   if (entryOf(next, field) === undefined) {
     if (list === 'experience' && written('title', 'company')) {

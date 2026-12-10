@@ -29,7 +29,10 @@ const profile = Profile.parse({
   contact: { fullName: 'Linnea Haverkamp', email: 'linnea@example.com' },
 });
 
-function show(onFix: (field: string, values: Record<string, string>) => Promise<void>) {
+function show(
+  onFix: (field: string, values: Record<string, string>) => Promise<void>,
+  shown: Profile = profile,
+) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -39,7 +42,7 @@ function show(onFix: (field: string, values: Record<string, string>) => Promise<
       ShownAt.Provider,
       { value: { step: 'onboarding' } },
       createElement(ProfileStep, {
-        profile,
+        profile: shown,
         unsure: [],
         onLooksRight: vi.fn(),
         onLater: vi.fn(),
@@ -64,5 +67,18 @@ describe('the profile step', () => {
       .element(page.getByRole('textbox', { name: 'Phone' }))
       .toHaveValue('+44 20 7946 0000');
     expect(onFix).toHaveBeenCalledOnce();
+  });
+
+  it('folds a list to its first entry, with no way to add one more', async () => {
+    const roles = Profile.parse({
+      ...profile,
+      experience: [
+        { id: 'experience-1', company: 'Harbour Ferries', title: 'Deck officer' },
+        { id: 'experience-2', company: 'Northwind', title: 'Deckhand' },
+      ],
+    });
+    show(vi.fn(), roles);
+    await expect.element(page.getByRole('button', { name: '1 more' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Add a role' }).elements()).toHaveLength(0);
   });
 });

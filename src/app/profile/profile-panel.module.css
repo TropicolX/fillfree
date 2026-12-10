@@ -398,6 +398,12 @@
   text-decoration-thickness: var(--link-underline-active);
 }
 
+/* "Add a role" ends its list, at the start of the line under the last entry, as a link. */
+.addOne {
+  align-self: flex-start;
+  margin-left: 0;
+}
+
 .more[data-focus-visible] {
   border-radius: var(--radius-stop);
   outline: var(--focus-width) solid var(--focus);
