@@ -1,5 +1,10 @@
 import type { ReactNode, Ref } from 'react';
-import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
+import {
+  Button as AriaButton,
+  Link,
+  type ButtonProps as AriaButtonProps,
+  type LinkProps,
+} from 'react-aria-components';
 import styles from './button.module.css';
 
 /**
@@ -35,5 +40,22 @@ export function Button({ variant, children, ...props }: ButtonProps) {
       {/* A link's focus ring hugs its words, so they get a box of their own. */}
       {variant === 'link' ? <span className={styles['words']}>{children}</span> : children}
     </AriaButton>
+  );
+}
+
+export interface ButtonLinkProps extends Omit<LinkProps, 'className' | 'style' | 'children'> {
+  variant: 'primary' | 'secondary' | 'link';
+  children: ReactNode;
+}
+
+/**
+ * A link that looks as a button does, for a way that goes somewhere: an email, a page elsewhere, or
+ * another page of fillfree's. It's still a link, so it can be opened in a new tab or copied.
+ */
+export function ButtonLink({ variant, children, ...props }: ButtonLinkProps) {
+  return (
+    <Link {...props} className={[styles['button'], styles[variant]].join(' ')}>
+      {variant === 'link' ? <span className={styles['words']}>{children}</span> : children}
+    </Link>
   );
 }

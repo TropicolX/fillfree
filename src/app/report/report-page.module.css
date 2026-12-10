@@ -1,0 +1,63 @@
+/* Report a problem (DESIGN.md section 7): its line, the note, the report as it goes, and the two
+   ways to send it, at the width a line of reading takes. */
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--measure);
+}
+
+/* The note's box shows four lines to start with, and grows with what's typed to ten, past which
+   it scrolls. */
+.note textarea {
+  min-height: calc(4lh + 2 * var(--space-2-5) + 2 * var(--border-control));
+  max-height: calc(10lh + 2 * var(--space-2-5) + 2 * var(--border-control));
+}
+
+.goes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+/* The report as it will be sent, line for line, the note's own lines kept: on the canvas's ground
+   with a hairline, so it reads as the thing that goes rather than as the page's words. */
+.preview {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-hairline) solid var(--panel-divider);
+  border-radius: var(--radius-input);
+  background: var(--canvas);
+  color: var(--panel-text);
+  font: var(--type-body-wrap);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.send {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+/* The email as the one pill, and the issue as a link beside it: a 52px pill beside a 44px one
+   looks uneven. One under the other where the page is too narrow for both. */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+}
+
+.caption {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

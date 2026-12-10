@@ -1,4 +1,6 @@
 import type { PageServices } from './pages';
+import { reportAddress } from '../report/report';
+import { ButtonLink } from '../ui/components/Button';
 import { Segmented } from '../ui/components/Tabs';
 import { Toasts } from '../ui/components/Toast';
 import type { ThemePreference } from '../ui/theme';
@@ -23,8 +25,8 @@ const THEMES: readonly { id: ThemePreference; title: string }[] = [
 /**
  * Settings: the person's AI, what fillfree asked of it, how far it goes when it applies, the
  * kinds of question it leaves to them, how it writes as them, the feed, the sites it may use,
- * appearance, their data, and last a line on fillfree itself: its version, its licence and the
- * third-party notices, both of which ship in the build.
+ * appearance, their data, a way to report a problem, and last a line on fillfree itself: its
+ * version, its licence and the third-party notices, both of which ship in the build.
  */
 export function SettingsPage({
   connections,
@@ -78,6 +80,17 @@ export function SettingsPage({
         />
       </section>
       <YourData {...data} />
+      <section className={styles['section']} aria-labelledby="settings-report">
+        <h2 id="settings-report" className={styles['sectionTitle']}>
+          Report a problem
+        </h2>
+        <p className={styles['sectionText']}>
+          Something not working? Tell the person who makes fillfree.
+        </p>
+        <ButtonLink variant="secondary" href={reportAddress('', { step: 'settings' })}>
+          Report a problem
+        </ButtonLink>
+      </section>
       <p className={styles['about']}>
         fillfree {version}, free software under the{' '}
         <a href="/LICENSE.txt" target="_blank" rel="noreferrer">
