@@ -68,6 +68,25 @@ describe('the entries a question’s draft is written from', () => {
     ).toEqual(ids([newer, older]));
   });
 
+  it('takes first the story that shares most of the question’s words, though it’s older', () => {
+    const automated = entry('stories', {
+      questionKinds: ['a-time-when'],
+      words: 'I automated the ferry rota with a script, so nobody filled it in by hand.',
+    });
+    const newer = entry('stories', { questionKinds: ['a-time-when'] });
+    const newest = entry('stories', { questionKinds: ['a-time-when'] });
+
+    expect(
+      ids(
+        entriesFor(
+          'Tell us about a time you automated a manual process.',
+          [newer, automated, newest],
+          asking,
+        ),
+      ),
+    ).toEqual(ids([automated, newest, newer]));
+  });
+
   it('never takes a private story, one kept under another profile, or one still missing a piece', () => {
     const on = { questionKinds: ['a-time-when', 'disagreement'] };
     const ready = entry('stories', on);
@@ -141,6 +160,24 @@ describe('the story each question of an application has (no story twice)', () =>
     );
     // With one story, the second question has none.
     expect(storyEach(both, [newer], asking, new Map())).toEqual(new Map([[DISAGREED, newer.id]]));
+  });
+
+  it('gives a story first to the question it fits best, though another comes before it', () => {
+    const story = { questionKinds: ['a-time-when'] };
+    const other = entry('stories', story);
+    const automated = entry('stories', {
+      ...story,
+      words: 'I automated the ferry rota with a script, so nobody filled it in by hand.',
+    });
+    const adapted = 'Tell us about a time you had to adapt quickly.';
+    const automating = 'Tell us about a time you automated a manual process.';
+
+    expect(storyEach([adapted, automating], [other, automated], asking, new Map())).toEqual(
+      new Map([
+        [automating, automated.id],
+        [adapted, other.id],
+      ]),
+    );
   });
 
   it('counts only stories: an entry on another shelf answers every question it fits', () => {

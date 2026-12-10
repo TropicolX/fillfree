@@ -29,7 +29,7 @@ export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
  * answer is told in the first person, so "ich" and "wir" count for German, and Norwegian's "seg"
  * and Danish's "sig" tell the two apart.
  */
-const COMMON: Readonly<Record<Language, readonly string[]>> = {
+export const COMMON: Readonly<Record<Language, readonly string[]>> = {
   en: [
     'the',
     'and',

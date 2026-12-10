@@ -1,5 +1,6 @@
 import type { UsageApplication } from '../../ai/usage-log';
 import type { BankEntry } from '../../bank/entry';
+import { byFit, fitOf } from '../../questions/best-fit';
 import type { QuestionKind } from '../../questions/kind-names';
 import { kindFromWording } from '../../questions/kinds';
 import { whatToAsk, type Asking } from '../../questions/missing';
@@ -30,9 +31,10 @@ import type { StoryAsking } from './telling';
 export type KindOf = (question: string) => QuestionKind | undefined;
 
 /**
- * The entries a question's draft can be written from, newest first, where the bank covers it
- * (`whatToAsk`) with entries that fit it: on a question with a theme, only the stories kept on it
- * (`fitting`). None where its kind isn't known, and none for a sensitive question or a fact.
+ * The entries a question's draft can be written from, best fit first (`byFit`), where the bank
+ * covers it (`whatToAsk`) with entries that fit it: on a question with a theme, only the stories
+ * kept on it (`fitting`). None where its kind isn't known, and none for a sensitive question or a
+ * fact.
  */
 export function entriesFor(
   question: string,
@@ -44,17 +46,19 @@ export function entriesFor(
   const theirs = forThisJob(entries, asking);
   const covered = whatToAsk(kind, theirs, asking, fitting(question, theirs));
   if (covered.ask !== 'nothing') return [];
-  return covered.entries
-    .filter((entry): entry is Told => entry.shelf !== 'answers')
-    .sort((one, other) => other.createdAt - one.createdAt);
+  return byFit(
+    question,
+    covered.entries.filter((entry): entry is Told => entry.shelf !== 'answers'),
+  );
 }
 
 /**
  * The story each of an application's questions is written from, by its question, so none is used
  * twice there (SPEC 4.14: "No story is used twice in one application"): the story a question
- * holds, then, in the form's order, the first that fits each other question and no question there
- * has. A question left with none gets none, for the capture card to ask. Only stories count: an
- * entry on another shelf can answer any number of questions.
+ * holds, then each story that fits another question and no question there has, to the one it
+ * shares most words with (`fitOf`) first, and among those as close, in the form's order and each
+ * question's own (`entriesFor`). A question left with none gets none, for the capture card to
+ * ask. Only stories count: an entry on another shelf can answer any number of questions.
  */
 export function storyEach(
   questions: readonly string[],
@@ -67,12 +71,16 @@ export function storyEach(
 ): Map<string, string> {
   const each = new Map(held);
   const taken = new Set(held.values());
-  for (const question of questions) {
-    if (each.has(question)) continue;
-    const story = entriesFor(question, entries, asking, kindOf(question)).find(
-      ({ id, shelf }) => shelf === 'stories' && !taken.has(id) && !refused(question).includes(id),
-    );
-    if (story === undefined) continue;
+  const offers = questions.flatMap((question, at) =>
+    each.has(question)
+      ? []
+      : entriesFor(question, entries, asking, kindOf(question))
+          .filter(({ id, shelf }) => shelf === 'stories' && !refused(question).includes(id))
+          .map((story, rank) => ({ question, at, rank, story, fit: fitOf(question, story) })),
+  );
+  offers.sort((one, other) => other.fit - one.fit || one.at - other.at || one.rank - other.rank);
+  for (const { question, story } of offers) {
+    if (each.has(question) || taken.has(story.id)) continue;
     each.set(question, story.id);
     taken.add(story.id);
   }
