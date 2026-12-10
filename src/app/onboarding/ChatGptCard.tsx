@@ -6,12 +6,12 @@ import type { Connection } from '../../ai/connection';
 import type { Connections } from '../../ai/connections';
 import { aiWords, describeError } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
+import { AI_ERRORS } from '../../errors/ai';
 import type { SettingsRepository } from '../../storage/settings';
 import { Button } from '../../ui/components/Button';
 import { ChatGptButton, ChatGptLogo } from '../../ui/components/ChatGptButton';
 import { ConnectCard } from '../../ui/components/ConnectCard';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
-import { AI_ERRORS } from '../../errors/ai';
 import styles from './ai-step.module.css';
 import { CardProblem, type Outcome } from './CardProblem';
 
