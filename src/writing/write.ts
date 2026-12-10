@@ -18,6 +18,7 @@ import {
 } from './figures';
 import { figuresGiven } from './given';
 import { heldBack } from '../questions/facts';
+import { isFromResume } from './from-resume';
 import { keptIn, namesIn, peopleIn, saidByRole } from './people';
 import { timingOf, type Jobs, type Timing } from './tense';
 import type { Polish } from './voice';
@@ -136,16 +137,18 @@ export const typedOnCard = (words: string): Told =>
  * fit check: "a story is used only if it actually answers the question"). A story on a question
  * with no theme, as code picks a story by its themes and can't tell which answers one with none. A
  * note about them or how they work on any question, as nothing in code says what a note answers:
- * one drafted for a question it doesn't answer can leave a gap in brackets for them to fill. Not
- * an entry known to answer it, their own answer said again in a tone, nor a why, which is kept for
- * this very job's why.
+ * one drafted for a question it doesn't answer can leave a gap in brackets for them to fill. A
+ * line of their resume always, as code picks it by the words it shares. Not an entry known to
+ * answer it, their own answer said again in a tone, nor a why, which is kept for this very job's
+ * why.
  */
 export const asksFit = ({ question, entry, answersIt = false, tone }: Answering): boolean =>
   !answersIt &&
   tone === undefined &&
-  (entry.shelf === 'stories'
-    ? themeOf(question) === undefined
-    : entry.shelf === 'about-me' || entry.shelf === 'how-i-work');
+  (isFromResume(entry) ||
+    (entry.shelf === 'stories'
+      ? themeOf(question) === undefined
+      : entry.shelf === 'about-me' || entry.shelf === 'how-i-work'));
 
 /** What a draft knows of the profile in use: its jobs, for the tense, and what it names. */
 export type FromProfile = Pick<Answering, 'jobs' | 'named'>;
