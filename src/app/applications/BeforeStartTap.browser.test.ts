@@ -93,6 +93,8 @@ interface Shelved {
  * The step over the tap cards given, read again after each is done with: each answer kept under
  * its question's words goes in `kept`, each put on a shelf in `shelved`, and each kind turned off
  * in `off`. A capture whose question has a kept answer isn't asked again, as a run then fills it.
+ * `held` and `failing` hold or fail a why's keep as they do any other's; `blind` fails reading
+ * its posting's hooks.
  */
 function show(
   captures: readonly CaptureAsked[],
@@ -100,7 +102,13 @@ function show(
     held = false,
     failing = 0,
     companies = new Map<string, string>(),
-  }: { held?: boolean; failing?: number; companies?: ReadonlyMap<string, string> } = {},
+    blind = false,
+  }: {
+    held?: boolean;
+    failing?: number;
+    companies?: ReadonlyMap<string, string>;
+    blind?: boolean;
+  } = {},
 ) {
   // The first `failing` keeps fail, as a store that can't be written to would.
   let fails = failing;
@@ -110,6 +118,16 @@ function show(
   const release = () => {
     for (const keep of waiting.splice(0)) keep();
   };
+  const keepBy = (push: () => number) =>
+    fails-- > 0
+      ? Promise.reject(new Error('The answer couldn’t be kept.'))
+      : held
+        ? new Promise((done) => {
+            waiting.push(() => {
+              done(push());
+            });
+          })
+        : Promise.resolve(push());
   const shelved: Shelved[] = [];
   const off: QuestionKind[] = [];
   // A why kept for one application, by its ID; and the postings whose hooks were read.
@@ -130,25 +148,18 @@ function show(
         profile: DECK_OFFICER,
       }),
     save: () => Promise.resolve(),
-    keep: (answer) =>
-      fails-- > 0
-        ? Promise.reject(new Error('The answer couldn’t be kept.'))
-        : held
-          ? new Promise((done) => {
-              waiting.push(() => {
-                done(kept.push(answer));
-              });
-            })
-          : Promise.resolve(kept.push(answer)),
+    keep: (answer) => keepBy(() => kept.push(answer)),
     settle: () => Promise.resolve(),
     telling: {
       keep: () => Promise.resolve({ id: 'story-1' }),
       shelve: (given) => Promise.resolve(shelved.push(given)),
       turnOff: (kind) => Promise.resolve(off.push(kind)),
-      answerFor: (id, answer) => Promise.resolve(answered.push({ id, ...answer })),
+      answerFor: (id, answer) => keepBy(() => answered.push({ id, ...answer })),
       hooksAt: (address) => {
         postings.push(address);
-        return Promise.resolve([FOUR_DAYS]);
+        return blind
+          ? Promise.reject(new Error('The posting couldn’t be read.'))
+          : Promise.resolve([FOUR_DAYS]);
       },
     },
   };
@@ -274,6 +285,36 @@ describe('the tap cards asked before a queue starts', () => {
       'https://job-boards.greenhouse.io/northwind/jobs/2',
       'https://job-boards.greenhouse.io/northwind/jobs/1',
     ]);
+  });
+
+  it('keeps a why once, however many times “Use this” is pressed while it’s kept', async () => {
+    const { answered, step, release } = show([capture(WHY, 'why', ['2'])], { held: true });
+    await page.getByRole('button', { name: 'The people' }).click();
+    await button('Write it').click();
+
+    await button('Use this').click();
+    await button('Use this').click();
+    release();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(answered).toHaveLength(1);
+  });
+
+  it('asks a why card with no hooks where its posting can’t be read', async () => {
+    const { answered, postings, step } = show([capture(WHY, 'why', ['2'])], { blind: true });
+    await expect.element(step.getByRole('heading', { level: 4 })).toHaveTextContent(WHY);
+    await expect
+      .poll(() => postings)
+      .toEqual(['https://job-boards.greenhouse.io/northwind/jobs/2']);
+    await expect.element(page.getByText('Reading their job posting…')).not.toBeInTheDocument();
+    expect(page.getByRole('checkbox').elements()).toEqual([]);
+
+    await page.getByRole('button', { name: 'The people' }).click();
+    await button('Write it').click();
+    await button('Use this').click();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(answered).toHaveLength(1);
   });
 
   it('goes on to the next with “Skip this question”, keeping nothing', async () => {
