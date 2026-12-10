@@ -105,7 +105,7 @@ jobs:
 
   e2e:
     name: End-to-end tests in Chromium (${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -117,6 +117,7 @@ jobs:
       - uses: ./.github/actions/browsers
         with:
           browsers: chromium
+      - run: pnpm exec playwright install-deps chromium
       # Both builds: some of the Chromium project's specs read Firefox's too (its manifest, its
       # packages for the notices).
       - run: pnpm exec wxt build
