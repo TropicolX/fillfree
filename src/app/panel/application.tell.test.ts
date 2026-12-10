@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BankEntry } from '../../bank/entry';
 import type { Field } from '../../page/snapshot/fields';
 import { application, field, panel, settled } from './application-world';
+import { cardNow } from './cards';
 
 /*
  * A capture card the person asks for on a question's own card (DESIGN 6, "Other ways to
@@ -68,7 +69,7 @@ describe('a capture card asked for on a question’s card', () => {
     const draft = before.drafts.find(({ id }) => id === 'e5');
     expect(draft?.from.id).toBe('story-7');
 
-    app.tell('e5');
+    await app.tell('e5');
 
     expect(application(app.seen()).story).toMatchObject({
       id: 'e5',
@@ -94,7 +95,7 @@ describe('a capture card asked for on a question’s card', () => {
     // Nothing in the bank fits the mistake, so fillfree would ask for a story there.
     expect(application(app.seen()).story?.id).toBe('e6');
 
-    app.tell('e5');
+    await app.tell('e5');
     expect(application(app.seen()).story?.id).toBe('e5');
 
     world.changed();
@@ -107,7 +108,7 @@ describe('a capture card asked for on a question’s card', () => {
     await app.keepStory({ words: TOLD });
     await app.closeStory();
 
-    app.tell('e5');
+    await app.tell('e5');
     expect(application(app.seen()).story).toMatchObject({ id: 'e5', closed: false, told: '' });
     await app.keepStory({ words: AGAIN });
 
@@ -123,17 +124,56 @@ describe('a capture card asked for on a question’s card', () => {
     app.typeTaps();
     expect(application(app.seen()).tap).toMatchObject({ id: 'e5', closed: true });
 
-    app.tell('e5');
+    await app.tell('e5');
 
     expect(application(app.seen()).tap).toMatchObject({ id: 'e5', closed: false });
+  });
+
+  it('waits for the page to be free, and counts only where its question’s card is still shown', async () => {
+    const choice = (label: string) => ({ label, value: label, chosen: false });
+    const made = panel([
+      field('e1', 'First name'),
+      field('e6', 'Country', { kind: 'combobox', required: true }),
+      open('e5', DISAGREED),
+    ]);
+    made.world.bank = [STORY];
+    made.world.storiesInBank = true;
+    made.world.lists['e6'] = [choice('Norway'), choice('Sweden')];
+    const read = Promise.withResolvers<undefined>();
+    made.world.listWait = read.promise;
+    made.app.start();
+    await settled();
+    const filling = made.app.fill();
+    await settled();
+    // The run is over, and the panel reads the list on the page for its card.
+    expect(application(made.app.seen()).opening).toBe('e6');
+
+    let done = false;
+    const pressed = made.app.tell('e5').then(() => {
+      done = true;
+    });
+    await settled();
+    expect(done).toBe(false);
+    read.resolve(undefined);
+    await filling;
+    await pressed;
+
+    // The list's card is the one shown: a press for another question opens nothing.
+    const after = application(made.app.seen());
+    expect(after.opening).toBeNull();
+    expect(cardNow(after.steps, after.aside)?.id).toBe('e6');
+    expect(after.story).toBeNull();
+    made.world.changed();
+    await settled();
+    expect(application(made.app.seen()).story).toBeNull();
   });
 
   it('opens nothing on a question that can’t have a card', async () => {
     const { app } = await filled([field('e1', 'First name'), open('e7', SALARY)]);
     const before = app.seen();
 
-    app.tell('e7');
-    app.tell('e9');
+    await app.tell('e7');
+    await app.tell('e9');
 
     expect(app.seen()).toBe(before);
   });

@@ -650,13 +650,16 @@ export function createApplication({
     turnOffTaps: tap.turnOff,
     /**
      * "Tell a story" or "Ask me a few questions" on a question's card (DESIGN 6, "Other ways to
-     * answer"): its capture card, in the card's place at once.
+     * answer"): its capture card, in the card's place. A press while the page is busy (an answer
+     * going in, a list read) waits for it, as that work ends by showing the panel it started
+     * from, and then counts only where its question's card is still the one shown.
      */
-    tell: (id: string): void => {
-      if (seen.is !== 'application') return;
-      const captures = capturesOf.tell(seen.tabId, seen.title, id);
-      if (captures !== undefined) show({ ...seen, ...captures });
-    },
+    tell: (id: string): Promise<void> =>
+      whenFree(() => {
+        if (seen.is !== 'application' || cardShown(seen.tabId, seen.title) !== id) return;
+        const captures = capturesOf.tell(seen.tabId, seen.title, id);
+        if (captures !== undefined) show({ ...seen, ...captures });
+      }),
     /**
      * "Write my own answers" or "Use my AI anyway" where an employer asks for no AI (DESIGN 6):
      * kept for its company, else for this application alone, and the page looked at again with
