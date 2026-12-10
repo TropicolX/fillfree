@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Field, FieldKind } from '../page/snapshot/fields';
+import { ask } from './lookup';
 import type { Posting } from './posting';
 
 /** One of a question's controls, as Greenhouse's public API describes it. */
@@ -67,27 +68,18 @@ function fieldOf(question: z.infer<typeof Question>): Field | undefined {
  * a page's: so a form can be planned, and what it will ask the person known, with no tab open
  * (the queue's questions before it starts, SPEC 4.9). Greenhouse's public API gives a job's whole
  * form; the other boards' give none, and neither does a front page, a job that's gone, or an
- * answer that isn't a form. One request, with no cookies.
+ * answer that isn't a form. One request, with no cookies, given up on as any board's is when it
+ * doesn't answer in time (`ask`): a queued run waits on it.
  */
 export async function questionsOf(
   posting: Posting,
   send: typeof fetch = fetch,
+  wait?: number,
 ): Promise<Field[] | undefined> {
   const { board, company, job } = posting;
   if (board !== 'greenhouse' || company === undefined || job === undefined) return undefined;
   const address = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company)}/jobs/${encodeURIComponent(job)}?questions=true`;
-  let answer: unknown;
-  try {
-    const reply = await send(address, {
-      credentials: 'omit',
-      headers: { accept: 'application/json' },
-    });
-    if (!reply.ok) return undefined;
-    answer = await reply.json();
-  } catch {
-    return undefined;
-  }
-  const form = Job.safeParse(answer).data;
+  const form = Job.safeParse(await ask(address, send, wait)).data;
   if (form === undefined) return undefined;
   return [
     ...form.questions,
