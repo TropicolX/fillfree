@@ -49,14 +49,6 @@
     "usage": { "inputTokens": 1504, "outputTokens": 667 }
   },
   {
-    "sent": "e6bd859d1af14c2f4904091fb5557afd5744f8c9ed41a114f1696840b5094fe2",
-    "name": "shared",
-    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
-    "value": { "shared": [] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1008, "outputTokens": 438 }
-  },
-  {
     "sent": "33764335d0a307221c670455a1024ecf8cdaaf208f5391dadd8e328088775f73",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
@@ -149,67 +141,65 @@
     "usage": { "inputTokens": 812, "outputTokens": 303 }
   },
   {
-    "sent": "9d6c34fa571e404e69ade20c3c724b6c521fc105067f64edb0c2f9a4a927e028",
+    "sent": "3bcfea077175cab6422909486a3cbda911c0d48b1a06f108dfbf7a90ba018f27",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
-          "wording": "grow into",
+          "wording": "to me too",
           "in": [
-            { "answer": "A", "written": "grow into" },
-            { "answer": "B", "written": "grow into" },
-            { "answer": "C", "written": "grow into" }
+            { "answer": "C", "written": "to me too" },
+            { "answer": "D", "written": "to me too" }
           ]
         }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1130, "outputTokens": 608 }
+    "usage": { "inputTokens": 982, "outputTokens": 701 }
   },
   {
-    "sent": "d32e3b4d6f85039efd1ae9bb480df62b31aa596d201c2319ec41f9baadbd2af0",
+    "sent": "094d5595706b89fcabb3dd2a6a3b5b2ef91bc80d961dff6da7d9ff86ce752d42",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
-          "wording": "the people at Practice Studio",
+          "wording": "small team where",
           "in": [
-            { "answer": "C", "written": "the people at Practice Studio" },
-            { "answer": "D", "written": "The people at Practice Studio" }
+            { "answer": "A", "written": "small team where" },
+            { "answer": "D", "written": "small teams where" }
           ]
         }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 887, "outputTokens": 816 }
+    "usage": { "inputTokens": 848, "outputTokens": 497 }
   },
   {
-    "sent": "b81c46222ec58ca26c42dbaf0682cff945aced14eb94d27e86cbe60cbeaef945",
+    "sent": "33042b30a46d6f28e367b6fa52e5328134cc6c7a7847250a1c79e0b86a17631d",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
     "value": {
       "shared": [
         {
-          "wording": "me atraen",
+          "wording": "hold up",
           "in": [
-            { "answer": "A", "written": "me atraen" },
-            { "answer": "B", "written": "me atraen" },
-            { "answer": "C", "written": "Me atraen" }
-          ]
-        },
-        {
-          "wording": "forma de trabajar",
-          "in": [
-            { "answer": "A", "written": "forma de trabajar" },
-            { "answer": "B", "written": "forma de trabajar" },
-            { "answer": "D", "written": "forma de trabajar" }
+            { "answer": "B", "written": "holds up" },
+            { "answer": "D", "written": "hold up" }
           ]
         }
       ]
     },
     "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1238, "outputTokens": 1053 }
+    "usage": { "inputTokens": 1058, "outputTokens": 536 }
+  },
+  {
+    "sent": "48ced4717eeabe160137121cb9159b45007dc35c1d2bcd71a85fa1a3c5f8fc61",
+    "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
+    "value": { "shared": [] },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1270, "outputTokens": 529 }
   }
 ]

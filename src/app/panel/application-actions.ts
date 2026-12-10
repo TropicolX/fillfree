@@ -5,6 +5,7 @@ import type { NotQuite } from '../../writing/not-quite';
 import type { Card } from './cards';
 import type { StoryDraft } from './story';
 import type { Tapped } from './TapCard';
+import type { PartWords } from './why-here';
 import type { Said } from '../../bank/entry';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 
@@ -71,7 +72,12 @@ export interface ApplicationActions {
    * The why card's draft on their AI, where the card has one to write it (`byAi`): the words, or
    * nothing, and the card writes its own.
    */
-  onWriteTaps: (tapped: Tapped, line: string, signal: AbortSignal) => Promise<string | undefined>;
+  onWriteTaps: (
+    tapped: Tapped,
+    line: string,
+    said: PartWords,
+    signal: AbortSignal,
+  ) => Promise<string | undefined>;
   /** They'd rather type the tap card's question themselves. */
   onTypeTaps: () => void;
   /**

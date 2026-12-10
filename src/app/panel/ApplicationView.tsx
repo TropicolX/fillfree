@@ -15,6 +15,7 @@ import { NoAiWarning } from './NoAiWarning';
 import { ToldThem } from './ToldThem';
 import { StoryOffer } from './StoryOffer';
 import { tapDraft } from './tapping';
+import { boxesOf, leftLine } from './why-here';
 import { TapCard } from './TapCard';
 import { WhatGoesIn } from './WhatGoesIn';
 import type { ApplicationActions } from './application-actions';
@@ -282,8 +283,12 @@ function Run({
                     tap.kind === 'opinion' ||
                     (tap.kind === 'how-you-work' && tap.offered.length === 0)
                   }
-                  write={(tapped, line) => tapDraft(tap, tapped, line)}
+                  write={(tapped, line, said) => tapDraft(tap, tapped, line, said)}
                   writeByAi={tap.byAi === true ? onWriteTaps : undefined}
+                  parts={tap.parts === undefined ? [] : boxesOf(tap.parts)}
+                  leftOut={(tapped, line, said) =>
+                    tap.parts === undefined ? '' : leftLine(tap.parts, tapped, line, said)
+                  }
                   hooks={tap.hooks}
                   site={tap.site}
                   onSite={onReadSite}

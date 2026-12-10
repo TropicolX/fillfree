@@ -57,7 +57,7 @@ function show() {
         question: QUESTION,
         asks: whyAsks().asks,
         write: (tapped: Tapped, line: string) => whyDraft(tapped, line, OFFERED),
-        writeByAi: (tapped, line, signal) =>
+        writeByAi: (tapped, line, _said, signal) =>
           new Promise<string | undefined>((answer, fail) => {
             asked.push({
               tapped,

@@ -10,7 +10,7 @@ import type { Hook } from '../../research/hooks';
 import type { Speech } from '../../ui/components/SayIt';
 import type { Hooks, SiteStep } from './HookTicks';
 import { TapCard, type Tapped, type TapQuestion } from './TapCard';
-import { whyAsks, whyDraft } from './why-here';
+import { boxesOf, leftLine, whyAsks, whyDraft, whyParts, type PartWords } from './why-here';
 
 /* A tap card on its own, with made-up taps and a plain writer. */
 
@@ -60,14 +60,20 @@ function show({
   speech,
   hooks,
   site,
+  question = QUESTION,
+  parts,
+  leftOut,
 }: {
   notAsked?: boolean;
   takeFocus?: boolean;
   asks?: readonly TapQuestion[];
-  writer?: (tapped: Tapped, line: string) => string;
+  writer?: (tapped: Tapped, line: string, said: PartWords) => string;
   speech?: Speech;
   hooks?: Hooks;
   site?: SiteStep;
+  question?: string;
+  parts?: readonly string[];
+  leftOut?: (tapped: Tapped, line: string, said: PartWords) => string;
 } = {}) {
   const used: { words: string; tapped: Tapped; line: string }[] = [];
   const typed: true[] = [];
@@ -84,8 +90,10 @@ function show({
     flushSync(() => {
       root?.render(
         createElement(TapCard, {
-          question: QUESTION,
+          question,
           asks,
+          ...(parts === undefined ? {} : { parts }),
+          ...(leftOut === undefined ? {} : { leftOut }),
           write: writer,
           takeFocus,
           speech,
@@ -274,6 +282,75 @@ describe('a tap card', () => {
 
     await expect.element(page.getByRole('heading', { level: 2, name: QUESTION })).toHaveFocus();
     expect(document.body.textContent).not.toContain('Don’t ask me this kind again');
+  });
+});
+
+describe('a why card on a question that asks something else too', () => {
+  const asked = 'Why do you want to join Berth 7 Ferries? How does your work so far fit the role?';
+  const fit = 'How does your work so far fit the role?';
+  const twoParts = (speech?: Speech) =>
+    show({
+      question: asked,
+      asks: whyAsks().asks,
+      writer: (tapped, line, said) => whyDraft(tapped, line, [], said, whyParts(asked)),
+      parts: boxesOf(whyParts(asked)),
+      leftOut: (tapped, line, said) => leftLine(whyParts(asked), tapped, line, said),
+      ...(speech === undefined ? {} : { speech }),
+    });
+
+  it('asks the other part in a box of its own after the line, and writes it as its own passage', async () => {
+    const { used } = twoParts();
+
+    const line = page.getByLabelText('In your own words (optional)');
+    const box = page.getByLabelText(fit);
+    await expect.element(box).toBeVisible();
+    expect(
+      line.element().compareDocumentPosition(box.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await userEvent.click(page.getByRole('button', { name: 'Growth' }));
+    await userEvent.fill(box, 'i ran the night crossings');
+    await userEvent.click(page.getByRole('button', { name: 'Write it' }));
+
+    await expect
+      .element(page.getByLabelText('The answer'))
+      .toHaveValue('What draws me here is the room to grow.\n\nI ran the night crossings.');
+    expect(document.body.textContent).not.toContain('left for you to add');
+    await userEvent.click(page.getByRole('button', { name: 'Use this' }));
+    expect(used.map(({ words }) => words)).toEqual([
+      'What draws me here is the room to grow.\n\nI ran the night crossings.',
+    ]);
+  });
+
+  it('says a part with nothing of theirs is left for them to add, and writes the rest', async () => {
+    twoParts();
+
+    await userEvent.click(page.getByRole('button', { name: 'Growth' }));
+    await userEvent.click(page.getByRole('button', { name: 'Write it' }));
+
+    await expect
+      .element(page.getByLabelText('The answer'))
+      .toHaveValue('What draws me here is the room to grow.');
+    await expect.element(page.getByText('The second part is left for you to add.')).toBeVisible();
+  });
+
+  it('takes the other part said as well as typed', async () => {
+    const { Class, hears } = fakeRecognition();
+    twoParts({ Class, hearing: { kind: 'device' }, agreed: false, onAgreed: () => undefined });
+
+    const say = page.getByRole('button', { name: 'Say it' });
+    await expect.element(say.nth(1)).toBeVisible();
+    await userEvent.click(say.nth(1));
+    hears('I ran the night crossings');
+    await expect.element(page.getByLabelText(fit)).toHaveValue('I ran the night crossings');
+    await expect.element(page.getByLabelText('In your own words (optional)')).toHaveValue('');
+  });
+
+  it('has no box where every part asks why', async () => {
+    const one = 'Why us? What excites you about the role?';
+    show({ question: one, asks: whyAsks().asks, parts: boxesOf(whyParts(one)) });
+
+    await expect.element(page.getByLabelText('In your own words (optional)')).toBeVisible();
+    expect(document.body.querySelectorAll('textarea, input:not([type])')).toHaveLength(1);
   });
 });
 

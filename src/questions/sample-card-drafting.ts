@@ -1,10 +1,10 @@
 import { opinionDraft, SOMETHING_ELSE } from '../app/panel/opinion';
-import { whyAnswering } from '../app/panel/why-here';
+import { boxesOf, whyAnswering, whyParts } from '../app/panel/why-here';
 import { writeAnswer, type Checked } from '../writing/checked';
 import type { Ask } from '../writing/rewrite';
 import { voiceFor, voiceLines } from '../writing/voice';
 import type { Answering } from '../writing/write';
-import { ON_THE_CARDS, type OnTheCards } from './sample-cards';
+import { ON_THE_CARDS, type OnTheCards, type OnWhy } from './sample-cards';
 import type { MadeUpPerson } from './made-up-people';
 import { SAMPLE_QUESTIONS, type SampleQuestion } from './sample-set';
 import { viewsFor } from './views';
@@ -52,10 +52,20 @@ const cardsOf = ({ name }: MadeUpPerson): OnTheCards => {
   return cards;
 };
 
+/** What they write in each box the why card shows at a question, by the box's part. */
+function boxesSaid(asked: string, { boxes = [] }: OnWhy): Record<string, string> {
+  const parts = boxesOf(whyParts(asked));
+  if (boxes.length !== parts.length) {
+    throw new Error(`The card at ${asked} shows ${parts.length} boxes, not ${boxes.length}.`);
+  }
+  return Object.fromEntries(parts.map((part, at) => [part, boxes[at] ?? '']));
+}
+
 /**
  * Each why question's draft for them, as the why card writes it on their AI: from what drew them,
- * never the pay, and their line, written their way and polished. No hooks are ticked, as the set
- * keeps no postings to find them in.
+ * never the pay, their line, and what they wrote in each box for a part what drew them can't
+ * answer, written their way and polished. No hooks are ticked, as the set keeps no postings to
+ * find them in.
  */
 export async function whyDrafted(person: MadeUpPerson, ask: Ask): Promise<WhyDrafted[]> {
   const voice = voiceLines(voiceFor(person.profile, person.bank));
@@ -64,7 +74,13 @@ export async function whyDrafted(person: MadeUpPerson, ask: Ask): Promise<WhyDra
     const card = cardsOf(person).why[at];
     if (card === undefined) throw new Error(`${person.name} has no why card for ${question.asked}`);
     const answering: Answering = {
-      ...whyAnswering(question.asked, { drew: card.drew }, card.line),
+      ...whyAnswering(
+        question.asked,
+        { drew: card.drew },
+        card.line,
+        [],
+        boxesSaid(question.asked, card),
+      ),
       ...(question.hint === undefined ? {} : { hint: question.hint }),
       polish: 'polish',
       ...(voice.length === 0 ? {} : { voice }),

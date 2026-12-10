@@ -367,6 +367,13 @@ export const TICKED_WORDS =
   'What they ticked about the company is all the answer says of it, said to the company ("you", where it says "we"), and only as what stands out to them: nothing else about the company, and no praise of it.';
 
 /**
+ * What the request says of what they tapped on a why card where they said why in their own words
+ * too: a tap their words already say isn't said again in fillfree's word for it.
+ */
+export const TAPPED_WORDS =
+  'What they tapped names what drew them in fillfree’s words. Where their own words say what a tap names, say it once, in theirs, and never again in the tapped word or a phrase built on it.';
+
+/**
  * What's named in a request that isn't a person: where the story happened, what their profile
  * names, its companies among it, and the names the question gives.
  */
@@ -508,6 +515,9 @@ function taskOf(
     ),
     ...leftToThem.map((part) => `Leave out “${part}”: they’ll answer it themselves.`),
     ...rules.map((rule) => ruleWords(rule, parts.length - 1, fewestWords)),
+    entry.shelf === 'why' && entry.words !== '' && withoutPay(entry.taps).length > 0
+      ? TAPPED_WORDS
+      : undefined,
     ticked.length === 0 ? undefined : TICKED_WORDS,
     versions !== undefined
       ? `Write it twice, each version ${String(TWO_MOST_WORDS)} words at most in all. They differ only in how they sound. The first: ${versions[0]} The second: ${versions[1]} Everything else is the same in both: the story, its facts and their order, and the rest of how they write.`

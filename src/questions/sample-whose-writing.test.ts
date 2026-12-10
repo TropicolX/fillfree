@@ -26,15 +26,15 @@ const PASS_MARK = 0.8;
 
 /*
  * How many of each person's answers the judge named them for when it was recorded, of how many:
- * 41 of 44. The three it got wrong are Dana's: a story she tells with "we" in everyday American
- * English, which it took for Tomás's, who writes the same way; her Spanish why answer, from two
- * chips and no line of her own, which her English writing can't show a voice in, for Ines's; and
- * her opinion answer, a line or two of fragments, for Nell's, who writes short.
+ * 41 of 44. The three it got wrong: a story Dana tells with "we" in everyday American English,
+ * which it took for Tomás's, who writes the same way; her opinion answer, a line or two of
+ * fragments, for Nell's, who writes short; and Ines's Spanish why answer, which her English
+ * writing can't show a voice in, for Tomás's, who wrote one of his lines in Spanish.
  */
 const RIGHT: Readonly<Record<string, readonly [number, number]>> = {
   Nell: [12, 12],
-  Dana: [8, 11],
-  Ines: [10, 10],
+  Dana: [9, 11],
+  Ines: [9, 10],
   Tomás: [11, 11],
 };
 

@@ -26,10 +26,11 @@ async function beside({
   ai = true,
   maxLength,
   hint = '',
-}: { ai?: boolean; maxLength?: number; hint?: string } = {}) {
+  question = WHY,
+}: { ai?: boolean; maxLength?: number; hint?: string; question?: string } = {}) {
   const made = panel([
     field('e1', 'First name'),
-    field('e5', WHY, {
+    field('e5', question, {
       kind: 'longText',
       required: true,
       hint,
@@ -60,6 +61,7 @@ describe('the why card’s draft on their AI', () => {
     const words = await app.writeTaps(
       { drew: ['The people', 'The pay'], [HOOKS]: ['the four-day week'] },
       'I grew up on the island ferries.',
+      {},
       going(),
     );
 
@@ -80,26 +82,46 @@ describe('the why card’s draft on their AI', () => {
     expect(writing?.application).toEqual({ address: POSTING, title: TITLE });
   });
 
+  it('sends their words for a part what drew them can’t answer, and leaves a part with none to them', async () => {
+    const fit = 'How does your work so far fit the role?';
+    const { app, world } = await beside({ question: `${WHY} ${fit}` });
+    expect(application(app.seen()).tap).toMatchObject({
+      kind: 'why',
+      parts: { all: [WHY, fit], drew: [WHY] },
+    });
+
+    await app.writeTaps({ drew: ['Growth'] }, '', { [fit]: 'I ran the night crossings.' }, going());
+    await app.writeTaps({ drew: ['Growth'] }, '', { [fit]: ' ' }, going());
+
+    const [told, left] = world.writings.map(({ answering }) => answering);
+    expect(told).toMatchObject({
+      theirParts: [{ part: fit, words: 'I ran the night crossings.' }],
+    });
+    expect(told?.leftToThem).toBeUndefined();
+    expect(left).toMatchObject({ leftToThem: [fit] });
+    expect(left?.theirParts).toBeUndefined();
+  });
+
   it('is code’s where they have no AI, or their AI’s request fails', async () => {
     const without = await beside({ ai: false });
     expect(application(without.app.seen()).tap?.kind).toBe('why');
     expect(application(without.app.seen()).tap?.byAi).toBeUndefined();
-    expect(await without.app.writeTaps({ drew: ['The people'] }, '', going())).toBeUndefined();
+    expect(await without.app.writeTaps({ drew: ['The people'] }, '', {}, going())).toBeUndefined();
     expect(without.world.writings).toEqual([]);
 
     const failing = await beside();
     failing.world.written = 'fails';
-    expect(await failing.app.writeTaps({ drew: ['The people'] }, '', going())).toBeUndefined();
+    expect(await failing.app.writeTaps({ drew: ['The people'] }, '', {}, going())).toBeUndefined();
     expect(failing.world.writings).toHaveLength(1);
     // A draft code doesn't take is none.
     failing.world.written = { ok: false, why: 'a list' };
-    expect(await failing.app.writeTaps({ drew: ['The people'] }, '', going())).toBeUndefined();
+    expect(await failing.app.writeTaps({ drew: ['The people'] }, '', {}, going())).toBeUndefined();
 
     // A line longer than the bank's notes hold is none either, and nothing is sent.
     failing.world.written = { ok: true, words: 'I swapped the ferry rota round.', broken: [] };
     const sent = failing.world.writings.length;
     expect(
-      await failing.app.writeTaps({ drew: ['The people'] }, 'a'.repeat(10_001), going()),
+      await failing.app.writeTaps({ drew: ['The people'] }, 'a'.repeat(10_001), {}, going()),
     ).toBeUndefined();
     expect(failing.world.writings).toHaveLength(sent);
   });
@@ -108,7 +130,7 @@ describe('the why card’s draft on their AI', () => {
     const { app, world } = await beside();
     const stop = new AbortController();
     stop.abort();
-    expect(await app.writeTaps({ drew: ['The people'] }, '', stop.signal)).toBeUndefined();
+    expect(await app.writeTaps({ drew: ['The people'] }, '', {}, stop.signal)).toBeUndefined();
     expect(world.writings).toEqual([]);
 
     const how = panel([
@@ -124,7 +146,7 @@ describe('the why card’s draft on their AI', () => {
     await how.app.fill();
     expect(application(how.app.seen()).tap).toMatchObject({ kind: 'how-you-work' });
     expect(application(how.app.seen()).tap?.byAi).toBeUndefined();
-    expect(await how.app.writeTaps({}, 'Slowly.', going())).toBeUndefined();
+    expect(await how.app.writeTaps({}, 'Slowly.', {}, going())).toBeUndefined();
     expect(how.world.writings).toEqual([]);
   });
 });

@@ -15,7 +15,8 @@ import {
   type SearchStep,
   type SiteStep,
 } from './HookTicks';
-import { HOOKS } from './why-here';
+import { PartBox } from './PartBox';
+import { HOOKS, type PartWords } from './why-here';
 
 /** One tap question on a tap card: its prompt, its chips, and whether more than one is picked. */
 export interface TapQuestion {
@@ -71,6 +72,8 @@ export function TapCard({
   onSite,
   search,
   onSearch,
+  parts = [],
+  leftOut,
 }: {
   /** The form's own words, in their own case. */
   question: string;
@@ -81,15 +84,23 @@ export function TapCard({
   longLine?: boolean;
   /** What "Write it" says with nothing to write from. */
   emptyWords?: string;
-  /** The draft from the taps and the line, in code: empty where they say nothing to write from. */
-  write: (tapped: Tapped, line: string) => string;
+  /**
+   * The draft from the taps, the line and what they said in each part's box, in code: empty where
+   * they say nothing to write from.
+   */
+  write: (tapped: Tapped, line: string, said: PartWords) => string;
   /**
    * Their AI's draft, where it writes the card's (a why card's): the words, or nothing where it
    * can't, and the card shows its own from `write`. `signal` aborts it, as they'd rather not wait
    * or the card goes.
    */
   writeByAi?:
-    | ((tapped: Tapped, line: string, signal: AbortSignal) => Promise<string | undefined>)
+    | ((
+        tapped: Tapped,
+        line: string,
+        said: PartWords,
+        signal: AbortSignal,
+      ) => Promise<string | undefined>)
     | undefined;
   /** Whether its question takes the keyboard as it's shown, after a card just answered. */
   takeFocus?: boolean;
@@ -126,6 +137,13 @@ export function TapCard({
   search?: SearchStep | undefined;
   /** Pressed on the search's question. */
   onSearch?: (() => void) | undefined;
+  /**
+   * Parts of the question its taps don't answer, on a why card (DESIGN 6, "A part what drew them
+   * can't answer"): each a box of its own after the line, labelled with the part.
+   */
+  parts?: readonly string[];
+  /** What the draft's card says of the parts it leaves for them: empty where it leaves none. */
+  leftOut?: ((tapped: Tapped, line: string, said: PartWords) => string) | undefined;
 }) {
   const title = useId();
   const asked = useId();
@@ -143,6 +161,8 @@ export function TapCard({
   // The hooks they ticked, by their key (`hookKey`), kept as they go to the draft and back.
   const [ticks, setTicks] = useState<ReadonlySet<string>>(new Set());
   const [line, setLine] = useState('');
+  // What they said in each part's box, by its part.
+  const [said, setSaid] = useState<PartWords>({});
   const lineBox = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   // A long line is typed in a box that grows with it; a short one is a one-line input.
   useGrow(lineBox, longLine ? line : undefined);
@@ -222,7 +242,7 @@ export function TapCard({
    * the words leave code's draft, and stop the request.
    */
   const writeIt = () => {
-    const words = write(tapped, line.trim());
+    const words = write(tapped, line.trim(), said);
     if (words === '') {
       setEmpty(true);
       return;
@@ -251,7 +271,7 @@ export function TapCard({
     setWriting(true);
     // The keyboard stays on the card, at its question, while the button it pressed is gone.
     asking.current?.focus();
-    void writeByAi(tapped, line.trim(), stop.signal).then(settle, () => {
+    void writeByAi(tapped, line.trim(), said, stop.signal).then(settle, () => {
       settle(undefined);
     });
   };
@@ -265,6 +285,7 @@ export function TapCard({
   );
 
   if (draft !== undefined) {
+    const left = leftOut?.(tapped, line.trim(), said) ?? '';
     return (
       <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
         {heading}
@@ -287,6 +308,7 @@ export function TapCard({
             ? 'Your AI wrote this from your taps. Change anything before you use it.'
             : 'From your taps. Change anything before you use it.'}
         </p>
+        {left !== '' && <p className={styles['note']}>{left}</p>}
         <div className={styles['actions']}>
           {empty && (
             <p role="alert" className={styles['error']}>
@@ -436,6 +458,18 @@ export function TapCard({
             </>
           )}
         </SayIt>
+        {parts.map((part) => (
+          <PartBox
+            key={part}
+            part={part}
+            value={said[part] ?? ''}
+            onChange={(words) => {
+              setSaid({ ...said, [part]: words });
+              setEmpty(false);
+            }}
+            speech={speech}
+          />
+        ))}
       </div>
       <div className={styles['actions']}>
         {empty && (
