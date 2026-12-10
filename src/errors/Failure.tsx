@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { reportAddress, type SiteName, type Step } from '../report/report';
 import type { ErrorEntry } from './errors';
 import styles from './failure.module.css';
@@ -9,12 +10,19 @@ export interface Shown {
 }
 
 /**
+ * The dashboard's address, for "Report it" on a page that isn't the dashboard (setup, the side
+ * panel), whose own address has no report. On the dashboard it's nothing: the report is a page of
+ * its own there.
+ */
+export const DashboardAddress = createContext('');
+
+/**
  * The line under an error's words: "Code E101 · Report it" (DESIGN.md section 7). "Report it" opens
  * the report with the code, the step and the site filled, in a tab of its own, so nothing the
  * person was doing is lost. It's a link in a line of text, as Settings' about line has.
  */
 export function ErrorCode({ error, step, site }: Shown & { error: Pick<ErrorEntry, 'code'> }) {
-  const href = reportAddress('', {
+  const href = reportAddress(useContext(DashboardAddress), {
     code: error.code,
     step,
     ...(site === undefined ? {} : { site }),

@@ -230,9 +230,21 @@ test('says so, with its code, when every free model is busy, and keeps nothing',
     openRouterCard.getByText("OpenRouter's free models are busy right now. Try again in a minute."),
   ).toBeVisible();
   const report = openRouterCard.getByRole('link', { name: 'Report it' });
-  await expect(report).toHaveAttribute('href', '#/report?code=E227&step=ai');
   await expect(report.locator('..')).toHaveText('Code E227 · Report it');
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
+
+  // The report is on the dashboard, in a tab of its own: setup has none, and stays as it was.
+  const opened = page.context().waitForEvent('page');
+  await report.click();
+  const reportTab = await opened;
+  await expect(reportTab).toHaveURL(
+    `chrome-extension://${extensionId}/dashboard.html#/report?code=E227&step=ai`,
+  );
+  await expect(reportTab.getByRole('heading', { level: 1 })).toHaveText('Report a problem');
+  await expect(
+    reportTab.getByRole('region', { name: 'What goes' }).getByRole('paragraph'),
+  ).toContainText('Error code: E227');
+  await expect(openRouterCard.getByRole('button', { name: 'Connect OpenRouter' })).toBeVisible();
 });
 
 test("says so when the person says no on OpenRouter's page, and keeps nothing", async ({
