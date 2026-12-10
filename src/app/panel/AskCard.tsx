@@ -9,13 +9,15 @@ import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { stacked } from '../../ui/components/pill-choices';
 import { Select } from '../../ui/components/Select';
 import { AskSearch } from './AskSearch';
+import { AskOneTap } from './AskOneTap';
 import { AskTicks, tickedIn } from './AskTicks';
 import { AskTwo, learnedOf } from './AskTwo';
 import { NotQuiteMe, TAUGHT } from './NotQuiteMe';
 import type { Card } from './cards';
 import { draftFrom, draftLine } from './draft-lines';
+import { oneTapLine } from './one-tap-lines';
 import { quoted } from './run-words';
-import type { Draft } from './seen';
+import type { Draft, OneTap, OneTapAnswer } from './seen';
 import type { Checked } from '../../writing/checked';
 import { isFromResume } from '../../writing/from-resume';
 import type { NotQuite } from '../../writing/not-quite';
@@ -79,6 +81,15 @@ interface AskCardProps {
   resumable?: boolean;
   /** "Draft from my resume for now": its draft from the line of the resume that best answers it. */
   onResume?: () => void;
+  /**
+   * Where an entry of theirs would answer it but for one piece, that piece, asked in the box's
+   * place until it's answered or they'd rather type (DESIGN 6, "One thing first").
+   */
+  oneTap?: OneTap | undefined;
+  /** Keeps a tap on the one tap question: over once it's kept, or couldn't be. */
+  onAnswerOneTap?: (answer: OneTapAnswer) => Promise<void>;
+  /** "I'll type it myself" on the one tap question: the empty box in its place. */
+  onTypeOneTap?: () => void;
   /** "Use this one" under the first or the second of a draft's two versions. */
   onPickVersion?: (at: 0 | 1) => void;
   /** "Not quite me" on a draft their AI wrote, with the one reason they gave. */
@@ -137,6 +148,9 @@ function Asking({
   onTell,
   resumable = false,
   onResume,
+  oneTap,
+  onAnswerOneTap,
+  onTypeOneTap,
   onPickVersion,
   onNotQuite,
   onTone,
@@ -152,6 +166,9 @@ function Asking({
   const writing = draft?.state === 'waiting' || draft?.state === 'writing';
   // Two versions to pick from stand in the box's place, and nothing is filled in until they pick.
   const two = draft?.state === 'two' ? draft.two : undefined;
+  // One piece an entry lacks stands in the box's place too, where nothing else is offered there.
+  const asksOne =
+    given === undefined && draft === undefined && last === undefined ? oneTap : undefined;
   // A draft from the resume can end with none, its box as it was.
   const none = draft?.state === 'unanswered' || draft?.state === 'failed';
   const resumed = draft !== undefined && isFromResume(draft.from);
@@ -178,18 +195,27 @@ function Asking({
   // So does a draft from the resume once it's written, or none came, as its link goes with the
   // focus it was pressed with; where the focus has gone elsewhere since, it stays there.
   const resuming = resumed && writing;
-  const pressed = useRef({ two: false, reasoned, resuming });
+  // A tap on a one tap question takes its pill with it: the focus goes to the next piece's first
+  // pill, or, once the draft or the empty box is in its place, to the box. Not where it's gone
+  // elsewhere since.
+  const piece = asksOne === undefined ? undefined : JSON.stringify(asksOne.ask);
+  const oneBox = useRef<HTMLDivElement>(null);
+  const pressed = useRef({ two: false, reasoned, resuming, piece });
   useEffect(() => {
     const lost = document.activeElement === null || document.activeElement === document.body;
-    if (
-      (pressed.current.two && draft?.state === 'written') ||
-      (reasoned && !pressed.current.reasoned) ||
-      (pressed.current.resuming && !resuming && draft?.state !== 'failed' && lost)
+    const was = pressed.current;
+    if (was.piece !== undefined && piece !== undefined && piece !== was.piece && lost) {
+      oneBox.current?.querySelector<HTMLElement>('button')?.focus();
+    } else if (
+      (was.two && draft?.state === 'written') ||
+      (reasoned && !was.reasoned) ||
+      (was.resuming && !resuming && draft?.state !== 'failed' && lost) ||
+      (was.piece !== undefined && piece === undefined && lost)
     ) {
       box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
     }
-    pressed.current = { two: draft?.state === 'two', reasoned, resuming };
-  }, [draft?.state, reasoned, resuming]);
+    pressed.current = { two: draft?.state === 'two', reasoned, resuming, piece };
+  }, [draft?.state, reasoned, resuming, piece]);
   // The rules a draft breaks, the question's and the hint's under it, said as they type and gone
   // once it keeps them: help, as only a limit the form itself holds stops what's filled in.
   const rules = useMemo(
@@ -248,7 +274,10 @@ function Asking({
     else setProblem(why);
   };
   const nothingYet =
-    two !== undefined || toning || (ask.with === 'list' ? picked === null : words.trim() === '');
+    two !== undefined ||
+    asksOne !== undefined ||
+    toning ||
+    (ask.with === 'list' ? picked === null : words.trim() === '');
   const skip = (
     <Button variant="link" isDisabled={going} onPress={onSkip}>
       {given === undefined
@@ -276,7 +305,10 @@ function Asking({
   // Their capture card for it, at their press (DESIGN 6, "Other ways to answer"): a new story
   // where the box has a story's words, as "Use another story" is one they have. Not on a card
   // gone back to, whose answer is in the form.
-  const fromStory = (draft?.from.shelf === 'stories' && !resumed) || last?.from === 'story';
+  const fromStory =
+    (draft?.from.shelf === 'stories' && !resumed) ||
+    last?.from === 'story' ||
+    asksOne?.from.shelf === 'stories';
   const tellLink =
     tell === undefined || onTell === undefined || given !== undefined ? undefined : (
       <Button variant="link" isDisabled={going} onPress={onTell}>
@@ -294,6 +326,7 @@ function Asking({
   const empty = words.trim() === '';
   const offersResume =
     resumable &&
+    asksOne === undefined &&
     given === undefined &&
     last === undefined &&
     (draft === undefined ? empty : resumed && (writing || (draft.state === 'failed' && empty)));
@@ -301,6 +334,13 @@ function Asking({
     !offersResume || onResume === undefined ? undefined : (
       <Button variant="link" isDisabled={going} isPending={writing} onPress={onResume}>
         Draft from my resume for now
+      </Button>
+    );
+  // Their own words in place of a one tap question, for this visit (DESIGN 6, "One thing first").
+  const typeLink =
+    asksOne === undefined || onTypeOneTap === undefined ? undefined : (
+      <Button variant="link" isDisabled={going} onPress={onTypeOneTap}>
+        I’ll type it myself
       </Button>
     );
   // A delicate question's tone (DESIGN 6), beside "Skip": "Back to my words" once it's written.
@@ -322,15 +362,17 @@ function Asking({
   // tone's line, once one is asked for, what's become of their words.
   const before =
     tone?.line ??
-    (draft !== undefined
-      ? draftLine(draft)
-      : given !== undefined || last === undefined || ask.with === 'opening' || ask.with === 'file'
-        ? ''
-        : ask.with === 'words'
-          ? last.from === 'story'
-            ? 'Your story is in the box. Change it, or fill it in as it is.'
-            : 'What you answered last time is in the box. Change it, or fill it in as it is.'
-          : `Last time you answered “${quoted(last.words)}”.`);
+    (asksOne !== undefined
+      ? oneTapLine(asksOne)
+      : draft !== undefined
+        ? draftLine(draft)
+        : given !== undefined || last === undefined || ask.with === 'opening' || ask.with === 'file'
+          ? ''
+          : ask.with === 'words'
+            ? last.from === 'story'
+              ? 'Your story is in the box. Change it, or fill it in as it is.'
+              : 'What you answered last time is in the box. Change it, or fill it in as it is.'
+            : `Last time you answered “${quoted(last.words)}”.`);
   // Under the answers: why the question is theirs, or, gone back to, what they answered. Where
   // last time's answer is offered, that's the card's one line.
   const said =
@@ -374,10 +416,13 @@ function Asking({
       </h2>
       {hint !== '' && <p className={styles['hint']}>{hint}</p>}
       {before !== '' && (
-        // A draft's line is said as it changes: writing, then written. So is a tone's.
+        // A draft's line is said as it changes: writing, then written. So is a tone's, and a one
+        // tap question's, which a draft's takes over from.
         <p
           className={styles['last']}
-          {...(draft === undefined && tone === undefined ? {} : { role: 'status' })}
+          {...(draft === undefined && tone === undefined && asksOne === undefined
+            ? {}
+            : { role: 'status' })}
         >
           {before}
         </p>
@@ -487,6 +532,16 @@ function Asking({
                 onPickVersion?.(at);
               }}
             />
+          ) : asksOne !== undefined ? (
+            <div ref={oneBox}>
+              <AskOneTap
+                // Each piece afresh: a pill held as picked belongs to the one it answered.
+                key={piece}
+                oneTap={asksOne}
+                going={going}
+                onAnswer={(answer) => onAnswerOneTap?.(answer) ?? Promise.resolve()}
+              />
+            </div>
           ) : ask.with === 'list' ? (
             <Select
               aria-labelledby={asked}
@@ -563,6 +618,7 @@ function Asking({
             </Button>
             {another === undefined &&
             tellLink === undefined &&
+            typeLink === undefined &&
             resumeLink === undefined &&
             toneLink === undefined ? (
               skip
@@ -572,6 +628,7 @@ function Asking({
               <div className={styles['links']}>
                 {another}
                 {tellLink}
+                {typeLink}
                 {resumeLink}
                 {toneLink}
                 {skip}
