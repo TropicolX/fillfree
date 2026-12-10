@@ -42,6 +42,13 @@ export function lineOf(event: RunEvent): RunLine | undefined {
     const fields = event.filled === 1 ? 'field' : 'fields';
     return { icon: 'done', text: `Filled ${String(event.filled)} ${fields} for you` };
   }
+  if (event.is === 'drafted') {
+    const answers = event.filled === 1 ? 'answer' : 'answers';
+    return {
+      icon: 'done',
+      text: `Wrote ${String(event.filled)} ${answers} from what you’ve told fillfree`,
+    };
+  }
   const { action, element } = event;
   if (event.is === 'doing') {
     switch (action.action) {

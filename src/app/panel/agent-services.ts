@@ -74,6 +74,11 @@ export interface AgentDeps {
   /** The answers the record at an address holds, with where each came from (`Driving`). */
   answeredAt?: Driving['answeredAt'];
   /**
+   * The open questions the person's stories and notes cover, written for code to fill before the
+   * model's turn (`Driving.drafts`): a queued run's, as nobody's at the side panel to see a draft.
+   */
+  drafts?: Driving['drafts'];
+  /**
    * An employer that asks for no AI (SPEC 2.4): the sentence in the job's posting at an address
    * that says so, the company the application there is for, what the person chose at a company,
    * and what they chose at the application at an address alone, where none is kept for its
@@ -105,6 +110,7 @@ export function agentServices({
   whereIs,
   namesAt,
   answeredAt,
+  drafts,
   noAi,
   log,
   startsAt,
@@ -142,6 +148,7 @@ export function agentServices({
         ...(whereIs === undefined ? {} : { whereIs }),
         ...(namesAt === undefined ? {} : { namesAt }),
         ...(answeredAt === undefined ? {} : { answeredAt }),
+        ...(drafts === undefined ? {} : { drafts }),
         navigate: navigator(tabId),
       });
       return {

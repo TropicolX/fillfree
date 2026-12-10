@@ -11,7 +11,7 @@ import { ElementIds } from '../page/snapshot/ids';
 import { Profile } from '../profiles/profile';
 import { heardOn } from '../questions/heard';
 import type { AgentElement } from './action';
-import { drivenPage, type Answered, type Where } from './driver';
+import { drivenPage, type Answered, type OpenAsked, type Where } from './driver';
 import { runAgent, type AgentPage } from './loop';
 
 /*
@@ -464,6 +464,47 @@ describe('the agent’s loop on a real page', () => {
         value: 'Pier Cafe taught me knots, and Practice Studio has the boats.',
       });
     }
+  });
+
+  it('fills the open questions written from what they told fillfree, as new words', async () => {
+    const theirs = { applying: ['Harbour Ferries', 'Practice Studio'], worked: [] };
+    const company = { name: 'Practice Studio', names: ['Practice Studio', 'practice-studio'] };
+    show(lever);
+    const where = lineTo(FRAME);
+    const open: OpenAsked[] = [];
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: { ...PERSON, company, theirs },
+      wait: () => Promise.resolve(),
+      drafts: (asked) => {
+        open.push(...asked);
+        const [water, more] = asked;
+        return Promise.resolve([
+          { id: water?.id ?? '', words: 'I grew up on the crossing and swapped the rota there.' },
+          // Words naming another company they're applying to never go in.
+          { id: more?.id ?? '', words: 'Harbour Ferries taught me the tides.' },
+        ]);
+      },
+    });
+    await driver.read();
+    await driver.codeFirst();
+
+    expect(await driver.draftFirst?.()).toBe(1);
+    expect(open.map(({ question }) => question)).toEqual([
+      'What draws you to working on the water?',
+      'Additional information',
+    ]);
+    const { elements } = await driver.read();
+    expect(elements.find(({ label }) => label.includes('working on the water?'))).toMatchObject({
+      value: 'I grew up on the crossing and swapped the rota there.',
+      newWords: true,
+    });
+    expect(elements.find(({ label }) => label === 'Additional information')?.value).toBeUndefined();
+  });
+
+  it('has no drafts to write where none are given, as the side panel’s run has none', () => {
+    const { driver } = onLever();
+    expect('draftFirst' in driver).toBe(false);
   });
 
   it('types a choice into a list of the form’s that shows its choices once opened', async () => {

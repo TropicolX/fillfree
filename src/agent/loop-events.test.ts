@@ -44,8 +44,8 @@ function application(): AgentPage {
 
 /** An event in short: what it is, the action and its element's ID, and whether it took. */
 const short = (event: RunEvent) =>
-  event.is === 'code'
-    ? `code ${String(event.filled)}`
+  event.is === 'code' || event.is === 'drafted'
+    ? `${event.is} ${String(event.filled)}`
     : [
         event.is,
         event.action.action,
@@ -93,6 +93,93 @@ describe('the agent’s run, as it happens', () => {
       'done click e4 true',
     ]);
     expect(events[1]).toMatchObject({ element: { label: 'Why Northwind?' } });
+  });
+
+  it('writes what their stories cover once code has filled, before the model’s turn', async () => {
+    const events: RunEvent[] = [];
+    const page = application();
+    let wrote = 0;
+    // "Why Northwind?" written from what they told fillfree: new words, as the driver reads them.
+    const drafted: AgentPage = {
+      ...page,
+      read: async () => {
+        const shown = await page.read();
+        return {
+          ...shown,
+          elements: shown.elements.map((each) =>
+            each.id === 'e2' && wrote > 0
+              ? { ...each, value: 'The routes.', newWords: true }
+              : each,
+          ),
+        };
+      },
+      draftFirst: () => {
+        wrote += 1;
+        return Promise.resolve(wrote === 1 ? 1 : 0);
+      },
+    };
+    const remembered = { newWords: false };
+    const model = scriptedProvider([
+      step({ action: 'fill', id: 'e3', value: 'Planning.' }),
+      step({ action: 'stop', reason: 'Done.' }),
+    ]);
+
+    await runAgent({
+      goal: GOAL,
+      page: drafted,
+      model,
+      budget: BUDGET,
+      remembered,
+      onEvent: (event) => events.push(event),
+    });
+
+    expect(events.map(short).slice(0, 3)).toEqual(['code 1', 'drafted 1', 'doing fill e3']);
+    expect(remembered.newWords).toBe(true);
+  });
+
+  it('writes nothing where the employer asks for no AI and they haven’t chosen theirs', async () => {
+    let asked = 0;
+    const page: AgentPage = {
+      ...application(),
+      draftFirst: () => {
+        asked += 1;
+        return Promise.resolve(0);
+      },
+    };
+
+    const run = await runAgent({
+      goal: GOAL,
+      page,
+      model: scriptedProvider([]),
+      budget: BUDGET,
+      heldBy: () => Promise.resolve({ said: 'Please don’t use AI for this application.' }),
+    });
+
+    expect(run.ending).toMatchObject({ why: 'paused', pause: { why: 'asks-no-ai' } });
+    expect(asked).toBe(0);
+  });
+
+  it('ends at the person’s stop while it writes, asking the model nothing', async () => {
+    const stop = new AbortController();
+    const page: AgentPage = {
+      ...application(),
+      draftFirst: (signal) => {
+        expect(signal).toBe(stop.signal);
+        stop.abort();
+        return Promise.resolve(1);
+      },
+    };
+
+    const run = await runAgent({
+      goal: GOAL,
+      page,
+      model: scriptedProvider([step({ action: 'stop', reason: 'Done.' })]),
+      budget: BUDGET,
+      signal: stop.signal,
+    });
+
+    expect(run.ending).toEqual({ why: 'cancelled' });
+    expect(run.log).toEqual([]);
   });
 
   it('goes on as before when whoever is told fails', async () => {

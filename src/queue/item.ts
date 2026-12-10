@@ -120,6 +120,20 @@ export const QueueItem = z.object({
     )
     .max(ANSWERS_MOST)
     .optional(),
+  /**
+   * The story each question its runs wrote from one was written from, by the question as its form
+   * words it: so no story is told twice in the application, on a page a run carried on comes to
+   * as on the first (`runDrafts`).
+   */
+  storiesUsed: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1).max(1000),
+        entryId: z.string().min(1).max(200),
+      }),
+    )
+    .max(ANSWERS_MOST)
+    .optional(),
 });
 export type QueueItem = z.infer<typeof QueueItem>;
 export type QueueInput = Omit<z.input<typeof QueueItem>, 'id' | 'createdAt' | 'updatedAt'>;

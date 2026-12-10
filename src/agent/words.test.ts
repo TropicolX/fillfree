@@ -16,6 +16,8 @@ describe('the activity log’s lines for the agent', () => {
     const lines = [
       lineOf({ is: 'code', filled: 6 }),
       lineOf({ is: 'code', filled: 1 }),
+      lineOf({ is: 'drafted', filled: 2 }),
+      lineOf({ is: 'drafted', filled: 1 }),
       lineOf({ is: 'doing', action: fill, element: WHY }),
       lineOf({ is: 'done', action: fill, element: WHY, outcome: DONE }),
       lineOf({ is: 'doing', action: press, element: NEXT }),
@@ -26,6 +28,8 @@ describe('the activity log’s lines for the agent', () => {
     expect(lines).toEqual([
       { icon: 'done', text: 'Filled 6 fields for you' },
       { icon: 'done', text: 'Filled 1 field for you' },
+      { icon: 'done', text: 'Wrote 2 answers from what you’ve told fillfree' },
+      { icon: 'done', text: 'Wrote 1 answer from what you’ve told fillfree' },
       { icon: 'writing', text: 'Writing “Why Northwind?”' },
       { icon: 'done', text: 'Filled “Why Northwind?”', detail: 'The routes.' },
       { icon: 'writing', text: 'Pressing “Next”' },
