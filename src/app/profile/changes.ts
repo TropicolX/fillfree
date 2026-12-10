@@ -12,7 +12,8 @@ export interface ProfileStores {
 
 /**
  * Keeps the person's change to one of a profile's fields, and drops what fillfree doubted in it, as
- * they've now said what it is. Resolves with the profile and the summary as they now are.
+ * they've now said what it is, where the resume summary is this profile's. Resolves with the
+ * profile and the summary as they now are.
  */
 export async function fixProfile(
   { settings, profiles }: ProfileStores,
@@ -21,10 +22,12 @@ export async function fixProfile(
   values: Record<string, string>,
 ): Promise<{ profile: Profile; summary: ResumeSummary | null }> {
   const profile = await profiles.update(profileId, (current) => applyFix(current, field, values));
-  const summary = await settings.update(
-    'resumeImport',
-    (stored) =>
-      stored && { ...stored, unsure: stored.unsure.filter((each) => each.field !== field) },
+  // Only the summary of the resume read into this profile: the fields of every profile are named
+  // alike, so another's doubt in "contact.phone" would go too.
+  const summary = await settings.update('resumeImport', (stored) =>
+    stored?.profileId === profileId
+      ? { ...stored, unsure: stored.unsure.filter((each) => each.field !== field) }
+      : stored,
   );
   return { profile, summary };
 }

@@ -57,6 +57,18 @@ describe('a change to the profile in use', () => {
     expect((await stores.profiles.get(id))?.contact.phone).toBe('+44 20 7946 0000');
   });
 
+  it('leaves the doubts alone where the resume was read into another profile', async () => {
+    await readFromResume();
+    const other = await stores.profiles.create({ name: 'Harbour work' });
+    const { summary } = await fixProfile(stores, other.id, 'contact.phone', {
+      phone: '+44 20 7946 0000',
+    });
+    expect(summary?.unsure.map(({ field }) => field)).toEqual([
+      'contact.phone',
+      'experience.experience-1.dates',
+    ]);
+  });
+
   it('takes an entry out, and puts it back where it was', async () => {
     const { id } = await readFromResume();
     const taken = await removeFromProfile(stores, id, 'experience.experience-1');
