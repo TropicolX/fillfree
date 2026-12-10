@@ -329,3 +329,184 @@ describe('the feed’s page', () => {
     await expectReportIt('E126', 'jobs');
   });
 });
+
+describe('the Jobs page’s search', () => {
+  afterEach(() => {
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+  });
+
+  const DAY = 24 * 60 * 60 * 1000;
+
+  /** Three made-up jobs: one in each way of working, two showing pay, two saying when posted. */
+  const three = () => {
+    const now = Date.now();
+    return Promise.resolve([
+      job(1, 3, {
+        title: 'Product Designer',
+        company: 'Harbour Ferries',
+        place: 'Malmö, Sweden',
+        workplace: 'hybrid',
+        postedAt: now - 2 * DAY,
+        pay: { currency: 'SEK', min: 480_000, max: 560_000, per: 'year' },
+      }),
+      job(2, 2, {
+        title: 'Senior Deckhand',
+        place: 'Anywhere',
+        workplace: 'remote',
+        postedAt: now - 20 * DAY,
+        pay: { currency: 'USD', min: 50, max: 60, per: 'hour' },
+      }),
+      job(3, 1, {
+        title: 'Pilotage Planner',
+        company: 'Practice Studio',
+        source: 'greenhouse',
+        sourceId: 'practice/3',
+        listing: 'https://job-boards.greenhouse.io/practice/jobs/3',
+      }),
+    ]);
+  };
+
+  /** The titles the list shows, in order. */
+  const titles = () =>
+    [...document.querySelectorAll('ol[aria-label="Jobs"] li p:first-child')].map(
+      (title) => title.textContent,
+    );
+  const said = () => document.querySelector('[role="status"]')?.textContent;
+  /** The count line, as seen: the spoken count says the same words, unseen. */
+  const counted = (words: string) =>
+    page.getByText(words, { exact: true }).and(page.getByRole('paragraph'));
+  const role = () => page.getByRole('textbox', { name: 'Role or company' });
+  const pill = (name: RegExp) => page.getByRole('search').getByRole('button', { name });
+
+  it('finds jobs as the person types, says how many of all once they stop, and keeps it in the address', async () => {
+    show(three, 10);
+    await expect.element(counted('3 jobs')).toBeVisible();
+    // Opening the page says nothing.
+    await new Promise((settle) => setTimeout(settle, 600));
+    expect(said()).toBe('');
+
+    await userEvent.fill(role(), 'design');
+    await expect.element(counted('1 of 3 jobs')).toBeVisible();
+    expect(titles()).toEqual(['Product Designer']);
+    expect(location.hash).toBe('#/jobs?role=design');
+    await expect.poll(said).toBe('1 of 3 jobs');
+
+    await userEvent.fill(role(), 'practice');
+    await expect.element(counted('1 of 3 jobs')).toBeVisible();
+    expect(titles()).toEqual(['Pilotage Planner']);
+
+    await userEvent.fill(role(), '');
+    await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'remote');
+    await expect.element(counted('1 of 3 jobs')).toBeVisible();
+    expect(titles()).toEqual(['Senior Deckhand']);
+    expect(location.hash).toBe('#/jobs?where=remote');
+  });
+
+  it('filters by way of working, level, board and when posted, each pill saying its choice', async () => {
+    show(three, 10);
+    await expect.element(counted('3 jobs')).toBeVisible();
+
+    await userEvent.click(pill(/Way of working/));
+    await userEvent.click(page.getByRole('option', { name: 'Hybrid' }));
+    await expect.element(pill(/Hybrid/)).toBeVisible();
+    expect(titles()).toEqual(['Product Designer']);
+    expect(location.hash).toBe('#/jobs?work=hybrid');
+
+    await userEvent.click(pill(/Hybrid/));
+    await userEvent.click(page.getByRole('option', { name: 'Any way of working' }));
+    await expect.element(counted('3 jobs')).toBeVisible();
+
+    await userEvent.click(pill(/Level/));
+    await userEvent.click(page.getByRole('option', { name: 'Senior' }));
+    expect(titles()).toEqual(['Senior Deckhand']);
+    await userEvent.click(pill(/Senior/));
+    await userEvent.click(page.getByRole('option', { name: 'Any level' }));
+
+    await userEvent.click(pill(/Found on/));
+    await expect.element(page.getByRole('option', { name: 'Remote OK (2)' })).toBeVisible();
+    await userEvent.click(page.getByRole('option', { name: 'Greenhouse (1)' }));
+    await expect.element(pill(/Greenhouse/)).toBeVisible();
+    expect(titles()).toEqual(['Pilotage Planner']);
+    await userEvent.click(pill(/Greenhouse/));
+    await userEvent.click(page.getByRole('option', { name: 'Anywhere' }));
+
+    // A job whose board doesn't say when it was posted isn't shown once a time is chosen.
+    await userEvent.click(pill(/Posted/));
+    await userEvent.click(page.getByRole('option', { name: 'Past week' }));
+    expect(titles()).toEqual(['Product Designer']);
+    expect(location.hash).toBe('#/jobs?posted=week');
+  });
+
+  it('finds jobs paid at least an amount a year in a currency, counting pay by the hour as a year’s', async () => {
+    show(three, 10);
+    await expect.element(counted('3 jobs')).toBeVisible();
+
+    await userEvent.click(pill(/Pay/));
+    await userEvent.fill(page.getByRole('textbox', { name: 'At least' }), '100000');
+    await userEvent.click(
+      page.getByRole('dialog', { name: 'Pay' }).getByRole('button', { name: /Currency/ }),
+    );
+    await userEvent.click(page.getByRole('option', { name: 'USD' }));
+    // $60 an hour is $124,800 a year.
+    expect(titles()).toEqual(['Senior Deckhand']);
+    expect(location.hash).toBe('#/jobs?pay=100000&currency=USD');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect.element(pill(/\$100,000\+ a year/)).toBeVisible();
+
+    await userEvent.click(pill(/\$100,000/));
+    await userEvent.fill(page.getByRole('textbox', { name: 'At least' }), '');
+    await userEvent.click(page.getByText('Only jobs that show pay'));
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect.element(pill(/Shows pay/)).toBeVisible();
+    expect(titles()).toEqual(['Product Designer', 'Senior Deckhand']);
+    expect(location.hash).toBe('#/jobs?shows-pay=yes');
+  });
+
+  it('opens with the search its address holds', async () => {
+    history.replaceState(null, '', '#/jobs?level=senior&where=remote');
+    show(three, 10);
+
+    await expect.element(counted('1 of 3 jobs')).toBeVisible();
+    await expect.element(page.getByRole('textbox', { name: 'Where' })).toHaveValue('remote');
+    await expect.element(pill(/Senior/)).toBeVisible();
+    expect(titles()).toEqual(['Senior Deckhand']);
+  });
+
+  it('says so where nothing matches, and "Clear search" brings every job back, from the first field', async () => {
+    show(three, 10);
+    await expect.element(counted('3 jobs')).toBeVisible();
+    await userEvent.click(pill(/Pay/));
+    await userEvent.fill(page.getByRole('textbox', { name: 'At least' }), '900000');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await userEvent.fill(role(), 'design');
+
+    await expect.element(page.getByText('No jobs match this search.')).toBeVisible();
+    await expect.element(page.getByText('Try fewer words, or fewer filters.')).toBeVisible();
+    await expect.element(counted('0 of 3 jobs')).toBeVisible();
+    await expect.poll(said).toBe('No jobs match this search.');
+    // One way to clear it, the state's own.
+    expect(page.getByRole('button', { name: 'Clear search' }).elements()).toHaveLength(1);
+
+    await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+    await expect.element(counted('3 jobs')).toBeVisible();
+    expect(titles()).toHaveLength(3);
+    await expect.element(role()).toHaveValue('');
+    await expect.element(role()).toHaveFocus();
+    expect(location.hash).toBe('#/jobs');
+    await expect.element(pill(/^Pay/)).toBeVisible();
+    // The pay panel starts again from the search as it is.
+    await userEvent.click(pill(/^Pay/));
+    await expect.element(page.getByRole('textbox', { name: 'At least' })).toHaveValue('');
+  });
+
+  it('offers "Clear search" beside the count while a search finds something', async () => {
+    show(three, 10);
+    await expect.element(counted('3 jobs')).toBeVisible();
+    expect(page.getByRole('button', { name: 'Clear search' }).elements()).toHaveLength(0);
+
+    await userEvent.fill(role(), 'planner');
+    await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+    await expect.element(counted('3 jobs')).toBeVisible();
+    await expect.element(role()).toHaveFocus();
+  });
+});
