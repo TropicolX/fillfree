@@ -34,7 +34,8 @@ export interface StartAsking {
   settle: (piece: PieceAsked, answer: OneTapAnswer) => Promise<unknown>;
   /**
    * What a story card is told, kept in the bank as a story, heard by their AI for its check where
-   * there's one, and a kind turned off. Left out, no story card is asked.
+   * one is connected (`StartAsks.canHear`), and a kind turned off. Left out, no story card is
+   * asked.
    */
   telling?: {
     keep: (story: StoryFields, id?: string) => Promise<{ id: string }>;
@@ -228,7 +229,7 @@ export function BeforeStart({
             question={now.capture.question}
             profile={asks?.profile}
             heading={question}
-            hear={telling?.hear}
+            hear={asks?.canHear === true ? telling?.hear : undefined}
             onKeep={(draft) => {
               void stories?.keep(now.key, now.capture.question, draft);
             }}

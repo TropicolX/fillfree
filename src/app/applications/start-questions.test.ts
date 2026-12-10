@@ -448,4 +448,26 @@ describe('what a queue’s open questions ask before it starts', () => {
     told = undefined;
     expect(await read([waiting('1')])).toMatchObject({ pieces: [], captures: [] });
   });
+
+  it('says an AI is there to hear a story only where one is connected', async () => {
+    let canHear: boolean | undefined;
+    const read = startQuestions({
+      formOf: () => Promise.resolve([field(DISAGREED, { kind: 'longText' })]),
+      answers: () => Promise.resolve(NOTHING_SAID),
+      whereIs: () => Promise.resolve(undefined),
+      saved: () => Promise.resolve([]),
+      told: () =>
+        Promise.resolve({
+          entries: [],
+          notAsked: [],
+          ...(canHear === undefined ? {} : { canHear }),
+        }),
+    });
+
+    expect(await read([waiting('1')])).not.toHaveProperty('canHear');
+    canHear = false;
+    expect(await read([waiting('1')])).not.toHaveProperty('canHear');
+    canHear = true;
+    expect((await read([waiting('1')])).canHear).toBe(true);
+  });
 });

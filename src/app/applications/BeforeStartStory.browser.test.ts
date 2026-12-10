@@ -68,7 +68,7 @@ const capture = (question: string, from: string[]): CaptureAsked => ({
  * in `kept` as its latest keep left it, by the ID it was kept under, and each kind turned off in
  * `off`.
  */
-function show(captures: readonly CaptureAsked[]) {
+function show(captures: readonly CaptureAsked[], { canHear = false } = {}) {
   const kept = new Map<string, StoryFields>();
   const off: QuestionKind[] = [];
   let made = 0;
@@ -80,6 +80,7 @@ function show(captures: readonly CaptureAsked[]) {
         pieces: [],
         captures: captures.filter(({ kind }) => !off.includes(kind)),
         profile: DECK_OFFICER,
+        ...(canHear ? { canHear: true as const } : {}),
       }),
     save: () => Promise.resolve(),
     keep: () => Promise.resolve(),
@@ -91,6 +92,7 @@ function show(captures: readonly CaptureAsked[]) {
         kept.set(at, story);
         return Promise.resolve({ id: at });
       },
+      hear: () => Promise.resolve([]),
       turnOff: (kind) => Promise.resolve(off.push(kind)),
     },
   };
@@ -161,5 +163,15 @@ describe('the story cards asked before a queue starts', () => {
 
     await expect.element(step).not.toBeInTheDocument();
     expect(off).toEqual(['a-time-when']);
+  });
+
+  it('has their AI check the story only where one is connected, as the side panel does', async () => {
+    const { step } = show([capture(FAILED, ['1'])]);
+    await expect.element(step.getByText('Step 1 of 4:')).toBeVisible();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    const heard = show([capture(FAILED, ['1'])], { canHear: true });
+    await expect.element(heard.step.getByText('Step 1 of 5:')).toBeVisible();
   });
 });
