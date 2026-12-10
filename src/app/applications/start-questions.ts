@@ -3,6 +3,7 @@ import type { Standing, StandingTopic } from '../../bank/standing';
 import { entryOf } from '../../engine/entries';
 import type { Topic } from '../../engine/classify';
 import type { Answers } from '../../engine/plan';
+import { withOwn } from '../answers';
 import type { QueueItem } from '../../queue/item';
 import type { Profile } from '../../profiles/profile';
 import type { Heard } from '../../questions/heard';
@@ -345,8 +346,9 @@ export function startQuestions({
         placeOnce(item.address),
         heardOf?.(item).catch(() => undefined),
       ]);
+      // What they answered for it alone is filled first, as its run fills it (`withOwn`).
       return {
-        ...told,
+        ...withOwn(told, item.answers),
         ...(jobIn === undefined ? {} : { jobIn }),
         ...(heard === undefined ? {} : { heard }),
       };

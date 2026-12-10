@@ -62,7 +62,7 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
         item.address,
       ),
     ]);
-    return queuedAnswers(told, { address: item.address, job, theirs });
+    return queuedAnswers(told, { address: item.address, job, theirs, own: item.answers });
   };
   // Its postings, read here as the side panel reads them: Chrome's off-screen, as this background
   // has no HTML parser there.

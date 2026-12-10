@@ -416,6 +416,25 @@ describe('what a queue’s open questions ask before it starts', () => {
     expect(asks).toEqual({ pieces: [], captures: [] });
   });
 
+  it('asks no application what it was answered for it alone, as its run fills that first', async () => {
+    const WHY = 'Why do you want to work here?';
+    const read = startQuestions({
+      formOf: () => Promise.resolve([field(WHY, { kind: 'longText' })]),
+      answers: () => Promise.resolve({ ...NOTHING_SAID, kept: [] }),
+      whereIs: () => Promise.resolve(undefined),
+      saved: () => Promise.resolve([]),
+      told: () => Promise.resolve({ entries: [], notAsked: [] }),
+    });
+    const answered = QueueItem.parse({
+      ...waiting('1'),
+      answers: [{ question: WHY, words: 'The night routes, and the crews who run them.' }],
+    });
+
+    expect((await read([answered, waiting('2')])).captures).toEqual([
+      { question: WHY, kind: 'why', from: ['2'] },
+    ]);
+  });
+
   it('asks what they’ve told under the profile the runs fill from, read again each time, and nothing where it can’t be read', async () => {
     const profile = Profile.parse({
       id: 'p1',

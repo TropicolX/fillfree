@@ -24,6 +24,8 @@ export const NO_AI_COMPANY_LONGEST = 200;
  */
 export const ASSESSMENTS_MOST = 500;
 export const TOLD_MOST = 100;
+/** The most answers an application keeps for itself alone. */
+export const ANSWERS_MOST = 50;
 
 export const QueueItem = z.object({
   id: z.string().min(1),
@@ -104,6 +106,20 @@ export const QueueItem = z.object({
    * AI: its runs go on with it, though the company's name isn't known to keep the choice by.
    */
   aiAllowed: z.literal(true).optional(),
+  /**
+   * Answers the person gave for this application alone before the queue started, under the
+   * question as its form words it, as the bank keeps an answer from a form: a why, which answers
+   * no other job. Its runs fill them before any kept from other forms (`withOwn`).
+   */
+  answers: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1).max(1000),
+        words: z.string().trim().min(1).max(10_000),
+      }),
+    )
+    .max(ANSWERS_MOST)
+    .optional(),
 });
 export type QueueItem = z.infer<typeof QueueItem>;
 export type QueueInput = Omit<z.input<typeof QueueItem>, 'id' | 'createdAt' | 'updatedAt'>;

@@ -1,3 +1,4 @@
+import { sameAsked } from '../bank/kept';
 import type { NoAiChoice } from '../companies/no-ai-choice';
 import { companyKey } from '../jobs/match';
 import type { AppDb } from '../storage/db';
@@ -124,6 +125,20 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
       for (const each of same) await this.update(each.id, (item) => chosen(item, choice));
     }
     return this.update(id, (item) => chosen(item, choice));
+  }
+
+  /**
+   * Keeps an answer for this application alone (`QueueItem.answers`), in place of one it kept for
+   * the same question.
+   */
+  answer(id: string, given: { question: string; words: string }): Promise<QueueItem> {
+    return this.update(id, (item) => ({
+      ...item,
+      answers: [
+        ...(item.answers ?? []).filter(({ question }) => !sameAsked(question, given.question)),
+        given,
+      ],
+    }));
   }
 
   /** Keeps what an application's run has learned: new words on a page, or a submit pressed. */
