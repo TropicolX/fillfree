@@ -648,6 +648,49 @@ export function drafting(
     },
 
     /**
+     * A question's draft once its one tap question is answered (DESIGN 6, "One thing first"): from
+     * the entry it asked about, as the bank has it now, in its box's place, written once its card
+     * shows, or the entry's own words without an AI. `fit` are the ready entries that fit the
+     * question, for "Use another story". Its story is held for it, so no other question here takes
+     * it. None where the question has a draft to show already.
+     */
+    follow: (card: Card, kind: QuestionKind | undefined, entry: Told, fit: readonly Told[]) => {
+      const seen = desk.seen();
+      if (seen.is !== 'application') return;
+      const look = looks.get(JSON.stringify([seen.tabId, seen.title]));
+      const at = placeOf(seen.tabId, seen.title, card.question);
+      const known = held.get(at);
+      if (known !== undefined && shows(known.draft)) return;
+      const withAi = look?.canWrite === true && write !== undefined;
+      byCard.set(placeOf(seen.tabId, seen.title, card.id), at);
+      const one: Held = {
+        draft: fresh(card.id, entry, withAi),
+        withAi,
+        tabId: seen.tabId,
+        title: seen.title,
+        question: card.question,
+        kind,
+        entry,
+        stories: storiesOf(entry, fit),
+        notes: notesOf(entry, fit),
+        left: new Map(),
+        gaveUp: false,
+        answers: new Set(),
+        application: applicationAt(look?.address, seen.title),
+      };
+      held.set(at, one);
+      one.draft = marked(one, one.draft);
+      desk.show({
+        ...seen,
+        drafts: [
+          ...seen.drafts.filter(({ id }) => id !== card.id),
+          ...(shows(one.draft) ? [one.draft] : []),
+        ],
+        oneTaps: seen.oneTaps.filter(({ id }) => id !== card.id),
+      });
+    },
+
+    /**
      * "Use this one" under one of a card's two versions (DESIGN 6, "Two versions…"): it's the draft,
      * as any written one is, and the end it's at is kept as their choice of its trait. What it
      * taught is said once that's kept, on the draft it was picked on; where it can't be kept, the

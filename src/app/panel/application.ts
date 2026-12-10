@@ -23,6 +23,7 @@ import { capturing } from './capturing';
 import { cardNow, cardsFor } from './cards';
 import { drafting } from './drafting';
 import { resumableIn } from './drafts';
+import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
 import { done, startOf } from './start';
 import { noting } from './noting';
@@ -170,6 +171,7 @@ export function createApplication({
     reasons,
     records,
   });
+  const oneTap = oneTapping(desk, ai.stories, draft);
   /**
    * A card's answer into the form, with what's new in their words offered to keep as a story
    * once it went in: their words as typed, or what they typed of a draft.
@@ -401,6 +403,34 @@ export function createApplication({
         notFor,
         earlier,
       );
+      // The questions the bank covers, each drafted on its own card from one entry (SPEC 4.14);
+      // the story card's question only from the story told there, as the card closes.
+      const drafts = draft.draftsOf(
+        { tabId, title, address: beside.address },
+        cardsFor(steps),
+        asking?.entries ?? [],
+        writing,
+        asking?.canHear === true,
+        captures.story?.id,
+        kindOf,
+      );
+      // A question an entry of theirs would answer but for one piece asks it in its box's place,
+      // where it has no draft, capture card or earlier form's answer (DESIGN 6, "One thing first").
+      const oneTaps = oneTap.of(
+        { tabId, title },
+        steps,
+        asking?.entries ?? [],
+        writing,
+        notFor,
+        kindOf,
+        [
+          ...drafts.map(({ id }) => id),
+          ...cardsFor(steps, { kept: earlier }).flatMap(({ id, last }) =>
+            last === undefined ? [] : [id],
+          ),
+          ...[captures.story?.id, captures.tap?.id].filter((id) => id !== undefined),
+        ],
+      );
       show({
         is: 'application',
         tabId,
@@ -438,17 +468,8 @@ export function createApplication({
         changing: null,
         storyOffer: null,
         ...captures,
-        // The questions the bank covers, each drafted on its own card from one entry (SPEC 4.14);
-        // the story card's question only from the story told there, as the card closes.
-        drafts: draft.draftsOf(
-          { tabId, title, address: beside.address },
-          cardsFor(steps),
-          asking?.entries ?? [],
-          writing,
-          asking?.canHear === true,
-          captures.story?.id,
-          kindOf,
-        ),
+        drafts,
+        oneTaps,
       });
       // No form there yet is said at once, and looked at again without being asked: the look
       // counts only if nothing else has looked meanwhile, and no run is on.
@@ -636,6 +657,13 @@ export function createApplication({
     hearStory: story.hear,
     /** Writes the draft of a question the bank covers, once its card shows. */
     writeDraft: draft.write,
+    /**
+     * A tap on a question's one tap question (DESIGN 6, "One thing first"): kept on its entry,
+     * and then the question's draft, or the entry's next missing piece.
+     */
+    answerOneTap: oneTap.answer,
+    /** "I'll type it myself" on a question's one tap question: the empty box in its place. */
+    typeOneTap: oneTap.type,
     /** "Make it brief and positive" on a delicate question's card, with their words in its box. */
     tone: draft.tone,
     /** "Use another story" on a question's card, with what's in its box as they left it. */
@@ -666,7 +694,9 @@ export function createApplication({
       whenFree(() => {
         if (seen.is !== 'application' || cardShown(seen.tabId, seen.title) !== id) return;
         const captures = capturesOf.tell(seen.tabId, seen.title, id);
-        if (captures !== undefined) show({ ...seen, ...captures });
+        // Its capture card asks it now, in place of any one tap question.
+        const oneTaps = seen.oneTaps.filter((one) => one.id !== id);
+        if (captures !== undefined) show({ ...seen, ...captures, oneTaps });
       }),
     /**
      * "Draft from my resume for now" on a question's card (DESIGN 6, "Other ways to answer"): its

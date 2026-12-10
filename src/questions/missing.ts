@@ -19,8 +19,11 @@ export type Missing =
   | { piece: 'where'; entry: BankEntry }
   /** A fact the person hasn't confirmed: "Is this right: led 4 people?" */
   | { piece: 'fact'; entry: BankEntry; fact: Fact }
-  /** Two of their entries that disagree: "Which is right: 4 people or 6?" (SPEC 4.14). */
-  | { piece: 'which'; disagreement: Disagreement };
+  /**
+   * Two of their entries that disagree: "Which is right: 4 people or 6?" (SPEC 4.14). `entry` is
+   * the one of them the question would be answered from.
+   */
+  | { piece: 'which'; entry: BankEntry; disagreement: Disagreement };
 
 /** What a question needs from the person before fillfree drafts its answer (SPEC 4.14). */
 export type WhatToAsk =
@@ -84,7 +87,7 @@ function missingFrom(
   const disagreement = disagreements.find(
     ({ first, second }) => first.entryId === entry.id || second.entryId === entry.id,
   );
-  if (disagreement !== undefined) return { piece: 'which', disagreement };
+  if (disagreement !== undefined) return { piece: 'which', entry, disagreement };
   if (entry.shelf === 'stories' && entry.where === null) return { piece: 'where', entry };
   // Only confirmed facts reach an answer: one with facts and none confirmed asks about one.
   const [fact] = entry.facts;

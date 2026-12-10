@@ -1,5 +1,6 @@
 import type { BankEntry, Said, StoryFields } from '../../bank/entry';
 import type { Kept } from '../../bank/kept';
+import type { Settled } from '../../bank/settle';
 import type { CompanyHere } from '../../companies/here';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 import type { Leftover, Theirs } from '../../companies/leftover';
@@ -16,6 +17,7 @@ import type { SiteReading } from '../../research/site-reading';
 import type { Answered } from '../../tracker/record';
 import type { Sent } from '../../tracker/told';
 import type { UsageApplication } from '../../ai/usage-log';
+import type { PillChoice } from '../../ui/components/pill-choices';
 import type { Checked } from '../../writing/checked';
 import type { DraftChange, NewDraftChange } from '../../writing/draft-change';
 import type { NotQuite } from '../../writing/not-quite';
@@ -136,6 +138,11 @@ export interface PanelServices {
       told: readonly Said[],
       application?: UsageApplication,
     ) => Promise<readonly string[]>;
+    /**
+     * Keeps what a question's one tap question was told on the entry it asked about, by its ID
+     * (DESIGN 6, "One thing first"). Left out, no question asks one.
+     */
+    settle?: (entryId: string, settled: Settled) => Promise<unknown>;
   };
   /**
    * The tap cards' side (SPEC 4.14; DESIGN 6): keeping what a how-you-work card gave on the bank's
@@ -440,6 +447,13 @@ export type Seen =
        */
       resumable: readonly string[];
       /**
+       * The open questions an entry of theirs would answer but for one piece, each asking it in
+       * its box's place (SPEC 4.14, "If one piece is missing, it asks one tap question"; DESIGN 6,
+       * "One thing first"). None for a question with a draft, a capture card or an earlier form's
+       * answer, nor one they said they'd type themselves.
+       */
+      oneTaps: readonly OneTap[];
+      /**
        * The question that gets the tap card for how you work (SPEC 4.14), by its field's ID and
        * in the form's words, with its tap questions, its line's label, the tools it offered and
        * the profile in use. Once it's closed, the question's own card asks it. None where no
@@ -545,6 +559,31 @@ export interface Draft {
    */
   notQuite?: { reason: NotQuite; taught: boolean };
 }
+
+/**
+ * A question's one tap question, by its field's ID: the entry its draft will be written from, by
+ * its name as the Stories page shows it (`nameOf`), and the one piece it asks.
+ */
+export interface OneTap {
+  id: string;
+  from: { id: string; name: string; shelf: Told['shelf'] };
+  /**
+   * Where the story happened, of the places the story card offers; whether a fact heard in it is
+   * right; or which of the two figures their entries give is, in the order they're kept.
+   */
+  ask:
+    | { piece: 'where'; choices: readonly PillChoice[] }
+    | { piece: 'fact'; fact: string }
+    | { piece: 'which'; figures: readonly [string, string] };
+  /** Whether keeping the last answer failed: the card says so, and asks it again. */
+  failed: boolean;
+}
+
+/** An answer to a one tap question: a place by its choice's ID, yes or no, or a figure by place. */
+export type OneTapAnswer =
+  | { piece: 'where'; choice: string }
+  | { piece: 'fact'; right: boolean }
+  | { piece: 'which'; picked: 0 | 1 };
 
 /** One of two versions: its words as code took them, the rules it breaks, and the end it's at. */
 export interface Version {
