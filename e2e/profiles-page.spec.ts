@@ -71,3 +71,22 @@ test('a visit from Profiles leads back there unread, from the top bar or “Skip
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page).toHaveURL(profiles);
 });
+
+test('a visit from Profiles to “check your profile” with no resume read leads back there, with nothing marked done', async ({
+  page,
+  extensionId,
+}) => {
+  // As "type the basics", or "Continue" pressed while the file is still being read, reach it.
+  const check = `chrome-extension://${extensionId}/onboarding.html?from=profiles#/profile`;
+  const profiles = `chrome-extension://${extensionId}/dashboard.html#/profiles`;
+  await page.goto(check);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your profile.');
+  const bar = page.getByRole('banner');
+  await bar.getByRole('button', { name: 'Back to profiles' }).click();
+  await expect(page).toHaveURL(profiles);
+
+  await page.goto(check);
+  await page.getByRole('main').getByRole('button', { name: 'Back to profiles' }).click();
+  await expect(page).toHaveURL(profiles);
+  expect((await storedSetting(page, 'onboardingDone')) ?? []).not.toContain('profile');
+});

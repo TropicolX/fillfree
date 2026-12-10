@@ -387,15 +387,17 @@ export function Onboarding({
       </StepPage>
     );
   }
-  /** A step with no screen of its own: its name, and "continue". */
+  /**
+   * A step with no screen of its own: its name, and "continue". On a visit from Profiles, as
+   * "check your profile" is with no resume read, nothing on it was done, and both ways out lead
+   * back there.
+   */
   const plainStep = (step: StepId) => {
     const next = nextStep(step);
     return (
       <StepPage
         key={step}
-        bar={
-          step === 'set' ? undefined : <StepBar step={step} done={done} onSkip={openDashboard} />
-        }
+        bar={step === 'set' ? undefined : <StepBar step={step} done={done} {...outToProfiles} />}
         // The title is the step's display headline, which stays lowercase (DESIGN 4).
         title={`${nameOf(step).toLowerCase()}.`}
       >
@@ -403,6 +405,10 @@ export function Onboarding({
           className={styles['actions']}
           onSubmit={(event) => {
             event.preventDefault();
+            if (fromProfiles) {
+              backToProfiles();
+              return;
+            }
             // Saved before moving on, so leaving straight away never loses the step.
             void finish(step).then(() => {
               if (next === undefined) openDashboard();
@@ -411,7 +417,7 @@ export function Onboarding({
           }}
         >
           <Button variant="primary" type="submit">
-            Continue
+            {fromProfiles ? 'Back to profiles' : 'Continue'}
           </Button>
         </form>
       </StepPage>
