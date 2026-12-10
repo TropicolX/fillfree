@@ -76,6 +76,11 @@ function services(
     ),
     open: vi.fn((id: string) => Promise.resolve(kept?.profile.id === id ? kept : null)),
     putInUse: vi.fn(() => Promise.resolve()),
+    rename: vi.fn((_id: string, name: string) => {
+      if (kept === null) return Promise.reject(new Error('No profile'));
+      kept = { ...kept, profile: { ...kept.profile, name } };
+      return Promise.resolve(kept.profile);
+    }),
     addResume: vi.fn(),
     ...overrides,
   };
@@ -124,6 +129,13 @@ function both(overrides: Partial<ProfileServices> = {}): ProfileServices {
     putInUse: vi.fn((id: string) => {
       inUse = id;
       return Promise.resolve();
+    }),
+    rename: vi.fn((id: string, name: string) => {
+      const profile = kept.get(id);
+      if (profile === undefined) return Promise.reject(new Error('Gone'));
+      const renamed = { ...profile, name };
+      kept.set(id, renamed);
+      return Promise.resolve(renamed);
     }),
     ...overrides,
   });
@@ -524,6 +536,71 @@ describe('the Profiles page with more than one profile', () => {
     await expect
       .element(page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }))
       .toBeVisible();
+  });
+
+  it('renames the one shown, its name selected to type over, with focus back on Rename', async () => {
+    const profiles = both();
+    show(profiles);
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    const renameButton = page.getByRole('button', { name: 'Rename', exact: true });
+    await userEvent.click(renameButton);
+
+    const dialog = page.getByRole('dialog', { name: 'Rename profile' });
+    const name = dialog.getByRole('textbox', { name: 'Name' });
+    await expect.element(name).toHaveFocus();
+    await expect.element(name).toHaveValue('Pilotage roles');
+    // Typing replaces the name, as it's selected.
+    await userEvent.keyboard('Harbour pilot roles');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(profiles.rename).toHaveBeenCalledWith('p2', 'Harbour pilot roles');
+    await expect.element(profileSelect()).toHaveTextContent('Harbour pilot roles');
+    await expect.element(renameButton).toHaveFocus();
+    // The other one's line names what forms get, unchanged.
+    await expect
+      .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
+      .toBeVisible();
+  });
+
+  it('turns back an empty name, or another profile’s, and keeps nothing', async () => {
+    const profiles = both();
+    show(profiles);
+    await userEvent.click(page.getByRole('button', { name: 'Rename', exact: true }));
+    const dialog = page.getByRole('dialog', { name: 'Rename profile' });
+    const name = dialog.getByRole('textbox', { name: 'Name' });
+
+    await userEvent.clear(name);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await expect.element(dialog.getByText('Give this profile a name.')).toBeVisible();
+    await expect.element(name).toHaveFocus();
+
+    await userEvent.fill(name, ' pilotage ROLES ');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await expect
+      .element(dialog.getByText('Another profile has that name. Give this one its own.'))
+      .toBeVisible();
+    expect(profiles.rename).not.toHaveBeenCalled();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+  });
+
+  it('says so in the dialog, with its code, where the name can’t be kept', async () => {
+    const profiles = both({ rename: vi.fn(() => Promise.reject(new Error('No room'))) });
+    show(profiles);
+    await userEvent.click(page.getByRole('button', { name: 'Rename', exact: true }));
+    const dialog = page.getByRole('dialog', { name: 'Rename profile' });
+    await userEvent.keyboard('Deck roles');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await expect
+      .element(dialog.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t rename the profile. Try again.');
+    await expectReportIt('E131', 'profiles');
+    await expect.element(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Deck roles');
   });
 
   it('says so, with its code, where another can’t be read, and stays on the one shown', async () => {

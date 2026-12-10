@@ -22,8 +22,35 @@
   gap: var(--space-2);
 }
 
+/* The select, and beside it what's done to the one it shows, level with its box. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: var(--space-4);
+}
+
 .choose {
+  flex: 1 1 auto;
   max-width: var(--select-name-width);
+}
+
+.manage {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--target);
+}
+
+.manage > * {
+  margin-left: 0;
+}
+
+/* "Rename profile": its field, what couldn't be kept, then its buttons. */
+.rename {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .formsGet {

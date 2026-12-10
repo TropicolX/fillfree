@@ -59,6 +59,13 @@ export const putInUse = (
   profileId: string,
 ) => settings.set('profileInUse', profileId);
 
+/** Gives a profile a new name; resolves with the profile as it now is. */
+export const renameProfile = (
+  { profiles }: { profiles: Pick<ProfilesRepository, 'update'> },
+  profileId: string,
+  name: string,
+): Promise<Profile> => profiles.update(profileId, { name });
+
 /** The profile in use, the one forms get, with its doubts; null where none is, or it's gone. */
 export async function readInUse(
   stores: Pick<ProfileStores, 'settings' | 'profiles'>,

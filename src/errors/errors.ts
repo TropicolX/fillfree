@@ -181,6 +181,11 @@ export const ERRORS = {
     cause: 'A profile chosen on the Profiles page couldn’t be read.',
     words: 'fillfree couldn’t read that profile. Try again.',
   },
+  profileUnrenamed: {
+    code: 'E131',
+    cause: 'A profile’s new name, from "Rename profile", couldn’t be saved.',
+    words: 'fillfree couldn’t rename the profile. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
