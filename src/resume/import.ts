@@ -5,6 +5,7 @@ import type { SettingsRepository } from '../storage/settings';
 import { parseResume } from './parse';
 import { readResume } from './read';
 import { RESUME_TEXT_LIMIT, type ResumeSummary } from './summary';
+import { ERRORS } from '../errors/errors';
 import { ResumeError, type ResumeLine } from './text';
 
 const Content = Profile.omit({ id: true, createdAt: true, updatedAt: true, name: true });
@@ -87,10 +88,7 @@ function fitted(profile: unknown): { content: ReturnType<typeof Content.parse>; 
       if (!cut.includes(field)) cut.push(field);
     }
   }
-  throw new ResumeError(
-    'unreadable',
-    "fillfree couldn't make sense of that resume. Try another file, or type the basics.",
-  );
+  throw new ResumeError('unreadable', ERRORS.resumeMadeNoSense);
 }
 
 /** Cuts the string or list at `path` in `root` to `max`. */

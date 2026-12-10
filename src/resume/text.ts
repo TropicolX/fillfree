@@ -11,13 +11,19 @@ export interface ResumeLine {
 
 export type ResumeProblem = 'unsupported' | 'unreadable' | 'empty';
 
-/** Why a file couldn't be read as a resume. `message` is written for the person. */
+/**
+ * Why a file couldn't be read as a resume. `message` is written for the person, and `code` is the
+ * error's (DESIGN.md section 7); a file of a kind fillfree doesn't read is theirs to change, and
+ * has none.
+ */
 export class ResumeError extends Error {
   override name = 'ResumeError';
+  readonly code: string | undefined;
   constructor(
     readonly problem: ResumeProblem,
-    message: string,
+    { words, code }: { words: string; code?: string },
   ) {
-    super(message);
+    super(words);
+    this.code = code;
   }
 }

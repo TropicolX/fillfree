@@ -21,7 +21,16 @@ export const DashboardAddress = createContext('');
  * the report with the code, the step and the site filled, in a tab of its own, so nothing the
  * person was doing is lost. It's a link in a line of text, as Settings' about line has.
  */
-export function ErrorCode({ error, step, site }: Shown & { error: Pick<ErrorEntry, 'code'> }) {
+export function ErrorCode({
+  error,
+  step,
+  site,
+  lowercase = false,
+}: Shown & {
+  error: Pick<ErrorEntry, 'code'>;
+  /** On a brand surface, whose words are all in lower case: "code E401 · report it". */
+  lowercase?: boolean;
+}) {
   const href = reportAddress(useContext(DashboardAddress), {
     code: error.code,
     step,
@@ -29,10 +38,10 @@ export function ErrorCode({ error, step, site }: Shown & { error: Pick<ErrorEntr
   });
   return (
     <p className={styles['code']}>
-      Code {error.code}
+      {lowercase ? 'code' : 'Code'} {error.code}
       <span aria-hidden="true"> · </span>
       <a href={href} target="_blank" rel="noreferrer">
-        Report it
+        {lowercase ? 'report it' : 'Report it'}
       </a>
     </p>
   );
@@ -47,10 +56,13 @@ export function ErrorCode({ error, step, site }: Shown & { error: Pick<ErrorEntr
 export function Failure({
   error,
   className,
+  lowercase = false,
   ...shown
 }: Shown & {
   error: Pick<ErrorEntry, 'words'> & { code?: string | undefined };
   className?: string | undefined;
+  /** On a brand surface, whose words are all in lower case. */
+  lowercase?: boolean;
 }) {
   const { code } = error;
   return (
@@ -58,7 +70,7 @@ export function Failure({
       <p role="alert" className={className}>
         {error.words}
       </p>
-      {code !== undefined && <ErrorCode error={{ code }} {...shown} />}
+      {code !== undefined && <ErrorCode error={{ code }} lowercase={lowercase} {...shown} />}
     </div>
   );
 }

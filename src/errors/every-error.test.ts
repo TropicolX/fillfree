@@ -51,6 +51,23 @@ const NOT_ERRORS = new Map([
     "This computer can't run it. fillfree checked for you.",
     'Chrome’s card on the AI step, saying the computer can’t run it before anything was asked of it',
   ],
+  ['Add what wasn’t found', 'the profile step’s way to add what the resume didn’t have'],
+  [
+    "Couldn't read your resume",
+    'the top bar’s line on the steps after the resume, a way back to where the error shows with its code',
+  ],
+  [
+    "Couldn't read it",
+    'the resume step’s note beside the file’s size, over the error and its code',
+  ],
+  [
+    'Lead with one want, not a list: their own words if they wrote any, in their wording; else their mission or impact, by what they said it is about; else the pick that matters most. Fold in at most one other pick. Never drop what they said their mission or impact is about. If they picked a mission but didn’t say what it’s about, leave the mission out: a mission with no name reads as filler.',
+    'part of the request to the AI that writes the why card’s draft, never shown',
+  ],
+  [
+    'That’s every country, since you didn’t list one.',
+    'says what an empty list of countries means on setup’s work rights step',
+  ],
   [
     'Your profile, answers, jobs and applications, keys and sign-ins, and the sites you allowed. Deleting them can’t be undone.',
     'says what Settings’ “Delete all my data” deletes',
@@ -70,14 +87,6 @@ const STILL_TO_MOVE = [
   'src/app/feed/ApplyAction.tsx',
   'src/app/feed/JobsPage.tsx',
   'src/app/feed/QueueAction.tsx',
-  'src/app/onboarding/Onboarding.tsx',
-  'src/app/onboarding/ProfileStep.tsx',
-  'src/app/onboarding/ResumeNews.tsx',
-  'src/app/onboarding/ResumeStep.tsx',
-  'src/app/onboarding/WhyCard.tsx',
-  'src/app/onboarding/restore.ts',
-  'src/app/onboarding/why-draft.ts',
-  'src/app/onboarding/work-rights.ts',
   'src/app/panel/ApplicationView.tsx',
   'src/app/panel/AskOneTap.tsx',
   'src/app/panel/HookParts.tsx',

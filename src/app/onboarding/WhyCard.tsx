@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useGrow } from '../../ui/grow';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode } from '../../errors/Failure';
 import card from '../../ui/components/card.module.css';
 import moment from '../../ui/components/moment.module.css';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
@@ -140,21 +142,31 @@ export function WhyCard({
     </>
   );
   if (saved !== undefined) {
+    const said = (
+      <p role="status" className={styles['saved']}>
+        {saved === 'form' ? (
+          'It’s in the form. It’s about this job alone, so nothing is kept for next time.'
+        ) : saved ? (
+          <>
+            <span className={`${styles['savedMark'] ?? ''} ${moment['pop'] ?? ''}`}>{check}</span>
+            Saved. fillfree will use this when a form asks what you want.
+          </>
+        ) : (
+          ERRORS.whyKept.words
+        )}
+      </p>
+    );
     return (
       <section className={card['card']} aria-labelledby={title}>
         {heading}
-        <p role="status" className={styles['saved']}>
-          {saved === 'form' ? (
-            'It’s in the form. It’s about this job alone, so nothing is kept for next time.'
-          ) : saved ? (
-            <>
-              <span className={`${styles['savedMark'] ?? ''} ${moment['pop'] ?? ''}`}>{check}</span>
-              Saved. fillfree will use this when a form asks what you want.
-            </>
-          ) : (
-            'It’s in the form, but fillfree couldn’t save it for next time.'
-          )}
-        </p>
+        {saved === false ? (
+          <div className={styles['unkept']}>
+            {said}
+            <ErrorCode error={ERRORS.whyKept} step="onboarding" />
+          </div>
+        ) : (
+          said
+        )}
       </section>
     );
   }

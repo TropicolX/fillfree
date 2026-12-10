@@ -1,11 +1,26 @@
 import { importData, ImportError, readBackup } from '../../storage/backup';
 import type { AppDb } from '../../storage/db';
+import { ERRORS } from '../../errors/errors';
+
+/**
+ * Why a backup wasn't restored, said on the welcome, all in lower case as its words are, with the
+ * error's code where it's one: a file that isn't a backup, or is from a newer fillfree, is theirs
+ * to change, and has none.
+ */
+export class RefusedBackup extends Error {
+  override name = 'RefusedBackup';
+  readonly code: string | undefined;
+  constructor({ words, code }: { words: string; code?: string }) {
+    super(words);
+    this.code = code;
+  }
+}
 
 /** What the person is told when a backup can't be restored, in fillfree's voice. */
-const REFUSED: Record<ImportError['problem'], string> = {
-  'not-fillfree': "that file isn't a fillfree backup. nothing changed.",
-  newer: 'that backup comes from a newer fillfree. update fillfree, then try again.',
-  invalid: "that backup couldn't be read, so nothing changed.",
+const REFUSED: Record<ImportError['problem'], { words: string; code?: string }> = {
+  'not-fillfree': { words: "that file isn't a fillfree backup. nothing changed." },
+  newer: { words: 'that backup comes from a newer fillfree. update fillfree, then try again.' },
+  invalid: { ...ERRORS.backupRead, words: ERRORS.backupRead.words.toLowerCase() },
 };
 
 /**
@@ -16,6 +31,8 @@ export async function restoreBackup(db: AppDb, file: File): Promise<void> {
   try {
     await importData(db, await readBackup(file));
   } catch (error) {
-    throw new Error(error instanceof ImportError ? REFUSED[error.problem] : REFUSED.invalid);
+    throw new RefusedBackup(
+      error instanceof ImportError ? REFUSED[error.problem] : REFUSED.invalid,
+    );
   }
 }

@@ -132,7 +132,7 @@ describe('importing a resume', () => {
   });
 
   it("changes nothing when the file can't be read, and says why in the person's words", async () => {
-    const scan = new ResumeError('empty', 'that PDF has no text fillfree can read.');
+    const scan = new ResumeError('empty', { words: 'that PDF has no text fillfree can read.' });
 
     await expect(
       importResume(file('scan.pdf'), { profiles, settings, read: () => Promise.reject(scan) }),
@@ -182,7 +182,7 @@ describe('importing a resume', () => {
     expect(await profiles.get(summary.profileId)).toBeDefined();
 
     const files = new FilesRepository(db);
-    const scan = new ResumeError('empty', 'that PDF has no text fillfree can read.');
+    const scan = new ResumeError('empty', { words: 'that PDF has no text fillfree can read.' });
     await expect(
       importResume(file('scan.pdf'), {
         profiles,

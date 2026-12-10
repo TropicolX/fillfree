@@ -113,6 +113,12 @@ export const ERRORS = {
     words:
       'Try again. If it still can’t, removing fillfree from your browser deletes what it keeps there.',
   },
+  whyKept: {
+    code: 'E119',
+    cause:
+      'The why written on setup’s practice form went into the form, but wasn’t saved for later forms.',
+    words: 'It’s in the form, but fillfree couldn’t save it for next time.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
@@ -123,6 +129,38 @@ export const ERRORS = {
     code: 'E401',
     cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',
     words: 'That backup couldn’t be read, so nothing changed.',
+  },
+  pdfUnopened: {
+    code: 'E403',
+    cause: 'A PDF chosen as the resume wouldn’t open: damaged, locked, or a page in it broken.',
+    words: "fillfree couldn't open that PDF. It may be damaged or locked.",
+  },
+  pdfNoText: {
+    code: 'E404',
+    cause: 'A PDF chosen as the resume had no text in it to read, as a scan has none.',
+    words:
+      'That PDF has no text fillfree can read. It may be a scan; one saved from a document works.',
+  },
+  wordUnopened: {
+    code: 'E405',
+    cause: 'A Word file chosen as the resume had no document in it that would open.',
+    words: "fillfree couldn't open that Word file.",
+  },
+  wordDamaged: {
+    code: 'E406',
+    cause: 'A Word file chosen as the resume opened, but its document couldn’t be read.',
+    words: "fillfree couldn't read that Word file. It may be damaged.",
+  },
+  resumeMadeNoSense: {
+    code: 'E407',
+    cause: 'A resume was read, but what was found in it couldn’t be made into a profile.',
+    words: "fillfree couldn't make sense of that resume. Try another file, or type the basics.",
+  },
+  resumeUnread: {
+    code: 'E408',
+    cause:
+      'Reading a resume failed in a way the other resume codes don’t name: the browser couldn’t hand over the file, or what was read couldn’t be saved.',
+    words: "fillfree couldn't read that file. Try another, or type the basics.",
   },
   backupMade: {
     code: 'E402',

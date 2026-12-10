@@ -47,4 +47,16 @@ describe('restoring a backup from the welcome', () => {
     );
     expect(await new SettingsRepository(db).get('theme')).toBe('light');
   });
+
+  it('gives a backup it couldn’t read its code, in the welcome’s lower case, and none to the rest', async () => {
+    await expect(
+      restoreBackup(db, backup({ ...valid(), tables: { leftovers: [{ id: 1 }] } })),
+    ).rejects.toMatchObject({
+      message: 'that backup couldn’t be read, so nothing changed.',
+      code: 'E401',
+    });
+    await expect(restoreBackup(db, new File(['not json'], 'notes.txt'))).rejects.toMatchObject({
+      code: undefined,
+    });
+  });
 });

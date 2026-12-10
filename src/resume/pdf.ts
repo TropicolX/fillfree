@@ -1,6 +1,7 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { ERRORS } from '../errors/errors';
 import { ResumeError, type ResumeLine } from './text';
 
 GlobalWorkerOptions.workerSrc = worker;
@@ -64,10 +65,7 @@ export async function readPdf(
       }
     } catch {
       // A document that won't open, or a page in it that's broken.
-      throw new ResumeError(
-        'unreadable',
-        "fillfree couldn't open that PDF. It may be damaged or locked.",
-      );
+      throw new ResumeError('unreadable', ERRORS.pdfUnopened);
     }
     const rows = pages.flatMap(({ width, items, links }) =>
       readingOrder(withoutPageNumber(rowsOf(items.filter(isText).map(pieceOf))), width).map(
@@ -78,10 +76,7 @@ export async function readPdf(
       ),
     );
     if (rows.length === 0) {
-      throw new ResumeError(
-        'empty',
-        'That PDF has no text fillfree can read. It may be a scan; one saved from a document works.',
-      );
+      throw new ResumeError('empty', ERRORS.pdfNoText);
     }
     return linesOf(rows);
   } finally {

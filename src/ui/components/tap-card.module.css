@@ -228,6 +228,13 @@ textarea.box.gives {
   font: var(--type-question);
 }
 
+/* An answer it couldn't keep for next time, with its code close under it. */
+.unkept {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 .savedMark {
   display: inline-flex;
   flex: none;

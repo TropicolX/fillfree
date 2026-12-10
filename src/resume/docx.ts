@@ -1,3 +1,4 @@
+import { ERRORS } from '../errors/errors';
 import { ResumeError, type ResumeLine } from './text';
 import { readZipEntry } from './zip';
 
@@ -31,14 +32,11 @@ const child = (element: Element, name: string) =>
 export async function readDocx(file: Uint8Array): Promise<ResumeLine[]> {
   const xml = await readZipEntry(file, 'word/document.xml').catch(() => undefined);
   if (xml === undefined) {
-    throw new ResumeError('unreadable', "fillfree couldn't open that Word file.");
+    throw new ResumeError('unreadable', ERRORS.wordUnopened);
   }
   const doc = new DOMParser().parseFromString(new TextDecoder().decode(xml), 'application/xml');
   if (doc.getElementsByTagName('parsererror').length > 0) {
-    throw new ResumeError(
-      'unreadable',
-      "fillfree couldn't read that Word file. It may be damaged.",
-    );
+    throw new ResumeError('unreadable', ERRORS.wordDamaged);
   }
   const lines: ResumeLine[] = [];
   for (const paragraph of Array.from(doc.getElementsByTagNameNS(W, 'p'))) {

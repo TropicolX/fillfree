@@ -98,6 +98,40 @@ test("restores a backup and opens the dashboard, or says why a file isn't one", 
   await expect(page.getByRole('alert')).toHaveText(
     "that file isn't a fillfree backup. nothing changed.",
   );
+  // Not a backup is the person's to change, so it has no code.
+  await expect(page.getByRole('link', { name: 'report it' })).toHaveCount(0);
+
+  // One fillfree couldn't read has its code, in the welcome's lower case.
+  await backupInput(page).setInputFiles({
+    name: 'fillfree-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'fillfree-export',
+        version: 1,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        exportedAt: '2026-11-28T10:00:00.000Z',
+        tables: { leftovers: [{ id: 1 }] },
+      }),
+    ),
+  });
+  await expect(page.getByRole('alert')).toHaveText(
+    'that backup couldn’t be read, so nothing changed.',
+  );
+  const report = page.getByRole('link', { name: 'report it' });
+  await expect(report.locator('..')).toHaveText('code E401 · report it');
+  await expect(report).toHaveAttribute(
+    'href',
+    `chrome-extension://${extensionId}/dashboard.html#/report?code=E401&step=onboarding`,
+  );
+  // On the brand ground it takes the ground's colours, as the note and the link beside it do.
+  const colour = (locator: Locator) => locator.evaluate((e) => getComputedStyle(e).color);
+  expect(await colour(report.locator('..'))).toBe(
+    await colour(page.getByText('about 3 minutes. no account, no email.')),
+  );
+  expect(await colour(report)).toBe(
+    await colour(page.getByRole('button', { name: 'restore a backup' })),
+  );
 
   await backupInput(page).setInputFiles({
     name: 'fillfree-backup.json',

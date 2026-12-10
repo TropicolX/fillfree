@@ -97,6 +97,13 @@
   min-width: 260px;
 }
 
+/* What happened to the file, and a failure's code close under it. */
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 .prompt,
 .message {
   margin: 0;

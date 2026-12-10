@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import type { RecognitionClass } from '../../speech/hear';
 import { WhyCard } from './WhyCard';
 
@@ -224,6 +225,7 @@ describe('the why card', () => {
     await expect
       .element(card().getByRole('status'))
       .toHaveTextContent('It’s in the form, but fillfree couldn’t save it for next time.');
+    await expectReportIt('E119', 'onboarding');
     root?.unmount();
     document.body.replaceChildren();
     show(false, 'form');

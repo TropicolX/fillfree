@@ -3,6 +3,8 @@ import { FileTrigger } from 'react-aria-components';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Highlighter, Lockup } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
+import { Failure } from '../../errors/Failure';
+import { RefusedBackup } from './restore';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { useEnterToContinue } from './enter';
@@ -23,7 +25,7 @@ export function Welcome({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [restoring, setRestoring] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<{ words: string; code?: string | undefined }>();
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -36,7 +38,11 @@ export function Welcome({
     setRestoring(true);
     onRestore(file).catch((error: unknown) => {
       setRestoring(false);
-      setProblem(error instanceof Error ? error.message : String(error));
+      setProblem(
+        error instanceof RefusedBackup
+          ? { words: error.message, code: error.code }
+          : { words: error instanceof Error ? error.message : String(error) },
+      );
     });
   };
 
@@ -84,9 +90,7 @@ export function Welcome({
           </div>
           <span className={styles['note']}>about 3 minutes. no account, no email.</span>
           {problem !== undefined && (
-            <p className={styles['problem']} role="alert">
-              {problem}
-            </p>
+            <Failure error={problem} step="onboarding" className={styles['problem']} lowercase />
           )}
         </div>
       </main>
