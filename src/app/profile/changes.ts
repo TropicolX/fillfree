@@ -1,5 +1,6 @@
 import type { Profile } from '../../profiles/profile';
-import type { ProfilesRepository, TakenOut } from '../../profiles/profiles-repository';
+import type { BankRepository } from '../../bank/repository';
+import type { NewProfile, ProfilesRepository, TakenOut } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
 import type { ResumeSummary } from '../../resume/summary';
 import type { SettingsRepository } from '../../storage/settings';
@@ -74,6 +75,29 @@ export const deleteProfile = (
   { profiles }: { profiles: Pick<ProfilesRepository, 'takeOut'> },
   profileId: string,
 ): Promise<TakenOut | undefined> => profiles.takeOut(profileId);
+
+/** What they said they want next, as a new profile can keep it too. */
+export type NextRole = NonNullable<NewProfile['nextRole']>;
+
+/**
+ * What they said they want next under this profile alone, for "New profile" to offer; nothing where
+ * they haven't, or where the answer is every profile's already, the new one's included.
+ */
+export async function lookingFor(
+  { bank }: { bank: Pick<BankRepository, 'nextRoleFor'> },
+  profileId: string,
+): Promise<NextRole | undefined> {
+  const said = await bank.nextRoleFor(profileId);
+  if (said?.profileId !== profileId) return undefined;
+  const source = said.source === 'edited-draft' ? 'edited-draft' : 'typed';
+  return { words: said.words, taps: said.taps, source };
+}
+
+/** Makes a profile, empty or a copy of another, with what they want next where they gave it. */
+export const makeProfile = (
+  { profiles }: { profiles: Pick<ProfilesRepository, 'make'> },
+  made: NewProfile,
+): Promise<Profile> => profiles.make(made);
 
 /** Puts back a profile "Delete" took out, as it was. */
 export const undeleteProfile = (

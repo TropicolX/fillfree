@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
+import { BankRepository } from '../../bank/repository';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { ResumeSummary } from '../../resume/summary';
@@ -8,6 +9,8 @@ import { SettingsRepository } from '../../storage/settings';
 import {
   deleteProfile,
   fixProfile,
+  lookingFor,
+  makeProfile,
   profileNames,
   putInUse,
   readInUse,
@@ -136,6 +139,36 @@ describe('more than one profile', () => {
     await undeleteProfile(stores, taken);
     expect((await readInUse(stores))?.profile).toEqual(read);
     expect(await readInUse(stores)).toMatchObject({ unsure: { length: 2 } });
+  });
+
+  it('offers a new one what she wants next under the one shown alone, and makes it', async () => {
+    const bank = new BankRepository(db);
+    const read = await readFromResume();
+    const other = await stores.profiles.create({ name: 'Pilotage roles' });
+    expect(await lookingFor({ bank }, read.id)).toBeUndefined();
+    // Said where every profile has it: a new one has it already, so there's nothing to offer.
+    const everyone = { words: 'Steady harbour work.', taps: [], source: 'typed' as const };
+    await bank.saveNextRole({ profileId: null, ...everyone });
+    expect(await lookingFor({ bank }, read.id)).toBeUndefined();
+
+    const said = {
+      words: 'A pilotage post on a busy estuary.',
+      taps: ['Pilotage'],
+      source: 'edited-draft' as const,
+    };
+    await bank.saveNextRole({ profileId: read.id, ...said });
+    expect(await lookingFor({ bank }, read.id)).toEqual(said);
+    expect(await lookingFor({ bank }, other.id)).toBeUndefined();
+
+    const made = await makeProfile(stores, {
+      name: 'Harbour operations',
+      copyOf: read.id,
+      nextRole: said,
+    });
+    expect(made).toMatchObject({ name: 'Harbour operations', contact: read.contact });
+    expect(await lookingFor({ bank }, made.id)).toEqual(said);
+    // Forms get the one they did.
+    expect((await readInUse(stores))?.profile.id).toBe(read.id);
   });
 });
 

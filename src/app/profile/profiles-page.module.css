@@ -22,17 +22,28 @@
   gap: var(--space-2);
 }
 
-/* The select, and beside it what's done to the one it shows, level with its box. */
+/* The select, and beside it what's done to the one it shows, level with its box, with "New
+   profile" at the row's end. Narrow, all three go under the select together. */
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  column-gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
 }
 
+/* From the same width whatever the name, so a long one doesn't move what's beside it. */
 .choose {
-  flex: 1 1 auto;
+  flex: 3 1 var(--select-name-min);
   max-width: var(--select-name-width);
+}
+
+.actions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-4);
 }
 
 .manage {
@@ -46,11 +57,39 @@
   margin-left: 0;
 }
 
-/* "Rename profile": its field, what couldn't be kept, then its buttons. */
-.rename {
+/* With one profile, why they might keep another, and "New profile" beside it. */
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.moreLine {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* The question, then what to do about it, each on its own line. */
+.moreLine > span {
+  display: block;
+}
+
+/* "Rename profile" and "New profile": their fields, what couldn't be kept, then their buttons. */
+.dialogForm {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+/* What they said they're looking for, quoted between its question and its choices. */
+.said {
+  max-width: var(--measure);
+  margin: var(--space-1) 0 var(--space-1);
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
 }
 
 .formsGet {

@@ -98,6 +98,8 @@ function services(
       kept = { profile, unsure: [] };
       return Promise.resolve();
     }),
+    lookingFor: vi.fn(() => Promise.resolve(undefined)),
+    make: vi.fn(() => Promise.reject(new Error('Not kept here'))),
     addResume: vi.fn(),
     ...overrides,
   };
@@ -116,11 +118,11 @@ const pilot = Profile.parse({
 });
 
 /** The page's services over Linnea's two profiles in memory, the first in use with its doubts. */
-function both(overrides: Partial<ProfileServices> = {}): ProfileServices {
-  const kept = new Map([
-    [linnea.id, linnea],
-    [pilot.id, pilot],
-  ]);
+const both = (overrides: Partial<ProfileServices> = {}) => many([linnea, pilot], overrides);
+
+/** The page's services over Linnea's profiles in memory, the first in use with its doubts. */
+function many(start: readonly Profile[], overrides: Partial<ProfileServices> = {}) {
+  const kept = new Map(start.map((profile) => [profile.id, profile]));
   let inUse = linnea.id;
   const withDoubts = (id: string) => {
     const profile = kept.get(id);
@@ -169,6 +171,20 @@ function both(overrides: Partial<ProfileServices> = {}): ProfileServices {
       kept.set(taken.profile.id, taken.profile);
       if (taken.inUseNow !== undefined) inUse = taken.profile.id;
       return Promise.resolve();
+    }),
+    // As the repository does: a copy has every detail of the one it copies, and its own name.
+    make: vi.fn(({ name, copyOf }: Parameters<ProfileServices['make']>[0]) => {
+      const like = copyOf === undefined ? undefined : kept.get(copyOf);
+      const at = kept.size + 1;
+      const made = Profile.parse({
+        ...like,
+        id: `p${String(at)}`,
+        createdAt: at,
+        updatedAt: at,
+        name,
+      });
+      kept.set(made.id, made);
+      return Promise.resolve(made);
     }),
     ...overrides,
   });
@@ -723,5 +739,141 @@ describe('the Profiles page with more than one profile', () => {
       .toBeVisible();
     await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
     await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+  });
+});
+
+describe('a new profile on the Profiles page', () => {
+  /** What Linnea said she's looking for under her first profile, in setup's practice run. */
+  const said = {
+    words: 'A pilotage post on a busy estuary, with night shifts I can plan around.',
+    taps: ['Pilotage'],
+    source: 'typed' as const,
+  };
+  const newDialog = () => page.getByRole('dialog', { name: 'New profile' });
+
+  it('says why to keep another with one, and makes a copy, shown but not what forms get', async () => {
+    const profiles = many([linnea]);
+    show(profiles);
+    await expect
+      .element(page.getByText('Applying for more than one kind of role? Keep a profile for each.'))
+      .toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'New profile' }));
+
+    const dialog = newDialog();
+    await expect.element(dialog.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    await expect
+      .element(dialog.getByRole('radio', { name: 'A copy of Linnea Haverkamp' }))
+      .toBeChecked();
+    // Nothing said yet about what she's looking for, so nothing to ask about it.
+    expect(dialog.getByText('What you’re looking for').elements()).toHaveLength(0);
+    await userEvent.keyboard('Harbour operations');
+    await userEvent.click(dialog.getByRole('button', { name: 'Make profile' }));
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(profiles.make).toHaveBeenCalledWith({ name: 'Harbour operations', copyOf: 'p1' });
+    await expect.element(profileSelect()).toHaveTextContent('Harbour operations');
+    await expect.element(profileSelect()).toHaveFocus();
+    await expect
+      .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
+      .toBeVisible();
+    expect(page.getByText('Applying for more', { exact: false }).elements()).toHaveLength(0);
+  });
+
+  it('turns back an empty name, or another profile’s, and Cancel makes nothing', async () => {
+    const profiles = both();
+    show(profiles);
+    const button = page.getByRole('button', { name: 'New profile' });
+    await userEvent.click(button);
+    const dialog = newDialog();
+    const name = dialog.getByRole('textbox', { name: 'Name' });
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Make profile' }));
+    await expect.element(dialog.getByText('Give this profile a name.')).toBeVisible();
+    await expect.element(name).toHaveFocus();
+    await userEvent.fill(name, 'PILOTAGE roles');
+    await userEvent.click(dialog.getByRole('button', { name: 'Make profile' }));
+    await expect
+      .element(dialog.getByText('Another profile has that name. Give this one its own.'))
+      .toBeVisible();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(profiles.make).not.toHaveBeenCalled();
+    await expect.element(button).toHaveFocus();
+  });
+
+  it('starts from nothing where chosen, with the same answer on what she’s looking for', async () => {
+    const profiles = both({ lookingFor: vi.fn(() => Promise.resolve(said)) });
+    show(profiles);
+    await userEvent.click(page.getByRole('button', { name: 'New profile' }));
+    const dialog = newDialog();
+    await userEvent.keyboard('Harbour operations');
+    await userEvent.click(dialog.getByText('Nothing yet. I’ll add it here'));
+    const answer = dialog.getByRole('radiogroup', { name: 'What you’re looking for' });
+    await expect.element(answer).toHaveAccessibleDescription(`“${said.words}”`);
+    await expect.element(dialog.getByRole('radio', { name: 'Use the same answer' })).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: 'Make profile' }));
+
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(profiles.lookingFor).toHaveBeenCalledWith('p1');
+    expect(profiles.make).toHaveBeenCalledWith({ name: 'Harbour operations', nextRole: said });
+  });
+
+  it('keeps a new answer on what she’s looking for, and none where it’s left empty', async () => {
+    const profiles = both({ lookingFor: vi.fn(() => Promise.resolve(said)) });
+    show(profiles);
+    const open = async (named: string) => {
+      await userEvent.click(page.getByRole('button', { name: 'New profile' }));
+      await userEvent.keyboard(named);
+      await userEvent.click(newDialog().getByText('Write a new one'));
+      return newDialog().getByRole('textbox', { name: 'Your answer for this profile' });
+    };
+
+    const empty = await open('Harbour operations');
+    await expect.element(empty).toBeVisible();
+    await userEvent.click(newDialog().getByRole('button', { name: 'Make profile' }));
+    await expect.element(newDialog()).not.toBeInTheDocument();
+    expect(profiles.make).toHaveBeenLastCalledWith({ name: 'Harbour operations', copyOf: 'p1' });
+
+    const written = await open('Tug masters');
+    await userEvent.fill(written, '  Towage work out of one port, home most nights.  ');
+    await userEvent.click(newDialog().getByRole('button', { name: 'Make profile' }));
+    await expect.element(newDialog()).not.toBeInTheDocument();
+    // A copy of the one shown: the profile just made.
+    expect(profiles.make).toHaveBeenLastCalledWith({
+      name: 'Tug masters',
+      copyOf: 'p3',
+      nextRole: {
+        words: 'Towage work out of one port, home most nights.',
+        taps: [],
+        source: 'typed',
+      },
+    });
+    await expect.element(profileSelect()).toHaveTextContent('Tug masters');
+  });
+
+  it('says so in the dialog, with its code, where it can’t be made, and keeps what was given', async () => {
+    const profiles = both({ make: vi.fn(() => Promise.reject(new Error('No room'))) });
+    show(profiles);
+    await userEvent.click(page.getByRole('button', { name: 'New profile' }));
+    const dialog = newDialog();
+    await userEvent.keyboard('Harbour operations');
+    await userEvent.click(dialog.getByText('Nothing yet. I’ll add it here'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Make profile' }));
+
+    await expect
+      .element(dialog.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t make the profile. Try again.');
+    await expectReportIt('E134', 'profiles');
+    await expect
+      .element(dialog.getByRole('textbox', { name: 'Name' }))
+      .toHaveValue('Harbour operations');
+    await expect
+      .element(dialog.getByRole('radio', { name: 'Nothing yet. I’ll add it here' }))
+      .toBeChecked();
+    await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
   });
 });

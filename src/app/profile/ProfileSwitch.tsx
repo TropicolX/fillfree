@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
+import { Button } from '../../ui/components/Button';
 import { Select } from '../../ui/components/Select';
 import type { ProfileName } from './changes';
 import { RenameProfile } from './RenameProfile';
@@ -11,7 +12,8 @@ import styles from './profiles-page.module.css';
  * profile"). Showing one changes nothing else, so a form being filled from one isn't changed while
  * another is edited; "Use this one instead" makes the one shown the one forms get, and focus goes
  * back to the select once it's kept. "Rename" beside the select renames the one shown, and "Delete"
- * deletes it at once, with "Undo" on the toast that says so.
+ * deletes it at once, with "Undo" on the toast that says so; "New profile", at the row's end, makes
+ * another.
  */
 export function ProfileSwitch({
   names,
@@ -21,6 +23,7 @@ export function ProfileSwitch({
   onUse,
   onRename,
   onDelete,
+  onNew,
 }: {
   /** Every profile, in the order they were made. */
   names: readonly ProfileName[];
@@ -33,6 +36,8 @@ export function ProfileSwitch({
   onRename: (name: string) => Promise<void>;
   /** Deletes the one shown. */
   onDelete: () => Promise<void>;
+  /** Opens "New profile". */
+  onNew: () => void;
 }) {
   const switcher = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState(false);
@@ -50,23 +55,28 @@ export function ProfileSwitch({
             }}
           />
         </div>
-        <div className={styles['manage']}>
-          <AriaButton
-            className={panel['fix']}
-            onPress={() => {
-              setRenaming(true);
-            }}
-          >
-            Rename
-          </AriaButton>
-          <AriaButton
-            className={panel['fix']}
-            onPress={() => {
-              void onDelete();
-            }}
-          >
-            Delete
-          </AriaButton>
+        <div className={styles['actions']}>
+          <div className={styles['manage']}>
+            <AriaButton
+              className={panel['fix']}
+              onPress={() => {
+                setRenaming(true);
+              }}
+            >
+              Rename
+            </AriaButton>
+            <AriaButton
+              className={panel['fix']}
+              onPress={() => {
+                void onDelete();
+              }}
+            >
+              Delete
+            </AriaButton>
+          </div>
+          <Button variant="secondary" onPress={onNew}>
+            New profile
+          </Button>
         </div>
       </div>
       <RenameProfile

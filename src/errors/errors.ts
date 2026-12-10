@@ -196,6 +196,11 @@ export const ERRORS = {
     cause: 'Undoing a profile’s delete didn’t put it back.',
     words: 'fillfree couldn’t put the profile back. Try again.',
   },
+  profileUnmade: {
+    code: 'E134',
+    cause: 'A profile from "New profile" couldn’t be made.',
+    words: 'fillfree couldn’t make the profile. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
