@@ -15,9 +15,9 @@ import { PostingView } from './PostingView';
 import { QueueAction } from './QueueAction';
 
 /*
- * A job opened from the Jobs list, in the list's place: where it was found, its title, who and
- * where and how it's worked, its pay and when it was posted, its fit, the ways on the row has,
- * its posting as its board gave it, and a link to each listing of it.
+ * A job opened from the Jobs list, in the list's place or beside it: where it was found, its
+ * title, who and where and how it's worked, its pay and when it was posted, its fit, the ways on
+ * the row has, its posting as its board gave it, and a link to each listing of it.
  */
 
 /** "Northwind Freight · Ystad, Sweden · Hybrid": each where it's known. */
@@ -42,6 +42,7 @@ export function JobDetail({
   postings,
   readAt,
   back,
+  beside = false,
   heading,
   find,
   queued,
@@ -57,6 +58,8 @@ export function JobDetail({
   readAt: number;
   /** The list's address, as it was searched. */
   back: string;
+  /** Beside the list, which shows as it is: "Close" in place of "Back to jobs". */
+  beside?: boolean;
   /** Its title, which takes focus as it opens. */
   heading: Ref<HTMLHeadingElement>;
   find: (job: Job) => Promise<unknown>;
@@ -90,12 +93,19 @@ export function JobDetail({
   // Nothing while it's read: it's on the device, so a placeholder would only flash.
   const posting = read?.id === id ? read : undefined;
   return (
-    <article className={styles['detail']} aria-labelledby={named}>
+    <article
+      className={beside ? `${styles['detail']} ${styles['detailBeside']}` : styles['detail']}
+      aria-labelledby={named}
+    >
       <a className={styles['back']} href={back}>
         <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M14.5 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d={beside ? 'M7 7l10 10M17 7L7 17' : 'M14.5 6l-6 6 6 6'}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
-        Back to jobs
+        {beside ? 'Close' : 'Back to jobs'}
       </a>
       {job === 'gone' ? (
         <div className={styles['named']}>

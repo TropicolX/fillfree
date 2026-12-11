@@ -918,6 +918,90 @@ describe('a job’s detail', () => {
     await expect.element(article()).toMatchTextContent(/Code E138 · Report it/);
   });
 
+  it('opens beside the list from 1440px, the list where it was with the job chosen, and closes', async () => {
+    await page.viewport(1_600, 900);
+    try {
+      const many = Array.from({ length: 2_000 }, (_, at) => listed(at));
+      history.replaceState(null, '', '#/jobs');
+      show(() => Promise.resolve(many));
+      await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
+      scrollTo(0, 96 * 1_195);
+      const title = page.getByRole('link', { name: 'Harbour Pilot' });
+      await userEvent.click(title);
+
+      await expect.element(article()).toBeVisible();
+      expect(location.hash).toBe('#/jobs/j1200');
+      await expect.element(article().getByRole('heading', { name: 'Harbour Pilot' })).toHaveFocus();
+      // The list stays where it was, the open job chosen in it.
+      await expect.element(page.getByRole('list', { name: 'Jobs' })).toBeVisible();
+      expect(scrollY).toBe(96 * 1_195);
+      await expect.element(title).toHaveAttribute('aria-current', 'page');
+      await expect
+        .element(page.getByRole('link', { name: 'Fleet Planner 1201' }))
+        .not.toHaveAttribute('aria-current');
+      // Its detail stays in view as the list scrolls.
+      const { top } = article().element().getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top).toBeLessThan(innerHeight);
+
+      // Another job opens in its place.
+      await userEvent.click(page.getByRole('link', { name: 'Fleet Planner 1201' }));
+      const next = page.getByRole('article', { name: 'Fleet Planner 1201' });
+      await expect.element(next.getByRole('heading', { name: 'Fleet Planner 1201' })).toHaveFocus();
+      await expect.element(title).not.toHaveAttribute('aria-current');
+
+      await userEvent.click(next.getByRole('link', { name: 'Close' }));
+      await expect.element(next).not.toBeInTheDocument();
+      expect(location.hash).toBe('#/jobs');
+      expect(scrollY).toBe(96 * 1_195);
+      await expect.element(page.getByRole('link', { name: 'Fleet Planner 1201' })).toHaveFocus();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('keeps the list’s place as the window crosses 1440px with a job open', async () => {
+    /** Two frames on, so a scroll has been told to the page. */
+    const settled = () =>
+      new Promise((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(done));
+      });
+    const jobs = page.getByRole('list', { name: 'Jobs' });
+    await page.viewport(1_600, 900);
+    try {
+      const many = Array.from({ length: 2_000 }, (_, at) => listed(at));
+      history.replaceState(null, '', '#/jobs');
+      show(() => Promise.resolve(many));
+      await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
+      scrollTo(0, 96 * 1_195);
+      await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
+      await expect.element(article()).toBeVisible();
+      // The list scrolled on beside the job.
+      scrollTo(0, 96 * 1_300);
+      await settled();
+
+      // Narrower, the job takes the list's place, from its top.
+      await page.viewport(414, 896);
+      await expect.element(jobs).not.toBeInTheDocument();
+      await expect.element(article()).toBeVisible();
+      expect(scrollY).toBe(0);
+
+      // Wider again, the list comes back where it was.
+      await page.viewport(1_600, 900);
+      await expect.element(jobs).toBeVisible();
+      expect(scrollY).toBe(96 * 1_300);
+
+      // And back from the job when narrow, too.
+      await page.viewport(414, 896);
+      await expect.element(jobs).not.toBeInTheDocument();
+      await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
+      await expect.element(jobs).toBeVisible();
+      expect(scrollY).toBe(96 * 1_300);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('says so where the job isn’t in the list', async () => {
     history.replaceState(null, '', '#/jobs/j404');
     show(() => Promise.resolve([listed(1)]));

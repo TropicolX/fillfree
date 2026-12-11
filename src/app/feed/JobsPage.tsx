@@ -31,6 +31,7 @@ import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { SaveSearch } from './SaveSearch';
 import { jobsAddress, useSearchAddress } from './search-address';
 import { SearchBar } from './SearchBar';
+import { isWide, useWide } from './wide';
 
 /*
  * The feed's page (SPEC 4.3): every job fillfree keeps, newest first. It's read once
@@ -144,11 +145,16 @@ export function JobsPage({
   // A search just saved, or put back, is focused once its pill shows.
   const [focusSaved, setFocusSaved] = useState<string>();
   const open = useOpen();
+  // From 1440px a job opens beside the list, which keeps its place; under that, in its place.
+  const wide = useWide();
+  const beside = wide && open !== undefined;
+  const listShown = open === undefined || wide;
   const named = useRef<HTMLHeadingElement>(null);
   // Where the list was scrolled to, kept while it's shown, and the job whose title takes focus
   // back on the list once it's drawn: the one just closed.
   const listScroll = useRef(0);
   const before = useRef(open);
+  const wasWide = useRef(wide);
   const [returning, setReturning] = useState<string>();
   const returned = useCallback(() => {
     setReturning(undefined);
@@ -156,32 +162,40 @@ export function JobsPage({
   const addressOf = useCallback((id: string) => jobsAddress(search, id), [search]);
 
   useEffect(() => {
-    if (open !== undefined) return;
-    // Not once a job is open: the page grown shorter under the list scrolls it too.
+    if (!listShown) return;
+    // Not once a job takes the list's place: the page grown shorter under the list scrolls it too.
     const keep = () => {
-      if (openOf(location.hash) === undefined) listScroll.current = scrollY;
+      if (openOf(location.hash) === undefined || isWide()) listScroll.current = scrollY;
     };
     keep();
     addEventListener('scroll', keep, { passive: true });
     return () => {
       removeEventListener('scroll', keep);
     };
-  }, [open]);
+  }, [listShown]);
 
   // A job opened shows from its top, with focus on its title; back on the list, the list is
-  // where it was, and the job's title takes focus.
+  // where it was, and the job's title takes focus. Beside the list, the list hasn't moved.
   useLayoutEffect(() => {
     const was = before.current;
+    const widened = wasWide.current !== wide;
     before.current = open;
-    if (was === open || shown.is !== 'shown') return;
+    wasWide.current = wide;
+    if (shown.is !== 'shown') return;
+    // The window crossing 1440px with a job open: the job takes the list's place from its top,
+    // or the list comes back beside it where it was.
+    if (was === open) {
+      if (open !== undefined && widened) scrollTo(0, wide ? listScroll.current : 0);
+      return;
+    }
     if (open !== undefined) {
-      scrollTo(0, 0);
+      if (!wide) scrollTo(0, 0);
       named.current?.focus({ preventScroll: true });
     } else if (was !== undefined) {
-      scrollTo(0, listScroll.current);
+      if (!wide) scrollTo(0, listScroll.current);
       setReturning(was);
     }
-  }, [open, shown.is]);
+  }, [open, shown.is, wide]);
 
   useEffect(() => {
     const gone = new AbortController();
@@ -250,20 +264,25 @@ export function JobsPage({
   if (shown.is === 'failed') {
     return <Failure error={ERRORS.jobsUnread} className={styles['problem']} step="jobs" />;
   }
-  if (open !== undefined) {
+  const detail = (id: string) => (
+    <JobDetail
+      key={id}
+      job={shown.jobs.find((each) => each.id === id) ?? 'gone'}
+      scores={shown.scores}
+      postings={postings}
+      readAt={shown.readAt}
+      back={jobsAddress(search)}
+      beside={beside}
+      heading={named}
+      find={find}
+      queued={inQueue.get(id)}
+      add={addToQueue}
+    />
+  );
+  if (open !== undefined && !beside) {
     return (
       <div className={styles['feed']}>
-        <JobDetail
-          job={shown.jobs.find(({ id }) => id === open) ?? 'gone'}
-          scores={shown.scores}
-          postings={postings}
-          readAt={shown.readAt}
-          back={jobsAddress(search)}
-          heading={named}
-          find={find}
-          queued={inQueue.get(open)}
-          add={addToQueue}
-        />
+        {detail(open)}
         <Toasts />
       </div>
     );
@@ -330,26 +349,31 @@ export function JobsPage({
           </Button>
         )}
       </div>
-      {found.length === 0 ? (
-        <NothingFound
-          title="No jobs match this search."
-          action={{ label: 'Clear search', onPress: clear }}
-        >
-          Try fewer words, or fewer filters.
-        </NothingFound>
-      ) : (
-        <FeedList
-          jobs={found}
-          since={shown.since}
-          scores={shown.scores}
-          addressOf={addressOf}
-          focusOn={returning}
-          onFocused={returned}
-          find={find}
-          queued={inQueue}
-          add={addToQueue}
-        />
-      )}
+      {/* One element open or not, so the list stays as it is when a job opens beside it. */}
+      <div className={beside ? styles['beside'] : undefined}>
+        {found.length === 0 ? (
+          <NothingFound
+            title="No jobs match this search."
+            action={{ label: 'Clear search', onPress: clear }}
+          >
+            Try fewer words, or fewer filters.
+          </NothingFound>
+        ) : (
+          <FeedList
+            jobs={found}
+            since={shown.since}
+            scores={shown.scores}
+            addressOf={addressOf}
+            current={open}
+            focusOn={returning}
+            onFocused={returned}
+            find={find}
+            queued={inQueue}
+            add={addToQueue}
+          />
+        )}
+        {beside && detail(open)}
+      </div>
       <Toasts />
     </div>
   );
