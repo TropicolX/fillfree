@@ -7,13 +7,20 @@ import { setAs, widthOf, type Face } from './fonts';
  * the spaces it ends on left out.
  */
 
-/** A stretch of a paragraph in one face and size, linked to `link` if it's given. */
+/** A colour as six hex digits, "#1F3B57". */
+export type Colour = `#${string}`;
+
+/**
+ * A stretch of a paragraph in one face and size, linked to `link` if it's given, in black unless
+ * `colour` says otherwise.
+ */
 export interface Run {
   readonly text: string;
   readonly face: Face;
   readonly size: number;
   /** An address the text opens: a web page ("https://…"), an email ("mailto:…") or a phone. */
   readonly link?: string;
+  readonly colour?: Colour;
 }
 
 /** A run's part of a line: its text as set, where it starts and how wide it is, in points. */

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { widthOf } from './fonts';
 import { INTER_FOR_TESTS } from './inter.fixture';
-import { flow, type Block, type Frame, type Placed } from './flow';
+import { depthOf, flow, type Block, type Frame, type Placed } from './flow';
 import { linesOf, type Line, type Run } from './lines';
 import type * as Lines from './lines';
 
@@ -152,6 +152,32 @@ describe('blocks laid down a column', () => {
       ['1 of 3', '2 of 3', '3 of 3'],
       ['rule 300'],
     ]);
+  });
+
+  it('draws a rule in its colour, and black where it has none', () => {
+    const navy: Block = { kind: 'rule', thickness: 1, colour: '#1f3b57' };
+    const [placed = []] = flow([navy, { kind: 'rule', thickness: 1 }], frames(3));
+    expect(placed.map((item) => (item.kind === 'rule' ? item.colour : 'text'))).toEqual([
+      '#1f3b57',
+      undefined,
+    ]);
+  });
+
+  it('measures how far blocks reach laid whole, as a frame that just holds them', () => {
+    const blocks: Block[] = [
+      { kind: 'space', height: 30 },
+      heading('A heading'),
+      { kind: 'space', height: 4 },
+      { kind: 'rule', thickness: 0.6 },
+      lines(3),
+    ];
+    const depth = depthOf(blocks, 300);
+    // Space at the top dropped, as a frame drops it: a heading's line, 4, the rule and three lines.
+    expect(depth).toBeCloseTo(LEADING + 4 + 0.6 + 3 * LEADING, 9);
+    const frameOf = (height: number) => (): Frame => ({ x: 56, y: 40, width: 300, height });
+    expect(flow(blocks, frameOf(depth))).toHaveLength(1);
+    expect(flow(blocks, frameOf(depth - 0.5))).toHaveLength(2);
+    expect(depthOf([], 300)).toBe(0);
   });
 
   it('sets a line’s end flush right on its first line, and its start in the width left', () => {

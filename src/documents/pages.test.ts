@@ -77,6 +77,28 @@ describe('a document’s pages', () => {
     expect(topOf(pages[0]?.placed ?? [])).toBeCloseTo(topOf(pages[1]?.placed ?? []) + 144, 9);
   });
 
+  it('draws what’s behind the first page first, under its text, and on no other page', () => {
+    const layout: Layout = {
+      paper: A4,
+      first: { main: frame(56, 56, 2) },
+      rest: { main: frame(56, 56, 2) },
+      behind: [{ x: 0, y: 0, width: A4.width, height: 120, colour: '#1f3b57' }],
+    };
+    const { pages } = pagesOf(layout, { main: [lines('main', 3)] });
+    expect(pages.map(({ placed }) => placed.map((item) => item.kind))).toEqual([
+      ['rule', 'text', 'text'],
+      ['text'],
+    ]);
+    expect(pages[0]?.placed[0]).toEqual({
+      kind: 'rule',
+      x: 0,
+      y: 0,
+      width: A4.width,
+      thickness: 120,
+      colour: '#1f3b57',
+    });
+  });
+
   it('keeps a flow with no frame after the first page to it, and names it if it runs over', () => {
     const layout: Layout = {
       paper: LETTER,

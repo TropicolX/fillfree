@@ -1,6 +1,7 @@
 import { countryOfProfile } from '../jobs/other-boards';
 import type { Profile } from '../profiles/profile';
-import { flow, type Block, type Frame, type Placed } from './flow';
+import { flow, type Block, type Frame, type Placed, type PlacedRule } from './flow';
+import type { Colour } from './lines';
 
 /*
  * A document's pages: its flows (the main column, a side one, a header) each laid down its own
@@ -37,11 +38,24 @@ export const paperFor = (profile: Profile): Paper => paperForCountry(countryOfPr
 /** Where each flow goes on a page, by the flow's name. */
 export type Frames = Readonly<Record<string, Frame>>;
 
-/** A document's paper, and its flows' frames on the first page and on every page after. */
+/** A rectangle of colour, in points from a page's top left. */
+export interface Fill {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly colour: Colour;
+}
+
+/**
+ * A document's paper, its flows' frames on the first page and on every page after, and what's
+ * drawn behind the first page's text, as a band of colour under a header.
+ */
 export interface Layout {
   readonly paper: Paper;
   readonly first: Frames;
   readonly rest: Frames;
+  readonly behind?: readonly Fill[];
 }
 
 export interface Page {
@@ -84,9 +98,17 @@ export function pagesOf(layout: Layout, flows: Readonly<Record<string, readonly 
     }
   }
   const count = Math.max(1, ...framed.map((frames) => frames.length));
+  const behind = (layout.behind ?? []).map(({ x, y, width, height, colour }): PlacedRule => ({
+    kind: 'rule',
+    x,
+    y,
+    width,
+    thickness: height,
+    colour,
+  }));
   const pages = Array.from({ length: count }, (_, page) => ({
     paper: layout.paper,
-    placed: framed.flatMap((frames) => frames[page] ?? []),
+    placed: [...(page === 0 ? behind : []), ...framed.flatMap((frames) => frames[page] ?? [])],
   }));
   return { pages, overflow };
 }
