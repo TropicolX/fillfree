@@ -64,6 +64,12 @@ export interface Field {
   /** Disabled or read-only: the person can't change it, so neither does fillfree. */
   locked: boolean;
   limits: FieldLimits;
+  /**
+   * A choice the page holds as its own markup sets it, which no one chose: a list on the option it
+   * opens on, a box ticked from the start. Read for the browser's own lists, radios and boxes;
+   * left out for anything else, and where it holds no choice.
+   */
+  byDefault?: true;
 }
 
 const INPUT_KINDS: Record<string, FieldKind> = {
@@ -283,6 +289,36 @@ function holderOf(members: readonly Element[]): Element | null {
   return holder;
 }
 
+/**
+ * Whether the browser's own list, radios or boxes hold the choice their markup sets: each box or
+ * radio as its `checked` attribute has it, and a list on the options its `selected` attributes
+ * name, or on its first where none does, as a list opens on its first. Something chosen since
+ * differs, as scripts that draw a form set what it opens on only as they first draw it.
+ */
+function asMarkupSets(controls: readonly Element[]): boolean {
+  return controls.every((control) => {
+    if (control instanceof HTMLSelectElement) {
+      const options = [...control.options];
+      return options.some((option) => option.defaultSelected)
+        ? options.every((option) => option.selected === option.defaultSelected)
+        : !control.multiple && control.selectedIndex === 0;
+    }
+    return control instanceof HTMLInputElement && control.checked === control.defaultChecked;
+  });
+}
+
+/** Whether the browser's own list, radios or boxes hold a choice: an option with a value, a tick. */
+const holdChoice = (controls: readonly Element[]) =>
+  controls.some((control) =>
+    control instanceof HTMLSelectElement
+      ? [...control.selectedOptions].some((option) => option.value !== '')
+      : control instanceof HTMLInputElement && control.checked,
+  );
+
+/** `byDefault` for a field's controls, where they hold a choice as their markup sets it. */
+const byDefault = (controls: readonly Element[]): Pick<Field, 'byDefault'> =>
+  holdChoice(controls) && asMarkupSets(controls) ? { byDefault: true } : {};
+
 function groupField(members: Element[], ids: ElementIds): Field {
   const [first] = members as [Element, ...Element[]];
   const holder = holderOf(members);
@@ -324,6 +360,7 @@ function groupField(members: Element[], ids: ElementIds): Field {
       starDrawn(first, members),
     locked: members.every(locked),
     limits: {},
+    ...byDefault(members),
   };
 }
 
@@ -350,6 +387,7 @@ function loneField(element: Element, id: string): Field {
       starDrawn(element),
     locked: locked(element),
     limits: limitsOf(element),
+    ...byDefault([element]),
   };
 }
 
@@ -372,6 +410,7 @@ function acknowledgement(radio: HTMLInputElement, id: string): Field {
     required: isMarked(question.group) || radio.required || starDrawn(radio, [radio]),
     locked: locked(radio),
     limits: {},
+    ...byDefault([radio]),
   };
 }
 

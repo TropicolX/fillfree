@@ -107,8 +107,8 @@ export type Ending =
 
 /**
  * What the runs in one tab remember between them: whether any page of the application there held
- * new words (`newWords`), so auto-submit never sends a draft from a step the form has moved past,
- * in this run or an earlier one, and the job those words were for.
+ * a new answer (`newWords`), so auto-submit never sends a draft or a model's choice from a step
+ * the form has moved past, in this run or an earlier one, and the job those were for.
  */
 export interface Remembered {
   newWords: boolean;
