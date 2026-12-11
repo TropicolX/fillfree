@@ -400,11 +400,12 @@ describe('one application’s run in the queue', () => {
         { state: 'paused', why: 'site-access', site: 'https://careers.northwind.example/apply/7' },
       ],
       [
+        // Its AI's words, marked as its AI's.
         ended({ why: 'asked', ask: { said: 'Which office?' } }),
-        { state: 'paused', why: 'asked', question: 'Which office?' },
+        { state: 'paused', why: 'asked', question: 'Which office?', byAi: true },
       ],
       [
-        // Its fields: the first, in the form's words, as the row has kept a question so far.
+        // Its fields: the first, in the form's words, and how many, for its row to count.
         ended({
           why: 'asked',
           ask: {
@@ -414,6 +415,10 @@ describe('one application’s run in the queue', () => {
             ],
           },
         }),
+        { state: 'paused', why: 'asked', question: 'Office', questions: 2 },
+      ],
+      [
+        ended({ why: 'asked', ask: { fields: [{ id: 'e4', words: 'Office' }] } }),
         { state: 'paused', why: 'asked', question: 'Office' },
       ],
       [

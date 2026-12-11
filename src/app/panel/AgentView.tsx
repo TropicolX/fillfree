@@ -6,6 +6,7 @@ import { OneForYou } from '../../ui/components/OneForYou';
 import { ErrorCode } from '../../errors/Failure';
 import type { AgentShown } from './agent-panel';
 import { agentStatus, handOverOf } from './agent-words';
+import { AskedFields } from './AskedFields';
 import styles from './application.module.css';
 import own from './agent-view.module.css';
 
@@ -98,7 +99,9 @@ export function AgentView({
             else if (site !== undefined) onAllow(site);
             else onCarryOn();
           }}
-        />
+        >
+          {handOver.ask !== undefined && <AskedFields ask={handOver.ask} />}
+        </OneForYou>
       )}
       {lines.length > 0 && (
         <div className={styles['log']}>

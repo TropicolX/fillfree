@@ -1,0 +1,55 @@
+/*
+ * What a run stopped for, on its card (DESIGN.md section 6): the form's questions, then a count,
+ * over a hairline, so the card's own question under it isn't read as one more of the form's.
+ */
+.asked,
+.said {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-2-5);
+  border-bottom: var(--border-hairline) solid var(--attention-border);
+}
+
+.asked {
+  gap: var(--space-2);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The form's own words, which can hold a URL or other long unbroken text: what to answer. */
+.field {
+  color: var(--panel-text);
+  font: var(--type-question);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-caption-wrap);
+}
+
+/* Its AI's words, where it named no field: under whose they are. */
+.said {
+  gap: var(--space-1);
+}
+
+.whose {
+  color: var(--attention-caption);
+  font: var(--type-label);
+}
+
+.words {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-question);
+  overflow-wrap: anywhere;
+}

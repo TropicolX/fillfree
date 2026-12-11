@@ -111,6 +111,22 @@ describe('the queue’s words', () => {
         'needs-you',
         'It needs you for this: “Which office would you work from?”',
       ],
+      // A count where there are more; its AI's words said to be its AI's (DESIGN 6).
+      [
+        { state: 'paused', why: 'asked', question: 'Office', questions: 3 },
+        'needs-you',
+        'It needs you for 3 questions on the page.',
+      ],
+      [
+        {
+          state: 'paused',
+          why: 'asked',
+          question: 'Which office would you work from?',
+          byAi: true,
+        },
+        'needs-you',
+        'Your AI asks: “Which office would you work from?”',
+      ],
       [{ state: 'paused', why: 'asked' }, 'needs-you', 'It has a question only you can answer.'],
       // Each named, as the agent's card names them (DESIGN 6).
       [

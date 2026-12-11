@@ -190,6 +190,51 @@ describe('the agent’s run in the side panel', () => {
     ]);
   });
 
+  it('names each field it stopped for in the form’s words, five at most, and carries on (DESIGN 6)', async () => {
+    const asked = (count: number) =>
+      ended({
+        why: 'asked',
+        ask: {
+          fields: [
+            { id: 'e1', words: 'Current (or most recent) company' },
+            ...Array.from({ length: count - 1 }, (_, at) => ({
+              id: `e${String(at + 2)}`,
+              words: `Harbour question ${String(at + 2)}`,
+            })),
+          ],
+        },
+      });
+    const { pressed, draw } = show(asked(1));
+    const card = page.getByRole('region', { name: 'One for you' });
+
+    await expect
+      .element(card.getByRole('listitem'))
+      .toHaveTextContent('“Current (or most recent) company”');
+    await expect.element(card.getByText('Answered it on the page?')).toBeVisible();
+    await card.getByRole('button', { name: 'Carry on' }).click();
+
+    draw(asked(7));
+    expect(card.getByRole('listitem').elements()).toHaveLength(5);
+    await expect.element(card.getByText('And 2 more on the page.')).toBeVisible();
+    await expect.element(card.getByText('Answered them on the page?')).toBeVisible();
+    expect(pressed).toEqual(['carry on']);
+  });
+
+  it('shows its AI’s words as its AI’s, where it named no field on the page', async () => {
+    show(ended({ why: 'asked', ask: { said: 'Which of your two work samples should go in?' } }));
+    const card = page.getByRole('region', { name: 'One for you' });
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Your AI stopped to ask you something.');
+    await expect.element(card.getByText('In your AI’s words')).toBeVisible();
+    await expect
+      .element(card.getByText('Which of your two work samples should go in?', { exact: true }))
+      .toBeVisible();
+    await expect.element(card.getByText('Done what it asks?')).toBeVisible();
+    expect(card.getByRole('listitem').elements()).toHaveLength(0);
+  });
+
   it('stops for the assessments on a page, naming each, with no way to skip: carrying on goes past them (DESIGN 6)', async () => {
     const found = [
       { assessment: 'timed', label: 'Start the 30-minute test' },

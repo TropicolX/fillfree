@@ -74,7 +74,7 @@ export const clock = (at: number) => {
 /** Why a paused application needs the person, in a sentence. */
 function pausedWords(
   why: string,
-  { address, site, question, noAi, assessments }: QueueItem,
+  { address, site, question, questions, byAi, noAi, assessments }: QueueItem,
 ): string {
   switch (why) {
     case 'ready-to-submit':
@@ -96,10 +96,14 @@ function pausedWords(
     case 'stopped-before-submit':
       return 'fillfree stopped before submitting. Nothing was sent.';
     case 'asked':
-      // As the panel says it, where the row kept the question; a row from before it did, without.
-      return question === undefined
-        ? 'It has a question only you can answer.'
-        : `It needs you for this: ${quoted(question)}`;
+      // The form's question where there's one, a count where there are more, and its AI's words
+      // said to be its AI's, as a row has no card to put them under (DESIGN 6, "The agent's stop
+      // for the person's answers"); a row from before it kept the question, without.
+      if (question === undefined) return 'It has a question only you can answer.';
+      if (byAi === true) return `Your AI asks: ${quoted(question)}`;
+      return questions === undefined
+        ? `It needs you for this: ${quoted(question)}`
+        : `It needs you for ${String(questions)} questions on the page.`;
     case 'assessment': {
       // Each named, as the agent's card names them (DESIGN 6, "An assessment").
       const found = (assessments ?? []).map((assessment) => ({ assessment }));

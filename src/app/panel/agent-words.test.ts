@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ProviderError, type ProviderErrorKind } from '../../ai/errors';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { scriptedProvider } from '../../ai/scripted-provider';
-import type { Ending } from '../../agent/loop';
+import type { Ask, Ending } from '../../agent/loop';
 import type { AgentState } from './agent-run';
 import { agentStatus, failedSaid, handOverOf, movedLine } from './agent-words';
 
@@ -215,27 +215,35 @@ describe('what the panel says of the agent’s run', () => {
     );
   });
 
-  it('quotes a question the agent has for the person on one short line', () => {
-    const question = `Which sample?\n${'Pick one of the two links. '.repeat(10)}`;
+  it('counts the questions it stopped for, which the card names, and never puts its AI’s words as the form’s', () => {
+    const company = { id: 'e4', words: 'Current (or most recent) company' };
+    const privacy = { id: 'e9', words: 'Privacy notice' };
+    const status = (ask: Ask) => agentStatus(ended({ why: 'asked', ask }));
 
-    const words = agentStatus(ended({ why: 'asked', ask: { said: question } }));
-
-    expect(words).toMatch(/^It needs you for this: “Which sample\? Pick one .*…”$/);
-    expect(words).not.toContain('\n');
-    expect(words.length).toBeLessThanOrEqual('It needs you for this: “”'.length + 160);
+    expect(status({ fields: [company] })).toBe('It needs you for a question on the page.');
+    expect(status({ fields: [company, privacy] })).toBe(
+      'It needs you for 2 questions on the page.',
+    );
+    expect(status({ said: 'Which of your two work samples should go in?' })).toBe(
+      'Your AI stopped to ask you something.',
+    );
   });
 
-  it('says a field it stopped for in the form’s words', () => {
-    const ask = {
-      fields: [
-        { id: 'e4', words: 'Current (or most recent) company' },
-        { id: 'e9', words: 'Privacy notice' },
-      ],
-    } as const;
+  it('asks on its card whether they answered the fields on the page, or did what its AI asks', () => {
+    const company = { id: 'e4', words: 'Current (or most recent) company' };
+    const privacy = { id: 'e9', words: 'Privacy notice' };
+    const card = (ask: Ask) => handOverOf(ended({ why: 'asked', ask }));
+    const goesOn = { go: 'Carry on', caption: 'fillfree goes on from where the page is now.' };
 
-    expect(agentStatus(ended({ why: 'asked', ask }))).toBe(
-      'It needs you for this: “Current (or most recent) company”',
-    );
+    expect(card({ fields: [company] })).toEqual({
+      question: 'Answered it on the page?',
+      ...goesOn,
+      ask: { fields: [company] },
+    });
+    expect(card({ fields: [company, privacy] })).toMatchObject({
+      question: 'Answered them on the page?',
+    });
+    expect(card({ said: 'Which sample?' })).toMatchObject({ question: 'Done what it asks?' });
   });
 });
 
