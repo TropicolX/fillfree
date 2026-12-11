@@ -107,7 +107,7 @@ describe('their AI picks a page’s closed questions', () => {
     expect(system?.content).not.toContain('STCW');
   });
 
-  it('asks nothing where every question asks who they are', () => {
+  it('asks nothing where every question is one only they tell', () => {
     expect(picksTask(ASKED.slice(2), FROM)).toBeUndefined();
   });
 

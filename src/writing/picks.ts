@@ -3,14 +3,15 @@ import { buildMessages } from '../ai/prompt';
 import type { Task } from '../ai/run-task';
 import { answerWords, questionOf, type Standing } from '../bank/standing';
 import { plain } from '../engine/fit';
-import { asksWhoTheyAre } from '../engine/who-they-are';
+import { isTheirsToTell } from '../engine/theirs-to-tell';
 import type { Profile } from '../profiles/profile';
 
 /*
  * The closed questions on a run's page that code can't answer (a list, a yes or no, one of a few,
  * boxes to tick), picked by the person's AI from their resume and the answers they saved: one
- * request a page. Code keeps every question about who they are out of it, and sends nothing they
- * saved about that. It takes a pick only where each choice is one the question has, word for
+ * request a page. Code keeps every question only they tell out of it (who they are, their age,
+ * their health and the rest fillfree never guesses), and sends nothing they saved about who they
+ * are. It takes a pick only where each choice is one the question has, word for
  * word, and only one where one is asked.
  */
 
@@ -65,7 +66,8 @@ const SYSTEM = [
   'Copy each choice you pick exactly as it is written. A question that takes one choice gets one; ' +
     'one marked "any that apply" may get several.',
   'Never answer a question about gender, being transgender, ethnicity or race, sexual ' +
-    'orientation, religion, pronouns, disability or veteran status.',
+    'orientation, religion, pronouns, disability, veteran status, age, health or caring, a ' +
+    'criminal record, or what they would need at an interview.',
 ].join('\n');
 
 /** What to do, with the month it is, as the model may not know it. */
@@ -182,14 +184,14 @@ export function checkedPicks(asked: readonly ClosedAsked[], { picks }: ModelPick
 }
 
 /**
- * The one request for a page's closed questions, those about who they are left out, or nothing
- * where none is left. Its answer is checked in code (`checkedPicks`).
+ * The one request for a page's closed questions, those only the person tells left out, or
+ * nothing where none is left. Its answer is checked in code (`checkedPicks`).
  */
 export function picksTask(
   asked: readonly ClosedAsked[],
   { profile, saved, job, now }: PickingFrom,
 ): Task<Picked[]> | undefined {
-  const sent = asked.filter(({ question, choices }) => !asksWhoTheyAre(question, choices));
+  const sent = asked.filter(({ question, choices }) => !isTheirsToTell(question, choices));
   if (sent.length === 0) return undefined;
   const pages = [
     { source: "the person's resume", text: resumeText(profile) },
