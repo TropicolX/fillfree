@@ -1,4 +1,5 @@
-import { drawnText } from '../../documents/fonts';
+import { drawnText, stretchesOf } from '../../documents/fonts';
+import type { PlacedText } from '../../documents/flow';
 import type { Page } from '../../documents/pages';
 import type { Faces } from '../../documents/plain';
 import './document-fonts.css';
@@ -30,17 +31,7 @@ export function PagePreview({ page, faces, label }: PagePreviewProps) {
       <rect className={styles['paper']} width={paper.width} height={paper.height} />
       {placed.map((item, at) =>
         item.kind === 'text' ? (
-          <text
-            key={at}
-            className={styles['ink']}
-            x={item.x}
-            y={item.baseline}
-            fontSize={item.run.size}
-            fontWeight={item.run.face === faces.bold ? 700 : 400}
-            xmlSpace="preserve"
-          >
-            {drawnText(item.run.face, item.text)}
-          </text>
+          <RunPreview key={at} item={item} bold={item.run.face === faces.bold} />
         ) : (
           <rect
             key={at}
@@ -53,5 +44,58 @@ export function PagePreview({ page, faces, label }: PagePreviewProps) {
         ),
       )}
     </svg>
+  );
+}
+
+/**
+ * A run of text. A character the typeface has nothing for is drawn as the mark the PDF prints in
+ * its place, from the same file, as the browser would otherwise draw it in another font, and the
+ * text after it starts where the PDF sets it. The character stays in the text, unpainted, for a
+ * screen reader to read and a copy to keep, and the mark is hidden from assistive tech.
+ */
+function RunPreview({ item, bold }: { readonly item: PlacedText; readonly bold: boolean }) {
+  const { face, size } = item.run;
+  const stretches = stretchesOf(face, item.text, size);
+  const marks = stretches.flatMap((stretch, at) => ('mark' in stretch ? [{ at, ...stretch }] : []));
+  const text = (
+    <text
+      className={styles['ink']}
+      x={item.x}
+      y={item.baseline}
+      fontSize={size}
+      fontWeight={bold ? 700 : 400}
+      xmlSpace="preserve"
+    >
+      {marks.length === 0
+        ? drawnText(face, item.text)
+        : stretches.map((stretch, at) => (
+            <tspan
+              key={at}
+              x={item.x + stretch.x}
+              className={'mark' in stretch ? styles['unpainted'] : undefined}
+            >
+              {stretch.text}
+            </tspan>
+          ))}
+    </text>
+  );
+  if (marks.length === 0) return text;
+  return (
+    <g>
+      {text}
+      {marks.map(({ at, x, mark, unitsPerEm }) => {
+        const scale = size / unitsPerEm;
+        const place = `translate(${String(item.x + x)} ${String(item.baseline)})`;
+        return (
+          <path
+            key={at}
+            aria-hidden="true"
+            className={styles['ink']}
+            transform={`${place} scale(${String(scale)} ${String(-scale)})`}
+            d={mark}
+          />
+        );
+      })}
+    </g>
   );
 }

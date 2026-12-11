@@ -121,6 +121,68 @@ describe('a page drawn as it prints', () => {
     expect(misplaced(svg, page)).toEqual([]);
   });
 
+  it('draws a character the typeface has nothing for as the mark the PDF prints for it', async () => {
+    const headline = 'Pilot ★ deck officer ✓';
+    const [page] = pagesFor(Profile.parse({ ...LINNEA, headline }));
+    if (page === undefined) throw new Error('no page');
+    const run = textsOf(page).find((item) => item.text === headline);
+    if (run === undefined) throw new Error('no headline');
+    const svg = await drawn(page);
+    const element = [...svg.querySelectorAll('text')].find((each) =>
+      each.textContent.startsWith('Pilot'),
+    );
+    // Each stays in the text, for a screen reader, but isn't painted there in another font.
+    expect(element?.textContent).toBe(headline);
+    const unpainted = [...(element?.querySelectorAll('tspan') ?? [])].filter(
+      (tspan) => getComputedStyle(tspan).fillOpacity === '0',
+    );
+    expect(unpainted.map((tspan) => tspan.textContent)).toEqual(['\u2605', '\u2713']);
+
+    // Where the PDF sets each glyph: the run laid out whole, as fontkit lays it out for the PDF.
+    const { font } = run.run.face.files[0] ?? {};
+    if (font === undefined) throw new Error('no font');
+    const scale = run.run.size / font.unitsPerEm;
+    const { glyphs, positions } = font.layout(headline);
+    const starts = positions.map(
+      (_, at) =>
+        run.x + positions.slice(0, at).reduce((sum, { xAdvance }) => sum + xAdvance, 0) * scale,
+    );
+    const markAt = glyphs.flatMap((glyph, at) => (glyph.id === 0 ? [at] : []));
+    expect(markAt).toHaveLength(2);
+
+    // Each mark is the font's own, drawn where the PDF prints it.
+    const notdef = font.getGlyph(0);
+    const box = svg.getBoundingClientRect();
+    const points = box.width / page.paper.width;
+    // Firefox gives an element's box to 1/60 of a pixel.
+    const near = 1 / 60 / points;
+    const marks = [...svg.querySelectorAll('path')];
+    expect(marks.map((mark) => [mark.getAttribute('d'), mark.getAttribute('aria-hidden')])).toEqual(
+      [
+        [notdef.path.toSVG(), 'true'],
+        [notdef.path.toSVG(), 'true'],
+      ],
+    );
+    const off = marks.flatMap((mark, index) => {
+      const drawnAt = mark.getBoundingClientRect();
+      const left = (drawnAt.left - box.left) / points;
+      const top = (drawnAt.top - box.top) / points;
+      const x = (starts[markAt[index] ?? 0] ?? 0) + notdef.bbox.minX * scale;
+      const y = run.baseline - notdef.bbox.maxY * scale;
+      return Math.abs(left - x) > near || Math.abs(top - y) > near
+        ? [`${String([left, top])} for ${String([x, y])}`]
+        : [];
+    });
+    expect(off).toEqual([]);
+
+    // The text after the first starts where the PDF sets it, and ends where the second is.
+    const [star, tick] = markAt;
+    const after = element?.getStartPositionOfChar('Pilot \u2605'.length).x ?? 0;
+    const end = element?.getEndPositionOfChar(headline.length - 2).x ?? 0;
+    expect(Math.abs(after - (starts[(star ?? 0) + 1] ?? 0))).toBeLessThan(START);
+    expect(Math.abs(end - (starts[tick ?? 0] ?? 0))).toBeLessThan(WIDTH);
+  });
+
   it('sets bold runs in bold, and draws a rule as a bar across the column', async () => {
     const [page] = pagesFor(LINNEA);
     const svg = await drawn(page);

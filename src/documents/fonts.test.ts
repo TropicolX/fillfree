@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lacks, piecesOf, setAs, widthOf } from './fonts';
+import { lacks, piecesOf, setAs, stretchesOf, widthOf } from './fonts';
 import { SCRIPTS } from './inter';
 import { INTER_FOR_TESTS } from './inter.fixture';
 
@@ -57,5 +57,26 @@ describe('the fonts documents are set in', () => {
       '\u2764',
       '\u2192',
     ]);
+  });
+
+  it('draws a character none of the files has as the mark for a missing glyph, at its advance', () => {
+    expect(stretchesOf(regular, setAs('\u0141ukasz re\u2011use'), 10)).toEqual([
+      { x: 0, text: '\u0141ukasz re-use' },
+    ]);
+    const mark = regular.files[0]?.font.getGlyph(0).path.toSVG();
+    const stretches = stretchesOf(regular, 'Ystad \u2605 pilot \u738B\u6E2F', 10);
+    expect(stretches).toEqual([
+      { x: 0, text: 'Ystad ' },
+      { x: widthOf(regular, 'Ystad ', 10), text: '\u2605', mark, unitsPerEm: 2048 },
+      { x: expect.any(Number) as number, text: ' pilot ' },
+      { x: expect.any(Number) as number, text: '\u738B', mark, unitsPerEm: 2048 },
+      { x: expect.any(Number) as number, text: '\u6E2F', mark, unitsPerEm: 2048 },
+    ]);
+    // Inter's mark is 1,344 units wide: the text after it starts that far on.
+    const [, star, pilot, king, harbour] = stretches.map(({ x }) => x);
+    expect([pilot, harbour].map((x, at) => (x ?? 0) - ([star, king][at] ?? 0))).toEqual([
+      6.5625, 6.5625,
+    ]);
+    expect(king).toBeCloseTo((pilot ?? 0) + widthOf(regular, ' pilot ', 10), 9);
   });
 });
