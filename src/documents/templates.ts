@@ -1,6 +1,7 @@
 import type { Profile } from '../profiles/profile';
 import { banner } from './banner';
 import { classic } from './classic';
+import { compact } from './compact';
 import { plain, type Faces, type SetResume } from './plain';
 import type { TemplateId } from './template-ids';
 import { timeline } from './timeline';
@@ -22,6 +23,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
   banner: { name: 'Banner', typeface: 'inter', set: banner },
   timeline: { name: 'Timeline', typeface: 'inter', set: timeline },
   classic: { name: 'Classic', typeface: 'source-serif', set: classic },
+  compact: { name: 'Compact', typeface: 'inter', set: compact },
 };
 
 /** Each typeface's faces, for every template to be set in its own. */

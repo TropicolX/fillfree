@@ -45,8 +45,6 @@ export interface Scale {
   readonly body: Type;
 }
 
-const SIDES = 54;
-const ENDS = 50;
 const BULLET = '\u2022';
 
 /** An entry's parts: its first line's start and dates, then what's under it. */
@@ -58,9 +56,16 @@ interface Entry {
   readonly highlights?: readonly string[];
 }
 
-/** The sizes, colours and rule a template sets the parts every resume has in. */
+/** The space above each section's heading, and between one entry and the next, in points. */
+export interface Gaps {
+  readonly section: number;
+  readonly entry: number;
+}
+
+/** The sizes, spaces, colours and rule a template sets the parts every resume has in. */
 export interface Look {
   readonly type: Scale;
+  readonly gaps: Gaps;
   /** Whether the header's lines are centred, not set from the left. */
   readonly centred?: boolean;
   /** The header's text: the name, the headline and the contact line. */
@@ -88,8 +93,18 @@ export const PLAIN: Look = {
     small: { size: 9.5, leading: 13 },
     body: { size: 10, leading: 14 },
   },
+  gaps: { section: 18, entry: 10 },
   rule: 0.6,
 };
+
+/** A page's margins, in points: at its left and right, and at its top and foot. */
+export interface Margins {
+  readonly sides: number;
+  readonly ends: number;
+}
+
+/** Plain's margins. */
+const MARGINS: Margins = { sides: 54, ends: 50 };
 
 /** Between the column's dates and names and the text beside them. */
 const GUTTER = 12;
@@ -100,7 +115,7 @@ export interface Parts {
   readonly body: readonly Block[];
 }
 
-/** `profile`'s parts as Plain sets them, in `faces`, in the sizes, colours and rule of `look`. */
+/** `profile`'s parts as Plain sets them, in `faces`, in `look`. */
 export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look = PLAIN): Parts {
   const run = (text: string, face: Face, { size }: Type, link?: string, colour?: Colour): Run => ({
     text,
@@ -153,7 +168,7 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
     body.length === 0
       ? []
       : [
-          space(18),
+          space(look.gaps.section),
           line([run(name, bold, type.heading, undefined, look.headings)], type.heading, true),
           space(2),
           {
@@ -191,7 +206,7 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
     ];
   };
   const entries = (list: readonly Entry[]): Block[] =>
-    list.flatMap((each, at) => (at === 0 ? entry(each) : [space(10), ...entry(each)]));
+    list.flatMap((each, at) => (at === 0 ? entry(each) : [space(look.gaps.entry), ...entry(each)]));
 
   /** A bold name, and ", " and the rest in regular where there's a rest. */
   const named = (name: string, rest: string, link?: string): Run[] => {
@@ -357,17 +372,22 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
 }
 
 /**
- * `profile` set as Plain sets it, in `faces`: one frame, its header at the top; or in another look
- * of the same measures.
+ * `profile` set as Plain sets it, in `faces`: one frame, its header at the top; or in another look,
+ * inside other margins.
  */
-export function plain(profile: Profile, faces: Faces, look: Look = PLAIN): SetResume {
+export function plain(
+  profile: Profile,
+  faces: Faces,
+  look: Look = PLAIN,
+  { sides, ends }: Margins = MARGINS,
+): SetResume {
   const { header, body } = partsOf(profile, faces, look);
   const paper = paperFor(profile);
   const frame = {
-    x: SIDES,
-    y: ENDS,
-    width: paper.width - 2 * SIDES,
-    height: paper.height - 2 * ENDS,
+    x: sides,
+    y: ends,
+    width: paper.width - 2 * sides,
+    height: paper.height - 2 * ends,
   };
   const main = [...header, ...body];
   return { layout: { paper, first: { main: frame }, rest: { main: frame } }, flows: { main } };
