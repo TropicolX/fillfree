@@ -103,6 +103,25 @@ describe('what a queue asks before it starts', () => {
     expect(asks.asked.map(({ field: { label } }) => label)).toEqual(['Desired salary band']);
   });
 
+  it('leaves years in the kind of role to the run, which answers them from the jobs their AI names', () => {
+    const role = 'How many years of experience do you have in this type of role?';
+    const sonar = 'How many years of experience do you have with sonar?';
+
+    const asks = asksOf(
+      [
+        asked(role, 'years', ['1'], 'missing'),
+        asked('Years of relevant experience', 'years', ['1'], 'missing'),
+        // Years with a skill the resume can't date are still theirs to give before the run.
+        asked(sonar, 'years', ['1'], 'missing'),
+      ],
+      [waiting('1')],
+      [],
+    );
+
+    expect(asks.cards).toEqual([]);
+    expect(asks.asked.map(({ field: { label } }) => label)).toEqual([sonar]);
+  });
+
   it('asks self-ID questions on their cards, in "answer once"’s order, and in a form’s words what no card answers', () => {
     const queue = ['1', '2'].map(waiting);
 

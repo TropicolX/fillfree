@@ -2,6 +2,7 @@ import type { BankEntry } from '../../bank/entry';
 import type { Standing, StandingTopic } from '../../bank/standing';
 import { entryOf } from '../../engine/entries';
 import { isNeverGuessed, type Topic } from '../../engine/classify';
+import { yearsAsked } from '../../engine/years';
 import type { Answers } from '../../engine/plan';
 import { isSelfIdAnswered, selfIdCardOf } from '../../engine/self-id';
 import { withOwn } from '../answers';
@@ -138,10 +139,12 @@ export interface Told {
  * How a question is asked in its form's words, where it can be before the run: its answer kept
  * under its words for the runs to fill (`keptAs`), from choices or as words. Not a box to tick,
  * whose answer is never kept, nor a list whose choices only its page has: those are asked as
- * the run comes to them.
+ * the run comes to them. Nor years in the kind of role, which the run answers from the jobs
+ * their AI names, and asks of the person only where it can't.
  */
 function ownAsked(each: Asked): OwnAsked | undefined {
   if (each.keptAs === undefined) return undefined;
+  if (each.topic === 'years' && yearsAsked(each.field.label)?.of === 'role') return undefined;
   const ask = askFor({ field: each.field, topic: each.topic, by: 'person', why: each.why }, false);
   return ask?.with === 'buttons' || ask?.with === 'list' || ask?.with === 'words'
     ? { ...each, keptAs: each.keptAs, ask }
