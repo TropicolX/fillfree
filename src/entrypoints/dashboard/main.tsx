@@ -23,6 +23,7 @@ import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
 import { jobReads } from '../../app/job-reads';
 import { FinishSetup } from '../../app/onboarding/FinishSetup';
+import { stillToAnswer } from '../../app/onboarding/answer-once-questions';
 import {
   DOCUMENTS_RESUME_VISIT,
   FROM_SETTINGS,
@@ -491,6 +492,18 @@ async function start() {
         remove: (id) => removeSearch(settings, id),
         restore: (search, at) => restoreSearch(settings, search, at),
       },
+    },
+    // "Answer once"'s questions, opened from settings, and how many are neither answered nor left.
+    savedAnswers: {
+      stillOpen: async () => {
+        const [saved, later, workIn] = await Promise.all([
+          bank.standingAnswers(),
+          settings.get('answersAskLater'),
+          settings.get('workIn'),
+        ]);
+        return stillToAnswer({ saved, later, workIn }).length;
+      },
+      address: browser.runtime.getURL(`/onboarding.html?${FROM_SETTINGS}#/answers`),
     },
     notAsked: {
       read: () => settings.get('notAskedKinds'),

@@ -103,6 +103,7 @@ export function AnswerOnce({
   profiles,
   onFinished,
   onContinue,
+  continueWords = 'Continue',
 }: {
   bar: ReactNode;
   bank: Pick<BankRepository, 'standingAnswers' | 'saveStanding' | 'saveWorkRights'>;
@@ -116,6 +117,8 @@ export function AnswerOnce({
   onFinished: (now: boolean) => void;
   /** Goes on to the next step; `all` says whether every question was answered or left. */
   onContinue: (all: boolean) => void;
+  /** The way on's words: "Back to settings" when settings opened the step. */
+  continueWords?: string;
 }) {
   const [saved, setSaved] = useState<readonly Standing[] | undefined>();
   const [later, setLater] = useState<readonly string[] | undefined>();
@@ -586,7 +589,7 @@ export function AnswerOnce({
                           onContinue(true);
                         }}
                       >
-                        Continue
+                        {continueWords}
                       </Button>
                     </div>
                   </>
@@ -646,7 +649,7 @@ export function AnswerOnce({
                 onContinue(!stillOpen);
               }}
             >
-              Continue
+              {continueWords}
             </Button>
           )}
           <Button variant="link" onPress={() => void skipRest()}>
