@@ -1,0 +1,72 @@
+import { getDocument } from 'pdfjs-dist';
+import { describe, expect, it } from 'vitest';
+import { readPdf } from '../resume/pdf';
+import { INTER_FOR_TESTS } from './inter.fixture';
+import { pagesOf } from './pages';
+import { pdfOf } from './pdf';
+import { plain } from './plain';
+import { LINNEA } from './resume.fixture';
+
+/** Linnea's resume in Plain, as a PDF. */
+const pdf = async () => {
+  const { layout, flows } = plain(LINNEA, INTER_FOR_TESTS);
+  return pdfOf(pagesOf(layout, flows).pages);
+};
+
+/** The PDF's text in the order it holds it, page after page, as a basic ATS parse reads it. */
+const textOf = async (bytes: Uint8Array): Promise<string> => {
+  const task = getDocument({ data: bytes.slice() });
+  try {
+    const document = await task.promise;
+    const texts: string[] = [];
+    for (let number = 1; number <= document.numPages; number++) {
+      const { items } = await (await document.getPage(number)).getTextContent();
+      for (const item of items) if ('str' in item) texts.push(item.str);
+    }
+    return texts.join('\n');
+  } finally {
+    await task.destroy();
+  }
+};
+
+const SECTIONS = [
+  'Summary',
+  'Experience',
+  'Education',
+  'Skills',
+  'Projects',
+  'Certificates',
+  'Languages',
+];
+
+describe('a resume in Plain, as an ATS reads it', () => {
+  it('keeps its sections in order and its contact details whole, in the PDF’s order', async () => {
+    const text = await textOf(await pdf());
+    for (const detail of [
+      'linnea.haverkamp@example.com',
+      '+46 70 123 45 67',
+      'linkedin.com/in/linnea-haverkamp',
+    ]) {
+      expect(text).toContain(detail);
+    }
+    const order = ['Linnea Haverkamp', ...SECTIONS].map((words) => text.indexOf(`${words}\n`));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('reads back in fillfree’s own resume reader: headings, roles, dates and links', async () => {
+    const lines = await readPdf(await pdf());
+    const headings = lines.filter(({ heading }) => heading).map(({ text }) => text);
+    // The headline is set larger than the body text, so the reader takes it as a heading too.
+    expect(headings).toEqual(['Linnea Haverkamp', 'Harbour pilot and deck officer', ...SECTIONS]);
+    const texts = lines.map(({ text }) => text);
+    expect(texts).toContain('Deck officer, Harbour Ferries\tApr 2019 \u2013 Aug 2023');
+    expect(texts).toContain('\u2022 Trained 12 new deck cadets on radar and electronic charts.');
+    const contact = lines.find(({ text }) => text.startsWith('linnea.haverkamp@example.com'));
+    expect(contact?.links).toEqual([
+      'mailto:linnea.haverkamp@example.com',
+      'tel:+46701234567',
+      'https://www.linkedin.com/in/linnea-haverkamp',
+    ]);
+  });
+});
