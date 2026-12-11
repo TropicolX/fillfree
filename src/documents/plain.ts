@@ -105,21 +105,28 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
           inset: (paragraph.inset ?? 0) + column,
           ...(paragraph.marker === undefined ? {} : { markerAt: column }),
         };
-  /** Text in the column, with dates or a name beside it in the column before it. */
+  /**
+   * Text in the column, with dates or a name beside it in the column before it. With no text, as
+   * a role with no title or company, the dates are set alone in the column, as Plain sets them
+   * alone at the right: as a marker they'd go with the text that isn't there.
+   */
   const beside = (
     runs: readonly Run[],
     side: readonly Run[],
     { leading }: Type,
     keepWithNext = false,
-  ): Paragraph => ({
-    kind: 'paragraph',
-    runs,
-    leading,
-    keepWithNext,
-    inset: column,
-    marker: side,
-    markerWidth: (column ?? 0) - GUTTER,
-  });
+  ): Paragraph =>
+    runs.every(({ text }) => text.trim() === '')
+      ? { kind: 'paragraph', runs: side, leading, keepWithNext }
+      : {
+          kind: 'paragraph',
+          runs,
+          leading,
+          keepWithNext,
+          inset: column,
+          marker: side,
+          markerWidth: (column ?? 0) - GUTTER,
+        };
 
   const section = (name: string, body: readonly Block[]): Block[] =>
     body.length === 0

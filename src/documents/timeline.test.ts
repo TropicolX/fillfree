@@ -60,6 +60,27 @@ describe('a resume set in Timeline', () => {
     ]);
   });
 
+  it('sets the dates alone in the column for an entry with no name, as Plain sets them alone', () => {
+    const nameless: Profile = {
+      ...LINNEA,
+      experience: LINNEA.experience.map((role, at) =>
+        at === 0 ? { ...role, title: '', company: '' } : role,
+      ),
+      education: LINNEA.education.map((school) => ({
+        ...school,
+        institution: '',
+        degree: '',
+        field: '',
+      })),
+    };
+    const pages = pagesIn(timeline, nameless);
+    expect(lineOf(pages, 'Sep 2023 – Present')).toEqual([['Sep 2023 – Present', EDGE]]);
+    expect(lineOf(pages, '2013 – 2016')).toEqual([['2013 – 2016', EDGE]]);
+    // What's under the entry is still beside the column.
+    expect(find(pages, 'Brought 140 vessels').x).toBe(TEXT + 12);
+    expect(lineOf(pagesIn(plain, nameless), 'Sep 2023 – Present')).toHaveLength(1);
+  });
+
   it('sets every section’s text in from the column, its heading and rule across the frame', () => {
     const pages = pagesIn(timeline);
     expect(find(pages, 'Deck officer with eight years').x).toBe(TEXT);
