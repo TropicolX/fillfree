@@ -23,7 +23,7 @@ const MONTHS = [
   'December',
 ];
 
-/** A profile's date in words: "2021-04" is "April 2021", "2021" stays. */
+/** A profile's date in words: "2007-08" is "August 2007", "2007" stays. */
 function inWords(date: string | null): string | undefined {
   if (date === null) return undefined;
   const [year, month] = date.split('-');
