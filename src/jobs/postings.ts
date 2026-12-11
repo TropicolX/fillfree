@@ -57,17 +57,26 @@ export function postingKeeper(
     pieces: readonly Markup[],
   ): Promise<void> => {
     const from = listedKey(listing);
-    const kept = await db.postings.get(job.id);
-    if (kept !== undefined && kept.from !== from && from !== listedKey(job)) return;
+    // Whether this listing's posting may stand where this one is kept.
+    const mayReplace = (kept: KeptPosting | undefined) =>
+      kept === undefined || kept.from === from || from === listedKey(job);
+    const before = await db.postings.get(job.id);
+    if (!mayReplace(before)) return;
     const stamp = await stampOf(pieces);
-    if (kept?.from === from && kept.stamp === stamp) return;
+    if (before?.from === from && before.stamp === stamp) return;
     const posting = KeptPosting.safeParse({
       jobId: job.id,
       from,
       stamp,
       parts: await parse(pieces),
     });
-    if (posting.success) await db.postings.put(posting.data);
-    else if (kept?.from === from) await db.postings.delete(job.id);
+    // Decided again as it's written: another keep may have written the job's posting while this
+    // one was read.
+    await db.transaction('rw', db.postings, async () => {
+      const kept = await db.postings.get(job.id);
+      if (!mayReplace(kept)) return;
+      if (posting.success) await db.postings.put(posting.data);
+      else if (kept?.from === from) await db.postings.delete(job.id);
+    });
   };
 }

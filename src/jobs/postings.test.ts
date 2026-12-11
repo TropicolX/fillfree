@@ -75,6 +75,31 @@ describe("a job's posting", () => {
     ]);
   });
 
+  it('keeps the job’s own listing’s posting when another source’s read ends after it', async () => {
+    const db = new AppDb(crypto.randomUUID());
+    dbs.push(db);
+    // Each read waits until it's let go, so two keeps can be under way at once.
+    const waiting: (() => void)[] = [];
+    const keep = postingKeeper(
+      db,
+      (pieces) =>
+        new Promise((done) => {
+          waiting.push(() => {
+            done(pieces.map(({ markup: line }) => ({ headings: [], lines: [line] })));
+          });
+        }),
+    );
+    const fromRemote = keep(JOB, REMOTE, markup('From Remote OK'));
+    const fromLever = keep(JOB, LEVER, markup('From Lever'));
+    await expect.poll(() => waiting.length).toBe(2);
+    // The job's own listing's read ends first, then the other source's.
+    waiting[1]?.();
+    await fromLever;
+    waiting[0]?.();
+    await fromRemote;
+    expect((await db.postings.get('job-1'))?.from).toBe('lever|harbour-ferries/7c1');
+  });
+
   it('keeps none with no lines or past the longest, and removes what its listing gave before', async () => {
     const { db, keep } = keeper();
     await keep(JOB, LEVER, markup(''));
