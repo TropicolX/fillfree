@@ -8,6 +8,8 @@ import greekBold from '@fontsource/inter/files/inter-greek-700-normal.woff?url';
 import greekRegular from '@fontsource/inter/files/inter-greek-400-normal.woff?url';
 import cyrillicBold from '@fontsource/inter/files/inter-cyrillic-700-normal.woff?url';
 import cyrillicRegular from '@fontsource/inter/files/inter-cyrillic-400-normal.woff?url';
+import { loadFace } from './fonts';
+import type { Faces } from './plain';
 
 /*
  * Inter, regular and bold, as documents are set in it: Fontsource's static files, as WOFF, which
@@ -21,3 +23,9 @@ export const INTER = {
   regular: [latinRegular, latinExtRegular, vietnameseRegular, greekRegular, cyrillicRegular],
   bold: [latinBold, latinExtBold, vietnameseBold, greekBold, cyrillicBold],
 } as const;
+
+/** Inter's regular and bold as a document's faces, read from the extension's own files. */
+export async function interFaces(): Promise<Faces> {
+  const [regular, bold] = await Promise.all([loadFace(INTER.regular), loadFace(INTER.bold)]);
+  return { regular, bold };
+}

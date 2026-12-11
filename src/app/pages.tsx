@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import type { Connection } from '../ai/connection';
 import type { Connections } from '../ai/connections';
 import type { UsageLog } from '../ai/usage-log';
@@ -12,6 +12,7 @@ import type { StartAsking } from './applications/BeforeStart';
 import type { QueueActions } from './applications/queue-actions';
 import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
+import type { DocumentServices } from './documents/DocumentsPage';
 import { JobsPage, type FeedServices } from './feed/JobsPage';
 import type { Live } from './live';
 import { ProfilesPage, type ProfileServices } from './profile/ProfilesPage';
@@ -50,10 +51,19 @@ export const SHOWN_ON: Readonly<Partial<Record<Route, Shown>>> = {
   applications: { step: 'applications' },
   profiles: { step: 'profiles' },
   stories: { step: 'stories' },
+  documents: { step: 'documents' },
   settings: { step: 'settings' },
 };
 
 const yet = <Highlighter size="title">yet.</Highlighter>;
+
+/**
+ * The Documents page, read the first time it opens: the PDF and font code it brings is most of the
+ * dashboard's, which every other page would wait for.
+ */
+const DocumentsPage = lazy(() =>
+  import('./documents/DocumentsPage').then(({ DocumentsPage: page }) => ({ default: page })),
+);
 
 /** What the dashboard's pages work with. */
 export interface PageServices {
@@ -104,6 +114,8 @@ export interface PageServices {
   queueControl: QueueControl;
   /** The profile in use, read and changed as the Profiles page shows it (SPEC 4.2). */
   profile: ProfileServices;
+  /** The profile in use as a resume, previewed and saved as a PDF on the Documents page. */
+  documents: DocumentServices;
   /** The stories in the answer bank, newest first, as the Stories page lists them (SPEC 4.14). */
   stories: Live<readonly BankEntry[] | undefined>;
   /** Stocking up's ways to add a story there (SPEC 4.14). */
@@ -147,9 +159,9 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
     />
   ),
   documents: (
-    <EmptyState title={<>no documents {yet}</>}>
-      the resumes and cover letters you tailor show up here.
-    </EmptyState>
+    <Suspense fallback={null}>
+      <DocumentsPage {...services.documents} />
+    </Suspense>
   ),
   settings: <SettingsPage {...services} />,
   report: <ReportPage version={services.version} browser={services.browser} />,

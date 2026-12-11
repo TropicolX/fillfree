@@ -221,6 +221,17 @@ export const ERRORS = {
     cause: 'A job’s posting, kept on the device, couldn’t be read for its detail on the Jobs page.',
     words: 'fillfree couldn’t read this job’s posting. Reload the page to try again.',
   },
+  resumeUnshown: {
+    code: 'E139',
+    cause:
+      'The Documents page couldn’t read the profile in use, or the typeface its resume is set in.',
+    words: 'fillfree couldn’t show your resume. Reload the page to try again.',
+  },
+  resumeUnsaved: {
+    code: 'E140',
+    cause: 'A resume’s PDF, from "Download PDF" on the Documents page, couldn’t be made or saved.',
+    words: 'fillfree couldn’t make the PDF. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

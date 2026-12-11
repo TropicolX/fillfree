@@ -35,6 +35,7 @@ export const STEPS = {
   settings: 'Settings',
   profiles: 'Profiles',
   stories: 'Stories',
+  documents: 'Documents',
   jobs: 'Jobs',
   applications: 'Applications',
 } as const;

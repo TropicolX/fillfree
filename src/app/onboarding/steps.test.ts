@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addressOf,
+  DOCUMENTS_RESUME_VISIT,
+  FROM_DOCUMENTS,
   FROM_PROFILES,
   FROM_SETTINGS,
   nextStep,
@@ -43,9 +45,10 @@ describe('onboarding steps', () => {
     expect(stepWords('set')).toBeUndefined();
   });
 
-  it('knows when settings or Profiles opened onboarding, from its address', () => {
+  it('knows when settings, Profiles or Documents opened onboarding, from its address', () => {
     expect(visitFrom(`?${FROM_SETTINGS}`)).toBe('settings');
     expect(visitFrom(`?${FROM_PROFILES}`)).toBe('profiles');
+    expect(visitFrom(`?${FROM_DOCUMENTS}`)).toBe('documents');
     expect(visitFrom('')).toBeUndefined();
     expect(visitFrom('?from=elsewhere')).toBeUndefined();
   });
@@ -59,6 +62,10 @@ describe('onboarding steps', () => {
     expect(visitInto(`?${FROM_PROFILES}`)).toBeUndefined();
     // Only a visit from Profiles reads into another profile.
     expect(visitInto(`?${FROM_SETTINGS}&profile=p2`)).toBeUndefined();
+    expect(visitInto(`?${FROM_DOCUMENTS}&profile=p2`)).toBeUndefined();
+    // A visit from Documents reads into the one forms get.
+    expect(DOCUMENTS_RESUME_VISIT).toBe(`/onboarding.html?${FROM_DOCUMENTS}#/resume`);
+    expect(visitFrom(searchOf(DOCUMENTS_RESUME_VISIT))).toBe('documents');
 
     expect(profilesShowing()).toBe('/dashboard.html#/profiles');
     expect(shownFirst(searchOf(profilesShowing('profile 2')))).toBe('profile 2');

@@ -23,7 +23,14 @@ import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
 import { jobReads } from '../../app/job-reads';
 import { FinishSetup } from '../../app/onboarding/FinishSetup';
-import { FROM_SETTINGS, resumeVisit, shownFirst } from '../../app/onboarding/steps';
+import {
+  DOCUMENTS_RESUME_VISIT,
+  FROM_SETTINGS,
+  resumeVisit,
+  shownFirst,
+} from '../../app/onboarding/steps';
+import type { Faces } from '../../documents/plain';
+import { saveFile } from '../../lib/save-file';
 import { allowanceToday } from '../../app/applications/allowance-today';
 import { queueActions } from '../../app/applications/queue-actions';
 import { queueControl } from '../../app/applications/queue-control';
@@ -206,6 +213,18 @@ async function start() {
   // The profile in use, the one forms get.
   const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
   const inUse = () => profileInUse(profileStores);
+  // Inter, as resumes are set in it, and the code that reads it: read the first time the Documents
+  // page opens, and read again there after a read that failed.
+  let inter: Promise<Faces> | undefined;
+  const documentFaces = (): Promise<Faces> => {
+    const reading = (inter ??= import('../../documents/inter').then(({ interFaces }) =>
+      interFaces(),
+    ));
+    reading.catch(() => {
+      if (inter === reading) inter = undefined;
+    });
+    return reading;
+  };
   const pages = pagesFor({
     queue: queueView(queue, jobs, new RecordsRepository(getDb())),
     // The stories kept, newest first, read again as more are kept (in the side panel too).
@@ -232,6 +251,15 @@ async function start() {
       },
       // Back from setup's "check your profile" for a profile of its own, that one.
       showFirst: shownFirst(location.search),
+    },
+    // The profile in use as a resume, set in Inter, and its PDF saved as a download.
+    documents: {
+      read: async () => (await readInUse(profileStores))?.profile ?? null,
+      faces: documentFaces,
+      save: saveFile,
+      addResume: () => {
+        location.assign(browser.runtime.getURL(DOCUMENTS_RESUME_VISIT));
+      },
     },
     // Stocking up (SPEC 4.14): the resume in use, as forms are filled from; the stories in
     // something pasted and what's heard in a story, by their AI where there's one, else in code;
