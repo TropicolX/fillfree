@@ -268,8 +268,14 @@ export function AnswerOnce({
       ? questions.find(({ key }) => !answered(key) && !left(key))
       : questions.find(({ key }) => key === again);
   // The questions of MORE stand as one, "More about you", until its "Answer them now" on this
-  // visit or until one of them is answered; its card asks in place of the first of them.
-  const asOne = !opened && MORE.every((topic) => !answered(topic));
+  // visit, or until one of them is answered or left on its own, as only its cards can; its card
+  // asks in place of the first of them. Left together, by its "Ask me when it comes up", they're
+  // still one.
+  const leftOfMore = MORE.filter((topic) => left(topic)).length;
+  const asOne =
+    !opened &&
+    MORE.every((topic) => !answered(topic)) &&
+    (leftOfMore === 0 || leftOfMore === MORE.length);
   const onMore = again === undefined && asOne && next !== undefined && MORE.includes(next.topic);
   /** What they said to a question, shown on its card while they change it, chosen and in words. */
   const currentOf = (key: string) => {
@@ -402,10 +408,10 @@ export function AnswerOnce({
       setSaid('Where you can work: fillfree will ask when a form does.');
     });
 
-  /** "Prefer not to say" to each question of a self-ID group not yet answered. */
+  /** "Prefer not to say" to each question of a self-ID group still open: not answered or left. */
   const notSayTo = (group: readonly StandingTopic[]) =>
     group
-      .filter((topic) => !answered(topic))
+      .filter((topic) => !answered(topic) && !left(topic))
       .map((topic) => Standing.parse({ topic, choice: 'not-say' }));
 
   const declineAll = (group: readonly StandingTopic[]) =>

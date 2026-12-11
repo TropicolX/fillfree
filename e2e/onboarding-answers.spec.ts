@@ -378,6 +378,49 @@ test('“More about you” can wait for a form: the four are left, still counted
   await expect(question(page, 'That’s all of them.')).toBeVisible();
 });
 
+test('a question left for a form stays left: “Prefer not to say to all of these” passes it by, and one of the four left on its own asks the rest a card each', async ({
+  page,
+  extensionId,
+}) => {
+  // As a visit before left it: gender left for a form, and after "Answer them now", orientation.
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/answers`);
+  await putSetting(page, 'workIn', []);
+  await putSetting(page, 'answersAskLater', [
+    'elsewhere',
+    'moving',
+    'start',
+    'salary',
+    'gender',
+    'orientation',
+  ]);
+  await page.reload();
+  const decline = page.getByRole('button', { name: 'Prefer not to say to all of these' });
+
+  await expect(question(page, 'Which of these describe you?')).toBeVisible();
+  await decline.click();
+  await expect(question(page, 'Are you transgender?')).toBeFocused();
+  const still = page.getByRole('list', { name: 'Still to answer' });
+  await expect(still.getByRole('listitem')).toHaveText(['Transgender', 'Religion', 'Pronouns']);
+  await decline.click();
+
+  await expect(question(page, 'That’s all of them.')).toBeFocused();
+  const saved = page.getByRole('region', { name: /^Saved/ });
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 6 of 12');
+  // Gender and orientation are still the forms' to ask, with nothing saved for them.
+  const kept = (await stored(page)).map(({ standing }) => standing);
+  expect(kept).toHaveLength(6);
+  expect(kept).toEqual(
+    expect.arrayContaining(
+      ['ethnicity', 'disability', 'veteran', 'transgender', 'religion', 'pronouns'].map(
+        (topic) => ({ topic, choice: 'not-say' }),
+      ),
+    ),
+  );
+  expect(await storedSetting(page, 'answersAskLater')).toEqual(
+    expect.arrayContaining(['gender', 'orientation']),
+  );
+});
+
 test('asks ethnicity as groups to tick, all that apply, saved with “Save”, and brings them back ticked to change', async ({
   page,
   extensionId,
