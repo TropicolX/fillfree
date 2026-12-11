@@ -18,17 +18,19 @@ describe('which Node test files run isolated', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('isolates a test file that touches state its worker keeps, and only those', () => {
+  it('isolates a test file that touches state its worker keeps, or mocks a module', () => {
     write('src/a/indexed.test.ts', "import 'fake-indexeddb/auto';");
     write('src/b/fake.test.tsx', "import { fakeBrowser } from 'wxt/testing/fake-browser';");
     write('lint/sink.test.ts', 'const restore = setLogSink(() => {});');
     write('scripts/api.test.ts', 'await browser.storage.local.get();');
+    write('src/mocks.test.ts', "vi.mock('./lines', () => ({ linesOf: () => [] }));");
     write('src/pure.test.ts', 'expect(add(1, 2)).toBe(3); // the browser. Not an API');
     expect(isolatedTests(root)).toEqual([
       'lint/sink.test.ts',
       'scripts/api.test.ts',
       'src/a/indexed.test.ts',
       'src/b/fake.test.tsx',
+      'src/mocks.test.ts',
     ]);
   });
 
