@@ -1,19 +1,23 @@
-import { useEffect, useId, useSyncExternalStore, type Ref } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore, type Ref } from 'react';
+import type { PostingPart } from '../../boards/description';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
 import { sourceName } from '../../feed/names';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { FitScore } from '../../ui/components/Progress';
 import { ApplyAction } from './ApplyAction';
-import type { FitScores } from './fit-scores';
+import type { FitScores, PostingsOf } from './fit-scores';
 import styles from './feed.module.css';
 import { payWords, postedWords, workplaceWords } from './job-words';
+import { PostingView } from './PostingView';
 import { QueueAction } from './QueueAction';
 
 /*
  * A job opened from the Jobs list, in the list's place: where it was found, its title, who and
  * where and how it's worked, its pay and when it was posted, its fit, the ways on the row has,
- * and a link to each listing of it.
+ * its posting as its board gave it, and a link to each listing of it.
  */
 
 /** "Northwind Freight · Ystad, Sweden · Hybrid": each where it's known. */
@@ -29,9 +33,13 @@ const factsOf = ({ pay, postedAt }: Job, readAt: number) =>
 /** No scores, where there's no profile to measure against. */
 const NO_SCORES = () => () => undefined;
 
+/** A job's posting as read for its detail: its parts, none where it has none, or that it failed. */
+type PostingRead = { id: string; parts: readonly PostingPart[] } | { id: string; failed: true };
+
 export function JobDetail({
   job,
   scores,
+  postings,
   readAt,
   back,
   heading,
@@ -43,6 +51,8 @@ export function JobDetail({
   job: Job | 'gone';
   /** The jobs' fits against the profile in use; none where there's no profile to measure. */
   scores?: FitScores | undefined;
+  /** Each job's posting as kept, by its id. */
+  postings: PostingsOf;
   /** When the jobs were read, which "Posted" counts back from. */
   readAt: number;
   /** The list's address, as it was searched. */
@@ -60,6 +70,25 @@ export function JobDetail({
   }, [scores, job]);
   useSyncExternalStore(scores?.subscribe ?? NO_SCORES, scores?.version ?? (() => 0));
   const score = job === 'gone' ? undefined : scores?.of(job.id);
+  const id = job === 'gone' ? undefined : job.id;
+  const [read, setRead] = useState<PostingRead>();
+  useEffect(() => {
+    if (id === undefined) return;
+    let live = true;
+    postings([id]).then(
+      ([kept]) => {
+        if (live) setRead({ id, parts: kept?.parts ?? [] });
+      },
+      () => {
+        if (live) setRead({ id, failed: true });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [postings, id]);
+  // Nothing while it's read: it's on the device, so a placeholder would only flash.
+  const posting = read?.id === id ? read : undefined;
   return (
     <article className={styles['detail']} aria-labelledby={named}>
       <a className={styles['back']} href={back}>
@@ -94,6 +123,21 @@ export function JobDetail({
             <ApplyAction job={job} find={find} look="detail" />
             <QueueAction job={job} queued={queued} add={add} look="detail" />
           </div>
+          {posting !== undefined &&
+            ('failed' in posting ? (
+              <Failure
+                error={ERRORS.postingUnread}
+                className={styles['problem']}
+                step="jobs"
+                role="status"
+              />
+            ) : (
+              posting.parts.length > 0 && (
+                <div className={styles['detailPosting']}>
+                  <PostingView parts={posting.parts} />
+                </div>
+              )
+            ))}
           <ul className={styles['listings']}>
             {[job, ...job.alsoOn].map((listed) => (
               <li key={`${listed.source}|${listed.sourceId}`}>

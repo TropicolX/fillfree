@@ -216,6 +216,11 @@ export const ERRORS = {
     cause: 'Undoing a saved search’s removal didn’t put it back.',
     words: 'fillfree couldn’t put the search back. Try again.',
   },
+  postingUnread: {
+    code: 'E138',
+    cause: 'A job’s posting, kept on the device, couldn’t be read for its detail on the Jobs page.',
+    words: 'fillfree couldn’t read this job’s posting. Reload the page to try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

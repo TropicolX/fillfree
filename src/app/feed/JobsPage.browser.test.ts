@@ -859,6 +859,65 @@ describe('a job’s detail', () => {
     expect(location.hash).toBe('#/jobs?role=harbour');
   });
 
+  it('shows its posting after its ways on and before its listings, and none where it has none', async () => {
+    const kept: KeptPosting = {
+      jobId: 'j1200',
+      from: 'lever|practice/1200',
+      stamp: '0'.repeat(64),
+      parts: [
+        { headings: [], lines: ['We run the night crossings between twelve islands.'] },
+        {
+          headings: ['What you bring'],
+          lines: ['Tidal modelling', 'Route planning', 'A calm head at night.'],
+          items: [0, 1],
+        },
+      ],
+    };
+    const fit = {
+      ...NO_FIT,
+      postings: (ids: readonly string[]) =>
+        Promise.resolve(ids.map((id) => (id === 'j1200' ? kept : undefined))),
+    };
+    history.replaceState(null, '', '#/jobs/j1200');
+    show(
+      () => Promise.resolve([listed(1_200), listed(1_201)]),
+      0,
+      undefined,
+      undefined,
+      undefined,
+      fit,
+    );
+
+    const bring = article().getByRole('heading', { name: 'What you bring', level: 3 });
+    await expect.element(bring).toBeVisible();
+    await expect
+      .element(article().getByRole('list').first())
+      .toMatchTextContent(/^Tidal modelling\s*Route planning$/);
+    await expect
+      .element(article())
+      .toMatchTextContent(
+        /Add to queue.*We run the night crossings.*What you bring.*A calm head at night\..*See it on Lever/,
+      );
+
+    location.hash = '#/jobs/j1201';
+    const other = page.getByRole('article', { name: 'Fleet Planner 1201' });
+    await expect.element(other).toBeVisible();
+    await expect.element(other).not.toMatchTextContent(/night crossings|What you bring/);
+  });
+
+  it('says so with its code where its posting can’t be read', async () => {
+    const fit = { ...NO_FIT, postings: () => Promise.reject(new Error('The database is closed')) };
+    history.replaceState(null, '', '#/jobs/j1200');
+    show(() => Promise.resolve([listed(1_200)]), 0, undefined, undefined, undefined, fit);
+
+    await expect
+      .element(article().getByRole('status'))
+      .toHaveTextContent(
+        'fillfree couldn’t read this job’s posting. Reload the page to try again.',
+      );
+    await expect.element(article()).toMatchTextContent(/Code E138 · Report it/);
+  });
+
   it('says so where the job isn’t in the list', async () => {
     history.replaceState(null, '', '#/jobs/j404');
     show(() => Promise.resolve([listed(1)]));
