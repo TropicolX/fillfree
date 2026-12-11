@@ -21,7 +21,8 @@ export interface Frame {
  * first line, `markerAt` points in (the frame's left edge unless said): a bullet, or the dates or
  * a name in a column to the left of the text. A marker is one line however wide, or with
  * `markerWidth`, broken in that width, its lines level with the text's, the rows as many as the
- * longer has.
+ * longer has. With `align` `'centre'`, each line is centred in the width right of the inset, as a
+ * header's name and contact line are; a marker stays where it's set.
  */
 export interface Paragraph {
   readonly kind: 'paragraph';
@@ -32,6 +33,7 @@ export interface Paragraph {
   readonly marker?: readonly Run[];
   readonly markerAt?: number;
   readonly markerWidth?: number;
+  readonly align?: 'centre';
 }
 
 /**
@@ -131,6 +133,9 @@ function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
       const lines = linesOf(block.runs, width - inset);
       // A marker goes with its text: a bullet with nothing after it is no item.
       if (lines.length === 0) return [];
+      // A line wider than its room, a single grapheme, starts at the inset either way.
+      const startOf = (line: Line) =>
+        block.align === 'centre' ? inset + Math.max(0, (width - inset - line.width) / 2) : inset;
       return Array.from({ length: Math.max(lines.length, markers.length) }, (_, at): Row => {
         const marker = markers[at];
         const line = lines[at];
@@ -138,7 +143,7 @@ function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
           kind: 'line',
           parts: [
             ...(marker === undefined ? [] : partsOf(marker, markerAt)),
-            ...(line === undefined ? [] : partsOf(line, inset)),
+            ...(line === undefined ? [] : partsOf(line, startOf(line))),
           ],
           height: block.leading,
         };

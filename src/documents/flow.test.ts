@@ -311,6 +311,44 @@ describe('blocks laid down a column', () => {
     }
   });
 
+  it('centres each line in the width right of its inset, a marker left where it’s set', () => {
+    // Two lines, each well short of the frame, the first in two runs.
+    const runs = [
+      run('Harbour pilot', bold),
+      run(', Ystad Pilot Station\nlinnea@example.com · +46 70 123 45 67'),
+    ];
+    const textsOf = (frame: readonly Placed[]) =>
+      frame.flatMap((placed) => (placed.kind === 'text' ? [placed] : []));
+    for (const [inset, marker] of [
+      [0, undefined],
+      [20, [run('\u2022')]],
+    ] as const) {
+      const [frame = []] = flow(
+        [{ kind: 'paragraph', runs, leading: LEADING, inset, marker, align: 'centre' }],
+        frames(5),
+      );
+      const texts = textsOf(frame).filter(({ text }) => text !== '\u2022');
+      if (marker !== undefined) {
+        expect(textsOf(frame)[0]).toMatchObject({ text: '\u2022', x: 56 });
+      }
+      const baselines = [...new Set(texts.map(({ baseline }) => baseline))];
+      expect(baselines.length).toBeGreaterThan(1);
+      for (const baseline of baselines) {
+        const row = texts.filter((placed) => placed.baseline === baseline);
+        const left = Math.min(...row.map(({ x }) => x)) - (56 + inset);
+        const right = 56 + 300 - Math.max(...row.map(({ x, width }) => x + width));
+        expect(left).toBeGreaterThan(20);
+        expect(left).toBeCloseTo(right, 6);
+      }
+    }
+    // A grapheme wider than the frame starts at its left edge, as a line not centred would.
+    const [wide = []] = flow(
+      [{ kind: 'paragraph', runs: [run('W', regular, 40)], leading: 48, align: 'centre' }],
+      () => ({ x: 56, y: 40, width: 10, height: 100 }),
+    );
+    expect(textsOf(wide)).toMatchObject([{ text: 'W', x: 56 }]);
+  });
+
   it('puts a row in each frame too small for any, and places nothing for no blocks', () => {
     for (const height of [0, -10, Number.NaN]) {
       const frameOf = (): Frame => ({ x: 56, y: 40, width: 300, height });
