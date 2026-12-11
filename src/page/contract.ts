@@ -73,6 +73,7 @@ export const FieldSchema = z.object({
   options: z.array(FieldOption),
   required: z.boolean(),
   locked: z.boolean(),
+  byDefault: z.literal(true).optional(),
   limits: z.object({
     inputType: z.string().optional(),
     autocomplete: z.string().optional(),

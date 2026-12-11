@@ -114,8 +114,9 @@ function answerTheirs(page: Document) {
 }
 
 /**
- * Two more of a form's questions on the Lever stand-in, after its own: a list no saved answer
- * covers, and a box agreeing to the employer's privacy policy. Neither is needed to send it.
+ * More of a form's questions on the Lever stand-in, after its own: a list no saved answer covers,
+ * a box agreeing to the employer's privacy policy, and two the page answers itself (a list with no
+ * "Select..." and a box ticked from the start). None is needed to send it.
  */
 function askAlso(page: Document) {
   const asked = page.createElement('div');
@@ -133,6 +134,19 @@ function askAlso(page: Document) {
     <label>
       <input type="checkbox" name="privacy" />
       I agree to Practice Studio's privacy policy
+    </label>
+    <label>
+      <div class="words">Which crossing do you work best on?</div>
+      <div>
+        <select name="crossing">
+          <option value="day">Day crossings</option>
+          <option value="night">Night crossings</option>
+        </select>
+      </div>
+    </label>
+    <label>
+      <input type="checkbox" name="news" checked />
+      Send me news from Practice Studio
     </label>`;
   page.querySelector('label[for="additional-information"]')?.parentElement?.before(asked);
 }

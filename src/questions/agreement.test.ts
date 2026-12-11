@@ -37,6 +37,10 @@ describe('a box agreeing to an employer’s terms', () => {
 
   it.each([
     'I’m willing to work from the Harbourside office',
+    // Agreeing to something of the person's own, not the employer's terms.
+    'I confirm I hold a valid driving licence',
+    'I understand Norwegian well enough to work in it',
+    'Ich bestätige, dass ich einen Führerschein habe.',
     'Subscribe me to job alerts from Coastal Crossings',
     'Send me a copy of my application',
     // Words that hold an agreeing word but not as a word of their own.

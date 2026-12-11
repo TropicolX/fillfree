@@ -88,6 +88,55 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('says which choices the page holds as its markup sets them, and none chosen since', () => {
+    const root = page(`
+      <form>
+        <label>Office <select name="office"><option>Harbourside</option><option>Old Town</option></select></label>
+        <label>Shift <select name="shift"><option value="">Select...</option><option>Day</option><option selected>Night</option></select></label>
+        <label>Crew <select name="crew"><option value="">Select...</option><option>Deck</option></select></label>
+        <fieldset><legend>Team</legend>
+          <label><input type="radio" name="team" value="ferries" checked> Ferries</label>
+          <label><input type="radio" name="team" value="freight"> Freight</label>
+        </fieldset>
+        <label><input type="checkbox" name="news" checked> Send me news from Coastal Crossings</label>
+        <label><input type="checkbox" name="alerts"> Send me job alerts</label>
+      </form>`);
+    const read = () =>
+      Object.fromEntries(
+        snapshotOf(root, new ElementIds()).map(({ label, byDefault }) => [label, byDefault]),
+      );
+
+    // A list on its first option where none is marked, or on the one marked; a radio and a box
+    // ticked in the markup. A list on "Select..." and a box not ticked hold no choice.
+    expect(read()).toEqual({
+      Office: true,
+      Shift: true,
+      Crew: undefined,
+      Team: true,
+      'Send me news from Coastal Crossings': true,
+      'Send me job alerts': undefined,
+    });
+
+    const office = root.querySelector<HTMLSelectElement>('[name="office"]');
+    const shift = root.querySelector<HTMLSelectElement>('[name="shift"]');
+    const freight = root.querySelector<HTMLInputElement>('[value="freight"]');
+    const alerts = root.querySelector<HTMLInputElement>('[name="alerts"]');
+    if (!office || !shift || !freight || !alerts) throw new Error('The form isn’t there.');
+    office.selectedIndex = 1;
+    shift.selectedIndex = 1;
+    freight.checked = true;
+    alerts.checked = true;
+
+    expect(read()).toEqual({
+      Office: undefined,
+      Shift: undefined,
+      Crew: undefined,
+      Team: undefined,
+      'Send me news from Coastal Crossings': true,
+      'Send me job alerts': undefined,
+    });
+  });
+
   it('keeps the limits a field sets, and names a group by its first member, each option by its own', () => {
     const root = page(`
       <label>Full name <input name="name" autocomplete="name" maxlength="80"></label>

@@ -182,9 +182,10 @@ function holdsFit({ kind, value }: Field, fitted: Fit): boolean {
  * opened is read closed, so which of them code would choose can't be told from the page: it's the
  * person's only where code chose what it holds, in this run or one before (`chosen`), and else
  * new. New words typed hold the submit: a draft of the model's, or anything else typed. So does a
- * new choice a model could have made: never one on a field only the person answers (`theirsOnly`,
- * which code keeps a model from filling), and never a box agreeing to the employer's terms, which
- * no profile or saved answer ticks, so it would hold every form that asks one.
+ * new choice a model could have made: never the page's own, as its markup sets it (`byDefault`),
+ * never one on a field only the person answers (`theirsOnly`, which code keeps a model from
+ * filling), and never a box agreeing to the employer's terms, which no profile or saved answer
+ * ticks, so it would hold every form that asks one.
  * An unknown always waits for the person (SPEC 2.4).
  */
 function answersIn(
@@ -215,7 +216,10 @@ function answersIn(
     if (from.from !== 'new') continue;
     if (
       TYPED.has(field.kind) ||
-      (CHOICES.has(field.kind) && !theirsOnly.has(field.id) && !isAgreement(field))
+      (CHOICES.has(field.kind) &&
+        field.byDefault !== true &&
+        !theirsOnly.has(field.id) &&
+        !isAgreement(field))
     ) {
       held.add(field.id);
     }
