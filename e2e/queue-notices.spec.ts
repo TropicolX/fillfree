@@ -91,7 +91,8 @@ test('a mixed queue tells of each pause and sums itself up once, with nothing of
   // that sums the queue up, once, as it turns itself off.
   await expect.poll(() => noticesFrom(serviceWorker)).toHaveLength(2);
   expect(await noticesFrom(serviceWorker)).toEqual([
-    { title: asked, message: `It needs you for this: “${QUESTION}”` },
+    // Its AI's words, said to be its AI's, as its row has no card for them.
+    { title: asked, message: `Your AI asks: “${QUESTION}”` },
     {
       title: 'Your queue is done',
       message:

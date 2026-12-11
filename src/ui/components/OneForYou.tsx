@@ -11,12 +11,15 @@ export function OneForYou({
   answers,
   onAnswer,
   caption = 'fillfree never guesses this. Your answer is saved for next time.',
+  children,
 }: {
   /** The form's own words, in their own case. */
   question: string;
   answers: readonly string[];
   onAnswer: (answer: string) => void;
   caption?: string;
+  /** What the question is about, where it's more than the question: under the title. */
+  children?: ReactNode;
 }) {
   const title = useId();
   return (
@@ -24,6 +27,7 @@ export function OneForYou({
       <h3 id={title} className={styles['title']}>
         One for you
       </h3>
+      {children}
       <p className={styles['question']}>{question}</p>
       <div className={styles['answers']}>
         {answers.map((answer) => (

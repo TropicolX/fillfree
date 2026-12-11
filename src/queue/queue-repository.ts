@@ -13,7 +13,18 @@ import { NotQueueable, queueable } from './rules';
  * moves on.
  */
 export type Paused = Partial<
-  Pick<QueueItem, 'code' | 'question' | 'site' | 'noAi' | 'assessments' | 'toldOf' | 'askedOf'>
+  Pick<
+    QueueItem,
+    | 'code'
+    | 'question'
+    | 'questions'
+    | 'byAi'
+    | 'site'
+    | 'noAi'
+    | 'assessments'
+    | 'toldOf'
+    | 'askedOf'
+  >
 >;
 
 /** An application with why it paused or ended gone, and what its pause kept with it. */
@@ -21,6 +32,8 @@ const settled = ({
   why: _why,
   code: _code,
   question: _asked,
+  questions: _count,
+  byAi: _whose,
   site: _site,
   noAi: _said,
   assessments: _found,

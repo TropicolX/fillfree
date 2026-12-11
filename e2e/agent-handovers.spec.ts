@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { idsOn, QUESTION, setUp, test } from './agent-setup';
-import { GREENHOUSE, panelBeside, runStatus, siteSaw, type StandIn } from './sites';
+import { cardIn, GREENHOUSE, panelBeside, runStatus, siteSaw, type StandIn } from './sites';
 
 /*
  * The agent hands over what only the person gets past (SPEC 4.9 and 2.4): a bot check, a site
@@ -85,10 +85,13 @@ test('hands an application over at its submit where a question it never guesses 
     { action: 'click', id: submit },
   );
 
-  await applyOn(
-    panel,
-    'It needs you for this: “Are you legally authorised to work in the country this job is based in?”',
-  );
+  // Both questions it never guesses, as with nothing saying where the job is, sponsorship there
+  // is theirs too: the line counts them, and the card names them in the form's words.
+  await applyOn(panel, 'It needs you for 2 questions on the page.');
+  await expect(cardIn(panel).getByRole('listitem')).toHaveText([
+    '“Are you legally authorised to work in the country this job is based in?”',
+    '“Will you now or in the future need sponsorship to work there?”',
+  ]);
 
   // Everything else went in first; nothing was sent.
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');

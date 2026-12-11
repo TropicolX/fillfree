@@ -1,6 +1,6 @@
 import { expect } from './fixtures';
 import { idsOn, QUESTION, setUp, test } from './agent-setup';
-import { GREENHOUSE, panelBeside, runStatus, type StandIn } from './sites';
+import { cardIn, GREENHOUSE, panelBeside, runStatus, type StandIn } from './sites';
 
 /*
  * SPEC 2.4's assessments, end to end: a page with one of each kind stops the agent's run with a
@@ -49,9 +49,13 @@ test('a page with each assessment stops the run with a “one for you” card, a
   );
   await panel.getByRole('button', { name: 'Carry on' }).click();
 
-  await expect(runStatus(panel)).toHaveText(
-    'It needs you for this: “How would you design a rate limiter?”',
-  );
+  // Each of theirs still empty at the submit, in the form's words: the timed test is a button.
+  await expect(runStatus(panel)).toHaveText('It needs you for 3 questions on the page.');
+  await expect(cardIn(panel).getByRole('listitem')).toHaveText([
+    '“How would you design a rate limiter?”',
+    '“Please upload your take-home task.”',
+    '“Record a short video introducing yourself.”',
+  ]);
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
   expect(openRouter.seen.agentRequests).toHaveLength(2);
   const asked = JSON.stringify(openRouter.seen.agentRequests);

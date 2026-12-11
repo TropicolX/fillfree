@@ -3,7 +3,7 @@ import { ProviderError } from '../../ai/errors';
 import type { Provider } from '../../ai/provider';
 import type { ProviderRef } from '../../ai/providers';
 import type { Action, AgentElement } from '../../agent/action';
-import type { Ending } from '../../agent/loop';
+import type { Ask, Ending } from '../../agent/loop';
 import { oneLine } from '../../agent/view';
 import type { RunLine } from '../../agent/words';
 import { ERRORS } from '../../errors/errors';
@@ -53,8 +53,14 @@ function endingWords(ending: Ending): string {
     case 'sent':
       return 'Sent. The page said it went through.';
     case 'asked': {
+      // The card names the fields; the line counts them. Words of the AI's are never put as the
+      // form's (DESIGN 6, "The agent's stop for the person's answers").
       const { ask } = ending;
-      return `It needs you for this: ${quoted('said' in ask ? ask.said : ask.fields[0].words)}`;
+      if ('said' in ask) return 'Your AI stopped to ask you something.';
+      const count = ask.fields.length;
+      return count === 1
+        ? 'It needs you for a question on the page.'
+        : `It needs you for ${String(count)} questions on the page.`;
     }
     case 'stuck':
       return 'It got stuck, so it stopped. The rest is yours.';
@@ -145,9 +151,13 @@ export function agentStatus(state: AgentState): string {
   }
 }
 
-/** A hand-over's card: what it asks the person, the way on, the way back if any, and a line. */
+/**
+ * A hand-over's card: what it asks the person, the way on, the way back if any, and a line; and
+ * where the run stopped for their answers, what it stopped for (`Ask`).
+ */
 export interface HandOver {
   question: string;
+  ask?: Ask;
   /** Goes on: carries on, allows the site, or does the step reviewed. */
   go: string;
   /** Goes back to the form, where the person may also say no. */
@@ -186,10 +196,15 @@ export function handOverOf(state: AgentState): HandOver | undefined {
   if (state.is !== 'ended') return undefined;
   const { ending } = state;
   if (ending.why === 'asked') {
+    const { ask } = ending;
     return {
-      question: 'Answered it on the page?',
+      question:
+        'said' in ask
+          ? 'Done what it asks?'
+          : `Answered ${ask.fields.length === 1 ? 'it' : 'them'} on the page?`,
       go: CARRY_ON,
       caption: 'fillfree goes on from where the page is now.',
+      ask,
     };
   }
   if (ending.why !== 'paused') return undefined;
