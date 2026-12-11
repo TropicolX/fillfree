@@ -166,6 +166,14 @@ const holdsAnswer = ({ value }: Field) =>
  */
 function holdsFit({ kind, value }: Field, fitted: Fit): boolean {
   if (fitted.kind === 'tick') return value === true;
+  if (fitted.kind === 'ticks') {
+    const labels = fitted.options.map(({ label }) => plain(label));
+    return (
+      Array.isArray(value) &&
+      value.length === labels.length &&
+      value.every((each) => labels.includes(plain(each)))
+    );
+  }
   const words = fitWords(fitted);
   if (Array.isArray(value)) return value.some((each) => plain(each) === plain(words));
   if (typeof value !== 'string') return false;

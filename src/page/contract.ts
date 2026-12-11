@@ -85,7 +85,7 @@ export const FieldSchema = z.object({
   }),
 }) satisfies z.ZodType<Field>;
 
-/** What to put in a field (`Fit`, in engine/fit.ts): words to type, or one of its options. */
+/** What to put in a field (`Fit`, in engine/fit.ts): words to type, its options, or boxes. */
 const FitSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('text'),
@@ -96,6 +96,7 @@ const FitSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('option'), option: FieldOption, sure: z.boolean() }),
   z.object({ kind: z.literal('tick'), sure: z.boolean() }),
+  z.object({ kind: z.literal('ticks'), options: z.array(FieldOption).min(1), sure: z.boolean() }),
 ]) satisfies z.ZodType<Fit>;
 
 /** What happened to a fill (`FillResult`, in fill/fill.ts). */

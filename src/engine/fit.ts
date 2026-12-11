@@ -15,14 +15,20 @@ export type Fit =
   | { kind: 'text'; text: string; sure: boolean; place?: Place; search?: string }
   | { kind: 'option'; option: FieldOption; sure: boolean }
   /** A lone box ticked: a job's "I currently work here", for the job the profile has no end for. */
-  | { kind: 'tick'; sure: boolean };
+  | { kind: 'tick'; sure: boolean }
+  /** A group's boxes ticked, each named: a saved self-ID answer in "tick all that apply". */
+  | { kind: 'ticks'; options: FieldOption[]; sure: boolean };
 
 /**
- * What a fit puts in, in words: what's typed, the option's label, or "Ticked", as the page says
- * of a box it ticked (`TICKED`).
+ * What a fit puts in, in words: what's typed, the option's label, "Ticked", as the page says of a
+ * box it ticked (`TICKED`), or the boxes' labels.
  */
-export const fitWords = (fitted: Fit): string =>
-  fitted.kind === 'text' ? fitted.text : fitted.kind === 'option' ? fitted.option.label : 'Ticked';
+export function fitWords(fitted: Fit): string {
+  if (fitted.kind === 'text') return fitted.text;
+  if (fitted.kind === 'option') return fitted.option.label;
+  if (fitted.kind === 'ticks') return fitted.options.map(({ label }) => label).join(', ');
+  return 'Ticked';
+}
 
 /**
  * A phone's calling code ("+1") fitted to a field: typed as it is into a box for words, or the

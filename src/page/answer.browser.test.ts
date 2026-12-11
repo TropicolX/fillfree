@@ -273,6 +273,47 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
     expect(await fill(field('Send me news').id, ticked)).toEqual({ done: false, why: 'filled' });
   });
 
+  it('fills a group’s named boxes, as a run does a saved ethnicity, and none of another group or the person’s', async () => {
+    const { field, fill } = await open(`
+      <form>
+        <label>First name <input name="first"></label>
+        <fieldset><legend>Race (select all that apply)</legend>
+          <label><input type="checkbox" name="asian"> Asian</label>
+          <label><input type="checkbox" name="black"> Black or African American</label>
+          <label><input type="checkbox" name="white"> White</label>
+        </fieldset>
+        <fieldset><legend>Which shifts can you work?</legend>
+          <label><input type="checkbox" name="days" checked> Days</label>
+          <label><input type="checkbox" name="nights"> Nights</label>
+        </fieldset>
+      </form>`);
+    const race = field('Race (select all that apply)');
+    const shifts = field('Which shifts can you work?');
+    const boxes = (of: Field, ...labels: string[]): Fit => ({
+      kind: 'ticks',
+      options: of.options.filter(({ label }) => labels.includes(label)),
+      sure: true,
+    });
+
+    expect(await fill(race.id, boxes(race, 'White', 'Black or African American'))).toEqual({
+      done: true,
+      value: 'Black or African American\nWhite',
+    });
+    expect(['asian', 'black', 'white'].map((name) => input(name).checked)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    // Never another group's box, a field that isn't a group, or a group the person has ticked.
+    expect(await fill(race.id, boxes(shifts, 'Nights'))).toEqual({ done: false, why: 'gone' });
+    expect(await fill(field('First name').id, boxes(race, 'Asian'))).toEqual({
+      done: false,
+      why: 'gone',
+    });
+    expect(await fill(shifts.id, boxes(shifts, 'Nights'))).toEqual({ done: false, why: 'filled' });
+    expect(input('nights').checked).toBe(false);
+  });
+
   it('ticks a box only when asked by name: a box of the field’s own, and never one the person has ticked', async () => {
     const { handlers, field } = await open(`
       <form>
