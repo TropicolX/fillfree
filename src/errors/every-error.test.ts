@@ -92,6 +92,13 @@ const NOT_ERRORS = new Map([
     'A line on … is written for an AI. fillfree didn’t follow it:',
     'Lines on … are written for an AI. fillfree didn’t follow them:',
   ].map((lead) => [lead, 'leads lines found written for an AI on a page: nothing failed'] as const),
+  ...[
+    'A line in the posting is written for an AI. fillfree didn’t follow it:',
+    'Lines in the posting are written for an AI. fillfree didn’t follow them:',
+  ].map(
+    (lead) =>
+      [lead, 'leads lines found written for an AI in a job’s posting: nothing failed'] as const,
+  ),
   [
     'fillfree didn’t read ….',
     'the why card’s site after they said no when the browser asked to allow it: their call',
