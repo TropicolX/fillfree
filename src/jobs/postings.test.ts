@@ -3,6 +3,7 @@ import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Markup } from '../boards/description';
 import { AppDb } from '../storage/db';
+import { POSTING_READER } from '../boards/description';
 import { LONGEST_POSTING, postingKeeper } from './postings';
 
 const dbs: AppDb[] = [];
@@ -120,6 +121,35 @@ describe("a job's posting", () => {
     // None doesn't stand in the way of another source's posting.
     await keep(JOB, REMOTE, markup('From Remote OK'));
     expect((await db.postings.get('job-1'))?.from).toBe('remote-ok|90412');
+  });
+
+  it('reads a posting again, and fetches it again, where an older reader read it', async () => {
+    const { db, reads, keep } = keeper();
+    const GREENHOUSE = { source: 'greenhouse', sourceId: 'harbour-ferries/4417702' };
+    const job = { id: 'job-2', ...GREENHOUSE };
+    let fetches = 0;
+    const toFetch = {
+      revision: 'monday',
+      fetch: () => {
+        fetches += 1;
+        return Promise.resolve(markup('Sonar mapping'));
+      },
+    };
+    await keep(JOB, LEVER, markup('Tidal modelling'));
+    await keep(job, GREENHOUSE, toFetch);
+    // As a reader before this one kept them, with nothing to say which it was.
+    for (const id of ['job-1', 'job-2']) {
+      await db.postings.update(id, (kept) => {
+        delete kept.reader;
+      });
+    }
+    await keep(JOB, LEVER, markup('Tidal modelling'));
+    await keep(job, GREENHOUSE, toFetch);
+    await keep(JOB, LEVER, markup('Tidal modelling'));
+    await keep(job, GREENHOUSE, toFetch);
+    expect(reads).toHaveLength(4);
+    expect(fetches).toBe(2);
+    expect((await db.postings.get('job-1'))?.reader).toBe(POSTING_READER);
   });
 
   it('reads it again when its markup changes', async () => {

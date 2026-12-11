@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { PostingPartSchema, type Markup, type PostingPart } from '../boards/description';
+import {
+  POSTING_READER,
+  PostingPartSchema,
+  type Markup,
+  type PostingPart,
+} from '../boards/description';
 import type { AppDb } from '../storage/db';
 import { listedKey } from './job';
 
@@ -22,6 +27,8 @@ export const KeptPosting = z
     stamp: z.string().regex(/^[0-9a-f]{64}$/),
     /** When its source last changed it, where the source fetches it apart (`PostingToFetch`). */
     revision: z.string().max(100).exactOptional(),
+    /** Which reading of markup kept it (`POSTING_READER`); none for the first. */
+    reader: z.number().int().positive().exactOptional(),
     /**
      * None where the posting had no lines or was longer than fillfree keeps: the row stays so the
      * same markup isn't fetched or read again, and reads as a job with no posting.
@@ -81,7 +88,8 @@ export function postingKeeper(
     const mayReplace = (kept: KeptPosting | undefined) => mayClear(kept) || from === listedKey(job);
     const before = await db.postings.get(job.id);
     if (!mayReplace(before)) return;
-    const same = before?.from === from ? before : undefined;
+    // Its own listing's, as this reader read it: one an older reader read is read again.
+    const same = before?.from === from && before.reader === POSTING_READER ? before : undefined;
     let pieces: readonly Markup[];
     let revision: string | undefined;
     if ('fetch' in posting) {
@@ -95,7 +103,13 @@ export function postingKeeper(
     }
     const stamp = await stampOf(pieces);
     if (same?.stamp === stamp && same.revision === revision) return;
-    const fields = { jobId: job.id, from, stamp, ...(revision !== undefined && { revision }) };
+    const fields = {
+      jobId: job.id,
+      from,
+      stamp,
+      ...(revision !== undefined && { revision }),
+      reader: POSTING_READER,
+    };
     const read = KeptPosting.safeParse({ ...fields, parts: await parse(pieces) });
     const row = read.success ? read.data : KeptPosting.safeParse({ ...fields, parts: [] }).data;
     // Decided again as it's written: another keep may have written the job's posting while this

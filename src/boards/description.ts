@@ -188,6 +188,12 @@ function linesOf(markup: string): Line[] {
 }
 
 /**
+ * Which reading of markup into parts this is, kept with each posting: a posting kept by an older
+ * one is read again. Moved on whenever what `partsOf` gives changes (2: list items).
+ */
+export const POSTING_READER = 2;
+
+/**
  * Some markup's lines, in parts under their headings. A heading's links go to the first part
  * under it that has lines, or to the last part where none comes after it.
  */
