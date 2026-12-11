@@ -111,11 +111,16 @@ function lineOf(
 /** A point's billionth, for widths that sum to the line's width exactly but for rounding. */
 const ROUNDING = 1e-9;
 
-/** `runs` as lines no wider than `width` points, but for a single grapheme wider than that. */
+/**
+ * `runs` as lines no wider than `width` points, but for a single grapheme wider than that. A width
+ * below 0, or not a number, is 0: a grapheme a line.
+ */
 export function linesOf(runs: readonly Run[], width: number): Line[] {
   const graphemes = graphemesOf(runs);
+  // An empty stretch always fits, so each pass below ends with something on a line.
+  const room = Number.isNaN(width) ? 0 : Math.max(0, width);
   const fits = (from: number, to: number) =>
-    lineOf(runs, graphemes, from, to).width <= width + ROUNDING;
+    lineOf(runs, graphemes, from, to).width <= room + ROUNDING;
   const lines: Line[] = [];
   let start = 0;
   let end = 0;
@@ -131,6 +136,8 @@ export function linesOf(runs: readonly Run[], width: number): Line[] {
       while (!fits(start, stop)) {
         let cut = start + 1;
         while (cut < stop && fits(start, cut + 1)) cut += 1;
+        // The spaces after the cut end its line, as at any break, rather than start the next.
+        while (cut < stop && graphemes[cut]?.text === ' ') cut += 1;
         lines.push(lineOf(runs, graphemes, start, cut));
         start = cut;
       }

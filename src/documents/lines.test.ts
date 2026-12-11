@@ -98,6 +98,12 @@ describe('a paragraph broken into lines', () => {
     expect(line?.width).toBe(w('office', regular, 22));
   });
 
+  it('sets a grapheme a line at a width under 0 or not a number, and all at an endless one', () => {
+    expect(textsOf(linesOf([run('ab cd')], -1))).toEqual(['a', 'b', 'c', 'd']);
+    expect(textsOf(linesOf([run('ab cd')], Number.NaN))).toEqual(['a', 'b', 'c', 'd']);
+    expect(textsOf(linesOf([run('ab cd')], Number.POSITIVE_INFINITY))).toEqual(['ab cd']);
+  });
+
   it('gives a paragraph with no words no lines', () => {
     expect(linesOf([run('')], 400)).toEqual([]);
     expect(linesOf([run(' \t ')], 400)).toEqual([]);
