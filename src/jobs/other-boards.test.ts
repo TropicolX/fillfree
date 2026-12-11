@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { indeedHost, otherBoards } from './other-boards';
+
+/** A board's address, read back into its parts. */
+const query = (href: string | undefined): Record<string, string | undefined> => {
+  const url = new URL(href ?? 'about:blank');
+  return { at: `${url.origin}${url.pathname}`, ...Object.fromEntries(url.searchParams) };
+};
+
+const board = (found: ReturnType<typeof otherBoards>, name: string) =>
+  query(found.jobs.find(({ board: each }) => each === name)?.href);
+
+describe('the search on other boards', () => {
+  it('gives LinkedIn the words, the place, the way of working and how recent', () => {
+    const found = otherBoards({
+      role: 'Harbour pilot',
+      where: 'Ystad',
+      work: 'hybrid',
+      posted: 'week',
+    });
+    expect(board(found, 'linkedin')).toEqual({
+      at: 'https://www.linkedin.com/jobs/search/',
+      keywords: 'Harbour pilot',
+      location: 'Ystad',
+      f_WT: '3',
+      f_TPR: 'r604800',
+    });
+    expect(
+      board(otherBoards({ role: 'Deck officer', work: 'onsite', posted: 'day' }), 'linkedin'),
+    ).toMatchObject({ f_WT: '1', f_TPR: 'r86400' });
+  });
+
+  it('gives Indeed the words, the place and how many days back, on the country’s own site', () => {
+    const found = otherBoards({ role: 'Harbour pilot', where: 'Ystad, Sweden', posted: '3-days' });
+    expect(board(found, 'indeed')).toEqual({
+      at: 'https://se.indeed.com/jobs',
+      q: 'Harbour pilot',
+      l: 'Ystad, Sweden',
+      fromage: '3',
+    });
+  });
+
+  it('reads “remote” in Where as the way of working, and the rest as the place', () => {
+    const anywhere = otherBoards({ role: 'Harbour pilot', where: 'remote' });
+    expect(board(anywhere, 'linkedin')).toEqual({
+      at: 'https://www.linkedin.com/jobs/search/',
+      keywords: 'Harbour pilot',
+      f_WT: '2',
+    });
+    expect(board(anywhere, 'indeed')).toMatchObject({ l: 'Remote' });
+    expect(board(anywhere, 'wellfound')['at']).toBe('https://wellfound.com/remote');
+
+    const inSweden = otherBoards({ role: 'Harbour pilot', where: 'Remote, Sweden' });
+    expect(board(inSweden, 'linkedin')).toMatchObject({ location: 'Sweden', f_WT: '2' });
+    expect(board(inSweden, 'indeed')).toMatchObject({
+      at: 'https://se.indeed.com/jobs',
+      l: 'Sweden',
+    });
+    expect(board(otherBoards({ work: 'remote' }), 'wellfound')['at']).toBe(
+      'https://wellfound.com/remote',
+    );
+  });
+
+  it('opens Wellfound’s own job search, as its pages are for the roles it lists', () => {
+    expect(otherBoards({ role: 'Harbour pilot', where: 'Ystad' }).jobs[2]).toEqual({
+      board: 'wellfound',
+      href: 'https://wellfound.com/jobs',
+    });
+  });
+
+  it('takes Indeed’s site from the profile’s country where Where names none', () => {
+    expect(
+      board(otherBoards({ role: 'Deck officer', where: 'Ystad' }, { country: 'GB' }), 'indeed')[
+        'at'
+      ],
+    ).toBe('https://uk.indeed.com/jobs');
+    expect(board(otherBoards({ role: 'Deck officer' }), 'indeed')['at']).toBe(
+      'https://www.indeed.com/jobs',
+    );
+    expect(indeedHost('se')).toBe('se.indeed.com');
+    expect(indeedHost('MY')).toBe('malaysia.indeed.com');
+    expect(indeedHost('US')).toBe('www.indeed.com');
+    // A country Indeed has no site for.
+    expect(indeedHost('IS')).toBe('www.indeed.com');
+    expect(indeedHost(undefined)).toBe('www.indeed.com');
+  });
+
+  it('looks for posts saying they’re hiring for the role, with the place, newest first', () => {
+    const found = otherBoards({ role: 'Harbour pilot', where: 'Ystad, remote' });
+    const [linkedin, x] = found.posts ?? [];
+    expect(linkedin?.site).toBe('linkedin');
+    expect(query(linkedin?.href)).toEqual({
+      at: 'https://www.linkedin.com/search/results/content/',
+      keywords: 'hiring "Harbour pilot" Ystad remote',
+      sortBy: '"date_posted"',
+    });
+    expect(x?.site).toBe('x');
+    expect(query(x?.href)).toEqual({
+      at: 'https://x.com/search',
+      q: 'hiring "Harbour pilot" Ystad remote',
+      f: 'live',
+    });
+  });
+
+  it('looks for no posts without a role, and keeps no quotes of the role’s own', () => {
+    const placeOnly = otherBoards({ where: 'Ystad' });
+    expect(placeOnly.posts).toBeUndefined();
+    expect(board(placeOnly, 'linkedin')).toEqual({
+      at: 'https://www.linkedin.com/jobs/search/',
+      location: 'Ystad',
+    });
+    const quoted = otherBoards({ role: '“Deck  officer"' });
+    expect(query(quoted.posts?.[1]?.href)['q']).toBe('hiring "Deck officer"');
+  });
+
+  it('leaves out level, pay and where a job was found, which no board takes the same way', () => {
+    const plain = otherBoards({ role: 'Harbour pilot' });
+    const more = otherBoards({
+      role: 'Harbour pilot',
+      level: 'senior',
+      pay: { atLeast: 50_000, currency: 'SEK' },
+      showsPay: true,
+      foundOn: 'Lever',
+    });
+    expect(more).toEqual(plain);
+  });
+});
