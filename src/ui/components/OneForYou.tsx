@@ -45,9 +45,18 @@ export function OneForYou({
 
 /**
  * Something the person should know before they go on, on the attention card's surface, without
- * the card's answers: such as what Google's free tier does with what it's sent (SPEC 2.3).
+ * the card's answers: such as what Google's free tier does with what it's sent (SPEC 2.3). An
+ * action under it is what to do about it, as a link.
  */
-export function Notice({ title, children }: { title: string; children: ReactNode }) {
+export function Notice({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: { label: string; onPress: () => void };
+}) {
   const heading = useId();
   return (
     <section className={styles['card']} aria-labelledby={heading}>
@@ -55,6 +64,13 @@ export function Notice({ title, children }: { title: string; children: ReactNode
         {title}
       </h3>
       <p className={styles['question']}>{children}</p>
+      {action !== undefined && (
+        <div>
+          <Button variant="link" onPress={action.onPress}>
+            {action.label}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

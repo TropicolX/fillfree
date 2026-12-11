@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { A4, LETTER, type Page } from '../../documents/pages';
+import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
+import { A4, LETTER, pagesOf, type Page } from '../../documents/pages';
+import { plain } from '../../documents/plain';
 import { LINNEA } from '../../documents/resume.fixture';
 import { Profile } from '../../profiles/profile';
-import { fileNameOf, nameOf, summaryOf } from './resume-words';
+import { fileNameOf, lackingIn, lackingWords, nameOf, summaryOf } from './resume-words';
 
 const named = (fullName: string | undefined) =>
   Profile.parse({ ...LINNEA, contact: { ...LINNEA.contact, fullName } });
@@ -34,5 +36,34 @@ describe('the words around a resume', () => {
       'Linnea Haverkamp',
       undefined,
     ]);
+  });
+
+  it('finds each character the pages lack once, in the order it’s set', () => {
+    const pagesFor = (profile: Profile) => {
+      const { layout, flows } = plain(profile, INTER_FOR_TESTS);
+      return pagesOf(layout, flows).pages;
+    };
+    expect(lackingIn(pagesFor(LINNEA))).toEqual([]);
+    const lacking = Profile.parse({
+      ...LINNEA,
+      headline: 'Pilot 林, and 林 again 😀',
+      summary: 'Ten years at sea 😀 一',
+    });
+    expect(lackingIn(pagesFor(lacking))).toEqual(['林', '😀', '一']);
+  });
+
+  it('names what the typeface lacks, eight at most, then how many more', () => {
+    const numerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+    expect(lackingWords(['😀'])).toEqual({
+      title: 'A character prints as a black bar',
+      text: 'This resume’s font doesn’t have 😀. Change it in your profile.',
+    });
+    expect(lackingWords(numerals.slice(0, 8))).toEqual({
+      title: 'Some characters print as black bars',
+      text: 'This resume’s font doesn’t have 一 二 三 四 五 六 七 八. Change them in your profile.',
+    });
+    expect(lackingWords(numerals).text).toBe(
+      'This resume’s font doesn’t have 一 二 三 四 五 六 七 八 and 2 more. Change them in your profile.',
+    );
   });
 });

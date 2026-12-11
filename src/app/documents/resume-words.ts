@@ -1,5 +1,9 @@
+import { lacks } from '../../documents/fonts';
 import { LETTER, type Page } from '../../documents/pages';
 import type { Profile } from '../../profiles/profile';
+
+/** The most characters the notice names before "and 3 more". */
+const NAMED_AT_MOST = 8;
 
 /** The person's name as their resume is titled, its spaces as typed tidied; none where unsaid. */
 export function nameOf(profile: Profile): string | undefined {
@@ -18,4 +22,32 @@ export function summaryOf(pages: readonly Page[]): string {
 export function fileNameOf(profile: Profile): string {
   const name = nameOf(profile);
   return name === undefined ? 'Resume.pdf' : `${name} resume.pdf`;
+}
+
+/** The characters set on `pages` that their typeface lacks, each once, in the order they're set. */
+export function lackingIn(pages: readonly Page[]): string[] {
+  const missing = new Set<string>();
+  for (const { placed } of pages) {
+    for (const item of placed) {
+      if (item.kind !== 'text') continue;
+      for (const character of lacks(item.run.face, item.text)) missing.add(character);
+    }
+  }
+  return [...missing];
+}
+
+/**
+ * What the notice says of characters the typeface lacks, each of which the PDF prints as Inter's
+ * mark for a missing glyph: "Some characters print as black bars", and "This resume’s font
+ * doesn’t have ★ ✓. Change them in your profile."
+ */
+export function lackingWords(missing: readonly string[]): { title: string; text: string } {
+  const named = missing.slice(0, NAMED_AT_MOST).join(' ');
+  const more = missing.length - NAMED_AT_MOST;
+  const listed = more > 0 ? `${named} and ${more.toLocaleString()} more` : named;
+  const one = missing.length === 1;
+  return {
+    title: one ? 'A character prints as a black bar' : 'Some characters print as black bars',
+    text: `This resume’s font doesn’t have ${listed}. Change ${one ? 'it' : 'them'} in your profile.`,
+  };
 }

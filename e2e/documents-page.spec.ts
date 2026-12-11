@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from './fixtures';
 import { giveResume, putSetting, storedSetting } from './onboarding-steps';
+import { putRecord, readStore } from './storage';
 
 /*
  * The Documents page in the built extension: the profile in use set as a resume in the extension's
  * own copy of Inter, its PDF saved as a download, and a way to a resume where none was read,
- * through setup's resume and "check your profile" and back.
+ * through setup's resume and "check your profile" and back, and another profile's resume chosen
+ * there without changing the one forms get.
  */
 
 /** "Plain · A4 · 1 page", whatever the paper and the length. */
@@ -68,4 +70,43 @@ test('with no resume read, takes one through setup’s resume and check, then ba
   await expect(page.getByRole('group', { name: /^Page 1 of \d+$/u })).toContainText('Alex Rivera');
   await expect(page.getByText(SUMMARY)).toBeVisible();
   expect(await storedSetting(page, 'onboardingStep')).toBe('practice');
+});
+
+test('shows another profile’s resume when chosen, and opens that one on Profiles', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+  const read = (await readStore(page, 'fillfree', 'profiles', profileId)) as {
+    createdAt: number;
+    name: string;
+  };
+  await putRecord(page, 'fillfree', 'profiles', {
+    ...read,
+    id: 'profile-for-pilotage',
+    createdAt: read.createdAt + 1,
+    name: 'Pilotage roles',
+    headline: 'Harbour pilot \u2605 deck officer',
+  });
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents`);
+  await expect(page.getByText('Forms get this one.')).toBeVisible();
+  await page.getByRole('button', { name: /\bProfile\b/u }).click();
+  await page.getByRole('option', { name: 'Pilotage roles' }).click();
+  await expect(page.getByRole('group', { name: /^Page 1 of \d+$/u })).toContainText(
+    'Harbour pilot \u2605 deck officer',
+  );
+  await expect(page.getByText(`Forms get ${read.name}.`)).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'A character prints as a black bar' }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Open your profile' }).click();
+  await expect(page).toHaveURL(
+    `chrome-extension://${extensionId}/dashboard.html?profile=profile-for-pilotage#/profiles`,
+  );
+  await expect(page.getByRole('button', { name: /\bProfile\b/u })).toContainText('Pilotage roles');
+  expect(await storedSetting(page, 'profileInUse')).toBe(profileId);
 });

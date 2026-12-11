@@ -33,16 +33,31 @@ const empty = Profile.parse({
   id: 'p2',
   createdAt: 2,
   updatedAt: 2,
-  name: 'Pilotage roles',
+  name: 'Harbour office roles',
   contact: {},
 });
+
+/** Another of Linnea's profiles, for roles as a deck officer. */
+const deck = Profile.parse({
+  ...LINNEA,
+  id: 'deck',
+  name: 'Deck officer roles',
+  headline: 'Chief officer on passenger ferries',
+});
+
+const namesOf = (...profiles: Profile[]) => profiles.map(({ id, name }) => ({ id, name }));
 
 function show(overrides: Partial<DocumentServices> = {}) {
   const services: DocumentServices = {
     read: vi.fn(() => Promise.resolve(linnea)),
+    list: vi.fn(() => Promise.resolve(namesOf(linnea))),
+    open: vi.fn((id: string) =>
+      Promise.resolve([linnea, deck].find((one) => one.id === id) ?? null),
+    ),
     faces: vi.fn(() => Promise.resolve(INTER_FOR_TESTS)),
     save: vi.fn(),
     addResume: vi.fn(),
+    openProfile: vi.fn(),
     ...overrides,
   };
   const host = document.createElement('div');
@@ -56,12 +71,18 @@ function show(overrides: Partial<DocumentServices> = {}) {
 }
 
 const download = () => page.getByRole('button', { name: 'Download PDF' });
+const profileSelect = () => page.getByRole('button', { name: /\bProfile\b/u });
 
 describe('the Documents page', () => {
   it('shows the profile in use as a resume, page by page, and saves its PDF under their name', async () => {
     const { save } = show();
     await expect.element(download()).toBeVisible();
     await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    // With one profile there's nothing to choose, and nothing it lacks.
+    expect(profileSelect().query()).toBeNull();
+    expect(
+      page.getByRole('heading', { name: 'Some characters print as black bars' }).query(),
+    ).toBeNull();
     expect(
       page
         .getByRole('group')
@@ -101,7 +122,10 @@ describe('the Documents page', () => {
   });
 
   it('with nothing in the profile to set, leads to the profile', async () => {
-    show({ read: vi.fn(() => Promise.resolve(empty)) });
+    const { openProfile } = show({
+      read: vi.fn(() => Promise.resolve(empty)),
+      list: vi.fn(() => Promise.resolve(namesOf(empty))),
+    });
     await expect.element(page.getByText('nothing to show yet.')).toBeVisible();
     await expect
       .element(
@@ -111,7 +135,60 @@ describe('the Documents page', () => {
       )
       .toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'open your profile' }));
-    expect(location.hash).toBe('#/profiles');
+    expect(openProfile).toHaveBeenCalledWith('p2');
+  });
+
+  it('with more than one profile, shows the one chosen, and says which forms get', async () => {
+    const { open } = show({ list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))) });
+    await expect.element(profileSelect()).toHaveTextContent('Pilotage roles');
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
+    await expect
+      .element(page.getByRole('group', { name: 'Page 1 of 2' }))
+      .toMatchTextContent('Chief officer on passenger ferries');
+    await expect.element(page.getByText('Forms get Pilotage roles.')).toBeVisible();
+    expect(open).toHaveBeenCalledWith('deck');
+  });
+
+  it('keeps the profile shown where another can’t be read, and says so', async () => {
+    show({
+      list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))),
+      open: vi.fn(() => Promise.reject(new Error('Not read'))),
+    });
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
+    await expect
+      .element(
+        page.getByText('fillfree couldn’t show that profile’s resume. Try again. Code E141.'),
+      )
+      .toBeVisible();
+    await expect.element(profileSelect()).toHaveTextContent('Pilotage roles');
+    await expect
+      .element(page.getByRole('group', { name: 'Page 1 of 2' }))
+      .toMatchTextContent('Harbour pilot and deck officer');
+  });
+
+  it('names the characters the typeface lacks, leads to the profile, and still saves', async () => {
+    const lacking = Profile.parse({ ...LINNEA, headline: 'Pilot 一二三四五六七八九十' });
+    const { openProfile, save } = show({ read: vi.fn(() => Promise.resolve(lacking)) });
+    await expect
+      .element(page.getByRole('heading', { name: 'Some characters print as black bars' }))
+      .toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          'This resume’s font doesn’t have 一 二 三 四 五 六 七 八 and 2 more. Change them in your profile.',
+        ),
+      )
+      .toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Open your profile' }));
+    expect(openProfile).toHaveBeenCalledWith('linnea');
+    await userEvent.click(download());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
   });
 
   it('says when the profile or its typeface can’t be read, with the code to report', async () => {

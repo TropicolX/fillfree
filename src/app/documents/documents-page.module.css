@@ -17,6 +17,11 @@
   text-wrap: pretty;
 }
 
+/* The select of profiles, as wide as Profiles' whatever the name. */
+.choose {
+  max-width: var(--select-name-width);
+}
+
 .problem {
   margin: 0;
   color: var(--error-text);
