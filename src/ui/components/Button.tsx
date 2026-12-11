@@ -46,6 +46,8 @@ export function Button({ variant, children, ...props }: ButtonProps) {
 export interface ButtonLinkProps extends Omit<LinkProps, 'className' | 'style' | 'children'> {
   variant: 'primary' | 'secondary' | 'link';
   children: ReactNode;
+  /** For moving focus to it after something the person did, such as a request that failed. */
+  ref?: Ref<HTMLAnchorElement>;
 }
 
 /**
