@@ -5,17 +5,29 @@ import type { Profile } from '../profiles/profile';
  * Years of experience (SPEC 4.14's skill check: "never overstate"), worked out from the resume in
  * code: the skill a question asks about, the years the jobs that mention it span, and the answer a
  * field takes for them. Where the resume can't date a skill, there's no answer, and the question
- * is left to the person.
+ * is left to the person. Years in the kind of role applied for count the jobs the person's AI
+ * names as that kind of work: code never takes a model's count.
  */
 
 /** Words that ask about all their work rather than a skill, standing alone: "years of professional experience". */
 const ALL_WORK = /^(professional|work|working|total|overall|full[- ]time)$/i;
 
+/** Words that ask about their work relevant to the role: work like the role's. */
+const RELEVANT = /^relevant$/i;
+
 /**
- * Words that ask about some of their work: what's relevant to the role, or in its industry. The
- * resume can't say which work that is, so it gets no answer.
+ * Words that ask about their work in the company's industry. The resume doesn't say a company's
+ * industry, so it gets no answer.
  */
-const SOME_WORK = /^(relevant|industry)$/i;
+const INDUSTRY = /^industry$/i;
+
+/**
+ * How a question names the kind of role applied for, an article before it dropped: "this type of
+ * role", "a similar position", "roles like this", the role alone, or "this line of work" (never
+ * work alone, which is all their work).
+ */
+const ROLE =
+  /^(?:(?:(?:this|a|a similar|similar|same)\s+(?:(?:type|kind|sort|line)\s+of\s+)?)?(?:role|position)s?|(?:this|similar|same)\s+(?:(?:type|kind|sort|line)\s+of\s+)?work)(?:\s+like\s+(?:this|it)(?:\s+one)?)?$/i;
 
 /** Words before a skill, or before their work, which qualify it: "professional harbour piloting". */
 const QUALIFIER = /^(professional|relevant|total|industry|overall|full[- ]time)\s+/i;
@@ -50,10 +62,10 @@ const NAMED: readonly RegExp[] = [
 ];
 
 /**
- * What a years question asks about: one skill, or all their work, and whether it leaves their
- * internships out.
+ * What a years question asks about: one skill, all their work, or their work in the kind of role
+ * applied for, and whether it leaves their internships out.
  */
-export type YearsAsked = ({ of: 'skill'; skill: string } | { of: 'all-work' }) & {
+export type YearsAsked = ({ of: 'skill'; skill: string } | { of: 'all-work' } | { of: 'role' }) & {
   withoutInternships?: true;
 };
 
@@ -89,18 +101,25 @@ function askedAbout(label: string): YearsAsked | undefined {
 
 /**
  * What the words a question names ask about. Qualifiers before a skill qualify it, and are
- * dropped; before their work, it's all their work only where none says some of it ("relevant work
- * experience"), which gets no answer.
+ * dropped. Before their work, it's all their work where none says some of it; their work in the
+ * kind of role where one says relevant ("relevant work experience"), as the role names do; and no
+ * answer where one says industry.
  */
 function namedAsked(named: string): YearsAsked | undefined {
   let rest = named;
-  let some = false;
+  let relevant = false;
+  let industry = false;
   for (let found = QUALIFIER.exec(rest); found !== null; found = QUALIFIER.exec(rest)) {
-    some ||= SOME_WORK.test(found[1] ?? '');
+    relevant ||= RELEVANT.test(found[1] ?? '');
+    industry ||= INDUSTRY.test(found[1] ?? '');
     rest = rest.slice(found[0].length);
   }
-  if (SOME_WORK.test(rest)) return undefined;
-  if (ALL_WORK.test(rest)) return some ? undefined : { of: 'all-work' };
+  if (INDUSTRY.test(rest)) return undefined;
+  if (RELEVANT.test(rest) || ROLE.test(rest)) return industry ? undefined : { of: 'role' };
+  if (ALL_WORK.test(rest)) {
+    if (industry) return undefined;
+    return relevant ? { of: 'role' } : { of: 'all-work' };
+  }
   return { of: 'skill', skill: rest };
 }
 
@@ -168,23 +187,32 @@ export const namesSkill = (texts: readonly string[], skill: string): boolean => 
 const mentions = (job: Profile['experience'][number], skill: string): boolean =>
   namesSkill([job.title, job.summary, ...job.highlights], skill);
 
+/** Whether a job counts for what a years question asks about (`monthsWith`). */
+function counts(
+  job: Profile['experience'][number],
+  asked: YearsAsked,
+  like: readonly string[],
+): boolean {
+  if (asked.withoutInternships === true && INTERNSHIP.test(job.title)) return false;
+  if (asked.of === 'all-work') return true;
+  return asked.of === 'role' ? like.includes(job.id) : mentions(job, asked.skill);
+}
+
 /**
- * The months their jobs span: those that name the skill, or all of them where it asks about all
- * their work, less their internships where it leaves them out, with any overlap counted once. A job
- * they're in runs to `now`; one with no end that they aren't in can't be dated, and counts for
- * nothing. None where no job can be counted: a skill only in the skills list has no dates, and
- * fillfree never guesses them.
+ * The months their jobs span: those that name the skill, all of them where it asks about all
+ * their work, or those `like` the role, by their ids, where it asks about the kind of role, less
+ * their internships where it leaves them out, with any overlap counted once. A job they're in runs
+ * to `now`; one with no end that they aren't in can't be dated, and counts for nothing. None
+ * where no job can be counted: a skill only in the skills list has no dates, a role with no job
+ * named like it has none, and fillfree never guesses them.
  */
 export function monthsWith(
   profile: Profile | undefined,
   asked: YearsAsked,
   now: Date,
+  like: readonly string[] = [],
 ): number | undefined {
-  const jobs = (profile?.experience ?? []).filter(
-    (job) =>
-      (asked.of === 'all-work' || mentions(job, asked.skill)) &&
-      !(asked.withoutInternships === true && INTERNSHIP.test(job.title)),
-  );
+  const jobs = (profile?.experience ?? []).filter((job) => counts(job, asked, like));
   const today = now.getUTCFullYear() * 12 + now.getUTCMonth();
   const spans = jobs
     .flatMap((job) => {
