@@ -145,6 +145,7 @@ describe('export and import', () => {
       queue: 1,
       usage: 1,
       changes: 1,
+      postings: 0,
     });
     expect(await exportData(target, new Date('2026-11-27T12:00:00Z'))).toEqual(exported);
     // The kept resume comes back byte for byte, with its name and type.
@@ -166,6 +167,25 @@ describe('export and import', () => {
     expect(text).not.toContain('gemini-test-value-not-a-real-key');
     expect(text).not.toContain('provider:gemini');
     await secrets.deleteAll();
+  });
+
+  it("leaves each job's posting out, and a restore empties them", async () => {
+    const source = freshDb();
+    await seed(source);
+    const posting = {
+      jobId: 'job-1',
+      from: 'lever|harbour-ferries/7c1',
+      stamp: '0'.repeat(64),
+      parts: [{ headings: ['Requirements'], lines: ['Tidal modelling'] }],
+    };
+    await source.postings.put(posting);
+    const exported = await exportData(source);
+    expect(Object.keys(exported.tables)).not.toContain('postings');
+
+    const target = freshDb();
+    await target.postings.put(posting);
+    await importData(target, asFile(exported));
+    expect(await target.postings.count()).toBe(0);
   });
 
   it('replaces what was there before', async () => {
@@ -207,6 +227,7 @@ describe('export and import', () => {
       queue: 0,
       usage: 0,
       changes: 0,
+      postings: 0,
     });
   });
 

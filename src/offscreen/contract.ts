@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Markup, PostingPart } from '../boards/description';
+import { PostingPartSchema, type Markup } from '../boards/description';
 import type { Contract } from '../messaging/protocol';
 
 /*
@@ -17,18 +17,10 @@ const MarkupSchema = z.object({
   escaped: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<Markup>;
 
-const PartsSchema = z.array(
-  z.object({
-    headings: z.array(z.string()).readonly(),
-    lines: z.array(z.string()).readonly(),
-    links: z.array(z.string()).readonly().exactOptional(),
-  }),
-) satisfies z.ZodType<PostingPart[]>;
-
 export const OffscreenContract = {
   /** Pieces of a posting's markup, read into parts in order, as `partsHere` reads them. */
   partsOf: {
     request: z.object({ pieces: z.array(MarkupSchema).readonly() }),
-    response: PartsSchema,
+    response: z.array(PostingPartSchema),
   },
 } satisfies Contract;

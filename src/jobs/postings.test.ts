@@ -1,0 +1,133 @@
+import 'fake-indexeddb/auto';
+import { Dexie } from 'dexie';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Markup } from '../boards/description';
+import { AppDb } from '../storage/db';
+import { LONGEST_POSTING, postingKeeper } from './postings';
+
+const dbs: AppDb[] = [];
+afterEach(async () => {
+  for (const db of dbs.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
+});
+
+/** A keeper on a fresh database, with a stand-in read of each piece as one line, counted. */
+function keeper() {
+  const db = new AppDb(crypto.randomUUID());
+  dbs.push(db);
+  const reads: Markup[][] = [];
+  const keep = postingKeeper(db, (pieces) => {
+    reads.push([...pieces]);
+    return Promise.resolve(
+      pieces
+        .filter(({ markup }) => markup !== '')
+        .map(({ markup, under = [] }) => ({ headings: under, lines: [markup] })),
+    );
+  });
+  return { db, reads, keep };
+}
+
+const LEVER = { source: 'lever', sourceId: 'harbour-ferries/7c1' };
+const REMOTE = { source: 'remote-ok', sourceId: '90412' };
+const HN = { source: 'hacker-news', sourceId: '4410' };
+/** A job kept from Lever's listing, as the jobs table keeps it. */
+const JOB = { id: 'job-1', ...LEVER };
+const markup = (...lines: string[]): Markup[] => lines.map((line) => ({ markup: line }));
+
+describe("a job's posting", () => {
+  it('keeps its parts, and reads the same markup only once', async () => {
+    const { db, reads, keep } = keeper();
+    await keep(JOB, LEVER, [{ markup: 'Tidal modelling', under: ['Requirements'] }]);
+    await keep(JOB, LEVER, [{ markup: 'Tidal modelling', under: ['Requirements'] }]);
+    expect(reads).toHaveLength(1);
+    expect(await db.postings.get('job-1')).toMatchObject({
+      jobId: 'job-1',
+      from: 'lever|harbour-ferries/7c1',
+      parts: [{ headings: ['Requirements'], lines: ['Tidal modelling'] }],
+    });
+  });
+
+  it('reads it again when its markup changes', async () => {
+    const { db, reads, keep } = keeper();
+    await keep(JOB, LEVER, markup('Tidal modelling'));
+    await keep(JOB, LEVER, markup('Sonar mapping'));
+    expect(reads).toHaveLength(2);
+    expect((await db.postings.get('job-1'))?.parts).toEqual([
+      { headings: [], lines: ['Sonar mapping'] },
+    ]);
+  });
+
+  it('keeps the job’s own listing’s posting over another source’s', async () => {
+    const { db, keep } = keeper();
+    // Another source's, where the job has none yet.
+    await keep(JOB, REMOTE, markup('From Remote OK'));
+    expect((await db.postings.get('job-1'))?.from).toBe('remote-ok|90412');
+    // A third source's doesn't replace it.
+    await keep(JOB, HN, markup('From Hacker News'));
+    expect((await db.postings.get('job-1'))?.from).toBe('remote-ok|90412');
+    // The job's own does, and then nothing else does.
+    await keep(JOB, LEVER, markup('From Lever'));
+    await keep(JOB, REMOTE, markup('From Remote OK, changed'));
+    expect((await db.postings.get('job-1'))?.parts).toEqual([
+      { headings: [], lines: ['From Lever'] },
+    ]);
+  });
+
+  it('keeps the job’s own listing’s posting when another source’s read ends after it', async () => {
+    const db = new AppDb(crypto.randomUUID());
+    dbs.push(db);
+    // Each read waits until it's let go, so two keeps can be under way at once.
+    const waiting: (() => void)[] = [];
+    const keep = postingKeeper(
+      db,
+      (pieces) =>
+        new Promise((done) => {
+          waiting.push(() => {
+            done(pieces.map(({ markup: line }) => ({ headings: [], lines: [line] })));
+          });
+        }),
+    );
+    const fromRemote = keep(JOB, REMOTE, markup('From Remote OK'));
+    const fromLever = keep(JOB, LEVER, markup('From Lever'));
+    await expect.poll(() => waiting.length).toBe(2);
+    // The job's own listing's read ends first, then the other source's.
+    waiting[1]?.();
+    await fromLever;
+    waiting[0]?.();
+    await fromRemote;
+    expect((await db.postings.get('job-1'))?.from).toBe('lever|harbour-ferries/7c1');
+  });
+
+  it('keeps none with no lines or past the longest, and removes what its listing gave before', async () => {
+    const { db, keep } = keeper();
+    await keep(JOB, LEVER, markup(''));
+    expect(await db.postings.get('job-1')).toBeUndefined();
+    await keep(JOB, LEVER, markup('Tidal modelling'));
+    await keep(JOB, LEVER, markup('x'.repeat(LONGEST_POSTING)));
+    expect(await db.postings.get('job-1')).toBeUndefined();
+    // Another source's stays where the job's own listing gives none.
+    await keep(JOB, REMOTE, markup('From Remote OK'));
+    await keep(JOB, LEVER, markup(''));
+    expect((await db.postings.get('job-1'))?.from).toBe('remote-ok|90412');
+  });
+
+  it('keeps nothing where the read fails, so the next refresh reads it again', async () => {
+    const db = new AppDb(crypto.randomUUID());
+    dbs.push(db);
+    let fails = true;
+    const keep = postingKeeper(db, (pieces) =>
+      fails
+        ? Promise.reject(new Error('The offscreen document closed.'))
+        : Promise.resolve(pieces.map(({ markup: line }) => ({ headings: [], lines: [line] }))),
+    );
+    await expect(keep(JOB, LEVER, markup('Tidal modelling'))).rejects.toThrow();
+    expect(await db.postings.get('job-1')).toBeUndefined();
+    fails = false;
+    await keep(JOB, LEVER, markup('Tidal modelling'));
+    expect((await db.postings.get('job-1'))?.parts).toEqual([
+      { headings: [], lines: ['Tidal modelling'] },
+    ]);
+  });
+});

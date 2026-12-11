@@ -3,6 +3,7 @@ import { UsageEntry } from '../ai/usage-log';
 import { BankEntry } from '../bank/entry';
 import { KeptFile } from '../files/kept-file';
 import { Job } from '../jobs/job';
+import { KeptPosting } from '../jobs/postings';
 import { Profile } from '../profiles/profile';
 import { QueueItem } from '../queue/item';
 import { ApplicationRecord } from '../tracker/record';
@@ -32,6 +33,7 @@ export const ROW_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   bank: BankEntry,
   files: KeptFile,
   jobs: Job,
+  postings: KeptPosting,
   records: ApplicationRecord,
   queue: QueueItem,
   changes: DraftChange,
