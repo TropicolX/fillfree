@@ -158,7 +158,7 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.shown().state).toMatchObject({ ending: { why: 'stopped', reason: 'Done.' } });
   });
 
-  it('rings the fields a stop is for while its card shows, in the frame the form was found in, and none once it goes (DESIGN 6)', async () => {
+  it('rings the fields a stop is for while its card shows, in the frame the form was found in, shows each, and rings none once it goes (DESIGN 6)', async () => {
     const page: AgentPage = {
       ...blank(),
       read: () =>
@@ -181,6 +181,7 @@ describe('the agent’s run in the side panel', () => {
       page: () => page,
       mayUse: () => Promise.resolve(true),
       frame: () => found.frame,
+      show: (id) => Promise.resolve(id === 'e5'),
     }));
 
     panel.apply(7, 'Harbour Pilot');
@@ -189,6 +190,9 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.asked()).toBeUndefined();
     found.frame = 'board-form';
     expect(panel.asked()).toEqual({ tabId: 7, frame: 'board-form', ids: ['e2', 'e5'] });
+    // "Show me" goes to the run's page.
+    expect(await panel.show('e5')).toBe(true);
+    expect(await panel.show('e2')).toBe(false);
     // Its AI's own words name no field to ring.
     panel.carryOn();
     await expect.poll(() => model.requests.length).toBe(2);

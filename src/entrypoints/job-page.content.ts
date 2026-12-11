@@ -41,11 +41,12 @@ export default defineContentScript({
       ids,
       () => void tell('turned', { frame }).catch(() => undefined),
     );
-    listen(PageContract, pageHandlers(document, ids, frame, turns.read), frame);
     // The fields to mark, asked over the panel's line to the tab and only over it, so no mark
     // outlives the line. Only fillfree's own lines count, and the marks go when the last one
-    // closes: a panel opened again holds a new line before the old one's end is heard.
+    // closes: a panel opened again holds a new line before the old one's end is heard. "Show me"
+    // flashes one of them.
     const marks = marksOn(document, ids);
+    listen(PageContract, pageHandlers(document, ids, frame, turns.read, marks), frame);
     let lines = 0;
     browser.runtime.onConnect.addListener((port) => {
       if (port.name !== MARKS_LINE || port.sender?.id !== browser.runtime.id) return;

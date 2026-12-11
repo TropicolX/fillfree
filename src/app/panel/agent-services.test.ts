@@ -181,6 +181,55 @@ describe('the ring the agent asks for', () => {
   });
 });
 
+describe('showing the person a field it stopped for (DESIGN 6)', () => {
+  it('brings the tab forward and asks the frame the form was found in to show it', async () => {
+    const { deps } = servicesFor([]);
+    const did: string[] = [];
+    const sent: unknown[] = [];
+    let answer: unknown = { ok: true, value: { shown: true } };
+    const where: Where = {
+      frame: 'board-form',
+      transport: (envelope) => {
+        sent.push(envelope);
+        return Promise.resolve(answer);
+      },
+      form: {
+        read: () => Promise.resolve([]),
+        fill: () => Promise.resolve({ done: false, why: 'gone' }),
+      },
+    };
+    const drive = ({ locate }: Driving) =>
+      ({
+        read: async () => {
+          await locate();
+          return { address: '', elements: [] };
+        },
+      }) as unknown as AgentPage;
+    const services = agentServices({
+      ...deps,
+      drive,
+      locate: () => Promise.resolve(where),
+      front: () => {
+        did.push('front');
+        return Promise.resolve();
+      },
+    });
+
+    // Before a form is found, there's nowhere to show it.
+    expect(await services.show?.('e3')).toBe(false);
+    await services.page(NOBODY).read();
+    expect(await services.show?.('e3')).toBe(true);
+    // The page has moved on: the field isn't there, or nothing answers in that frame.
+    answer = { ok: true, value: { shown: false } };
+    expect(await services.show?.('e3')).toBe(false);
+    answer = undefined;
+    expect(await services.show?.('e3')).toBe(false);
+
+    expect(did).toEqual(['front', 'front', 'front']);
+    expect(sent[0]).toMatchObject({ type: 'showField', payload: { id: 'e3' }, to: 'board-form' });
+  });
+});
+
 describe('the usage log the run keeps', () => {
   const POSTING = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
   const ask = { messages: [], name: 'next_step', schema: z.string() };

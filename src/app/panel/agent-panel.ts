@@ -13,6 +13,11 @@ import type { Rings } from './rings';
 export interface PanelServices extends AgentServices {
   /** The frame of the tab the form was last found in, where one was. */
   frame?: () => string | undefined;
+  /**
+   * Brings the tab forward and one field on it, by the ID the run read it under, into view, its
+   * ring flashing (DESIGN 6, "Show me"): whether it's still on the page.
+   */
+  show?: (id: string) => Promise<boolean>;
 }
 
 /** What the panel shows of the agent: where its run is, and the application it's for. */
@@ -47,6 +52,8 @@ export interface AgentPanel {
    * (DESIGN 6): none where its AI named none, or once the card goes.
    */
   asked: () => Rings | undefined;
+  /** Shows the person one of those fields on the page: whether it's still there. */
+  show: (id: string) => Promise<boolean>;
 }
 
 const READY: AgentShown = { state: { is: 'ready' }, title: '' };
@@ -128,5 +135,6 @@ export function agentPanel(
       if (!('fields' in ask) || frame === undefined) return undefined;
       return { tabId: last.tabId, frame, ids: ask.fields.map(({ id }) => id) };
     },
+    show: (id) => services?.show?.(id) ?? Promise.resolve(false),
   };
 }

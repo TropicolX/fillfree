@@ -250,6 +250,15 @@ export const PageContract = {
     response: z.object({ done: z.boolean() }),
   },
   /**
+   * Scrolls one field, by the ID a read gave it, to the middle of the window and flashes its
+   * ring, at the person's press of "Show me" on the agent's card: whether it's on the page to
+   * show. Refused on LinkedIn.
+   */
+  showField: {
+    request: z.object({ id: z.string() }),
+    response: z.object({ shown: z.boolean() }),
+  },
+  /**
    * What the page puts in the way that only the person gets past, if anything (`blockerOf`): a
    * bot check to answer, an account to make or sign in to, or an email to verify. Only read:
    * nothing tries to get past it.

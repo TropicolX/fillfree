@@ -25,6 +25,7 @@ export function AgentView({
   onCarryOn,
   onAllow,
   onNoAi,
+  onShow,
 }: {
   shown: AgentShown;
   onBack: () => void;
@@ -42,6 +43,11 @@ export function AgentView({
    * the company it named or the page it stopped at: kept, then the run goes on or goes back.
    */
   onNoAi: (choice: NoAiChoice, at: { address: string; company?: string }) => void;
+  /**
+   * Shows the person a field the run stopped for on the page, at "Show me": whether it's still
+   * there.
+   */
+  onShow: (id: string) => Promise<boolean>;
 }) {
   const heading = useId();
   const name = useRef<HTMLHeadingElement>(null);
@@ -100,7 +106,7 @@ export function AgentView({
             else onCarryOn();
           }}
         >
-          {handOver.ask !== undefined && <AskedFields ask={handOver.ask} />}
+          {handOver.ask !== undefined && <AskedFields ask={handOver.ask} onShow={onShow} />}
         </OneForYou>
       )}
       {lines.length > 0 && (

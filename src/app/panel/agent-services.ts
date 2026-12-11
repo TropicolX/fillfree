@@ -10,7 +10,9 @@ import type { Policy } from '../../agent/policy';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 import type { Answers } from '../../engine/plan';
 import { companyKey } from '../../jobs/match';
-import { formLocator, navigator } from './agent-tab';
+import { createClient } from '../../messaging/protocol';
+import { PageContract } from '../../page/contract';
+import { formLocator, navigator, toFront } from './agent-tab';
 import { recordOf, standsForForm, type LastSeen } from './agent-record';
 import type { PanelServices } from './agent-panel';
 import type { RecordInput } from '../../tracker/record';
@@ -43,6 +45,8 @@ export interface AgentDeps {
   drive?: (driving: Driving) => AgentPage;
   /** Where the form is in the tab; `formLocator` unless a test says otherwise. */
   locate?: () => Promise<Where | undefined>;
+  /** Brings the tab forward in its window; `toFront` unless a test says otherwise. */
+  front?: () => Promise<unknown>;
   /** The application's title, as the panel shows it, for the tracker's record. */
   title?: string;
   /** The job the application is for, where the queue took it from the feed, for the record. */
@@ -104,6 +108,7 @@ export function agentServices({
   ring,
   drive = drivenPage,
   locate = formLocator(tabId),
+  front = toFront(tabId),
   title = '',
   jobId,
   keepRecord,
@@ -118,8 +123,9 @@ export function agentServices({
   log,
   startsAt,
 }: AgentDeps): PanelServices {
-  // The frame the form was last found in, so the ring is asked of the frame the IDs are from.
-  let frame: string | undefined;
+  // Where the form was last found, so the ring is asked of the frame the IDs are from, and
+  // "Show me" is sent there.
+  let where: Where | undefined;
   // The form as the run last read it, for the tracker's record once it's over.
   let seen: LastSeen | undefined;
   // The page the application is known by: the one it was queued with, or the first the run read.
@@ -143,8 +149,7 @@ export function agentServices({
       profile = given.profile;
       const page = drive({
         locate: async () => {
-          const where = await locate();
-          frame = where?.frame;
+          where = await locate();
           return where;
         },
         answers: given,
@@ -208,8 +213,16 @@ export function agentServices({
           },
         }),
     acting: (acting) => {
+      const frame = where?.frame;
       ring(acting === undefined || frame === undefined ? undefined : { tabId, frame, ...acting });
     },
-    frame: () => frame,
+    frame: () => where?.frame,
+    show: async (id) => {
+      if (where === undefined) return false;
+      const send = createClient(PageContract, where.transport, { to: where.frame });
+      await front().catch(() => undefined);
+      // A frame that has gone, with the page it was on, answers nothing: the field is gone too.
+      return (await send('showField', { id }).catch(() => ({ shown: false }))).shown;
+    },
   };
 }

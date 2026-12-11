@@ -10,6 +10,7 @@ import { addsOf, pressAdd } from './fill/adds';
 import { actionsOf, pressAction, scrollPage } from './fill/actions';
 import { blockerOf, sentOf } from './fill/handovers';
 import { isLinkedIn } from './layer/layer';
+import type { Marks } from './layer/marks';
 import { snapshotOf, type Field } from './snapshot/fields';
 import type { ElementIds } from './snapshot/ids';
 
@@ -39,13 +40,15 @@ function takes(field: Field, fitted: Fit): boolean {
  * custom list that holds no options until it's opened can be opened to read them, in a run. A
  * box is ticked only when asked by name, at the person's own press.
  * `frame` is the name this frame's script answers under, said with what it reads, and `onRead`
- * hears each read, with when the panel's ask began.
+ * hears each read, with when the panel's ask began. `marks` are the page's rings, which "Show me"
+ * brings a field into view with; with none, nothing is shown.
  */
 export function pageHandlers(
   page: Document,
   ids: ElementIds,
   frame: string,
   onRead: (fields: readonly Field[], at?: number) => void = () => undefined,
+  marks?: Pick<Marks, 'bring'>,
 ): Handlers<typeof PageContract> {
   return {
     readPage: ({ at }) => {
@@ -115,6 +118,7 @@ export function pageHandlers(
     }),
     pressAction: ({ id }) => pressAction(page, id, ids),
     scrollPage: ({ direction }) => ({ done: scrollPage(page, direction) }),
+    showField: ({ id }) => ({ shown: marks?.bring(id) ?? false }),
     readBlocker: () => {
       const blocker = blockerOf(page);
       return blocker === undefined ? {} : { blocker };
