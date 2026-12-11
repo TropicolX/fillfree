@@ -1,3 +1,4 @@
+import { drawnText } from '../../documents/fonts';
 import type { Page } from '../../documents/pages';
 import type { Faces } from '../../documents/plain';
 import './document-fonts.css';
@@ -13,8 +14,9 @@ interface PagePreviewProps {
 
 /**
  * A page of a document as it prints, drawn as SVG in points: each run of text where the PDF sets
- * it, in the same files of the same typeface (`document-fonts.css`), and each rule as a bar. Its
- * text stays text, for a screen reader to read in the order it's set.
+ * it, in the same files of the same typeface (`document-fonts.css`) and with the same stand-ins
+ * for characters they lack, and each rule as a bar. Its text stays text, for a screen reader to
+ * read in the order it's set.
  */
 export function PagePreview({ page, faces, label }: PagePreviewProps) {
   const { paper, placed } = page;
@@ -37,7 +39,7 @@ export function PagePreview({ page, faces, label }: PagePreviewProps) {
             fontWeight={item.run.face === faces.bold ? 700 : 400}
             xmlSpace="preserve"
           >
-            {item.text}
+            {drawnText(item.run.face, item.text)}
           </text>
         ) : (
           <rect

@@ -94,6 +94,10 @@ const fileFor = (face: Face, character: string): FontFile | undefined => {
 const drawnAs = (face: Face, character: string): string =>
   fileFor(face, character) === undefined ? (STAND_INS[character] ?? character) : character;
 
+/** `text` (as `setAs` gives it) as the face draws it: each character no file has as its stand-in. */
+export const drawnText = (face: Face, text: string): string =>
+  Array.from(text, (character) => drawnAs(face, character)).join('');
+
 /**
  * `text` (as `setAs` gives it) in stretches, each set from one of the face's files: the first that
  * has each character, a mark staying with the letter it sits on where that file has it. A stretch's

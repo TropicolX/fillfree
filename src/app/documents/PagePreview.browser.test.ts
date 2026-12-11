@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { drawnText } from '../../documents/fonts';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
 import { pagesOf, type Page } from '../../documents/pages';
 import { plain } from '../../documents/plain';
@@ -38,7 +39,7 @@ async function drawn(page: Page | undefined): Promise<SVGSVGElement> {
     shown.render(createElement(PagePreview, { page, faces: INTER_FOR_TESTS, label: 'Page 1' }));
   });
   const text = textsOf(page)
-    .map((item) => item.text)
+    .map((item) => drawnText(item.run.face, item.text))
     .join('');
   await Promise.all(
     [400, 700].map((weight) =>
@@ -104,6 +105,20 @@ describe('a page drawn as it prints', () => {
     );
     if (page === undefined) throw new Error('no page');
     expect(misplaced(await drawn(page), page)).toEqual([]);
+  });
+
+  it('draws a character the typeface lacks as the one the PDF draws for it', async () => {
+    const [hyphen, narrow, figure, dot] = [0x2011, 0x202f, 0x2007, 0x25cf].map((code) =>
+      String.fromCodePoint(code),
+    );
+    const headline = `Pilot${hyphen}in${hyphen}training ${dot} 24${narrow}000${figure}t`;
+    const [page] = pagesFor(Profile.parse({ ...LINNEA, headline }));
+    if (page === undefined) throw new Error('no page');
+    const svg = await drawn(page);
+    expect([...svg.querySelectorAll('text')].map((element) => element.textContent)).toContain(
+      'Pilot-in-training \u2022 24\u00A0000\u00A0t',
+    );
+    expect(misplaced(svg, page)).toEqual([]);
   });
 
   it('sets bold runs in bold, and draws a rule as a bar across the column', async () => {
