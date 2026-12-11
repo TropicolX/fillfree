@@ -227,7 +227,7 @@ for (const theme of ['light', 'dark'] as const) {
       start: () => page.keyboard.press('1'),
       drawn: () => expect(question('Would you move for a job?')).toBeFocused(),
     });
-    for (const key of ['1', '3', '1', '4', '8', '2', '2']) {
+    for (const key of ['1', '3', '1', '4', '8', '2', '2', '2']) {
       await page.keyboard.press(key);
       await page.waitForTimeout(50);
     }

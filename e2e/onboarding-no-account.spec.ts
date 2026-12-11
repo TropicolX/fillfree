@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, firstRunTab, test } from './fixtures';
-import { storedSetting } from './onboarding-steps';
+import { MORE_ABOUT_YOU as MORE, storedSetting } from './onboarding-steps';
 
 /*
  * SPEC 4.1's first box: a new user goes from install to a working AI and an imported resume in
@@ -97,6 +97,7 @@ test('from install to a working AI and an imported resume, with no payment and n
     ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
+    [MORE, '2'],
   ] as const) {
     await expect(question(asked)).toBeFocused();
     await page.keyboard.press(key);
