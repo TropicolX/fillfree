@@ -131,8 +131,12 @@ describe('a page drawn as it prints', () => {
     const element = [...svg.querySelectorAll('text')].find((each) =>
       each.textContent.startsWith('Pilot'),
     );
-    // Neither drawn as text, in whatever other font the browser would find for it.
-    expect(element?.textContent).toBe('Pilot  deck officer ');
+    // Each stays in the text, for a screen reader, but isn't painted there in another font.
+    expect(element?.textContent).toBe(headline);
+    const unpainted = [...(element?.querySelectorAll('tspan') ?? [])].filter(
+      (tspan) => getComputedStyle(tspan).fillOpacity === '0',
+    );
+    expect(unpainted.map((tspan) => tspan.textContent)).toEqual(['\u2605', '\u2713']);
 
     // Where the PDF sets each glyph: the run laid out whole, as fontkit lays it out for the PDF.
     const { font } = run.run.face.files[0] ?? {};
@@ -153,10 +157,12 @@ describe('a page drawn as it prints', () => {
     // Firefox gives an element's box to 1/60 of a pixel.
     const near = 1 / 60 / points;
     const marks = [...svg.querySelectorAll('path')];
-    expect(marks.map((mark) => mark.getAttribute('d'))).toEqual([
-      notdef.path.toSVG(),
-      notdef.path.toSVG(),
-    ]);
+    expect(marks.map((mark) => [mark.getAttribute('d'), mark.getAttribute('aria-hidden')])).toEqual(
+      [
+        [notdef.path.toSVG(), 'true'],
+        [notdef.path.toSVG(), 'true'],
+      ],
+    );
     const off = marks.flatMap((mark, index) => {
       const drawnAt = mark.getBoundingClientRect();
       const left = (drawnAt.left - box.left) / points;
@@ -171,8 +177,8 @@ describe('a page drawn as it prints', () => {
 
     // The text after the first starts where the PDF sets it, and ends where the second is.
     const [star, tick] = markAt;
-    const after = element?.getStartPositionOfChar('Pilot '.length).x ?? 0;
-    const end = element?.getEndPositionOfChar('Pilot  deck officer '.length - 1).x ?? 0;
+    const after = element?.getStartPositionOfChar('Pilot \u2605'.length).x ?? 0;
+    const end = element?.getEndPositionOfChar(headline.length - 2).x ?? 0;
     expect(Math.abs(after - (starts[(star ?? 0) + 1] ?? 0))).toBeLessThan(START);
     expect(Math.abs(end - (starts[tick ?? 0] ?? 0))).toBeLessThan(WIDTH);
   });

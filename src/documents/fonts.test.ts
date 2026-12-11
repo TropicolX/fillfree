@@ -67,10 +67,10 @@ describe('the fonts documents are set in', () => {
     const stretches = stretchesOf(regular, 'Ystad \u2605 pilot \u738B\u6E2F', 10);
     expect(stretches).toEqual([
       { x: 0, text: 'Ystad ' },
-      { x: widthOf(regular, 'Ystad ', 10), mark, unitsPerEm: 2048 },
+      { x: widthOf(regular, 'Ystad ', 10), text: '\u2605', mark, unitsPerEm: 2048 },
       { x: expect.any(Number) as number, text: ' pilot ' },
-      { x: expect.any(Number) as number, mark, unitsPerEm: 2048 },
-      { x: expect.any(Number) as number, mark, unitsPerEm: 2048 },
+      { x: expect.any(Number) as number, text: '\u738B', mark, unitsPerEm: 2048 },
+      { x: expect.any(Number) as number, text: '\u6E2F', mark, unitsPerEm: 2048 },
     ]);
     // Inter's mark is 1,344 units wide: the text after it starts that far on.
     const [, star, pilot, king, harbour] = stretches.map(({ x }) => x);

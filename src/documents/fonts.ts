@@ -139,11 +139,17 @@ export function widthOf(face: Face, text: string, size: number): number {
 /**
  * A stretch of text as it's drawn, `x` points in from where its run starts: characters the face
  * has, as drawn, or one it has nothing for, which prints as its file's mark for a missing glyph,
- * given as SVG path data in the file's units, y up, `unitsPerEm` of them to the size.
+ * given as SVG path data in the file's units, y up, `unitsPerEm` of them to the size. Either way,
+ * `text` is what it says.
  */
 export type Stretch =
   | { readonly x: number; readonly text: string }
-  | { readonly x: number; readonly mark: string; readonly unitsPerEm: number };
+  | {
+      readonly x: number;
+      readonly text: string;
+      readonly mark: string;
+      readonly unitsPerEm: number;
+    };
 
 /**
  * `text` (as `setAs` gives it) at `size` points, in stretches as it's drawn: the characters the
@@ -165,7 +171,8 @@ export function stretchesOf(face: Face, text: string, size: number): Stretch[] {
       } else {
         const { font } = file;
         const mark = font.getGlyph(0).path.toSVG();
-        stretches.push({ x: widthOf(face, before, size), mark, unitsPerEm: font.unitsPerEm });
+        const x = widthOf(face, before, size);
+        stretches.push({ x, text: character, mark, unitsPerEm: font.unitsPerEm });
         shown = undefined;
       }
       before += character;

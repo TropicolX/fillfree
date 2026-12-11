@@ -50,7 +50,8 @@ export function PagePreview({ page, faces, label }: PagePreviewProps) {
 /**
  * A run of text. A character the typeface has nothing for is drawn as the mark the PDF prints in
  * its place, from the same file, as the browser would otherwise draw it in another font, and the
- * text after it starts where the PDF sets it.
+ * text after it starts where the PDF sets it. The character stays in the text, unpainted, for a
+ * screen reader to read and a copy to keep, and the mark is hidden from assistive tech.
  */
 function RunPreview({ item, bold }: { readonly item: PlacedText; readonly bold: boolean }) {
   const { face, size } = item.run;
@@ -67,13 +68,15 @@ function RunPreview({ item, bold }: { readonly item: PlacedText; readonly bold: 
     >
       {marks.length === 0
         ? drawnText(face, item.text)
-        : stretches.map((stretch, at) =>
-            'text' in stretch ? (
-              <tspan key={at} x={item.x + stretch.x}>
-                {stretch.text}
-              </tspan>
-            ) : null,
-          )}
+        : stretches.map((stretch, at) => (
+            <tspan
+              key={at}
+              x={item.x + stretch.x}
+              className={'mark' in stretch ? styles['unpainted'] : undefined}
+            >
+              {stretch.text}
+            </tspan>
+          ))}
     </text>
   );
   if (marks.length === 0) return text;
@@ -86,6 +89,7 @@ function RunPreview({ item, bold }: { readonly item: PlacedText; readonly bold: 
         return (
           <path
             key={at}
+            aria-hidden="true"
             className={styles['ink']}
             transform={`${place} scale(${String(scale)} ${String(-scale)})`}
             d={mark}

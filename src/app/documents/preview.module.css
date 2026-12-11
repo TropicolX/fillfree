@@ -18,3 +18,8 @@
 .ink {
   fill: var(--document-ink);
 }
+
+/* A character the typeface has nothing for: read and copied, but not painted (the mark is). */
+.unpainted {
+  fill-opacity: 0;
+}
