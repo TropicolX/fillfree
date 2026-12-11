@@ -42,9 +42,10 @@ export interface AgentElement {
   /** A button that sends the application: pressed by the agent only as its policy allows. */
   submits?: boolean;
   /**
-   * Holds words code wouldn't have put there from the person's profile and saved answers: a
-   * draft of the model's, or anything else typed. Auto-submit never sends one: it waits for the
-   * person in "ready to submit" (SPEC 2.4).
+   * Holds an answer code wouldn't have put there from the person's profile and saved answers:
+   * words typed (a draft of the model's, or anything else), or a choice a model could have made,
+   * but for a box agreeing to the employer's terms. The name is from when only words held it.
+   * Auto-submit never sends one: it waits for the person in "ready to submit" (SPEC 2.4).
    */
   newWords?: boolean;
   /**

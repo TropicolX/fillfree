@@ -50,9 +50,9 @@ export const QueueItem = z.object({
   startedAt: Moment.optional(),
   /**
    * What its runs learned, kept as they learn it, so a run carried on after the background slept
-   * goes by it too: that a page held words the person hasn't approved, which auto-submit never
-   * sends (`newWords`); and when a submit was pressed (`pressedAt`), after which the queue never
-   * runs it again, as a submit is never pressed twice (SPEC 3).
+   * goes by it too: that a page held an answer the person hasn't approved, which auto-submit
+   * never sends (`newWords`); and when a submit was pressed (`pressedAt`), after which the queue
+   * never runs it again, as a submit is never pressed twice (SPEC 3).
    */
   newWords: z.boolean().optional(),
   pressedAt: Moment.optional(),

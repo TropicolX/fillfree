@@ -113,6 +113,30 @@ function answerTheirs(page: Document) {
   }
 }
 
+/**
+ * Two more of a form's questions on the Lever stand-in, after its own: a list no saved answer
+ * covers, and a box agreeing to the employer's privacy policy. Neither is needed to send it.
+ */
+function askAlso(page: Document) {
+  const asked = page.createElement('div');
+  asked.innerHTML = `
+    <label>
+      <div class="words">Which office would you work from?</div>
+      <div>
+        <select name="office">
+          <option value="">Select...</option>
+          <option value="Harbourside">Harbourside</option>
+          <option value="Old Town">Old Town</option>
+        </select>
+      </div>
+    </label>
+    <label>
+      <input type="checkbox" name="privacy" />
+      I agree to Practice Studio's privacy policy
+    </label>`;
+  page.querySelector('label[for="additional-information"]')?.parentElement?.before(asked);
+}
+
 describe('the agent’s loop on a real page', () => {
   it('fills a fixture page in one call: what code allows goes in, and the model is told which it refused and why', async () => {
     const { page, driver } = onLever();
@@ -651,6 +675,85 @@ describe('the agent’s loop on a real page', () => {
     });
     const site = window as unknown as { practiceStudio: { submissions: number } };
     expect(site.practiceStudio.submissions).toBe(0);
+  });
+
+  it('holds a form in auto-submit where the model chose an answer their profile and saved answers don’t hold, and sends nothing', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    answerTheirs(shown);
+    askAlso(shown);
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+    };
+    const { elements } = await page.read();
+    const idOf = (words: string) => elements.find(({ label }) => label.includes(words))?.id;
+    const submit = elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'fill', id: idOf('Which office'), value: 'Old Town' }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    expect(run.ending).toMatchObject({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', action: { action: 'click', id: submit }, held: 'new-words' },
+    });
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(0);
+  });
+
+  it('marks a choice no profile or saved answer made as new, but not a box agreeing to the employer’s terms, nor the person’s own answer to a question only they answer', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    askAlso(shown);
+    await driver.read();
+    expect(await driver.codeFirst()).toBeGreaterThan(0);
+    const before = await driver.read();
+    const named = (after: typeof before, words: string) =>
+      after.elements.find(({ label }) => label.includes(words));
+    expect(before.elements.filter(({ newWords }) => newWords === true)).toEqual([]);
+
+    await driver.fill(named(before, 'Which office')?.id ?? '', 'Old Town');
+    await driver.fill(named(before, 'privacy policy')?.id ?? '', 'ticked');
+    answerTheirs(shown);
+    const after = await driver.read();
+
+    expect(named(after, 'Which office')).toMatchObject({
+      value: 'Old Town',
+      came: { from: 'new' },
+      newWords: true,
+    });
+    expect(named(after, 'privacy policy')).toMatchObject({
+      value: 'ticked',
+      came: { from: 'new' },
+    });
+    expect(named(after, 'privacy policy')).not.toHaveProperty('newWords');
+    expect(named(after, 'legally authorised')).toMatchObject({ came: { from: 'new' } });
+    expect(named(after, 'legally authorised')).not.toHaveProperty('newWords');
+    expect(named(after, 'need sponsorship')).not.toHaveProperty('newWords');
+  });
+
+  it('sends a form in auto-submit where the model only ticked a box agreeing to the employer’s terms', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    answerTheirs(shown);
+    askAlso(shown);
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+    };
+    const { elements } = await page.read();
+    const terms = elements.find(({ label }) => label.includes('privacy policy'))?.id;
+    const submit = elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'fill', id: terms, value: 'ticked' }),
+      step({ action: 'click', id: submit }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(1);
   });
 
   it('says where each answer came from: their profile, “answer once”, an answer kept from a form and its company, or new (SPEC 2.4)', async () => {

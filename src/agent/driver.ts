@@ -1,6 +1,6 @@
 import { leftoverFor, leftoverTyped } from '../companies/leftover';
 import { isNeverGuessed, isPrivate, type Topic } from '../engine/classify';
-import { fitWords, plain, type Fit } from '../engine/fit';
+import { fitWords, holdsValue, plain, type Fit } from '../engine/fit';
 import { plan, type Answers, type Step } from '../engine/plan';
 import { runOn, type CodeStep, type FormPage } from '../engine/run';
 import { createClient, MessageError, type Transport } from '../messaging/protocol';
@@ -8,6 +8,7 @@ import { PageContract } from '../page/contract';
 import type { FillResult } from '../page/fill/basics';
 import type { Field } from '../page/snapshot/fields';
 import { assessmentIn, assessmentStartedBy } from '../questions/assessment';
+import { isAgreement } from '../questions/agreement';
 import { noAiAsked } from '../research/no-ai';
 import type { AgentElement, Came } from './action';
 import type { AgentPage, AskedField, Outcome } from './loop';
@@ -147,19 +148,14 @@ const CODE_OR_THEIRS: readonly Topic[] = ['how-heard', 'years', 'worked-here'];
 const TYPED = new Set(['text', 'email', 'tel', 'url', 'number', 'date', 'month', 'longText']);
 /** Kinds of field a model's words choose one of the choices of. */
 const CHOSEN = new Set(['select', 'choice', 'listbox', 'combobox']);
+/** Kinds of field holding a choice: one of a list's, a yes or no, boxes ticked. */
+const CHOICES = new Set([...CHOSEN, 'checkbox', 'checkboxes', 'switch']);
 /** A field as it is before anything's in it: no words, no tick, nothing chosen. */
 const emptied = (field: Field): Field => ({
   ...field,
   value: Array.isArray(field.value) ? [] : typeof field.value === 'boolean' ? false : '',
   options: field.options.map((option) => ({ ...option, chosen: false })),
 });
-/** Whether a field holds an answer: words, a choice, or a box ticked. */
-const holdsAnswer = ({ value }: Field) =>
-  Array.isArray(value)
-    ? value.length > 0
-    : typeof value === 'boolean'
-      ? value
-      : value.trim() !== '';
 /**
  * Whether a field holds what a fit puts in: the very words typed, the choice by its words, or the
  * box ticked. Words typed are compared as they are, so one changed is the person's or a model's.
@@ -180,38 +176,51 @@ function holdsFit({ kind, value }: Field, fitted: Fit): boolean {
   return TYPED.has(kind) ? value.trim() === words.trim() : plain(value) === plain(words);
 }
 /**
- * Where each answer on a page came from, and the fields holding new words. An answer is the
- * person's where it's what code would put there from what they told fillfree, as it would fill
- * the form were it empty; anything else is new. A list that shows its choices only once opened
- * is read closed, so which of them code would choose can't be told from the page: it's the
+ * Where each answer on a page came from, and the fields whose new answers hold "Submit for me". An
+ * answer is the person's where it's what code would put there from what they told fillfree, as it
+ * would fill the form were it empty; anything else is new. A list that shows its choices only once
+ * opened is read closed, so which of them code would choose can't be told from the page: it's the
  * person's only where code chose what it holds, in this run or one before (`chosen`), and else
- * new. Words typed that are new are new words: a draft of the model's, or anything else typed.
+ * new. New words typed hold the submit: a draft of the model's, or anything else typed. So does a
+ * new choice a model could have made: never one on a field only the person answers (`theirsOnly`,
+ * which code keeps a model from filling), and never a box agreeing to the employer's terms, which
+ * no profile or saved answer ticks, so it would hold every form that asks one.
  * An unknown always waits for the person (SPEC 2.4).
  */
-function answersIn(fields: readonly Field[], known: Answers, chosen: Chosen) {
+function answersIn(
+  fields: readonly Field[],
+  known: Answers,
+  chosen: Chosen,
+  theirsOnly: ReadonlySet<string>,
+) {
   const coded = new Map(
     plan(fields.map(emptied), known).flatMap((step) =>
       step.by === 'code' ? [[step.field.id, step] as const] : [],
     ),
   );
-  const came = new Map<string, Came>();
-  const typed = new Set<string>();
-  for (const field of fields) {
-    if (field.locked || !holdsAnswer(field)) continue;
+  const cameTo = (field: Field): Came => {
     if (closed(field)) {
       const was = chosen.get(questionOf(field));
-      came.set(field.id, was?.value === field.value ? was.came : { from: 'new' });
-      continue;
+      return was?.value === field.value ? was.came : { from: 'new' };
     }
     const step = coded.get(field.id);
-    if (step !== undefined && holdsFit(field, step.fit)) {
-      came.set(field.id, cameFrom(step));
-      continue;
+    return step !== undefined && holdsFit(field, step.fit) ? cameFrom(step) : { from: 'new' };
+  };
+  const came = new Map<string, Came>();
+  const held = new Set<string>();
+  for (const field of fields) {
+    if (field.locked || !holdsValue(field)) continue;
+    const from = cameTo(field);
+    came.set(field.id, from);
+    if (from.from !== 'new') continue;
+    if (
+      TYPED.has(field.kind) ||
+      (CHOICES.has(field.kind) && !theirsOnly.has(field.id) && !isAgreement(field))
+    ) {
+      held.add(field.id);
     }
-    came.set(field.id, { from: 'new' });
-    if (TYPED.has(field.kind)) typed.add(field.id);
   }
-  return { came, typed };
+  return { came, held };
 }
 /** What the model says to tick a box with. */
 const TICK = /^(ticked|tick|yes|true|checked)$/i;
@@ -433,7 +442,7 @@ export function drivenPage({
           )
           .map(({ field }) => field.id),
       );
-      const { came, typed } = answersIn(page.fields, known, await chosenAt(page.address));
+      const { came, held } = answersIn(page.fields, known, await chosenAt(page.address), guarded);
       // An assessment's field, and a button that starts one, show the model none of their words
       // (SPEC 2.4: "no request is made about it"); one still to do, field or button, is the
       // run's to stop for, in the page's order (DESIGN 6, "An assessment").
@@ -449,7 +458,7 @@ export function drivenPage({
           ...(guarded.has(field.id) ? { guarded: true } : {}),
           ...(withheld.has(field.id) ? { withheld: true } : {}),
           ...(theirs.has(field.id) ? { theirs: true } : {}),
-          ...(typed.has(field.id) ? { newWords: true } : {}),
+          ...(held.has(field.id) ? { newWords: true } : {}),
           ...(assessed.has(field.id) ? { assessment: true } : {}),
           ...(came.has(field.id) ? { came: came.get(field.id) } : {}),
         })),

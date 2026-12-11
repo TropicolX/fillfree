@@ -101,7 +101,7 @@ export function mayStart(address: string): { ok: true } | { ok: false; why: stri
  * - Going to LinkedIn is a wait: the agent never works there.
  * - A submit button is pressed by the agent only in auto-submit, only on an employer's board
  *   fillfree knows (an applicant-tracking site, never LinkedIn), only where no page of the
- *   application held new words (`newWords`), and only under the day's cap; otherwise the run
+ *   application held a new answer (`newWords`), and only under the day's cap; otherwise the run
  *   stops there, ready for the person to submit.
  * - In "review every step", every other step stops for the person to approve it first.
  * Asking the person and stopping are always allowed.
