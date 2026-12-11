@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partsOf, postingParts, type Markup } from './description';
+import { PostingPartSchema, partsOf, postingParts, type Markup } from './description';
 import type { Posting } from './posting';
 
 /* A made-up employer's posting, in answers shaped as each board's public API gives them. */
@@ -66,8 +66,9 @@ describe('a posting’s words, from its board', () => {
       {
         headings: ['About Coastal Crossings', 'What we offer'],
         lines: ['A four-day week at sea', 'Your own cabin on long crossings'],
+        items: [0, 1],
       },
-      { headings: ['Responsibilities'], lines: ['Keep the bridge watch'] },
+      { headings: ['Responsibilities'], lines: ['Keep the bridge watch'], items: [0] },
     ]);
   });
 
@@ -85,8 +86,8 @@ describe('a posting’s words, from its board', () => {
     });
     expect(await postingParts(posting('lever', { eu: true }), send)).toEqual([
       { headings: ['About us'], lines: ['We keep 12 islands connected all year.'] },
-      { headings: ['What we offer'], lines: ['A four-day week at sea'] },
-      { headings: ['In this role, you will...'], lines: ['Keep the bridge watch'] },
+      { headings: ['What we offer'], lines: ['A four-day week at sea'], items: [0] },
+      { headings: ['In this role, you will...'], lines: ['Keep the bridge watch'], items: [0] },
       { headings: [], lines: ['We hire from every harbour town.'] },
     ]);
   });
@@ -226,6 +227,37 @@ describe('a posting’s parts', () => {
     ]);
   });
 
+  it('marks which of a part’s lines are a list’s items, by their place among its lines', () => {
+    expect(
+      partsOf(`
+        <h2>What you bring</h2>
+        <p>Most of all:</p>
+        <ul><li>Tidal modelling</li><li><p>Route planning</p></li></ul>
+        <p>And, as a bonus:</p>
+        <ol><li>Sonar mapping<br>or survey work</li></ol>
+        <h2>About us</h2>
+        <p>Twelve islands, one crew.</p>`),
+    ).toEqual([
+      {
+        headings: ['What you bring'],
+        lines: [
+          'Most of all:',
+          'Tidal modelling',
+          'Route planning',
+          'And, as a bonus:',
+          'Sonar mapping',
+          'or survey work',
+        ],
+        items: [1, 2, 4, 5],
+      },
+      { headings: ['About us'], lines: ['Twelve islands, one crew.'] },
+    ]);
+    // Kept or handed over, an item must be one of the part's lines.
+    expect(
+      PostingPartSchema.safeParse({ headings: [], lines: ['Keep watch'], items: [1] }).success,
+    ).toBe(false);
+  });
+
   it('takes a short bold paragraph alone as a heading, under the numbered one before it', () => {
     expect(
       partsOf(`
@@ -247,6 +279,7 @@ describe('a posting’s parts', () => {
           'A bold list item stays a line',
           'A bold line this long is a line, not a heading, '.repeat(2).trim(),
         ],
+        items: [2],
       },
       { headings: ['About us', 'Life on board'], lines: ['Quiet nights.'] },
       { headings: ['The role'], lines: ['Keep watch.'] },
