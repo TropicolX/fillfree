@@ -4,12 +4,19 @@ import type { PlacedText } from '../../documents/flow';
 import type { Colour } from '../../documents/lines';
 import type { Page } from '../../documents/pages';
 import type { Faces } from '../../documents/plain';
+import type { Typeface } from '../../documents/typefaces';
 import './document-fonts.css';
 import styles from './preview.module.css';
 
+/** Each typeface's family, as `document-fonts.css` declares it. */
+const FAMILY: Readonly<Record<Typeface, string | undefined>> = {
+  inter: styles['inter'],
+  'source-serif': styles['sourceSerif'],
+};
+
 interface PagePreviewProps {
   readonly page: Page;
-  /** The faces the page is set in, to tell bold from regular. */
+  /** The faces the page is set in, for its typeface and to tell bold from regular. */
   readonly faces: Faces;
   /**
    * What a screen reader calls the page, as "Page 1 of 2". Without one the page is a picture of
@@ -29,7 +36,7 @@ export const PagePreview = memo(function PagePreview({ page, faces, label }: Pag
   const { paper, placed } = page;
   return (
     <svg
-      className={styles['page']}
+      className={[styles['page'], FAMILY[faces.typeface]].join(' ')}
       viewBox={`0 0 ${String(paper.width)} ${String(paper.height)}`}
       {...(label === undefined ? { 'aria-hidden': true } : { role: 'group', 'aria-label': label })}
     >

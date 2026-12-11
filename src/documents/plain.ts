@@ -4,6 +4,7 @@ import type { Face } from './fonts';
 import type { Colour, Run } from './lines';
 import { paperFor, type Layout } from './pages';
 import { contactOf, dateOf, datesOf, webAddress } from './resume';
+import type { Typeface } from './typefaces';
 
 /*
  * Plain, the first resume template: one column, Inter in two weights, a hairline under each
@@ -12,6 +13,8 @@ import { contactOf, dateOf, datesOf, webAddress } from './resume';
 
 /** The faces a resume is set in. */
 export interface Faces {
+  /** Which typeface these are, for the preview to draw them in. */
+  readonly typeface: Typeface;
   readonly regular: Face;
   readonly bold: Face;
 }
