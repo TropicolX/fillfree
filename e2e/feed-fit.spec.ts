@@ -89,3 +89,57 @@ test('the Jobs list puts each job’s fit first, against the profile in use, whe
   // The posting asking for what the profile has fits it better than the one asking for neither.
   expect(await fitOf(0)).toBeGreaterThan(await fitOf(1));
 });
+
+test('a job’s detail shows its fit against the profile in use beside Apply: what fits, what it asks for that the profile doesn’t show, and its words the profile doesn’t use', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', job(1, 'Harbour Pilot'));
+  await putRecord(page, 'fillfree', 'postings', {
+    jobId: 'job-1',
+    from: 'lever|practice-studio/1',
+    stamp: '0'.repeat(64),
+    reader: 2,
+    parts: [
+      { headings: [], lines: ['Bring ships in and out of a busy harbour, day and night.'] },
+      {
+        headings: ['What you bring'],
+        lines: [
+          'Tidal modelling and route planning',
+          'ECDIS and bridge resource management',
+          'A master’s degree in nautical science',
+          'Fluent Norwegian',
+          'At least 5 years at sea',
+        ],
+        items: [0, 1, 2, 3, 4],
+      },
+    ],
+  });
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs/job-1`);
+  await page.reload();
+
+  const detail = page.getByRole('article', { name: 'Harbour Pilot' });
+  await expect(detail.getByRole('link', { name: 'Apply: Harbour Pilot' })).toBeVisible();
+  await expect(detail).toContainText(/Fit \d+ of 100/);
+  const fits = detail.getByRole('heading', { name: 'What fits' });
+  await expect(fits).toBeVisible();
+  await expect(detail).toContainText('Your headline has its title.');
+  await expect(detail).toContainText('Tidal modelling and route planning, which it asks for.');
+  await expect(
+    detail.getByRole('heading', { name: 'What it asks for that your profile doesn’t show' }),
+  ).toBeVisible();
+  await expect(detail).toContainText('A master’s degree.');
+  await expect(detail).toContainText('Norwegian.');
+  await expect(
+    detail.getByRole('heading', { name: 'Words it uses that your profile doesn’t' }),
+  ).toBeVisible();
+  await expect(detail.getByRole('listitem').filter({ hasText: /^ECDIS$/ })).toBeVisible();
+  await expect(detail).toContainText(
+    'Worked out on this device, from your profile and the posting.',
+  );
+  // The fit comes before the posting, under the ways on.
+  await expect(detail).toContainText(/What fits.*Worked out on this device.*Bring ships in/s);
+});

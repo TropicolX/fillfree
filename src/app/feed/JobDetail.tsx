@@ -1,14 +1,17 @@
-import { useEffect, useId, useState, useSyncExternalStore, type Ref } from 'react';
+import { useEffect, useId, useMemo, useState, type Ref } from 'react';
 import type { PostingPart } from '../../boards/description';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { sourceName } from '../../feed/names';
+import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
+import { ButtonLink } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
 import { ApplyAction } from './ApplyAction';
-import type { FitScores, PostingsOf } from './fit-scores';
+import type { FitInUse, PostingsOf } from './fit-scores';
+import { FitView } from './FitView';
 import styles from './feed.module.css';
 import { payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
@@ -30,15 +33,13 @@ const factsOf = ({ pay, postedAt }: Job, readAt: number) =>
     .filter(Boolean)
     .join(' · ');
 
-/** No scores, where there's no profile to measure against. */
-const NO_SCORES = () => () => undefined;
-
 /** A job's posting as read for its detail: its parts, none where it has none, or that it failed. */
 type PostingRead = { id: string; parts: readonly PostingPart[] } | { id: string; failed: true };
 
 export function JobDetail({
   job,
-  scores,
+  fit,
+  resumeVisit,
   postings,
   readAt,
   back,
@@ -50,8 +51,10 @@ export function JobDetail({
 }: {
   /** The job, or that it isn't in the list any more. */
   job: Job | 'gone';
-  /** The jobs' fits against the profile in use; none where there's no profile to measure. */
-  scores?: FitScores | undefined;
+  /** The fit against the profile in use; none where there's no profile to measure. */
+  fit?: FitInUse | undefined;
+  /** Setup's resume step, where there's no profile to measure against. */
+  resumeVisit: string;
   /** Each job's posting as kept, by its id. */
   postings: PostingsOf;
   /** When the jobs were read, which "Posted" counts back from. */
@@ -67,12 +70,6 @@ export function JobDetail({
   add: (job: Job) => Promise<unknown>;
 }) {
   const named = useId();
-  // Its fit, worked out here where its row wasn't drawn, as on a page opened at its address.
-  useEffect(() => {
-    if (job !== 'gone') void scores?.ask([job]);
-  }, [scores, job]);
-  useSyncExternalStore(scores?.subscribe ?? NO_SCORES, scores?.version ?? (() => 0));
-  const score = job === 'gone' ? undefined : scores?.of(job.id);
   const id = job === 'gone' ? undefined : job.id;
   const [read, setRead] = useState<PostingRead>();
   useEffect(() => {
@@ -92,6 +89,14 @@ export function JobDetail({
   }, [postings, id]);
   // Nothing while it's read: it's on the device, so a placeholder would only flash.
   const posting = read?.id === id ? read : undefined;
+  const parts = posting === undefined || 'failed' in posting ? undefined : posting.parts;
+  // Its fit, from its posting, as its row's score is worked out.
+  const jobFit = useMemo(() => {
+    if (job === 'gone' || fit === undefined || parts === undefined || parts.length === 0) return;
+    const asks = asksOf(job, parts);
+    return asks && fit.of(asks);
+  }, [job, fit, parts]);
+  const score = jobFit?.score;
   return (
     <article
       className={beside ? `${styles['detail']} ${styles['detailBeside']}` : styles['detail']}
@@ -133,6 +138,22 @@ export function JobDetail({
             <ApplyAction job={job} find={find} look="detail" />
             <QueueAction job={job} queued={queued} add={add} look="detail" />
           </div>
+          {fit === undefined ? (
+            <div className={styles['fitState']}>
+              <p className={styles['fitWords']}>Add your resume to see how each job fits you.</p>
+              <ButtonLink variant="link" href={resumeVisit}>
+                Add your resume
+              </ButtonLink>
+            </div>
+          ) : parts === undefined ? null : parts.length === 0 ? (
+            <p className={styles['fitWords']}>
+              Its board gave only the title, so there’s no fit to work out.
+            </p>
+          ) : jobFit === undefined ? (
+            <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
+          ) : (
+            <FitView fit={jobFit} named={fit.named} />
+          )}
           {posting !== undefined &&
             ('failed' in posting ? (
               <Failure

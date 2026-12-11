@@ -329,6 +329,20 @@
   min-height: var(--button-primary-height);
 }
 
+/* Where a job has no fit: why, in the body type, and the way to one where there is. */
+.fitState {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+.fitWords {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
 /* The posting, under a rule that ends the job's heading and its ways on. */
 .detailPosting {
   padding-top: var(--space-6);

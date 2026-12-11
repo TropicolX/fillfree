@@ -94,7 +94,7 @@ describe('the list’s fit scores', () => {
 
 describe('the fit against the profile in use', () => {
   /** The stores with `inUse` as the profile in use, and what was asked of the bank. */
-  const stores = (inUse: string | null) => {
+  const stores = (inUse: string | null, kept = 1) => {
     const asked: string[] = [];
     const profile = Profile.parse({
       id: 'p',
@@ -114,7 +114,8 @@ describe('the fit against the profile in use', () => {
       } as unknown as Pick<SettingsRepository, 'get'>,
       profiles: {
         get: (id: string) => Promise.resolve(id === 'p' ? profile : undefined),
-      } as unknown as Pick<ProfilesRepository, 'get'>,
+        count: () => Promise.resolve(kept),
+      } as unknown as Pick<ProfilesRepository, 'get' | 'count'>,
       bank: {
         nextRoleFor: (id: string) => {
           asked.push(id);
@@ -132,9 +133,14 @@ describe('the fit against the profile in use', () => {
 
   it('measures against the profile in use and what they want next', async () => {
     const inUse = stores('p');
-    const fitOf = await fitInUse(inUse, new Date('2026-12-11'));
+    const fit = await fitInUse(inUse, new Date('2026-12-11'));
     const asks = { title: ['fleet', 'planner'], terms: [], languages: [] };
-    expect(fitOf?.(asks)?.score).toEqual(expect.any(Number));
+    expect(fit?.of(asks)?.score).toEqual(expect.any(Number));
     expect(inUse.asked).toEqual(['p']);
+  });
+
+  it('names the profile only where more than one is kept', async () => {
+    expect((await fitInUse(stores('p'), new Date('2026-12-11')))?.named).toBeUndefined();
+    expect((await fitInUse(stores('p', 2), new Date('2026-12-11')))?.named).toBe('Pilotage roles');
   });
 });
