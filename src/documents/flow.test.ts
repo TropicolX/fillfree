@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { widthOf } from './fonts';
+import { INTER_FOR_TESTS } from './inter.fixture';
+import { flow, type Block, type Frame, type Placed } from './flow';
+import type { Run } from './lines';
+
+const { regular, bold } = INTER_FOR_TESTS;
+const LEADING = 15;
+const run = (text: string, face = regular, size = 11): Run => ({ text, face, size });
+
+/** A paragraph of `count` lines, each named for its place, as "3 of 5". */
+const lines = (count: number, extra: Partial<Block> = {}): Block =>
+  ({
+    kind: 'paragraph',
+    runs: [
+      run(
+        Array.from({ length: count }, (_, at) => `${String(at + 1)} of ${String(count)}`).join(
+          '\n',
+        ),
+      ),
+    ],
+    leading: LEADING,
+    ...extra,
+  }) as Block;
+
+const heading = (text: string): Block => ({
+  kind: 'paragraph',
+  runs: [run(text, bold)],
+  leading: LEADING,
+  keepWithNext: true,
+});
+
+/** A frame `rows` lines of the leading high, the same on every page. */
+const frames = (rows: number) => (): Frame => ({
+  x: 56,
+  y: 40,
+  width: 300,
+  height: rows * LEADING,
+});
+
+const baselinesIn = (frame: readonly Placed[] = []) =>
+  frame.flatMap((item) => (item.kind === 'text' ? [item.baseline] : []));
+
+const textsIn = (frame: readonly Placed[]) =>
+  frame.flatMap((item) => (item.kind === 'text' ? [item.text] : [`rule ${String(item.width)}`]));
+
+describe('blocks laid down a column', () => {
+  it('sets each line on its baseline, half the leading’s spare room above the text', () => {
+    const [frame] = flow([lines(2)], frames(10));
+    const font = regular.files[0];
+    expect(font).toBeDefined();
+    const ascent = ((font?.ascent ?? 0) * 11) / (font?.unitsPerEm ?? 1);
+    const descent = (-(font?.descent ?? 0) * 11) / (font?.unitsPerEm ?? 1);
+    const first = 40 + (LEADING - ascent - descent) / 2 + ascent;
+    expect(frame?.map((item) => (item.kind === 'text' ? [item.x, item.baseline] : []))).toEqual([
+      [56, first],
+      [56, first + LEADING],
+    ]);
+    // Inter as Fontsource 5.3.0 ships it, every file 1984 up and 494 down in 2048: at 11 points
+    // on 15, (15 - 13.3096) / 2 + 10.6563.
+    expect(first - 40).toBeCloseTo(11.5015, 4);
+  });
+
+  it('takes the next frame for a block that doesn’t fit, and drops space at a frame’s top', () => {
+    const space: Block = { kind: 'space', height: 6 };
+    const top = baselinesIn(flow([lines(1)], frames(5))[0])[0];
+    // Two lines don't fit after four, so they start the next frame.
+    expect(flow([lines(4), lines(2)], frames(5)).map(textsIn)).toEqual([
+      ['1 of 4', '2 of 4', '3 of 4', '4 of 4'],
+      ['1 of 2', '2 of 2'],
+    ]);
+    // Space where a frame ends, or where the flow starts, would be at a frame's top: none is kept.
+    const after = flow([lines(5), space, lines(2)], frames(5));
+    expect(after.map(textsIn)).toEqual([
+      ['1 of 5', '2 of 5', '3 of 5', '4 of 5', '5 of 5'],
+      ['1 of 2', '2 of 2'],
+    ]);
+    expect(baselinesIn(after[1])[0]).toBe(top);
+    expect(baselinesIn(flow([space, lines(1)], frames(5))[0])[0]).toBe(top);
+  });
+
+  it('breaks a paragraph across frames with two lines or more on each side', () => {
+    // Room for three: two stay, two go, so neither side has a line alone.
+    expect(flow([lines(2), lines(4)], frames(5)).map(textsIn)).toEqual([
+      ['1 of 2', '2 of 2', '1 of 4', '2 of 4'],
+      ['3 of 4', '4 of 4'],
+    ]);
+    // Three lines can't break with two on each side, so they go together.
+    expect(flow([lines(3), lines(3)], frames(5)).map(textsIn)).toEqual([
+      ['1 of 3', '2 of 3', '3 of 3'],
+      ['1 of 3', '2 of 3', '3 of 3'],
+    ]);
+  });
+
+  it('carries a paragraph longer than a frame on through as many as it takes', () => {
+    expect(flow([lines(9)], frames(4)).map(textsIn)).toEqual([
+      ['1 of 9', '2 of 9', '3 of 9', '4 of 9'],
+      ['5 of 9', '6 of 9', '7 of 9'],
+      ['8 of 9', '9 of 9'],
+    ]);
+  });
+
+  it('keeps a heading with the start of what follows it, space between included', () => {
+    const blocks = [
+      lines(3),
+      heading('Experience'),
+      { kind: 'space', height: 6 } as Block,
+      lines(4),
+    ];
+    expect(flow(blocks, frames(6)).map(textsIn)).toEqual([
+      ['1 of 3', '2 of 3', '3 of 3'],
+      ['Experience', '1 of 4', '2 of 4', '3 of 4', '4 of 4'],
+    ]);
+    // With room for the heading and two lines, it stays and the paragraph breaks after two.
+    expect(flow([lines(2), heading('Experience'), lines(4)], frames(5)).map(textsIn)).toEqual([
+      ['1 of 2', '2 of 2', 'Experience', '1 of 4', '2 of 4'],
+      ['3 of 4', '4 of 4'],
+    ]);
+  });
+
+  it('draws a rule across the frame, and takes the next frame for one that doesn’t fit', () => {
+    const rule: Block = { kind: 'rule', thickness: 1 };
+    expect(flow([lines(2), rule, lines(1)], frames(3)).map(textsIn)).toEqual([
+      ['1 of 2', '2 of 2', 'rule 300'],
+      ['1 of 1'],
+    ]);
+    expect(flow([lines(3), rule], frames(3)).map(textsIn)).toEqual([
+      ['1 of 3', '2 of 3', '3 of 3'],
+      ['rule 300'],
+    ]);
+  });
+
+  it('sets a line’s end flush right on its first line, and its start in the width left', () => {
+    const dates = '2020\u20132024';
+    const [frame] = flow(
+      [
+        {
+          kind: 'ends',
+          start: [run('Senior harbour pilot, Ystad pilotage and vessel traffic service', bold)],
+          end: [run(dates)],
+          leading: LEADING,
+        },
+      ],
+      frames(5),
+    );
+    const texts = frame?.flatMap((item) => (item.kind === 'text' ? [item] : [])) ?? [];
+    const end = texts.find((item) => item.text === dates);
+    expect(end?.x).toBeCloseTo(56 + 300 - widthOf(regular, dates, 11), 9);
+    expect(end?.baseline).toBe(texts[0]?.baseline);
+    const room = 300 - widthOf(regular, dates, 11) - 11;
+    const starts = texts.filter((item) => item.text !== dates);
+    expect(starts.length).toBeGreaterThan(1);
+    for (const start of starts) expect(start.x + start.width).toBeLessThanOrEqual(56 + room);
+  });
+  it('puts a row in each frame too small for any, and places nothing for no blocks', () => {
+    for (const height of [0, -10, Number.NaN]) {
+      const frameOf = (): Frame => ({ x: 56, y: 40, width: 300, height });
+      expect(flow([lines(3), { kind: 'rule', thickness: 1 }], frameOf).map(textsIn)).toEqual([
+        ['1 of 3'],
+        ['2 of 3'],
+        ['3 of 3'],
+        ['rule 300'],
+      ]);
+    }
+    expect(flow([], frames(5))).toEqual([]);
+    expect(flow([{ kind: 'space', height: 6 }], frames(5))).toEqual([]);
+  });
+});

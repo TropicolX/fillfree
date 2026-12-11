@@ -1,0 +1,222 @@
+import { linesOf, type Line, type Run } from './lines';
+
+/*
+ * A document's blocks laid down a column, one frame after another: each frame filled from its top,
+ * and the next one taken when a block doesn't fit. A heading stays with the start of what follows
+ * it, no paragraph leaves a single line alone at a frame's foot or top, and space at a frame's top
+ * is dropped. Every position is in points, from the page's top left corner.
+ */
+
+/** A rectangle a column fills, top to bottom. */
+export interface Frame {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Lines of text, `leading` points apart; with `keepWithNext`, never at a frame's foot alone. */
+export interface Paragraph {
+  readonly kind: 'paragraph';
+  readonly runs: readonly Run[];
+  readonly leading: number;
+  readonly keepWithNext?: boolean;
+}
+
+/**
+ * A line with words at both ends, as a role and its dates: `end` set flush right on the first line,
+ * and `start` broken into lines in the width left of it.
+ */
+export interface Ends {
+  readonly kind: 'ends';
+  readonly start: readonly Run[];
+  readonly end: readonly Run[];
+  readonly leading: number;
+  readonly keepWithNext?: boolean;
+}
+
+/** A line across the column, `thickness` points high. */
+export interface Rule {
+  readonly kind: 'rule';
+  readonly thickness: number;
+}
+
+/** Space between blocks, dropped at a frame's top. */
+export interface Space {
+  readonly kind: 'space';
+  readonly height: number;
+}
+
+export type Block = Paragraph | Ends | Rule | Space;
+
+/** A run's text on a line, its baseline `baseline` points down the page. */
+export interface PlacedText {
+  readonly kind: 'text';
+  readonly run: Run;
+  readonly text: string;
+  readonly x: number;
+  readonly baseline: number;
+  readonly width: number;
+}
+
+/** A rule, its top `y` points down the page. */
+export interface PlacedRule {
+  readonly kind: 'rule';
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly thickness: number;
+}
+
+export type Placed = PlacedText | PlacedRule;
+
+/**
+ * A block as the rows it takes in a frame: each line of text, or the rule. Parts are placed from
+ * the frame's left edge.
+ */
+type Row =
+  | {
+      readonly kind: 'line';
+      readonly parts: readonly Omit<PlacedText, 'baseline'>[];
+      readonly height: number;
+    }
+  | { readonly kind: 'rule'; readonly height: number };
+
+/** The gap between the two ends of an `Ends` line: an em of the end's size. */
+const gapOf = (end: readonly Run[]) => end[0]?.size ?? 0;
+
+const partsOf = (line: Line, from = 0): Omit<PlacedText, 'baseline'>[] =>
+  line.parts.map((part) => ({
+    kind: 'text',
+    run: part.run,
+    text: part.text,
+    x: from + part.x,
+    width: part.width,
+  }));
+
+/** A block's rows in a frame `width` points wide. */
+function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
+  switch (block.kind) {
+    case 'rule':
+      return [{ kind: 'rule', height: block.thickness }];
+    case 'paragraph':
+      return linesOf(block.runs, width).map((line) => ({
+        kind: 'line',
+        parts: partsOf(line),
+        height: block.leading,
+      }));
+    case 'ends': {
+      const [end] = linesOf(block.end, width);
+      const endWidth = end?.width ?? 0;
+      const room = end === undefined ? width : width - endWidth - gapOf(block.end);
+      const lines = linesOf(block.start, room);
+      const rows = lines.map((line) => ({
+        kind: 'line' as const,
+        parts: partsOf(line),
+        height: block.leading,
+      }));
+      const endParts = end === undefined ? [] : partsOf(end, width - endWidth);
+      const [first, ...rest] = rows;
+      return [
+        { kind: 'line', parts: [...(first?.parts ?? []), ...endParts], height: block.leading },
+        ...rest,
+      ];
+    }
+  }
+}
+
+/** A point's billionth, for heights that sum to a frame's exactly but for rounding. */
+const ROUNDING = 1e-9;
+
+const heightOf = (rows: readonly Row[]) => rows.reduce((sum, row) => sum + row.height, 0);
+
+/**
+ * The rows of a block that must start in the same frame: all of a rule, two lines of text, or all
+ * of a paragraph of three lines or fewer, which can't leave two on each side of a break.
+ */
+const headOf = (rows: readonly Row[]): readonly Row[] =>
+  rows[0]?.kind !== 'line' || rows.length <= 3 ? rows : rows.slice(0, 2);
+
+/** Points from a line's top to its baseline: half the leading's spare room over the tallest run. */
+function baselineIn(parts: readonly Omit<PlacedText, 'baseline'>[], leading: number): number {
+  let ascent = 0;
+  let descent = 0;
+  for (const { run } of parts) {
+    const font = run.face.files[0];
+    if (font === undefined) continue;
+    ascent = Math.max(ascent, (font.ascent * run.size) / font.unitsPerEm);
+    descent = Math.max(descent, (-font.descent * run.size) / font.unitsPerEm);
+  }
+  return (leading - ascent - descent) / 2 + ascent;
+}
+
+/**
+ * `blocks` laid down the frames `frameAt` gives, in order: what each frame holds, one list a frame
+ * used. A block's lines are broken in the width of the frame it starts in, and keep those breaks in
+ * the next.
+ */
+export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame): Placed[][] {
+  const frames: Placed[][] = [];
+  let frame = frameAt(0);
+  let placed: Placed[] = [];
+  let y = frame.y;
+  const room = () => frame.y + frame.height - y;
+  const empty = () => placed.length === 0 && y === frame.y;
+  const nextFrame = () => {
+    frames.push(placed);
+    placed = [];
+    frame = frameAt(frames.length);
+    y = frame.y;
+  };
+  const place = (row: Row) => {
+    if (row.kind === 'line') {
+      const baseline = y + baselineIn(row.parts, row.height);
+      for (const part of row.parts) placed.push({ ...part, x: frame.x + part.x, baseline });
+    } else {
+      placed.push({ kind: 'rule', x: frame.x, y, width: frame.width, thickness: row.height });
+    }
+    y += row.height;
+  };
+
+  /** How much must fit in the frame for block `at` to start there. */
+  const needed = (at: number): number => {
+    const block = blocks[at];
+    if (block === undefined) return 0;
+    if (block.kind === 'space') return block.height + needed(at + 1);
+    const rows = rowsOf(block, frame.width);
+    const keeps = block.kind !== 'rule' && block.keepWithNext === true;
+    return keeps ? heightOf(rows) + needed(at + 1) : heightOf(headOf(rows));
+  };
+
+  blocks.forEach((block, at) => {
+    if (block.kind === 'space') {
+      if (empty()) return;
+      if (block.height > room() + ROUNDING) nextFrame();
+      else y += block.height;
+      return;
+    }
+    if (!empty() && needed(at) > room() + ROUNDING) nextFrame();
+    let rows = rowsOf(block, frame.width);
+    while (rows.length > 0) {
+      let fit = 0;
+      while (fit < rows.length && heightOf(rows.slice(0, fit + 1)) <= room() + ROUNDING) fit += 1;
+      if (fit === rows.length) {
+        rows.forEach(place);
+        return;
+      }
+      // Two lines or more on each side of a break, or the block waits for the next frame.
+      let here = rows[0]?.kind === 'line' ? Math.min(fit, rows.length - 2) : fit;
+      if (here < 2 && !empty()) {
+        nextFrame();
+        continue;
+      }
+      // At a frame's top, waiting gains nothing: whatever fits goes, a row at least.
+      if (here < 2) here = Math.max(1, fit);
+      rows.slice(0, here).forEach(place);
+      rows = rows.slice(here);
+      nextFrame();
+    }
+  });
+  if (!empty()) frames.push(placed);
+  return frames;
+}
