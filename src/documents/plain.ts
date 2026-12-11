@@ -239,6 +239,11 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
       ),
     ),
     ...section('Skills', [
+      // In a column, skills with no category come first: under the last category, beside nothing
+      // in the column, they'd read as its.
+      ...(column !== undefined && uncategorised.length > 0
+        ? [inColumn(line([run(uncategorised.join(', '), regular, TYPE.body)], TYPE.body))]
+        : []),
       ...[...categories].map(([category, names]) =>
         column === undefined
           ? line(
@@ -251,18 +256,9 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
               TYPE.body,
             ),
       ),
-      ...(uncategorised.length === 0
-        ? []
-        : [
-            // In a column, a line beside no name reads as the category above's; it's named.
-            column === undefined || categories.size === 0
-              ? inColumn(line([run(uncategorised.join(', '), regular, TYPE.body)], TYPE.body))
-              : beside(
-                  [run(uncategorised.join(', '), regular, TYPE.body)],
-                  [run('Other', bold, TYPE.body)],
-                  TYPE.body,
-                ),
-          ]),
+      ...(column === undefined && uncategorised.length > 0
+        ? [line([run(uncategorised.join(', '), regular, TYPE.body)], TYPE.body)]
+        : []),
     ]),
     ...section(
       'Projects',

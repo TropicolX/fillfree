@@ -72,7 +72,7 @@ describe('a resume set in Timeline', () => {
     expect(rules.every(({ x, width }) => x === EDGE && width === A4.width - 2 * EDGE)).toBe(true);
   });
 
-  it('names each skill category in the column, a long name broken in it, the rest as Other', () => {
+  it('names each skill category in the column, a long name broken in it, the rest first', () => {
     const profile = Profile.parse({
       ...LINNEA,
       skills: [
@@ -91,25 +91,23 @@ describe('a resume set in Timeline', () => {
     ]);
     const after = find(pages, 'Mooring').baseline;
     expect(find(pages, 'seamanship in ice')).toMatchObject({ x: EDGE, baseline: after + 14 });
-    expect(lineOf(pages, 'Crew training')).toEqual([
-      ['Other', EDGE],
-      ['Crew training', TEXT],
-    ]);
-    // With no categories at all, nothing to tell the rest from: no name.
+    // Skills with no category come first, beside nothing: under a category they'd read as its.
+    expect(lineOf(pages, 'Crew training')).toEqual([['Crew training', TEXT]]);
+    expect(find(pages, 'Crew training').baseline).toBeLessThan(find(pages, 'Pilotage').baseline);
+    // With no categories at all, one line of them.
     const loose = Profile.parse({
       ...LINNEA,
       skills: LINNEA.skills.map((skill) => ({ ...skill, category: '' })),
     });
     const looseSet = pagesIn(timeline, loose);
     expect(lineOf(looseSet, 'Pilotage')).toEqual([[expect.stringMatching(/^Pilotage, /u), TEXT]]);
-    expect(textsIn(looseSet).some(({ text }) => text === 'Other')).toBe(false);
   });
 
   it('sets the same words as Plain, each entry’s dates before it', () => {
     const words = (pages: readonly Page[]) =>
       textsIn(pages)
         .flatMap(({ text }) => text.split(/[\s,:]+/u))
-        .filter((word) => word !== '' && word !== 'Other')
+        .filter((word) => word !== '')
         .sort();
     expect(words(pagesIn(timeline))).toEqual(words(pagesIn(plain)));
   });
