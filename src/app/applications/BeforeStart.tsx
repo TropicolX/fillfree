@@ -5,6 +5,7 @@ import type { Topic } from '../../engine/classify';
 import type { QueueItem } from '../../queue/item';
 import type { QuestionKind } from '../../questions/kind-names';
 import { AnswerCard, choicesOf } from '../onboarding/AnswerCard';
+import { GroupsCard } from '../onboarding/GroupsCard';
 import type { Hook } from '../../research/hooks';
 import type { KeptTapKind, OneTapAnswer } from '../panel/seen';
 import type { Tapped } from '../panel/TapCard';
@@ -300,7 +301,18 @@ export function BeforeStart({
         Only you can answer these. Answer them now and fillfree won’t stop to ask.
       </p>
       <div className={styles['ask']}>
-        {'card' in now ? (
+        {'card' in now && now.card.topic === 'ethnicity' ? (
+          <GroupsCard
+            key={now.key}
+            question={question}
+            heading="h4"
+            onAnswer={(standing) => {
+              keeping(standing.choice, asking.save(standing));
+            }}
+            onLater={later}
+            onDeclineAll={undefined}
+          />
+        ) : 'card' in now ? (
           <AnswerCard
             key={now.key}
             topic={now.card.topic}

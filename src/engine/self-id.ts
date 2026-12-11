@@ -1,4 +1,4 @@
-import { answerWords, type EthnicGroup, type Standing } from '../bank/standing';
+import { answerWords, type EthnicGroup, type Standing, type StandingTopic } from '../bank/standing';
 import type { Field, FieldOption } from '../page/snapshot/fields';
 import type { NeverGuessed } from './classify';
 import {
@@ -408,6 +408,17 @@ export function selfIdWords(
   const answer = savedFor(topic, saved);
   if (answer?.topic === 'ethnicity') return ethnicityWords(field, answer);
   return answer === undefined ? undefined : answerWords(answer);
+}
+
+/**
+ * The "answer once" question whose saved answer could fill a self-ID field, which a queue asks on
+ * its card before its runs. None for being LGBTQ+, which takes two answers, nor for being a person
+ * of colour, which no group answers.
+ */
+export function selfIdCardOf(field: Field, topic: NeverGuessed): StandingTopic | undefined {
+  if (topic === 'transgender') return 'transgender';
+  if (topic === 'ethnicity' && OF_COLOUR.test(plain(askedIn(field)))) return undefined;
+  return topicOf[topic];
 }
 
 /**
