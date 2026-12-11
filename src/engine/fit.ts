@@ -48,7 +48,25 @@ export function dialFit(field: Field, code: string, country?: string): Fit | und
 const TEXT_KINDS = new Set(['text', 'email', 'tel', 'url', 'longText', 'editable']);
 
 /** Fields answered by picking one of their options. */
-const OPTION_KINDS = new Set(['select', 'combobox', 'listbox', 'choice']);
+export const OPTION_KINDS = new Set(['select', 'combobox', 'listbox', 'choice']);
+
+/** Everything a field asks with: its label, its group's question and its hint. */
+export const askedIn = (field: Field) =>
+  [field.label, field.group, field.hint].filter(Boolean).join(' ');
+
+/**
+ * The one option that says an answer: a label that is exactly it first, so "Man" wins over
+ * "Transgender man"; else the one label that holds it. Nothing when none does, or several do
+ * equally, which leaves it to the person.
+ */
+export function optionSaying(field: Field, exact: RegExp, within: RegExp): FieldOption | undefined {
+  const labelled = field.options.map((option) => ({ option, label: plain(option.label) }));
+  for (const pattern of [exact, within]) {
+    const [first, ...more] = labelled.filter(({ label }) => label !== '' && pattern.test(label));
+    if (first !== undefined) return more.length === 0 ? first.option : undefined;
+  }
+  return undefined;
+}
 
 /**
  * Letters that aren't a plain letter with a mark, so taking marks off leaves them as they are,
