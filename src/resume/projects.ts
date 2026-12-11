@@ -42,9 +42,9 @@ const CREDENTIAL =
  * A date at the end of a line, after a comma, a dash, a bracket or a column gap: ", March 2024",
  * "(2022)", "⇥2016".
  */
-const TRAILING_DATE = /(?:,|\t|\s[—–-]|\()\s*((?:[a-z]+\.?\s+)?(?:19|20)\d{2})\)?\s*$/i;
+const TRAILING_DATE = /(?:,|\t| {2,}|\s[—–-]|\()\s*((?:[a-z]+\.?\s+)?(?:19|20)\d{2})\)?\s*$/i;
 /** A date at the start of a line, before a column gap, as a dates column sets it: "Oct 2017⇥". */
-const LEADING_DATE = /^((?:[a-z]+\.?\s+)?(?:19|20)\d{2})\t\s*/i;
+const LEADING_DATE = /^((?:[a-z]+\.?\s+)?(?:19|20)\d{2})(?:\t| {2,})\s*/i;
 
 export interface Certification {
   name: string;

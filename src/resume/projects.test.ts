@@ -99,27 +99,31 @@ describe('reading a certification', () => {
     }
   });
 
-  it('reads a date set apart by a column gap, after the name or before it', () => {
-    const firstAid = { name: 'First Aid at Work', issuer: 'St John Ambulance', date: '2017-10' };
-    expect(certificationOf('First Aid at Work, St John Ambulance\tOctober 2017')).toMatchObject(
-      firstAid,
-    );
-    expect(certificationOf('Oct 2017\tFirst Aid at Work, St John Ambulance')).toMatchObject(
-      firstAid,
-    );
-    expect(certificationOf('Food Hygiene Level 2\t2016')).toMatchObject({
-      name: 'Food Hygiene Level 2',
-      issuer: '',
-      date: '2016',
-    });
-    // A section of them, each its own, none taken for a date of the one above.
-    expect(
-      certificationsOf([
-        'Oct 2017\tFirst Aid at Work, St John Ambulance',
-        '2016\tFood Hygiene Level 2',
-      ]),
-    ).toMatchObject([firstAid, { name: 'Food Hygiene Level 2', date: '2016' }]);
-  });
+  // A column gap is a tab or a run of spaces, as everywhere else the reader looks for one.
+  it.each(['\t', '   '])(
+    'reads a date set apart by a column gap (%j), after the name or before',
+    (gap) => {
+      const firstAid = { name: 'First Aid at Work', issuer: 'St John Ambulance', date: '2017-10' };
+      expect(
+        certificationOf(`First Aid at Work, St John Ambulance${gap}October 2017`),
+      ).toMatchObject(firstAid);
+      expect(certificationOf(`Oct 2017${gap}First Aid at Work, St John Ambulance`)).toMatchObject(
+        firstAid,
+      );
+      expect(certificationOf(`Food Hygiene Level 2${gap}2016`)).toMatchObject({
+        name: 'Food Hygiene Level 2',
+        issuer: '',
+        date: '2016',
+      });
+      // A section of them, each its own, none taken for a date of the one above.
+      expect(
+        certificationsOf([
+          `Oct 2017${gap}First Aid at Work, St John Ambulance`,
+          `2016${gap}Food Hygiene Level 2`,
+        ]),
+      ).toMatchObject([firstAid, { name: 'Food Hygiene Level 2', date: '2016' }]);
+    },
+  );
 
   it('keeps a credential number and a link apart from the name', () => {
     expect(
