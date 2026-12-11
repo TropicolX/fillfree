@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
-import { classify } from './classify';
+import { classify, isPrivate } from './classify';
 
 const field = (label: string, more: Partial<Field> = {}): Field => ({
   id: 'e1',
@@ -183,6 +183,24 @@ describe('classifying a field', () => {
     expect(topicOf('Yes', { kind: 'checkbox', group: 'Do you identify as transgender?' })).toBe(
       'transgender',
     );
+  });
+
+  it('keeps who a person is, their age, a record and their health theirs alone, and no other answer', () => {
+    const asked = [
+      'Gender',
+      'Are you Hispanic/Latino?',
+      'Sexual orientation',
+      'Religion',
+      'Pronouns',
+      'Veteran status',
+      'Disability status',
+      'Date of birth',
+      'Have you ever been convicted of a criminal offence?',
+    ];
+    for (const label of asked) expect([label, isPrivate(topicOf(label))]).toEqual([label, true]);
+    for (const label of ['Expected salary', 'Are you legally authorised to work here?', 'Email']) {
+      expect([label, isPrivate(topicOf(label))]).toEqual([label, false]);
+    }
   });
 
   it('reads whether they have worked somewhere as a choice, never as using something', () => {

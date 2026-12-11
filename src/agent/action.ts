@@ -34,6 +34,11 @@ export interface AgentElement {
    * over before a submit while one is (SPEC 2.4).
    */
   theirs?: boolean;
+  /**
+   * A question whose answer is the person's alone (`PRIVATE_TOPICS`): the model is shown it, its
+   * choices and whether it's answered, never what it holds.
+   */
+  withheld?: boolean;
   /** A button that sends the application: pressed by the agent only as its policy allows. */
   submits?: boolean;
   /**
