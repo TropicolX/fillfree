@@ -160,6 +160,8 @@ export function sectionKind(section: string): Entry['kind'] | undefined {
 const KIND_OF_TOPIC: Partial<Record<string, Entry['kind']>> = {
   'current-company': 'job',
   'current-title': 'job',
+  'latest-company': 'job',
+  'latest-title': 'job',
   school: 'school',
   degree: 'school',
   'field-of-study': 'school',

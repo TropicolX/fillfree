@@ -31,6 +31,9 @@ export const PROFILE_TOPICS = [
   'website',
   'current-company',
   'current-title',
+  // The job they're in, or else the one they left last: "most recent employer".
+  'latest-company',
+  'latest-title',
   'school',
   'degree',
   'field-of-study',
@@ -334,14 +337,12 @@ export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [
   ],
   // Not its second or third line.
   ['address', [/\baddress\b(?!\s*(line\s*)?[23]\b)/]],
-  [
-    'current-company',
-    [/\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b/],
-  ],
-  [
-    'current-title',
-    [/\b(current|present|most recent|latest) (job |role )?(title|position|role)\b/],
-  ],
+  // Before the current one's, so "current or most recent company" takes the job they left last
+  // where they're in none.
+  ['latest-company', [/\b(most recent|latest) (company|employer|organi[sz]ation)\b/]],
+  ['latest-title', [/\b(most recent|latest) (job |role )?(title|position|role)\b/]],
+  ['current-company', [/\b(current|present) (company|employer|organi[sz]ation)\b/]],
+  ['current-title', [/\b(current|present) (job |role )?(title|position|role)\b/]],
   ['field-of-study', [/\b(field of study|major|discipline|area of study)\b/]],
   // Only with a date's words: "graduate degree" is a degree.
   [
@@ -558,6 +559,21 @@ function fileAsked(words: string): Topic | undefined {
     : undefined;
 }
 
+/**
+ * The profile's topic some words ask for, read with a bracketed aside's brackets as spaces where
+ * they name none as they stand, as the aside's words can be the ones that say it: "your current
+ * (or most recent) company". The aside is never dropped: "Legal name (if different)" asks only
+ * on a condition.
+ */
+function profileAsked(asked: string): ProfileTopic | undefined {
+  return (
+    askedIn(PROFILE_ASKED, asked) ??
+    (asked.includes('(')
+      ? askedIn(PROFILE_ASKED, asked.replace(/\s*[()]\s*/g, ' ').trim())
+      : undefined)
+  );
+}
+
 function topicOf(field: Field, asked: string, context: string): Topic {
   if (asksWorkWithout(asked)) return 'work-authorization';
   const never = askedIn(NEVER_GUESSED_ASKED, context) ?? askedIn(NEVER_GUESSED_ELSEWHERE, context);
@@ -590,7 +606,7 @@ function topicOf(field: Field, asked: string, context: string): Topic {
   if (PROFILE_KINDS.has(field.kind) && DIAL_CODE.test(asked)) return 'phone-code';
   // Only the profile is ruled out: "tell us about your previous experience" is still a question.
   if (PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
-    const byWords = NOT_ASKING_FOR.test(asked) ? undefined : askedIn(PROFILE_ASKED, asked);
+    const byWords = NOT_ASKING_FOR.test(asked) ? undefined : profileAsked(asked);
     const profile = byWords ?? KIND_TOPICS[field.kind];
     if (profile !== undefined) return profile;
   }

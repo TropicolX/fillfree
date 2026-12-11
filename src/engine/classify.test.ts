@@ -63,6 +63,10 @@ describe('classifying a field', () => {
       ['Personal website', 'website'],
       ['Current company', 'current-company'],
       ['Current job title', 'current-title'],
+      ['Most recent employer', 'latest-company'],
+      // Through a bracketed aside, whose words can be the ones that say it.
+      ['Please provide the name of your current (or most recent) company', 'latest-company'],
+      ['Current (or most recent) job title', 'latest-title'],
       ['University', 'school'],
       ['Degree', 'degree'],
       ['Field of study', 'field-of-study'],

@@ -42,6 +42,8 @@ const THING: Record<Detail, [group: string, words: string]> = {
   website: ['links', 'website'],
   'current-company': ['role', 'company'],
   'current-title': ['role', 'job title'],
+  'latest-company': ['role', 'company'],
+  'latest-title': ['role', 'job title'],
   school: ['education', 'school'],
   degree: ['education', 'degree'],
   'field-of-study': ['education', 'field of study'],

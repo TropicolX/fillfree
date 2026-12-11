@@ -27,6 +27,8 @@ const SECTION_OF: Record<ProfileTopic, Section> = {
   website: 'Contact details',
   'current-company': 'Experience',
   'current-title': 'Experience',
+  'latest-company': 'Experience',
+  'latest-title': 'Experience',
   school: 'Experience',
   degree: 'Experience',
   'field-of-study': 'Experience',

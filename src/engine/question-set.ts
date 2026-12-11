@@ -183,8 +183,13 @@ const WORDINGS: readonly SetQuestion[] = [
   ...text('github', 'GitHub', 'Github profile'),
   ...text('portfolio', 'Portfolio', 'Link to your portfolio'),
   ...text('website', 'Website', 'Personal site', 'Your website URL'),
-  ...text('current-company', 'Current employer', 'Most recent employer'),
-  ...text('current-title', 'Current job title', 'Most recent position'),
+  ...text('current-company', 'Current employer'),
+  ...text('current-title', 'Current job title'),
+  // The job they're in or, if none, the one they left last; through an aside too.
+  ...text('latest-company', 'Most recent employer', 'Name of your current (or latest) employer'),
+  ...text('latest-title', 'Most recent position', 'Current (or most recent) job title'),
+  // An aside that sets a condition isn't read past: it isn't the profile's to answer.
+  ...of('text', 'unknown', 'Legal name (if different from above)'),
   ...text('school', 'School', 'University', 'College or university'),
   ...text('degree', 'Degree', 'Highest qualification'),
   ...text('field-of-study', 'Field of study', 'Major', 'Area of study'),
