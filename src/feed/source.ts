@@ -1,6 +1,7 @@
 import type { Markup } from '../boards/description';
 import { factsOf, type Facts } from '../jobs/facts';
 import { JobFields, type Listing } from '../jobs/job';
+import type { PostingToFetch } from '../jobs/postings';
 
 /*
  * The feed's sources: each says what its own terms ask of fillfree, and gives its
@@ -28,8 +29,11 @@ export interface SourceTerms {
   links: LinkKind;
 }
 
-/** A listing as a source gives it, with its posting's markup where the source gives that too. */
-export type Sourced = Listing & { posting?: readonly Markup[] };
+/**
+ * A listing as a source gives it, with its posting's markup where the source gives that too, or
+ * how to fetch it where the source gives it only when asked.
+ */
+export type Sourced = Listing & { posting?: readonly Markup[] | PostingToFetch };
 
 /** One of the feed's sources. */
 export interface Source {

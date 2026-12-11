@@ -20,6 +20,8 @@ export const KeptPosting = z
     from: z.string().min(1),
     /** The markup's SHA-256, so markup seen again unchanged isn't read again. */
     stamp: z.string().regex(/^[0-9a-f]{64}$/),
+    /** When its source last changed it, where the source fetches it apart (`PostingToFetch`). */
+    revision: z.string().max(100).exactOptional(),
     parts: z.array(PostingPartSchema).min(1),
   })
   .refine(({ parts }) => JSON.stringify(parts).length <= LONGEST_POSTING, {
@@ -34,6 +36,16 @@ async function stampOf(pieces: readonly Markup[]): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * A posting its source gives only when asked, a job at a time, as Greenhouse's does: when the
+ * source last changed it, so it's fetched only where that's new, and how to fetch its markup.
+ * Nothing fetched is nothing kept, and it's asked again at the next refresh.
+ */
+export interface PostingToFetch {
+  revision: string;
+  fetch: () => Promise<readonly Markup[] | undefined>;
+}
+
 /** A listing by its source and its source's name for it, as `listedKey` reads one. */
 interface Listed {
   source: string;
@@ -42,7 +54,8 @@ interface Listed {
 
 /**
  * Keeps a listing's posting for the job it's kept as, reading its markup with `parse` (here, or
- * in the offscreen document) only where it's new or changed. The job's own listing's posting
+ * in the offscreen document) only where it's new or changed, and fetching a posting to fetch
+ * only where its revision is. The job's own listing's posting
  * comes first: another source's is kept only where the job has none, and a later one from a
  * third source doesn't replace it. A posting with no lines, or longer than fillfree keeps, isn't
  * kept, and one its listing gave before is removed.
@@ -54,7 +67,7 @@ export function postingKeeper(
   return async (
     job: Listed & { id: string },
     listing: Listed,
-    pieces: readonly Markup[],
+    posting: readonly Markup[] | PostingToFetch,
   ): Promise<void> => {
     const from = listedKey(listing);
     // Whether this listing's posting may stand where this one is kept.
@@ -62,12 +75,25 @@ export function postingKeeper(
       kept === undefined || kept.from === from || from === listedKey(job);
     const before = await db.postings.get(job.id);
     if (!mayReplace(before)) return;
+    const same = before?.from === from ? before : undefined;
+    let pieces: readonly Markup[];
+    let revision: string | undefined;
+    if ('revision' in posting) {
+      if (same?.revision === posting.revision) return;
+      const fetched = await posting.fetch();
+      if (fetched === undefined) return;
+      pieces = fetched;
+      revision = posting.revision;
+    } else {
+      pieces = posting;
+    }
     const stamp = await stampOf(pieces);
-    if (before?.from === from && before.stamp === stamp) return;
-    const posting = KeptPosting.safeParse({
+    if (same?.stamp === stamp && same.revision === revision) return;
+    const read = KeptPosting.safeParse({
       jobId: job.id,
       from,
       stamp,
+      ...(revision !== undefined && { revision }),
       parts: await parse(pieces),
     });
     // Decided again as it's written: another keep may have written the job's posting while this
@@ -75,7 +101,7 @@ export function postingKeeper(
     await db.transaction('rw', db.postings, async () => {
       const kept = await db.postings.get(job.id);
       if (!mayReplace(kept)) return;
-      if (posting.success) await db.postings.put(posting.data);
+      if (read.success) await db.postings.put(read.data);
       else if (kept?.from === from) await db.postings.delete(job.id);
     });
   };

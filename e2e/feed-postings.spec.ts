@@ -53,3 +53,45 @@ test('the feed’s refresh keeps a job’s posting from its board’s list, read
     company: 'Practice Studio',
   });
 });
+
+test('the feed’s refresh fetches a Greenhouse job’s posting apart, and keeps it with when it changed', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const list = 'https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs';
+  await answerBoards(context, {
+    [list]: {
+      jobs: [
+        {
+          id: 4417702,
+          title: 'Deck Officer',
+          location: { name: 'Oslo, Norway' },
+          updated_at: '2026-12-09T10:00:00-05:00',
+        },
+      ],
+    },
+    // Greenhouse gives a posting's markup escaped.
+    [`${list}/4417702`]: {
+      content: '<h3>What you bring</h3><ul><li>A watchkeeping certificate</li></ul>'
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;'),
+    },
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'settings', {
+    key: 'feedEmployers',
+    value: [{ board: 'greenhouse', name: 'practice-studio', company: 'Practice Studio' }],
+  });
+  await page.evaluate(() => chrome.alarms.create('feed-refresh', { when: Date.now() }));
+
+  const kept = async () =>
+    ((await readStore(page, 'fillfree', 'postings')) as string[] | undefined) ?? [];
+  await expect.poll(async () => (await kept()).length, { timeout: 15_000 }).toBe(1);
+  const [jobId = ''] = await kept();
+  expect(await readStore(page, 'fillfree', 'postings', jobId)).toMatchObject({
+    from: 'greenhouse|practice-studio/4417702',
+    revision: '2026-12-09T10:00:00-05:00',
+    parts: [{ headings: ['What you bring'], lines: ['A watchkeeping certificate'] }],
+  });
+});

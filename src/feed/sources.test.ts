@@ -52,8 +52,10 @@ const BOARDS = {
     page: 'https://job-boards.greenhouse.io/northwind-freight/jobs/4417702',
     job: '4417702',
     facts: { postedAt: Date.UTC(2026, 10, 28, 14) },
-    // Its list gives no posting with each job.
-    posting: {},
+    // Its list gives no posting with each job, only when it last changed, and it's fetched apart.
+    posting: {
+      posting: { revision: '2026-11-30T10:00:00-05:00', fetch: expect.any(Function) as unknown },
+    },
   },
   lever: {
     at: 'https://api.lever.co/v0/postings/northwind-freight?mode=json',
@@ -198,6 +200,41 @@ describe('an employer’s own board, as a source of the feed', () => {
       expect(asked).toEqual([{ address: at, credentials: 'omit' }]);
     });
   }
+
+  it('fetches a Greenhouse job’s posting a job at a time, and past twenty, its whole list once', async () => {
+    const list = 'https://boards-api.greenhouse.io/v1/boards/northwind-freight/jobs';
+    const ids = Array.from({ length: 23 }, (_, at) => 4417700 + at);
+    const { send, asked } = network({
+      [list]: { jobs: ids.map((id) => ({ id, title: 'Fleet Planner', updated_at: 'today' })) },
+      ...Object.fromEntries(
+        ids.map((id) => [
+          `${list}/${String(id)}`,
+          { content: `&lt;p&gt;Job ${String(id)}&lt;/p&gt;` },
+        ]),
+      ),
+      [`${list}?content=true`]: {
+        jobs: ids.map((id) => ({ id, content: `&lt;p&gt;All, ${String(id)}&lt;/p&gt;` })),
+      },
+    });
+    const jobs = await employerBoard({ board: 'greenhouse', ...NORTHWIND }).jobs(send);
+
+    const fetched = [];
+    for (const { posting } of jobs) {
+      if (posting === undefined || !('fetch' in posting)) throw new Error('No posting to fetch.');
+      fetched.push(await posting.fetch());
+    }
+
+    expect(fetched[0]).toEqual([{ markup: '&lt;p&gt;Job 4417700&lt;/p&gt;', escaped: true }]);
+    expect(fetched[19]).toEqual([{ markup: '&lt;p&gt;Job 4417719&lt;/p&gt;', escaped: true }]);
+    expect(fetched[20]).toEqual([{ markup: '&lt;p&gt;All, 4417720&lt;/p&gt;', escaped: true }]);
+    expect(fetched[22]).toEqual([{ markup: '&lt;p&gt;All, 4417722&lt;/p&gt;', escaped: true }]);
+    // The list, twenty jobs one by one, then the whole list with its postings once.
+    expect(asked.map(({ address }) => address.replace(list, ''))).toEqual([
+      '',
+      ...ids.slice(0, 20).map((id) => `/${String(id)}`),
+      '?content=true',
+    ]);
+  });
 
   it('names each board as the feed shows it', () => {
     expect(

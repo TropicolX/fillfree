@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { greenhouseBoardMarkup, greenhouseMarkup, type Markup } from '../boards/description';
 import { listedOn } from '../boards/lookup';
+import type { PostingToFetch } from '../jobs/postings';
 import { EVERY_20_MINUTES, listingOf, type Source } from './source';
 
 /*
@@ -15,6 +17,28 @@ import { EVERY_20_MINUTES, listingOf, type Source } from './source';
  * panel's few seconds: one of the starter employers' did, in the live check.
  */
 const FEED_WAIT = 20_000;
+
+/**
+ * The most postings a refresh fetches from a Greenhouse board a job at a time: past it, the rest
+ * come from one ask of the board's whole list with its postings, as on the first refresh, where
+ * a request a job would be hundreds.
+ */
+const ONE_AT_A_TIME = 20;
+
+/**
+ * How a refresh fetches a Greenhouse board's postings, a job at a time until it has asked for
+ * more than `ONE_AT_A_TIME`, then from the whole list, asked once.
+ */
+function greenhouseFetcher(name: string, send: typeof fetch) {
+  let asked = 0;
+  let whole: Promise<ReadonlyMap<string, Markup[]> | undefined> | undefined;
+  return (job: string) => async (): Promise<Markup[] | undefined> => {
+    asked += 1;
+    if (asked <= ONE_AT_A_TIME) return greenhouseMarkup(name, job, send, FEED_WAIT);
+    whole ??= greenhouseBoardMarkup(name, send, FEED_WAIT);
+    return (await whole)?.get(job);
+  };
+}
 
 /** The boards whose employers' lists the feed reads. Workday has none fillfree reads. */
 export type FeedBoard = 'greenhouse' | 'lever' | 'ashby' | 'workable';
@@ -70,7 +94,8 @@ export function employerBoard(employer: Employer): Source {
     },
     async jobs(send = fetch) {
       const listed = (await listedOn(board, name, send, eu === true, FEED_WAIT)) ?? [];
-      return listed.flatMap(({ job, title, place, posting, ...facts }) => {
+      const fetchOf = board === 'greenhouse' ? greenhouseFetcher(name, send) : undefined;
+      return listed.flatMap(({ job, title, place, posting, revised, ...facts }) => {
         const listing = listingOf({
           source: board,
           sourceId: `${name}/${job}`,
@@ -80,7 +105,10 @@ export function employerBoard(employer: Employer): Source {
           listing: pageOf(employer, job),
           ...facts,
         });
-        return listing === undefined ? [] : [{ ...listing, ...(posting && { posting }) }];
+        const toFetch: PostingToFetch | undefined =
+          fetchOf === undefined ? undefined : { revision: revised ?? '', fetch: fetchOf(job) };
+        const given = posting ?? toFetch;
+        return listing === undefined ? [] : [{ ...listing, ...(given && { posting: given }) }];
       });
     },
   };

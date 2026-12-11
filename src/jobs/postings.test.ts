@@ -49,6 +49,35 @@ describe("a job's posting", () => {
     });
   });
 
+  it('fetches a posting its source gives only when asked once a revision, and again where none came', async () => {
+    const { db, reads, keep } = keeper();
+    const GREENHOUSE = { source: 'greenhouse', sourceId: 'harbour-ferries/4417702' };
+    const job = { id: 'job-2', ...GREENHOUSE };
+    const fetches: string[] = [];
+    const toFetch = (revision: string, answer?: string) => ({
+      revision,
+      fetch: () => {
+        fetches.push(revision);
+        return Promise.resolve(answer === undefined ? undefined : markup(answer));
+      },
+    });
+
+    // The board didn't answer: nothing kept, and it's asked again.
+    await keep(job, GREENHOUSE, toFetch('monday'));
+    await keep(job, GREENHOUSE, toFetch('monday', 'Tidal modelling'));
+    await keep(job, GREENHOUSE, toFetch('monday', 'Tidal modelling'));
+    expect(await db.postings.get('job-2')).toMatchObject({
+      revision: 'monday',
+      parts: [{ headings: [], lines: ['Tidal modelling'] }],
+    });
+    await keep(job, GREENHOUSE, toFetch('tuesday', 'Sonar mapping'));
+    expect(fetches).toEqual(['monday', 'monday', 'tuesday']);
+    expect(reads).toHaveLength(2);
+    expect((await db.postings.get('job-2'))?.parts).toEqual([
+      { headings: [], lines: ['Sonar mapping'] },
+    ]);
+  });
+
   it('reads it again when its markup changes', async () => {
     const { db, reads, keep } = keeper();
     await keep(JOB, LEVER, markup('Tidal modelling'));

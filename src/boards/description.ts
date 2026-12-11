@@ -32,6 +32,47 @@ export const PostingPartSchema = z.object({
 }) satisfies z.ZodType<PostingPart>;
 
 const GreenhouseJob = z.object({ content: z.string() });
+const GreenhouseBoard = z.object({
+  jobs: z.array(z.object({ id: z.number(), content: z.string().nullish().catch(undefined) })),
+});
+
+/** The address of a Greenhouse board's API, for an employer's name there. */
+const greenhouseAt = (company: string) =>
+  `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company)}/jobs`;
+
+/** A Greenhouse job's posting markup, escaped as it gives it; nothing where it doesn't answer. */
+export async function greenhouseMarkup(
+  company: string,
+  job: string,
+  send: typeof fetch,
+  wait?: number,
+): Promise<Markup[] | undefined> {
+  const answer = GreenhouseJob.safeParse(
+    await ask(`${greenhouseAt(company)}/${encodeURIComponent(job)}`, send, wait),
+  ).data;
+  return answer === undefined ? undefined : [{ markup: answer.content, escaped: true }];
+}
+
+/**
+ * Every job's posting markup on a Greenhouse board, by the job's own name there, from one ask of
+ * its whole list with them: one request in place of one a job, where many are wanted at once.
+ */
+export async function greenhouseBoardMarkup(
+  company: string,
+  send: typeof fetch,
+  wait?: number,
+): Promise<ReadonlyMap<string, Markup[]> | undefined> {
+  const answer = GreenhouseBoard.safeParse(
+    await ask(`${greenhouseAt(company)}?content=true`, send, wait),
+  ).data;
+  return answer === undefined
+    ? undefined
+    : new Map(
+        answer.jobs.flatMap(({ id, content }) =>
+          typeof content === 'string' ? [[String(id), [{ markup: content, escaped: true }]]] : [],
+        ),
+      );
+}
 const LeverPosting = z.object({
   description: z.string().nullish(),
   lists: z.array(z.object({ text: z.string(), content: z.string() })).nullish(),
@@ -212,10 +253,8 @@ export async function postingParts(
   switch (board) {
     case 'greenhouse': {
       if (posting.eu === true) return undefined;
-      const answer = GreenhouseJob.safeParse(
-        await ask(`https://boards-api.greenhouse.io/v1/boards/${company}/jobs/${id}`, send),
-      ).data;
-      return answer === undefined ? undefined : parse([{ markup: answer.content, escaped: true }]);
+      const pieces = await greenhouseMarkup(posting.company, job, send);
+      return pieces === undefined ? undefined : parse(pieces);
     }
     case 'lever': {
       const host = posting.eu === true ? 'api.eu.lever.co' : 'api.lever.co';
