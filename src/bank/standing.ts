@@ -30,6 +30,33 @@ export const SalaryRange = z
   .refine(({ min, max }) => max >= min, { error: 'The top of the range is below its bottom.' });
 export type SalaryRange = z.infer<typeof SalaryRange>;
 
+/**
+ * The broad groups "answer once" asks ethnicity in, any number of them: Asian, Black or African,
+ * Hispanic or Latino, Indigenous, Middle Eastern or North African, Pacific Islander, White.
+ */
+export const ETHNIC_GROUPS = [
+  'asian',
+  'black',
+  'hispanic',
+  'indigenous',
+  'mena',
+  'pacific',
+  'white',
+] as const;
+export const EthnicGroup = z.enum(ETHNIC_GROUPS);
+export type EthnicGroup = z.infer<typeof EthnicGroup>;
+
+/** Each group's words, as its pill offers it and the saved list shows it. */
+export const GROUP_WORDS: Readonly<Record<EthnicGroup, string>> = {
+  asian: 'Asian',
+  black: 'Black or African',
+  hispanic: 'Hispanic or Latino',
+  indigenous: 'Indigenous',
+  mena: 'Middle Eastern or North African',
+  pacific: 'Pacific Islander',
+  white: 'White',
+};
+
 export const Standing = z.discriminatedUnion('topic', [
   // A country they can already work in, and whether they'll need sponsorship there later.
   // "sponsor", only with sponsorship, is an older answer: it's still read, and means they'd need
@@ -65,19 +92,61 @@ export const Standing = z.discriminatedUnion('topic', [
     topic: z.literal('gender'),
     choice: z.enum(['woman', 'man', 'non-binary', 'not-say']),
   }),
-  // Only "prefer not to say to all of these" answers it here: the categories differ from one
-  // country's forms to another's, so it's asked when a form asks, in that form's own.
-  z.object({ topic: z.literal('ethnicity'), choice: z.literal('not-say') }),
+  // The groups that describe them, one or more, or "prefer not to say". A form whose own groups
+  // are finer than these asks them in its own.
+  z
+    .object({
+      topic: z.literal('ethnicity'),
+      choice: z.enum(['groups', 'not-say']),
+      groups: z.array(EthnicGroup).min(1).optional(),
+    })
+    .refine(({ choice, groups }) => (choice === 'groups') === (groups !== undefined), {
+      error: 'Groups come with "groups", and only with it.',
+    })
+    .refine(({ groups = [] }) => new Set(groups).size === groups.length, {
+      error: 'A group is picked once.',
+    }),
   z.object({ topic: z.literal('disability'), choice: z.enum(['yes', 'no', 'not-say']) }),
   z.object({ topic: z.literal('veteran'), choice: z.enum(['yes', 'no', 'not-say']) }),
+  z.object({
+    topic: z.literal('orientation'),
+    choice: z.enum([
+      'straight',
+      'gay',
+      'lesbian',
+      'bisexual',
+      'queer',
+      'asexual',
+      'pansexual',
+      'not-say',
+    ]),
+  }),
+  z.object({ topic: z.literal('transgender'), choice: z.enum(['yes', 'no', 'not-say']) }),
+  z.object({
+    topic: z.literal('religion'),
+    choice: z.enum([
+      'none',
+      'christian',
+      'muslim',
+      'hindu',
+      'jewish',
+      'buddhist',
+      'sikh',
+      'not-say',
+    ]),
+  }),
+  z.object({ topic: z.literal('pronouns'), choice: z.enum(['she', 'he', 'they', 'not-say']) }),
 ]);
 export type Standing = z.infer<typeof Standing>;
 export type StandingTopic = Standing['topic'];
 
 type ChoiceOf<T extends StandingTopic> = Extract<Standing, { topic: T }>['choice'];
 
-/** The words of each choice, as the card offers it and the saved list shows it. */
-export const CHOICES: { [T in StandingTopic]: Record<ChoiceOf<T>, string> } = {
+/**
+ * The words of each choice, as the card offers it and the saved list shows it. Ethnicity's groups
+ * are said by the groups picked (`GROUP_WORDS`).
+ */
+export const CHOICES: { [T in StandingTopic]: Record<Exclude<ChoiceOf<T>, 'groups'>, string> } = {
   work: {
     yes: 'No sponsorship needed',
     later: 'I’ll need sponsorship later',
@@ -101,6 +170,28 @@ export const CHOICES: { [T in StandingTopic]: Record<ChoiceOf<T>, string> } = {
   ethnicity: { 'not-say': 'Prefer not to say' },
   disability: { yes: 'Yes', no: 'No', 'not-say': 'Prefer not to say' },
   veteran: { yes: 'Yes', no: 'No', 'not-say': 'Prefer not to say' },
+  orientation: {
+    straight: 'Straight',
+    gay: 'Gay',
+    lesbian: 'Lesbian',
+    bisexual: 'Bisexual',
+    queer: 'Queer',
+    asexual: 'Asexual',
+    pansexual: 'Pansexual',
+    'not-say': 'Prefer not to say',
+  },
+  transgender: { yes: 'Yes', no: 'No', 'not-say': 'Prefer not to say' },
+  religion: {
+    none: 'No religion',
+    christian: 'Christian',
+    muslim: 'Muslim',
+    hindu: 'Hindu',
+    jewish: 'Jewish',
+    buddhist: 'Buddhist',
+    sikh: 'Sikh',
+    'not-say': 'Prefer not to say',
+  },
+  pronouns: { she: 'She/her', he: 'He/him', they: 'They/them', 'not-say': 'Prefer not to say' },
 };
 
 const QUESTIONS: Record<StandingTopic, { label: string; question: string }> = {
@@ -113,6 +204,13 @@ const QUESTIONS: Record<StandingTopic, { label: string; question: string }> = {
   ethnicity: { label: 'Ethnicity', question: 'What is your ethnicity?' },
   disability: { label: 'Disability', question: 'Do you have a disability?' },
   veteran: { label: 'Veteran status', question: 'Are you a veteran?' },
+  orientation: {
+    label: 'Sexual orientation',
+    question: 'How do you describe your sexual orientation?',
+  },
+  transgender: { label: 'Transgender', question: 'Are you transgender?' },
+  religion: { label: 'Religion', question: 'What is your religion or belief?' },
+  pronouns: { label: 'Pronouns', question: 'What are your pronouns?' },
 };
 
 const CATEGORY: Record<StandingTopic, AnswerCategory> = {
@@ -125,6 +223,10 @@ const CATEGORY: Record<StandingTopic, AnswerCategory> = {
   ethnicity: 'demographics',
   disability: 'disability',
   veteran: 'veteran-status',
+  orientation: 'demographics',
+  transgender: 'demographics',
+  religion: 'demographics',
+  pronouns: 'demographics',
 };
 
 /** The countries whose names take "the" in a sentence: "work in the United Kingdom". */
@@ -333,7 +435,10 @@ export function questionOf(
 
 const PER = { year: 'a year', month: 'a month', hour: 'an hour' } as const;
 
-/** What they said, in words: the choice, or the date or range it came with. */
+/**
+ * What they said, in words: the choice, the date or range it came with, or the groups picked, in
+ * the order they're offered ("Black or African, White").
+ */
 export function answerWords(standing: Standing): string {
   if (standing.topic === 'start' && standing.date !== null) {
     const date = new Date(`${standing.date}T00:00:00Z`);
@@ -352,6 +457,12 @@ export function answerWords(standing: Standing): string {
         maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
       }).format(amount);
     return `${money(min)} to ${money(max)} ${PER[per]}`;
+  }
+  if (standing.topic === 'ethnicity' && standing.groups !== undefined) {
+    const { groups } = standing;
+    return ETHNIC_GROUPS.filter((group) => groups.includes(group))
+      .map((group) => GROUP_WORDS[group])
+      .join(', ');
   }
   return (CHOICES[standing.topic] as Record<string, string>)[standing.choice] ?? standing.choice;
 }
