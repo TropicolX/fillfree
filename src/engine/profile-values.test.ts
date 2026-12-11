@@ -250,6 +250,33 @@ describe('what the profile fills, with no model', () => {
       ],
     });
     expect(profileValue('latest-company', tied)?.sure).toBe(false);
+    // A year alone may be any month of it, and a job with no end may have ended last.
+    const yearAlone = profileOf({
+      experience: [
+        {
+          id: 'x1',
+          company: 'Northwind Freight',
+          title: 'Route Clerk',
+          start: '2017',
+          end: '2021',
+        },
+        { id: 'x2', company: 'Harbour Ferries', title: 'Deckhand', start: '2020', end: '2021-04' },
+      ],
+    });
+    expect(profileValue('latest-company', yearAlone)?.sure).toBe(false);
+    const noEnd = profileOf({
+      experience: [
+        {
+          id: 'x1',
+          company: 'Northwind Freight',
+          title: 'Route Clerk',
+          start: '2017',
+          end: '2021',
+        },
+        { id: 'x2', company: 'Harbour Ferries', title: 'Deckhand', start: '2016' },
+      ],
+    });
+    expect(profileValue('latest-company', noEnd)?.sure).toBe(false);
     expect(profileValue('latest-company', profileOf({ experience: [] }))).toBeUndefined();
   });
 
