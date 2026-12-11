@@ -305,6 +305,9 @@ export function countriesIn(sentence: string): string[] {
   for (const [pattern, code] of CAPITALS) if (pattern.test(sentence)) found.add(code);
   let text = plainName(sentence).replace(/['’]/g, "'");
   for (const [name, code] of FULL_NAMES) {
+    // Only a name the text has can be found there, and a pattern for each of some 250 names is
+    // slow to build: the first sentence read took 55 ms, and four times that on a slower machine.
+    if (!text.includes(name)) continue;
     const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped(name)}(?![\\p{L}\\p{N}])`, 'gu');
     text = text.replace(pattern, (match, at: number) => {
       // "New" right before, or with a compass word between: "New South Wales".
