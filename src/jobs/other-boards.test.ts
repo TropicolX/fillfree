@@ -47,14 +47,20 @@ describe('the search on other boards', () => {
       keywords: 'Harbour pilot',
       f_WT: '2',
     });
-    expect(board(anywhere, 'indeed')).toMatchObject({ l: 'Remote' });
+    expect(board(anywhere, 'indeed')).toMatchObject({ q: 'Harbour pilot', l: 'Remote' });
     expect(board(anywhere, 'wellfound')['at']).toBe('https://wellfound.com/remote');
 
     const inSweden = otherBoards({ role: 'Harbour pilot', where: 'Remote, Sweden' });
     expect(board(inSweden, 'linkedin')).toMatchObject({ location: 'Sweden', f_WT: '2' });
+    // Indeed's place is only a place, so "remote" goes with the words.
     expect(board(inSweden, 'indeed')).toMatchObject({
       at: 'https://se.indeed.com/jobs',
+      q: 'Harbour pilot remote',
       l: 'Sweden',
+    });
+    expect(board(otherBoards({ work: 'remote', where: 'Ystad' }), 'indeed')).toMatchObject({
+      q: 'remote',
+      l: 'Ystad',
     });
     expect(board(otherBoards({ work: 'remote' }), 'wellfound')['at']).toBe(
       'https://wellfound.com/remote',

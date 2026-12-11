@@ -91,8 +91,9 @@ export function otherBoards(
     },
     {
       board: 'indeed',
+      // Its place takes "Remote" alone; with a place, "remote" goes with the words.
       href: address(`https://${indeedHost(countriesIn(place)[0] ?? country)}/jobs`, {
-        q: role,
+        q: remote && place !== '' ? `${role} remote`.trim() : role,
         l: place === '' && remote ? 'Remote' : place,
         fromage: days === undefined ? undefined : String(days),
       }),
