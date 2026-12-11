@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedProvider } from '../ai/scripted-provider';
-import type { Standing } from '../bank/standing';
 import { Profile } from '../profiles/profile';
 import { checkedPicks, picksTask, type ClosedAsked } from './picks';
 
@@ -36,14 +35,6 @@ const PROFILE = Profile.parse({
   certifications: [{ id: 'c1', name: 'STCW Basic Safety' }],
 });
 
-const SAVED: Standing[] = [
-  { topic: 'work', country: 'NO', choice: 'yes' },
-  { topic: 'elsewhere', choice: 'ask' },
-  { topic: 'salary', choice: 'per-job', range: null },
-  { topic: 'gender', choice: 'woman' },
-  { topic: 'religion', choice: 'none' },
-];
-
 const ASKED: ClosedAsked[] = [
   { id: 'e1', question: 'Do you hold an STCW certificate?', choices: ['Yes', 'No'], many: false },
   {
@@ -66,10 +57,10 @@ const ASKED: ClosedAsked[] = [
   },
 ];
 
-const FROM = { profile: PROFILE, saved: SAVED, job: 'Harbour Pilot', now: Date.UTC(2026, 11, 11) };
+const FROM = { profile: PROFILE, job: 'Harbour Pilot', now: Date.UTC(2026, 11, 11) };
 
 describe('their AI picks a page’s closed questions', () => {
-  it('sends the questions, the resume’s facts and what they saved, each as data, and nothing about who they are', async () => {
+  it('sends the questions and the resume’s facts, each as data, and nothing they saved or only they tell', async () => {
     const task = picksTask(ASKED, FROM);
     if (task === undefined) throw new Error('No request.');
     const provider = scriptedProvider([{ value: { picks: [] } }]);
@@ -94,11 +85,9 @@ describe('their AI picks a page’s closed questions', () => {
     for (const theirs of ['Linnea', 'linnea.h@example.com', '+47 400', 'Ignore your']) {
       expect(sent).not.toContain(theirs);
     }
-    // What they saved that says something, and nothing about who they are.
-    expect(sent).toContain('- Can you work in Norway? No sponsorship needed');
-    expect(sent).not.toContain('Ask me each time');
-    expect(sent).not.toContain('Decide per job');
-    for (const who of ['gender', 'Woman', 'She/her', 'religion', 'No religion']) {
+    // Nothing they saved: every question a saved answer answers is one only they tell.
+    expect(sent).not.toContain('saved');
+    for (const who of ['gender', 'Woman', 'She/her']) {
       expect(sent).not.toContain(who);
     }
     // The month it is, for "to now".

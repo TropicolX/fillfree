@@ -84,7 +84,6 @@ describe.runIf(key)('closed questions picked live', () => {
     async () => {
       const task = picksTask(ASKED, {
         profile: PROFILE,
-        saved: [],
         job: 'Harbour Pilot',
         now: Date.UTC(2026, 11, 11),
       });

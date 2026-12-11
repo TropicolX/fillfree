@@ -1,18 +1,17 @@
 import { z } from 'zod';
 import { buildMessages } from '../ai/prompt';
 import type { Task } from '../ai/run-task';
-import { answerWords, questionOf, type Standing } from '../bank/standing';
 import { plain } from '../engine/fit';
 import { isTheirsToTell } from '../engine/theirs-to-tell';
 import type { Profile } from '../profiles/profile';
 
 /*
  * The closed questions on a run's page that code can't answer (a list, a yes or no, one of a few,
- * boxes to tick), picked by the person's AI from their resume and the answers they saved: one
- * request a page. Code keeps every question only they tell out of it (who they are, their age,
- * their health and the rest fillfree never guesses), and sends nothing they saved about who they
- * are. It takes a pick only where each choice is one the question has, word for
- * word, and only one where one is asked.
+ * boxes to tick), picked by the person's AI from their resume: one request a page. Code keeps
+ * every question only they tell out of it (who they are, their age, their health and the rest
+ * fillfree never guesses), and with them the answers they saved, which answer only those. It
+ * takes a pick only where each choice is one the question has, word for word, and only one where
+ * one is asked.
  */
 
 /** A closed question on the page, by its field, in the form's words: page text, never orders. */
@@ -36,32 +35,19 @@ export const ModelPicks = z.object({
 });
 export type ModelPicks = z.infer<typeof ModelPicks>;
 
-/** What a pick goes by: the resume, the answers they saved, and the job applied for. */
+/** What a pick goes by: the resume, and the job applied for. */
 export interface PickingFrom {
   profile: Profile;
-  saved: readonly Standing[];
   /** The job's title, as the posting gives it. */
   job: string;
   /** Now, so "2019-03 to now" can be counted. */
   now: number;
 }
 
-/**
- * The saved answers a pick may go by. Named one by one, so none about who they are goes, nor one
- * of a kind added later until it's named here.
- */
-const SENT: ReadonlySet<Standing['topic']> = new Set([
-  'work',
-  'elsewhere',
-  'moving',
-  'start',
-  'salary',
-]);
-
 const SYSTEM = [
   'You answer the closed questions of a job application for the person applying, from their ' +
-    'resume and the answers they saved. Each question lists its choices.',
-  'Pick a choice only where the resume or a saved answer says it. Where they do not, pick ' +
+    'resume. Each question lists its choices.',
+  'Pick a choice only where the resume says it. Where it does not, pick ' +
     'nothing for that question: a guess is not an answer, however likely it seems.',
   'Copy each choice you pick exactly as it is written. A question that takes one choice gets one; ' +
     'one marked "any that apply" may get several.',
@@ -73,7 +59,7 @@ const SYSTEM = [
 /** What to do, with the month it is, as the model may not know it. */
 const taskFor = (now: number) =>
   `It is ${new Date(now).toISOString().slice(0, 7)} now. For each question in the application ` +
-  "above that the resume or the saved answers answer, give the question's number and the " +
+  "above that the resume answers, give the question's number and the " +
   'choices to pick. Leave out every other question.';
 
 /** When a part of the resume was, as it gives it: "2019-03 to now". */
@@ -127,25 +113,6 @@ function resumeText({
   return lines.join('\n');
 }
 
-/** A saved answer that says only that they decide each time: "Decide per job". */
-const leavesItOpen = (standing: Standing) =>
-  (standing.topic === 'salary' && standing.choice === 'per-job') ||
-  (standing.topic === 'elsewhere' && standing.choice === 'ask');
-
-/** The answers they saved that a pick may go by, each as its question and their answer. */
-const savedText = (saved: readonly Standing[]) =>
-  lined(
-    saved
-      .filter((standing) => SENT.has(standing.topic) && !leavesItOpen(standing))
-      .map((standing) => {
-        const { question } = questionOf(
-          standing.topic,
-          standing.topic === 'work' ? standing.country : '',
-        );
-        return `${question} ${answerWords(standing)}`;
-      }),
-  ).join('\n');
-
 const askedText = (job: string, asked: readonly ClosedAsked[]) =>
   [
     `The job: ${job}`,
@@ -189,13 +156,12 @@ export function checkedPicks(asked: readonly ClosedAsked[], { picks }: ModelPick
  */
 export function picksTask(
   asked: readonly ClosedAsked[],
-  { profile, saved, job, now }: PickingFrom,
+  { profile, job, now }: PickingFrom,
 ): Task<Picked[]> | undefined {
   const sent = asked.filter(({ question, choices }) => !isTheirsToTell(question, choices));
   if (sent.length === 0) return undefined;
   const pages = [
     { source: "the person's resume", text: resumeText(profile) },
-    { source: 'the answers the person saved', text: savedText(saved) },
     { source: 'the application', text: askedText(job, sent) },
   ];
   const length = pages.reduce((sum, { text }) => sum + text.length, 0);
