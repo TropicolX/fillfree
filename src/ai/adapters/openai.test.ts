@@ -151,6 +151,28 @@ describe('the OpenAI adapter', () => {
     await expect(openai(fakeFetch).text(ask())).rejects.toMatchObject({ kind });
   });
 
+  it('sends a union as anyOf, which strict schemas take, not oneOf', async () => {
+    const Step = z.object({
+      step: z.discriminatedUnion('action', [
+        z.object({ action: z.literal('click'), id: z.string() }),
+        z.object({ action: z.literal('stop'), reason: z.string() }),
+      ]),
+    });
+    const { sent, fakeFetch } = api(
+      json(response([said('{"step":{"action":"click","id":"e4"}}')])),
+    );
+
+    const answered = await openai(fakeFetch).structured({
+      ...ask(),
+      name: 'next_step',
+      schema: Step,
+    });
+
+    expect(answered.value).toEqual({ step: { action: 'click', id: 'e4' } });
+    const schema = JSON.stringify(sent[0]?.body['text']);
+    expect(schema).toContain('"anyOf"');
+    expect(schema).not.toContain('"oneOf"');
+  });
   it('streams the text as it comes, then the model and the usage', async () => {
     const { seen, reading } = readStream([
       { type: 'response.created', response: response([], { status: 'in_progress' }) },

@@ -8,6 +8,7 @@ import {
 } from '../errors';
 import type { Capabilities, Message, Provider, Request, StreamEvent, Usage } from '../provider';
 import { parseSse } from '../sse';
+import { schemaFor } from './json-schema';
 
 export interface GeminiConfig {
   /** The connection's id in settings. */
@@ -227,7 +228,7 @@ export function gemini(config: GeminiConfig): Provider {
     text: (request) => generate(body(request), request.signal),
 
     async structured(request) {
-      const { $schema: _dialect, ...schema } = z.toJSONSchema(request.schema);
+      const schema = schemaFor(request.schema);
       const answer = await generate(
         body(request, { responseMimeType: 'application/json', responseJsonSchema: schema }),
         request.signal,
