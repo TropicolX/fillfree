@@ -44,7 +44,7 @@ function application(): AgentPage {
 
 /** An event in short: what it is, the action and its element's ID, and whether it took. */
 const short = (event: RunEvent) =>
-  event.is === 'code' || event.is === 'drafted'
+  event.is === 'code' || event.is === 'drafted' || event.is === 'picked'
     ? `${event.is} ${String(event.filled)}`
     : [
         event.is,
@@ -135,6 +135,88 @@ describe('the agent’s run, as it happens', () => {
 
     expect(events.map(short).slice(0, 3)).toEqual(['code 1', 'drafted 1', 'doing fill e3']);
     expect(remembered.newWords).toBe(true);
+  });
+
+  it('picks the closed questions their resume answers before it writes, and both before the model’s turn', async () => {
+    const events: RunEvent[] = [];
+    const page = application();
+    const order: string[] = [];
+    let picked = 0;
+    // A list picked from the resume: a new answer, as the driver reads it.
+    const picking: AgentPage = {
+      ...page,
+      read: async () => {
+        const shown = await page.read();
+        return {
+          ...shown,
+          elements: [
+            ...shown.elements,
+            {
+              id: 'e5',
+              role: 'select',
+              label: 'Which office?',
+              ...(picked > 0 ? { value: 'Old Town', newWords: true } : {}),
+            },
+          ],
+        };
+      },
+      pickFirst: (signal) => {
+        expect(signal).toBeUndefined();
+        order.push('pick');
+        picked += 1;
+        return Promise.resolve(picked === 1 ? 1 : 0);
+      },
+      draftFirst: () => {
+        order.push('draft');
+        return Promise.resolve(0);
+      },
+    };
+    const remembered = { newWords: false };
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Done.' })]);
+
+    await runAgent({
+      goal: GOAL,
+      page: picking,
+      model,
+      budget: BUDGET,
+      remembered,
+      onEvent: (event) => events.push(event),
+    });
+
+    expect(events.map(short)).toEqual(['code 1', 'picked 1']);
+    expect(order).toEqual(['pick', 'draft']);
+    expect(remembered.newWords).toBe(true);
+    expect(model.requests[0]?.messages[1]?.content).toContain(
+      "fillfree chose 1 answer from the person's resume",
+    );
+  });
+
+  it('ends at the person’s stop while it picks, writing and asking nothing', async () => {
+    const stop = new AbortController();
+    let wrote = 0;
+    const page: AgentPage = {
+      ...application(),
+      pickFirst: (signal) => {
+        expect(signal).toBe(stop.signal);
+        stop.abort();
+        return Promise.resolve(1);
+      },
+      draftFirst: () => {
+        wrote += 1;
+        return Promise.resolve(0);
+      },
+    };
+
+    const run = await runAgent({
+      goal: GOAL,
+      page,
+      model: scriptedProvider([step({ action: 'stop', reason: 'Done.' })]),
+      budget: BUDGET,
+      signal: stop.signal,
+    });
+
+    expect(run.ending).toEqual({ why: 'cancelled' });
+    expect(wrote).toBe(0);
   });
 
   it('writes nothing where the employer asks for no AI and they haven’t chosen theirs', async () => {

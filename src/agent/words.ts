@@ -49,6 +49,10 @@ export function lineOf(event: RunEvent): RunLine | undefined {
       text: `Wrote ${String(event.filled)} ${answers} from what you’ve told fillfree`,
     };
   }
+  if (event.is === 'picked') {
+    const answers = event.filled === 1 ? 'answer' : 'answers';
+    return { icon: 'done', text: `Chose ${String(event.filled)} ${answers} from your resume` };
+  }
   const { action, element } = event;
   if (event.is === 'doing') {
     switch (action.action) {
