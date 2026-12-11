@@ -23,12 +23,37 @@
   list-style: none;
 }
 
-/* The form's own words, which can hold a URL or other long unbroken text: what to answer. */
+/* A field: its words, then "Show me" (or that it's gone), its link's target under the words. */
 .field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* The form's own words, which can hold a URL or other long unbroken text: what to answer. */
+.question {
   color: var(--panel-text);
   font: var(--type-question);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/*
+ * "Show me", and what's said in its place, drawn close under its own question and well clear of
+ * the next: its target reaches up over the words' last line, which take no press.
+ */
+.show,
+.gone {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+/* Said in the place of "Show me", at a height that doesn't move what's under it. */
+.gone {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--attention-caption);
+  font: var(--type-caption-wrap);
 }
 
 .more {

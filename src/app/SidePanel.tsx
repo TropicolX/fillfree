@@ -126,6 +126,7 @@ export function SidePanel({
             onAgain={agent.again}
             onConnect={onConnectAi}
             onCarryOn={agent.carryOn}
+            onShow={agent.show}
             onAllow={(url) => {
               void onAllowSite(url).then((allowed) => {
                 if (allowed) agent.carryOn();

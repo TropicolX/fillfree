@@ -33,6 +33,15 @@ export function formLocator(
   };
 }
 
+/** Brings a tab forward in its window, as "Show me" does: the person may be on another. */
+export const toFront =
+  (
+    tabId: number,
+    tabs: { update: (tabId: number, change: { active: true }) => Promise<unknown> } = browser.tabs,
+  ) =>
+  () =>
+    tabs.update(tabId, { active: true });
+
 /** The part of the browser's tabs going to an address uses, so a test can stand in for it. */
 export interface Going {
   update: (tabId: number, change: { url: string }) => Promise<unknown>;

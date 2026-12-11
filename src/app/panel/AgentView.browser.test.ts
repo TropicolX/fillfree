@@ -52,6 +52,11 @@ function show(first: AgentShown) {
           onAllow: (host) => pressed.push(`allow ${host}`),
           onNoAi: (choice, { address, company }) =>
             pressed.push(`${choice} at ${company ?? address}`),
+          // e2 has gone from the page, as when it moved on.
+          onShow: (id) => {
+            pressed.push(`show ${id}`);
+            return Promise.resolve(id !== 'e2');
+          },
         }),
       );
     });
@@ -208,8 +213,8 @@ describe('the agent’s run in the side panel', () => {
     const card = page.getByRole('region', { name: 'One for you' });
 
     await expect
-      .element(card.getByRole('listitem'))
-      .toHaveTextContent('“Current (or most recent) company”');
+      .element(card.getByRole('listitem').getByText('“Current (or most recent) company”'))
+      .toBeVisible();
     await expect.element(card.getByText('Answered it on the page?')).toBeVisible();
     await card.getByRole('button', { name: 'Carry on' }).click();
 
@@ -218,6 +223,44 @@ describe('the agent’s run in the side panel', () => {
     await expect.element(card.getByText('And 2 more, ringed on the page.')).toBeVisible();
     await expect.element(card.getByText('Answered them on the page?')).toBeVisible();
     expect(pressed).toEqual(['carry on']);
+  });
+
+  it('puts “Show me” under each field, described by its words, and says so where one has gone from the page (DESIGN 6)', async () => {
+    const { pressed, draw } = show(
+      ended({
+        why: 'asked',
+        ask: {
+          fields: [
+            { id: 'e1', words: 'Current (or most recent) company' },
+            { id: 'e2', words: 'Will you need sponsorship?' },
+          ],
+        },
+      }),
+    );
+    const card = page.getByRole('region', { name: 'One for you' });
+    const shows = card.getByRole('button', { name: 'Show me' });
+
+    expect(shows.elements()).toHaveLength(2);
+    await expect
+      .element(shows.first())
+      .toHaveAccessibleDescription('“Current (or most recent) company”');
+    await shows.first().click();
+    await shows.last().click();
+
+    // The one gone says so in its place; the other can still be shown.
+    await expect.element(card.getByText('It’s not on the page now.')).toBeVisible();
+    expect(shows.elements()).toHaveLength(1);
+    await expect.element(shows).toHaveAccessibleDescription('“Current (or most recent) company”');
+    expect(pressed).toEqual(['show e1', 'show e2']);
+    // A new stop asks afresh.
+    draw(
+      ended({
+        why: 'asked',
+        ask: { fields: [{ id: 'e2', words: 'Will you need sponsorship?' }] },
+      }),
+    );
+    await expect.element(card.getByRole('button', { name: 'Show me' })).toBeVisible();
+    expect(card.getByText('It’s not on the page now.').elements()).toHaveLength(0);
   });
 
   it('shows its AI’s words as its AI’s, where it named no field on the page', async () => {

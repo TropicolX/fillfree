@@ -88,12 +88,29 @@ test('hands an application over at its submit where a question it never guesses 
   // Both questions it never guesses, as with nothing saying where the job is, sponsorship there
   // is theirs too: the line counts them, and the card names them in the form's words.
   await applyOn(panel, 'It needs you for 2 questions on the page.');
-  await expect(cardIn(panel).getByRole('listitem')).toHaveText([
+  // Each with "Show me" under its words.
+  await expect(cardIn(panel).getByRole('listitem')).toHaveCount(2);
+  await expect(cardIn(panel).getByRole('listitem')).toContainText([
     '“Are you legally authorised to work in the country this job is based in?”',
     '“Will you now or in the future need sponsorship to work there?”',
   ]);
   // Ringed on the page while the card shows, as nothing else is: no "Fill it" ran.
   await expect.poll(() => ringed(job)).toBe(true);
+  // "Show me" brings the second to the middle of the page's window.
+  const sponsorship = job.getByLabel(
+    'Will you now or in the future need sponsorship to work there?',
+  );
+  const offMiddle = async () => {
+    const box = await sponsorship.boundingBox();
+    const height = job.viewportSize()?.height ?? 0;
+    return box === null ? Infinity : Math.abs(box.y + box.height / 2 - height / 2);
+  };
+  await job.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  expect(await offMiddle()).toBeGreaterThan(100);
+  await cardIn(panel).getByRole('button', { name: 'Show me' }).nth(1).click();
+  await expect.poll(offMiddle).toBeLessThan(30);
 
   // Everything else went in first; nothing was sent.
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
