@@ -232,6 +232,11 @@ export const ERRORS = {
     cause: 'A resume’s PDF, from "Download PDF" on the Documents page, couldn’t be made or saved.',
     words: 'fillfree couldn’t make the PDF. Try again.',
   },
+  resumeUnopened: {
+    code: 'E141',
+    cause: 'A profile chosen on the Documents page couldn’t be read.',
+    words: 'fillfree couldn’t show that profile’s resume. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

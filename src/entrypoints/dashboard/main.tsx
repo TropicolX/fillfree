@@ -26,6 +26,7 @@ import { FinishSetup } from '../../app/onboarding/FinishSetup';
 import {
   DOCUMENTS_RESUME_VISIT,
   FROM_SETTINGS,
+  profilesShowing,
   resumeVisit,
   shownFirst,
 } from '../../app/onboarding/steps';
@@ -255,10 +256,16 @@ async function start() {
     // The profile in use as a resume, set in Inter, and its PDF saved as a download.
     documents: {
       read: async () => (await readInUse(profileStores))?.profile ?? null,
+      list: () => profileNames(profileStores),
+      open: async (profileId) => (await readProfile(profileStores, profileId))?.profile ?? null,
       faces: documentFaces,
       save: saveFile,
       addResume: () => {
         location.assign(browser.runtime.getURL(DOCUMENTS_RESUME_VISIT));
+      },
+      // Profiles reads the profile to show first from the address, as it opens.
+      openProfile: (profileId) => {
+        location.assign(browser.runtime.getURL(profilesShowing(profileId)));
       },
     },
     // Stocking up (SPEC 4.14): the resume in use, as forms are filled from; the stories in
