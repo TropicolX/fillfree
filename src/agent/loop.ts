@@ -49,9 +49,10 @@ export interface AgentPage {
    */
   draftFirst?(signal?: AbortSignal): Promise<number>;
   /**
-   * Before those, the closed questions their resume answers, each picked from it on their AI: says
-   * how many it filled, and how many it left, which are the person's, never the model's. Left out,
-   * the model answers them. A stop lets go of the picking, and nothing more goes in.
+   * Before those, the closed questions their resume answers, each picked from it on their AI, and
+   * years in the kind of role, from the jobs their AI names: says how many it filled, and how many
+   * it left, which are the person's, never the model's. Left out, the model answers the closed
+   * questions. A stop lets go of the picking, and nothing more goes in.
    */
   pickFirst?(signal?: AbortSignal): Promise<{ filled: number; left: number }>;
   /**

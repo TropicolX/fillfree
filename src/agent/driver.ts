@@ -1,8 +1,9 @@
 import { leftoverFor, leftoverTyped } from '../companies/leftover';
 import { isNeverGuessed, isPrivate, type Topic } from '../engine/classify';
-import { fitWords, holdsValue, isPlaceholder, plain, type Fit } from '../engine/fit';
+import { fit, fitWords, holdsValue, isPlaceholder, plain, type Fit } from '../engine/fit';
 import { plan, type Answers, type Step } from '../engine/plan';
 import { runOn, type CodeStep, type FormPage } from '../engine/run';
+import { monthsWith, yearsAsked, yearsWords } from '../engine/years';
 import { createClient, MessageError, type Transport } from '../messaging/protocol';
 import { PageContract } from '../page/contract';
 import type { FillResult } from '../page/fill/basics';
@@ -86,6 +87,13 @@ export interface Driving {
     address: string,
     signal?: AbortSignal,
   ) => Promise<readonly Picked[] | undefined>;
+  /**
+   * The ids of the resume's jobs that were the kind of work applied for, named by their AI, for
+   * years in the kind of role: code adds up their dates. Asked once a run, and only of a page
+   * that asks such a question. Nothing where their AI couldn't be asked: the question is then the
+   * person's, as it is where none is named. Left out, it's always the person's.
+   */
+  jobsLike?: (signal?: AbortSignal) => Promise<readonly string[] | undefined>;
   /**
    * The questions on the page at an address, by its plan, that only the person can answer and
    * nothing asked them before the start, for the run to stop for (`runAsks`). Left out, it stops
@@ -244,10 +252,10 @@ function holdsFit({ kind, value }: Field, fitted: Fit): boolean {
  * person's only where code chose what it holds, in this run or one before (`chosen`), and else
  * new. New words typed hold the submit: a draft of the model's, or anything else typed. So does a
  * new choice a model could have made: never the page's own, as its markup sets it (`byDefault`),
- * unless the model chose it this run (`modelChose`); never one on a field only the person answers
- * (`theirsOnly`, which code keeps a model from filling); and never a box agreeing to the
- * employer's terms, which no profile or saved answer ticks, so it would hold every form that asks
- * one.
+ * unless the run chose it (`modelChose`); never one on a field only the person answers
+ * (`theirsOnly`, which code keeps a model from filling), unless the run chose it from their AI's
+ * word, as it does years in the kind of role; and never a box agreeing to the employer's terms,
+ * which no profile or saved answer ticks, so it would hold every form that asks one.
  * An unknown always waits for the person (SPEC 2.4).
  */
 function answersIn(
@@ -277,11 +285,12 @@ function answersIn(
     const from = cameTo(field);
     came.set(field.id, from);
     if (from.from !== 'new') continue;
+    const runChose = modelChose.has(questionOf(field));
     if (
       TYPED.has(field.kind) ||
       (CHOICES.has(field.kind) &&
-        (field.byDefault !== true || modelChose.has(questionOf(field))) &&
-        !theirsOnly.has(field.id) &&
+        (field.byDefault !== true || runChose) &&
+        (!theirsOnly.has(field.id) || runChose) &&
         !isAgreement(field))
     ) {
       held.add(field.id);
@@ -368,6 +377,7 @@ export function drivenPage({
   answeredAt,
   drafts,
   picks,
+  jobsLike,
   asks,
   wait = (ms) =>
     new Promise((done) => {
@@ -384,8 +394,9 @@ export function drivenPage({
   // What code chose at each address, by each question's words: from the record of a run before,
   // asked once a run, then from each of this run's fills.
   const choices = new Map<string, Promise<Chosen | undefined>>();
-  // The questions the model chose an answer to at each address this run, by their words: new
-  // whatever the page says its markup set later, as a form drawn again writes its choices in.
+  // The questions the run chose an answer to at each address, the model or code from their AI's
+  // word, by their words: new whatever the page says its markup set later, as a form drawn again
+  // writes its choices in.
   const modelChoseAt = perAddress();
   // The closed questions at each address asked of their AI this run, by their words, whatever
   // came of it, and of those the ones it left, the person's; and the lists that showed nothing
@@ -395,6 +406,8 @@ export function drivenPage({
   const pickLeftAt = perAddress();
   const pickEmptyAt = perAddress();
   const pickEmptyWhen = new Map<string, string>();
+  // The resume's jobs their AI named as the kind of work applied for, asked once a run.
+  let likeTheRole: Promise<readonly string[] | undefined> | undefined;
   const chosenAt = async (address: string): Promise<Chosen> =>
     (await once(choices, address, async () => {
       // A record that can't be read is none: the run's own choices are still known.
@@ -598,16 +611,16 @@ export function drivenPage({
       });
       return filled;
     },
-    ...(picks === undefined
+    ...(picks === undefined && jobsLike === undefined
       ? {}
       : {
           pickFirst: async (signal?: AbortSignal) => {
-            // The page's closed questions as it is now, the model's in the plan, each asked of
-            // their AI once a run however often it's read: a list that shows its choices only once
-            // opened is opened to read them, as this is a run the person started, and one that
-            // showed nothing is opened again only once the page's answers change. A question a
-            // pick brings up is asked next, in the same go; a pick code can't put in stays the
-            // model's.
+            // Years in the kind of role, then the page's closed questions as it is now, the
+            // model's in the plan, each asked of their AI once a run however often it's read: a
+            // list that shows its choices only once opened is opened to read them, as this is a
+            // run the person started, and one that showed nothing is opened again only once the
+            // page's answers change. A question a pick brings up is asked next, in the same go; a
+            // pick code can't put in stays the model's.
             let filled = 0;
             let leftNow = 0;
             const stopped = () => signal?.aborted === true;
@@ -616,7 +629,36 @@ export function drivenPage({
             const left = pickLeftAt(readAt);
             const empty = pickEmptyAt(readAt);
             await acting(async (send, { form }) => {
-              for (let round = 0; round < PICK_ROUNDS; round += 1) {
+              // Years in the kind of role, each tried once a run: their AI names the resume's jobs
+              // that were that kind of work, and code adds up their dates, as for any years, and
+              // puts the total in as a pick goes in. Where it names none or couldn't be asked, or
+              // the total doesn't fit, the question stays the person's.
+              if (jobsLike !== undefined) {
+                const { fields } = await send('readPage', {});
+                for (const { field, topic, by } of plan(fields, known)) {
+                  if (stopped()) break;
+                  const words = questionOf(field);
+                  const role = yearsAsked(field.label);
+                  if (topic !== 'years' || by !== 'person' || role?.of !== 'role') continue;
+                  if (asked.has(words)) continue;
+                  likeTheRole ??= jobsLike(signal);
+                  const like = await likeTheRole;
+                  if (stopped() || like === undefined || like.length === 0) break;
+                  asked.add(words);
+                  const months = monthsWith(known.profile, role, known.today ?? new Date(), like);
+                  if (months === undefined) continue;
+                  const read = closed(field)
+                    ? { ...field, options: (await send('readChoices', { id: field.id })).options }
+                    : field;
+                  const said = yearsWords(read, months);
+                  const fitted = said === undefined ? undefined : fit(read, said);
+                  if (fitted === undefined) continue;
+                  if (!(await form.fill(field.id, { ...fitted, sure: false })).done) continue;
+                  modelChoseAt(readAt).add(words);
+                  filled += 1;
+                }
+              }
+              for (let round = 0; picks !== undefined && round < PICK_ROUNDS; round += 1) {
                 const { fields } = await send('readPage', {});
                 const answers = JSON.stringify(fields.map(({ id, value }) => [id, value]));
                 if (pickEmptyWhen.get(readAt) !== answers) empty.clear();
