@@ -138,6 +138,15 @@ describe('ethnicity from the groups that describe them', () => {
   it('writes the groups in a text field, and never answers being a person of colour', () => {
     const box = asked('Ethnicity', [], { kind: 'text' });
     expect(picked(box, 'ethnicity', ofGroups('white', 'black'))).toBe('Black or African, White');
+    // A question naming Hispanic or Latino among other groups, or with race, asks for the groups.
+    for (const label of [
+      'Race / ethnicity (e.g. White, Hispanic, Asian)',
+      'Race (incl. Hispanic)',
+    ]) {
+      const named = asked(label, [], { kind: 'text' });
+      expect(picked(named, 'ethnicity', ofGroups('white'))).toBe('White');
+      expect(savedWords(named, 'ethnicity', ofGroups('white'), null)).toBe('White');
+    }
     const ofColour = asked('Do you identify as a person of color?', [
       'Yes',
       'No',
