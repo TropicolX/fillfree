@@ -393,17 +393,37 @@ const OPEN_QUESTIONS: readonly (readonly [number, string, number?])[] = [
   [4112, 'Which of our crossings would you most like to work on, and why?', 4700],
 ];
 
+/** The Greenhouse stand-in's lists of the employer's own, with their choices, each one job's. */
+const LISTS: readonly (readonly [number, string, readonly string[], number])[] = [
+  [4113, 'Which of our harbours would you work from?', ['Harbourside', 'Old Town'], 4800],
+  [4114, 'Do you hold a boatmaster’s licence?', ['Yes', 'No'], 4800],
+];
+
 /**
- * The open questions the stand-in's page asks for a job, as Greenhouse's API gives a job's: so its
- * board says what its page asks, as Greenhouse's does, and what the queue asks before it starts is
- * read from it.
+ * The questions the stand-in's page asks for a job, its open ones and its own lists, as
+ * Greenhouse's API gives a job's: so its board says what its page asks, as Greenhouse's does, and
+ * what the queue asks before it starts is read from it.
  */
-export const standInQuestions = (job: number) =>
-  OPEN_QUESTIONS.filter(([, , only]) => only === undefined || only === job).map(([id, label]) => ({
+export const standInQuestions = (job: number) => [
+  ...OPEN_QUESTIONS.filter(([, , only]) => only === undefined || only === job).map(
+    ([id, label]) => ({
+      label,
+      required: true,
+      fields: [{ name: `question_${String(id)}`, type: 'textarea', values: [] }],
+    }),
+  ),
+  ...LISTS.filter(([, , , only]) => only === job).map(([id, label, choices]) => ({
     label,
     required: true,
-    fields: [{ name: `question_${String(id)}`, type: 'textarea', values: [] }],
-  }));
+    fields: [
+      {
+        name: `question_${String(id)}`,
+        type: 'multi_value_single_select',
+        values: choices.map((choice, value) => ({ label: choice, value })),
+      },
+    ],
+  })),
+];
 
 /**
  * Answers the board's API for each of the stand-in employer's jobs with the open questions its page
