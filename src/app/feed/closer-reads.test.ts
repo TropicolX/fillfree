@@ -4,7 +4,11 @@ import { ProviderError } from '../../ai/errors';
 import { requestCost } from '../../ai/prices';
 import type { ProviderKind } from '../../ai/providers';
 import type { Task } from '../../ai/run-task';
-import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
+import {
+  scriptedProvider,
+  type ScriptedProvider,
+  type ScriptStep,
+} from '../../ai/scripted-provider';
 import {
   closerReadTask,
   READ_OUTPUT_TOKENS,
@@ -15,7 +19,7 @@ import {
 import type { KeptReads } from '../../jobs/fit/kept-reads';
 import type { KeptPosting } from '../../jobs/postings';
 import { Profile } from '../../profiles/profile';
-import { closerReads } from './closer-reads';
+import { closerReads, OfferChanged, type ReadOffer } from './closer-reads';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
 const STAMP = 'a'.repeat(64);
@@ -65,10 +69,17 @@ function memory(fails = false) {
   return store;
 }
 
+/** Their AI and its model as they are at each look, which a test can change between looks. */
+interface Their {
+  ai: ScriptedProvider;
+  model: string;
+}
+
 interface World {
   kind?: ProviderKind;
   model?: string;
   steps?: readonly ScriptStep[];
+  their?: Their;
   /** null for none: undefined would give the default. */
   profile?: Profile | null;
   posting?: KeptPosting | null;
@@ -79,17 +90,17 @@ function reads({
   kind = 'anthropic',
   model = 'claude-opus-5-5',
   steps = [{ value: FOUND }],
+  their = { ai: aiOf(kind, steps), model },
   profile = PROFILE,
   posting = POSTING,
   kept = memory(),
 }: World = {}) {
-  const ai = aiOf(kind, steps);
   return closerReads({
     profile: () => Promise.resolve(profile ?? undefined),
     posting: () => Promise.resolve(posting ?? undefined),
-    ais: () => Promise.resolve({ connected: [ai], spent: {} }),
-    models: () => Promise.resolve(new Map([[ai.id, model]])),
-    ask: async (task: Task<ModelRead>) => (await task.run(ai)).value,
+    ais: () => Promise.resolve({ connected: [their.ai], spent: {} }),
+    models: () => Promise.resolve(new Map([[their.ai.id, their.model]])),
+    ask: async (task: Task<ModelRead>) => (await task.run(their.ai)).value,
     kept,
     now: () => NOW,
   });
@@ -102,16 +113,22 @@ describe('a job’s closer read, before it’s asked for', () => {
     const price = requestCost({ input: 4, output: 20 }, sent, READ_OUTPUT_TOKENS);
 
     expect(await reads().of('job-1')).toEqual({
-      offer: { account: 'Anthropic', free: false, price },
+      offer: {
+        id: 'anthropic',
+        ref: { kind: 'anthropic' },
+        account: 'Anthropic',
+        free: false,
+        price,
+      },
     });
   });
 
   it('gives no price where the model’s isn’t known, and says when it’s free', async () => {
     expect(await reads({ model: 'claude-opus-4-6' }).of('job-1')).toEqual({
-      offer: { account: 'Anthropic', free: false },
+      offer: { id: 'anthropic', ref: { kind: 'anthropic' }, account: 'Anthropic', free: false },
     });
     expect(await reads({ kind: 'chatgpt', model: 'gpt-5.4' }).of('job-1')).toEqual({
-      offer: { account: 'ChatGPT', free: true },
+      offer: { id: 'chatgpt', ref: { kind: 'chatgpt' }, account: 'ChatGPT', free: true },
     });
   });
 
@@ -122,11 +139,18 @@ describe('a job’s closer read, before it’s asked for', () => {
   });
 });
 
+/** What asking would be, as the page was offered it. */
+async function offerOf(here: ReturnType<typeof reads>): Promise<ReadOffer> {
+  const found = await here.of('job-1');
+  if (found === undefined || !('offer' in found)) throw new Error('No offer was made.');
+  return found.offer;
+}
+
 describe('asking for a job’s closer read', () => {
   it('gives it checked, and keeps it for while the posting and the profile are as they were', async () => {
     const kept = memory();
     const here = reads({ kept });
-    const read = await here.ask('job-1');
+    const read = await here.ask('job-1', await offerOf(here));
 
     expect(read.sentences).toEqual(['Your AIS work fits the job.']);
     expect(read.fits).toEqual([
@@ -139,8 +163,53 @@ describe('asking for a job’s closer read', () => {
   });
 
   it('still gives the read where it can’t be kept, and fails where their AI does', async () => {
-    expect((await reads({ kept: memory(true) }).ask('job-1')).sentences).toHaveLength(1);
+    const unkept = reads({ kept: memory(true) });
+    expect((await unkept.ask('job-1', await offerOf(unkept))).sentences).toHaveLength(1);
     const failing = reads({ steps: [{ error: new ProviderError('auth', 'Bad key.') }] });
-    await expect(failing.ask('job-1')).rejects.toMatchObject({ kind: 'auth' });
+    await expect(failing.ask('job-1', await offerOf(failing))).rejects.toMatchObject({
+      kind: 'auth',
+    });
+  });
+
+  it('gives a read none of which held, and asks again next time rather than keep it', async () => {
+    const kept = memory();
+    // Neither the name nor the figure is in the posting or the profile.
+    const unheld = { read: 'You led the Rotterdam fleet for 12 years.', fits: [], needs: [] };
+    const here = reads({ kept, steps: [{ value: unheld }] });
+    const read = await here.ask('job-1', await offerOf(here));
+
+    expect(read).toEqual({ sentences: [], fits: [], needs: [], planted: [] });
+    expect(await here.of('job-1')).toEqual({ offer: expect.anything() as unknown });
+  });
+
+  it('sends nothing where what asking would be changed since it was offered', async () => {
+    const free = aiOf('gemini');
+    const their = { ai: free, model: 'gemini-3-flash' };
+    const here = reads({ their });
+    const offered = await offerOf(here);
+    // Their free AI's allowance ran out, say, and their paid one would take it now.
+    const paid = aiOf('anthropic', [{ value: FOUND }]);
+    their.ai = paid;
+    their.model = 'claude-opus-5-5';
+
+    const changed = await here.ask('job-1', offered).catch((error: unknown) => error);
+    expect(changed).toBeInstanceOf(OfferChanged);
+    expect((changed as OfferChanged).offer).toMatchObject({ account: 'Anthropic', free: false });
+    expect(paid.requests).toHaveLength(0);
+    expect(free.requests).toHaveLength(0);
+  });
+
+  it('sends nothing where no AI of theirs, or nothing to read, is left', async () => {
+    const their = { ai: aiOf('anthropic'), model: 'claude-opus-5-5' };
+    const here = reads({ their });
+    const offered = await offerOf(here);
+    their.ai = aiOf('chrome-ai');
+    const none = await here.ask('job-1', offered).catch((error: unknown) => error);
+    expect(none).toBeInstanceOf(OfferChanged);
+    expect((none as OfferChanged).offer).toBeUndefined();
+    const gone = await reads({ profile: null })
+      .ask('job-1', offered)
+      .catch((error: unknown) => error);
+    expect(gone).toBeInstanceOf(OfferChanged);
   });
 });

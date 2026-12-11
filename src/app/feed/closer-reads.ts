@@ -1,5 +1,5 @@
 import { priceOf, requestCost } from '../../ai/prices';
-import { PROVIDERS } from '../../ai/providers';
+import { PROVIDERS, type ProviderRef } from '../../ai/providers';
 import { route } from '../../ai/router';
 import type { Task } from '../../ai/run-task';
 import { isFree } from '../../ai/spent';
@@ -7,6 +7,7 @@ import type { YourAis } from '../../ai/your-ai';
 import {
   checkedRead,
   closerReadTask,
+  nothingHeld,
   READ_OUTPUT_TOKENS,
   readTexts,
   type CloserRead,
@@ -20,11 +21,16 @@ import type { Profile } from '../../profiles/profile';
  * Their AI's closer read of a job on the Jobs page, at their press: the read kept from before,
  * where its posting and the profile in use are as they were; else what asking would be, said
  * before anything is sent: whose AI it goes to, and whether that costs them, and about what,
- * where the model's price is known. Nothing where no AI of theirs can do it.
+ * where the model's price is known. Nothing where no AI of theirs can do it. The ask goes only
+ * where the offer said: where that has changed since, nothing is sent and the new offer is given.
  */
 
 /** What asking for a read would be, before anything is sent. */
 export interface ReadOffer {
+  /** The connection it goes to. */
+  id: string;
+  /** The provider it goes to, for what its failures say. */
+  ref: ProviderRef;
   /** The provider it goes to, as fillfree names it ("Anthropic"). */
   account: string;
   /** Whether it costs them nothing more: their plan, a free key, a model on their computer. */
@@ -36,11 +42,26 @@ export interface ReadOffer {
 /** A job's read: the one kept, or what asking for one would be. */
 export type ReadHere = { kept: CloserRead } | { offer: ReadOffer };
 
+/** Where what asking would be isn't what was offered any more: nothing was sent. */
+export class OfferChanged extends Error {
+  override name = 'OfferChanged';
+  /** What asking would be now; none where no AI of theirs can do it now. */
+  constructor(readonly offer: ReadOffer | undefined) {
+    super('What asking for the read would be has changed since it was offered.');
+  }
+}
+
+const sameOffer = (one: ReadOffer, other: ReadOffer) =>
+  one.id === other.id && one.free === other.free && one.price === other.price;
+
 export interface CloserReads {
   /** A job's read against the profile in use; none where there's nothing to read or no AI can. */
   of: (jobId: string) => Promise<ReadHere | undefined>;
-  /** Asks their AI for a job's read, checked and kept; a request that fails, fails here. */
-  ask: (jobId: string) => Promise<CloserRead>;
+  /**
+   * Asks their AI for a job's read, as `offered`, checked and kept where any of it held; a request
+   * that fails, fails here, and an offer that has changed since fails as `OfferChanged`.
+   */
+  ask: (jobId: string, offered: ReadOffer) => Promise<CloserRead>;
 }
 
 export function closerReads({
@@ -73,31 +94,41 @@ export function closerReads({
     return { profile: theirs, stamp: kept.stamp, texts };
   };
 
+  /** What asking would be for this task, as their AIs are now; none where none of them can. */
+  const offerFor = async (task: Task<ModelRead>): Promise<ReadOffer | undefined> => {
+    const { connected, defaultId, spent } = await ais();
+    const routed = route(task.needs, connected, defaultId, spent);
+    if (!routed.ok) return undefined;
+    const { id, ref } = routed.provider;
+    const going = { id, ref, account: PROVIDERS[ref.kind].name };
+    if (isFree(routed.provider)) return { ...going, free: true };
+    const model = (await models()).get(id);
+    const rates = model === undefined ? undefined : priceOf(ref.kind, model);
+    const price = rates && requestCost(rates, task.needs.inputTokens ?? 0, READ_OUTPUT_TOKENS);
+    return { ...going, free: false, ...(price === undefined ? {} : { price }) };
+  };
+
   return {
     of: async (jobId) => {
       const read = await readOf(jobId);
       if (read === undefined) return undefined;
       const held = await kept.of(jobId, read.profile, read.stamp);
       if (held !== undefined) return { kept: held };
-      const task = closerReadTask(read.texts.posting, read.texts.profile);
-      const { connected, defaultId, spent } = await ais();
-      const routed = route(task.needs, connected, defaultId, spent);
-      if (!routed.ok) return undefined;
-      const { provider } = routed;
-      const account = PROVIDERS[provider.ref.kind].name;
-      if (isFree(provider)) return { offer: { account, free: true } };
-      const model = (await models()).get(provider.id);
-      const rates = model === undefined ? undefined : priceOf(provider.ref.kind, model);
-      const price = rates && requestCost(rates, task.needs.inputTokens ?? 0, READ_OUTPUT_TOKENS);
-      return { offer: { account, free: false, ...(price === undefined ? {} : { price }) } };
+      const offer = await offerFor(closerReadTask(read.texts.posting, read.texts.profile));
+      return offer && { offer };
     },
-    ask: async (jobId) => {
+    ask: async (jobId, offered) => {
       const read = await readOf(jobId);
-      if (read === undefined) throw new Error('This job has no posting to read, or no profile.');
+      if (read === undefined) throw new OfferChanged(undefined);
       const { posting: words, profile: theirs } = read.texts;
-      const checked = checkedRead(await ask(closerReadTask(words, theirs)), words, theirs);
-      // A read that can't be kept is still theirs to see; it's asked again next time.
-      await kept.keep(jobId, read.profile, read.stamp, checked).catch(() => undefined);
+      const task = closerReadTask(words, theirs);
+      const now = await offerFor(task);
+      if (now === undefined || !sameOffer(now, offered)) throw new OfferChanged(now);
+      const checked = checkedRead(await ask(task), words, theirs);
+      // A read none of which held is asked again next time; one that can't be kept is still theirs.
+      if (!nothingHeld(checked)) {
+        await kept.keep(jobId, read.profile, read.stamp, checked).catch(() => undefined);
+      }
       return checked;
     },
   };
