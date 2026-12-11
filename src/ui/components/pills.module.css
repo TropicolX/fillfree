@@ -100,6 +100,12 @@
   min-width: 0;
 }
 
+/* The check's room is kept while it's away, so picking or ticking a pill never rewraps its words
+   and moves what's under it. */
+.pill:not([data-picked], [data-selected]) .words {
+  margin-right: calc(var(--space-3) + var(--answer-check));
+}
+
 .check {
   flex: none;
   width: var(--answer-check);
