@@ -256,6 +256,7 @@ export function JobsPage({
         <JobDetail
           job={shown.jobs.find(({ id }) => id === open) ?? 'gone'}
           scores={shown.scores}
+          postings={postings}
           readAt={shown.readAt}
           back={jobsAddress(search)}
           heading={named}

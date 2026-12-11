@@ -3,7 +3,8 @@ import { putRecord } from './storage';
 
 /*
  * A job opened from the Jobs list on the built dashboard: in the list's place, at an address of
- * its own that keeps the search, so a reload opens it again and back finds the list searched.
+ * its own that keeps the search, so a reload opens it again and back finds the list searched, with
+ * its posting as the device keeps it.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -24,7 +25,7 @@ const job = (at: number, title: string, more: Record<string, unknown> = {}) => (
   ...more,
 });
 
-test('a job opens from its title in the list’s place, keeps its address over a reload, and back finds the search', async ({
+test('a job opens from its title in the list’s place with its posting, keeps its address over a reload, and back finds the search', async ({
   page,
   extensionId,
 }) => {
@@ -41,6 +42,20 @@ test('a job opens from its title in the list’s place, keeps its address over a
     }),
   );
   await putRecord(page, 'fillfree', 'jobs', job(1, 'Harbour Pilot Trainee'));
+  await putRecord(page, 'fillfree', 'postings', {
+    jobId: 'job-2',
+    from: 'lever|practice-studio/2',
+    stamp: '0'.repeat(64),
+    reader: 2,
+    parts: [
+      { headings: [], lines: ['Bring ships in and out of a busy harbour, day and night.'] },
+      {
+        headings: ['What you bring'],
+        lines: ['A pilot’s licence', 'Five years at sea'],
+        items: [0, 1],
+      },
+    ],
+  });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs?role=pilot`);
   // The list is read once a look.
   await page.reload();
@@ -55,6 +70,8 @@ test('a job opens from its title in the list’s place, keeps its address over a
   await expect(detail).toContainText('Found on Lever');
   await expect(detail).toContainText('Practice Studio · Ystad, Sweden · Hybrid');
   await expect(detail).toContainText('a month · Posted 2 days ago');
+  await expect(detail.getByRole('heading', { name: 'What you bring' })).toBeVisible();
+  await expect(detail.getByRole('listitem').filter({ hasText: 'A pilot’s licence' })).toBeVisible();
   await expect(detail.getByRole('link', { name: 'See it on Lever' })).toHaveAttribute(
     'href',
     'https://jobs.lever.co/practice-studio/2',

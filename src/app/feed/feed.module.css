@@ -204,7 +204,7 @@
 }
 
 /* A job opened from the list, in its place: back to the list, then the job's heading, its ways
-   on, and its listings. Its lines keep to a reading measure. */
+   on, its posting and its listings. Its lines keep to a reading measure. */
 .detail {
   display: flex;
   flex-direction: column;
@@ -297,6 +297,12 @@
 
 .detailActions .queued {
   min-height: var(--button-primary-height);
+}
+
+/* The posting, under a rule that ends the job's heading and its ways on. */
+.detailPosting {
+  padding-top: var(--space-6);
+  border-top: var(--border-hairline) solid var(--panel-divider);
 }
 
 .listings {
