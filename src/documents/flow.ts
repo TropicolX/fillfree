@@ -15,12 +15,18 @@ export interface Frame {
   readonly height: number;
 }
 
-/** Lines of text, `leading` points apart; with `keepWithNext`, never at a frame's foot alone. */
+/**
+ * Lines of text, `leading` points apart; with `keepWithNext`, never at a frame's foot alone. A list
+ * item's lines are set `inset` points in from the frame's left, its `marker` on the first line at
+ * the frame's left edge.
+ */
 export interface Paragraph {
   readonly kind: 'paragraph';
   readonly runs: readonly Run[];
   readonly leading: number;
   readonly keepWithNext?: boolean;
+  readonly inset?: number;
+  readonly marker?: readonly Run[];
 }
 
 /**
@@ -100,12 +106,16 @@ function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
   switch (block.kind) {
     case 'rule':
       return [{ kind: 'rule', height: block.thickness }];
-    case 'paragraph':
-      return linesOf(block.runs, width).map((line) => ({
+    case 'paragraph': {
+      const inset = Number.isFinite(block.inset) ? Math.max(0, block.inset ?? 0) : 0;
+      // A marker is one line, however wide: wider than the inset, it runs into the text.
+      const [marker] = linesOf(block.marker ?? [], Number.POSITIVE_INFINITY);
+      return linesOf(block.runs, width - inset).map((line, at) => ({
         kind: 'line',
-        parts: partsOf(line),
+        parts: [...(at === 0 && marker ? partsOf(marker) : []), ...partsOf(line, inset)],
         height: block.leading,
       }));
+    }
     case 'ends': {
       const ends = linesOf(block.end, width);
       const widest = Math.max(0, ...ends.map((line) => line.width));

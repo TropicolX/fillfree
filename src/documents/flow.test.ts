@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { widthOf } from './fonts';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { flow, type Block, type Frame, type Placed } from './flow';
-import type { Run } from './lines';
+import { linesOf, type Line, type Run } from './lines';
 
 const { regular, bold } = INTER_FOR_TESTS;
 const LEADING = 15;
@@ -180,6 +180,41 @@ describe('blocks laid down a column', () => {
     const wide = 'Ystad pilotage and vessel traffic service';
     const [under] = flow([ends(wide)], frames(5));
     expect(rowsIn(under)).toEqual([[['Harbour pilot', 0]], [[wide, flush(wide)]]]);
+  });
+
+  it('sets a list item’s lines in from the left, its marker on the first line at the edge', () => {
+    const text = 'Kept the bridge watch on the Ystad crossing, four sailings a day, all year';
+    const item: Block = {
+      kind: 'paragraph',
+      runs: [run(text)],
+      leading: LEADING,
+      inset: 12,
+      marker: [run('\u2022')],
+    };
+    const textOf = (line: Line) => line.parts.map((part) => part.text).join('');
+    const within = linesOf([run(text)], 288).map(textOf);
+    // The inset narrows the lines: across the whole width they'd break elsewhere.
+    expect(linesOf([run(text)], 300).map(textOf)).not.toEqual(within);
+    const [frame = []] = flow([item], frames(5));
+    const rows = [...new Set(baselinesIn(frame))].map((baseline) =>
+      frame.flatMap((placed) =>
+        placed.kind === 'text' && placed.baseline === baseline ? [[placed.text, placed.x]] : [],
+      ),
+    );
+    expect(rows).toEqual([
+      [
+        ['\u2022', 56],
+        [within[0], 68],
+      ],
+      ...within.slice(1).map((line) => [[line, 68]]),
+    ]);
+    // No marker, or an inset that isn't a width, and the lines take the whole frame.
+    for (const inset of [undefined, -5, Number.NaN]) {
+      const [plain = []] = flow([{ ...item, inset, marker: undefined }], frames(5));
+      expect(plain.map((placed) => (placed.kind === 'text' ? placed.x : 0))).toEqual(
+        linesOf([run(text)], 300).map(() => 56),
+      );
+    }
   });
 
   it('puts a row in each frame too small for any, and places nothing for no blocks', () => {
