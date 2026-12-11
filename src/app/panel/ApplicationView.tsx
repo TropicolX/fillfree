@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { sectionsOf, type RunPhase } from '../../engine/sections';
+import { STRONG_FIT } from '../../jobs/fit/fit';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { Button } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
-import { Segments, Steps } from '../../ui/components/Progress';
+import { FitScore, Segments, Steps } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
@@ -127,6 +128,7 @@ function Run({
     canTone,
     noAi,
     told,
+    fit,
     changing,
     story,
     tap,
@@ -241,10 +243,13 @@ function Run({
   return (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
-        <span className={styles['eyebrow']}>On this page</span>
-        <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
-          {title.trim() || 'This application'}
-        </h1>
+        <div className={styles['named']}>
+          <span className={styles['eyebrow']}>On this page</span>
+          <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
+            {title.trim() || 'This application'}
+          </h1>
+        </div>
+        {fit !== undefined && <FitScore score={fit} strong={fit >= STRONG_FIT} />}
       </header>
       {steps.length === 0 ? (
         <>

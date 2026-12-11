@@ -2,7 +2,9 @@ import { browser } from 'wxt/browser';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
+import { fitInUse } from '../../app/feed/fit-scores';
 import { jobReads } from '../../app/job-reads';
+import { fitHere } from '../../app/panel/fit-here';
 import { answersOf, profileInUse } from '../../app/answers';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { addressOf } from '../../app/onboarding/steps';
@@ -321,6 +323,14 @@ async function start() {
       ),
     whereIs,
     companyAt,
+    // The job's fit in the heading, as the Jobs page gives it.
+    fitAt: fitHere({
+      fitInUse: () => fitInUse(sources, new Date()),
+      recordAt: (address) => records.at(address),
+      jobAt: (jobId) => jobs.get(jobId),
+      keptAt: (jobId) => getDb().postings.get(jobId),
+      postingFor,
+    }),
     // What they told the company before, from the tracker's records (SPEC 2.4).
     told: async (company, address) => toldTo(await records.list(), company, address),
     pace: fillPace,

@@ -7,10 +7,19 @@
   gap: var(--space-3-5);
 }
 
+/* The page's name, and the job's fit at its end where there's one, as on the Jobs page. */
 .heading {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.named {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .eyebrow {

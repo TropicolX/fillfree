@@ -66,6 +66,10 @@ export interface World {
   marked: (string | null)[];
   /** The company the application at each address is for, where the tracker or posting says. */
   companies: Record<string, CompanyHere>;
+  /** The job's fit score at each address, as the Jobs page gives it, where it has one. */
+  fits: Record<string, number>;
+  /** Each address and page title a fit was asked for. */
+  fitsAsked: [string, string][];
   /** Whether keeping an answer fails, as a store that can't be written to would. */
   cannotKeep: boolean;
   /**

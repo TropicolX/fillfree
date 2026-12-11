@@ -80,6 +80,11 @@ export interface PanelServices {
    */
   companyAt?: (address: string) => Promise<CompanyHere | undefined>;
   /**
+   * The fit score of the job at an address, whose page has this title, against the profile in
+   * use, as the Jobs page gives it (`fitHere`). Left out, failing or none, the heading has no fit.
+   */
+  fitAt?: (address: string, title: string) => Promise<number | undefined>;
+  /**
    * The applications sent to a company before, the latest first, never the one at this page
    * (`toldTo`): what they told it (SPEC 2.4). Left out, or failing, the panel says nothing of it.
    */
@@ -423,6 +428,8 @@ export type Seen =
       noAi: NoAiHere | null;
       /** Where they've sent an application to this company before, what they told it; else none. */
       told: ToldHere | null;
+      /** The job's fit score against the profile in use, where its posting gives one. */
+      fit?: number;
       /**
        * The answer being gone back to: its question as it was asked, and what was answered. Its
        * card is shown again in place of the next one, until it's changed or kept.
