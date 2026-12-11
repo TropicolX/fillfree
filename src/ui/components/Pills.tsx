@@ -9,7 +9,7 @@ import styles from './pills.module.css';
  * Whether a key is meant for something else: a field being typed in, or an overlay or a widget
  * with keys of its own, such as a dialog, a sheet, a menu or a list box.
  */
-const elsewhere = (target: EventTarget | null) =>
+export const elsewhere = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
     target.closest(

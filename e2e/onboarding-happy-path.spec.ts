@@ -175,7 +175,8 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
     ['Would you move for a job?', '1', 'When could you start?'],
     ['When could you start?', '3', 'What salary are you after?'],
     ['What salary are you after?', '1', 'How do you describe your gender?'],
-    ['How do you describe your gender?', '4', 'Do you have a disability?'],
+    ['How do you describe your gender?', '4', 'Which of these describe you?'],
+    ['Which of these describe you?', '8', 'Do you have a disability?'],
     ['Do you have a disability?', '2', 'Are you a veteran?'],
     ['Are you a veteran?', '2', 'That’s all of them.'],
   ] as const) {
