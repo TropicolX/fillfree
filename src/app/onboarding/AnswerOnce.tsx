@@ -144,6 +144,8 @@ export function AnswerOnce({
     fresh: readonly string[];
     /** On the ethnicity card, what was ticked, as it stays a moment. */
     ticked?: readonly string[];
+    /** Whether the card offered "prefer not to say to all of these", as it stays a moment. */
+    declines?: boolean;
   }>();
   useEffect(() => {
     if (landed === undefined) return;
@@ -307,7 +309,7 @@ export function AnswerOnce({
     ]);
   };
 
-  const answer = (asked: Question, standing: Standing) =>
+  const answer = (asked: Question, standing: Standing, declines: boolean) =>
     once(async () => {
       const count = `${String(shown.length)} of ${String(total)}`;
       setPicking({ key: asked.key, choice: standing.choice });
@@ -322,6 +324,7 @@ export function AnswerOnce({
         choice: standing.choice,
         count,
         fresh: [asked.key],
+        declines,
         ...(standing.topic === 'ethnicity' ? { ticked: standing.groups ?? ['not-say'] } : {}),
       });
       setSaid(`Saved: ${labelOf(standing)}, ${answerWords(standing)}.`);
@@ -433,8 +436,10 @@ export function AnswerOnce({
     if (moved.current) question.current?.focus();
   }, [key]);
   // The questions the card asking now declines all at once, if it's a self-ID card not brought
-  // back to change.
-  const group = next === undefined || again !== undefined ? undefined : groupOf(next.topic);
+  // back to change, and more of its group than its own question is open: else its own "Prefer
+  // not to say" says the same.
+  const ofGroup = next === undefined || again !== undefined ? undefined : groupOf(next.topic);
+  const group = ofGroup !== undefined && notSayTo(ofGroup).length > 1 ? ofGroup : undefined;
 
   return (
     <StepPage
@@ -539,7 +544,7 @@ export function AnswerOnce({
                       question={undefined}
                       onAnswer={() => undefined}
                       onLater={() => undefined}
-                      onDeclineAll={() => undefined}
+                      onDeclineAll={landed.declines === true ? () => undefined : undefined}
                     />
                   ) : (
                     <AnswerCard
@@ -551,9 +556,7 @@ export function AnswerOnce({
                       question={undefined}
                       onAnswer={() => undefined}
                       onLater={landed.question.topic === 'elsewhere' ? undefined : () => undefined}
-                      onDeclineAll={
-                        groupOf(landed.question.topic) === undefined ? undefined : () => undefined
-                      }
+                      onDeclineAll={landed.declines === true ? () => undefined : undefined}
                     />
                   )}
                 </div>
@@ -605,10 +608,10 @@ export function AnswerOnce({
                     question={question}
                     ticked={tickedOf(saved)}
                     current={again === undefined ? undefined : currentOf(next.key)?.words}
-                    onAnswer={(standing) => void answer(next, standing)}
+                    onAnswer={(standing) => void answer(next, standing, group !== undefined)}
                     onLater={again === undefined ? () => void askLater(next) : keep}
                     laterWords={again === undefined ? undefined : 'Keep my answer'}
-                    onDeclineAll={again === undefined ? () => void declineAll(SELF_ID) : undefined}
+                    onDeclineAll={group === undefined ? undefined : () => void declineAll(group)}
                   />
                 ) : (
                   <AnswerCard
@@ -618,7 +621,7 @@ export function AnswerOnce({
                     picked={picking?.key === next.key ? picking.choice : undefined}
                     current={again === undefined ? undefined : currentOf(next.key)}
                     question={question}
-                    onAnswer={(standing) => void answer(next, standing)}
+                    onAnswer={(standing) => void answer(next, standing, group !== undefined)}
                     // "Ask me each time" is everywhere else's own way to wait for a form.
                     onLater={
                       again !== undefined
