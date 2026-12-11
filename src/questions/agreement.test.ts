@@ -35,12 +35,27 @@ describe('a box agreeing to an employer’s terms', () => {
     ).toBe(true);
   });
 
+  it('reads a box whose label says something of theirs by its label alone, whatever its hint says', () => {
+    expect(
+      isAgreement(
+        box(
+          'I confirm I hold a valid driving licence',
+          'See our privacy notice for how we use this.',
+        ),
+      ),
+    ).toBe(false);
+  });
+
   it.each([
     'I’m willing to work from the Harbourside office',
     // Agreeing to something of the person's own, not the employer's terms.
     'I confirm I hold a valid driving licence',
     'I understand Norwegian well enough to work in it',
     'Ich bestätige, dass ich einen Führerschein habe.',
+    // Words a real answer uses too, that aren't the employer's terms.
+    'I confirm I can start within my notice period',
+    'I accept the working conditions of this role, night shifts included',
+    'I confirm my application is for the Harbourside office',
     'Subscribe me to job alerts from Coastal Crossings',
     'Send me a copy of my application',
     // Words that hold an agreeing word but not as a word of their own.

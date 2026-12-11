@@ -28,57 +28,60 @@ const AGREES: Readonly<Record<Language, readonly string[]>> = {
   da: ['accepterer', 'samtykker', 'samtykke', 'bekræfter', 'har læst'],
 };
 /**
- * The employer's terms an agreement names, in each language: its privacy notice, its terms, or
- * what's done with the person's details. Each is the start of a word or words, as a pattern,
- * matched lowercased, so "privacyverklaring" and "personuppgifter" count.
+ * The employer's terms an agreement names, in each language: its privacy notice or policy, its
+ * terms, or what's done with the person's details. Each is a whole word or words, as a pattern,
+ * matched lowercased; a word that starts compounds ends in `\p{L}*`, so "privacyverklaring"
+ * and "personuppgifter" count. Words a real answer uses too aren't here alone: "notice" ("my notice
+ * period"), "conditions" ("the working conditions") or "my application".
  */
 const TERMS: Readonly<Record<Language, readonly string[]>> = {
   en: [
     'privacy',
     'polic(y|ies)',
-    'notice',
+    '(applicant|candidate|recruitment|data protection|fair processing) notice',
     'terms',
-    'conditions',
+    'terms (and|&) conditions',
     'declaration',
     'gdpr',
     'personal (data|information|details)',
-    'my (data|details|information|answers|application)',
+    'my (data|details|information|answers)',
     "(information|details) (i|i have|i['’]ve|provided|given|submitted)",
   ],
-  de: ['datenschutz', 'richtlinie', 'hinweise', 'bedingungen', 'erklärung', 'dsgvo', 'angaben'],
-  fr: ['confidentialité', 'politique', 'conditions', 'déclaration', 'rgpd', 'mes données'],
-  es: ['privacidad', 'política', 'aviso', 'términos', 'condiciones', 'declaración', 'mis datos'],
-  nl: [
-    'privacy',
-    'beleid',
-    'voorwaarden',
-    'verklaring',
-    'avg',
-    'mijn gegevens',
-    'persoonsgegevens',
+  de: ['datenschutz\\p{L}*', 'richtlinien?', 'bedingungen', 'dsgvo', '(meine[nr]? )?angaben'],
+  fr: ['confidentialité', 'politique', 'conditions générales', 'rgpd', 'mes données'],
+  es: ['privacidad', 'política', 'términos', 'declaración', 'mis datos'],
+  nl: ['privacy\\p{L}*', 'beleid', 'voorwaarden', 'avg', 'mijn gegevens', 'persoonsgegevens'],
+  pt: ['privacidade', 'política', 'termos', 'declaração', 'meus dados'],
+  it: ['privacy', 'informativa', 'politica', 'termini', 'dichiarazione', 'miei dati'],
+  sv: ['integritet\\p{L}*', 'policy\\p{L}*', 'villkor\\p{L}*', 'personuppgift\\p{L}*', 'gdpr'],
+  no: ['personvern\\p{L}*', 'retningslinje\\p{L}*', 'vilkår\\p{L}*', 'personopplysning\\p{L}*'],
+  da: [
+    'privatliv\\p{L}*',
+    'politik\\p{L}*',
+    'vilkår\\p{L}*',
+    'persondata',
+    'personoplysning\\p{L}*',
   ],
-  pt: ['privacidade', 'política', 'aviso', 'termos', 'condições', 'declaração', 'meus dados'],
-  it: ['privacy', 'informativa', 'politica', 'termini', 'condizioni', 'dichiarazione', 'miei dati'],
-  sv: ['integritet', 'policy', 'villkor', 'personuppgift', 'gdpr', 'mina uppgifter'],
-  no: ['personvern', 'retningslinje', 'vilkår', 'personopplysning', 'gdpr', 'mine opplysninger'],
-  da: ['privatliv', 'politik', 'vilkår', 'persondata', 'personoplysning', 'mine oplysninger'],
 };
 
-/** Where a word starts: the start of the words, or anything but a letter. */
-const BEFORE = '(^|[^\\p{L}])';
-/** Every language's words at once: a form's box may be in any of them. */
-const AGREE = new RegExp(`${BEFORE}(${Object.values(AGREES).flat().join('|')})($|[^\\p{L}])`, 'u');
-const NAMES_TERMS = new RegExp(`${BEFORE}(${Object.values(TERMS).flat().join('|')})`, 'u');
+/** Whole words of every language's at once: a form's box may be in any of them. */
+const wholeWords = (words: Readonly<Record<Language, readonly string[]>>) =>
+  new RegExp(`(^|[^\\p{L}])(${Object.values(words).flat().join('|')})($|[^\\p{L}])`, 'u');
+const AGREE = wholeWords(AGREES);
+const NAMES_TERMS = wholeWords(TERMS);
 
 /**
  * Whether a field is a lone box agreeing to the employer's terms: its words agree and name the
  * terms, so ticking it is all it asks, and a form is sent only with it ticked. One that agrees to
  * something else ("I confirm I hold a valid driving licence") says something of the person's.
- * Its words are its question and its hint, as a radio of one reads (`acknowledgement` in the page
- * reader). Only a lone box: a list or a yes or no asking whether they agree is a question.
+ * Where its label agrees, the label alone says which; the hint is read only where the label
+ * doesn't, as a radio of one is asked by its question, its own words its hint (`acknowledgement`
+ * in the page reader), and then the hint has to say both. Only a lone box: a list or a yes or no
+ * asking whether they agree is a question.
  */
 export function isAgreement({ kind, label, hint }: Pick<Field, 'kind' | 'label' | 'hint'>) {
   if (kind !== 'checkbox') return false;
-  const words = `${label} ${hint}`.toLowerCase();
+  const said = AGREE.test(label.toLowerCase()) ? label : hint;
+  const words = said.toLowerCase();
   return AGREE.test(words) && NAMES_TERMS.test(words);
 }
