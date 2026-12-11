@@ -4,6 +4,7 @@ import type { Capabilities, Provider, Request, StreamEvent, Usage } from '../pro
 import type { ProviderRef } from '../providers';
 import { onceEach, quotedOnce } from '../sources';
 import { parseSse } from '../sse';
+import { schemaFor } from './json-schema';
 
 export interface CompatibleConfig {
   /** The connection's id in settings. */
@@ -266,7 +267,7 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
     },
 
     async structured(request) {
-      const { $schema: _dialect, ...schema } = z.toJSONSchema(request.schema);
+      const schema = schemaFor(request.schema);
       const answer = await complete(
         {
           ...body(request),

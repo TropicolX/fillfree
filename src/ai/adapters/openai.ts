@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { errorFromResponse, toProviderError } from '../errors';
 import type { Capabilities, Provider, Request, StreamEvent } from '../provider';
 import {
@@ -11,6 +10,7 @@ import {
   unknownShape,
   valueFrom,
 } from './responses';
+import { schemaFor } from './json-schema';
 
 export interface OpenAiConfig {
   /** The connection's id in settings. */
@@ -117,7 +117,7 @@ export function openAi(config: OpenAiConfig): Provider {
     },
 
     async structured(request) {
-      const { $schema: _dialect, ...schema } = z.toJSONSchema(request.schema);
+      const schema = schemaFor(request.schema);
       const answer = await respond(
         {
           ...body(request),

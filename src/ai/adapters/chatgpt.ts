@@ -16,6 +16,7 @@ import {
   unknownShape,
   valueFrom,
 } from './responses';
+import { schemaFor } from './json-schema';
 
 export interface ChatGptConfig {
   /** The connection's id in settings. */
@@ -162,7 +163,7 @@ export function chatGpt(config: ChatGptConfig): Provider {
     text: (request) => whole(request),
 
     async structured(request) {
-      const { $schema: _dialect, ...schema } = z.toJSONSchema(request.schema);
+      const schema = schemaFor(request.schema);
       const answer = await whole(request, {
         text: { format: { type: 'json_schema', name: request.name, schema, strict: true } },
       });
