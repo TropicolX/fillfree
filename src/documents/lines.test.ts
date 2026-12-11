@@ -104,6 +104,19 @@ describe('a paragraph broken into lines', () => {
     expect(textsOf(linesOf([run('ab cd')], Number.POSITIVE_INFINITY))).toEqual(['ab cd']);
   });
 
+  it('makes an empty line only where the text has one, however narrow the line', () => {
+    expect(textsOf(linesOf([run('ab\ncd')], 0))).toEqual(['a', 'b', 'c', 'd']);
+    expect(textsOf(linesOf([run('a\n\nb')], 0))).toEqual(['a', '', 'b']);
+    for (const text of ['ab cd', 'ab\ncd', 'ab \n cd', 'a\n\nb', 'Haverkamp\nYstad 4']) {
+      for (const width of [0, w('H') / 2, w('Hav')]) {
+        const empty = textsOf(linesOf([run(text)], width)).filter((line) => line === '');
+        expect(empty.length, `${JSON.stringify(text)} at ${String(width)}`).toBe(
+          text.includes('\n\n') ? 1 : 0,
+        );
+      }
+    }
+  });
+
   it('gives a paragraph with no words no lines', () => {
     expect(linesOf([run('')], 400)).toEqual([]);
     expect(linesOf([run(' \t ')], 400)).toEqual([]);

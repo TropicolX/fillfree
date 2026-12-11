@@ -136,14 +136,15 @@ export function linesOf(runs: readonly Run[], width: number): Line[] {
       while (!fits(start, stop)) {
         let cut = start + 1;
         while (cut < stop && fits(start, cut + 1)) cut += 1;
-        // The spaces after the cut end its line, as at any break, rather than start the next.
-        while (cut < stop && graphemes[cut]?.text === ' ') cut += 1;
+        // The spaces and the break after the cut end its line, as at any break, not start the next.
+        while (cut < stop && /^[ \n]$/.test(graphemes[cut]?.text ?? '')) cut += 1;
         lines.push(lineOf(runs, graphemes, start, cut));
         start = cut;
       }
     }
     end = stop;
-    if (kind === 'must') {
+    // Unless a cut's line took the break already.
+    if (kind === 'must' && end > start) {
       lines.push(lineOf(runs, graphemes, start, end));
       start = end;
     }
