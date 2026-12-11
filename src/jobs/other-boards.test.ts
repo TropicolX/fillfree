@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { indeedHost, otherBoards } from './other-boards';
+import { Profile } from '../profiles/profile';
+import { countryOfProfile, indeedHost, otherBoards, takesWords } from './other-boards';
 
 /** A board's address, read back into its parts. */
 const query = (href: string | undefined): Record<string, string | undefined> => {
@@ -129,5 +130,36 @@ describe('the search on other boards', () => {
       foundOn: 'Lever',
     });
     expect(more).toEqual(plain);
+  });
+});
+
+describe('what goes to the other boards', () => {
+  it('takes a search with words in "Role or company" or "Where", not a filter alone', () => {
+    expect(takesWords({ role: 'Harbour pilot' })).toBe(true);
+    expect(takesWords({ where: 'Ystad' })).toBe(true);
+    expect(takesWords({ work: 'remote', posted: 'week' })).toBe(false);
+    expect(takesWords({ role: '  ', where: '"' })).toBe(false);
+  });
+
+  const living = (location: Partial<Profile['contact']['location']>, phone = '') =>
+    Profile.parse({
+      id: 'p',
+      createdAt: 0,
+      updatedAt: 0,
+      name: 'Pilotage roles',
+      contact: { phone, location },
+    });
+
+  it("reads the profile's country by its name or its code", () => {
+    expect(countryOfProfile(living({ country: 'Sweden' }))).toBe('SE');
+    expect(countryOfProfile(living({ country: 'SE' }))).toBe('SE');
+    expect(countryOfProfile(living({ country: 'SWE' }))).toBe('SE');
+    expect(countryOfProfile(living({ country: 'Atlantis' }))).toBeUndefined();
+  });
+
+  it('takes the country from the state where the profile names none', () => {
+    expect(countryOfProfile(living({ region: 'Oregon' }))).toBe('US');
+    expect(countryOfProfile(living({ region: 'WA' }, '+61 400 000 000'))).toBe('AU');
+    expect(countryOfProfile(living({}))).toBeUndefined();
   });
 });

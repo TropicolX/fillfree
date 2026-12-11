@@ -1,3 +1,4 @@
+import { putSetting } from './onboarding-steps';
 import { expect, test } from './fixtures';
 import { putRecord } from './storage';
 
@@ -87,4 +88,59 @@ test('a search saved on the Jobs page is there after a reload, and goes with Und
   await expect(yours).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(yours.getByRole('row', { name: /^Pilot/ })).toBeVisible();
+});
+
+/** A profile as the profiles table keeps one, living in Sweden. */
+const PROFILE = {
+  id: 'profile-for-pilotage',
+  createdAt: 1,
+  updatedAt: 1,
+  name: 'Pilotage roles',
+  contact: {
+    fullName: 'Linnea Haverkamp',
+    email: '',
+    phone: '',
+    location: { city: 'Ystad', region: '', country: 'Sweden', postalCode: '' },
+  },
+  headline: 'Harbour pilot',
+  summary: '',
+  links: [],
+  experience: [],
+  education: [],
+  skills: [],
+  projects: [],
+  certifications: [],
+  languages: [],
+};
+
+test('the Jobs page opens its search on another board in a new tab, on Indeed’s site for the profile’s country', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  // Nothing reaches the boards: a press opens a stand-in page at the address.
+  const asked: string[] = [];
+  await context.route(/^https:\/\/[a-z]+\.indeed\.com\//, (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Indeed</title>' });
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  for (const each of JOBS) await putRecord(page, 'fillfree', 'jobs', each);
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await page.reload();
+
+  await page.getByRole('textbox', { name: 'Role or company' }).fill('harbour pilot');
+  await page.getByRole('button', { name: 'Search other boards' }).click();
+  const panel = page.getByRole('dialog', { name: 'Your search on other boards' });
+  const indeed = panel.getByRole('link', { name: 'Jobs on Indeed, opens in a new tab' });
+  await expect(indeed).toHaveAttribute('href', 'https://se.indeed.com/jobs?q=harbour+pilot');
+  // Opening the panel reads nothing from the boards.
+  expect(asked).toEqual([]);
+
+  const [tab] = await Promise.all([context.waitForEvent('page'), indeed.click()]);
+  await tab.waitForLoadState();
+  expect(tab.url()).toBe('https://se.indeed.com/jobs?q=harbour+pilot');
+  // The dashboard stays where it was.
+  await expect(page).toHaveURL(/#\/jobs\?role=harbour\+pilot$/);
 });

@@ -119,9 +119,10 @@
   transform: translateY(calc(var(--space-1) * -1));
 }
 
-/* The pay panel holds an amount, its currency and "a year" on one line: a dialog's width. After
-   `.popover`, which it widens. */
-.payPopover {
+/* The pay panel holds an amount, its currency and "a year" on one line, and the other boards' panel
+   two lines of words over its links: a dialog's width. After `.popover`, which they widen. */
+.payPopover,
+.boardsPopover {
   width: var(--dialog-width);
   max-width: calc(100vw - var(--space-8));
 }
@@ -158,6 +159,41 @@
   height: var(--target);
   color: var(--panel-muted);
   font: var(--type-body);
+}
+
+/* The other boards' panel: its title close over what it does, then each group's name, and any line
+   under it, over its links. */
+.boardsLead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.boardsGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.boardsTitle {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-field-label);
+}
+
+.boardsLine {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small-wrap);
+}
+
+.boardsLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* "Your searches": its label over a wrapping row of pills, over the fields. */
