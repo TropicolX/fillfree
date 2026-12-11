@@ -102,7 +102,8 @@ export const drawnText = (face: Face, text: string): string =>
  * `text` (as `setAs` gives it) in stretches, each set from one of the face's files: the first that
  * has each character, a mark staying with the letter it sits on where that file has it. A stretch's
  * text is as it's drawn, a character no file has as its stand-in. One with no stand-in goes with
- * the stretch before it, to print as the font's empty box: say so first, with `lacks`.
+ * the stretch before it, to print as that file's mark for a missing glyph (Inter's is a black bar
+ * reading "NO GLYPH"): say so first, with `lacks`.
  */
 export function piecesOf(face: Face, text: string): Piece[] {
   const pieces: { file: FontFile; text: string }[] = [];
@@ -133,6 +134,44 @@ export function widthOf(face: Face, text: string, size: number): number {
     width += (units * size) / font.unitsPerEm;
   }
   return width;
+}
+
+/**
+ * A stretch of text as it's drawn, `x` points in from where its run starts: characters the face
+ * has, as drawn, or one it has nothing for, which prints as its file's mark for a missing glyph,
+ * given as SVG path data in the file's units, y up, `unitsPerEm` of them to the size.
+ */
+export type Stretch =
+  | { readonly x: number; readonly text: string }
+  | { readonly x: number; readonly mark: string; readonly unitsPerEm: number };
+
+/**
+ * `text` (as `setAs` gives it) at `size` points, in stretches as it's drawn: the characters the
+ * face has, and each it has nothing for as the mark the PDF prints in its place, each stretch
+ * where the PDF sets it.
+ */
+export function stretchesOf(face: Face, text: string, size: number): Stretch[] {
+  const stretches: Stretch[] = [];
+  let before = '';
+  let shown: { x: number; text: string } | undefined;
+  for (const { file, text: part } of piecesOf(face, text)) {
+    for (const character of part) {
+      if (file.font.hasGlyphForCodePoint(character.codePointAt(0) ?? 0)) {
+        if (shown === undefined) {
+          shown = { x: widthOf(face, before, size), text: '' };
+          stretches.push(shown);
+        }
+        shown.text += character;
+      } else {
+        const { font } = file;
+        const mark = font.getGlyph(0).path.toSVG();
+        stretches.push({ x: widthOf(face, before, size), mark, unitsPerEm: font.unitsPerEm });
+        shown = undefined;
+      }
+      before += character;
+    }
+  }
+  return stretches;
 }
 
 /**
