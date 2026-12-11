@@ -16,7 +16,7 @@ import type { FontFile } from './fonts';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import type { Run } from './lines';
 import { LETTER, type Page } from './pages';
-import { addressOf, pdfOf, shownOf } from './pdf';
+import { addressOf, pdfOf, rgbOf, shownOf } from './pdf';
 
 const { regular, bold } = INTER_FOR_TESTS;
 const [latin, latinExt] = regular.files;
@@ -192,6 +192,43 @@ describe('a document as a PDF', () => {
     expect(drawing).not.toMatch(/\bTj\b/);
     // At 56 across and 60 down a Letter page, 732 up from its foot.
     expect(drawing).toContain('1 0 0 1 56 732 Tm');
+  });
+
+  it('fills each run and rule in its colour, setting a colour only where it changes', async () => {
+    expect(rgbOf('#1f3b57')).toEqual([31 / 255, 59 / 255, 87 / 255]);
+    const band: Placed = {
+      kind: 'rule',
+      x: 0,
+      y: 0,
+      width: 612,
+      thickness: 120,
+      colour: '#1f3b57',
+    };
+    const rule: Placed = { kind: 'rule', x: 56, y: 230, width: 483, thickness: 1 };
+    const drawing = await drawingOf(
+      await pdfOf([
+        page([
+          band,
+          text('Linnea', 56, 60, { colour: '#ffffff' }),
+          text('Haverkamp', 120, 60, { colour: '#ffffff' }),
+          text('Experience', 56, 200, { colour: '#1f3b57' }),
+          text('Deck officer', 56, 220),
+          rule,
+        ]),
+      ]),
+    );
+    const fills = [...drawing.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) rg/gu)].map((match) =>
+      [1, 2, 3].map((at) => Math.round(Number(match[at]) * 255)),
+    );
+    // Navy for the band, white for both runs of the name, navy, then black from there on.
+    expect(fills).toEqual([
+      [31, 59, 87],
+      [255, 255, 255],
+      [31, 59, 87],
+      [0, 0, 0],
+    ]);
+    // Each before what it fills: the band's rectangle after the first.
+    expect(drawing.indexOf(' rg')).toBeLessThan(drawing.indexOf('0 672 612 120 re'));
   });
 
   it('draws a rule where the layout put it', async () => {

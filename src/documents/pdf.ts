@@ -8,6 +8,7 @@ import {
   PDFOperator,
   PDFOperatorNames,
   rectangle,
+  setFillingRgbColor,
   setFontAndSize,
   setTextMatrix,
   setTextRise,
@@ -17,6 +18,8 @@ import {
 } from 'pdf-lib';
 import type { PlacedText } from './flow';
 import { piecesOf, type FontFile } from './fonts';
+import { BLACK } from './colours';
+import type { Colour } from './lines';
 import type { Page } from './pages';
 
 /*
@@ -97,6 +100,14 @@ interface Writer {
   readonly fontOf: (file: FontFile) => Promise<PDFFont>;
   readonly names: Map<PDFFont, PDFName>;
 }
+
+/** A colour's red, green and blue, each from 0 to 1, from its six hex digits. */
+export const rgbOf = (colour: Colour): [number, number, number] => {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map(
+    (at) => Number.parseInt(colour.slice(at, at + 2), 16) / 255,
+  );
+  return [red, green, blue];
+};
 
 /** A font's code for the mark it draws where it has no glyph, as pdf-lib writes it. */
 const MISSING = '0000';
@@ -206,7 +217,12 @@ export async function pdfOf(pages: readonly Page[], options: PdfOptions = {}): P
   for (const { paper, placed } of pages) {
     const page = document.addPage([paper.width, paper.height]);
     const writer: Writer = { document, page, fontOf, names: new Map() };
+    // A page starts filling in black, and keeps a colour set until another is.
+    let filling = BLACK;
     for (const item of placed) {
+      const colour = (item.kind === 'text' ? item.run.colour : item.colour) ?? BLACK;
+      if (colour !== filling) page.pushOperators(setFillingRgbColor(...rgbOf(colour)));
+      filling = colour;
       if (item.kind === 'text') {
         page.pushOperators(...(await textOf(writer, item, paper.height)));
         linkOver(document, page, item, paper.height);

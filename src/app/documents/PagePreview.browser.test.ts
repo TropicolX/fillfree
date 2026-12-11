@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { drawnText } from '../../documents/fonts';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
-import { pagesOf, type Page } from '../../documents/pages';
+import { A4, pagesOf, type Page } from '../../documents/pages';
 import { plain } from '../../documents/plain';
 import { LINNEA } from '../../documents/resume.fixture';
 import { Profile } from '../../profiles/profile';
@@ -199,6 +199,33 @@ describe('a page drawn as it prints', () => {
     expect(
       bars.map((bar) => ['x', 'y', 'width', 'height'].map((name) => bar.getAttribute(name))),
     ).toEqual(rules.map(({ x, y, width, thickness }) => [x, y, width, thickness].map(String)));
+  });
+
+  it('draws a run, the marks in it and a rule in their colours, in the dark theme too', async () => {
+    document.documentElement.dataset['theme'] = 'dark';
+    const name = 'Linnea \u2605';
+    const page: Page = {
+      paper: A4,
+      placed: [
+        { kind: 'rule', x: 0, y: 0, width: A4.width, thickness: 120, colour: '#1f3b57' },
+        {
+          kind: 'text',
+          run: { text: name, face: INTER_FOR_TESTS.regular, size: 24, colour: '#ffffff' },
+          text: name,
+          x: 54,
+          baseline: 70,
+          width: 0,
+        },
+      ],
+    };
+    const svg = await drawn(page);
+    const fill = (element: Element | null) =>
+      element === null ? '' : getComputedStyle(element).fill;
+    expect([
+      fill(svg.querySelectorAll('rect')[1] ?? null),
+      fill(svg.querySelector('text')),
+      fill(svg.querySelector('path')),
+    ]).toEqual(['rgb(31, 59, 87)', 'rgb(255, 255, 255)', 'rgb(255, 255, 255)']);
   });
 
   it('draws white paper and black ink in the dark theme too', async () => {

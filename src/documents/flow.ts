@@ -1,4 +1,4 @@
-import { linesOf, type Line, type Run } from './lines';
+import { linesOf, type Colour, type Line, type Run } from './lines';
 
 /*
  * A document's blocks laid down a column, one frame after another: each frame filled from its top,
@@ -43,13 +43,14 @@ export interface Ends {
 }
 
 /**
- * A line across the column, `thickness` points high; with `keepWithNext`, never at a frame's foot
- * alone, as a rule under a heading.
+ * A line across the column, `thickness` points high, black unless `colour` says otherwise; with
+ * `keepWithNext`, never at a frame's foot alone, as a rule under a heading.
  */
 export interface Rule {
   readonly kind: 'rule';
   readonly thickness: number;
   readonly keepWithNext?: boolean;
+  readonly colour?: Colour;
 }
 
 /** Space between blocks, dropped at a frame's top. */
@@ -70,13 +71,14 @@ export interface PlacedText {
   readonly width: number;
 }
 
-/** A rule, its top `y` points down the page. */
+/** A rule, or any rectangle of colour, its top `y` points down the page. */
 export interface PlacedRule {
   readonly kind: 'rule';
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly thickness: number;
+  readonly colour?: Colour;
 }
 
 export type Placed = PlacedText | PlacedRule;
@@ -91,7 +93,7 @@ type Row =
       readonly parts: readonly Omit<PlacedText, 'baseline'>[];
       readonly height: number;
     }
-  | { readonly kind: 'rule'; readonly height: number };
+  | { readonly kind: 'rule'; readonly height: number; readonly colour?: Colour };
 
 /** The gap between the two ends of an `Ends` line: an em of the end's size. */
 const gapOf = (end: readonly Run[]) => end[0]?.size ?? 0;
@@ -109,7 +111,7 @@ const partsOf = (line: Line, from = 0): Omit<PlacedText, 'baseline'>[] =>
 function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
   switch (block.kind) {
     case 'rule':
-      return [{ kind: 'rule', height: block.thickness }];
+      return [{ kind: 'rule', height: block.thickness, colour: block.colour }];
     case 'paragraph': {
       const inset = Number.isFinite(block.inset) ? Math.max(0, block.inset ?? 0) : 0;
       // A marker is one line, however wide: wider than the inset, it runs into the text.
@@ -150,6 +152,23 @@ function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
 const ROUNDING = 1e-9;
 
 const heightOf = (rows: readonly Row[]) => rows.reduce((sum, row) => sum + row.height, 0);
+
+/**
+ * How far down a frame `width` points wide `blocks` reach, laid in it whole: a template's measure
+ * of what it sets, as of a header to draw a band behind.
+ */
+export function depthOf(blocks: readonly Block[], width: number): number {
+  let depth = 0;
+  for (const block of blocks) {
+    if (block.kind === 'space') {
+      // As in a frame, space at its top is dropped.
+      if (depth > 0) depth += block.height;
+    } else {
+      depth += heightOf(rowsOf(block, width));
+    }
+  }
+  return depth;
+}
 
 /**
  * The rows of a block that must start in the same frame: all of a rule, two lines of text, or all
@@ -194,7 +213,9 @@ export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame
       const baseline = y + baselineIn(row.parts, row.height);
       for (const part of row.parts) placed.push({ ...part, x: frame.x + part.x, baseline });
     } else {
-      placed.push({ kind: 'rule', x: frame.x, y, width: frame.width, thickness: row.height });
+      const { height: thickness, colour } = row;
+      const rule: PlacedRule = { kind: 'rule', x: frame.x, y, width: frame.width, thickness };
+      placed.push(colour === undefined ? rule : { ...rule, colour });
     }
     y += row.height;
   };

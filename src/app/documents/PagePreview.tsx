@@ -1,5 +1,6 @@
 import { drawnText, stretchesOf } from '../../documents/fonts';
 import type { PlacedText } from '../../documents/flow';
+import type { Colour } from '../../documents/lines';
 import type { Page } from '../../documents/pages';
 import type { Faces } from '../../documents/plain';
 import './document-fonts.css';
@@ -36,6 +37,7 @@ export function PagePreview({ page, faces, label }: PagePreviewProps) {
           <rect
             key={at}
             className={styles['ink']}
+            style={inkOf(item.colour)}
             x={item.x}
             y={item.y}
             width={item.width}
@@ -46,6 +48,9 @@ export function PagePreview({ page, faces, label }: PagePreviewProps) {
     </svg>
   );
 }
+
+/** Ink of a colour other than black, over the stylesheet's. */
+const inkOf = (colour: Colour | undefined) => (colour === undefined ? undefined : { fill: colour });
 
 /**
  * A run of text. A character the typeface has nothing for is drawn as the mark the PDF prints in
@@ -60,6 +65,7 @@ function RunPreview({ item, bold }: { readonly item: PlacedText; readonly bold: 
   const text = (
     <text
       className={styles['ink']}
+      style={inkOf(item.run.colour)}
       x={item.x}
       y={item.baseline}
       fontSize={size}
@@ -91,6 +97,7 @@ function RunPreview({ item, bold }: { readonly item: PlacedText; readonly bold: 
             key={at}
             aria-hidden="true"
             className={styles['ink']}
+            style={inkOf(item.run.colour)}
             transform={`${place} scale(${String(scale)} ${String(-scale)})`}
             d={mark}
           />

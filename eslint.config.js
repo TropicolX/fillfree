@@ -90,6 +90,14 @@ export default defineConfig(
     },
   },
   {
+    // The colours documents print in: a resume is the person's, not fillfree's, and a PDF can't read
+    // tokens.css, so they're values here, the one file in src that may hold them.
+    files: ['src/documents/colours.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...SRC_SELECTORS, ...HTML_SELECTORS],
+    },
+  },
+  {
     // The checks Firefox's add-on linter runs for unsafe HTML, run here on our own source. In the built
     // bundle they can't tell our code from React DOM's (lint/html-rules.test.ts says more).
     files: ['src/**/*.{ts,tsx}'],
