@@ -1,0 +1,69 @@
+/* The Documents page: its lead, then the resume, a line naming it with "Download PDF" beside it
+   over its pages, one under another. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--measure-list);
+}
+
+.lead {
+  max-width: var(--measure-lead);
+  margin: 0;
+  margin-top: calc(var(--space-3) - var(--space-6));
+  color: var(--panel-muted);
+  font: var(--type-body);
+  text-wrap: pretty;
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-body);
+}
+
+.resume {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The button's height while it loads too, so the pages don't move when it comes. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--button-primary-height);
+}
+
+.summary {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* About as long as the line it stands for. */
+.summaryLoading {
+  inline-size: 10em;
+}
+
+.sheets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* A page's edge, so a white page shows on the light canvas. */
+.sheet {
+  border: var(--border-hairline) solid var(--card-edge);
+}
+
+/* While it loads: a still sheet at A4's proportions, the paper most resumes are on. */
+.blankSheet {
+  aspect-ratio: 210 / 297;
+  background: var(--upcoming-segment);
+}

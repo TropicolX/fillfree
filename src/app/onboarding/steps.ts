@@ -41,6 +41,12 @@ export const FROM_SETTINGS = 'from=settings';
  */
 export const FROM_PROFILES = 'from=profiles';
 
+/**
+ * In onboarding's address when the Documents page opened it to add a resume: the resume, then
+ * "check your profile", then back to Documents.
+ */
+export const FROM_DOCUMENTS = 'from=documents';
+
 /** Where a visit from Profiles reads the resume, and which profile Profiles shows after it. */
 const PROFILE = 'profile';
 
@@ -55,6 +61,9 @@ export const resumeVisit = (profileId?: string): `/onboarding.html${string}` =>
   `/onboarding.html?${FROM_PROFILES}${
     profileId === undefined ? '' : `&${PROFILE}=${encodeURIComponent(profileId)}`
   }#/resume`;
+
+/** Onboarding's resume step on a visit from Documents, read into the one forms get. */
+export const DOCUMENTS_RESUME_VISIT = `/onboarding.html?${FROM_DOCUMENTS}#/resume`;
 
 /** The profile a visit from Profiles reads a resume into, from its address; else nothing. */
 export function visitInto(search: string): string | undefined {
@@ -77,9 +86,9 @@ export const shownFirst = (search: string): string | undefined =>
  * The dashboard's page that opened onboarding for a visit, from its address's query: a visit
  * leads back there and leaves setup where it was. Nothing, for setup itself.
  */
-export function visitFrom(search: string): 'settings' | 'profiles' | undefined {
+export function visitFrom(search: string): 'settings' | 'profiles' | 'documents' | undefined {
   const from = new URLSearchParams(search).get('from');
-  return from === 'settings' || from === 'profiles' ? from : undefined;
+  return from === 'settings' || from === 'profiles' || from === 'documents' ? from : undefined;
 }
 
 /** The step after `step`, or undefined after the last. */

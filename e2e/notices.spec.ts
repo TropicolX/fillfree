@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ALLOWED_LICENCES, readBuilds, renderNotices } from '../scripts/notices/notices';
+import { canShip, readBuilds, renderNotices } from '../scripts/notices/notices';
 import { SHIPPED_LICENCES } from '../wxt.config';
 
 /*
@@ -14,7 +14,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const read = (path: string) => readFileSync(resolve(ROOT, path), 'utf8');
 
 test('the builds ship only code under licences that can go out with AGPL-3.0-or-later', () => {
-  const refused = readBuilds().filter(({ licence }) => !ALLOWED_LICENCES.has(licence));
+  const refused = readBuilds().filter(({ licence }) => !canShip(licence));
   expect(refused.map(({ name, licence }) => `${name} (${licence})`)).toEqual([]);
 });
 

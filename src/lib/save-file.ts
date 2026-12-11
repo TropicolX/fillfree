@@ -1,9 +1,15 @@
 /**
- * Hands the browser a text file to save, as a download from one of fillfree's own pages. It needs
- * no permission: the file is made in the page and never leaves the computer.
+ * Hands the browser a file to save, as a download from one of fillfree's own pages. It needs no
+ * permission: the file is made in the page and never leaves the computer.
  */
-export function saveFile(name: string, text: string, type = 'application/json'): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+export function saveFile(
+  name: string,
+  contents: string | Uint8Array,
+  type = 'application/json',
+): void {
+  // Bytes as a copy in a buffer of their own: a Blob doesn't take a view of one that may be shared.
+  const part = typeof contents === 'string' ? contents : contents.slice();
+  const url = URL.createObjectURL(new Blob([part], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

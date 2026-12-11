@@ -29,6 +29,19 @@ export const ALLOWED_LICENCES: ReadonlySet<string> = new Set([
   'Zlib',
 ]);
 
+/**
+ * Whether code under `licence` may ship: one of `ALLOWED_LICENCES`, or an SPDX expression of them,
+ * as "(MIT AND Zlib)" where each is allowed, or "(MIT OR GPL-3.0-only)" where one is. Anything else,
+ * nested parentheses or an exception ("WITH") among them, is refused.
+ */
+export function canShip(licence: string): boolean {
+  const expression = licence.replace(/^\((.*)\)$/u, '$1');
+  if (/[()]/u.test(expression)) return false;
+  return expression
+    .split(' OR ')
+    .some((choice) => choice.split(' AND ').every((part) => ALLOWED_LICENCES.has(part.trim())));
+}
+
 export interface PackageNotice {
   name: string;
   version: string;
@@ -200,7 +213,7 @@ ${[...byText.entries()]
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const packages = readBuilds();
-  const refused = packages.filter(({ licence }) => !ALLOWED_LICENCES.has(licence));
+  const refused = packages.filter(({ licence }) => !canShip(licence));
   if (refused.length > 0) {
     throw new Error(
       `Licences fillfree can't ship: ${refused.map((p) => `${p.name} (${p.licence})`).join(', ')}`,

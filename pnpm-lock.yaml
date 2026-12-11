@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@pdf-lib/fontkit@1.1.1':
+    hash: goprpegifoqbhfllwk6irsanoe
+    path: patches/@pdf-lib__fontkit@1.1.1.patch
+
 importers:
 
   .:
@@ -22,7 +27,7 @@ importers:
         version: 5.3.0
       '@pdf-lib/fontkit':
         specifier: 1.1.1
-        version: 1.1.1
+        version: 1.1.1(patch_hash=goprpegifoqbhfllwk6irsanoe)
       dexie:
         specifier: 4.4.7
         version: 4.4.7
@@ -3701,7 +3706,7 @@ snapshots:
 
   '@oxc-project/types@0.160.0': {}
 
-  '@pdf-lib/fontkit@1.1.1':
+  '@pdf-lib/fontkit@1.1.1(patch_hash=goprpegifoqbhfllwk6irsanoe)':
     dependencies:
       pako: 1.0.11
 

@@ -252,11 +252,12 @@ export function Onboarding({
     },
     [importResume, into, readWithAi],
   );
-  // Opened from settings to connect an AI, or from Profiles to add a resume, this is a visit, not
-  // setup going on.
+  // Opened from settings to connect an AI, or from Profiles or Documents to add a resume, this is
+  // a visit, not setup going on.
   const visit = visitFrom(location.search);
   const fromSettings = visit === 'settings';
-  const fromProfiles = visit === 'profiles';
+  const forResume = visit === 'profiles' || visit === 'documents';
+  const backWords = visit === 'documents' ? 'Back to documents' : 'Back to profiles';
   useEffect(() => {
     // A visit leaves where they stopped in setup as it was, for "pick up where you left off".
     if (visit !== undefined) return;
@@ -284,18 +285,23 @@ export function Onboarding({
     location.assign(browser.runtime.getURL('/dashboard.html'));
   };
   /**
-   * Back to Profiles, showing the profile this visit read into where it named one: the one read
-   * into, as one named and gone since leaves the read a profile of its own.
+   * Back to the page the visit came from: Documents, or Profiles showing the profile this visit
+   * read into where it named one (the one read into, as one named and gone since leaves the read a
+   * profile of its own).
    */
-  const backToProfiles = () => {
+  const backFromVisit = () => {
+    if (visit === 'documents') {
+      location.assign(browser.runtime.getURL('/dashboard.html#/documents'));
+      return;
+    }
     const readInto = resume.status === 'read' ? resume.summary.profileId : undefined;
     location.assign(
       browser.runtime.getURL(profilesShowing(into === undefined ? undefined : (readInto ?? into))),
     );
   };
-  /** On a visit from Profiles, the top bar's way out leads back there. */
-  const outToProfiles = fromProfiles
-    ? { onSkip: backToProfiles, skipWords: 'Back to profiles' }
+  /** On a visit to add a resume, the top bar's way out leads back where it came from. */
+  const outOfVisit = forResume
+    ? { onSkip: backFromVisit, skipWords: backWords }
     : { onSkip: openDashboard };
   if (bare) return null;
   if (current === 'welcome') {
@@ -312,15 +318,16 @@ export function Onboarding({
     );
   }
   if (current === 'resume') {
-    // On a visit from Profiles, what was read is checked next, then it's back there.
+    // On a visit to add a resume, what was read is checked next, then it's back where it came
+    // from.
     const goOn = () => {
-      location.assign(addressOf(fromProfiles ? 'profile' : 'ai'));
+      location.assign(addressOf(forResume ? 'profile' : 'ai'));
     };
     return (
       <StepPage
         key="resume"
         bar={
-          <StepBar step="resume" done={done} justFinished={resumeJustFinished} {...outToProfiles} />
+          <StepBar step="resume" done={done} justFinished={resumeJustFinished} {...outOfVisit} />
         }
         title={
           <>
@@ -342,7 +349,7 @@ export function Onboarding({
           state={resume}
           onFile={readResume}
           onContinue={goOn}
-          onSkip={fromProfiles ? backToProfiles : goOn}
+          onSkip={forResume ? backFromVisit : goOn}
         />
       </StepPage>
     );
@@ -410,16 +417,16 @@ export function Onboarding({
     );
   }
   /**
-   * A step with no screen of its own: its name, and "continue". On a visit from Profiles, as
+   * A step with no screen of its own: its name, and "continue". On a visit to add a resume, as
    * "check your profile" is with no resume read, nothing on it was done, and both ways out lead
-   * back there.
+   * back where it came from.
    */
   const plainStep = (step: StepId) => {
     const next = nextStep(step);
     return (
       <StepPage
         key={step}
-        bar={step === 'set' ? undefined : <StepBar step={step} done={done} {...outToProfiles} />}
+        bar={step === 'set' ? undefined : <StepBar step={step} done={done} {...outOfVisit} />}
         // The title is the step's display headline, which stays lowercase (DESIGN 4).
         title={`${nameOf(step).toLowerCase()}.`}
       >
@@ -427,8 +434,8 @@ export function Onboarding({
           className={styles['actions']}
           onSubmit={(event) => {
             event.preventDefault();
-            if (fromProfiles) {
-              backToProfiles();
+            if (forResume) {
+              backFromVisit();
               return;
             }
             // Saved before moving on, so leaving straight away never loses the step.
@@ -439,15 +446,15 @@ export function Onboarding({
           }}
         >
           <Button variant="primary" type="submit">
-            {fromProfiles ? 'Back to profiles' : 'Continue'}
+            {forResume ? backWords : 'Continue'}
           </Button>
         </form>
       </StepPage>
     );
   };
   if (current === 'profile' && resume.status === 'read') {
-    const goOn = fromProfiles
-      ? backToProfiles
+    const goOn = forResume
+      ? backFromVisit
       : () => {
           location.assign(addressOf('answers'));
         };
@@ -456,7 +463,7 @@ export function Onboarding({
         key="profile"
         profiles={profiles}
         summary={resume.summary}
-        bar={<StepBar step="profile" done={done} {...outToProfiles} />}
+        bar={<StepBar step="profile" done={done} {...outOfVisit} />}
         onLooksRight={() => {
           // The person vouches for what was read, doubts and all.
           void settings
