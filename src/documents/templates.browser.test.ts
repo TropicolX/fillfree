@@ -6,11 +6,15 @@ import { INTER_FOR_TESTS } from './inter.fixture';
 import { pagesOf } from './pages';
 import { pdfOf } from './pdf';
 import { LINNEA } from './resume.fixture';
+import { SOURCE_SERIF_FOR_TESTS } from './source-serif.fixture';
 import { TEMPLATE_IDS } from './template-ids';
-import { TEMPLATES } from './templates';
+import { TEMPLATES, type FacesByTypeface } from './templates';
 
 /** Every template, by name, so one added is read back too. */
 const NAMED = TEMPLATE_IDS.map((id) => [TEMPLATES[id].name, TEMPLATES[id]] as const);
+
+/** Each typeface's faces, for every template to be set in its own. */
+const FACES: FacesByTypeface = { inter: INTER_FOR_TESTS, 'source-serif': SOURCE_SERIF_FOR_TESTS };
 
 /** The PDF's text in the order it holds it, page after page, as a basic ATS parse reads it. */
 const textOf = async (bytes: Uint8Array): Promise<string> => {
@@ -41,7 +45,7 @@ const SECTIONS = [
 describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
   /** Linnea's resume in the template, as a PDF. */
   const pdf = async () => {
-    const { layout, flows } = template.set(LINNEA, INTER_FOR_TESTS);
+    const { layout, flows } = template.set(LINNEA, FACES[template.typeface]);
     return pdfOf(pagesOf(layout, flows).pages);
   };
 
@@ -62,13 +66,18 @@ describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
   it('reads back in fillfree’s own resume reader: headings, entries, skills and links', async () => {
     const lines = await readPdf(await pdf());
     const headings = lines.filter(({ heading }) => heading).map(({ text }) => text);
-    // The headline is set larger than the body text, so the reader takes it as a heading too.
-    expect(headings).toEqual(['Linnea Haverkamp', 'Harbour pilot and deck officer', ...SECTIONS]);
+    // Where the headline is set well above the body text's size, as in Plain, the reader takes it
+    // as a heading too; it reads as the headline either way, below.
+    expect(headings.filter((text) => text !== LINNEA.headline)).toEqual([
+      'Linnea Haverkamp',
+      ...SECTIONS,
+    ]);
     const texts = lines.map(({ text }) => text);
     expect(texts).toContain('\u2022 Trained 12 new deck cadets on radar and electronic charts.');
     // Each role, school, certificate and language as the profile has it, whichever side of an
     // entry its dates are on, and no skill left out.
     const { profile } = parseResume(lines);
+    expect(profile.headline).toBe(LINNEA.headline);
     /** A role as it reads: title, company, place and dates. */
     const role = (each: {
       title: string;

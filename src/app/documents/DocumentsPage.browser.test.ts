@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions, OPS } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { createElement } from 'react';
@@ -112,6 +112,21 @@ async function coloured(bytes: Uint8Array): Promise<boolean> {
   } finally {
     await task.destroy();
   }
+}
+/** The first family `svg` is drawn in, as the browser has it. */
+const familyOf = (svg: Element) =>
+  (getComputedStyle(svg).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
+
+/** The fonts a PDF embeds, by name, without the prefix of a subset's name. */
+async function fontsOf(bytes: Uint8Array): Promise<string[]> {
+  const document = await PDFDocument.load(bytes);
+  return document.context.enumerateIndirectObjects().flatMap(([, object]) => {
+    if (!(object instanceof PDFDict) || object.get(PDFName.of('Type')) !== PDFName.of('Font')) {
+      return [];
+    }
+    const name = object.get(PDFName.of('BaseFont'));
+    return name instanceof PDFName ? [name.decodeText().replace(/^[A-Z]{6}\+/u, '')] : [];
+  });
 }
 const profileSelect = () => page.getByRole('button', { name: /\bProfile\b/u });
 
@@ -301,7 +316,7 @@ describe('the template picker', () => {
     expect(banded()).toBe(true);
     // Drawn after the pages, each a picture hidden from assistive tech: the pages say the same.
     await vi.waitFor(() => {
-      expect(cardPages()).toHaveLength(3);
+      expect(cardPages()).toHaveLength(4);
     });
     for (const drawn of cardPages()) {
       expect(drawn.getAttribute('aria-hidden')).toBe('true');
@@ -334,6 +349,32 @@ describe('the template picker', () => {
     const bannerBytes = vi.mocked(save).mock.calls[1]?.[1];
     if (bannerBytes === undefined) throw new Error('nothing saved');
     expect(await coloured(bannerBytes)).toBe(true);
+  });
+
+  it('sets Classic’s pages, its card and its PDF in Source Serif 4', async () => {
+    const { save } = show({ chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('classic')) });
+    await expect.element(page.getByText(/^Classic · A4 · /u)).toBeVisible();
+    await expect.element(card('Classic')).toBeChecked();
+    const first = page.getByRole('group', { name: /^Page 1 of / }).element();
+    expect(familyOf(first.querySelector('svg') ?? first)).toBe('fillfree document serif');
+    await vi.waitFor(() => {
+      expect(cardPages()).toHaveLength(4);
+    });
+    expect(cardPages().map(familyOf)).toEqual([
+      'fillfree document',
+      'fillfree document',
+      'fillfree document',
+      'fillfree document serif',
+    ]);
+    await userEvent.click(download());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
+    const bytes = vi.mocked(save).mock.calls[0]?.[1];
+    if (bytes === undefined) throw new Error('nothing saved');
+    const fonts = await fontsOf(bytes);
+    expect(fonts.length).toBeGreaterThan(0);
+    expect(fonts.filter((name) => !name.startsWith('SourceSerif4'))).toEqual([]);
   });
 
   it('moves between the templates with the arrow keys', async () => {
