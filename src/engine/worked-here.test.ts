@@ -42,8 +42,8 @@ describe('whether they have worked at the company', () => {
       said: 'Yes',
       sure: true,
     });
-    // A job at a company named after it is a job there.
-    expect(answered(before, ['Harbour Ferries Freight'])).toEqual({ said: 'Yes', sure: true });
+    // Its board's name for it, as the resume may write it.
+    expect(answered(before, ['harbourferries'])).toEqual({ said: 'Yes', sure: true });
     // Asked by the resume's own name for it, as a company's legal form follows it.
     const brightwater = { name: 'Brightwater Haulage', names: ['Brightwater Haulage'] };
     expect(
@@ -53,6 +53,22 @@ describe('whether they have worked at the company', () => {
         brightwater,
       ),
     ).toEqual({ said: 'Yes', sure: true });
+  });
+
+  it('says yes unsure where a company on their resume only shares part of its name', () => {
+    const before = asked('Have you ever worked for Harbour Ferries before, as an employee?');
+    // A name that holds this one's may be a part of it, or another company.
+    expect(answered(before, ['Harbour Ferries Freight'])).toEqual({ said: 'Yes', sure: false });
+    // As may one held in it, whichever name it goes by.
+    expect(answered(before, ['Harbour'])).toEqual({ said: 'Yes', sure: false });
+    const freight = { name: 'Harbour Ferries Freight', names: ['Harbour Ferries Freight'] };
+    expect(
+      answered(
+        asked('Have you ever worked for Harbour Ferries Freight?'),
+        ['Harbour Ferries'],
+        freight,
+      ),
+    ).toEqual({ said: 'Yes', sure: false });
   });
 
   it('answers "us" as the company asking', () => {

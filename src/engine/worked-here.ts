@@ -1,5 +1,5 @@
 import type { CompanyHere } from '../companies/here';
-import { namedIn } from '../companies/names';
+import { namedIn, sameCompany } from '../companies/names';
 import type { Field } from '../page/snapshot/fields';
 import { fitYesNo, type Fit } from './fit';
 
@@ -16,6 +16,8 @@ const WIDER =
 
 /** A question about now alone: "Do you currently work for…", with no "or have you ever". */
 const NOW = /\b(currently|presently|at present|right now)\b/;
+
+/** Words that ask about before as well: "Are you currently, or have you ever, worked for…". */
 const EVER = /\b(ever|previously|before|in the past|formerly|former|prior|past)\b/;
 
 /** "Have you worked for us before?": the company asking, by no name. */
@@ -33,12 +35,13 @@ export type WorkedHere = { fit: Fit } | { left: 'missing' | 'no-fit' } | { notHe
 
 /**
  * Whether they've worked at the company a question names: a yes where a company on their resumes
- * is it, or is named after it ("Harbour Ferries Freight" for Harbour Ferries), else a no. One
- * that asks about now alone ("Do you currently work for…") goes by the jobs they're in. A
+ * is it, else a no. One that asks about now alone ("Do you currently work for…") goes by the jobs
+ * they're in. A company whose name only holds this one's, or is held in it ("Harbour Ferries
+ * Freight", or "Harbour" for Harbour Ferries), may be it or another, so its yes isn't sure. A
  * question that doesn't name the company this application is for is `notHere`, and one with no
  * resume to go by, or whose choices don't say a yes or a no once each, is left to them. A no to a
- * question that takes in the company's subsidiaries, or companies it bought, isn't sure: their
- * resume may name one by its own name.
+ * question that takes in the company's subsidiaries, or companies it bought, isn't sure either:
+ * their resume may name one by its own name.
  */
 export function workedHere(
   field: Field,
@@ -52,11 +55,14 @@ export function workedHere(
   if (worked === undefined || worked.ever.length === 0) return { left: 'missing' };
   const asked = NOW.test(lower) && !EVER.test(lower) ? worked.now : worked.ever;
   if (asked === undefined) return { left: 'missing' };
-  const there = asked.some(
-    (each) =>
-      namedIn(each, names).length > 0 || names.some((name) => namedIn(name, [each]).length > 0),
-  );
+  const same = asked.some((each) => names.some((name) => sameCompany(each, name)));
+  const there =
+    same ||
+    asked.some(
+      (each) =>
+        namedIn(each, names).length > 0 || names.some((name) => namedIn(name, [each]).length > 0),
+    );
   const fitted = fitYesNo(field, there);
   if (fitted === undefined) return { left: 'no-fit' };
-  return { fit: { ...fitted, sure: fitted.sure && (there || !WIDER.test(lower)) } };
+  return { fit: { ...fitted, sure: fitted.sure && (there ? same : !WIDER.test(lower)) } };
 }
