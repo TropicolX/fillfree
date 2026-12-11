@@ -102,7 +102,7 @@ export function savedWords(
     const answer = workRightsAnswer(topic, askedIn(field), workIn, saved, jobIn);
     return answer === undefined ? undefined : answer ? 'Yes' : 'No';
   }
-  if (isSelfIdAnswered(topic)) return selfIdWords(topic, saved);
+  if (isSelfIdAnswered(topic)) return selfIdWords(field, topic, saved);
   const answer = savedFor(topic, saved);
   if (answer?.topic === 'moving') return answer.choice === 'yes' ? 'Yes' : 'No';
   return answer === undefined ? undefined : answerWords(answer);

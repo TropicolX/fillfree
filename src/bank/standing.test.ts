@@ -65,11 +65,36 @@ describe('standing answers', () => {
         choice: 'range',
         range: { currency: 'GBP', min: 25.555, max: 30, per: 'hour' },
       },
-      // Ethnicity is only ever "prefer not to say" here: a form asks it in its own categories.
+      // Ethnicity's groups come with "groups", at least one, each once, and only with it.
       { topic: 'ethnicity', choice: 'black' },
+      { topic: 'ethnicity', choice: 'groups' },
+      { topic: 'ethnicity', choice: 'groups', groups: [] },
+      { topic: 'ethnicity', choice: 'groups', groups: ['white', 'white'] },
+      { topic: 'ethnicity', choice: 'not-say', groups: ['white'] },
     ]) {
       expect(Standing.safeParse(wrong).success).toBe(false);
     }
+  });
+
+  it('says ethnicity’s groups in the order they’re offered, and saves the rest as asked', () => {
+    const groups = Standing.parse({
+      topic: 'ethnicity',
+      choice: 'groups',
+      groups: ['white', 'black'],
+    });
+    expect(answerWords(groups)).toBe('Black or African, White');
+    expect(answerWords(Standing.parse({ topic: 'ethnicity', choice: 'not-say' }))).toBe(
+      'Prefer not to say',
+    );
+    expect(standingEntry(Standing.parse({ topic: 'pronouns', choice: 'they' }))).toMatchObject({
+      category: 'demographics',
+      question: 'What are your pronouns?',
+      words: 'They/them',
+    });
+    expect(standingEntry(Standing.parse({ topic: 'religion', choice: 'none' }))).toMatchObject({
+      question: 'What is your religion or belief?',
+      words: 'No religion',
+    });
   });
 
   it('saves where else they could work as one answer, for every country they haven’t named', () => {
