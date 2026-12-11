@@ -87,6 +87,17 @@ describe('their AI names the jobs like the role applied for', () => {
     expect(sent).not.toContain('8bbb');
   });
 
+  it('names the company hiring, where it’s known', async () => {
+    const task = jobsLikeTask({ ...FROM, company: 'Practice Studio' });
+    if (task === undefined) throw new Error('No request.');
+    const provider = scriptedProvider([{ value: { jobs: [] } }]);
+    await task.run(provider);
+
+    expect(provider.requests[0]?.messages[1]?.content).toMatch(
+      /<page_content source="the application">\nThe job: Harbour Pilot at Practice Studio\n/,
+    );
+  });
+
   it('asks nothing where the resume has no jobs', () => {
     const none = Profile.parse({ ...PROFILE, experience: [] });
     expect(jobsLikeTask({ ...FROM, profile: none })).toBeUndefined();

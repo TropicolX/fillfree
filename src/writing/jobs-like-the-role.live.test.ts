@@ -67,7 +67,11 @@ describe.runIf(key)('jobs like the role named live', () => {
     'names the watchkeeping jobs for a watchkeeping role, and not the others',
     { timeout: 120_000 },
     async () => {
-      const task = jobsLikeTask({ profile: PROFILE, job: 'Deck Officer' });
+      const task = jobsLikeTask({
+        profile: PROFILE,
+        job: 'Deck Officer',
+        company: 'Practice Studio',
+      });
       if (task === undefined) throw new Error('No request.');
 
       const named = await runTask(task, {

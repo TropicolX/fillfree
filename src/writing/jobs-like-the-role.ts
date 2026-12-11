@@ -19,6 +19,8 @@ export interface JobsLikeFrom {
   profile: Profile;
   /** The job's title, as the posting gives it. */
   job: string;
+  /** The company hiring, where it's known: a title alone ("Associate") may say little. */
+  company?: string;
 }
 
 /** The most of a job's own words sent: its summary's characters, its highlights and theirs. */
@@ -63,12 +65,16 @@ export function checkedJobs(experience: Profile['experience'], { jobs }: ModelJo
  * The request for the resume's jobs like the role applied for, or nothing where the resume has
  * none. Its answer is checked in code (`checkedJobs`).
  */
-export function jobsLikeTask({ profile, job }: JobsLikeFrom): Task<string[]> | undefined {
+export function jobsLikeTask({
+  profile,
+  job,
+  company = '',
+}: JobsLikeFrom): Task<string[]> | undefined {
   const { experience } = profile;
   if (experience.length === 0) return undefined;
   const pages = [
     { source: "the person's resume", text: `Jobs:\n${jobsText(experience)}` },
-    { source: 'the application', text: `The job: ${job}` },
+    { source: 'the application', text: `The job: ${job}${company === '' ? '' : ` at ${company}`}` },
   ];
   const length = pages.reduce((sum, { text }) => sum + text.length, 0);
   return {
