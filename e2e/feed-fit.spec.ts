@@ -1,0 +1,91 @@
+import { putSetting } from './onboarding-steps';
+import { expect, test } from './fixtures';
+import { putRecord } from './storage';
+
+/*
+ * The Jobs list on the built dashboard puts each job's fit first, against the profile in use,
+ * from its kept posting: none for a job with no posting, and no fits at all with no profile.
+ */
+
+/** A made-up job as the feed keeps one from an employer's board. */
+const job = (at: number, title: string) => ({
+  id: `job-${String(at)}`,
+  createdAt: at,
+  updatedAt: at,
+  source: 'lever',
+  sourceId: `practice-studio/${String(at)}`,
+  title,
+  company: 'Practice Studio',
+  place: 'Ystad, Sweden',
+  listing: `https://jobs.lever.co/practice-studio/${String(at)}`,
+  application: { state: 'unknown' },
+  alsoOn: [],
+});
+
+/** A job's posting as the refresh keeps it. */
+const posting = (at: number, ...lines: string[]) => ({
+  jobId: `job-${String(at)}`,
+  from: `lever|practice-studio/${String(at)}`,
+  stamp: '0'.repeat(64),
+  parts: [{ headings: ['What you bring'], lines }],
+});
+
+/** A profile as the profiles table keeps one, every field written. */
+const PROFILE = {
+  id: 'profile-for-pilotage',
+  createdAt: 1,
+  updatedAt: 1,
+  name: 'Pilotage roles',
+  contact: {
+    fullName: 'Linnea Haverkamp',
+    email: '',
+    phone: '',
+    location: { city: 'Ystad', region: '', country: 'Sweden', postalCode: '' },
+  },
+  headline: 'Harbour pilot',
+  summary: '',
+  links: [],
+  experience: [],
+  education: [],
+  skills: [
+    { id: 'skill-1', name: 'Tidal modelling', category: '' },
+    { id: 'skill-2', name: 'Route planning', category: '' },
+  ],
+  projects: [],
+  certifications: [],
+  languages: [],
+};
+
+test('the Jobs list puts each job’s fit first, against the profile in use, where its posting is kept', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', job(3, 'Harbour Pilot'));
+  await putRecord(page, 'fillfree', 'jobs', job(2, 'Deck Officer'));
+  await putRecord(page, 'fillfree', 'jobs', job(1, 'Harbour Pilot Trainee'));
+  await putRecord(page, 'fillfree', 'postings', posting(3, 'Tidal modelling', 'Route planning'));
+  await putRecord(
+    page,
+    'fillfree',
+    'postings',
+    posting(2, 'Celestial navigation', 'Cargo stowage'),
+  );
+  const rows = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
+
+  // With no profile in use, nothing to measure against.
+  await page.reload();
+  await expect(rows.first()).toContainText('Harbour Pilot');
+  await expect(rows.first()).not.toContainText(/Fit/);
+
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await page.reload();
+  await expect(rows.first()).toHaveText(/^Fit (\d+) of 100.*Harbour Pilot/);
+  await expect(rows.nth(1)).toHaveText(/^Fit (\d+) of 100.*Deck Officer/);
+  await expect(rows.nth(2)).toHaveText(/^(New)?Harbour Pilot Trainee/);
+  const fitOf = async (row: number) =>
+    Number(/^Fit (\d+)/.exec((await rows.nth(row).textContent()) ?? '')?.[1]);
+  // The posting asking for what the profile has fits it better than the one asking for neither.
+  expect(await fitOf(0)).toBeGreaterThan(await fitOf(1));
+});
