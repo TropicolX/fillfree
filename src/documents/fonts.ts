@@ -84,7 +84,7 @@ const fileFor = (face: Face, character: string): Font | undefined => {
   return face.files.find((file) => file.hasGlyphForCodePoint(code));
 };
 
-/** A character as the face draws it: itself where a file has it, else its stand-in if it has one. */
+/** A character as the face draws it: itself where a file has it, else its stand-in, if any. */
 const drawnAs = (face: Face, character: string): string =>
   fileFor(face, character) === undefined ? (STAND_INS[character] ?? character) : character;
 

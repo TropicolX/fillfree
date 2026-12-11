@@ -1,25 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { faceOf, lacks, piecesOf, setAs, widthOf, type Face } from './fonts';
+import { lacks, piecesOf, setAs, widthOf } from './fonts';
 import { SCRIPTS } from './inter';
+import { INTER_FOR_TESTS } from './inter.fixture';
 
-/** Inter's files of a weight, read from the package the extension ships them from. */
-const inter = (weight: 400 | 700): Face =>
-  faceOf(
-    SCRIPTS.map((script) =>
-      readFileSync(
-        resolve(
-          import.meta.dirname,
-          '../../node_modules/@fontsource/inter/files',
-          `inter-${script}-${String(weight)}-normal.woff`,
-        ),
-      ),
-    ),
-  );
-
-const regular = inter(400);
-const bold = inter(700);
+const { regular, bold } = INTER_FOR_TESTS;
 
 /** Each stretch as the group of scripts its file covers, and its text. */
 const scriptsOf = (text: string) =>

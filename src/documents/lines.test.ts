@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { widthOf, type Face } from './fonts';
+import { INTER_FOR_TESTS } from './inter.fixture';
+import { linesOf, type Line, type Run } from './lines';
+
+const { regular, bold } = INTER_FOR_TESTS;
+
+const run = (text: string, face: Face = regular, size = 11): Run => ({ text, face, size });
+const w = (text: string, face: Face = regular, size = 11) => widthOf(face, text, size);
+const textsOf = (lines: readonly Line[]) =>
+  lines.map((line) => line.parts.map(({ text }) => text).join(''));
+
+const PARAGRAPH =
+  'Piloted container ships and ferries through the Ystad approaches in all weather, kept the ' +
+  'harbour’s night roster for a crew of twelve, and trained four new pilots to their Class 1 ' +
+  'licence over two winters of ice.';
+
+describe('a paragraph broken into lines', () => {
+  it('fills a line with the words that fit, and starts the next with the one that doesn’t', () => {
+    for (const width of [120, 200, 310, 455]) {
+      const lines = textsOf(linesOf([run(PARAGRAPH)], width));
+      expect(lines.join(' ')).toBe(PARAGRAPH);
+      lines.forEach((line, index) => {
+        expect(w(line)).toBeLessThanOrEqual(width);
+        const next = lines[index + 1]?.split(' ')[0];
+        if (next !== undefined) expect(w(`${line} ${next}`)).toBeGreaterThan(width);
+      });
+    }
+  });
+
+  it('measures a line as it’s set, and leaves out the space it ends on', () => {
+    const [first, second] = linesOf([run('Linnea Haverkamp pilots')], w('Linnea Haverkamp'));
+    expect(first?.parts.map(({ text }) => text)).toEqual(['Linnea Haverkamp']);
+    expect(first?.width).toBe(w('Linnea Haverkamp'));
+    expect(second?.parts.map(({ text }) => text)).toEqual(['pilots']);
+  });
+
+  it('sets white space as one space between words', () => {
+    expect(textsOf(linesOf([run('  Linnea \t Haverkamp  ')], 400))).toEqual(['Linnea Haverkamp']);
+  });
+
+  it('breaks after a hyphen or a dash inside a word', () => {
+    // Wide enough for two letters past the dash, where a word too wide for the line would be cut.
+    const halves = (first: string, second: string) => {
+      const width = Math.max(w(first + second.slice(0, 2)), w(second));
+      expect(w(first + second)).toBeGreaterThan(width);
+      return textsOf(linesOf([run(first + second)], width));
+    };
+    expect(halves('harbour-', 'pilot')).toEqual(['harbour-', 'pilot']);
+    expect(halves('pilot\u2014', 'captain')).toEqual(['pilot\u2014', 'captain']);
+    expect(halves('2020\u2013', '2024')).toEqual(['2020\u2013', '2024']);
+  });
+
+  it('never breaks at a no-break space', () => {
+    expect(textsOf(linesOf([run('pilot Class 1')], w('pilot Class')))).toEqual([
+      'pilot Class',
+      '1',
+    ]);
+    expect(textsOf(linesOf([run('pilot Class\u00A01')], w('pilot Class')))).toEqual([
+      'pilot',
+      'Class\u00A01',
+    ]);
+  });
+
+  it('breaks a word wider than the line between its letters, as late as it fits', () => {
+    expect(textsOf(linesOf([run('Haverkampsvägen 4')], w('Haverkamp')))).toEqual([
+      'Haverkamp',
+      'svägen 4',
+    ]);
+    // A letter and the mark on it stay together, and one wider than the line has a line of its own.
+    expect(textsOf(linesOf([run('q\u0303q\u0303')], 1))).toEqual(['q\u0303', 'q\u0303']);
+  });
+
+  it('starts a new line at a line break, and keeps an empty line', () => {
+    expect(textsOf(linesOf([run('Ystad \n Malmö')], 400))).toEqual(['Ystad', 'Malmö']);
+    expect(textsOf(linesOf([run('Ystad\r\n\nMalmö\n')], 400))).toEqual(['Ystad', '', 'Malmö']);
+  });
+
+  it('places the runs on a line one after another, each measured on its own', () => {
+    const [line] = linesOf([run('Harbour pilot', bold), run(', Ystad')], 400);
+    expect(line?.parts.map(({ text, x }) => [text, x])).toEqual([
+      ['Harbour pilot', 0],
+      [', Ystad', w('Harbour pilot', bold)],
+    ]);
+    expect(line?.width).toBeCloseTo(w('Harbour pilot', bold) + w(', Ystad'), 9);
+  });
+
+  it('keeps a word that spans two runs whole', () => {
+    const width = w('Lead', bold) + w('ing');
+    const [first, second] = linesOf([run('Lead', bold), run('ing the crews')], width);
+    expect(first?.parts.map(({ text }) => text)).toEqual(['Lead', 'ing']);
+    expect(second?.parts[0]?.text).toMatch(/^the/);
+  });
+
+  it('sets the text as documents set it, at the run’s size', () => {
+    const [line] = linesOf([run('o\uFB03ce', regular, 22)], 400);
+    expect(line?.parts.map(({ text }) => text)).toEqual(['office']);
+    expect(line?.width).toBe(w('office', regular, 22));
+  });
+
+  it('gives a paragraph with no words no lines', () => {
+    expect(linesOf([run('')], 400)).toEqual([]);
+    expect(linesOf([run(' \t ')], 400)).toEqual([]);
+  });
+});
