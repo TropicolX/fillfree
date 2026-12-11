@@ -413,6 +413,36 @@ describe('planning a form', () => {
       });
     });
 
+    it('leaves their internships out of the range where the question does', () => {
+      const withIntern = answers({
+        profile: profileOf({
+          experience: [
+            {
+              id: 'j1',
+              company: 'Harbour Ferries',
+              title: 'Deck intern',
+              start: '2019-07',
+              end: '2020-07',
+            },
+            {
+              id: 'j2',
+              company: 'Harbour Ferries',
+              title: 'Deck officer',
+              start: '2020-07',
+              end: '2022-07',
+            },
+          ],
+        }),
+        today: new Date(Date.UTC(2026, 11, 3)),
+      });
+      const ranges = { kind: 'select' as const, options: options('1-2 years', '3-4 years') };
+      const without =
+        'How many years of professional experience do you have (excluding internships)?';
+      const all = 'How many years of professional experience do you have?';
+      const steps = plan([field(without, ranges), field(all, ranges)], withIntern);
+      expect(outcomes(steps)).toEqual({ [without]: 'code: 1-2 years', [all]: 'code: 3-4 years' });
+    });
+
     it('leaves to them a yes they haven’t the years for, and what the resume can’t date, never to a model', () => {
       const steps = plan(
         [

@@ -26,7 +26,19 @@ const QUALIFIER = /^(professional|relevant|total|industry|overall|full[- ]time)\
  * have at sea?" asks about some of it, and gets no answer.
  */
 const ALL_WORK_ASKED =
-  /\byears of\s+(?:(?:professional|work|working|total|overall|full[- ]time)\s+)*experience(?:\s+(?:do you have|have you had|have you got))?(?:\s+(?:in total|overall|altogether))?\s*(?:[?.:(]|$)/i;
+  /\byears of\s+(?:(?:professional|work|working|total|overall|full[- ]time)\s+)*experience(?:\s+(?:do you have|have you had|have you got))?(?:\s+(?:in total|overall|altogether))?(?:,?\s+(?:excluding|not including|without) internships?)?\s*(?:[?.:(]|$)/i;
+
+/** How a question leaves internships out of the years: "(excluding internships)". */
+const WITHOUT_INTERNSHIPS =
+  /\b(excluding|not including|without|except|other than|apart from)\s+(any\s+)?internships?\b|\binternships?\s+(excluded|not included|(do not|don['’]t) count)\b/i;
+
+/**
+ * A job that's an internship, by its title: "Deck intern", "Co-op student", and the names some
+ * trades and countries give one: "Summer Analyst", "Industrial Placement", "Year in Industry".
+ * "Placement" alone isn't one, since a placement officer finds other people work.
+ */
+const INTERNSHIP =
+  /\b(interns?|internships?|co-?op|summer (analyst|associate)|(industrial|work|summer|sandwich|year-long) placement|placement (student|year)|year in industry)\b/i;
 
 /** How a skill is named in a years question, the skill being the part each pattern captures. */
 const NAMED: readonly RegExp[] = [
@@ -37,8 +49,13 @@ const NAMED: readonly RegExp[] = [
   /\byears (?:have you )?(?:worked with|been working with|used|been using)\s+(.+?)(?=\s*(?:\?|$|,|\.(?:\s|$)|\())/i,
 ];
 
-/** What a years question asks about: one skill, or all their work. */
-export type YearsAsked = { of: 'skill'; skill: string } | { of: 'all-work' };
+/**
+ * What a years question asks about: one skill, or all their work, and whether it leaves their
+ * internships out.
+ */
+export type YearsAsked = ({ of: 'skill'; skill: string } | { of: 'all-work' }) & {
+  withoutInternships?: true;
+};
 
 /**
  * What a years-of-experience question asks about: the skill it names, or all their work where it
@@ -46,6 +63,14 @@ export type YearsAsked = { of: 'skill'; skill: string } | { of: 'all-work' };
  * all their years.
  */
 export function yearsAsked(label: string): YearsAsked | undefined {
+  const asked = askedAbout(label);
+  return asked !== undefined && WITHOUT_INTERNSHIPS.test(label)
+    ? { ...asked, withoutInternships: true }
+    : asked;
+}
+
+/** What a years question asks about, its internships aside (`yearsAsked`). */
+function askedAbout(label: string): YearsAsked | undefined {
   // Read without a colon or a mark after it, as the classifier reads it: "…with radar:" asks
   // about radar.
   const question = label.trim().replace(/[\s:*]+$/, '');
@@ -144,10 +169,11 @@ const mentions = (job: Profile['experience'][number], skill: string): boolean =>
   namesSkill([job.title, job.summary, ...job.highlights], skill);
 
 /**
- * The months their jobs span: those that name the skill, or all of them where it asks about
- * all their work, with any overlap counted once. A job they're in runs to `now`; one with no end that they
- * aren't in can't be dated, and counts for nothing. None where no job can be counted: a skill only
- * in the skills list has no dates, and fillfree never guesses them.
+ * The months their jobs span: those that name the skill, or all of them where it asks about all
+ * their work, less their internships where it leaves them out, with any overlap counted once. A job
+ * they're in runs to `now`; one with no end that they aren't in can't be dated, and counts for
+ * nothing. None where no job can be counted: a skill only in the skills list has no dates, and
+ * fillfree never guesses them.
  */
 export function monthsWith(
   profile: Profile | undefined,
@@ -155,7 +181,9 @@ export function monthsWith(
   now: Date,
 ): number | undefined {
   const jobs = (profile?.experience ?? []).filter(
-    (job) => asked.of === 'all-work' || mentions(job, asked.skill),
+    (job) =>
+      (asked.of === 'all-work' || mentions(job, asked.skill)) &&
+      !(asked.withoutInternships === true && INTERNSHIP.test(job.title)),
   );
   const today = now.getUTCFullYear() * 12 + now.getUTCMonth();
   const spans = jobs
