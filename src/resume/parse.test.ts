@@ -561,6 +561,32 @@ describe('reading roles and degrees that lead with their dates', () => {
     ]);
   });
 
+  it('reads the dates and a role with no job word over its place as the role, not the place', () => {
+    const roles = parseResume(
+      lines(
+        '# Ada Okafor',
+        '# EXPERIENCE',
+        'Mar 2021 – Present\tProduct Designer, Kumo',
+        'Accra, Ghana',
+        '• Led the redesign of the intake flow.',
+        'Jan 2019 – Feb 2021\tCourier, Swift Parcels',
+        'Kumasi, Ghana',
+        '• Planned the routes for 12 vans.',
+      ),
+    ).profile.experience;
+    expect(roles).toMatchObject([
+      { title: 'Product Designer', company: 'Kumo', location: 'Accra, Ghana', current: true },
+      {
+        title: 'Courier',
+        company: 'Swift Parcels',
+        location: 'Kumasi, Ghana',
+        start: '2019-01',
+        end: '2021-02',
+        highlights: ['Planned the routes for 12 vans.'],
+      },
+    ]);
+  });
+
   it("reads a note led by a year as a note where the section doesn't lead with dates", () => {
     const { profile } = parseResume(
       lines(
