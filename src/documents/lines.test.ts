@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { widthOf, type Face } from './fonts';
+import type * as Fonts from './fonts';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { linesOf, type Line, type Run } from './lines';
+
+/** How many characters have been shaped to measure them, `widthOf` passed through unchanged. */
+const shaped = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./fonts', async (importOriginal) => {
+  const original = await importOriginal<typeof Fonts>();
+  return {
+    ...original,
+    widthOf: (...args: Parameters<typeof original.widthOf>) => {
+      shaped.count += args[1].length;
+      return original.widthOf(...args);
+    },
+  };
+});
 
 const { regular, bold } = INTER_FOR_TESTS;
 
@@ -120,5 +134,25 @@ describe('a paragraph broken into lines', () => {
   it('gives a paragraph with no words no lines', () => {
     expect(linesOf([run('')], 400)).toEqual([]);
     expect(linesOf([run(' \t ')], 400)).toEqual([]);
+  });
+
+  it('measures a line in full where its stretches set apart would mislead', () => {
+    // Inter kerns a hyphen against a capital T, so "A-T" sets narrower whole than in two.
+    const tight = w('A-T');
+    expect(tight).toBeLessThan(w('A-') + w('T'));
+    expect(textsOf(linesOf([run('A-T')], tight))).toEqual(['A-T']);
+    // And sets a hyphen after an asterisk wider before a letter than at a line's end.
+    const apart = w('*-') + w('A');
+    expect(w('*-A')).toBeGreaterThan(apart);
+    expect(textsOf(linesOf([run('*-A')], apart))).toEqual(['*-', 'A']);
+  });
+
+  it('shapes a paragraph under four times over, however many words its lines hold', () => {
+    const text = Array.from({ length: 6 }, () => PARAGRAPH).join(' ');
+    for (const width of [300, 487, 1200]) {
+      shaped.count = 0;
+      linesOf([run(text)], width);
+      expect(shaped.count / text.length, `at ${String(width)}`).toBeLessThan(4);
+    }
   });
 });
