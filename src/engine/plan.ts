@@ -268,6 +268,21 @@ function heardStep(field: Field, { heard }: Answers): Step {
  * holds them; a yes only where they have the years asked for. Where the resume can't date it, or
  * the field would say more than they have, it's the person's: never a model's guess.
  */
+function yearsStep(field: Field, answers: Answers): Step {
+  const topic = 'years';
+  const asked = yearsAsked(field.label);
+  const months =
+    asked === undefined
+      ? undefined
+      : monthsWith(answers.profile, asked, answers.today ?? new Date());
+  if (months === undefined) return { field, topic, by: 'person', why: 'missing' };
+  const words = yearsAnswer(field, months, thresholdAsked(field.label), asksYesOrNo(field.label));
+  const fitted = words === undefined ? undefined : fit(field, words);
+  return fitted === undefined
+    ? { field, topic, by: 'person', why: 'no-fit' }
+    : { field, topic, by: 'code', from: 'profile', fit: fitted };
+}
+
 /**
  * Whether they've worked at the company the application is for, from the companies on their
  * resumes (`workedHere`). A question about another one ("a government agency") is left as one
@@ -286,21 +301,6 @@ function workedHereStep(field: Field, answers: Answers): Step {
   const topic = 'worked-here';
   if ('left' in answer) return { field, topic, by: 'person', why: answer.left };
   return { field, topic, by: 'code', from: 'profile', fit: answer.fit };
-}
-
-function yearsStep(field: Field, answers: Answers): Step {
-  const topic = 'years';
-  const asked = yearsAsked(field.label);
-  const months =
-    asked === undefined
-      ? undefined
-      : monthsWith(answers.profile, asked, answers.today ?? new Date());
-  if (months === undefined) return { field, topic, by: 'person', why: 'missing' };
-  const words = yearsAnswer(field, months, thresholdAsked(field.label), asksYesOrNo(field.label));
-  const fitted = words === undefined ? undefined : fit(field, words);
-  return fitted === undefined
-    ? { field, topic, by: 'person', why: 'no-fit' }
-    : { field, topic, by: 'code', from: 'profile', fit: fitted };
 }
 
 /**

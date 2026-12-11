@@ -523,10 +523,6 @@ const YEARS_KINDS: ReadonlySet<FieldKind> = new Set([
 const KIND_TOPICS: Partial<Record<FieldKind, ProfileTopic>> = { email: 'email', tel: 'phone' };
 
 /**
- * A field about someone other than the person applying: an emergency contact, a reference, a
- * manager, whoever referred them. The person's own details never go in one.
- */
-/**
  * How a question asks whether they work or have worked somewhere: "Have you ever worked for…",
  * "Are you currently, or have you previously, worked at…", "Have you been employed by…". Not
  * "worked with", which is using something: "Have you worked with its plugin API?"
@@ -544,6 +540,10 @@ const WORKED_OTHERS =
 /** Fields that ask it with choices: a yes or a no picked. */
 const WORKED_KINDS: ReadonlySet<FieldKind> = new Set(['select', 'choice', 'combobox', 'listbox']);
 
+/**
+ * A field about someone other than the person applying: an emergency contact, a reference, a
+ * manager, whoever referred them. The person's own details never go in one.
+ */
 const SOMEONE_ELSE =
   /\b(emergency|references?|referees?|referr(al|er|ed)|next of kin|supervisor|manager|spouse|partner|parent|guardian|recruiter)\b/;
 
