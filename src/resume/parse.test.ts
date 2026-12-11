@@ -51,6 +51,8 @@ describe('reading sections', () => {
     expect(sectionOf('Professional Summary')).toBe('summary');
     expect(sectionOf('Technical Skills')).toBe('skills');
     expect(sectionOf('Licenses & Certifications')).toBe('certifications');
+    // As fillfree's own resumes head it, in British English.
+    expect(sectionOf('Certificates')).toBe('certifications');
     expect(sectionOf('Senior Product Designer, Parcel')).toBeUndefined();
   });
 

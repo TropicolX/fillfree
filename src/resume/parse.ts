@@ -44,7 +44,8 @@ const SECTION_NAMES: Readonly<Record<SectionKind, RegExp>> = {
   education: /^(education|academic background|qualifications)$/i,
   skills: /^(((technical|core|key) )?skills( (and|&) tools)?|tools|technologies|expertise)$/i,
   projects: /^((selected |personal |side )?projects)$/i,
-  certifications: /^(certifications?|licen[cs]es( (and|&) certifications)?|courses)$/i,
+  certifications:
+    /^(certifications?|certificates?|licen[cs]es( (and|&) certifications)?|courses)$/i,
   languages: /^languages?$/i,
   contact: /^(contact( details)?|details|personal details)$/i,
   other:
