@@ -50,18 +50,15 @@ const said = (words: string): Reading => ({
 const DECLINE =
   /\b(prefer not|decline|don t (wish|want)|do not (wish|want)|choose not|rather not|not to (say|answer|disclose|specify|self identify))\b/;
 
-const DECLINED: Reading = { exact: DECLINE, within: DECLINE };
-
 /**
  * How each answer picked from a list reads among a form's options, by its question. "Prefer not
- * to say" is any way of declining.
+ * to say" is any way of declining (`declined`).
  */
 const READS: Readonly<Partial<Record<Standing['topic'], Readonly<Record<string, Reading>>>>> = {
   gender: {
     woman: { exact: /^(woman|female|f)$/, within: /\b(woman|female)\b/ },
     man: { exact: /^(man|male|m)$/, within: /\b(man|male)\b/ },
     'non-binary': said('non binary'),
-    'not-say': DECLINED,
   },
   orientation: {
     straight: said('straight|heterosexual'),
@@ -71,7 +68,6 @@ const READS: Readonly<Partial<Record<Standing['topic'], Readonly<Record<string, 
     queer: said('queer'),
     asexual: said('asexual'),
     pansexual: said('pansexual|pan'),
-    'not-say': DECLINED,
   },
   religion: {
     // "None" only as the whole label: "None of the above" isn't it.
@@ -85,18 +81,13 @@ const READS: Readonly<Partial<Record<Standing['topic'], Readonly<Record<string, 
     jewish: said('jewish|judaism'),
     buddhist: said('buddhist|buddhism'),
     sikh: said('sikh|sikhism'),
-    'not-say': DECLINED,
   },
   // "She/her/hers" is "she her hers"; "She/they" is neither she/her nor they/them.
   pronouns: {
     she: { exact: /^she( her( hers)?)?$/, within: /\bshe her\b/ },
     he: { exact: /^he( him( his)?)?$/, within: /\bhe him\b/ },
     they: { exact: /^they( them( theirs)?)?$/, within: /\bthey them\b/ },
-    'not-say': DECLINED,
   },
-  transgender: { 'not-say': DECLINED },
-  disability: { 'not-say': DECLINED },
-  veteran: { 'not-say': DECLINED },
 };
 
 /** Yes and no to a status, when the options don't start with "yes" or "no". */
@@ -132,12 +123,35 @@ const asksProtected = (field: Field) =>
 const optionFit = (option: FieldOption | undefined): Fit | undefined =>
   option === undefined ? undefined : { kind: 'option', option, sure: true };
 
+/** Boxes of a "tick all that apply" group to tick, where there are any. */
+const ticksFit = (options: readonly FieldOption[] | undefined): Fit | undefined =>
+  options === undefined || options.length === 0
+    ? undefined
+    : { kind: 'ticks', options: [...options], sure: true };
+
+/**
+ * "Prefer not to say", fitted: any way of declining in a list, the one box that declines in a
+ * "tick all that apply" group, or the words in a text field.
+ */
+function declined(field: Field): Fit | undefined {
+  if (OPTION_KINDS.has(field.kind)) return optionFit(optionSaying(field, DECLINE, DECLINE));
+  if (field.kind === 'checkboxes') {
+    const box = optionSaying(field, DECLINE, DECLINE);
+    return ticksFit(box === undefined ? undefined : [box]);
+  }
+  return fit(field, 'Prefer not to say');
+}
+
 /**
  * An answer picked from a list, fitted: its words in a text field, or its option in a list. A
- * yes or no to a status is an option starting with the word, or one saying it.
+ * yes or no to a status is an option starting with the word, or one saying it. In a "tick all
+ * that apply" group only a decline is ticked: one answer may not be all that applies.
  */
 function picked(field: Field, answer: Standing, status?: Status): Fit | undefined {
   const choice = answer.choice;
+  if (choice === 'not-say' || field.kind === 'checkboxes') {
+    return choice === 'not-say' ? declined(field) : undefined;
+  }
   if (status === 'veteran' && choice === 'yes' && asksProtected(field)) return undefined;
   if (!OPTION_KINDS.has(field.kind)) return fit(field, answerWords(answer));
   if (status !== undefined && (choice === 'yes' || choice === 'no')) {
@@ -153,12 +167,8 @@ function picked(field: Field, answer: Standing, status?: Status): Fit | undefine
 }
 
 /** A yes, a no or "prefer not to say", fitted as a status is. */
-const yesNoOrDecline = (field: Field, choice: 'yes' | 'no' | 'not-say'): Fit | undefined => {
-  if (choice !== 'not-say') return fitYesNo(field, choice === 'yes');
-  return OPTION_KINDS.has(field.kind)
-    ? optionFit(optionSaying(field, DECLINE, DECLINE))
-    : fit(field, 'Prefer not to say');
-};
+const yesNoOrDecline = (field: Field, choice: 'yes' | 'no' | 'not-say'): Fit | undefined =>
+  choice === 'not-say' ? declined(field) : fitYesNo(field, choice === 'yes');
 
 /** Saying someone isn't Hispanic or Latino, in compared text. */
 const NOT_HISPANIC = /\b(not|non) (hispanic|latin[oaxe])( or (hispanic|latin[oaxe]))?\b/g;
@@ -285,6 +295,25 @@ function groupsOption(field: Field, groups: readonly EthnicGroup[]): FieldOption
   return chosen.size === 1 ? [...chosen][0] : undefined;
 }
 
+/**
+ * The groups picked, as a "tick all that apply" group's boxes in the page's order: each group's
+ * own box, Hispanic or Latino only where the form names it. Nothing where a group has no box, or
+ * several.
+ */
+function groupBoxes(field: Field, groups: readonly EthnicGroup[]): FieldOption[] | undefined {
+  const options = compared(field);
+  const hispanic = groups.includes('hispanic');
+  const open = options.filter(({ notHispanic }) => !(hispanic && notHispanic));
+  const named = saying(options, GROUPS.hispanic).length > 0;
+  const boxes = new Set<FieldOption>();
+  for (const group of groups.filter((each) => each !== 'hispanic' || named)) {
+    const [box, ...more] = saying(open, GROUPS[group]);
+    if (box === undefined || more.length > 0) return undefined;
+    boxes.add(box.option);
+  }
+  return field.options.filter((option) => boxes.has(option));
+}
+
 type EthnicityAnswer = Extract<Standing, { topic: 'ethnicity' }>;
 
 /**
@@ -295,7 +324,8 @@ type EthnicityAnswer = Extract<Standing, { topic: 'ethnicity' }>;
 function ethnicityFit(field: Field, answer: EthnicityAnswer): Fit | undefined {
   if (OF_COLOUR.test(plain(askedIn(field)))) return undefined;
   const groups = answer.groups;
-  if (groups === undefined) return yesNoOrDecline(field, 'not-say');
+  if (groups === undefined) return declined(field);
+  if (field.kind === 'checkboxes') return ticksFit(groupBoxes(field, groups));
   const options = compared(field);
   if (asksHispanic(field, options)) {
     const yes = groups.includes('hispanic');

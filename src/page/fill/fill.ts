@@ -136,7 +136,7 @@ export async function fill(field: Field, fitted: Fit, ids: ElementIds): Promise<
       : typeInto(element, fitted.text);
   }
   // A box is ticked by `tick`, never here (answer.ts sends it there).
-  if (fitted.kind === 'tick') return { done: false, why: 'gone' };
+  if (fitted.kind === 'tick' || fitted.kind === 'ticks') return { done: false, why: 'gone' };
   if (element instanceof HTMLSelectElement && locked(element)) {
     return { done: false, why: 'locked' };
   }

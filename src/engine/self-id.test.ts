@@ -140,6 +140,52 @@ describe('ethnicity from the groups that describe them', () => {
     expect(picked(noMixed, 'ethnicity', ofGroups('indigenous'))).toBeUndefined();
   });
 
+  it('ticks each group’s own box where a form says to tick all that apply', () => {
+    const boxes = asked(
+      'Race (select all that apply)',
+      [
+        'American Indian or Alaska Native',
+        'Asian',
+        'Black or African American',
+        'Hispanic or Latino',
+        'White',
+        'I don’t wish to answer',
+      ],
+      { kind: 'checkboxes' },
+    );
+    expect(picked(boxes, 'ethnicity', ofGroups('white', 'black'))).toBe(
+      'Black or African American, White',
+    );
+    expect(picked(boxes, 'ethnicity', ofGroups('hispanic', 'white'))).toBe(
+      'Hispanic or Latino, White',
+    );
+    expect(picked(boxes, 'ethnicity', DECLINED)).toBe('I don’t wish to answer');
+    // A group with no box of its own, or several, is theirs to tick.
+    expect(picked(boxes, 'ethnicity', ofGroups('white', 'pacific'))).toBeUndefined();
+    const split = asked(
+      'Ethnic group (tick all that apply)',
+      SPLIT.options.map(({ label }) => label),
+      {
+        kind: 'checkboxes',
+      },
+    );
+    expect(picked(split, 'ethnicity', ofGroups('asian'))).toBeUndefined();
+    // One answer to another question may not be all that applies: only a decline is ticked.
+    const orientation = asked(
+      'Sexual orientation (select all that apply)',
+      ['Gay', 'Queer', 'Prefer not to say'],
+      {
+        kind: 'checkboxes',
+      },
+    );
+    expect(
+      picked(orientation, 'sexual-orientation', [{ topic: 'orientation', choice: 'gay' }]),
+    ).toBeUndefined();
+    expect(
+      picked(orientation, 'sexual-orientation', [{ topic: 'orientation', choice: 'not-say' }]),
+    ).toBe('Prefer not to say');
+  });
+
   it('writes the groups in a text field, and never answers being a person of colour', () => {
     const box = asked('Ethnicity', [], { kind: 'text' });
     expect(picked(box, 'ethnicity', ofGroups('white', 'black'))).toBe('Black or African, White');

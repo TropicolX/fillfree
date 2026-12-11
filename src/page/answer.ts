@@ -22,6 +22,13 @@ import type { ElementIds } from './snapshot/ids';
 function takes(field: Field, fitted: Fit): boolean {
   if (fitted.kind === 'text') return takesText(field);
   if (fitted.kind === 'tick') return field.kind === 'checkbox' || field.kind === 'switch';
+  // A group's boxes, each one of its own by the element it was read from.
+  if (fitted.kind === 'ticks') {
+    return (
+      field.kind === 'checkboxes' &&
+      fitted.options.every(({ id }) => field.options.some((option) => option.id === id))
+    );
+  }
   // A custom list's choices aren't on the page until it's opened: the fill opens it, and
   // presses only an option of that list that says the choice's words.
   if (field.kind === 'combobox' && field.options.length === 0) return true;
@@ -70,8 +77,10 @@ export function pageHandlers(
       if (ours && holdsValue(field) && field.kind === 'combobox' && fit.kind === 'text') {
         return { done: false, why: 'not-yet' };
       }
-      // A lone box is ticked as a card ticks one, and nothing of the person's is unticked.
+      // A lone box, or a group's named boxes, is ticked as a card ticks them, and nothing of the
+      // person's is unticked.
       if (fit.kind === 'tick') return tick(field, undefined, ids);
+      if (fit.kind === 'ticks') return tick(field, fit.options, ids);
       return fill(field, fit, ids);
     },
     tickBoxes: ({ id, boxes }) => {
