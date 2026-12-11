@@ -1,4 +1,5 @@
 import type { BankRepository } from '../../bank/repository';
+import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
 import { fitter, type JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
@@ -8,6 +9,13 @@ import { profileInUse, type AnswerSources } from '../answers';
 /** A job's fit from what its posting asks, against the profile in use (`fitter`). */
 export type FitOf = (asks: PostingAsks) => JobFit | undefined;
 
+/** The fit against the profile in use, and which profile that is. */
+export interface FitInUse {
+  of: FitOf;
+  /** The profile's name, where more than one is kept, so it says which; else none. */
+  named?: string | undefined;
+}
+
 /** Each job's posting as kept, by the jobs' ids, in their order: none where it has none. */
 export type PostingsOf = (ids: readonly string[]) => Promise<readonly (KeptPosting | undefined)[]>;
 
@@ -16,15 +24,23 @@ export type PostingsOf = (ids: readonly string[]) => Promise<readonly (KeptPosti
  * there's no profile in use, or it has nothing to measure.
  */
 export async function fitInUse(
-  stores: Pick<AnswerSources, 'settings' | 'profiles'> & {
+  stores: Pick<AnswerSources, 'settings'> & {
+    profiles: Pick<ProfilesRepository, 'get' | 'count'>;
     bank: Pick<BankRepository, 'nextRoleFor'>;
   },
   now: Date,
-): Promise<FitOf | undefined> {
+): Promise<FitInUse | undefined> {
   const profile = await profileInUse(stores);
   if (profile === undefined) return undefined;
-  const wants = (await stores.bank.nextRoleFor(profile.id).catch(() => undefined))?.words;
-  return fitter({ profile, ...(wants !== undefined && wants !== '' && { wants }), now });
+  const [wants, kept] = await Promise.all([
+    stores.bank.nextRoleFor(profile.id).then(
+      (next) => next?.words,
+      () => undefined,
+    ),
+    stores.profiles.count().catch(() => 1),
+  ]);
+  const of = fitter({ profile, ...(wants !== undefined && wants !== '' && { wants }), now });
+  return of && { of, ...(kept > 1 && { named: profile.name }) };
 }
 
 /**

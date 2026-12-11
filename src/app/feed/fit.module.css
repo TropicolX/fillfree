@@ -1,0 +1,79 @@
+/* A job's fit on its detail: three short lists, each under a heading in the field-label type, and
+   where it was worked out in the muted small type. */
+
+.fit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  margin: 0;
+  font: var(--type-field-label);
+}
+
+.points,
+.gaps,
+.words {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points,
+.gaps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font: var(--type-body-wrap);
+}
+
+/* What fits: a check in the accent before each, level with its first line. */
+.point {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.check {
+  flex: none;
+  width: var(--icon-state);
+  height: var(--icon-state);
+  margin-top: var(--icon-state-first-line);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+
+/* Its words the profile doesn't use, as Profiles shows skills: a long one wraps in its pill. */
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.word {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--chip-height);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--canvas);
+  color: var(--panel-text);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.whence {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

@@ -12,8 +12,8 @@ import { keyOf, wordsOf, type PostingAsks, type Term } from './asks';
 
 /** Something the profile has that the job asks for. */
 export type FitPoint =
-  /** One of their roles, or their headline or what they want next, is the job's title. */
-  | { kind: 'title'; title: string }
+  /** One of their roles, or their headline or what they want next, has the job's title. */
+  | { kind: 'title'; title: string; from: 'role' | 'headline' | 'wants' }
   /** Key terms of the posting the profile has, the heaviest first, three at most. */
   | { kind: 'terms'; terms: readonly string[] }
   | { kind: 'years'; have: number; asked: number }
@@ -103,11 +103,11 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     ...profile.education.flatMap((school) => [school.degree, school.field, ...school.highlights]),
   ]);
   const titles = [
-    ...profile.experience.map((role) => role.title),
-    profile.headline,
-    wants ?? '',
-  ].filter((title) => title !== '');
-  const titleSets = titles.map((title) => new Set(keyOf(wordsOf(title)).split(' ')));
+    ...profile.experience.map((role) => ({ title: role.title, from: 'role' as const })),
+    { title: profile.headline, from: 'headline' as const },
+    { title: wants ?? '', from: 'wants' as const },
+  ].filter(({ title }) => title !== '');
+  const titleSets = titles.map(({ title }) => new Set(keyOf(wordsOf(title)).split(' ')));
   const years = yearsWith(profile, { of: 'all-work' }, now);
   const degrees = profile.education
     .map((school) => degreeLevel(school.degree))
@@ -134,8 +134,8 @@ export function fitter({ profile, wants, now }: FitAgainst) {
       (words) => asks.title.filter((word) => words.has(word)).length / asks.title.length,
     );
     const titleShare = asks.title.length === 0 ? undefined : Math.max(0, ...shared);
-    const whole = shared.findIndex((share) => share === 1);
-    if (whole !== -1) fits.push({ kind: 'title', title: titles[whole] ?? '' });
+    const whole = titles[shared.findIndex((share) => share === 1)];
+    if (whole !== undefined) fits.push({ kind: 'title', ...whole });
 
     // The key terms, by weight: those it asks for, where it says what it asks.
     const anyAsked = asks.terms.some((term) => term.asked);

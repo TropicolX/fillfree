@@ -18,7 +18,7 @@ import {
 import type { KeptPosting } from '../../jobs/postings';
 import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
-import type { FitOf, PostingsOf } from './fit-scores';
+import type { FitInUse, PostingsOf } from './fit-scores';
 import { JobsPage } from './JobsPage';
 import type { SavedSearchServices } from './SavedSearches';
 
@@ -118,9 +118,14 @@ function savedOf(initial: SavedSearch[] = []) {
 }
 
 /** No profile in use, so no fits. */
-const NO_FIT: { fitAgainst: () => Promise<FitOf | undefined>; postings: PostingsOf } = {
+const NO_FIT: {
+  fitAgainst: () => Promise<FitInUse | undefined>;
+  postings: PostingsOf;
+  resumeVisit: string;
+} = {
   fitAgainst: () => Promise.resolve(undefined),
   postings: (ids) => Promise.resolve(ids.map(() => undefined)),
+  resumeVisit: 'https://setup.example/#/resume',
 };
 
 function show(
@@ -202,13 +207,16 @@ describe('the feed’s page', () => {
     ]);
     const asked: string[][] = [];
     const fit = {
+      ...NO_FIT,
       fitAgainst: () =>
-        Promise.resolve<FitOf>((asks) => ({
-          score: JSON.stringify(asks).includes('tidal') ? 82 : 54,
-          fits: [],
-          gaps: [],
-          words: [],
-        })),
+        Promise.resolve<FitInUse>({
+          of: (asks) => ({
+            score: JSON.stringify(asks).includes('tidal') ? 82 : 54,
+            fits: [],
+            gaps: [],
+            words: [],
+          }),
+        }),
       postings: (ids: readonly string[]) => {
         asked.push([...ids]);
         return Promise.resolve(ids.map((id) => kept.get(id)));
@@ -1000,6 +1008,121 @@ describe('a job’s detail', () => {
     } finally {
       await page.viewport(414, 896);
     }
+  });
+
+  /** Each job's posting as kept: a line of its own where it has words, none where it has none. */
+  const postingsOf =
+    (kept: Record<string, readonly string[]>): PostingsOf =>
+    (ids) =>
+      Promise.resolve(
+        ids.map((id) => {
+          const lines = kept[id];
+          return lines === undefined
+            ? undefined
+            : {
+                jobId: id,
+                from: `lever|practice/${id}`,
+                stamp: '0'.repeat(64),
+                parts: lines.length === 0 ? [] : [{ headings: ['What you bring'], lines }],
+              };
+        }),
+      );
+
+  it('shows its fit before its posting: what fits, what it doesn’t show, its words, and where it was worked out', async () => {
+    const fit = {
+      ...NO_FIT,
+      postings: postingsOf({ j1200: ['Tidal modelling and route planning'] }),
+      fitAgainst: () =>
+        Promise.resolve<FitInUse>({
+          named: 'Pilotage roles',
+          of: () => ({
+            score: 82,
+            fits: [
+              { kind: 'title', title: 'Senior Harbour Pilot', from: 'role' },
+              { kind: 'terms', terms: ['tidal modelling', 'route planning'] },
+              { kind: 'years', have: 8, asked: 5 },
+            ],
+            gaps: [
+              { kind: 'degree', asked: 'master' },
+              { kind: 'language', language: 'Norwegian' },
+            ],
+            words: ['ECDIS', 'Bridge resource management'],
+          }),
+        }),
+    };
+    history.replaceState(null, '', '#/jobs/j1200');
+    show(() => Promise.resolve([listed(1_200)]), 0, undefined, undefined, undefined, fit);
+
+    const fits = article().getByRole('heading', { name: 'What fits', level: 3 });
+    await expect.element(fits).toBeVisible();
+    await expect.element(article()).toMatchTextContent(/Posted 3 days ago\s*Fit 82 of 100/);
+    await expect
+      .element(article())
+      .toMatchTextContent(
+        new RegExp(
+          [
+            'Add to queue',
+            'What fits',
+            'Your roles include Senior Harbour Pilot, its title\\.',
+            'Tidal modelling and route planning, which it asks for\\.',
+            '8 years in your roles; it asks for 5\\.',
+            'What it asks for that your profile doesn’t show',
+            'A master’s degree\\.Norwegian\\.',
+            'Words it uses that your profile doesn’t',
+            'ECDIS\\s*Bridge resource management',
+            'Worked out on this device, from Pilotage roles and the posting\\.',
+            'What you bring',
+          ].join('.*'),
+        ),
+      );
+    // A word is to look at, not a way on.
+    await expect
+      .element(article().getByRole('listitem').filter({ hasText: 'ECDIS' }))
+      .not.toMatchTextContent(/Remove|Add/);
+  });
+
+  it('says why where it has no fit: no profile to measure, only a title, or too little', async () => {
+    const postings = postingsOf({ j1200: [], j1201: ['Work at sea'] });
+    history.replaceState(null, '', '#/jobs/j1200');
+    show(
+      () => Promise.resolve([listed(1_200), listed(1_201)]),
+      0,
+      undefined,
+      undefined,
+      undefined,
+      {
+        ...NO_FIT,
+        postings,
+      },
+    );
+    await expect
+      .element(article())
+      .toMatchTextContent(/Add your resume to see how each job fits you\./);
+    await expect
+      .element(article().getByRole('link', { name: 'Add your resume' }))
+      .toHaveAttribute('href', 'https://setup.example/#/resume');
+
+    root?.unmount();
+    document.body.replaceChildren();
+    show(
+      () => Promise.resolve([listed(1_200), listed(1_201)]),
+      0,
+      undefined,
+      undefined,
+      undefined,
+      {
+        ...NO_FIT,
+        postings,
+        fitAgainst: () => Promise.resolve<FitInUse>({ of: () => undefined }),
+      },
+    );
+    await expect
+      .element(article())
+      .toMatchTextContent(/Its board gave only the title, so there’s no fit to work out\./);
+    location.hash = '#/jobs/j1201';
+    await expect
+      .element(page.getByRole('article', { name: 'Fleet Planner 1201' }))
+      .toMatchTextContent(/Its posting says too little to work out a fit\./);
   });
 
   it('says so where the job isn’t in the list', async () => {

@@ -25,7 +25,7 @@ import { openOf, useOpen } from '../router';
 import type { NewJobs } from '../new-jobs';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
-import { FitScores, type FitOf, type PostingsOf } from './fit-scores';
+import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { JobDetail } from './JobDetail';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { SaveSearch } from './SaveSearch';
@@ -96,19 +96,28 @@ export interface FeedServices {
   /** The searches the person saved. */
   searches: SavedSearchServices;
   /** The fit against the profile in use, read once a look: none where there's no profile. */
-  fitAgainst: () => Promise<FitOf | undefined>;
+  fitAgainst: () => Promise<FitInUse | undefined>;
   /** Each job's posting as kept, for its fit. */
   postings: PostingsOf;
+  /** Setup's resume step, for a job's fit where there's no profile to measure against. */
+  resumeVisit: string;
 }
 
 type Shown =
   | { is: 'loading' }
   | { is: 'failed' }
   /**
-   * The jobs as read at `readAt`, the person's last look before this one, `since`, and the jobs'
-   * fits, where there's a profile to measure them against.
+   * The jobs as read at `readAt`, the person's last look before this one, `since`, and the fit
+   * against the profile in use, with each job's score, where there's a profile to measure.
    */
-  | { is: 'shown'; jobs: Job[]; since: number; readAt: number; scores?: FitScores | undefined };
+  | {
+      is: 'shown';
+      jobs: Job[];
+      since: number;
+      readAt: number;
+      fit?: FitInUse | undefined;
+      scores?: FitScores | undefined;
+    };
 
 export function JobsPage({
   jobs,
@@ -120,6 +129,7 @@ export function JobsPage({
   searches,
   fitAgainst,
   postings,
+  resumeVisit,
 }: FeedServices) {
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
@@ -208,9 +218,9 @@ export function JobsPage({
         // Seen as the jobs were read, not after: one kept in between is still new, and comes in
         // with "Show new jobs".
         fresh.seen(all[0]?.createdAt ?? since);
-        const scores = fit && new FitScores(fit, postings);
+        const scores = fit && new FitScores(fit.of, postings);
         if (!gone.signal.aborted) {
-          setShown({ is: 'shown', jobs: all, since, readAt: Date.now(), scores });
+          setShown({ is: 'shown', jobs: all, since, readAt: Date.now(), fit, scores });
         }
       } catch {
         if (!gone.signal.aborted) setShown({ is: 'failed' });
@@ -268,7 +278,8 @@ export function JobsPage({
     <JobDetail
       key={id}
       job={shown.jobs.find((each) => each.id === id) ?? 'gone'}
-      scores={shown.scores}
+      fit={shown.fit}
+      resumeVisit={resumeVisit}
       postings={postings}
       readAt={shown.readAt}
       back={jobsAddress(search)}

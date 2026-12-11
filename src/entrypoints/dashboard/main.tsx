@@ -409,6 +409,7 @@ async function start() {
           : queue.add([{ jobId: job.id, address, title: job.title }]);
       },
       fitAgainst: () => fitInUse({ ...profileStores, bank }, new Date()),
+      resumeVisit: browser.runtime.getURL(resumeVisit()),
       postings: (ids) => getDb().postings.bulkGet([...ids]),
       searches: {
         saved: live(() => settings.get('savedSearches'), []),

@@ -62,6 +62,13 @@ describe('a job’s fit against a profile', () => {
     expect(fitOf(navigator, asks)?.score).toBe(38);
     expect(fitOf(navigator, asks, 'A fleet planner role')?.score).toBe(100);
     expect(fitOf(profileOf({ headline: 'Planner' }), asks)?.score).toBe(69);
+    // And says which has it.
+    expect(fitOf(profileOf({ headline: 'Fleet planner and navigator' }), asks)?.fits).toEqual([
+      { kind: 'title', title: 'Fleet planner and navigator', from: 'headline' },
+    ]);
+    expect(fitOf(navigator, asks, 'A fleet planner role')?.fits).toEqual([
+      { kind: 'title', title: 'A fleet planner role', from: 'wants' },
+    ]);
   });
 
   it('leaves out of the number a part the posting doesn’t say', () => {
@@ -103,7 +110,7 @@ describe('a job’s fit against a profile', () => {
     const skills = ['ECDIS', 'AIS', 'Sonar'].map((name) => ({ id: name, name }));
     const profile = profileOf({ ...PLANNER, skills });
     expect(fitOf(profile, asks)?.fits).toEqual([
-      { kind: 'title', title: 'Fleet Planner' },
+      { kind: 'title', title: 'Fleet Planner', from: 'role' },
       { kind: 'terms', terms: ['ECDIS', 'Route planning', 'Sonar'] },
       { kind: 'years', have: 8, asked: 5 },
     ]);
