@@ -113,44 +113,113 @@ function lineOf(
 /** A point's billionth, for widths that sum to the line's width exactly but for rounding. */
 const ROUNDING = 1e-9;
 
+/** A place a line may end, before grapheme `at`, and whether it must. */
+interface Stop {
+  readonly at: number;
+  readonly must: boolean;
+}
+
+/** A stretch of graphemes set on its own: as wide as it ends a line, and as wide with its space. */
+interface Span {
+  readonly bare: number;
+  readonly spaced: number;
+}
+
 /**
  * `runs` as lines no wider than `width` points, but for a single grapheme wider than that. A width
  * below 0, or not a number, is 0: a grapheme a line.
+ *
+ * A line takes every word that fits. Measuring it in full from its start at each word would shape
+ * its text again and again, so each stretch between two places a line may end is measured once, on
+ * its own. A line is about as wide as its stretches together, which says where it likely ends, and
+ * only there is it measured in full: where it ends and one stretch further.
  */
 export function linesOf(runs: readonly Run[], width: number): Line[] {
   const graphemes = graphemesOf(runs);
   // An empty stretch always fits, so each pass below ends with something on a line.
   const room = Number.isNaN(width) ? 0 : Math.max(0, width);
-  const fits = (from: number, to: number) =>
-    lineOf(runs, graphemes, from, to).width <= room + ROUNDING;
+  const lineTo = (from: number, to: number) => lineOf(runs, graphemes, from, to);
+  const fits = (line: Line) => line.width <= room + ROUNDING;
+
+  const stops: Stop[] = [];
+  graphemes.forEach((_, at) => {
+    const kind = breakAfter(graphemes, at);
+    if (kind !== undefined || at === graphemes.length - 1) {
+      stops.push({ at: at + 1, must: kind === 'must' });
+    }
+  });
+  const stopAt = (index: number) => stops[index]?.at ?? graphemes.length;
+  /** Where the stretch up to stop `index` starts. */
+  const startOf = (index: number) => (index === 0 ? 0 : stopAt(index - 1));
+
+  const spaces = new Map<number, number>();
+  const spanOf = (from: number, to: number): Span => {
+    const bare = lineTo(from, to).width;
+    const last = graphemes[to - 1];
+    const run = last?.text === ' ' ? runs[last.run] : undefined;
+    if (last === undefined || run === undefined) return { bare, spaced: bare };
+    const space = spaces.get(last.run) ?? widthOf(run.face, ' ', run.size);
+    spaces.set(last.run, space);
+    return { bare, spaced: bare + space };
+  };
+  const spans = stops.map(({ at }, index) => spanOf(startOf(index), at));
+
   const lines: Line[] = [];
   let start = 0;
-  let end = 0;
-  for (let at = 0; at < graphemes.length; at += 1) {
-    const kind = breakAfter(graphemes, at);
-    if (kind === undefined && at < graphemes.length - 1) continue;
-    const stop = at + 1;
-    if (!fits(start, stop)) {
-      if (end > start) {
-        lines.push(lineOf(runs, graphemes, start, end));
-        start = end;
+  let next = 0;
+  // A line's first stretch, from where the line starts: the rest of a word cut on the line before.
+  const spanAt = (index: number): Span =>
+    index === next && start !== startOf(index)
+      ? spanOf(start, stopAt(index))
+      : (spans[index] ?? spanOf(startOf(index), stopAt(index)));
+  while (next < stops.length) {
+    // The line may end at any stop up to the first it must end at.
+    let last = next;
+    while (last < stops.length - 1 && stops[last]?.must !== true) last += 1;
+    // Where its stretches together say it ends.
+    let at = next;
+    let sum = 0;
+    for (let stop = next; stop <= last; stop += 1) {
+      const { bare, spaced } = spanAt(stop);
+      if (sum + bare > room + ROUNDING) break;
+      at = stop;
+      sum += spaced;
+    }
+    // In full: on while one stretch further fits too, or back until it fits.
+    let line: Line | undefined = lineTo(start, stopAt(at));
+    if (fits(line)) {
+      for (let further = at + 1; further <= last; further += 1) {
+        const longer = lineTo(start, stopAt(further));
+        if (!fits(longer)) break;
+        at = further;
+        line = longer;
       }
-      while (!fits(start, stop)) {
-        let cut = start + 1;
-        while (cut < stop && fits(start, cut + 1)) cut += 1;
-        // The spaces and the break after the cut end its line, as at any break, not start the next.
-        while (cut < stop && /^[ \n]$/.test(graphemes[cut]?.text ?? '')) cut += 1;
-        lines.push(lineOf(runs, graphemes, start, cut));
-        start = cut;
+    } else {
+      line = undefined;
+      while (line === undefined && at > next) {
+        at -= 1;
+        const shorter = lineTo(start, stopAt(at));
+        if (fits(shorter)) line = shorter;
       }
     }
-    end = stop;
-    // Unless a cut's line took the break already.
-    if (kind === 'must' && end > start) {
-      lines.push(lineOf(runs, graphemes, start, end));
-      start = end;
+    if (line !== undefined) {
+      lines.push(line);
+      start = stopAt(at);
+      next = at + 1;
+      continue;
     }
+    // Not even the first stretch fits: a word wider than the line, cut as late as it fits.
+    const stop = stopAt(next);
+    while (!fits(lineTo(start, stop))) {
+      let cut = start + 1;
+      while (cut < stop && fits(lineTo(start, cut + 1))) cut += 1;
+      // The spaces and the break after the cut end its line, as at any break, not start the next.
+      while (cut < stop && /^[ \n]$/.test(graphemes[cut]?.text ?? '')) cut += 1;
+      lines.push(lineTo(start, cut));
+      start = cut;
+    }
+    // Unless a cut's line took the break already, what's left of the word starts the next line.
+    if (start === stop) next += 1;
   }
-  if (end > start) lines.push(lineOf(runs, graphemes, start, end));
   return lines;
 }
