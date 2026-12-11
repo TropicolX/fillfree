@@ -1,16 +1,19 @@
 import { leftoverFor, leftoverTyped } from '../companies/leftover';
-import { isNeverGuessed, type Topic } from '../engine/classify';
-import { fitWords, plain, type Fit } from '../engine/fit';
+import { isNeverGuessed, isPrivate, type Topic } from '../engine/classify';
+import { fit, fitWords, holdsValue, isPlaceholder, plain, type Fit } from '../engine/fit';
 import { plan, type Answers, type Step } from '../engine/plan';
 import { runOn, type CodeStep, type FormPage } from '../engine/run';
+import { monthsWith, yearsAsked, yearsWords } from '../engine/years';
 import { createClient, MessageError, type Transport } from '../messaging/protocol';
 import { PageContract } from '../page/contract';
 import type { FillResult } from '../page/fill/basics';
 import type { Field } from '../page/snapshot/fields';
 import { assessmentIn, assessmentStartedBy } from '../questions/assessment';
+import { agrees, isAgreement } from '../questions/agreement';
 import { noAiAsked } from '../research/no-ai';
+import type { ClosedAsked, Picked } from '../writing/picks';
 import type { AgentElement, Came } from './action';
-import type { AgentPage, Outcome } from './loop';
+import type { AgentPage, AskedField, Outcome } from './loop';
 import type { Found } from './policy';
 import { elementOf, oneLine } from './view';
 
@@ -74,11 +77,30 @@ export interface Driving {
     signal?: AbortSignal,
   ) => Promise<readonly Drafted[]>;
   /**
+   * Picks the closed questions on the page at an address that the person's resume answers, on
+   * their AI, for code to fill before the model's turn: the choices for each, by its field. A
+   * question it leaves is the person's, never the model's. Nothing where their AI couldn't be
+   * asked, and the model has them, as without it. Left out, the model answers them.
+   */
+  picks?: (
+    closed: readonly ClosedAsked[],
+    address: string,
+    signal?: AbortSignal,
+  ) => Promise<readonly Picked[] | undefined>;
+  /**
+   * The ids of the resume's jobs that were the kind of work applied for, named by their AI, for
+   * years in the kind of role on the page at an address: code adds up their dates. Asked once a
+   * run, and only of a page that asks such a question. Nothing where their AI couldn't be asked:
+   * the question is then the person's, as it is where none is named. Left out, it's always the
+   * person's.
+   */
+  jobsLike?: (address: string, signal?: AbortSignal) => Promise<readonly string[] | undefined>;
+  /**
    * The questions on the page at an address, by its plan, that only the person can answer and
    * nothing asked them before the start, for the run to stop for (`runAsks`). Left out, it stops
    * for none.
    */
-  asks?: (steps: readonly Step[], address: string) => Promise<readonly string[]>;
+  asks?: (steps: readonly Step[], address: string) => Promise<readonly AskedField[]>;
   /** How the driver waits between looks; a test's own, to run without a clock. */
   wait?: (ms: number) => Promise<void>;
 }
@@ -138,83 +160,156 @@ const SENT_WAIT = 10_000;
 
 /**
  * Questions code answers from what fillfree knows, and the person where it can't, never the
- * model: how they heard of the job, from where fillfree found it, and their years with a skill,
- * from the resume's dates.
+ * model: how they heard of the job, from where fillfree found it, their years with a skill, from
+ * the resume's dates, and whether they've worked at the company, from the resume's jobs.
  */
-const CODE_OR_THEIRS: readonly Topic[] = ['how-heard', 'years'];
+const CODE_OR_THEIRS: readonly Topic[] = ['how-heard', 'years', 'worked-here'];
 
 /** Kinds of field a model's words are typed into. */
 const TYPED = new Set(['text', 'email', 'tel', 'url', 'number', 'date', 'month', 'longText']);
 /** Kinds of field a model's words choose one of the choices of. */
 const CHOSEN = new Set(['select', 'choice', 'listbox', 'combobox']);
+/** Kinds of field holding a choice: one of a list's, a yes or no, boxes ticked. */
+const CHOICES = new Set([...CHOSEN, 'checkbox', 'checkboxes', 'switch']);
+/**
+ * Whether a question is never the model's, whoever the plan gives it to: one fillfree never
+ * guesses, one code answers or the person does (`CODE_OR_THEIRS`), or an assessment's.
+ */
+const keptFromModel = ({ topic, field }: Step) =>
+  isNeverGuessed(topic) || CODE_OR_THEIRS.includes(topic) || assessmentIn(field) !== undefined;
+/** The choices a lone box is asked with: ticked, or left as it is. */
+const BOX_CHOICES = ['Yes', 'No'];
+/** At most this many picks in a go, each of what the one before brought up on the page. */
+const PICK_ROUNDS = 3;
+/**
+ * A field as a closed question their AI may pick from the resume: a list read with its choices, one
+ * of a few, boxes to tick, or a lone box, asked as yes or no. Never one asking for an agreement
+ * (`agrees`), which no resume answers, nor one with no words to ask by or no choices read.
+ */
+function closedAsked(field: Field): ClosedAsked | undefined {
+  const question = oneLine(field.label || field.group);
+  if (question === '' || agrees(field)) return undefined;
+  if (field.kind === 'checkbox' || field.kind === 'switch') {
+    return { id: field.id, question, choices: BOX_CHOICES, many: false };
+  }
+  const many = field.kind === 'checkboxes';
+  if (!many && (!CHOSEN.has(field.kind) || field.limits.multiple === true)) return undefined;
+  const choices = field.options
+    .filter((option) => !isPlaceholder(option))
+    .map(({ label }) => oneLine(label))
+    .filter((label) => label !== '');
+  return choices.length === 0 ? undefined : { id: field.id, question, choices, many };
+}
+/**
+ * What their AI's choices put into a field: one of its choices, its boxes ticked, or a lone box
+ * ticked for "Yes", none of it sure, so each stays marked for the person to check; a lone box's
+ * "No" leaves it as it is. Nothing where the field no longer has a choice it was asked with.
+ */
+function pickFit(field: Field, choices: readonly string[]): Fit | 'as-is' | undefined {
+  if (field.kind === 'checkbox' || field.kind === 'switch') {
+    return choices[0] === 'Yes' ? { kind: 'tick', sure: false } : 'as-is';
+  }
+  const options = choices.flatMap((choice) => {
+    const option = field.options.find(
+      (each) => !isPlaceholder(each) && oneLine(each.label) === choice,
+    );
+    return option === undefined ? [] : [option];
+  });
+  if (options.length !== choices.length) return undefined;
+  if (field.kind === 'checkboxes') return { kind: 'ticks', options, sure: false };
+  const [option] = options;
+  return option === undefined ? undefined : { kind: 'option', option, sure: false };
+}
 /** A field as it is before anything's in it: no words, no tick, nothing chosen. */
 const emptied = (field: Field): Field => ({
   ...field,
   value: Array.isArray(field.value) ? [] : typeof field.value === 'boolean' ? false : '',
   options: field.options.map((option) => ({ ...option, chosen: false })),
 });
-/** Whether a field holds an answer: words, a choice, or a box ticked. */
-const holdsAnswer = ({ value }: Field) =>
-  Array.isArray(value)
-    ? value.length > 0
-    : typeof value === 'boolean'
-      ? value
-      : value.trim() !== '';
 /**
  * Whether a field holds what a fit puts in: the very words typed, the choice by its words, or the
  * box ticked. Words typed are compared as they are, so one changed is the person's or a model's.
  */
 function holdsFit({ kind, value }: Field, fitted: Fit): boolean {
   if (fitted.kind === 'tick') return value === true;
+  if (fitted.kind === 'ticks') {
+    const labels = fitted.options.map(({ label }) => plain(label));
+    return (
+      Array.isArray(value) &&
+      value.length === labels.length &&
+      value.every((each) => labels.includes(plain(each)))
+    );
+  }
   const words = fitWords(fitted);
   if (Array.isArray(value)) return value.some((each) => plain(each) === plain(words));
   if (typeof value !== 'string') return false;
   return TYPED.has(kind) ? value.trim() === words.trim() : plain(value) === plain(words);
 }
 /**
- * Where each answer on a page came from, and the fields holding new words. An answer is the
- * person's where it's what code would put there from what they told fillfree, as it would fill
- * the form were it empty; anything else is new. A list that shows its choices only once opened
- * is read closed, so which of them code would choose can't be told from the page: it's the
+ * Where each answer on a page came from, and the fields whose new answers hold "Submit for me". An
+ * answer is the person's where it's what code would put there from what they told fillfree, as it
+ * would fill the form were it empty; anything else is new. A list that shows its choices only once
+ * opened is read closed, so which of them code would choose can't be told from the page: it's the
  * person's only where code chose what it holds, in this run or one before (`chosen`), and else
- * new. Words typed that are new are new words: a draft of the model's, or anything else typed.
+ * new. New words typed hold the submit: a draft of the model's, or anything else typed. So does a
+ * new choice a model could have made: never the page's own, as its markup sets it (`byDefault`),
+ * unless the run chose it (`modelChose`); never one on a field only the person answers
+ * (`theirsOnly`, which code keeps a model from filling), unless the run chose it from their AI's
+ * word, as it does years in the kind of role; and never a box agreeing to the employer's terms,
+ * which no profile or saved answer ticks, so it would hold every form that asks one.
  * An unknown always waits for the person (SPEC 2.4).
  */
-function answersIn(fields: readonly Field[], known: Answers, chosen: Chosen) {
+function answersIn(
+  fields: readonly Field[],
+  known: Answers,
+  chosen: Chosen,
+  theirsOnly: ReadonlySet<string>,
+  modelChose: ReadonlySet<string>,
+) {
   const coded = new Map(
     plan(fields.map(emptied), known).flatMap((step) =>
       step.by === 'code' ? [[step.field.id, step] as const] : [],
     ),
   );
-  const came = new Map<string, Came>();
-  const typed = new Set<string>();
-  for (const field of fields) {
-    if (field.locked || !holdsAnswer(field)) continue;
+  const cameTo = (field: Field): Came => {
     if (closed(field)) {
       const was = chosen.get(questionOf(field));
-      came.set(field.id, was?.value === field.value ? was.came : { from: 'new' });
-      continue;
+      return was?.value === field.value ? was.came : { from: 'new' };
     }
     const step = coded.get(field.id);
-    if (step !== undefined && holdsFit(field, step.fit)) {
-      came.set(field.id, cameFrom(step));
-      continue;
+    return step !== undefined && holdsFit(field, step.fit) ? cameFrom(step) : { from: 'new' };
+  };
+  const came = new Map<string, Came>();
+  const held = new Set<string>();
+  for (const field of fields) {
+    if (field.locked || !holdsValue(field)) continue;
+    const from = cameTo(field);
+    came.set(field.id, from);
+    if (from.from !== 'new') continue;
+    const runChose = modelChose.has(questionOf(field));
+    if (
+      TYPED.has(field.kind) ||
+      (CHOICES.has(field.kind) &&
+        (field.byDefault !== true || runChose) &&
+        (!theirsOnly.has(field.id) || runChose) &&
+        !isAgreement(field))
+    ) {
+      held.add(field.id);
     }
-    came.set(field.id, { from: 'new' });
-    if (TYPED.has(field.kind)) typed.add(field.id);
   }
-  return { came, typed };
+  return { came, held };
 }
 /** What the model says to tick a box with. */
 const TICK = /^(ticked|tick|yes|true|checked)$/i;
 
 /** Why a fill or a press didn't take, in words for the model. */
-const WHY: Record<Extract<FillResult, { done: false }>['why'], string> = {
+const WHY: Record<Extract<FillResult, { done: false }>['why'] | 'theirs', string> = {
   gone: 'it is no longer on the page',
   locked: 'it cannot be changed',
   filled: 'it holds an answer already, and nothing there is replaced',
   refused: 'the page did not take it',
   'not-yet': 'fillfree cannot fill this kind of field yet',
+  theirs: "it is the person's to answer: fillfree never answers it",
 };
 
 /** Why words that name other companies the person is applying to aren't put in, for the model. */
@@ -263,6 +358,16 @@ function fitFor(field: Field, value: string): { fit: Fit } | { why: string } {
   return { why: `a ${field.kind} is the person's to fill` };
 }
 
+/** A set of words for each address, made the first time it's asked for. */
+function perAddress() {
+  const sets = new Map<string, Set<string>>();
+  return (address: string) => {
+    const set = sets.get(address) ?? new Set<string>();
+    sets.set(address, set);
+    return set;
+  };
+}
+
 /** The loop's page, driven through fillfree's script in the form's frame. */
 export function drivenPage({
   locate,
@@ -272,6 +377,8 @@ export function drivenPage({
   navigate,
   answeredAt,
   drafts,
+  picks,
+  jobsLike,
   asks,
   wait = (ms) =>
     new Promise((done) => {
@@ -288,6 +395,20 @@ export function drivenPage({
   // What code chose at each address, by each question's words: from the record of a run before,
   // asked once a run, then from each of this run's fills.
   const choices = new Map<string, Promise<Chosen | undefined>>();
+  // The questions the run chose an answer to at each address, the model or code from their AI's
+  // word, by their words: new whatever the page says its markup set later, as a form drawn again
+  // writes its choices in.
+  const modelChoseAt = perAddress();
+  // The closed questions at each address asked of their AI this run, by their words, whatever
+  // came of it, and of those the ones it left, the person's; and the lists that showed nothing
+  // when opened, a typeahead's or one waiting on another answer, with the page's answers then:
+  // they're opened again once those change.
+  const pickAskedAt = perAddress();
+  const pickLeftAt = perAddress();
+  const pickEmptyAt = perAddress();
+  const pickEmptyWhen = new Map<string, string>();
+  // The resume's jobs their AI named as the kind of work applied for, asked once a run.
+  let likeTheRole: Promise<readonly string[] | undefined> | undefined;
   const chosenAt = async (address: string): Promise<Chosen> =>
     (await once(choices, address, async () => {
       // A record that can't be read is none: the run's own choices are still known.
@@ -392,36 +513,44 @@ export function drivenPage({
       // says where fillfree found it, and where it didn't, only they know (SPEC 4.14). And so
       // are their years with a skill: code answers from the resume's dates, never more than they
       // show, and where it can't, only they know (SPEC 4.14's "never overstate"). And an
-      // assessment is theirs to do, answered or not (SPEC 2.4).
+      // assessment is theirs to do, answered or not (SPEC 2.4). And a closed question their AI
+      // left, as their resume doesn't say: a guess is no answer.
       const steps = plan(page.fields, known);
       const assessed = new Set(
         page.fields.filter((field) => assessmentIn(field) !== undefined).map(({ id }) => id),
       );
+      const left = pickLeftAt(page.address);
+      const leftHere = (step: Step) => left.has(questionOf(step.field));
       const guarded = new Set(
-        steps
-          .filter(
-            (step) =>
-              isNeverGuessed(step.topic) ||
-              CODE_OR_THEIRS.includes(step.topic) ||
-              assessed.has(step.field.id),
-          )
-          .map(({ field }) => field.id),
+        steps.filter((step) => keptFromModel(step) || leftHere(step)).map(({ field }) => field.id),
+      );
+      // Of those, the ones whose answers the model is never shown (`PRIVATE_TOPICS`).
+      const withheld = new Set(
+        steps.filter((step) => isPrivate(step.topic)).map(({ field }) => field.id),
       );
       // Of those, the ones still the person's to answer, as the plan says from the field itself:
-      // a box unticked counts, one locked doesn't. How they heard, or their
-      // years, only where the form needs it: one it doesn't is left empty, as they may leave it.
+      // a box unticked counts, one locked doesn't. How they heard, their years, or a question
+      // their AI left, only where the form needs it: one it doesn't is left empty, as they may
+      // leave it.
       const theirs = new Set(
         steps
           .filter(
             (step) =>
-              step.by === 'person' &&
-              (step.why === 'never-guessed' ||
-                step.why === 'assessment' ||
-                (CODE_OR_THEIRS.includes(step.topic) && step.field.required)),
+              (step.by === 'person' &&
+                (step.why === 'never-guessed' ||
+                  step.why === 'assessment' ||
+                  (CODE_OR_THEIRS.includes(step.topic) && step.field.required))) ||
+              (step.by === 'model' && step.field.required && leftHere(step)),
           )
           .map(({ field }) => field.id),
       );
-      const { came, typed } = answersIn(page.fields, known, await chosenAt(page.address));
+      const { came, held } = answersIn(
+        page.fields,
+        known,
+        await chosenAt(page.address),
+        guarded,
+        modelChoseAt(page.address),
+      );
       // An assessment's field, and a button that starts one, show the model none of their words
       // (SPEC 2.4: "no request is made about it"); one still to do, field or button, is the
       // run's to stop for, in the page's order (DESIGN 6, "An assessment").
@@ -435,8 +564,9 @@ export function drivenPage({
         ...page.fields.map((field) => ({
           ...elementOf(field),
           ...(guarded.has(field.id) ? { guarded: true } : {}),
+          ...(withheld.has(field.id) ? { withheld: true } : {}),
           ...(theirs.has(field.id) ? { theirs: true } : {}),
-          ...(typed.has(field.id) ? { newWords: true } : {}),
+          ...(held.has(field.id) ? { newWords: true } : {}),
           ...(assessed.has(field.id) ? { assessment: true } : {}),
           ...(came.has(field.id) ? { came: came.get(field.id) } : {}),
         })),
@@ -482,6 +612,113 @@ export function drivenPage({
       });
       return filled;
     },
+    ...(picks === undefined && jobsLike === undefined
+      ? {}
+      : {
+          pickFirst: async (signal?: AbortSignal) => {
+            // Years in the kind of role, then the page's closed questions as it is now, the
+            // model's in the plan, each asked of their AI once a run however often it's read: a
+            // list that shows its choices only once opened is opened to read them, as this is a
+            // run the person started, and one that showed nothing is opened again only once the
+            // page's answers change. A question a pick brings up is asked next, in the same go; a
+            // pick code can't put in stays the model's.
+            let filled = 0;
+            let leftNow = 0;
+            const stopped = () => signal?.aborted === true;
+            const known = await answersAt(readAt);
+            const asked = pickAskedAt(readAt);
+            const left = pickLeftAt(readAt);
+            const empty = pickEmptyAt(readAt);
+            await acting(async (send, { form }) => {
+              // Years in the kind of role, each tried once a run: their AI names the resume's jobs
+              // that were that kind of work, and code adds up their dates, as for any years, and
+              // puts the total in as a pick goes in. Where it names none or couldn't be asked, or
+              // the total doesn't fit, the question stays the person's.
+              if (jobsLike !== undefined) {
+                const { fields } = await send('readPage', {});
+                for (const { field, topic, by } of plan(fields, known)) {
+                  if (stopped()) break;
+                  const words = questionOf(field);
+                  const role = yearsAsked(field.label);
+                  if (topic !== 'years' || by !== 'person' || role?.of !== 'role') continue;
+                  if (asked.has(words)) continue;
+                  likeTheRole ??= jobsLike(readAt, signal);
+                  const like = await likeTheRole;
+                  if (stopped() || like === undefined || like.length === 0) break;
+                  asked.add(words);
+                  const months = monthsWith(known.profile, role, known.today ?? new Date(), like);
+                  if (months === undefined) continue;
+                  const read = closed(field)
+                    ? { ...field, options: (await send('readChoices', { id: field.id })).options }
+                    : field;
+                  const said = yearsWords(read, months);
+                  const fitted = said === undefined ? undefined : fit(read, said);
+                  if (fitted === undefined) continue;
+                  if (!(await form.fill(field.id, { ...fitted, sure: false })).done) continue;
+                  modelChoseAt(readAt).add(words);
+                  filled += 1;
+                }
+              }
+              for (let round = 0; picks !== undefined && round < PICK_ROUNDS; round += 1) {
+                const { fields } = await send('readPage', {});
+                const answers = JSON.stringify(fields.map(({ id, value }) => [id, value]));
+                if (pickEmptyWhen.get(readAt) !== answers) empty.clear();
+                pickEmptyWhen.set(readAt, answers);
+                const asking: { one: ClosedAsked; words: string; field: Field }[] = [];
+                for (const step of plan(fields, known)) {
+                  if (stopped()) break;
+                  const words = questionOf(step.field);
+                  const done = asked.has(words) || empty.has(words);
+                  if (step.by !== 'model' || keptFromModel(step) || done) continue;
+                  let { field } = step;
+                  if (closed(field)) {
+                    const { options } = await send('readChoices', { id: field.id });
+                    if (options.length === 0) {
+                      empty.add(words);
+                      continue;
+                    }
+                    field = { ...field, options };
+                  }
+                  const one = closedAsked(field);
+                  if (one !== undefined) asking.push({ one, words, field });
+                }
+                if (stopped() || asking.length === 0) break;
+                for (const { words } of asking) asked.add(words);
+                const picked = await picks(
+                  asking.map(({ one }) => one),
+                  readAt,
+                  signal,
+                );
+                if (picked === undefined) break;
+                let went = 0;
+                // A lone box their AI says "No" to is left as it is, and is the person's as a
+                // question it left is: the model never ticks it.
+                const answered = new Set<string>();
+                for (const { id, choices } of picked) {
+                  if (stopped()) break;
+                  const field = asking.find(({ one }) => one.id === id)?.field;
+                  const fit = field === undefined ? undefined : pickFit(field, choices);
+                  if (fit === 'as-is') continue;
+                  answered.add(id);
+                  if (field === undefined || fit === undefined) continue;
+                  if (!(await form.fill(id, fit)).done) continue;
+                  modelChoseAt(readAt).add(questionOf(field));
+                  went += 1;
+                }
+                filled += went;
+                if (stopped()) break;
+                for (const { one, words } of asking) {
+                  if (answered.has(one.id) || left.has(words)) continue;
+                  left.add(words);
+                  leftNow += 1;
+                }
+                if (went === 0) break;
+              }
+              return { done: true };
+            });
+            return { filled, left: leftNow };
+          },
+        }),
     ...(drafts === undefined
       ? {}
       : {
@@ -522,7 +759,7 @@ export function drivenPage({
             return filled;
           },
         }),
-    ...(asks === undefined
+    ...(asks === undefined && picks === undefined
       ? {}
       : {
           stopsFor: async () => {
@@ -534,7 +771,24 @@ export function drivenPage({
               if (nobodyAnswered(error)) return [];
               throw error;
             });
-            return fields.length === 0 ? [] : asks(plan(fields, known), readAt);
+            if (fields.length === 0) return [];
+            const steps = plan(fields, known);
+            const asked = (await asks?.(steps, readAt)) ?? [];
+            // With the questions their AI left that the form needs, in the form's words, as the
+            // stop at a submit names them; all in the page's order.
+            const left = pickLeftAt(readAt);
+            const leftover = steps.flatMap(({ field, by }): AskedField[] =>
+              by === 'model' &&
+              field.required &&
+              left.has(questionOf(field)) &&
+              !asked.some(({ id }) => id === field.id)
+                ? [{ id: field.id, words: elementOf(field).label }]
+                : [],
+            );
+            const at = new Map(fields.map(({ id }, index) => [id, index] as const));
+            return [...asked, ...leftover].sort(
+              (one, other) => (at.get(one.id) ?? 0) - (at.get(other.id) ?? 0),
+            );
           },
         }),
     click: (id) => acting(async (send) => outcomeOf(await send('pressAction', { id }))),
@@ -542,13 +796,16 @@ export function drivenPage({
       acting(async (send, { form }) => {
         const field = (await send('readPage', {})).fields.find((each) => each.id === id);
         if (field === undefined) return { done: false, why: WHY.gone };
+        // A question their AI left is the person's, whatever view of the page the model had.
+        if (pickLeftAt(readAt).has(questionOf(field))) return { done: false, why: WHY.theirs };
         const fitted = fitFor(field, value);
         if ('why' in fitted) return { done: false, why: fitted.why };
         // Never another company they're applying to, in words typed as theirs (SPEC 4.14).
         const named = leftoverTyped(field, fitted.fit, leftoverFor(await answersAt(readAt)));
-        return named.length > 0
-          ? { done: false, why: leftoverWhy(named) }
-          : outcomeOf(await form.fill(id, fitted.fit));
+        if (named.length > 0) return { done: false, why: leftoverWhy(named) };
+        const outcome = outcomeOf(await form.fill(id, fitted.fit));
+        if (outcome.done && CHOICES.has(field.kind)) modelChoseAt(readAt).add(questionOf(field));
+        return outcome;
       }),
     scroll: (direction) =>
       acting(async (send) =>

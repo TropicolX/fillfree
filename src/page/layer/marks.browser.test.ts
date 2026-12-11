@@ -241,3 +241,48 @@ describe('marking the fields a run left for the person', () => {
     expect(document.body.innerHTML).toBe(page);
   });
 });
+
+describe('showing the person a field, at “Show me” (DESIGN 6)', () => {
+  /** How far a field's middle is from the window's, in pixels. */
+  const offMiddle = (box: DOMRect) => Math.abs(box.top + box.height / 2 - window.innerHeight / 2);
+
+  it('scrolls it to the middle of the window and flashes its ring, again at a second press', async () => {
+    const { ids, idOf, boxOf } = form(
+      '<div style="height: 3000px"></div><label>Port of call <input name="port"></label>' +
+        '<div style="height: 3000px"></div>',
+    );
+    const marks = marksOn(document, ids, 'jobs.example.com');
+    marks.show([idOf('Cover note'), idOf('Port of call')]);
+    expect(offMiddle(boxOf('port'))).toBeGreaterThan(1000);
+
+    expect(marks.bring(idOf('Port of call'))).toBe(true);
+
+    await expect.poll(() => offMiddle(boxOf('port'))).toBeLessThan(2);
+    await expect.poll(() => marks.flashing()).toEqual([false, true]);
+    // Pressed again before it's done, it starts over: off for a frame, then on.
+    marks.bring(idOf('Port of call'));
+    expect(marks.flashing()).toEqual([false, false]);
+    await frame();
+    expect(marks.flashing()).toEqual([false, true]);
+  });
+
+  it('scrolls to a field it hasn’t ringed, and says one gone from the page isn’t there to show', () => {
+    const { ids, idOf } = form('<div style="height: 3000px"></div>');
+    const marks = marksOn(document, ids, 'jobs.example.com');
+    const note = idOf('Cover note');
+    window.scrollTo(0, 2000);
+
+    expect(marks.bring(idOf('Shirt size'))).toBe(true);
+    document.querySelector('textarea')?.remove();
+    expect(marks.bring(note)).toBe(false);
+    expect(marks.bring('e404')).toBe(false);
+  });
+
+  it('shows nothing on LinkedIn', () => {
+    const { ids, idOf } = form('<div style="height: 3000px"></div>');
+    window.scrollTo(0, 2000);
+
+    expect(marksOn(document, ids, 'www.linkedin.com').bring(idOf('First name'))).toBe(false);
+    expect(window.scrollY).toBe(2000);
+  });
+});

@@ -66,6 +66,28 @@ describe('the page as the model sees it', () => {
     expect(view).toBe(["e6 longText (the person's)", "e7 button (the person's)"].join('\n'));
   });
 
+  it('shows a question whose answer is the person’s alone, its choices and whether it’s answered, never what it holds', () => {
+    const view = pageView([
+      {
+        id: 'e8',
+        role: 'select',
+        label: 'Gender',
+        value: 'Woman',
+        options: ['Woman', 'Man'],
+        guarded: true,
+        withheld: true,
+      },
+      { id: 'e9', role: 'select', label: 'Veteran status', guarded: true, withheld: true },
+    ]);
+
+    expect(view).toBe(
+      [
+        'e8 select "Gender" ["Woman","Man"] (the person\'s, answered)',
+        'e9 select "Veteran status" (the person\'s)',
+      ].join('\n'),
+    );
+  });
+
   it('cuts a long label short, and a long list of choices', () => {
     const choices = Array.from({ length: 40 }, (_, index) => `Country ${String(index)}`);
     const [line = ''] = pageView([

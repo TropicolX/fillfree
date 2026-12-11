@@ -1,8 +1,10 @@
 import type { BankEntry } from '../../bank/entry';
 import type { Standing, StandingTopic } from '../../bank/standing';
 import { entryOf } from '../../engine/entries';
-import type { Topic } from '../../engine/classify';
+import { isNeverGuessed, type Topic } from '../../engine/classify';
+import { yearsAsked } from '../../engine/years';
 import type { Answers } from '../../engine/plan';
+import { isSelfIdAnswered, selfIdCardOf } from '../../engine/self-id';
 import { withOwn } from '../answers';
 import type { QueueItem } from '../../queue/item';
 import type { Profile } from '../../profiles/profile';
@@ -34,15 +36,31 @@ import type { OneTap } from '../panel/seen';
  * the open questions ask of the person's stories and notes (SPEC 4.14), as the side panel asks it.
  */
 
-/** The "answer once" card for each question fillfree never guesses that has one. */
+/** The "answer once" card for each question fillfree never guesses that has one, self-ID's aside. */
 const CARDS: Partial<Record<Topic, StandingTopic>> = {
   'start-date': 'start',
   salary: 'salary',
   relocation: 'moving',
-  gender: 'gender',
-  disability: 'disability',
-  'veteran-status': 'veteran',
 };
+
+/** The order the cards are asked in: "answer once"'s, self-ID last. */
+const CARD_ORDER: readonly StandingTopic[] = [
+  'start',
+  'salary',
+  'moving',
+  'gender',
+  'ethnicity',
+  'disability',
+  'veteran',
+  'orientation',
+  'transgender',
+  'religion',
+  'pronouns',
+];
+
+/** The card a never-guessed question is asked on, where one could answer it. */
+const cardOf = ({ field, topic }: Asked): StandingTopic | undefined =>
+  isNeverGuessed(topic) && isSelfIdAnswered(topic) ? selfIdCardOf(field, topic) : CARDS[topic];
 
 /** A question asked on its "answer once" card, and the waiting applications asking it. */
 export interface CardAsked {
@@ -121,10 +139,12 @@ export interface Told {
  * How a question is asked in its form's words, where it can be before the run: its answer kept
  * under its words for the runs to fill (`keptAs`), from choices or as words. Not a box to tick,
  * whose answer is never kept, nor a list whose choices only its page has: those are asked as
- * the run comes to them.
+ * the run comes to them. Nor years in the kind of role, which the run answers from the jobs
+ * their AI names, and asks of the person only where it can't.
  */
 function ownAsked(each: Asked): OwnAsked | undefined {
   if (each.keptAs === undefined) return undefined;
+  if (each.topic === 'years' && yearsAsked(each.field.label)?.of === 'role') return undefined;
   const ask = askFor({ field: each.field, topic: each.topic, by: 'person', why: each.why }, false);
   return ask?.with === 'buttons' || ask?.with === 'list' || ask?.with === 'words'
     ? { ...each, keptAs: each.keptAs, ask }
@@ -149,7 +169,7 @@ export function asksOf(
   const rest: OwnAsked[] = [];
   for (const each of asked) {
     if (entryOf(each.field) !== undefined) continue;
-    const card = each.why === 'never-guessed' ? CARDS[each.topic] : undefined;
+    const card = each.why === 'never-guessed' ? cardOf(each) : undefined;
     const topic = card !== undefined && !saved.includes(card) ? card : undefined;
     if (topic === undefined) {
       const own = ownAsked(each);
@@ -163,9 +183,10 @@ export function asksOf(
   const byQueue = (one: string, other: string) =>
     (order.get(one) ?? Infinity) - (order.get(other) ?? Infinity);
   return {
-    cards: Object.values(CARDS)
-      .filter((topic) => cards.has(topic))
-      .map((topic) => ({ topic, from: [...(cards.get(topic) ?? [])].sort(byQueue) })),
+    cards: CARD_ORDER.filter((topic) => cards.has(topic)).map((topic) => ({
+      topic,
+      from: [...(cards.get(topic) ?? [])].sort(byQueue),
+    })),
     asked: rest,
   };
 }

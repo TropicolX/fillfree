@@ -216,6 +216,11 @@ export async function missingOffered(page: Page): Promise<string[]> {
   return items;
 }
 
+/** "Answer once"'s "More about you": the self-ID questions fewer forms ask, as one card first. */
+export const MORE_ABOUT_YOU =
+  'Some forms also ask about sexual orientation, being transgender, religion and pronouns. ' +
+  'Answer these now?';
+
 /**
  * Saves "answer once" answers straight into the bank, as onboarding's step saves them, and where
  * the person can already work: for a test that starts after onboarding. On an extension page.

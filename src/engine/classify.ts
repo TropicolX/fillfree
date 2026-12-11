@@ -31,6 +31,9 @@ export const PROFILE_TOPICS = [
   'website',
   'current-company',
   'current-title',
+  // The job they're in, or else the one they left last: "most recent employer".
+  'latest-company',
+  'latest-title',
   'school',
   'degree',
   'field-of-study',
@@ -51,8 +54,11 @@ export const NEVER_GUESSED = [
   'relocation',
   'start-date',
   'gender',
+  'transgender',
   'ethnicity',
   'sexual-orientation',
+  'lgbtq',
+  'religion',
   'pronouns',
   'disability',
   'accommodation',
@@ -72,13 +78,41 @@ export const NEVER_GUESSED = [
 
 export type ProfileTopic = (typeof PROFILE_TOPICS)[number];
 export type NeverGuessed = (typeof NEVER_GUESSED)[number];
+
+/**
+ * The questions whose answers are the person's alone to tell: who they are (gender and being
+ * transgender, ethnicity, sexual orientation and being LGBTQ+, religion, pronouns, disability and
+ * what they need for it, veteran status), their age, a criminal record, and their health or what
+ * they care for. What these hold is never shown to an AI.
+ */
+export const PRIVATE_TOPICS = [
+  'gender',
+  'transgender',
+  'ethnicity',
+  'sexual-orientation',
+  'lgbtq',
+  'religion',
+  'pronouns',
+  'disability',
+  'accommodation',
+  'veteran-status',
+  'age',
+  'criminal-record',
+  'health-caregiving',
+] as const satisfies readonly NeverGuessed[];
+
+/** Whether what a topic's question holds is the person's alone to tell (`PRIVATE_TOPICS`). */
+export const isPrivate = (topic: string): boolean =>
+  (PRIVATE_TOPICS as readonly string[]).includes(topic);
+
 /**
  * What a field asks for; "how-heard" is where they found the job, which code answers from where
  * fillfree did (SPEC 4.14); "years" their years with a skill, or of work, which code answers from
  * the resume's dates (`years.ts`); "question" is an open one a draft can answer, "unknown"
  * anything else.
  */
-export type Topic = ProfileTopic | NeverGuessed | 'how-heard' | 'years' | 'question' | 'unknown';
+export type Topic =
+  ProfileTopic | NeverGuessed | 'how-heard' | 'years' | 'worked-here' | 'question' | 'unknown';
 
 export interface Classification {
   topic: Topic;
@@ -218,9 +252,23 @@ export const NEVER_GUESSED_ASKED: readonly Asked<NeverGuessed>[] = [
     ],
   ],
   ['sexual-orientation', [/\bsexual orientation\b/]],
+  // Whether they count themselves part of it, which isn't their orientation alone: "Do you
+  // identify as a member of the 2SLGBTQIA+ community?"
+  ['lgbtq', [/\b(2s)?lgbt/]],
   ['pronouns', [/\bpronouns?\b/]],
-  ['gender', [/\bgender\b/, /\bsex\b/, /\btransgender\b/]],
-  ['ethnicity', [/\b(race|racial|ethnicity|ethnic|hispanic|latin[oax])\b/]],
+  // Before gender, whose words it holds: "Are you a person of transgender experience?"
+  ['transgender', [/\btransgender\b/, /\btrans (person|people|man|woman|experience)\b/]],
+  ['gender', [/\bgender\b/, /\bsex\b/]],
+  [
+    'ethnicity',
+    [
+      /\b(race|races|racial|ethnicity|ethnicities|ethnic|hispanic|latin[oaxe])\b/,
+      /\b(person|people) of colou?r\b/,
+      /\bbipoc\b/,
+    ],
+  ],
+  // "Religion or belief", as British forms ask it, and in the languages that share the word.
+  ['religion', [/\breligi(on|ons|ous|ón|ão|one|e)\b/]],
   ['disability', [/\bdisabilit(y|ies)\b/, /\bdisabled\b/]],
   // What they'd need at the interview, for health or a disability. Without "reasonable", only the
   // plural accommodation counts, as one is somewhere to live or stay in British English: "Do you
@@ -317,14 +365,12 @@ export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [
   ],
   // Not its second or third line.
   ['address', [/\baddress\b(?!\s*(line\s*)?[23]\b)/]],
-  [
-    'current-company',
-    [/\b(current|present|most recent|latest) (company|employer|organi[sz]ation)\b/],
-  ],
-  [
-    'current-title',
-    [/\b(current|present|most recent|latest) (job |role )?(title|position|role)\b/],
-  ],
+  // Before the current one's, so "current or most recent company" takes the job they left last
+  // where they're in none.
+  ['latest-company', [/\b(most recent|latest) (company|employer|organi[sz]ation)\b/]],
+  ['latest-title', [/\b(most recent|latest) (job |role )?(title|position|role)\b/]],
+  ['current-company', [/\b(current|present) (company|employer|organi[sz]ation)\b/]],
+  ['current-title', [/\b(current|present) (job |role )?(title|position|role)\b/]],
   ['field-of-study', [/\b(field of study|major|discipline|area of study)\b/]],
   // Only with a date's words: "graduate degree" is a degree.
   [
@@ -504,6 +550,24 @@ const YEARS_KINDS: ReadonlySet<FieldKind> = new Set([
 const KIND_TOPICS: Partial<Record<FieldKind, ProfileTopic>> = { email: 'email', tel: 'phone' };
 
 /**
+ * How a question asks whether they work or have worked somewhere: "Have you ever worked for…",
+ * "Are you currently, or have you previously, worked at…", "Have you been employed by…". Not
+ * "worked with", which is using something: "Have you worked with its plugin API?"
+ */
+const WORKED_THERE =
+  /\b(have|had|are|were) you\b.*\b(worked (for|at)|been (employed|engaged|contracted)|consulted for|employed by)\b|\bcurrently work(s|ing)? (for|at)\b|\bare you an? (current or )?former\b/;
+
+/**
+ * Others a question about working somewhere can ask about with them, whose answer their resume
+ * doesn't give: "Are you or any of your relatives currently employed by…".
+ */
+const WORKED_OTHERS =
+  /\b(relatives?|(your|a|any) family|family members?|immediate family|spouse|domestic partner|friends?|anyone|anybody|someone|somebody|household|related to)\b/;
+
+/** Fields that ask it with choices: a yes or a no picked. */
+const WORKED_KINDS: ReadonlySet<FieldKind> = new Set(['select', 'choice', 'combobox', 'listbox']);
+
+/**
  * A field about someone other than the person applying: an emergency contact, a reference, a
  * manager, whoever referred them. The person's own details never go in one.
  */
@@ -541,6 +605,21 @@ function fileAsked(words: string): Topic | undefined {
     : undefined;
 }
 
+/**
+ * The profile's topic some words ask for, read with a bracketed aside's brackets as spaces where
+ * they name none as they stand, as the aside's words can be the ones that say it: "your current
+ * (or most recent) company". The aside is never dropped: "Legal name (if different)" asks only
+ * on a condition.
+ */
+function profileAsked(asked: string): ProfileTopic | undefined {
+  return (
+    askedIn(PROFILE_ASKED, asked) ??
+    (asked.includes('(')
+      ? askedIn(PROFILE_ASKED, asked.replace(/\s*[()]\s*/g, ' ').trim())
+      : undefined)
+  );
+}
+
 function topicOf(field: Field, asked: string, context: string): Topic {
   if (asksWorkWithout(asked)) return 'work-authorization';
   const never = askedIn(NEVER_GUESSED_ASKED, context) ?? askedIn(NEVER_GUESSED_ELSEWHERE, context);
@@ -558,6 +637,11 @@ function topicOf(field: Field, asked: string, context: string): Topic {
     // files ("Documents: resume and cover letter") doesn't decide for a label that says one.
     return fileAsked(asked) ?? fileAsked(field.group.toLowerCase()) ?? 'unknown';
   }
+  // Whether they work or have worked somewhere, asked as a choice: which company it names is the
+  // plan's to check (`worked-here.ts`), as "a government agency" is asked about the same way.
+  if (WORKED_KINDS.has(field.kind) && WORKED_THERE.test(asked) && !WORKED_OTHERS.test(asked)) {
+    return 'worked-here';
+  }
   // Years with a skill, or of work, where the question says which: before the profile's topics,
   // as "years of experience with GitHub" asks about GitHub, not for it. Read in its own case, as
   // the skill's case matters (`years.ts`).
@@ -573,7 +657,7 @@ function topicOf(field: Field, asked: string, context: string): Topic {
   if (PROFILE_KINDS.has(field.kind) && DIAL_CODE.test(asked)) return 'phone-code';
   // Only the profile is ruled out: "tell us about your previous experience" is still a question.
   if (PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
-    const byWords = NOT_ASKING_FOR.test(asked) ? undefined : askedIn(PROFILE_ASKED, asked);
+    const byWords = NOT_ASKING_FOR.test(asked) ? undefined : profileAsked(asked);
     const profile = byWords ?? KIND_TOPICS[field.kind];
     if (profile !== undefined) return profile;
   }

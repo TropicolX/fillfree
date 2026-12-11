@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
 import { FREE_CONNECTION_ID, keyName, type Connection } from './connection';
@@ -63,6 +64,25 @@ describe('providerFor', () => {
 
     expect(provider.ref.kind).toBe(kind);
     expect(sent[0]?.url).toBe(url);
+  });
+
+  it('writes a request the provider refuses to the console, with its answer', async () => {
+    const body = '{"error":{"message":"A made-up reason.","code":"made_up_code"}}';
+    const fetch: typeof globalThis.fetch = () =>
+      Promise.resolve(new Response(body, { status: 400 }));
+    const lines: string[] = [];
+    const restore = setLogSink((_level, message, details) => {
+      lines.push(message, JSON.stringify(details));
+    });
+    try {
+      const provider = await providerFor(connection('chatgpt'), deps(fetch));
+      await expect(provider.text(ask)).rejects.toMatchObject({ kind: 'bad-request' });
+    } finally {
+      restore();
+    }
+
+    expect(lines[0]).toBe('AI request failed: chatgpt, text, bad-request');
+    expect(lines[1]).toContain('A made-up reason.');
   });
 
   it("sends a provider's own key, and only its own", async () => {

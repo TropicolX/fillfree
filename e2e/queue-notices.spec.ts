@@ -54,7 +54,7 @@ test('a mixed queue tells of each pause and sums itself up once, with nothing of
   );
   // One job's turn asks the person a question only they can answer; the others press submit:
   // one is sent, and today's limit of 1 holds the other for the person.
-  openRouter.agentSteps.push({ action: 'ask_user', question: QUESTION }, SUBMIT, SUBMIT);
+  openRouter.agentSteps.push({ action: 'ask_user', ids: [], question: QUESTION }, SUBMIT, SUBMIT);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
   // And a LinkedIn job, as a backup could bring one: the queue refuses it (SPEC 2.4).
   await putRecord(page, 'fillfree', 'queue', {
@@ -91,7 +91,8 @@ test('a mixed queue tells of each pause and sums itself up once, with nothing of
   // that sums the queue up, once, as it turns itself off.
   await expect.poll(() => noticesFrom(serviceWorker)).toHaveLength(2);
   expect(await noticesFrom(serviceWorker)).toEqual([
-    { title: asked, message: `It needs you for this: “${QUESTION}”` },
+    // Its AI's words, said to be its AI's, as its row has no card for them.
+    { title: asked, message: `Your AI asks: “${QUESTION}”` },
     {
       title: 'Your queue is done',
       message:

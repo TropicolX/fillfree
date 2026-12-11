@@ -46,14 +46,16 @@ export function elementOf(field: Field): AgentElement {
 export function pageView(elements: readonly AgentElement[]): string {
   const quoted = (words: string) => JSON.stringify(shownAs(words));
   return elements
-    .map(({ id, role, label, value, options, locked, guarded, assessment }) => {
+    .map(({ id, role, label, value, options, locked, guarded, withheld, assessment }) => {
       // An assessment is shown with none of its words: nothing about it goes to the model.
       if (assessment === true) return `${id} ${role} (the person's)`;
-      const holds = value === undefined ? '' : ` = ${quoted(value)}`;
+      // One whose answer is the person's alone shows only that it's answered.
+      const holds = value === undefined || withheld === true ? '' : ` = ${quoted(value)}`;
       const shown = (options ?? []).slice(0, MOST_CHOICES).map(shownAs);
       if ((options?.length ?? 0) > MOST_CHOICES) shown.push('…');
       const choices = shown.length === 0 ? '' : ` ${JSON.stringify(shown)}`;
-      const marks = `${locked === true ? ' (locked)' : ''}${guarded === true ? " (the person's)" : ''}`;
+      const answered = withheld === true && value !== undefined ? ', answered' : '';
+      const marks = `${locked === true ? ' (locked)' : ''}${guarded === true ? ` (the person's${answered})` : ''}`;
       return `${id} ${role} ${quoted(label)}${holds}${choices}${marks}`;
     })
     .join('\n');

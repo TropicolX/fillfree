@@ -10,6 +10,7 @@ import { addsOf, pressAdd } from './fill/adds';
 import { actionsOf, pressAction, scrollPage } from './fill/actions';
 import { blockerOf, sentOf } from './fill/handovers';
 import { isLinkedIn } from './layer/layer';
+import type { Marks } from './layer/marks';
 import { snapshotOf, type Field } from './snapshot/fields';
 import type { ElementIds } from './snapshot/ids';
 
@@ -21,6 +22,13 @@ import type { ElementIds } from './snapshot/ids';
 function takes(field: Field, fitted: Fit): boolean {
   if (fitted.kind === 'text') return takesText(field);
   if (fitted.kind === 'tick') return field.kind === 'checkbox' || field.kind === 'switch';
+  // A group's boxes, each one of its own by the element it was read from.
+  if (fitted.kind === 'ticks') {
+    return (
+      field.kind === 'checkboxes' &&
+      fitted.options.every(({ id }) => field.options.some((option) => option.id === id))
+    );
+  }
   // A custom list's choices aren't on the page until it's opened: the fill opens it, and
   // presses only an option of that list that says the choice's words.
   if (field.kind === 'combobox' && field.options.length === 0) return true;
@@ -39,13 +47,15 @@ function takes(field: Field, fitted: Fit): boolean {
  * custom list that holds no options until it's opened can be opened to read them, in a run. A
  * box is ticked only when asked by name, at the person's own press.
  * `frame` is the name this frame's script answers under, said with what it reads, and `onRead`
- * hears each read, with when the panel's ask began.
+ * hears each read, with when the panel's ask began. `marks` are the page's rings, which "Show me"
+ * brings a field into view with; with none, nothing is shown.
  */
 export function pageHandlers(
   page: Document,
   ids: ElementIds,
   frame: string,
   onRead: (fields: readonly Field[], at?: number) => void = () => undefined,
+  marks?: Pick<Marks, 'bring'>,
 ): Handlers<typeof PageContract> {
   return {
     readPage: ({ at }) => {
@@ -67,8 +77,10 @@ export function pageHandlers(
       if (ours && holdsValue(field) && field.kind === 'combobox' && fit.kind === 'text') {
         return { done: false, why: 'not-yet' };
       }
-      // A lone box is ticked as a card ticks one, and nothing of the person's is unticked.
+      // A lone box, or a group's named boxes, is ticked as a card ticks them, and nothing of the
+      // person's is unticked.
       if (fit.kind === 'tick') return tick(field, undefined, ids);
+      if (fit.kind === 'ticks') return tick(field, fit.options, ids);
       return fill(field, fit, ids);
     },
     tickBoxes: ({ id, boxes }) => {
@@ -115,6 +127,7 @@ export function pageHandlers(
     }),
     pressAction: ({ id }) => pressAction(page, id, ids),
     scrollPage: ({ direction }) => ({ done: scrollPage(page, direction) }),
+    showField: ({ id }) => ({ shown: marks?.bring(id) ?? false }),
     readBlocker: () => {
       const blocker = blockerOf(page);
       return blocker === undefined ? {} : { blocker };

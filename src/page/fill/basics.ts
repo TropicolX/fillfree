@@ -1,6 +1,7 @@
 /*
  * What every fill shares: what came of it, a value set and told to the page as typing does, a
- * field the person couldn't change either, and how long a page may take to show a choice.
+ * field left as a person leaves it, a field the person couldn't change either, and how long a
+ * page may take to show a choice.
  */
 
 /**
@@ -24,6 +25,24 @@ export function setValue(element: Element, value: string) {
 export function announce(element: Element) {
   element.dispatchEvent(new Event('input', { bubbles: true }));
   element.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/**
+ * Takes focus off a field as a person's leaving it does, and makes sure the page hears it. In a
+ * tab that isn't the focused window, as when the person pressed Fill in the side panel, the browser
+ * moves focus without a blur event, so a list that shuts when its field is left (react-select's do)
+ * would stay open over the form. Where no blur came, the page is sent the two a leave fires.
+ */
+export function leave(field: HTMLElement) {
+  if (field.ownerDocument.activeElement !== field) return;
+  const heard: Event[] = [];
+  const hear = (event: Event) => heard.push(event);
+  field.addEventListener('blur', hear);
+  field.blur();
+  field.removeEventListener('blur', hear);
+  if (heard.length > 0) return;
+  field.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }));
+  field.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
 }
 
 /** Whether the person couldn't change it either: disabled, or read-only. */

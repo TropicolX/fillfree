@@ -9,6 +9,7 @@ import type { ChatGptAccount } from './chatgpt/account';
 import { chatGptProvider } from './chatgpt/provider';
 import { FREE_CONNECTION_ID, keyName, type Connection } from './connection';
 import { ProviderError } from './errors';
+import { failuresLogged } from './failures-logged';
 import { freeOpenRouterModels, type FreeModel } from './models';
 import { givingWay } from './openrouter/give-way';
 import type { Capabilities, Provider } from './provider';
@@ -68,10 +69,11 @@ export function freeModelCapabilities(model: FreeModel): Capabilities {
 
 /**
  * The provider a connection stands for, its key read from the secret store, named with the label
- * the person gave it, so two connections of one kind can be told apart in every message.
+ * the person gave it, so two connections of one kind can be told apart in every message. A
+ * request that fails is written to the console with what the provider answered.
  */
 export async function providerFor(connection: Connection, deps: ProviderDeps): Promise<Provider> {
-  const provider = labelled(await build(connection, deps), connection);
+  const provider = failuresLogged(labelled(await build(connection, deps), connection));
   const { keepModel } = deps;
   if (connection.id !== FREE_CONNECTION_ID || keepModel === undefined) return provider;
   const apiKey = await deps.secrets.get(keyName(connection.id));
@@ -82,7 +84,7 @@ export async function providerFor(connection: Connection, deps: ProviderDeps): P
       freeOpenRouterModels({ apiKey, ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }) }),
     rebuild: async (next) => {
       const moved = { ...connection, model: next.id, capabilities: freeModelCapabilities(next) };
-      return labelled(await build(moved, deps), moved);
+      return failuresLogged(labelled(await build(moved, deps), moved));
     },
     keep: (next) => keepModel(connection.id, next.id, freeModelCapabilities(next)),
   });

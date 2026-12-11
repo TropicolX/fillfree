@@ -1,8 +1,8 @@
 import tokens from '../../ui/tokens.css?raw';
-import { snapshotOf } from '../snapshot/fields';
+import { snapshotOf, type Field } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import rings from './marks.css?raw';
-import { openLayer, type Layer } from './layer';
+import { isLinkedIn, openLayer, type Layer } from './layer';
 
 /*
  * The fields a run left for the person, marked on the page in fillfree's own layer (SPEC 4.7:
@@ -176,8 +176,15 @@ export interface Marks {
   show: (ids: readonly string[], acting?: Acting) => number;
   /** Takes every mark off, and the layer with them. */
   clear: () => void;
+  /**
+   * Scrolls the page so a field, by the ID a read gave it, sits in the middle of the window, and
+   * flashes its ring where it's marked (DESIGN 6, "Show me"): whether it's on the page to show.
+   */
+  bring: (id: string) => boolean;
   /** Where each ring is drawn, or nothing for one hidden: what a test can't see in a closed root. */
   boxes: () => (DOMRect | undefined)[];
+  /** Whether each ring is flashing, as `boxes` lists them. */
+  flashing: () => boolean[];
   /** The agent's ring, where it's drawn, its tag's words, and whether it's a dark page's. */
   acting: () => { box: DOMRect; words: string; dark: boolean } | undefined;
 }
@@ -185,8 +192,14 @@ export interface Marks {
 /** Marks for a page, drawn in fillfree's layer while there are fields to mark. */
 export function marksOn(page: Document, ids: ElementIds, hostname?: string): Marks {
   let layer: Layer | undefined;
-  // Each field marked: the boxes a person sees for it (a group's, each of its members'), and its ring.
-  let marked: { seen: Element[]; gap: { x: number; y: number }; ring: HTMLElement }[] = [];
+  // Each field marked: its ID (none for the agent's), the boxes a person sees for it (a group's,
+  // each of its members'), and its ring.
+  let marked: {
+    id?: string;
+    seen: Element[];
+    gap: { x: number; y: number };
+    ring: HTMLElement;
+  }[] = [];
   let frame: number | undefined;
   // The agent's ring, among those marked, while there is one.
   let agent: { ring: HTMLElement; words: string; dark: boolean } | undefined;
@@ -226,20 +239,23 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
     layer = undefined;
   };
 
+  // A group is ringed as one question, around all its members: the choices a read gave it.
+  const membersOf = (fields: readonly Field[], id: string): Element[] => {
+    const field = fields.find((each) => each.id === id);
+    const grouped = field?.kind === 'choice' || field?.kind === 'checkboxes';
+    const members = grouped ? field.options.map((option) => option.id) : [id];
+    return members
+      .map((member) => (member === undefined ? undefined : ids.elementOf(member)))
+      .filter((element): element is Element => element !== undefined)
+      .flatMap(withWords);
+  };
+
   return {
     show: (wanted, acting) => {
-      // A group is ringed as one question, around all its members: the choices a read gave it.
       const fields = snapshotOf(page, ids);
-      const membersOf = (id: string): Element[] => {
-        const field = fields.find((each) => each.id === id);
-        const grouped = field?.kind === 'choice' || field?.kind === 'checkboxes';
-        const members = grouped ? field.options.map((option) => option.id) : [id];
-        return members
-          .map((member) => (member === undefined ? undefined : ids.elementOf(member)))
-          .filter((element): element is Element => element !== undefined)
-          .flatMap(withWords);
-      };
-      const elements = wanted.map(membersOf).filter((members) => members.length > 0);
+      const elements = wanted
+        .map((id) => ({ id, members: membersOf(fields, id) }))
+        .filter(({ members }) => members.length > 0);
       const doing = acting === undefined ? undefined : ids.elementOf(acting.id);
       if (elements.length === 0 && doing === undefined) {
         clear();
@@ -250,12 +266,12 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
       const { root } = layer;
       for (const { ring } of marked) ring.remove();
       agent = undefined;
-      marked = elements.map((members) => {
+      marked = elements.map(({ id, members }) => {
         const ring = page.createElement('div');
         ring.className = 'mark';
         root.append(ring);
         const worded = members.some((member) => member instanceof HTMLLabelElement);
-        return { seen: members.map(seenBox), gap: worded ? GAP.words : GAP.field, ring };
+        return { id, seen: members.map(seenBox), gap: worded ? GAP.words : GAP.field, ring };
       });
       if (acting !== undefined && doing !== undefined) {
         const box = seenBox(doing);
@@ -285,7 +301,36 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
       return marked.length;
     },
     clear,
+    bring: (id) => {
+      if (isLinkedIn(hostname ?? page.location.hostname)) return false;
+      const [first] = membersOf(snapshotOf(page, ids), id);
+      if (first?.isConnected !== true) return false;
+      // With reduced motion the page jumps there, and the ring fades once (marks.css).
+      const still = view?.matchMedia('(prefers-reduced-motion: reduce)').matches === true;
+      seenBox(first).scrollIntoView({
+        block: 'center',
+        inline: 'nearest',
+        behavior: still ? 'instant' : 'smooth',
+      });
+      const ring = marked.find((each) => each.id === id)?.ring;
+      if (ring !== undefined) {
+        // Off, then on again at the next frame, so a second press flashes it again.
+        ring.classList.remove('flash');
+        view?.requestAnimationFrame(() => {
+          ring.classList.add('flash');
+        });
+        ring.addEventListener(
+          'animationend',
+          () => {
+            ring.classList.remove('flash');
+          },
+          { once: true },
+        );
+      }
+      return true;
+    },
     boxes: () => marked.map(({ ring }) => (ring.hidden ? undefined : ring.getBoundingClientRect())),
+    flashing: () => marked.map(({ ring }) => ring.classList.contains('flash')),
     acting: () =>
       agent === undefined || agent.ring.hidden
         ? undefined

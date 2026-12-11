@@ -3,19 +3,24 @@ import type { Provider } from '../../ai/provider';
 import { logged } from '../../ai/logged';
 import { movingOn } from '../../ai/moving';
 import type { UsageLog } from '../../ai/usage-log';
-import { yourAis, type YourConnections } from '../../ai/your-ai';
+import type { Task } from '../../ai/run-task';
+import { runOnYourAi, yourAis, type YourConnections } from '../../ai/your-ai';
 import { drivenPage, type Driving, type Names, type Where } from '../../agent/driver';
 import type { AgentPage } from '../../agent/loop';
 import type { Policy } from '../../agent/policy';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 import type { Answers } from '../../engine/plan';
 import { companyKey } from '../../jobs/match';
-import { formLocator, navigator } from './agent-tab';
+import { createClient } from '../../messaging/protocol';
+import { PageContract } from '../../page/contract';
+import { formLocator, navigator, toFront } from './agent-tab';
 import { recordOf, standsForForm, type LastSeen } from './agent-record';
-import type { AgentServices } from './agent-run';
+import type { PanelServices } from './agent-panel';
 import type { RecordInput } from '../../tracker/record';
 import { pageOf } from '../../tracker/records-repository';
 import type { AgentRing } from './rings';
+import { runJobsLike } from '../run-jobs-like';
+import { runPicks } from '../run-picks';
 
 /*
  * The auto-apply agent's run, as the side panel gives it what it needs: the person's
@@ -25,6 +30,12 @@ import type { AgentRing } from './rings';
 
 /** The agent's requests, as the usage log names them (Settings' "Usage" says it in words). */
 export const AGENT_TASK = 'apply';
+
+/** How long their AI may take to pick a page's closed answers or name the jobs, as a draft may. */
+const ASKING_TAKES_AT_MOST = 20_000;
+
+/** Where nothing logs the requests. */
+const NO_LOG: Pick<UsageLog, 'record'> = { record: () => Promise.resolve() };
 
 /** What the side panel has to give. */
 export interface AgentDeps {
@@ -43,6 +54,8 @@ export interface AgentDeps {
   drive?: (driving: Driving) => AgentPage;
   /** Where the form is in the tab; `formLocator` unless a test says otherwise. */
   locate?: () => Promise<Where | undefined>;
+  /** Brings the tab forward in its window; `toFront` unless a test says otherwise. */
+  front?: () => Promise<unknown>;
   /** The application's title, as the panel shows it, for the tracker's record. */
   title?: string;
   /** The job the application is for, where the queue took it from the feed, for the record. */
@@ -104,6 +117,7 @@ export function agentServices({
   ring,
   drive = drivenPage,
   locate = formLocator(tabId),
+  front = toFront(tabId),
   title = '',
   jobId,
   keepRecord,
@@ -117,9 +131,10 @@ export function agentServices({
   noAi,
   log,
   startsAt,
-}: AgentDeps): AgentServices {
-  // The frame the form was last found in, so the ring is asked of the frame the IDs are from.
-  let frame: string | undefined;
+}: AgentDeps): PanelServices {
+  // Where the form was last found, so the ring is asked of the frame the IDs are from, and
+  // "Show me" is sent there.
+  let where: Where | undefined;
   // The form as the run last read it, for the tracker's record once it's over.
   let seen: LastSeen | undefined;
   // The page the application is known by: the one it was queued with, or the first the run read.
@@ -129,6 +144,37 @@ export function agentServices({
   let profile: Answers['profile'];
   const application = () =>
     at === undefined ? undefined : { address: pageOf(at), title: title.slice(0, 300) };
+  /**
+   * What the run asks the person's AI before the model's turn, as every run does, the side
+   * panel's and the queue's: the closed questions the resume answers (`Driving.picks`), and the
+   * resume's jobs like the role (`Driving.jobsLike`), from the profile the run fills from. Each
+   * request is logged under the application, as the agent's are.
+   */
+  const askedOfYourAi = (given: Answers): Pick<Driving, 'picks' | 'jobsLike'> => {
+    const run = <T>(task: Task<T>, stop?: AbortSignal) => {
+      const here = application();
+      return runOnYourAi(task, {
+        connections,
+        build,
+        log: log ?? NO_LOG,
+        ...(here === undefined ? {} : { application: here }),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(ASKING_TAKES_AT_MOST),
+          ...(stop === undefined ? [] : [stop]),
+        ]),
+      });
+    };
+    const resume = () => Promise.resolve(given.profile);
+    return {
+      picks: runPicks({ profile: resume, job: title, run }),
+      jobsLike: runJobsLike({
+        profile: resume,
+        job: title,
+        company: async (address) => (await companyAt?.(address))?.name,
+        run,
+      }),
+    };
+  };
   return {
     route: async (moved) => {
       const ais = await yourAis(connections, build);
@@ -143,8 +189,7 @@ export function agentServices({
       profile = given.profile;
       const page = drive({
         locate: async () => {
-          const where = await locate();
-          frame = where?.frame;
+          where = await locate();
           return where;
         },
         answers: given,
@@ -152,6 +197,7 @@ export function agentServices({
         ...(namesAt === undefined ? {} : { namesAt }),
         ...(answeredAt === undefined ? {} : { answeredAt }),
         ...(drafts === undefined ? {} : { drafts }),
+        ...askedOfYourAi(given),
         ...(asks === undefined ? {} : { asks }),
         navigate: navigator(tabId),
       });
@@ -208,7 +254,16 @@ export function agentServices({
           },
         }),
     acting: (acting) => {
+      const frame = where?.frame;
       ring(acting === undefined || frame === undefined ? undefined : { tabId, frame, ...acting });
+    },
+    frame: () => where?.frame,
+    show: async (id) => {
+      if (where === undefined) return false;
+      const send = createClient(PageContract, where.transport, { to: where.frame });
+      await front().catch(() => undefined);
+      // A frame that has gone, with the page it was on, answers nothing: the field is gone too.
+      return (await send('showField', { id }).catch(() => ({ shown: false }))).shown;
     },
   };
 }

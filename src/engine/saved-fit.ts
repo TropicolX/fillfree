@@ -1,91 +1,9 @@
 import { answerWords, type Standing } from '../bank/standing';
-import type { Field, FieldOption } from '../page/snapshot/fields';
+import type { Field } from '../page/snapshot/fields';
 import { askedInAnotherLanguage, type NeverGuessed } from './classify';
-import { fit, fitYesNo, plain, type Fit } from './fit';
+import { askedIn, fit, fitYesNo, OPTION_KINDS, optionSaying, type Fit } from './fit';
+import { isSelfIdAnswered, selfIdCouldTake, selfIdFit, selfIdWords } from './self-id';
 import { workRightsAnswer } from './work-rights';
-
-/** Everything a field asks with: its label, its group's question and its hint. */
-const askedIn = (field: Field) => [field.label, field.group, field.hint].filter(Boolean).join(' ');
-
-/** Declining to answer, as forms word it, in compared text ("don't" is "don t"). */
-const DECLINE =
-  /\b(prefer not|decline|don t (wish|want)|do not (wish|want)|choose not|rather not|not to (say|answer|disclose|specify|self identify))\b/;
-
-/**
- * How each self-ID answer reads among a form's options: exactly, as the whole label, or within a
- * longer one. "Prefer not to say" is any way of declining.
- */
-const SELF_ID: Readonly<Record<string, { exact: RegExp; within: RegExp }>> = {
-  woman: { exact: /^(woman|female|f)$/, within: /\b(woman|female)\b/ },
-  man: { exact: /^(man|male|m)$/, within: /\b(man|male)\b/ },
-  'non-binary': { exact: /^non binary$/, within: /\bnon binary\b/ },
-  'not-say': { exact: DECLINE, within: DECLINE },
-};
-
-/** Disability and veteran status, when the options don't start with "yes" or "no". */
-const STATUS: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
-  disability: {
-    yes: /\bi (have|had) a disability\b/,
-    no: /\bi (do not|don t) have a disability\b/,
-  },
-  // A veteran, as "answer once" asks it; never a protected veteran, which is narrower. Not a
-  // veteran is not one of any kind, but "I am a veteran, but not a protected one"
-  // is someone else's answer.
-  veteran: {
-    yes: /^(?!.*\bnot\b).*\bi am a veteran\b/,
-    no: /^(?!.*\bi am a veteran\b).*\bnot a (protected )?veteran\b/,
-  },
-};
-
-/**
- * The one option that says an answer: a label that is exactly it first, so "Man" wins over
- * "Transgender man"; else the one label that holds it. Nothing when none does, or several do
- * equally, which leaves it to the person.
- */
-function optionSaying(field: Field, exact: RegExp, within: RegExp): FieldOption | undefined {
-  const labelled = field.options.map((option) => ({ option, label: plain(option.label) }));
-  for (const pattern of [exact, within]) {
-    const [first, ...more] = labelled.filter(({ label }) => label !== '' && pattern.test(label));
-    if (first !== undefined) return more.length === 0 ? first.option : undefined;
-  }
-  return undefined;
-}
-
-const LISTS = new Set(['select', 'combobox', 'listbox', 'choice']);
-
-/**
- * Whether a field asks if a veteran is a protected one, in its question or its choices. Being a
- * veteran doesn't say: a form asking that asks them, in a list or a text field alike.
- */
-const asksProtected = (field: Field) =>
-  [askedIn(field), ...field.options.map((option) => option.label)].some((text) =>
-    /\bprotected\b/.test(plain(text)),
-  );
-
-/**
- * A self-ID answer fitted: its words in a text field, or its option in a list. A disability or
- * veteran status of yes or no is an option starting with the word, or one saying it.
- */
-function selfId(
-  field: Field,
-  answer: Standing,
-  status?: 'disability' | 'veteran',
-): Fit | undefined {
-  if (field.locked) return undefined;
-  const choice = answer.choice;
-  if (status === 'veteran' && choice === 'yes' && asksProtected(field)) return undefined;
-  if (!LISTS.has(field.kind)) return fit(field, answerWords(answer));
-  if (status !== undefined && (choice === 'yes' || choice === 'no')) {
-    const byWord = fitYesNo(field, choice === 'yes');
-    if (byWord !== undefined) return byWord;
-    const pattern = STATUS[status]?.[choice];
-    const option = pattern === undefined ? undefined : optionSaying(field, pattern, pattern);
-    return option === undefined ? undefined : { kind: 'option', option, sure: true };
-  }
-  const reads = SELF_ID[choice];
-  const option = reads === undefined ? undefined : optionSaying(field, reads.exact, reads.within);
-  return option === undefined ? undefined : { kind: 'option', option, sure: true };
-}
 
 type StartAnswer = Extract<Standing, { topic: 'start' }>;
 type SalaryAnswer = Extract<Standing, { topic: 'salary' }>;
@@ -131,7 +49,7 @@ function startFit(field: Field, answer: StartAnswer, today: Date): Fit | undefin
     return undefined;
   }
   if (field.kind === 'date' || field.kind === 'month') return fit(field, day);
-  if (LISTS.has(field.kind)) {
+  if (OPTION_KINDS.has(field.kind)) {
     const pattern = STARTS[answer.choice];
     if (pattern === undefined) return undefined;
     // "More than 2 weeks" isn't two weeks.
@@ -154,16 +72,16 @@ function salaryFit(field: Field, answer: SalaryAnswer): Fit | undefined {
     : undefined;
 }
 
-/** Which saved answer a never-guessed topic is answered by, where one is. */
+/** Which saved answer a never-guessed topic is answered by, where one is, self-ID's aside. */
 const topicOf: Partial<Record<NeverGuessed, Standing['topic']>> = {
   relocation: 'moving',
-  gender: 'gender',
-  ethnicity: 'ethnicity',
-  disability: 'disability',
-  'veteran-status': 'veteran',
   'start-date': 'start',
   salary: 'salary',
 };
+
+/** The saved answer a never-guessed topic is answered by, where one is, self-ID's aside. */
+const savedFor = (topic: NeverGuessed, saved: readonly Standing[]): Standing | undefined =>
+  saved.find((each) => each.topic === topicOf[topic]);
 
 /**
  * The saved answer a never-guessed question is answered by, in words: "Yes" or "No" where a yes
@@ -184,7 +102,8 @@ export function savedWords(
     const answer = workRightsAnswer(topic, askedIn(field), workIn, saved, jobIn);
     return answer === undefined ? undefined : answer ? 'Yes' : 'No';
   }
-  const answer = saved.find((each) => each.topic === topicOf[topic]);
+  if (isSelfIdAnswered(topic)) return selfIdWords(field, topic, saved);
+  const answer = savedFor(topic, saved);
   if (answer?.topic === 'moving') return answer.choice === 'yes' ? 'Yes' : 'No';
   return answer === undefined ? undefined : answerWords(answer);
 }
@@ -207,10 +126,10 @@ export function listCouldTake(
   if (topic === 'work-authorization' || topic === 'visa-sponsorship') {
     return workRightsAnswer(topic, askedIn(field), workIn, saved, jobIn) !== undefined;
   }
-  const answer = saved.find((each) => each.topic === topicOf[topic]);
+  if (isSelfIdAnswered(topic)) return selfIdCouldTake(field, topic, saved);
+  const answer = savedFor(topic, saved);
   if (answer === undefined || answer.topic === 'salary') return false;
   if (answer.topic === 'start') return answer.choice !== 'date';
-  if (answer.topic === 'veteran') return answer.choice !== 'yes' || !asksProtected(field);
   return true;
 }
 
@@ -237,25 +156,10 @@ export function savedFit(
     const answer = workRightsAnswer(topic, askedIn(field), workIn, saved, jobIn);
     return answer === undefined ? undefined : fitYesNo(field, answer);
   }
-  const answer = saved.find((each) => each.topic === topicOf[topic]);
-  if (answer === undefined) return undefined;
-  switch (answer.topic) {
-    case 'moving':
-      return fitYesNo(field, answer.choice === 'yes');
-    case 'gender':
-    case 'ethnicity':
-      return selfId(field, answer);
-    case 'disability':
-      return selfId(field, answer, 'disability');
-    case 'veteran':
-      return selfId(field, answer, 'veteran');
-    case 'start':
-      return startFit(field, answer, today);
-    case 'salary':
-      return salaryFit(field, answer);
-    // The right to work is answered above, by the country asked about.
-    case 'work':
-    case 'elsewhere':
-      return undefined;
-  }
+  if (isSelfIdAnswered(topic)) return selfIdFit(field, topic, saved);
+  const answer = savedFor(topic, saved);
+  if (answer?.topic === 'moving') return fitYesNo(field, answer.choice === 'yes');
+  if (answer?.topic === 'start') return startFit(field, answer, today);
+  if (answer?.topic === 'salary') return salaryFit(field, answer);
+  return undefined;
 }

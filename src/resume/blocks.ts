@@ -317,7 +317,9 @@ export function blocksOf(
       continue;
     }
     // A line that leads with its dates starts a block: the role or degree after them, then its
-    // place. Dates and a place alone are the role's on the next line.
+    // place. Dates and a place alone are the role's on the next line, unless that line is a place
+    // for sure and this one isn't: then this is the role ("Courier, Swift Parcels", with no word
+    // that says it's a job) and the line under it its place.
     const lead = leading ? datesFirst(text) : undefined;
     if (lead) {
       const [named = '', ...where] = lead.cells;
@@ -327,7 +329,8 @@ export function blocksOf(
         plainlyPlace(named) &&
         below !== undefined &&
         !BULLET.test(below) &&
-        datesFirst(below) === undefined
+        datesFirst(below) === undefined &&
+        (surePlace(named) || !surePlace(below))
       ) {
         const [heading = below] = below.split(/\t| {2,}/);
         blocks.push(newBlock(heading.trim(), { range: lead.range, place: named }));

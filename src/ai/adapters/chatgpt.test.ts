@@ -107,6 +107,23 @@ describe('the ChatGPT adapter', () => {
     });
   });
 
+  it('sends a union as anyOf, which OpenAI’s strict schemas take, and reads the answer', async () => {
+    const Step = z.object({
+      step: z.discriminatedUnion('action', [
+        z.object({ action: z.literal('click'), id: z.string() }),
+        z.object({ action: z.literal('stop'), reason: z.string() }),
+      ]),
+    });
+    const { sent, fakeFetch } = api(answer('{"step":{"action":"stop","reason":"Done."}}'));
+
+    const answered = await plan(fakeFetch).structured({ ...ask, name: 'next_step', schema: Step });
+
+    expect(answered.value).toEqual({ step: { action: 'stop', reason: 'Done.' } });
+    const schema = JSON.stringify(sent[0]?.body['text']);
+    expect(schema).toContain('"anyOf"');
+    expect(schema).not.toContain('"oneOf"');
+  });
+
   it('streams the text as it comes', async () => {
     const { fakeFetch } = api(streamed(delta('why '), delta('Parcel?'), completed('why Parcel?')));
 

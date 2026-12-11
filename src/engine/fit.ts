@@ -15,14 +15,20 @@ export type Fit =
   | { kind: 'text'; text: string; sure: boolean; place?: Place; search?: string }
   | { kind: 'option'; option: FieldOption; sure: boolean }
   /** A lone box ticked: a job's "I currently work here", for the job the profile has no end for. */
-  | { kind: 'tick'; sure: boolean };
+  | { kind: 'tick'; sure: boolean }
+  /** A group's boxes ticked, each named: a saved self-ID answer in "tick all that apply". */
+  | { kind: 'ticks'; options: FieldOption[]; sure: boolean };
 
 /**
- * What a fit puts in, in words: what's typed, the option's label, or "Ticked", as the page says
- * of a box it ticked (`TICKED`).
+ * What a fit puts in, in words: what's typed, the option's label, "Ticked", as the page says of a
+ * box it ticked (`TICKED`), or the boxes' labels.
  */
-export const fitWords = (fitted: Fit): string =>
-  fitted.kind === 'text' ? fitted.text : fitted.kind === 'option' ? fitted.option.label : 'Ticked';
+export function fitWords(fitted: Fit): string {
+  if (fitted.kind === 'text') return fitted.text;
+  if (fitted.kind === 'option') return fitted.option.label;
+  if (fitted.kind === 'ticks') return fitted.options.map(({ label }) => label).join(', ');
+  return 'Ticked';
+}
 
 /**
  * A phone's calling code ("+1") fitted to a field: typed as it is into a box for words, or the
@@ -48,7 +54,25 @@ export function dialFit(field: Field, code: string, country?: string): Fit | und
 const TEXT_KINDS = new Set(['text', 'email', 'tel', 'url', 'longText', 'editable']);
 
 /** Fields answered by picking one of their options. */
-const OPTION_KINDS = new Set(['select', 'combobox', 'listbox', 'choice']);
+export const OPTION_KINDS = new Set(['select', 'combobox', 'listbox', 'choice']);
+
+/** Everything a field asks with: its label, its group's question and its hint. */
+export const askedIn = (field: Field) =>
+  [field.label, field.group, field.hint].filter(Boolean).join(' ');
+
+/**
+ * The one option that says an answer: a label that is exactly it first, so "Man" wins over
+ * "Transgender man"; else the one label that holds it. Nothing when none does, or several do
+ * equally, which leaves it to the person.
+ */
+export function optionSaying(field: Field, exact: RegExp, within: RegExp): FieldOption | undefined {
+  const labelled = field.options.map((option) => ({ option, label: plain(option.label) }));
+  for (const pattern of [exact, within]) {
+    const [first, ...more] = labelled.filter(({ label }) => label !== '' && pattern.test(label));
+    if (first !== undefined) return more.length === 0 ? first.option : undefined;
+  }
+  return undefined;
+}
 
 /**
  * Letters that aren't a plain letter with a mark, so taking marks off leaves them as they are,

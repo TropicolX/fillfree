@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../page/snapshot/fields';
 import { Profile } from '../profiles/profile';
-import { asksYesOrNo, thresholdAsked, yearsAnswer, yearsAsked, yearsWith } from './years';
+import {
+  asksYesOrNo,
+  monthsWith,
+  thresholdAsked,
+  yearsAnswer,
+  yearsAsked,
+  yearsWith,
+} from './years';
 
 /* Years of experience, from a made-up deck officer's resume (SPEC 4.14: never overstate). */
 
@@ -77,11 +84,38 @@ describe('a years question', () => {
     expect(yearsAsked('How long have you been sailing?')).toBeUndefined();
   });
 
-  it('leaves relevant or industry experience to them, as the resume can’t say which work it is', () => {
-    expect(yearsAsked('How many years of relevant experience do you have?')).toBeUndefined();
+  it('reads years in the kind of role applied for, and relevant years as those', () => {
+    for (const question of [
+      'How many years of experience do you have in this type of role?',
+      'How many years of experience do you have in this role?',
+      'Years of experience in a similar position',
+      'Years of experience in roles like this',
+      'How many years of experience do you have in the role?',
+      'How many years of experience do you have in this line of work?',
+      'How many years of relevant experience do you have?',
+      'How many years of relevant work experience do you have?',
+    ]) {
+      expect(yearsAsked(question), question).toEqual({ of: 'role' });
+    }
+    expect(
+      yearsAsked(
+        'How many years of experience do you have in this type of role (excluding internships)?',
+      ),
+    ).toEqual({ of: 'role', withoutInternships: true });
+    // A role of some kind is a skill, as any words are, and work alone is all their work.
+    expect(yearsAsked('How many years of experience do you have in a leadership role?')).toEqual({
+      of: 'skill',
+      skill: 'a leadership role',
+    });
+    expect(yearsAsked('How many years of work experience do you have?')).toEqual({
+      of: 'all-work',
+    });
+  });
+
+  it('leaves industry experience to them, as the resume doesn’t say a company’s industry', () => {
     expect(yearsAsked('Years of industry experience')).toBeUndefined();
     expect(yearsAsked('How many years of experience do you have in the industry?')).toBeUndefined();
-    expect(yearsAsked('How many years of relevant work experience do you have?')).toBeUndefined();
+    expect(yearsAsked('Years of relevant industry experience')).toBeUndefined();
     // All their work where every word before it says so; a skill, however it's qualified.
     expect(yearsAsked('How many years of total professional experience do you have?')).toEqual({
       of: 'all-work',
@@ -99,6 +133,22 @@ describe('a years question', () => {
     expect(yearsAsked('How many years of experience do you have in total?')).toEqual(allWork);
     expect(yearsAsked('Years of full-time work experience:')).toEqual(allWork);
     expect(yearsAsked('Years of professional experience (required)')).toEqual(allWork);
+  });
+
+  it('says where a question leaves their internships out', () => {
+    expect(
+      yearsAsked('How many years of professional experience do you have (excluding internships)?'),
+    ).toEqual({ of: 'all-work', withoutInternships: true });
+    expect(yearsAsked('Years of experience, not including internships')).toEqual({
+      of: 'all-work',
+      withoutInternships: true,
+    });
+    expect(yearsAsked('Years of experience with radar (internships don’t count)')).toEqual({
+      of: 'skill',
+      skill: 'radar',
+      withoutInternships: true,
+    });
+    expect(yearsAsked('Years of professional experience')).toEqual({ of: 'all-work' });
   });
 
   it('reads the skill past a colon or a mark after the question', () => {
@@ -134,6 +184,62 @@ describe('the years their resume gives', () => {
     // All their work: 2016 to 2018, then December 2024 on.
     expect(yearsWith(profile, { of: 'all-work' }, NOW)).toBe(4);
   });
+
+  /** Six months under the first title, then three years as a deckhand. */
+  const workedAs = (title: string) =>
+    Profile.parse({
+      id: 'p2',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Harbour work',
+      experience: [
+        job('j1', { title, start: '2019-06', end: '2019-12' }),
+        job('j2', { start: '2020-01', end: '2023-01' }),
+      ],
+    });
+
+  it.each([
+    'Operations Intern',
+    'Internship, ferry scheduling',
+    'Co-op student',
+    'Summer Analyst',
+    'Industrial Placement',
+    'Placement student, fleet planning',
+    'Year in Industry',
+  ])('leaves out %s where the question leaves internships out, and only then', (title) => {
+    expect(monthsWith(workedAs(title), { of: 'all-work' }, NOW)).toBe(42);
+    expect(monthsWith(workedAs(title), { of: 'all-work', withoutInternships: true }, NOW)).toBe(36);
+  });
+
+  it('spans only the jobs named like the role, where it asks about the kind of role', () => {
+    // The one they're in since December 2024, with the relief job inside it: two whole years.
+    expect(monthsWith(profile, { of: 'role' }, NOW, ['j2', 'j3'])).toBe(24);
+    // The deckhand's two years alone.
+    expect(monthsWith(profile, { of: 'role' }, NOW, ['j1'])).toBe(24);
+    expect(monthsWith(profile, { of: 'role' }, NOW, ['j1', 'j2'])).toBe(48);
+    // None named, or none the resume has: no years, never none.
+    expect(monthsWith(profile, { of: 'role' }, NOW)).toBeUndefined();
+    expect(monthsWith(profile, { of: 'role' }, NOW, ['j7'])).toBeUndefined();
+    // Named jobs count only for the kind of role.
+    expect(monthsWith(profile, { of: 'skill', skill: 'radar' }, NOW, ['j1'])).toBe(24);
+  });
+
+  it('leaves out an internship named like the role where the question leaves internships out', () => {
+    const named = ['j1', 'j2'];
+    expect(monthsWith(workedAs('Deck intern'), { of: 'role' }, NOW, named)).toBe(42);
+    expect(
+      monthsWith(workedAs('Deck intern'), { of: 'role', withoutInternships: true }, NOW, named),
+    ).toBe(36);
+  });
+
+  it.each(['Internal Auditor', 'Placement Officer', 'Summer schedules lead'])(
+    'counts %s, which isn’t an internship',
+    (title) => {
+      expect(monthsWith(workedAs(title), { of: 'all-work', withoutInternships: true }, NOW)).toBe(
+        42,
+      );
+    },
+  );
 
   it('counts a year with no month as the fewest months it could be', () => {
     // 2019 to 2021 could be December 2019 to January 2021: one whole year, not two.

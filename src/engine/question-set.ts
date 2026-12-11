@@ -91,7 +91,7 @@ const ASHBY: readonly SetQuestion[] = [
  */
 const WORKDAY: readonly SetQuestion[] = [
   // A yes or no about the person and this employer: no topic.
-  ['Have you previously worked for Practice Studio?', 'choice', 'unknown'],
+  ['Have you previously worked for Practice Studio?', 'choice', 'worked-here'],
   ['Country', 'combobox', 'country'],
   ['First Name', 'text', 'first-name'],
   ['Last Name', 'text', 'last-name'],
@@ -183,8 +183,13 @@ const WORDINGS: readonly SetQuestion[] = [
   ...text('github', 'GitHub', 'Github profile'),
   ...text('portfolio', 'Portfolio', 'Link to your portfolio'),
   ...text('website', 'Website', 'Personal site', 'Your website URL'),
-  ...text('current-company', 'Current employer', 'Most recent employer'),
-  ...text('current-title', 'Current job title', 'Most recent position'),
+  ...text('current-company', 'Current employer'),
+  ...text('current-title', 'Current job title'),
+  // The job they're in or, if none, the one they left last; through an aside too.
+  ...text('latest-company', 'Most recent employer', 'Name of your current (or latest) employer'),
+  ...text('latest-title', 'Most recent position', 'Current (or most recent) job title'),
+  // An aside that sets a condition isn't read past: it isn't the profile's to answer.
+  ...of('text', 'unknown', 'Legal name (if different from above)'),
   ...text('school', 'School', 'University', 'College or university'),
   ...text('degree', 'Degree', 'Highest qualification'),
   ...text('field-of-study', 'Field of study', 'Major', 'Area of study'),
@@ -255,13 +260,37 @@ const WORDINGS: readonly SetQuestion[] = [
     'Earnings expectations',
   ),
   ...of('choice', 'relocation', 'Are you willing to relocate?', 'Would you be open to move?'),
+  // Whether they've worked at a company, as a choice; which one is the plan's to check.
+  ...of(
+    'select',
+    'worked-here',
+    'Have you ever worked for Harbour Ferries, as an employee or a contractor?',
+    'Are you currently, or have you previously, worked at Harbour Ferries?',
+    'Have you been employed by Harbour Ferries or any of its subsidiaries?',
+    'Are you a current or former employee of Harbour Ferries?',
+  ),
+  // "Worked with" is using something; asked in a box, it wants more than a yes.
+  ...of('select', 'unknown', 'Have you worked with its route-planning API?'),
   ...text('start-date', 'Earliest start date', 'Notice period', 'When could you start?'),
   ...of('select', 'start-date', 'When can you start?', 'Availability to join'),
   ...of('date', 'start-date', 'Earliest date to start'),
   ...of('combobox', 'gender', 'What is your gender identity?', 'Sex'),
-  ...of('choice', 'gender', 'Do you identify as transgender?'),
+  // Transgender experience is asked on its own, not as their gender.
+  ...of('choice', 'transgender', 'Do you identify as transgender?', 'Are you a trans person?'),
+  ...of('combobox', 'transgender', 'Do you have transgender experience?'),
   ...of('combobox', 'ethnicity', 'Race/Ethnicity', 'Ethnic origin'),
+  // In the plural, as a list that takes several does, and as colour.
+  ...of('checkboxes', 'ethnicity', 'Pick the ethnicities that describe you'),
+  ...of('choice', 'ethnicity', 'Do you consider yourself a person of colour?', 'Are you BIPOC?'),
   ...of('select', 'sexual-orientation', 'Sexual orientation'),
+  ...of(
+    'choice',
+    'lgbtq',
+    'Are you part of the LGBTQIA+ community?',
+    'Do you identify as 2SLGBTQ+?',
+  ),
+  ...of('select', 'religion', 'Religion or belief', 'What is your religion?'),
+  ...of('choice', 'religion', 'Are you religious?'),
   ...text('pronouns', 'Pronouns', 'What are your pronouns?'),
   ...of('combobox', 'disability', 'Do you have a disability?'),
   ...of('choice', 'disability', 'Do you consider yourself disabled?'),

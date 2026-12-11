@@ -279,3 +279,11 @@
   gap: var(--space-4);
   align-items: center;
 }
+
+/* The ethnicity card's "Save", its own width, with its error under it. */
+.save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}

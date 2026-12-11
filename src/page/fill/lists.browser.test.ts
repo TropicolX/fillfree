@@ -299,6 +299,13 @@ describe('filling a typeahead', () => {
   }
 
   /**
+   * A field in a tab that isn't the focused window, as the form's is when the person pressed Fill
+   * in the side panel: the browser takes focus off it without a blur event.
+   */
+  const noBlurOnLeaving = (input: HTMLElement) =>
+    vi.spyOn(input, 'blur').mockImplementation(() => undefined);
+
+  /**
    * A list that stays open after a choice, as one that lets several be picked does, or one that
    * shuts only when its field is left. It keeps the choice in its field. With `marking`, the
    * option chosen is marked as selected; without, the list gives no sign at all until it's left.
@@ -374,6 +381,20 @@ describe('filling a typeahead', () => {
 
   it('shuts a list it read the choices of, though a script’s Escape leaves it open and loading', async () => {
     const root = besideList(['Norway', 'Sweden'], { loading: 100, opensOnKeyUp: true });
+    const { ids, field } = read(root);
+
+    expect(await listChoices(field('Country of residence'), ids)).toMatchObject([
+      { label: 'Norway' },
+      { label: 'Sweden' },
+    ]);
+    expect(await showsLater(root)).toEqual({ list: false, expanded: 'false' });
+  });
+
+  it('shuts a list it read in a tab that isn’t the focused window, where leaving fires no blur', async () => {
+    const root = besideList(['Norway', 'Sweden'], { loading: 100, opensOnKeyUp: true });
+    const input = root.querySelector('input');
+    if (input === null) throw new Error('no field');
+    noBlurOnLeaving(input);
     const { ids, field } = read(root);
 
     expect(await listChoices(field('Country of residence'), ids)).toMatchObject([
@@ -597,6 +618,19 @@ describe('filling a typeahead', () => {
     });
     expect(chosen()).toBe('Sweden');
     expect(input.value).toBe('Sweden');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps a choice in a list that gives no sign until it’s left, in a tab that isn’t focused', async () => {
+    const { root, input, chosen } = stayOpenList(['Norway', 'Sweden'], false);
+    noBlurOnLeaving(input);
+    const { ids, field } = read(root);
+
+    expect(await fill(field('Country of residence'), text('Sweden'), ids)).toEqual({
+      done: true,
+      value: 'Sweden',
+    });
+    expect(chosen()).toBe('Sweden');
     expect(input.getAttribute('aria-expanded')).toBe('false');
   });
 

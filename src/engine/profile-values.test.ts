@@ -214,6 +214,72 @@ describe('what the profile fills, with no model', () => {
     expect(profileValue('current-title', two)).toEqual({ value: 'Fleet Planner', sure: false });
   });
 
+  it('fills the most recent role: the current one, or else the one left last', () => {
+    expect(profileValue('latest-company', profileOf())).toEqual({
+      value: 'Brightwater Haulage',
+      sure: true,
+    });
+    const left = profileOf({
+      experience: [
+        {
+          id: 'x1',
+          company: 'Northwind Freight',
+          title: 'Route Clerk',
+          start: '2017',
+          end: '2021',
+        },
+        { id: 'x2', company: 'Harbour Ferries', title: 'Deckhand', start: '2014', end: '2016' },
+      ],
+    });
+    expect(profileValue('latest-company', left)).toEqual({
+      value: 'Northwind Freight',
+      sure: true,
+    });
+    expect(profileValue('latest-title', left)).toEqual({ value: 'Route Clerk', sure: true });
+    // Two left the same month: which one a form means is the person's to say.
+    const tied = profileOf({
+      experience: [
+        {
+          id: 'x1',
+          company: 'Northwind Freight',
+          title: 'Route Clerk',
+          start: '2017',
+          end: '2021',
+        },
+        { id: 'x2', company: 'Harbour Night School', title: 'Tutor', start: '2019', end: '2021' },
+      ],
+    });
+    expect(profileValue('latest-company', tied)?.sure).toBe(false);
+    // A year alone may be any month of it, and a job with no end may have ended last.
+    const yearAlone = profileOf({
+      experience: [
+        {
+          id: 'x1',
+          company: 'Northwind Freight',
+          title: 'Route Clerk',
+          start: '2017',
+          end: '2021',
+        },
+        { id: 'x2', company: 'Harbour Ferries', title: 'Deckhand', start: '2020', end: '2021-04' },
+      ],
+    });
+    expect(profileValue('latest-company', yearAlone)?.sure).toBe(false);
+    const noEnd = profileOf({
+      experience: [
+        {
+          id: 'x1',
+          company: 'Northwind Freight',
+          title: 'Route Clerk',
+          start: '2017',
+          end: '2021',
+        },
+        { id: 'x2', company: 'Harbour Ferries', title: 'Deckhand', start: '2016' },
+      ],
+    });
+    expect(profileValue('latest-company', noEnd)?.sure).toBe(false);
+    expect(profileValue('latest-company', profileOf({ experience: [] }))).toBeUndefined();
+  });
+
   it('fills the latest education, sure only when it is the only one', () => {
     const profile = profileOf();
     expect(profileValue('school', profile)).toEqual({

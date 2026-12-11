@@ -9,6 +9,7 @@ import { pageHandlers } from '../page/answer';
 import { PageContract } from '../page/contract';
 import { ElementIds } from '../page/snapshot/ids';
 import { Profile } from '../profiles/profile';
+import type { ClosedAsked, Picked } from '../writing/picks';
 import { heardOn } from '../questions/heard';
 import type { AgentElement } from './action';
 import { drivenPage, type Answered, type OpenAsked, type Where } from './driver';
@@ -111,6 +112,236 @@ function answerTheirs(page: Document) {
   ] as const) {
     page.querySelector<HTMLInputElement>(`input[name$="[${field}]"][value="${choice}"]`)?.click();
   }
+}
+
+/**
+ * More of a form's questions on the Lever stand-in, after its own: a list no saved answer covers,
+ * a box agreeing to the employer's privacy policy, and two the page answers itself (a list with no
+ * "Select..." and a box ticked from the start). None is needed to send it.
+ */
+function askAlso(page: Document) {
+  const asked = page.createElement('div');
+  asked.innerHTML = `
+    <label>
+      <div class="words">Which office would you work from?</div>
+      <div>
+        <select name="office">
+          <option value="">Select...</option>
+          <option value="Harbourside">Harbourside</option>
+          <option value="Old Town">Old Town</option>
+        </select>
+      </div>
+    </label>
+    <label>
+      <input type="checkbox" name="privacy" />
+      I agree to Practice Studio's privacy policy
+    </label>
+    <label>
+      <div class="words">Which crossing do you work best on?</div>
+      <div>
+        <select name="crossing">
+          <option value="day">Day crossings</option>
+          <option value="night">Night crossings</option>
+        </select>
+      </div>
+    </label>
+    <label>
+      <input type="checkbox" name="news" checked />
+      Send me news from Practice Studio
+    </label>`;
+  page.querySelector('label[for="additional-information"]')?.parentElement?.before(asked);
+}
+
+/** What a test's AI picks of a page's closed questions: nothing where it couldn't be asked. */
+type Picks = (closed: readonly ClosedAsked[]) => readonly Picked[] | undefined;
+
+/**
+ * A page `shown` as this page, and the agent's page driving it, its closed questions picked by
+ * `picks`, each call's questions kept in `asked`.
+ */
+function picking(shown: () => void, picks: Picks) {
+  shown();
+  const where = lineTo(FRAME);
+  const asked: ClosedAsked[][] = [];
+  const driver = drivenPage({
+    locate: () => Promise.resolve(where),
+    answers: PERSON,
+    wait: () => Promise.resolve(),
+    picks: (closed, address) => {
+      expect(address).toBe(location.href);
+      asked.push([...closed]);
+      return Promise.resolve(picks(closed));
+    },
+  });
+  return { driver, asked };
+}
+
+/**
+ * A made-up person with three jobs: a deck officer's two years since December 2024, a deckhand's
+ * two before it, and a barista's four before that.
+ */
+const SAILOR: Answers = {
+  ...PERSON,
+  profile: Profile.parse({
+    id: 'p1',
+    createdAt: 1,
+    updatedAt: 1,
+    name: 'Harbour work',
+    experience: [
+      {
+        id: 'x1',
+        title: 'Deck Officer',
+        company: 'Harbour Ferries',
+        start: '2024-12',
+        end: null,
+        current: true,
+      },
+      {
+        id: 'x2',
+        title: 'Deckhand',
+        company: 'Coastal Crossings',
+        start: '2020-01',
+        end: '2022-01',
+      },
+      { id: 'x3', title: 'Barista', company: 'Quayside Coffee', start: '2016-01', end: '2020-01' },
+    ],
+  }),
+  today: new Date(Date.UTC(2026, 11, 11)),
+};
+
+/** A form asking years in the kind of role, as a list and in words. */
+function showRoleYears() {
+  show(`
+    <form>
+      <label for="years">How many years of experience do you have in this type of role?</label>
+      <select id="years" name="years" required>
+        <option value="">Select...</option>
+        <option>Less than 1 year</option>
+        <option>1-2 years</option>
+        <option>3-5 years</option>
+        <option>6+ years</option>
+      </select>
+      <label for="relevant">Years of relevant experience</label>
+      <input id="relevant" name="relevant" type="text">
+    </form>`);
+}
+
+/** The driver on a page, with their AI naming `like` as the jobs like the role, counted. */
+function namingJobs(shown: () => void, like: readonly string[] | undefined) {
+  shown();
+  const where = lineTo(FRAME);
+  let asked = 0;
+  const driver = drivenPage({
+    locate: () => Promise.resolve(where),
+    answers: SAILOR,
+    wait: () => Promise.resolve(),
+    jobsLike: () => {
+      asked += 1;
+      return Promise.resolve(like);
+    },
+  });
+  return { driver, asked: () => asked };
+}
+
+/** The pick of a question by its words: its field, and the choices given. */
+const pick = (closed: readonly ClosedAsked[], words: string, choices: string[]): Picked[] => {
+  const one = closed.find(({ question }) => question.includes(words));
+  return one === undefined ? [] : [{ id: one.id, choices }];
+};
+
+/** The Lever stand-in with `askAlso`'s questions, as `picking` drives it. */
+const leverPicking = (picks: Picks) =>
+  picking(() => {
+    show(lever);
+    askAlso(document);
+  }, picks);
+
+/**
+ * A form whose list brings up another once it's chosen, with two lone boxes that ask something
+ * of the person.
+ */
+const LICENCE = `
+  <form>
+    <label for="licence">Do you hold a boatmaster’s licence?</label>
+    <select id="licence" name="licence" required>
+      <option value="">Select...</option>
+      <option>Yes</option>
+      <option>No</option>
+    </select>
+    <div id="more" hidden>
+      <label for="class">Which class of licence?</label>
+      <select id="class" name="class">
+        <option value="">Select...</option>
+        <option>Inland waters</option>
+        <option>Coastal waters</option>
+      </select>
+    </div>
+    <label><input type="checkbox" name="aid" /> I hold a first-aid certificate</label>
+    <label><input type="checkbox" name="night" /> I have crewed a night crossing</label>
+    <script>
+      document.getElementById('licence').addEventListener('change', (event) => {
+        document.getElementById('more').hidden = event.target.value !== 'Yes';
+      });
+    </script>
+  </form>`;
+const showLicence = () => {
+  show(LICENCE);
+};
+
+/**
+ * A form whose list holds no choices until it's opened, as Greenhouse's lists do: opened by a key,
+ * shut by Escape, and a choice taken when it's pressed. Each time it's opened is counted on it.
+ * One that `waits` on a licence asked before it offers its choices only once that's a yes.
+ */
+function showCrossings({ names = ['Day crossings', 'Night crossings'], waits = false } = {}) {
+  show(`
+    <form>
+      ${
+        waits
+          ? `<label for="licence">Do you hold a boatmaster’s licence?</label>
+            <select id="licence" name="licence">
+              <option value="">Select...</option>
+              <option>Yes</option>
+              <option>No</option>
+            </select>`
+          : ''
+      }
+      <label for="crossing">Which crossing would you work on?</label>
+      <input id="crossing" role="combobox" aria-controls="crossing-list" aria-expanded="false" />
+      <ul id="crossing-list" role="listbox" hidden></ul>
+    </form>`);
+  const input = document.querySelector<HTMLInputElement>('#crossing');
+  const list = document.querySelector<HTMLUListElement>('#crossing-list');
+  if (input === null || list === null) throw new Error('no list');
+  const shut = () => {
+    list.replaceChildren();
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+  };
+  input.addEventListener('keydown', ({ key }) => {
+    if (key === 'Escape') {
+      shut();
+      return;
+    }
+    if (key !== 'ArrowDown') return;
+    input.dataset['opened'] = String(Number(input.dataset['opened'] ?? 0) + 1);
+    const licence = document.querySelector<HTMLSelectElement>('#licence');
+    const offered = licence === null || licence.value === 'Yes' ? names : [];
+    list.replaceChildren(
+      ...offered.map((name) => {
+        const option = document.createElement('li');
+        option.setAttribute('role', 'option');
+        option.textContent = name;
+        option.addEventListener('click', () => {
+          input.value = name;
+          shut();
+        });
+        return option;
+      }),
+    );
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  });
 }
 
 describe('the agent’s loop on a real page', () => {
@@ -256,7 +487,10 @@ describe('the agent’s loop on a real page', () => {
     expect(run.log[0]?.waited).toBe(
       `${shown?.id ?? ''} starts an assessment: it's the person's to do.`,
     );
-    expect(run.ending).toEqual({ why: 'asked', question: 'Start the 30-minute test' });
+    expect(run.ending).toEqual({
+      why: 'asked',
+      ask: { fields: [{ id: shown?.id, words: 'Start the 30-minute test' }] },
+    });
     expect(JSON.stringify(model.requests)).not.toContain('30-minute');
     // Pressed by fillfree's script anyway, it isn't: the page takes no click from it.
     expect(await driver.click(shown?.id ?? '')).toMatchObject({ done: false });
@@ -502,6 +736,328 @@ describe('the agent’s loop on a real page', () => {
     expect(elements.find(({ label }) => label === 'Additional information')?.value).toBeUndefined();
   });
 
+  it('picks the page’s closed questions from the resume, as answers new to the form, each asked once a run', async () => {
+    const { driver, asked } = leverPicking((closed) => [
+      ...pick(closed, 'languages', ['English', 'Swedish']),
+      ...pick(closed, 'office', ['Old Town']),
+    ]);
+    await driver.read();
+    await driver.codeFirst();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 0 });
+    // Never one the person tells, one the page holds, nor a box agreeing to the employer's terms.
+    expect(asked).toEqual([
+      [
+        {
+          id: expect.any(String) as string,
+          question: 'Which languages do you work in?',
+          choices: ['English', 'French', 'Swedish', 'Another language'],
+          many: true,
+        },
+        {
+          id: expect.any(String) as string,
+          question: 'Which office would you work from?',
+          choices: ['Harbourside', 'Old Town'],
+          many: false,
+        },
+      ],
+    ]);
+    const { elements } = await driver.read();
+    const named = (words: string) => elements.find(({ label }) => label.includes(words));
+    expect(named('Which languages')).toMatchObject({
+      value: 'English, Swedish',
+      came: { from: 'new' },
+      newWords: true,
+    });
+    expect(named('Which office')).toMatchObject({ value: 'Old Town', newWords: true });
+    expect(named('Which office')).not.toHaveProperty('guarded');
+    // A form that draws its list again as it's chosen, the choice now in its markup.
+    for (const option of document.querySelectorAll<HTMLOptionElement>('[name="office"] option')) {
+      option.defaultSelected = option.selected;
+    }
+    const drawn = await driver.read();
+    expect(drawn.elements.find(({ label }) => label.includes('Which office'))).toMatchObject({
+      newWords: true,
+    });
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(asked).toHaveLength(1);
+  });
+
+  it('leaves to the person what their resume doesn’t answer, the model filling none of it, and stops for one the form needs', async () => {
+    const { driver } = leverPicking(() => []);
+    await driver.read();
+    await driver.codeFirst();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 2 });
+
+    const { elements } = await driver.read();
+    const languages = elements.find(({ label }) => label.includes('Which languages'));
+    const office = elements.find(({ label }) => label.includes('Which office'));
+    expect(languages).toMatchObject({ guarded: true, theirs: true });
+    expect(office).toMatchObject({ guarded: true });
+    expect(office).not.toHaveProperty('theirs');
+    expect(await driver.stopsFor?.()).toEqual([
+      { id: languages?.id, words: 'Which languages do you work in?' },
+    ]);
+    // Whatever view of the page the model had.
+    expect(await driver.fill(office?.id ?? '', 'Old Town')).toEqual({
+      done: false,
+      why: "it is the person's to answer: fillfree never answers it",
+    });
+  });
+
+  it('leaves to the model what it couldn’t ask their AI, as without it, and asks no more this run', async () => {
+    const { driver, asked } = leverPicking(() => undefined);
+    await driver.read();
+    await driver.codeFirst();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+
+    const { elements } = await driver.read();
+    expect(elements.find(({ label }) => label.includes('Which office'))).not.toHaveProperty(
+      'guarded',
+    );
+    expect(await driver.stopsFor?.()).toEqual([]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('puts nothing in, and leaves nothing to the person, once the run is stopped as their AI picks', async () => {
+    const stop = new AbortController();
+    const { driver } = leverPicking((closed) => {
+      stop.abort();
+      return pick(closed, 'office', ['Old Town']);
+    });
+    await driver.read();
+
+    expect(await driver.pickFirst?.(stop.signal)).toEqual({ filled: 0, left: 0 });
+    const { elements } = await driver.read();
+    const office = elements.find(({ label }) => label.includes('Which office'));
+    expect(office?.value).toBe('Select...');
+    expect(office).not.toHaveProperty('guarded');
+    expect(elements.find(({ label }) => label.includes('Which languages'))).not.toHaveProperty(
+      'guarded',
+    );
+  });
+
+  it('opens a list that shows its choices only once opened, to read them, and picks from them', async () => {
+    const { driver, asked } = picking(
+      () => {
+        showCrossings();
+      },
+      (closed) => pick(closed, 'Which crossing', ['Night crossings']),
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 1, left: 0 });
+    expect(asked).toEqual([
+      [
+        {
+          id: expect.any(String) as string,
+          question: 'Which crossing would you work on?',
+          choices: ['Day crossings', 'Night crossings'],
+          many: false,
+        },
+      ],
+    ]);
+    expect(document.querySelector<HTMLInputElement>('#crossing')?.value).toBe('Night crossings');
+    const { elements } = await driver.read();
+    expect(elements.find(({ label }) => label.includes('Which crossing'))).toMatchObject({
+      came: { from: 'new' },
+      newWords: true,
+    });
+  });
+
+  it('opens a list that shows nothing once a run, and asks their AI nothing of it', async () => {
+    const { driver, asked } = picking(
+      () => {
+        showCrossings({ names: [] });
+      },
+      () => [],
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(asked).toEqual([]);
+    expect(document.querySelector<HTMLInputElement>('#crossing')?.dataset['opened']).toBe('1');
+  });
+
+  it('opens a list again once a pick has gone in, as it may offer its choices only then', async () => {
+    const { driver, asked } = picking(
+      () => {
+        showCrossings({ waits: true });
+      },
+      (closed) => [
+        ...pick(closed, 'boatmaster', ['Yes']),
+        ...pick(closed, 'Which crossing', ['Night crossings']),
+      ],
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 0 });
+    expect(asked.map((each) => each.map(({ question }) => question))).toEqual([
+      ['Do you hold a boatmaster’s licence?'],
+      ['Which crossing would you work on?'],
+    ]);
+    expect(document.querySelector<HTMLInputElement>('#crossing')?.value).toBe('Night crossings');
+  });
+
+  it('opens a list again on a later go once another answer on the page has changed', async () => {
+    const { driver, asked } = picking(
+      () => {
+        showCrossings({ waits: true });
+      },
+      (closed) => pick(closed, 'Which crossing', ['Day crossings']),
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 1 });
+    const licence = document.querySelector<HTMLSelectElement>('#licence');
+    if (licence !== null) licence.value = 'Yes';
+    expect(await driver.pickFirst?.()).toEqual({ filled: 1, left: 0 });
+    expect(asked.map((each) => each.map(({ question }) => question))).toEqual([
+      ['Do you hold a boatmaster’s licence?'],
+      ['Which crossing would you work on?'],
+    ]);
+    expect(document.querySelector<HTMLInputElement>('#crossing')?.value).toBe('Day crossings');
+  });
+
+  it('opens no list and asks nothing once the run is stopped', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    const { driver, asked } = picking(
+      () => {
+        showCrossings();
+      },
+      () => [],
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.(stop.signal)).toEqual({ filled: 0, left: 0 });
+    expect(asked).toEqual([]);
+    expect(
+      document.querySelector<HTMLInputElement>('#crossing')?.dataset['opened'],
+    ).toBeUndefined();
+  });
+
+  it('puts in years in the kind of role from the jobs their AI names, counted in code, as new', async () => {
+    const { driver, asked } = namingJobs(showRoleYears, ['x1', 'x2']);
+    await driver.read();
+
+    // The officer's two years and the deckhand's two: four, never the barista's.
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 0 });
+    expect(document.querySelector<HTMLSelectElement>('#years')?.value).toBe('3-5 years');
+    expect(document.querySelector<HTMLInputElement>('#relevant')?.value).toBe('4');
+    const { elements } = await driver.read();
+    const named = (words: string) => elements.find(({ label }) => label.includes(words));
+    expect(named('this type of role')).toMatchObject({ came: { from: 'new' }, newWords: true });
+    expect(named('this type of role')).not.toHaveProperty('theirs');
+    expect(named('relevant')).toMatchObject({ value: '4', newWords: true });
+    // Asked once a run.
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(asked()).toBe(1);
+  });
+
+  it.each([
+    ['names none', []],
+    ['couldn’t be asked', undefined],
+  ])('leaves years in the kind of role to the person where their AI %s', async (_, like) => {
+    const { driver, asked } = namingJobs(showRoleYears, like);
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(asked()).toBe(1);
+    const { elements } = await driver.read();
+    expect(elements.find(({ label }) => label.includes('this type of role'))).toMatchObject({
+      guarded: true,
+      theirs: true,
+    });
+    expect(document.querySelector<HTMLInputElement>('#relevant')?.value).toBe('');
+  });
+
+  it('asks nothing of a page with no years in the kind of role, or once the run is stopped', async () => {
+    const radar = namingJobs(() => {
+      show(`
+        <form>
+          <label for="radar">How many years of experience do you have with radar?</label>
+          <input id="radar" name="radar" type="text">
+        </form>`);
+    }, ['x1']);
+    await radar.driver.read();
+    expect(await radar.driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(radar.asked()).toBe(0);
+
+    const stop = new AbortController();
+    stop.abort();
+    const stopped = namingJobs(showRoleYears, ['x1']);
+    await stopped.driver.read();
+    expect(await stopped.driver.pickFirst?.(stop.signal)).toEqual({ filled: 0, left: 0 });
+    expect(stopped.asked()).toBe(0);
+  });
+
+  it('picks what a pick brings up on the page in the same go', async () => {
+    const { driver, asked } = picking(showLicence, (closed) => [
+      ...pick(closed, 'boatmaster', ['Yes']),
+      ...pick(closed, 'Which class', ['Coastal waters']),
+    ]);
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 2 });
+    expect(asked.map((each) => each.map(({ question }) => question))).toEqual([
+      [
+        'Do you hold a boatmaster’s licence?',
+        'I hold a first-aid certificate',
+        'I have crewed a night crossing',
+      ],
+      ['Which class of licence?'],
+    ]);
+    expect(document.querySelector<HTMLSelectElement>('#class')?.value).toBe('Coastal waters');
+  });
+
+  it('ticks a lone box their resume says yes to, and leaves one it says no to as it is, for the person', async () => {
+    const { driver, asked } = picking(showLicence, (closed) => [
+      ...pick(closed, 'first-aid', ['Yes']),
+      ...pick(closed, 'night crossing', ['No']),
+    ]);
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 1, left: 2 });
+    expect(asked[0]?.find(({ question }) => question.includes('first-aid'))).toMatchObject({
+      choices: ['Yes', 'No'],
+      many: false,
+    });
+    const { elements } = await driver.read();
+    const named = (words: string) => elements.find(({ label }) => label.includes(words));
+    expect(named('first-aid')).toMatchObject({ value: 'ticked', newWords: true });
+    expect(named('night crossing')).toMatchObject({ guarded: true });
+    expect(named('night crossing')).not.toHaveProperty('theirs');
+    expect(named('boatmaster')).toMatchObject({ guarded: true, theirs: true });
+  });
+
+  it('stops for a box their resume says no to where the form needs it ticked', async () => {
+    const { driver } = picking(
+      () => {
+        show(LICENCE);
+        const night = document.querySelector<HTMLInputElement>('[name="night"]');
+        if (night !== null) night.required = true;
+      },
+      (closed) => pick(closed, 'night crossing', ['No']),
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 3 });
+    const { elements } = await driver.read();
+    const night = elements.find(({ label }) => label.includes('night crossing'));
+    expect(night).toMatchObject({ guarded: true, theirs: true });
+    expect(await driver.stopsFor?.()).toContainEqual({
+      id: night?.id,
+      words: 'I have crewed a night crossing',
+    });
+  });
+
   it('asks what to stop for of the page’s plan, as code fills it, at the address read', async () => {
     show(lever);
     const where = lineTo(FRAME);
@@ -515,13 +1071,15 @@ describe('the agent’s loop on a real page', () => {
           questions: steps.flatMap(({ by, field }) => (by === 'model' ? [field.label] : [])),
           address,
         });
-        return Promise.resolve(['What draws you to working on the water?']);
+        return Promise.resolve([{ id: 'e7', words: 'What draws you to working on the water?' }]);
       },
     });
     await driver.read();
     await driver.codeFirst();
 
-    expect(await driver.stopsFor?.()).toEqual(['What draws you to working on the water?']);
+    expect(await driver.stopsFor?.()).toEqual([
+      { id: 'e7', words: 'What draws you to working on the water?' },
+    ]);
     expect(given).toEqual([
       {
         questions: [
@@ -648,6 +1206,119 @@ describe('the agent’s loop on a real page', () => {
     expect(site.practiceStudio.submissions).toBe(0);
   });
 
+  it('holds a form in auto-submit where the model chose an answer their profile and saved answers don’t hold, and sends nothing', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    answerTheirs(shown);
+    askAlso(shown);
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+    };
+    const { elements } = await page.read();
+    const idOf = (words: string) => elements.find(({ label }) => label.includes(words))?.id;
+    const submit = elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'fill', id: idOf('Which office'), value: 'Old Town' }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    expect(run.ending).toMatchObject({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', action: { action: 'click', id: submit }, held: 'new-words' },
+    });
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(0);
+  });
+
+  it('holds the model’s choice in auto-submit though the form draws it again as its own at once', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    answerTheirs(shown);
+    askAlso(shown);
+    // A form that draws the list again as it's chosen, the choice now in its markup.
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+      fill: async (id, value) => {
+        const outcome = await driver.fill(id, value);
+        for (const option of shown.querySelectorAll<HTMLOptionElement>('[name="office"] option')) {
+          option.defaultSelected = option.selected;
+        }
+        return outcome;
+      },
+    };
+    const { elements } = await page.read();
+    const office = elements.find(({ label }) => label.includes('Which office'))?.id;
+    const submit = elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'fill', id: office, value: 'Old Town' }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    expect(run.ending).toMatchObject({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', held: 'new-words' },
+    });
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(0);
+  });
+
+  it('marks a choice no profile or saved answer made as new, but not a box agreeing to the employer’s terms, nor the person’s own answer to a question only they answer', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    askAlso(shown);
+    await driver.read();
+    expect(await driver.codeFirst()).toBeGreaterThan(0);
+    const before = await driver.read();
+    const named = (after: typeof before, words: string) =>
+      after.elements.find(({ label }) => label.includes(words));
+    expect(before.elements.filter(({ newWords }) => newWords === true)).toEqual([]);
+
+    await driver.fill(named(before, 'Which office')?.id ?? '', 'Old Town');
+    await driver.fill(named(before, 'privacy policy')?.id ?? '', 'ticked');
+    answerTheirs(shown);
+    const after = await driver.read();
+
+    expect(named(after, 'Which office')).toMatchObject({
+      value: 'Old Town',
+      came: { from: 'new' },
+      newWords: true,
+    });
+    expect(named(after, 'privacy policy')).toMatchObject({
+      value: 'ticked',
+      came: { from: 'new' },
+    });
+    expect(named(after, 'privacy policy')).not.toHaveProperty('newWords');
+    expect(named(after, 'legally authorised')).toMatchObject({ came: { from: 'new' } });
+    expect(named(after, 'legally authorised')).not.toHaveProperty('newWords');
+    expect(named(after, 'need sponsorship')).not.toHaveProperty('newWords');
+  });
+
+  it('sends a form in auto-submit where the model only ticked a box agreeing to the employer’s terms', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    answerTheirs(shown);
+    askAlso(shown);
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+    };
+    const { elements } = await page.read();
+    const terms = elements.find(({ label }) => label.includes('privacy policy'))?.id;
+    const submit = elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'fill', id: terms, value: 'ticked' }),
+      step({ action: 'click', id: submit }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(1);
+  });
+
   it('says where each answer came from: their profile, “answer once”, an answer kept from a form and its company, or new (SPEC 2.4)', async () => {
     const kept: Answers = {
       ...PERSON,
@@ -698,6 +1369,29 @@ describe('the agent’s loop on a real page', () => {
       newWords: true,
     });
     expect(after.find(({ label }) => label.includes('Email'))).not.toHaveProperty('came');
+  });
+
+  it('shows the model a self-ID question code answered as answered, never what it holds', async () => {
+    show(greenhouse);
+    const where = lineTo(FRAME);
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: {
+        ...PERSON,
+        saved: [...PERSON.saved, { topic: 'gender', choice: 'woman' }],
+        heard: heardOn('greenhouse'),
+      },
+      wait: () => Promise.resolve(),
+    });
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Everything I can is in.' })]);
+
+    await runAgent({ goal: GOAL, page: driver, model, budget: BUDGET });
+
+    const gender = (await driver.read()).elements.find(({ label }) => label === 'Gender');
+    expect(gender).toMatchObject({ value: 'Female', guarded: true, withheld: true });
+    const sent = JSON.stringify(model.requests);
+    expect(sent).toContain(`${gender?.id ?? ''} combobox \\"Gender\\" (the person's, answered)`);
+    expect(sent).not.toContain('Female');
   });
 
   it('says a list that shows its choices only once opened holds code’s answer only where code chose what it holds, in this run or one before, and else a new one', async () => {

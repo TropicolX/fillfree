@@ -29,8 +29,14 @@ export interface QueueOutcome {
   why: string;
   /** The code of the error it stopped on, as the side panel showed it, where it had one. */
   code?: string;
-  /** The question it asked, where it paused for one only the person can answer. */
+  /**
+   * Where it paused for questions only the person can answer: the first, as the form words it,
+   * or its AI's words where it named no field (`byAi`); and how many there are, where more than
+   * one.
+   */
   question?: string;
+  questions?: number;
+  byAi?: true;
   /** The page it was going to, where it paused at a site fillfree may not use yet. */
   site?: string;
   /** What an employer that asks for no AI said, and its company, where it paused for that. */
@@ -98,7 +104,15 @@ export function outcomeOf(state: AgentState): QueueOutcome {
         return { state: 'ended', why: ending.why };
       }
       if (ending.why === 'asked') {
-        return { state: 'paused', why: 'asked', question: ending.question };
+        const { ask } = ending;
+        const asked = { state: 'paused', why: 'asked' } as const;
+        if ('said' in ask) return { ...asked, question: ask.said, byAi: true };
+        const { length } = ask.fields;
+        return {
+          ...asked,
+          question: ask.fields[0].words,
+          ...(length > 1 ? { questions: length } : {}),
+        };
       }
       if (ending.why === 'paused' && ending.pause.why === 'site-access') {
         return { state: 'paused', why: 'site-access', site: ending.pause.url };

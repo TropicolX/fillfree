@@ -138,7 +138,7 @@ describe('the AI the agent runs on, as a free allowance is used up', () => {
 });
 
 describe('the ring the agent asks for', () => {
-  it('is in the frame the form was last found in, and nothing before a form is found', async () => {
+  it('is in the frame the form was last found in, which the panel is told, and nothing before a form is found', async () => {
     const { deps, rings } = servicesFor([]);
     let frame = 'board-form';
     const where = (): Where => ({
@@ -161,6 +161,7 @@ describe('the ring the agent asks for', () => {
     const services = agentServices({ ...deps, drive, locate: () => Promise.resolve(where()) });
 
     services.acting?.({ id: 'e2', doing: 'filling' });
+    expect(services.frame?.()).toBeUndefined();
     const page = services.page(NOBODY);
     await page.read();
     services.acting?.({ id: 'e2', doing: 'filling' });
@@ -168,6 +169,8 @@ describe('the ring the agent asks for', () => {
     await page.read();
     services.acting?.({ id: 'e1', doing: 'pressing' });
     services.acting?.(undefined);
+    // Once the run is over, for the rings of the fields it stopped for.
+    expect(services.frame?.()).toBe('after-a-submit');
 
     expect(rings).toEqual([
       undefined,
@@ -175,6 +178,55 @@ describe('the ring the agent asks for', () => {
       { tabId: TAB, frame: 'after-a-submit', id: 'e1', doing: 'pressing' },
       undefined,
     ]);
+  });
+});
+
+describe('showing the person a field it stopped for (DESIGN 6)', () => {
+  it('brings the tab forward and asks the frame the form was found in to show it', async () => {
+    const { deps } = servicesFor([]);
+    const did: string[] = [];
+    const sent: unknown[] = [];
+    let answer: unknown = { ok: true, value: { shown: true } };
+    const where: Where = {
+      frame: 'board-form',
+      transport: (envelope) => {
+        sent.push(envelope);
+        return Promise.resolve(answer);
+      },
+      form: {
+        read: () => Promise.resolve([]),
+        fill: () => Promise.resolve({ done: false, why: 'gone' }),
+      },
+    };
+    const drive = ({ locate }: Driving) =>
+      ({
+        read: async () => {
+          await locate();
+          return { address: '', elements: [] };
+        },
+      }) as unknown as AgentPage;
+    const services = agentServices({
+      ...deps,
+      drive,
+      locate: () => Promise.resolve(where),
+      front: () => {
+        did.push('front');
+        return Promise.resolve();
+      },
+    });
+
+    // Before a form is found, there's nowhere to show it.
+    expect(await services.show?.('e3')).toBe(false);
+    await services.page(NOBODY).read();
+    expect(await services.show?.('e3')).toBe(true);
+    // The page has moved on: the field isn't there, or nothing answers in that frame.
+    answer = { ok: true, value: { shown: false } };
+    expect(await services.show?.('e3')).toBe(false);
+    answer = undefined;
+    expect(await services.show?.('e3')).toBe(false);
+
+    expect(did).toEqual(['front', 'front', 'front']);
+    expect(sent[0]).toMatchObject({ type: 'showField', payload: { id: 'e3' }, to: 'board-form' });
   });
 });
 
@@ -459,6 +511,72 @@ describe('the policy the run goes by', () => {
       sentToday: 1,
     });
     expect(agentServices(deps).policy).toBeUndefined();
+  });
+});
+
+describe('what the run asks the person’s AI before the model’s turn', () => {
+  const HERE = 'https://job-boards.greenhouse.io/northwind/jobs/2';
+  const SAILOR = {
+    ...NOBODY,
+    profile: Profile.parse({
+      id: 'p1',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Deck work',
+      experience: [
+        { id: 'x1', title: 'Deck Officer', company: 'Harbour Ferries', start: '2019', end: '2024' },
+      ],
+    }),
+  };
+
+  it('picks and names the jobs like the role on their AI, from the profile the run fills from, each logged under the application', async () => {
+    const { deps } = servicesFor([]);
+    const provider = scriptedProvider(
+      [{ value: { picks: [{ question: 1, choices: ['Old Town'] }] } }, { value: { jobs: [1] } }],
+      { id: 'google' },
+    );
+    const entries: Parameters<UsageLog['record']>[0][] = [];
+    const given: Driving[] = [];
+    const services = agentServices({
+      ...deps,
+      title: 'Fleet Planner',
+      connections: {
+        ...deps.connections,
+        list: () => Promise.resolve([connection('google', true)]),
+      },
+      build: () => Promise.resolve(provider),
+      companyAt: (address) =>
+        Promise.resolve(address === HERE ? { name: 'Northwind Freight' } : undefined),
+      drive: (driving) => {
+        given.push(driving);
+        return {
+          read: () => Promise.resolve({ address: HERE, elements: [] }),
+        } as unknown as AgentPage;
+      },
+      log: {
+        record: (entry) => {
+          entries.push(entry);
+          return Promise.resolve();
+        },
+      },
+    });
+    await services.page(SAILOR).read();
+    const [driving] = given;
+    const office = {
+      id: 'f1',
+      question: 'Which office would you work from?',
+      choices: ['Harbourside', 'Old Town'],
+      many: false,
+    };
+
+    expect(await driving?.picks?.([office], HERE)).toEqual([{ id: 'f1', choices: ['Old Town'] }]);
+    expect(await driving?.jobsLike?.(HERE)).toEqual(['x1']);
+    const [picking, naming] = provider.requests.map(({ messages }) => JSON.stringify(messages));
+    expect(picking).toContain('The job: Fleet Planner');
+    expect(naming).toContain('1. Deck Officer at Harbour Ferries');
+    expect(naming).toContain('The job: Fleet Planner at Northwind Freight');
+    const application = { address: HERE, title: 'Fleet Planner' };
+    expect(entries.map((entry) => entry.application)).toEqual([application, application]);
   });
 });
 

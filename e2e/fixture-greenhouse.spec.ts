@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { giveResume, storedSetting } from './onboarding-steps';
+import { giveResume, MORE_ABOUT_YOU as MORE, storedSetting } from './onboarding-steps';
 import { findTraces } from './page-traces';
 import {
   attachTo,
@@ -41,7 +41,7 @@ async function placeNamed(page: Page, location: Record<string, string>): Promise
 /**
  * Answers "answer once" as onboarding's happy path does: no sponsorship needed in the United
  * States and needed everywhere else, would move, a month's notice, salary per job, gender not
- * said, no disability, not a veteran.
+ * said, ethnicity left for a form, no disability, not a veteran, and the rest of self-ID not said.
  */
 async function answerOnce(page: Page, extensionId: string): Promise<void> {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/answers`);
@@ -58,8 +58,16 @@ async function answerOnce(page: Page, extensionId: string): Promise<void> {
     ['When could you start?', '3'],
     ['What salary are you after?', '1'],
     ['How do you describe your gender?', '4'],
+  ] as const) {
+    await expect(question(asked)).toBeFocused();
+    await page.keyboard.press(key);
+  }
+  await expect(question('Which of these describe you?')).toBeFocused();
+  await page.getByRole('button', { name: 'Ask me when it comes up' }).click();
+  for (const [asked, key] of [
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
+    [MORE, '2'],
   ] as const) {
     await expect(question(asked)).toBeFocused();
     await page.keyboard.press(key);

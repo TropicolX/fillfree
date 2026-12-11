@@ -21,28 +21,18 @@ import { StepPage } from './StepPage';
 import { elsewhereNote, startRows } from './work-rights';
 import { WorkRights } from './WorkRights';
 import { AnswerCard, choicesOf } from './AnswerCard';
+import { GroupsCard } from './GroupsCard';
+import { MoreCard } from './MoreCard';
 import { labelOf, SavedAnswers } from './SavedAnswers';
 import styles from './answer-once.module.css';
+import { MORE, moreAsOne, QUESTIONS, SELF_ID, stillToAnswer } from './answer-once-questions';
 
-/**
- * The questions this step asks after where the person can already work, in order: everywhere else
- * first, which only means something after that list.
- */
-const QUESTIONS: readonly { topic: StandingTopic; leaveOut?: string }[] = [
-  { topic: 'elsewhere' },
-  { topic: 'moving' },
-  { topic: 'start' },
-  { topic: 'salary' },
-  { topic: 'gender' },
-  { topic: 'disability' },
-  { topic: 'veteran' },
-];
+/** The questions a self-ID card's "prefer not to say to all of these" answers: its own group. */
+const groupOf = (topic: StandingTopic) =>
+  SELF_ID.includes(topic) ? SELF_ID : MORE.includes(topic) ? MORE : undefined;
 
-/**
- * The self-ID questions "prefer not to say to all of these" answers: the cards', and ethnicity,
- * which has no card, since its categories differ from one country's forms to another's.
- */
-const SELF_ID: readonly StandingTopic[] = ['gender', 'ethnicity', 'disability', 'veteran'];
+/** Under the cards of MORE with a list, whose words a form may not share. */
+const NOT_HERE = 'Not here? “Ask me when it comes up” lets you answer each form in its own words.';
 
 /**
  * A question on a card. Its key is its answer's, so "moving" is answered once a "moving for a job"
@@ -54,7 +44,10 @@ interface Question {
   leaveOut?: string | undefined;
 }
 
-/** The order saved answers are listed in, after work: the questions', ethnicity with self-ID. */
+/** The "More about you" card, as the card just answered. */
+const MORE_CARD = { key: 'more', topic: 'more' } as const;
+
+/** The order saved answers are listed in, after work: the questions'. */
 const LISTED: readonly StandingTopic[] = [
   'elsewhere',
   'moving',
@@ -64,7 +57,20 @@ const LISTED: readonly StandingTopic[] = [
   'ethnicity',
   'disability',
   'veteran',
+  'orientation',
+  'transgender',
+  'religion',
+  'pronouns',
 ];
+
+/**
+ * What ethnicity's card starts with ticked when it's brought back: the groups saved, or "Prefer not
+ * to say" where that was said. Nothing where nothing was.
+ */
+const tickedOf = (saved: readonly Standing[]): readonly string[] => {
+  const before = saved.find((each) => each.topic === 'ethnicity');
+  return before === undefined ? [] : (before.groups ?? ['not-say']);
+};
 
 /**
  * How long an answer's small moment keeps the card it answered: the next card starts coming in 700
@@ -79,7 +85,10 @@ const MOMENT = 1100;
 const faceOf = (asked: Question, listed: readonly string[]) =>
   asked.topic === 'elsewhere'
     ? { label: 'Right to work', question: 'And everywhere else?', note: elsewhereNote(listed) }
-    : { ...questionOf(asked.topic), note: undefined };
+    : {
+        ...questionOf(asked.topic),
+        note: MORE.includes(asked.topic) && asked.topic !== 'transgender' ? NOT_HERE : undefined,
+      };
 
 /**
  * Onboarding's "answer once" (SPEC 4.1, step 5): the questions fillfree never guesses (2.4), one
@@ -94,6 +103,7 @@ export function AnswerOnce({
   profiles,
   onFinished,
   onContinue,
+  continueWords = 'Continue',
 }: {
   bar: ReactNode;
   bank: Pick<BankRepository, 'standingAnswers' | 'saveStanding' | 'saveWorkRights'>;
@@ -107,6 +117,8 @@ export function AnswerOnce({
   onFinished: (now: boolean) => void;
   /** Goes on to the next step; `all` says whether every question was answered or left. */
   onContinue: (all: boolean) => void;
+  /** The way on's words: "Back to settings" when settings opened the step. */
+  continueWords?: string;
 }) {
   const [saved, setSaved] = useState<readonly Standing[] | undefined>();
   const [later, setLater] = useState<readonly string[] | undefined>();
@@ -118,16 +130,22 @@ export function AnswerOnce({
   // The country on the resume, if any, which the countries card suggests.
   const [fromResume, setFromResume] = useState<readonly string[] | undefined>();
   const [said, setSaid] = useState('');
+  // Whether "More about you" was answered "Answer them now" on this visit, bringing their cards.
+  const [opened, setOpened] = useState(false);
   // The answer being saved: its card shows it picked and takes no other until the next card.
   const [picking, setPicking] = useState<{ key: string; choice: string }>();
   // The answer just saved, SPEC 4.1's small moment: its row drops into the list, the count turns
   // over, and the card it answered stays a moment, as picked, fading as the next one comes in. The
   // countries card saves a row a country, `fresh`, each dropping in after the one before.
   const [landed, setLanded] = useState<{
-    question: Question;
+    question: Question | typeof MORE_CARD;
     choice: string;
     count: string;
     fresh: readonly string[];
+    /** On the ethnicity card, what was ticked, as it stays a moment. */
+    ticked?: readonly string[];
+    /** Whether the card offered "prefer not to say to all of these", as it stays a moment. */
+    declines?: boolean;
   }>();
   useEffect(() => {
     if (landed === undefined) return;
@@ -224,6 +242,11 @@ export function AnswerOnce({
     : again === undefined
       ? questions.find(({ key }) => !answered(key) && !left(key))
       : questions.find(({ key }) => key === again);
+  // The questions of MORE stand as one, "More about you", until its "Answer them now" on this
+  // visit, or until one of them is answered or left on its own; its card asks in place of the first
+  // of them.
+  const asOne = moreAsOne({ saved: saved ?? [], later: later ?? [] }, opened);
+  const onMore = again === undefined && asOne && next !== undefined && MORE.includes(next.topic);
   /** What they said to a question, shown on its card while they change it, chosen and in words. */
   const currentOf = (key: string) => {
     const before = saved?.find((each) => standingKey(each) === key);
@@ -235,14 +258,13 @@ export function AnswerOnce({
     setPicking(undefined);
     setAgain(undefined);
   };
-  // The count is of what the list can hold: a row a country they can work in, one until they say,
-  // and ethnicity once "prefer not to say to all of these" answered it, so it reads "7 of 7" then
-  // rather than 7 of 6.
+  // The count is of what the list can hold: a row a country they can work in, one until they say.
   const shown = [...listed.map((country) => `work:${country}`), ...LISTED].flatMap(
     (key) => saved?.filter((each) => standingKey(each) === key) ?? [],
   );
+  // The questions of MORE count as one while they stand as one.
   const total =
-    (workIn === null ? 1 : listed.length) + questions.length + (answered('ethnicity') ? 1 : 0);
+    (workIn === null ? 1 : listed.length) + questions.length - (asOne ? MORE.length - 1 : 0);
   const count = `${String(shown.length)} of ${String(total)}`;
   // What's still to come on this step, under what's saved: the card asking now first. A question
   // left for a form is done with here, so it isn't one of them. It waits, as the card does, for
@@ -250,20 +272,27 @@ export function AnswerOnce({
   const pending =
     saved === undefined || later === undefined || workIn === undefined
       ? []
-      : [
-          ...(workOpen ? [{ key: 'work', label: 'Right to work' }] : []),
-          ...questions
-            .filter(({ key }) => !answered(key) && !left(key))
-            .map(({ key, topic }) => ({ key, label: questionOf(topic).label })),
-        ];
+      : stillToAnswer({ saved, later, workIn }, opened).map((key) => ({
+          key,
+          label:
+            key === 'work'
+              ? 'Right to work'
+              : key === 'more'
+                ? 'More about you'
+                : questionOf(key).label,
+        }));
 
-  /** Runs one change of answers at a time, so a quick second key can't answer a card twice. */
+  /**
+   * Runs one change of answers at a time, so a quick second key can't answer a card twice. The
+   * person has moved on the step before the change, as a change that saves nothing ("Answer them
+   * now") brings the next card at once, within the key's own event.
+   */
   const once = async (change: () => Promise<void>) => {
     if (saving.current) return;
     saving.current = true;
+    moved.current = true;
     try {
       await change();
-      moved.current = true;
     } catch {
       // Not saved: the card stays, to be answered again.
       saving.current = false;
@@ -280,7 +309,7 @@ export function AnswerOnce({
     ]);
   };
 
-  const answer = (asked: Question, standing: Standing) =>
+  const answer = (asked: Question, standing: Standing, declines: boolean) =>
     once(async () => {
       const count = `${String(shown.length)} of ${String(total)}`;
       setPicking({ key: asked.key, choice: standing.choice });
@@ -290,7 +319,14 @@ export function AnswerOnce({
         ...(before ?? []).filter((each) => standingKey(each) !== asked.key),
         standing,
       ]);
-      setLanded({ question: asked, choice: standing.choice, count, fresh: [asked.key] });
+      setLanded({
+        question: asked,
+        choice: standing.choice,
+        count,
+        fresh: [asked.key],
+        declines,
+        ...(standing.topic === 'ethnicity' ? { ticked: standing.groups ?? ['not-say'] } : {}),
+      });
       setSaid(`Saved: ${labelOf(standing)}, ${answerWords(standing)}.`);
       setAgain(undefined);
     });
@@ -341,12 +377,41 @@ export function AnswerOnce({
       setSaid('Where you can work: fillfree will ask when a form does.');
     });
 
-  const declineSelfId = () =>
+  /** "Prefer not to say" to each question of a self-ID group still open: not answered or left. */
+  const notSayTo = (group: readonly StandingTopic[]) =>
+    group
+      .filter((topic) => !answered(topic) && !left(topic))
+      .map((topic) => Standing.parse({ topic, choice: 'not-say' }));
+
+  const declineAll = (group: readonly StandingTopic[]) =>
     once(async () => {
-      const open = SELF_ID.filter((topic) => !answered(topic));
-      await save(open.map((topic) => Standing.parse({ topic, choice: 'not-say' })));
+      await save(notSayTo(group));
       setSaid('Saved: prefer not to say, to each of these.');
     });
+
+  /**
+   * Answers "More about you" as a pill answers its card: its own card next, or "Prefer not to say"
+   * to each of them, their rows dropping into the list. Either way the card stays a moment, picked.
+   */
+  const answerMore = (choice: 'now' | 'not-say') =>
+    once(async () => {
+      const count = `${String(shown.length)} of ${String(total)}`;
+      const answers = choice === 'now' ? [] : notSayTo(MORE);
+      setPicking({ key: MORE_CARD.key, choice });
+      if (answers.length > 0) await save(answers);
+      setOpened(choice === 'now');
+      setLanded({ question: MORE_CARD, choice, count, fresh: answers.map(standingKey) });
+      if (choice === 'not-say') setSaid('Saved: prefer not to say, to each of these.');
+    });
+
+  const moreLater = () =>
+    once(async () => {
+      await leave(MORE);
+      setSaid('More about you: fillfree will ask when a form does.');
+    });
+
+  // The questions neither answered nor left, which "Skip the rest" leaves for a form.
+  const open = questions.filter(({ key }) => !answered(key) && !left(key));
 
   /**
    * Leaves every open question for a form and goes on, the step finished. Through `once`, so not
@@ -356,11 +421,7 @@ export function AnswerOnce({
    */
   const skipRest = () =>
     once(async () => {
-      const open = [
-        ...(workOpen ? ['work'] : []),
-        ...questions.map(({ key }) => key).filter((key) => !answered(key) && !left(key)),
-      ];
-      const kept = await leave(open).then(
+      const kept = await leave([...(workOpen ? ['work'] : []), ...open.map(({ key }) => key)]).then(
         () => true,
         () => false,
       );
@@ -369,11 +430,16 @@ export function AnswerOnce({
 
   // The next card takes picks only once it's shown, so a quick second key can't answer the card
   // before it again. Its question takes focus, so screen readers say it and its keys still answer.
-  const key = onWork ? 'work' : next?.key;
+  const key = onWork ? 'work' : onMore ? MORE_CARD.key : next?.key;
   useEffect(() => {
     saving.current = false;
     if (moved.current) question.current?.focus();
   }, [key]);
+  // The questions the card asking now declines all at once, if it's a self-ID card not brought
+  // back to change, and more of its group than its own question is open: else its own "Prefer
+  // not to say" says the same.
+  const ofGroup = next === undefined || again !== undefined ? undefined : groupOf(next.topic);
+  const group = ofGroup !== undefined && notSayTo(ofGroup).length > 1 ? ofGroup : undefined;
 
   return (
     <StepPage
@@ -463,6 +529,23 @@ export function AnswerOnce({
                       onSave={() => undefined}
                       onLater={() => undefined}
                     />
+                  ) : landed.question.topic === 'more' ? (
+                    <MoreCard
+                      still
+                      picked={landed.choice}
+                      question={undefined}
+                      onPick={() => undefined}
+                      onLater={() => undefined}
+                    />
+                  ) : landed.question.topic === 'ethnicity' ? (
+                    <GroupsCard
+                      still
+                      ticked={landed.ticked}
+                      question={undefined}
+                      onAnswer={() => undefined}
+                      onLater={() => undefined}
+                      onDeclineAll={landed.declines === true ? () => undefined : undefined}
+                    />
                   ) : (
                     <AnswerCard
                       still
@@ -473,9 +556,7 @@ export function AnswerOnce({
                       question={undefined}
                       onAnswer={() => undefined}
                       onLater={landed.question.topic === 'elsewhere' ? undefined : () => undefined}
-                      onDeclineAll={
-                        SELF_ID.includes(landed.question.topic) ? () => undefined : undefined
-                      }
+                      onDeclineAll={landed.declines === true ? () => undefined : undefined}
                     />
                   )}
                 </div>
@@ -511,10 +592,27 @@ export function AnswerOnce({
                           onContinue(true);
                         }}
                       >
-                        Continue
+                        {continueWords}
                       </Button>
                     </div>
                   </>
+                ) : onMore ? (
+                  <MoreCard
+                    question={question}
+                    picked={picking?.key === MORE_CARD.key ? picking.choice : undefined}
+                    onPick={(choice) => void answerMore(choice)}
+                    onLater={() => void moreLater()}
+                  />
+                ) : next.topic === 'ethnicity' ? (
+                  <GroupsCard
+                    question={question}
+                    ticked={tickedOf(saved)}
+                    current={again === undefined ? undefined : currentOf(next.key)?.words}
+                    onAnswer={(standing) => void answer(next, standing, group !== undefined)}
+                    onLater={again === undefined ? () => void askLater(next) : keep}
+                    laterWords={again === undefined ? undefined : 'Keep my answer'}
+                    onDeclineAll={group === undefined ? undefined : () => void declineAll(group)}
+                  />
                 ) : (
                   <AnswerCard
                     topic={next.topic}
@@ -523,7 +621,7 @@ export function AnswerOnce({
                     picked={picking?.key === next.key ? picking.choice : undefined}
                     current={again === undefined ? undefined : currentOf(next.key)}
                     question={question}
-                    onAnswer={(standing) => void answer(next, standing)}
+                    onAnswer={(standing) => void answer(next, standing, group !== undefined)}
                     // "Ask me each time" is everywhere else's own way to wait for a form.
                     onLater={
                       again !== undefined
@@ -533,11 +631,7 @@ export function AnswerOnce({
                           : () => void askLater(next)
                     }
                     laterWords={again === undefined ? undefined : 'Keep my answer'}
-                    onDeclineAll={
-                      again === undefined && SELF_ID.includes(next.topic)
-                        ? () => void declineSelfId()
-                        : undefined
-                    }
+                    onDeclineAll={group === undefined ? undefined : () => void declineAll(group)}
                   />
                 )}
               </div>
@@ -558,7 +652,7 @@ export function AnswerOnce({
                 onContinue(!stillOpen);
               }}
             >
-              Continue
+              {continueWords}
             </Button>
           )}
           <Button variant="link" onPress={() => void skipRest()}>

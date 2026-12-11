@@ -35,6 +35,19 @@ export interface MockOpenRouter {
   /** The answer to a request to write what the person wants next (the why card's draft). */
   whyDraft: string;
   /**
+   * Where set, the answer to a request to pick a page's closed questions from the resume
+   * (`closed_answers`): the choices for each question named by words it holds, by its number in
+   * the request; a question none names is left. Where not, the request isn't answered as one,
+   * and the run goes on without picks.
+   */
+  picks?: Record<string, string[]>;
+  /**
+   * Where set, the answer to a request to name the resume's jobs like the role applied for
+   * (`jobs_like_the_role`): their numbers in the request. Where not, the request isn't answered as
+   * one, and the run goes on without.
+   */
+  jobsLike?: number[];
+  /**
    * The auto-apply agent's answers, one a turn, each its next step (`next_step`), played in
    * order; once they're played, it stops. A step can name its element by its words (`on`) in
    * place of its ID, for a page whose IDs aren't known beforehand: the ID is the one the turn's
@@ -69,6 +82,10 @@ export interface MockOpenRouter {
     whyRequests: { role: string; content: string }[][];
     /** The messages of each of the agent's turns. */
     agentRequests: { role: string; content: string }[][];
+    /** The messages of each request to pick a page's closed questions. */
+    pickRequests: { role: string; content: string }[][];
+    /** The messages of each request to name the resume's jobs like the role. */
+    jobsLikeRequests: { role: string; content: string }[][];
   };
   /** Chromium flags that send openrouter.ai here and accept the throwaway certificate. */
   browserArgs: string[];
@@ -140,6 +157,8 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       fillRequests: [],
       whyRequests: [],
       agentRequests: [],
+      pickRequests: [],
+      jobsLikeRequests: [],
     },
   };
 
@@ -244,6 +263,42 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
           choices: [
             {
               message: { role: 'assistant', content: JSON.stringify({ step }) },
+              finish_reason: 'stop',
+            },
+          ],
+        });
+      }
+      // A page's closed questions, each "1. question (one choice)" in the request, picked by words.
+      if (format?.json_schema?.name === 'closed_answers' && mock.picks !== undefined) {
+        mock.seen.pickRequests.push(messages);
+        const named = Object.entries(mock.picks);
+        const picks = messages
+          .flatMap(({ content }) => content.split('\n'))
+          .flatMap((line) => {
+            const asked = /^(\d+)\. (.+) \((?:one choice|any that apply)\)$/u.exec(line);
+            const choices = named.find(([words]) => asked?.[2]?.includes(words) === true)?.[1];
+            return asked === null || choices === undefined
+              ? []
+              : [{ question: Number(asked[1]), choices }];
+          });
+        return json(200, {
+          model,
+          choices: [
+            {
+              message: { role: 'assistant', content: JSON.stringify({ picks }) },
+              finish_reason: 'stop',
+            },
+          ],
+        });
+      }
+      // The resume's jobs like the role, by their numbers in the request.
+      if (format?.json_schema?.name === 'jobs_like_the_role' && mock.jobsLike !== undefined) {
+        mock.seen.jobsLikeRequests.push(messages);
+        return json(200, {
+          model,
+          choices: [
+            {
+              message: { role: 'assistant', content: JSON.stringify({ jobs: mock.jobsLike }) },
               finish_reason: 'stop',
             },
           ],

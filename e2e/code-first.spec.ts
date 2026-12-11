@@ -324,10 +324,12 @@ async function workdayFilled({ context, page, extensionId, openRouter, ai }: Run
     await expect(status).toHaveText(ready);
   };
 
-  // My Information. The site chose the country itself, the job's.
-  await expect(status).toHaveText('Ready to fill 5 of 10 fields.');
+  // My Information. The site chose the country itself, the job's. No job on the resume is at
+  // Practice Studio, so they've not worked there before.
+  await expect(status).toHaveText('Ready to fill 6 of 10 fields.');
   await fillIt(panel);
   expect(await held(job)).toMatchObject({
+    previousWorker: 'No',
     firstName: PERSON.first,
     lastName: PERSON.last,
     city: 'Portland',
@@ -335,7 +337,6 @@ async function workdayFilled({ context, page, extensionId, openRouter, ai }: Run
     phoneNumber: PERSON.phone,
   });
   expect(await leftFor(panel)).toEqual([
-    'Have you previously worked for Practice Studio?Yours to answer.',
     'Address Line 1Not in your profile.',
     'Postal CodeNot in your profile.',
     'Phone Device TypeYours to answer.',

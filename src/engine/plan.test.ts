@@ -413,6 +413,36 @@ describe('planning a form', () => {
       });
     });
 
+    it('leaves their internships out of the range where the question does', () => {
+      const withIntern = answers({
+        profile: profileOf({
+          experience: [
+            {
+              id: 'j1',
+              company: 'Harbour Ferries',
+              title: 'Deck intern',
+              start: '2019-07',
+              end: '2020-07',
+            },
+            {
+              id: 'j2',
+              company: 'Harbour Ferries',
+              title: 'Deck officer',
+              start: '2020-07',
+              end: '2022-07',
+            },
+          ],
+        }),
+        today: new Date(Date.UTC(2026, 11, 3)),
+      });
+      const ranges = { kind: 'select' as const, options: options('1-2 years', '3-4 years') };
+      const without =
+        'How many years of professional experience do you have (excluding internships)?';
+      const all = 'How many years of professional experience do you have?';
+      const steps = plan([field(without, ranges), field(all, ranges)], withIntern);
+      expect(outcomes(steps)).toEqual({ [without]: 'code: 1-2 years', [all]: 'code: 3-4 years' });
+    });
+
     it('leaves to them a yes they haven’t the years for, and what the resume can’t date, never to a model', () => {
       const steps = plan(
         [
@@ -432,6 +462,69 @@ describe('planning a form', () => {
         'Do you have at least 3 years of experience with radar?': 'person (no-fit)',
       });
       expect(forTheModel(steps)).toBe(0);
+    });
+
+    it('leaves years in the kind of role to them, never to a model, as code can’t tell which jobs count', () => {
+      const ranges = { kind: 'select' as const, options: options('1-2 years', '3-4 years') };
+      const role = 'How many years of experience do you have in this type of role?';
+      const relevant = 'How many years of relevant experience do you have?';
+      const steps = plan([field(role, ranges), field(relevant)], withRadar);
+
+      expect(outcomes(steps)).toEqual({
+        [role]: 'person (missing)',
+        [relevant]: 'person (missing)',
+      });
+      expect(forTheModel(steps)).toBe(0);
+    });
+  });
+
+  describe('whether they have worked at the company, from the jobs on their resume', () => {
+    const coastal = { name: 'Coastal Crossings', names: ['Coastal Crossings'] };
+    const before = 'Have you ever worked for Coastal Crossings, as an employee or a contractor?';
+    const agency = 'Have you ever worked for a government agency?';
+    const yesNoSelect = { ...yesNo, kind: 'select' as const };
+    const elsewhere = profileOf({
+      experience: [
+        {
+          id: 'j1',
+          company: 'Northwind Freight',
+          title: 'Route Clerk',
+          start: '2017',
+          end: '2021',
+        },
+      ],
+    });
+
+    it('answers no where no job is at it, never asking a model, and leaves another company’s', () => {
+      const steps = plan(
+        [field(before, yesNoSelect), field(agency, yesNoSelect)],
+        answers({ profile: elsewhere, company: coastal }),
+      );
+      expect(outcomes(steps)).toEqual({ [before]: 'code: No', [agency]: 'model' });
+    });
+
+    it('answers yes where a job on their resume is at it', () => {
+      const profile = profileOf({
+        experience: [
+          {
+            id: 'j1',
+            company: 'Coastal Crossings Ltd',
+            title: 'Deckhand',
+            start: '2016',
+            end: '2018',
+          },
+        ],
+      });
+      const steps = plan([field(before, yesNoSelect)], answers({ profile, company: coastal }));
+      expect(outcomes(steps)).toEqual({ [before]: 'code: Yes' });
+    });
+
+    it('leaves it to them with no resume to go by', () => {
+      const steps = plan(
+        [field(before, yesNoSelect)],
+        answers({ profile: undefined, company: coastal }),
+      );
+      expect(outcomes(steps)).toEqual({ [before]: 'person (missing)' });
     });
   });
 

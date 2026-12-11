@@ -1,7 +1,7 @@
-import { z } from 'zod';
 import { ON_DEVICE_ID } from '../connection';
 import { ProviderError } from '../errors';
 import type { Capabilities, Message, Provider, Request, StreamEvent } from '../provider';
+import { schemaFor } from './json-schema';
 
 /**
  * The slice of Chrome's Prompt API fillfree uses: the `LanguageModel` global that Chrome gives
@@ -150,7 +150,7 @@ export function chromeAi(config: {
     text: async (request) => ({ text: await ask(request), model: MODEL }),
 
     async structured(request) {
-      const { $schema: _dialect, ...schema } = z.toJSONSchema(request.schema);
+      const schema = schemaFor(request.schema);
       const answer = await ask(request, schema);
       let json: unknown;
       try {

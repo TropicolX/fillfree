@@ -20,7 +20,8 @@ import { dialFit, fit, holdsValue, type Fit } from './fit';
 import { profileValue } from './profile-values';
 import { keptWords } from './kept-words';
 import { savedFit } from './saved-fit';
-import { asksYesOrNo, monthsWith, thresholdAsked, yearsAnswer, yearsAsked } from './years';
+import { workedHere } from './worked-here';
+import { monthsWith, yearsAsked, yearsWords } from './years';
 
 /** A file as a message carries one: its name, its media type and its bytes in base64. */
 export interface FileToAttach {
@@ -214,6 +215,7 @@ function ownStep(field: Field, answers: Answers): Step {
     return entryStep(field, entry, answers);
   }
   if (topic === 'years') return yearsStep(field, answers);
+  if (topic === 'worked-here') return workedHereStep(field, answers);
   if (topic === 'question' || topic === 'unknown') return { field, topic, by: 'model' };
   const value = answers.profile === undefined ? undefined : profileValue(topic, answers.profile);
   if (value === undefined) return { field, topic, by: 'person', why: 'missing' };
@@ -274,11 +276,31 @@ function yearsStep(field: Field, answers: Answers): Step {
       ? undefined
       : monthsWith(answers.profile, asked, answers.today ?? new Date());
   if (months === undefined) return { field, topic, by: 'person', why: 'missing' };
-  const words = yearsAnswer(field, months, thresholdAsked(field.label), asksYesOrNo(field.label));
+  const words = yearsWords(field, months);
   const fitted = words === undefined ? undefined : fit(field, words);
   return fitted === undefined
     ? { field, topic, by: 'person', why: 'no-fit' }
     : { field, topic, by: 'code', from: 'profile', fit: fitted };
+}
+
+/**
+ * Whether they've worked at the company the application is for, from the companies on their
+ * resumes (`workedHere`). A question about another one ("a government agency") is left as one
+ * that names no topic is.
+ */
+function workedHereStep(field: Field, answers: Answers): Step {
+  const { profile } = answers;
+  const known = profile !== undefined || answers.theirs !== undefined;
+  const now = profile?.experience.filter((job) => job.current).map((job) => job.company);
+  const answer = workedHere(
+    field,
+    answers.company,
+    known ? { ever: workedFor(answers), ...(now === undefined ? {} : { now }) } : undefined,
+  );
+  if ('notHere' in answer) return { field, topic: 'unknown', by: 'model' };
+  const topic = 'worked-here';
+  if ('left' in answer) return { field, topic, by: 'person', why: answer.left };
+  return { field, topic, by: 'code', from: 'profile', fit: answer.fit };
 }
 
 /**

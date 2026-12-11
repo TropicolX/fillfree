@@ -3,6 +3,7 @@ import type { Locator } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
 import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import { MORE_ABOUT_YOU as MORE } from './onboarding-steps';
 
 /*
  * Onboarding's happy path (SPEC 4.1): a new person with a resume goes through every step, with
@@ -175,9 +176,11 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
     ['Would you move for a job?', '1', 'When could you start?'],
     ['When could you start?', '3', 'What salary are you after?'],
     ['What salary are you after?', '1', 'How do you describe your gender?'],
-    ['How do you describe your gender?', '4', 'Do you have a disability?'],
+    ['How do you describe your gender?', '4', 'Which of these describe you?'],
+    ['Which of these describe you?', '8', 'Do you have a disability?'],
     ['Do you have a disability?', '2', 'Are you a veteran?'],
-    ['Are you a veteran?', '2', 'That’s all of them.'],
+    ['Are you a veteran?', '2', MORE],
+    [MORE, '2', 'That’s all of them.'],
   ] as const) {
     await expect(question(asked)).toBeFocused();
     await person.does(asked, 1, () => page.keyboard.press(key), question(next));

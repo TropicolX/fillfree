@@ -108,6 +108,33 @@ function current(profile: Profile, pick: (role: Experience) => string): ProfileV
   return role === undefined ? undefined : value(pick(role), roles.length === 1);
 }
 
+/** The first and the last month a partial date could be: "2021" is any month of 2021. */
+const monthsOf = (date: string): [string, string] =>
+  /^\d{4}$/.test(date) ? [`${date}-01`, `${date}-12`] : [date.slice(0, 7), date.slice(0, 7)];
+
+/**
+ * A part of the role they're in now or, where they're in none, of the one they left last, for a
+ * question that takes either ("current (or most recent) company"). Sure as `current` is, and for
+ * the one left last only where it surely ended after every other: a job that ended in "2021" may
+ * have ended after one that ended in April 2021, and one with no end may have ended after any.
+ */
+function latestRole(
+  profile: Profile,
+  pick: (role: Experience) => string,
+): ProfileValue | undefined {
+  if (profile.experience.some((role) => role.current)) return current(profile, pick);
+  const role = latest(profile.experience);
+  if (role === undefined) return undefined;
+  const { end } = role;
+  const sure =
+    end !== null &&
+    profile.experience.every(
+      (other) =>
+        other === role || (other.end !== null && monthsOf(other.end)[1] < monthsOf(end)[0]),
+    );
+  return value(pick(role), sure);
+}
+
 /** Their latest education; sure only when it's their only one. */
 function education(profile: Profile, pick: (entry: Education) => string): ProfileValue | undefined {
   const entry = latest(profile.education);
@@ -181,6 +208,10 @@ export function profileValue(topic: ProfileTopic, profile: Profile): ProfileValu
       return current(profile, (role) => role.company);
     case 'current-title':
       return current(profile, (role) => role.title);
+    case 'latest-company':
+      return latestRole(profile, (role) => role.company);
+    case 'latest-title':
+      return latestRole(profile, (role) => role.title);
     case 'school':
       return education(profile, (entry) => entry.institution);
     case 'degree':

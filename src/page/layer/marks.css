@@ -16,6 +16,27 @@
 }
 
 /*
+ * "Show me" on the agent's card (DESIGN 6): the ring fades to a quarter and back twice, each
+ * move eased, as the page scrolls it to the middle; with reduced motion, once and quickly.
+ */
+@keyframes flash {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.mark.flash {
+  animation: flash calc(2 * var(--duration-slow)) var(--ease-in-out) 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark.flash {
+    animation-duration: calc(2 * var(--duration-quick));
+    animation-iteration-count: 1;
+  }
+}
+
+/*
  * The ring round what the auto-apply agent is acting on now (DESIGN 7): cobalt, a little further
  * out than a person's ring, with a tag on its top edge at the right that says what it's doing, so
  * it isn't taken for a focus ring. On a dark page, the lighter cobalt and dark words. It takes

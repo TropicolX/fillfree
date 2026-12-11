@@ -36,7 +36,9 @@
   outline-offset: var(--focus-offset);
 }
 
-.pill[data-picked] {
+/* Picked, or ticked: a tick pill is pressed (`TickPills`). */
+.pill[data-picked],
+.pill[data-selected] {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--on-primary);
@@ -88,13 +90,20 @@
   }
 }
 
-.pill[data-picked] .number {
+.pill[data-picked] .number,
+.pill[data-selected] .number {
   border-color: currentcolor;
   color: inherit;
 }
 
 .words {
   min-width: 0;
+}
+
+/* The check's room is kept while it's away, so picking or ticking a pill never rewraps its words
+   and moves what's under it. */
+.pill:not([data-picked], [data-selected]) .words {
+  margin-right: calc(var(--space-3) + var(--answer-check));
 }
 
 .check {

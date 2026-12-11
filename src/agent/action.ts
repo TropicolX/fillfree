@@ -34,12 +34,18 @@ export interface AgentElement {
    * over before a submit while one is (SPEC 2.4).
    */
   theirs?: boolean;
+  /**
+   * A question whose answer is the person's alone (`PRIVATE_TOPICS`): the model is shown it, its
+   * choices and whether it's answered, never what it holds.
+   */
+  withheld?: boolean;
   /** A button that sends the application: pressed by the agent only as its policy allows. */
   submits?: boolean;
   /**
-   * Holds words code wouldn't have put there from the person's profile and saved answers: a
-   * draft of the model's, or anything else typed. Auto-submit never sends one: it waits for the
-   * person in "ready to submit" (SPEC 2.4).
+   * Holds an answer code wouldn't have put there from the person's profile and saved answers:
+   * words typed (a draft of the model's, or anything else), or a choice a model could have made,
+   * but for a box agreeing to the employer's terms. The name is from when only words held it.
+   * Auto-submit never sends one: it waits for the person in "ready to submit" (SPEC 2.4).
    */
   newWords?: boolean;
   /**
@@ -81,7 +87,12 @@ export const Action = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('scroll'), direction: z.enum(['up', 'down']) }),
   z.object({ action: z.literal('go_to'), url: z.string().max(2_000) }),
-  z.object({ action: z.literal('ask_user'), question: z.string().min(1).max(500) }),
+  /** The fields it needs the person for, by their IDs, and what it would ask them. */
+  z.object({
+    action: z.literal('ask_user'),
+    ids: z.array(Id).max(20),
+    question: z.string().min(1).max(500),
+  }),
   z.object({ action: z.literal('stop'), reason: z.string().min(1).max(500) }),
 ]);
 export type Action = z.infer<typeof Action>;

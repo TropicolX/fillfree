@@ -73,6 +73,7 @@ export const FieldSchema = z.object({
   options: z.array(FieldOption),
   required: z.boolean(),
   locked: z.boolean(),
+  byDefault: z.literal(true).optional(),
   limits: z.object({
     inputType: z.string().optional(),
     autocomplete: z.string().optional(),
@@ -85,7 +86,7 @@ export const FieldSchema = z.object({
   }),
 }) satisfies z.ZodType<Field>;
 
-/** What to put in a field (`Fit`, in engine/fit.ts): words to type, or one of its options. */
+/** What to put in a field (`Fit`, in engine/fit.ts): words to type, its options, or boxes. */
 const FitSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('text'),
@@ -96,6 +97,7 @@ const FitSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('option'), option: FieldOption, sure: z.boolean() }),
   z.object({ kind: z.literal('tick'), sure: z.boolean() }),
+  z.object({ kind: z.literal('ticks'), options: z.array(FieldOption).min(1), sure: z.boolean() }),
 ]) satisfies z.ZodType<Fit>;
 
 /** What happened to a fill (`FillResult`, in fill/fill.ts). */
@@ -248,6 +250,15 @@ export const PageContract = {
   scrollPage: {
     request: z.object({ direction: z.enum(['up', 'down']) }),
     response: z.object({ done: z.boolean() }),
+  },
+  /**
+   * Scrolls one field, by the ID a read gave it, to the middle of the window and flashes its
+   * ring, at the person's press of "Show me" on the agent's card: whether it's on the page to
+   * show. Refused on LinkedIn.
+   */
+  showField: {
+    request: z.object({ id: z.string() }),
+    response: z.object({ shown: z.boolean() }),
   },
   /**
    * What the page puts in the way that only the person gets past, if anything (`blockerOf`): a

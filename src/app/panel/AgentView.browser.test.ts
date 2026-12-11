@@ -52,6 +52,11 @@ function show(first: AgentShown) {
           onAllow: (host) => pressed.push(`allow ${host}`),
           onNoAi: (choice, { address, company }) =>
             pressed.push(`${choice} at ${company ?? address}`),
+          // e2 has gone from the page, as when it moved on.
+          onShow: (id) => {
+            pressed.push(`show ${id}`);
+            return Promise.resolve(id !== 'e2');
+          },
         }),
       );
     });
@@ -80,6 +85,16 @@ describe('the agent’s run in the side panel', () => {
       .toHaveTextContent('Applying for you. Stop it at any time.');
     await expect.element(page.getByText('Writing “Why Northwind?”')).toBeVisible();
     expect(page.getByRole('button').elements()).toHaveLength(0);
+  });
+
+  it('puts what it’s doing over the application’s name, as the form’s view does, at the panel’s width', async () => {
+    await page.viewport(380, 800);
+    show({ title: TITLE, state: { is: 'working', lines: [] } });
+
+    const eyebrow = page.getByText('Applying', { exact: true }).element().getBoundingClientRect();
+    const title = page.getByRole('heading', { name: TITLE }).element().getBoundingClientRect();
+    expect(eyebrow.bottom).toBeLessThanOrEqual(title.top);
+    expect(eyebrow.left).toBe(title.left);
   });
 
   it('once over: how it ended, focus on the application, and back to the form', async () => {
@@ -178,6 +193,89 @@ describe('the agent’s run in the side panel', () => {
       'carry on',
       'back',
     ]);
+  });
+
+  it('names each field it stopped for in the form’s words, five at most, and carries on (DESIGN 6)', async () => {
+    const asked = (count: number) =>
+      ended({
+        why: 'asked',
+        ask: {
+          fields: [
+            { id: 'e1', words: 'Current (or most recent) company' },
+            ...Array.from({ length: count - 1 }, (_, at) => ({
+              id: `e${String(at + 2)}`,
+              words: `Harbour question ${String(at + 2)}`,
+            })),
+          ],
+        },
+      });
+    const { pressed, draw } = show(asked(1));
+    const card = page.getByRole('region', { name: 'One for you' });
+
+    await expect
+      .element(card.getByRole('listitem').getByText('“Current (or most recent) company”'))
+      .toBeVisible();
+    await expect.element(card.getByText('Answered it on the page?')).toBeVisible();
+    await card.getByRole('button', { name: 'Carry on' }).click();
+
+    draw(asked(7));
+    expect(card.getByRole('listitem').elements()).toHaveLength(5);
+    await expect.element(card.getByText('And 2 more, ringed on the page.')).toBeVisible();
+    await expect.element(card.getByText('Answered them on the page?')).toBeVisible();
+    expect(pressed).toEqual(['carry on']);
+  });
+
+  it('puts “Show me” under each field, described by its words, and says so where one has gone from the page (DESIGN 6)', async () => {
+    const { pressed, draw } = show(
+      ended({
+        why: 'asked',
+        ask: {
+          fields: [
+            { id: 'e1', words: 'Current (or most recent) company' },
+            { id: 'e2', words: 'Will you need sponsorship?' },
+          ],
+        },
+      }),
+    );
+    const card = page.getByRole('region', { name: 'One for you' });
+    const shows = card.getByRole('button', { name: 'Show me' });
+
+    expect(shows.elements()).toHaveLength(2);
+    await expect
+      .element(shows.first())
+      .toHaveAccessibleDescription('“Current (or most recent) company”');
+    await shows.first().click();
+    await shows.last().click();
+
+    // The one gone says so in its place; the other can still be shown.
+    await expect.element(card.getByText('It’s not on the page now.')).toBeVisible();
+    expect(shows.elements()).toHaveLength(1);
+    await expect.element(shows).toHaveAccessibleDescription('“Current (or most recent) company”');
+    expect(pressed).toEqual(['show e1', 'show e2']);
+    // A new stop asks afresh.
+    draw(
+      ended({
+        why: 'asked',
+        ask: { fields: [{ id: 'e2', words: 'Will you need sponsorship?' }] },
+      }),
+    );
+    await expect.element(card.getByRole('button', { name: 'Show me' })).toBeVisible();
+    expect(card.getByText('It’s not on the page now.').elements()).toHaveLength(0);
+  });
+
+  it('shows its AI’s words as its AI’s, where it named no field on the page', async () => {
+    show(ended({ why: 'asked', ask: { said: 'Which of your two work samples should go in?' } }));
+    const card = page.getByRole('region', { name: 'One for you' });
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Your AI stopped to ask you something.');
+    await expect.element(card.getByText('In your AI’s words')).toBeVisible();
+    await expect
+      .element(card.getByText('Which of your two work samples should go in?', { exact: true }))
+      .toBeVisible();
+    await expect.element(card.getByText('Done what it asks?')).toBeVisible();
+    expect(card.getByRole('listitem').elements()).toHaveLength(0);
   });
 
   it('stops for the assessments on a page, naming each, with no way to skip: carrying on goes past them (DESIGN 6)', async () => {

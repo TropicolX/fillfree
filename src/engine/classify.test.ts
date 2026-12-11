@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
-import { classify } from './classify';
+import { classify, isPrivate } from './classify';
 
 const field = (label: string, more: Partial<Field> = {}): Field => ({
   id: 'e1',
@@ -63,6 +63,10 @@ describe('classifying a field', () => {
       ['Personal website', 'website'],
       ['Current company', 'current-company'],
       ['Current job title', 'current-title'],
+      ['Most recent employer', 'latest-company'],
+      // Through a bracketed aside, whose words can be the ones that say it.
+      ['Please provide the name of your current (or most recent) company', 'latest-company'],
+      ['Current (or most recent) job title', 'latest-title'],
       ['University', 'school'],
       ['Degree', 'degree'],
       ['Field of study', 'field-of-study'],
@@ -141,6 +145,11 @@ describe('classifying a field', () => {
       ['Are you Hispanic or Latino?', 'ethnicity'],
       ['Race / Ethnicity', 'ethnicity'],
       ['Sexual orientation', 'sexual-orientation'],
+      ['Do you consider yourself part of the LGBTQ+ community?', 'lgbtq'],
+      ['Are you a person of transgender experience?', 'transgender'],
+      ['Pick up to two ethnicities that describe you best.', 'ethnicity'],
+      ['Do you identify as a person of color?', 'ethnicity'],
+      ['What is your religion or belief?', 'religion'],
       ['Pronouns', 'pronouns'],
       ['Disability status', 'disability'],
       ['Protected veteran status', 'veteran-status'],
@@ -172,8 +181,47 @@ describe('classifying a field', () => {
     );
     // A group's question counts, as a self-identification section's does.
     expect(topicOf('Yes', { kind: 'checkbox', group: 'Do you identify as transgender?' })).toBe(
-      'gender',
+      'transgender',
     );
+  });
+
+  it('keeps who a person is, their age, a record and their health theirs alone, and no other answer', () => {
+    const asked = [
+      'Gender',
+      'Are you Hispanic/Latino?',
+      'Sexual orientation',
+      'Religion',
+      'Pronouns',
+      'Veteran status',
+      'Disability status',
+      'Date of birth',
+      'Have you ever been convicted of a criminal offence?',
+    ];
+    for (const label of asked) expect([label, isPrivate(topicOf(label))]).toEqual([label, true]);
+    for (const label of ['Expected salary', 'Are you legally authorised to work here?', 'Email']) {
+      expect([label, isPrivate(topicOf(label))]).toEqual([label, false]);
+    }
+  });
+
+  it('reads whether they have worked somewhere as a choice, never as using something', () => {
+    const choice = { kind: 'select' as const };
+    expect(topicOf('Have you ever worked for Harbour Ferries before?', choice)).toBe('worked-here');
+    expect(topicOf('Have you previously been employed by Harbour Ferries?', choice)).toBe(
+      'worked-here',
+    );
+    expect(topicOf('Have you worked with Harbour Ferries’ booking API?', choice)).toBe('unknown');
+    // About others too, whom their resume says nothing of.
+    expect(
+      topicOf('Are you or any of your relatives currently employed by Harbour Ferries?', choice),
+    ).toBe('unknown');
+    // A sponsorship question names working somewhere too, and is never guessed.
+    expect(topicOf('Will you need sponsorship to work at Harbour Ferries?', choice)).toBe(
+      'visa-sponsorship',
+    );
+    // Asked in a box, it wants more than a yes or a no.
+    expect(
+      topicOf('Have you ever worked for Harbour Ferries? If so, when?', { kind: 'longText' }),
+    ).toBe('question');
   });
 
   it('calls a question with no topic an open question, and anything else unknown', () => {

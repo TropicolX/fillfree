@@ -50,9 +50,9 @@ export const QueueItem = z.object({
   startedAt: Moment.optional(),
   /**
    * What its runs learned, kept as they learn it, so a run carried on after the background slept
-   * goes by it too: that a page held words the person hasn't approved, which auto-submit never
-   * sends (`newWords`); and when a submit was pressed (`pressedAt`), after which the queue never
-   * runs it again, as a submit is never pressed twice (SPEC 3).
+   * goes by it too: that a page held an answer the person hasn't approved, which auto-submit
+   * never sends (`newWords`); and when a submit was pressed (`pressedAt`), after which the queue
+   * never runs it again, as a submit is never pressed twice (SPEC 3).
    */
   newWords: z.boolean().optional(),
   pressedAt: Moment.optional(),
@@ -77,10 +77,13 @@ export const QueueItem = z.object({
     .regex(/^E[1-6]\d{2}$/u)
     .optional(),
   /**
-   * The question the agent asked, where it paused for one only the person can answer, as it put
-   * it, for the queue's page to show. Gone once the application moves on.
+   * Where the agent paused for questions only the person can answer, for the queue's page to show:
+   * the first, as the form words it, or its AI's words where it named no field on the page
+   * (`byAi`); and how many there are, where more than one. Gone once the application moves on.
    */
   question: z.string().min(1).max(500).optional(),
+  questions: z.number().int().min(2).optional(),
+  byAi: z.literal(true).optional(),
   /**
    * The page the agent was going to, where it paused at a site fillfree may not use yet (SPEC
    * 2.7), for the person to allow. Where it's left out, the site is the application's own.
