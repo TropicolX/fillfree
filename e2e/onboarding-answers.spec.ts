@@ -1,6 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
-import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
+import {
+  giveResume,
+  MORE_ABOUT_YOU as MORE,
+  putSetting,
+  settled,
+  storedSetting,
+} from './onboarding-steps';
 import { readStore } from './storage';
 
 /*
@@ -43,7 +49,7 @@ test('answers each question by press or number, one card at a time, and lists wh
   await atAnswers(page, extensionId);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('answer once, never again.');
   const saved = page.getByRole('region', { name: /^Saved/ });
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 8');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 9');
   await expect(question(page, 'Would you move for a job?')).toBeVisible();
   await expect(page.getByText('Press 1 or 2', { exact: true })).toBeVisible();
 
@@ -64,6 +70,11 @@ test('answers each question by press or number, one card at a time, and lists wh
     ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
+    [MORE, '1'],
+    ['How do you describe your sexual orientation?', '1'],
+    ['Are you transgender?', '2'],
+    ['What is your religion or belief?', '1'],
+    ['What are your pronouns?', '4'],
   ] as const) {
     await expect(question(page, asked)).toBeFocused();
     await page.keyboard.press(key);
@@ -77,7 +88,7 @@ test('answers each question by press or number, one card at a time, and lists wh
   await expect(page.getByRole('contentinfo')).toHaveText(
     /each is used only where a form asks for it\./,
   );
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 8');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 11 of 12');
   await expect(saved.getByRole('listitem')).toHaveText([
     'Moving for a job · Open to it',
     'Start date · In a month',
@@ -86,6 +97,10 @@ test('answers each question by press or number, one card at a time, and lists wh
     'Ethnicity · Prefer not to say',
     'Disability · No',
     'Veteran status · No',
+    'Sexual orientation · Straight',
+    'Transgender · No',
+    'Religion · No religion',
+    'Pronouns · Prefer not to say',
   ]);
   expect(await stored(page)).toEqual(
     expect.arrayContaining([
@@ -195,10 +210,14 @@ test('"skip the rest" leaves each open question for a form, and finishes the ste
     'ethnicity',
     'disability',
     'veteran',
+    'orientation',
+    'transgender',
+    'religion',
+    'pronouns',
   ]);
 });
 
-test('"prefer not to say to all of these" answers every self-ID question, ethnicity too', async ({
+test('"prefer not to say to all of these" answers the self-ID questions most forms ask, ethnicity too', async ({
   page,
   extensionId,
 }) => {
@@ -211,9 +230,10 @@ test('"prefer not to say to all of these" answers every self-ID question, ethnic
   await expect(question(page, 'How do you describe your gender?')).toBeFocused();
   await page.getByRole('button', { name: 'Prefer not to say to all of these' }).click();
 
-  await expect(question(page, 'That’s all of them.')).toBeFocused();
+  // The rest are asked on a card of their own.
+  await expect(question(page, MORE)).toBeFocused();
   const saved = page.getByRole('region', { name: /^Saved/ });
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 8');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 9');
   await expect(saved.getByRole('listitem')).toHaveText([
     'Moving for a job · No',
     'Start date · Right away',
@@ -228,10 +248,176 @@ test('"prefer not to say to all of these" answers every self-ID question, ethnic
       { standing: { topic: 'ethnicity', choice: 'not-say' }, words: 'Prefer not to say' },
     ]),
   );
-  // It's only on the self-ID cards.
+  // It's only on the self-ID cards: "More about you" has a pill of its own for it.
   await page.reload();
+  await expect(question(page, MORE)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Prefer not to say to all of these' })).toHaveCount(
     0,
+  );
+});
+
+/** The step at "More about you": the questions before it answered, the self-ID ones declined. */
+async function atMore(page: Page, extensionId: string) {
+  await atAnswers(page, extensionId);
+  await page.keyboard.press('1');
+  for (const asked of ['When could you start?', 'What salary are you after?']) {
+    await expect(question(page, asked)).toBeFocused();
+    await page.keyboard.press('1');
+  }
+  await expect(question(page, 'How do you describe your gender?')).toBeFocused();
+  await page.getByRole('button', { name: 'Prefer not to say to all of these' }).click();
+  await expect(question(page, MORE)).toBeFocused();
+  // The card answered before it has gone, with its keys.
+  await expect(page.locator('[inert]')).toHaveCount(0);
+}
+
+/** The answers saved before "More about you", as `atMore` gives them. */
+const BEFORE_MORE = [
+  'Moving for a job · Open to it',
+  'Start date · Right away',
+  'Salary · Decide per job',
+  'Gender · Prefer not to say',
+  'Ethnicity · Prefer not to say',
+  'Disability · Prefer not to say',
+  'Veteran status · Prefer not to say',
+];
+
+test('asks the self-ID questions fewer forms ask as one card, then, answered now, a card each', async ({
+  page,
+  extensionId,
+}) => {
+  await atMore(page, extensionId);
+  await expect(
+    page.getByText('fillfree fills them only where a form asks, and never shows them to an AI.'),
+  ).toBeVisible();
+  await expect(page.getByText('Press 1 or 2', { exact: true })).toBeVisible();
+  // Until it's answered, the four are one row still to answer, and one question in the count.
+  const still = page.getByRole('list', { name: 'Still to answer' });
+  await expect(still.getByRole('listitem')).toHaveText(['More about you']);
+  const saved = page.getByRole('region', { name: /^Saved/ });
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 9');
+
+  // "Answer them now" saves nothing, and brings their cards, each its own row and question.
+  await page.keyboard.press('1');
+  await expect(question(page, 'How do you describe your sexual orientation?')).toBeFocused();
+  await expect(still.getByRole('listitem')).toHaveText([
+    'Sexual orientation',
+    'Transgender',
+    'Religion',
+    'Pronouns',
+  ]);
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 12');
+  await expect(saved.getByRole('listitem')).toHaveText(BEFORE_MORE);
+  const notHere = 'Not here? “Ask me when it comes up” lets you answer each form in its own words.';
+  await expect(page.getByText(notHere)).toBeVisible();
+  await expect(page.getByText('Press 1 to 8', { exact: true })).toBeVisible();
+  await page.keyboard.press('3');
+
+  // A yes-or-no question has no such note.
+  await expect(question(page, 'Are you transgender?')).toBeFocused();
+  await expect(page.getByText(notHere)).toHaveCount(0);
+  // Its "prefer not to say to all of these" answers those of the four still open.
+  await page.getByRole('button', { name: 'Prefer not to say to all of these' }).click();
+  await expect(question(page, 'That’s all of them.')).toBeFocused();
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 11 of 12');
+  await expect(saved.getByRole('listitem')).toHaveText([
+    ...BEFORE_MORE,
+    'Sexual orientation · Lesbian',
+    'Transgender · Prefer not to say',
+    'Religion · Prefer not to say',
+    'Pronouns · Prefer not to say',
+  ]);
+  expect(await stored(page)).toEqual(
+    expect.arrayContaining([
+      { standing: { topic: 'orientation', choice: 'lesbian' }, words: 'Lesbian' },
+      { standing: { topic: 'religion', choice: 'not-say' }, words: 'Prefer not to say' },
+    ]),
+  );
+});
+
+test('on a visit that starts at “More about you”, “Answer them now” takes focus to the first of the four', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/answers`);
+  await putSetting(page, 'workIn', []);
+  await putSetting(page, 'answersAskLater', [
+    'elsewhere',
+    'moving',
+    'start',
+    'salary',
+    'gender',
+    'ethnicity',
+    'disability',
+    'veteran',
+  ]);
+  await page.reload();
+  await expect(question(page, MORE)).toBeVisible();
+  await page.keyboard.press('1');
+  await expect(question(page, 'How do you describe your sexual orientation?')).toBeFocused();
+});
+
+test('“More about you” can wait for a form: the four are left, still counted as one', async ({
+  page,
+  extensionId,
+}) => {
+  await atMore(page, extensionId);
+  await page.getByRole('button', { name: 'Ask me when it comes up' }).click();
+
+  await expect(question(page, 'That’s all of them.')).toBeFocused();
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 7 of 9');
+  expect(await storedSetting(page, 'answersAskLater')).toEqual([
+    'elsewhere',
+    'orientation',
+    'transgender',
+    'religion',
+    'pronouns',
+  ]);
+  // Left, it doesn't come back.
+  await page.reload();
+  await expect(question(page, 'That’s all of them.')).toBeVisible();
+});
+
+test('a question left for a form stays left: “Prefer not to say to all of these” passes it by, and one of the four left on its own asks the rest a card each', async ({
+  page,
+  extensionId,
+}) => {
+  // As a visit before left it: gender left for a form, and after "Answer them now", orientation.
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/answers`);
+  await putSetting(page, 'workIn', []);
+  await putSetting(page, 'answersAskLater', [
+    'elsewhere',
+    'moving',
+    'start',
+    'salary',
+    'gender',
+    'orientation',
+  ]);
+  await page.reload();
+  const decline = page.getByRole('button', { name: 'Prefer not to say to all of these' });
+
+  await expect(question(page, 'Which of these describe you?')).toBeVisible();
+  await decline.click();
+  await expect(question(page, 'Are you transgender?')).toBeFocused();
+  const still = page.getByRole('list', { name: 'Still to answer' });
+  await expect(still.getByRole('listitem')).toHaveText(['Transgender', 'Religion', 'Pronouns']);
+  await decline.click();
+
+  await expect(question(page, 'That’s all of them.')).toBeFocused();
+  const saved = page.getByRole('region', { name: /^Saved/ });
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 6 of 12');
+  // Gender and orientation are still the forms' to ask, with nothing saved for them.
+  const kept = (await stored(page)).map(({ standing }) => standing);
+  expect(kept).toHaveLength(6);
+  expect(kept).toEqual(
+    expect.arrayContaining(
+      ['ethnicity', 'disability', 'veteran', 'transgender', 'religion', 'pronouns'].map(
+        (topic) => ({ topic, choice: 'not-say' }),
+      ),
+    ),
+  );
+  expect(await storedSetting(page, 'answersAskLater')).toEqual(
+    expect.arrayContaining(['gender', 'orientation']),
   );
 });
 
@@ -317,6 +503,8 @@ test('its segment fills as the last question is done, and coming back shows wher
   await page.keyboard.press('1');
   await expect(question(page, 'How do you describe your gender?')).toBeFocused();
   await page.getByRole('button', { name: 'Prefer not to say to all of these' }).click();
+  await expect(question(page, MORE)).toBeFocused();
+  await page.keyboard.press('2');
   await expect(question(page, 'That’s all of them.')).toBeFocused();
   // Every question done is the step finished, before "Continue": its segment fills, as a step's does.
   await expect(segment).toHaveAttribute('data-state', 'done');
@@ -490,7 +678,7 @@ test('asks where they can already work, from the country on their resume, then a
   await atAnswersWithResume(page, extensionId);
   const saved = page.getByRole('region', { name: /^Saved/ });
   await expect(question(page, 'Where can you already work?')).toBeVisible();
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 9');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 10');
   // The resume's country, suggested: whether they need sponsorship there is theirs to say.
   await expect(row(page, 'Nigeria').getByRole('radio')).toHaveCount(2);
   await expect(row(page, 'Nigeria').getByRole('radio', { checked: true })).toHaveCount(0);
@@ -503,7 +691,7 @@ test('asks where they can already work, from the country on their resume, then a
 
   await expect(question(page, 'And everywhere else?')).toBeFocused();
   await expect(page.getByText('Every country but Nigeria and the United Kingdom.')).toBeVisible();
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 10');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 11');
   await expect(saved.getByRole('listitem')).toHaveText([
     'Nigeria · No sponsorship needed',
     'United Kingdom · I’ll need sponsorship later',
@@ -578,6 +766,7 @@ test('while a card asks, its own Save leads and “Continue” is a quiet way ou
     ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
+    [MORE, '2'],
   ] as const) {
     await expect(question(page, asked)).toBeFocused();
     // A card answered with a press has no Save, and "Continue" stays quiet on it too.
@@ -605,13 +794,14 @@ test('what’s still to answer is listed under what’s saved, the card asking n
     'Ethnicity',
     'Disability',
     'Veteran status',
+    'More about you',
   ]);
   await expect(current).toHaveText('Right to work');
 
   await row(page, 'Nigeria').getByText('No sponsorship needed').click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(question(page, 'And everywhere else?')).toBeFocused();
-  await expect(still.getByRole('listitem')).toHaveCount(8);
+  await expect(still.getByRole('listitem')).toHaveCount(9);
   await expect(current).toHaveText('Everywhere else');
   for (const [asked, key] of [
     ['And everywhere else?', '1'],
@@ -638,6 +828,7 @@ test('what’s still to answer is listed under what’s saved, the card asking n
     ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
+    [MORE, '2'],
   ] as const) {
     await expect(question(page, asked)).toBeFocused();
     await page.keyboard.press(key);
@@ -661,6 +852,7 @@ test('with every question done, the card says so in its own size, and “Continu
     ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
+    [MORE, '2'],
   ] as const) {
     await expect(question(page, asked)).toBeFocused();
     await page.keyboard.press(key);
@@ -820,7 +1012,7 @@ test('with no country listed, everywhere else is every country', async ({ page, 
 
   await expect(question(page, 'And everywhere else?')).toBeFocused();
   await expect(page.getByText('That’s every country, since you didn’t list one.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 0 of 8');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 0 of 9');
   expect(await storedSetting(page, 'workIn')).toEqual([]);
 });
 
@@ -881,7 +1073,7 @@ test('an answer lands with the small moment, then the next card is the only one'
   await page.keyboard.press('2');
   await expect(question(page, 'What salary are you after?')).toBeFocused();
 
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 2 of 8');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 2 of 9');
   await expect(page.locator('[inert]')).toHaveCount(0);
   expect((await stored(page)).map(({ words }) => words)).toEqual(
     expect.arrayContaining(['Open to it', 'In two weeks']),
@@ -969,7 +1161,7 @@ test('the countries land as an answer does: each row turns in place, the count t
     page.locator('[inert]').getByRole('radiogroup', { name: 'Canada', includeHidden: true }),
   ).toHaveCount(1);
   await expect(page.locator('[inert]')).toHaveCount(0);
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 10');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 11');
 });
 
 /**
@@ -1051,5 +1243,5 @@ test('with reduced motion an answer lands at once, with the same words', async (
     'Moving for a job · Open to it',
   ]);
   expect(await playing(page, 'pick|_pop_|_drop_|_out_|_in_')).toBe(0);
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 1 of 8');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 1 of 9');
 });

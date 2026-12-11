@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { bankShelf, storedSetting } from './onboarding-steps';
+import { bankShelf, MORE_ABOUT_YOU as MORE, storedSetting } from './onboarding-steps';
 import { readStore } from './storage';
 
 /*
@@ -121,6 +121,7 @@ test('the whole flow works with AI turned off, and every number on the way is wh
     ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
+    [MORE, '2'],
   ] as const) {
     await expect(question(asked)).toBeFocused();
     await page.keyboard.press(key);
