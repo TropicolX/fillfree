@@ -1,4 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
+import { getDocument, GlobalWorkerOptions, OPS } from 'pdfjs-dist';
+import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
@@ -6,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
 import { LINNEA } from '../../documents/resume.fixture';
+import type { TemplateId } from '../../documents/template-ids';
+import { TEMPLATES } from '../../documents/templates';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import '../../ui/base.css';
@@ -17,9 +21,12 @@ import { DocumentsPage, type DocumentServices } from './DocumentsPage';
  * with the profile and the faces in memory.
  */
 
+GlobalWorkerOptions.workerSrc = worker;
+
 let root: Root | undefined;
 
 afterEach(() => {
+  vi.restoreAllMocks();
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -55,6 +62,8 @@ function show(overrides: Partial<DocumentServices> = {}) {
       Promise.resolve([linnea, deck].find((one) => one.id === id) ?? null),
     ),
     faces: vi.fn(() => Promise.resolve(INTER_FOR_TESTS)),
+    chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('plain')),
+    keepTemplate: vi.fn(() => Promise.resolve()),
     save: vi.fn(),
     addResume: vi.fn(),
     openProfile: vi.fn(),
@@ -71,6 +80,35 @@ function show(overrides: Partial<DocumentServices> = {}) {
 }
 
 const download = () => page.getByRole('button', { name: 'Download PDF' });
+const picker = () => page.getByRole('radiogroup', { name: 'Template' });
+const card = (name: string) => page.getByRole('radio', { name });
+/** A card's name, where a click goes, as the radio itself is hidden for the card to show. */
+const cardName = (name: string) => picker().getByText(name, { exact: true });
+
+/** Whether the first page has Banner's navy band behind its header. */
+const banded = () =>
+  [
+    ...page
+      .getByRole('group', { name: /^Page 1 of / })
+      .element()
+      .querySelectorAll('rect'),
+  ].some((rect) => rect.style.fill === 'rgb(31, 59, 87)');
+
+/** The pages drawn on the picker's cards so far. */
+const cardPages = () =>
+  [...picker().element().querySelectorAll('svg')].filter((svg) => svg.querySelector('text'));
+
+/** Whether a PDF sets any colour but black, as Banner's band and headings are. */
+async function coloured(bytes: Uint8Array): Promise<boolean> {
+  const task = getDocument({ data: bytes.slice() });
+  try {
+    const pdf = await task.promise;
+    const { fnArray } = await (await pdf.getPage(1)).getOperatorList();
+    return fnArray.includes(OPS.setFillRGBColor);
+  } finally {
+    await task.destroy();
+  }
+}
 const profileSelect = () => page.getByRole('button', { name: /\bProfile\b/u });
 
 describe('the Documents page', () => {
@@ -134,6 +172,8 @@ describe('the Documents page', () => {
         ),
       )
       .toBeVisible();
+    // Nothing to set, so no template to choose.
+    expect(picker().query()).toBeNull();
     await userEvent.click(page.getByRole('button', { name: 'open your profile' }));
     expect(openProfile).toHaveBeenCalledWith('p2');
   });
@@ -230,5 +270,107 @@ describe('the Documents page', () => {
       .element(page.getByText('Your profile as a resume, ready to send.', { exact: false }))
       .toBeVisible();
     expect(download().query()).toBeNull();
+  });
+});
+
+describe('the template picker', () => {
+  it('sets the resume in the template kept, each card the person’s first page in its own', async () => {
+    show({ chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('banner')) });
+    await expect.element(page.getByText('Banner · A4 · 2 pages')).toBeVisible();
+    await expect.element(card('Banner')).toBeChecked();
+    await expect.element(card('Plain')).not.toBeChecked();
+    expect(banded()).toBe(true);
+    // Drawn after the pages, each a picture hidden from assistive tech: the pages say the same.
+    await vi.waitFor(() => {
+      expect(cardPages()).toHaveLength(2);
+    });
+    for (const drawn of cardPages()) {
+      expect(drawn.getAttribute('aria-hidden')).toBe('true');
+      expect(drawn.textContent).toContain('Linnea Haverkamp');
+    }
+  });
+
+  it('sets the pages, the line and the PDF in the one chosen, and keeps it', async () => {
+    const { keepTemplate, save } = show();
+    await expect.element(card('Plain')).toBeChecked();
+    expect(banded()).toBe(false);
+    await userEvent.click(download());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
+    const plainBytes = vi.mocked(save).mock.calls[0]?.[1];
+    if (plainBytes === undefined) throw new Error('nothing saved');
+    expect(await coloured(plainBytes)).toBe(false);
+
+    await userEvent.click(cardName('Banner'));
+    await expect.element(page.getByText('Banner · A4 · 2 pages')).toBeVisible();
+    await expect.element(card('Banner')).toBeChecked();
+    expect(banded()).toBe(true);
+    expect(keepTemplate).toHaveBeenCalledExactlyOnceWith('banner');
+
+    await userEvent.click(download());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(2);
+    });
+    const bannerBytes = vi.mocked(save).mock.calls[1]?.[1];
+    if (bannerBytes === undefined) throw new Error('nothing saved');
+    expect(await coloured(bannerBytes)).toBe(true);
+  });
+
+  it('moves between the templates with the arrow keys', async () => {
+    const { keepTemplate } = show();
+    await expect.element(card('Plain')).toBeChecked();
+    card('Plain').element().focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.element(card('Banner')).toBeChecked();
+    await expect.element(page.getByText('Banner · A4 · 2 pages')).toBeVisible();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    expect(vi.mocked(keepTemplate).mock.calls).toEqual([['banner'], ['plain']]);
+  });
+
+  it('keeps the template chosen as another profile is shown', async () => {
+    show({ list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))) });
+    await userEvent.click(cardName('Banner'));
+    await expect.element(page.getByText('Banner · A4 · 2 pages')).toBeVisible();
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
+    await expect
+      .element(page.getByRole('group', { name: 'Page 1 of 2' }))
+      .toMatchTextContent(/Chief officer on passenger ferries/u);
+    await expect.element(card('Banner')).toBeChecked();
+    expect(banded()).toBe(true);
+  });
+
+  it('puts the template before back where the one chosen can’t be kept, and says so', async () => {
+    show({ keepTemplate: vi.fn(() => Promise.reject(new Error('Not kept'))) });
+    await userEvent.click(cardName('Banner'));
+    await expect
+      .element(page.getByText('fillfree couldn’t change your template. Try again. Code E142.'))
+      .toBeVisible();
+    await expect.element(card('Plain')).toBeChecked();
+    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    expect(banded()).toBe(false);
+  });
+
+  it('says when the template chosen can’t set the resume, and another can still be chosen', async () => {
+    vi.spyOn(TEMPLATES.banner, 'set').mockImplementation(() => {
+      throw new Error('Not set');
+    });
+    show();
+    await userEvent.click(cardName('Banner'));
+    await expect
+      .element(page.getByText('fillfree couldn’t show your resume. Reload the page to try again.'))
+      .toBeVisible();
+    await expectReportIt('E139', 'documents');
+    expect(download().query()).toBeNull();
+    await userEvent.click(cardName('Plain'));
+    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+  });
+
+  it('sets the resume in Plain where the template kept can’t be read', async () => {
+    show({ chosenTemplate: vi.fn(() => Promise.reject(new Error('Not read'))) });
+    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    await expect.element(card('Plain')).toBeChecked();
   });
 });

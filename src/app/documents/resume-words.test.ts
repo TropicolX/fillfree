@@ -13,11 +13,11 @@ describe('the words around a resume', () => {
   it('names the template, the paper, and how many pages', () => {
     const on = (paper: Page['paper'], count: number): Page[] =>
       Array.from({ length: count }, () => ({ paper, placed: [] }));
-    expect([summaryOf(on(A4, 1)), summaryOf(on(A4, 2)), summaryOf(on(LETTER, 3))]).toEqual([
-      'Plain · A4 · 1 page',
-      'Plain · A4 · 2 pages',
-      'Plain · Letter · 3 pages',
-    ]);
+    expect([
+      summaryOf('Plain', on(A4, 1)),
+      summaryOf('Banner', on(A4, 2)),
+      summaryOf('Plain', on(LETTER, 3)),
+    ]).toEqual(['Plain · A4 · 1 page', 'Banner · A4 · 2 pages', 'Plain · Letter · 3 pages']);
   });
 
   it('saves the PDF under the person’s name, or as a resume without one', () => {
