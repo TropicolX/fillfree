@@ -232,18 +232,24 @@ function saying(options: readonly Compared[], reads: Reading): Compared[] {
   return [];
 }
 
+/** Whether words name Hispanic or Latino. */
+const namesHispanic = (text: string) => /\b(hispanic|latin[oaxe])\b/.test(text);
+
 /**
  * Whether a question asks if they're Hispanic or Latino on its own: its question names that group
  * and no other, nor race ("Race / ethnicity (e.g. White, Hispanic, Asian)" asks for the groups),
  * and no option names another group; or an option is "not Hispanic or Latino" and nothing else.
- * Its hint isn't read: a form may define every group there.
+ * The question is the field's own label where that names the group, so a section's heading over
+ * it ("Race & Ethnicity") doesn't count; else its group's. Its hint isn't read: a form may define
+ * every group there.
  */
 function asksHispanic(field: Field, options: readonly Compared[]): boolean {
   if (options.some(({ label, notHispanic }) => notHispanic && label === '')) return true;
-  const question = plain(`${field.label} ${field.group}`);
+  const label = plain(field.label);
+  const question = namesHispanic(label) ? label : plain(field.group);
   const others = (Object.keys(GROUPS) as EthnicGroup[]).filter((group) => group !== 'hispanic');
   return (
-    /\b(hispanic|latin[oaxe])\b/.test(question) &&
+    namesHispanic(question) &&
     !/\b(race|races|racial)\b/.test(question) &&
     !others.some((group) => GROUPS[group].within.test(question)) &&
     !others.some((group) => saying(options, GROUPS[group]).length > 0)

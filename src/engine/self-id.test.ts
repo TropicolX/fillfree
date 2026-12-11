@@ -94,6 +94,11 @@ describe('ethnicity from the groups that describe them', () => {
     expect(picked(question, 'ethnicity', ofGroups('white'))).toBe('No');
     expect(picked(question, 'ethnicity', ofGroups('white', 'hispanic'))).toBe('Yes');
     expect(picked(question, 'ethnicity', DECLINED)).toBe('Decline To Self Identify');
+    // Under a section that asks about race, the field's own question is the one it answers.
+    const inSection = asked('Are you Hispanic or Latino?', ['Yes', 'No'], {
+      group: 'Race & Ethnicity',
+    });
+    expect(picked(inSection, 'ethnicity', ofGroups('white'))).toBe('No');
     expect(
       picked(
         asked('Are you Hispanic or Latino?', [], { kind: 'text' }),
