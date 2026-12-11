@@ -2,11 +2,18 @@ import type { Action } from '../../agent/action';
 import type { Remembered } from '../../agent/loop';
 import type { SiteName } from '../../report/report';
 import { agentRun, goalFor, type AgentServices, type AgentState } from './agent-run';
+import type { Rings } from './rings';
 
 /*
  * The auto-apply agent's run as the side panel holds it: one at a time, for the
  * application beside the panel, from the person's press to their way back to the form.
  */
+
+/** A run's services as the panel holds them, with where on the tab its form was last found. */
+export interface PanelServices extends AgentServices {
+  /** The frame of the tab the form was last found in, where one was. */
+  frame?: () => string | undefined;
+}
 
 /** What the panel shows of the agent: where its run is, and the application it's for. */
 export interface AgentShown {
@@ -35,16 +42,23 @@ export interface AgentPanel {
   stop: () => void;
   /** Back to the form, once the run is over. */
   back: () => void;
+  /**
+   * The fields on the page the run stopped for the person on, to ring while its card shows
+   * (DESIGN 6): none where its AI named none, or once the card goes.
+   */
+  asked: () => Rings | undefined;
 }
 
 const READY: AgentShown = { state: { is: 'ready' }, title: '' };
 
 /** The agent's run for the side panel, with the services for a run in a tab. */
 export function agentPanel(
-  servicesFor: (tabId: number, title: string) => AgentServices,
+  servicesFor: (tabId: number, title: string) => PanelServices,
 ): AgentPanel {
   let shown = READY;
   let run: ReturnType<typeof agentRun> | undefined;
+  // The last run's services: where its form was found, once it's over.
+  let services: PanelServices | undefined;
   let last: { tabId: number; title: string; site?: SiteName | undefined } | undefined;
   // What the runs in each tab remember, for the next run there, however the page is titled now
   // and wherever the person went between. The run starts it afresh once the tab
@@ -64,8 +78,9 @@ export function agentPanel(
     last = { tabId, title, site };
     const memory = remembered.get(tabId) ?? { newWords: false };
     remembered.set(tabId, memory);
+    services = servicesFor(tabId, title);
     run = agentRun(
-      servicesFor(tabId, title),
+      services,
       goalFor(title),
       (state) => {
         show({ state, title, ...(site === undefined ? {} : { site }) });
@@ -102,6 +117,16 @@ export function agentPanel(
       if (busy()) return;
       run = undefined;
       show(READY);
+    },
+    asked: () => {
+      const { state } = shown;
+      if (state.is !== 'ended' || state.ending.why !== 'asked' || last === undefined) {
+        return undefined;
+      }
+      const { ask } = state.ending;
+      const frame = services?.frame?.();
+      if (!('fields' in ask) || frame === undefined) return undefined;
+      return { tabId: last.tabId, frame, ids: ask.fields.map(({ id }) => id) };
     },
   };
 }

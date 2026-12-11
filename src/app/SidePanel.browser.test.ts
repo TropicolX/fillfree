@@ -44,6 +44,7 @@ function agentShowing(first: AgentShown) {
     carryOn: () => undefined,
     stop: () => undefined,
     back: () => undefined,
+    asked: () => undefined,
   } satisfies AgentPanel;
   const show = (next: AgentShown) => {
     flushSync(() => {
@@ -108,6 +109,7 @@ describe('the side panel while the agent’s run shows', () => {
       ...agent,
       carryOn: () => did.push('carry on'),
       back: () => did.push('back'),
+      asked: () => undefined,
     });
 
     await page.getByRole('button', { name: 'Use my AI anyway' }).click();

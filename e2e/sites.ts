@@ -297,6 +297,18 @@ export async function panelBeside(
 /** The card the side panel asks a question in. */
 export const cardIn = (panel: Page) => panel.getByRole('region', { name: /^One for you/ });
 
+/** Whether fillfree's layer is on the page, ringing its fields: a bare div at its end, its root closed. */
+export const ringed = (job: Page) =>
+  job.evaluate(() => {
+    const last = document.body.lastElementChild;
+    return (
+      last?.tagName === 'DIV' &&
+      last.attributes.length === 0 &&
+      last.childNodes.length === 0 &&
+      last.shadowRoot === null
+    );
+  });
+
 /**
  * The side panel's own status line, what a run is doing. A card with "Say it" has a status of its
  * own under its box, for what it hears; the panel's comes first.

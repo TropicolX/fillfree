@@ -215,7 +215,7 @@ describe('the agent’s run in the side panel', () => {
 
     draw(asked(7));
     expect(card.getByRole('listitem').elements()).toHaveLength(5);
-    await expect.element(card.getByText('And 2 more on the page.')).toBeVisible();
+    await expect.element(card.getByText('And 2 more, ringed on the page.')).toBeVisible();
     await expect.element(card.getByText('Answered them on the page?')).toBeVisible();
     expect(pressed).toEqual(['carry on']);
   });

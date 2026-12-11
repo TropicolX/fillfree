@@ -337,7 +337,8 @@ async function start() {
   });
   // The fields a run left for the person, ringed on the page while the panel is open.
   // The agent (SPEC 4.9): on the person's AI, as every other task is, and its ring on the page
-  // over the panel's one line, with the person's rings.
+  // over the panel's one line, with the person's rings, and the fields it stopped for them on
+  // while its card shows.
   let ring: AgentRing | undefined;
   const ringListeners = new Set<() => void>();
   const agent = agentPanel((tabId, title) =>
@@ -398,9 +399,14 @@ async function start() {
   });
   holdRings(application, ringLine, {
     acting: () => ring,
+    asked: agent.asked,
     subscribe: (listener) => {
       ringListeners.add(listener);
-      return () => ringListeners.delete(listener);
+      const stopAgent = agent.subscribe(listener);
+      return () => {
+        ringListeners.delete(listener);
+        stopAgent();
+      };
     },
   });
   const root = document.getElementById('root');

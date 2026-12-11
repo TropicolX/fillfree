@@ -63,19 +63,23 @@ interface Followed {
   subscribe: (listener: () => void) => () => void;
 }
 
-/** The agent's run as the rings follow it: what it's acting on now, if anything. */
+/**
+ * The agent's run as the rings follow it: what it's acting on now, if anything, and the fields
+ * it stopped for the person on, while its card shows.
+ */
 interface Acting {
   acting: () => AgentRing | undefined;
+  asked?: () => Rings | undefined;
   subscribe: (listener: () => void) => () => void;
 }
 
 /**
  * Keeps the page's rings in step with the panel: rings what `ringsOf` says over a line held to
- * that tab, with what the agent is acting on where it's at work, asks again only when that
- * changes, and lets the line go when there's nothing to ring or the panel is beside another tab.
- * Both go over the one line, in one ask, as the page draws only the latest ask: two would take
- * each other's rings off. When the panel shuts, the line goes with it. Says how to stop
- * following.
+ * that tab, with what the agent is acting on where it's at work, or the fields it stopped for
+ * where it stopped for the person; asks again only when that changes, and lets the line go when
+ * there's nothing to ring or the panel is beside another tab. All go over the one line, in one
+ * ask, as the page draws only the latest ask: two would take each other's rings off. When the
+ * panel shuts, the line goes with it. Says how to stop following.
  */
 export function holdRings(
   panel: Followed,
@@ -93,14 +97,21 @@ export function holdRings(
   const follow = () => {
     const rings = ringsOf(panel.seen());
     const acting = agent?.acting();
-    // Where the agent is at work, the rings are its frame's: the person's there, and its own.
+    const stopped = acting === undefined ? agent?.asked?.() : undefined;
+    // Where the agent is at work, or stopped for the person, the rings are its frame's: the
+    // person's there, and its own.
+    const its = acting ?? stopped;
     const ids =
-      acting === undefined || (rings?.tabId === acting.tabId && rings.frame === acting.frame)
+      its === undefined || (rings?.tabId === its.tabId && rings.frame === its.frame)
         ? (rings?.ids ?? [])
         : [];
     const wanted =
-      acting !== undefined
-        ? { tabId: acting.tabId, frame: acting.frame, ids }
+      its !== undefined
+        ? {
+            tabId: its.tabId,
+            frame: its.frame,
+            ids: [...new Set([...ids, ...(stopped?.ids ?? [])])],
+          }
         : rings !== undefined && rings.ids.length > 0
           ? rings
           : undefined;

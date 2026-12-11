@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Step } from '../../engine/plan';
 import { field } from './application-world';
-import { holdRings, ringsOf, type AgentRing, type RingLine } from './rings';
+import { holdRings, ringsOf, type AgentRing, type RingLine, type Rings } from './rings';
 import type { RunState } from './run-words';
 import type { Seen } from './seen';
 
@@ -231,6 +231,53 @@ describe('keeping the rings in step with the panel', () => {
       'let go 7',
       'open 7',
       'ask top e2,e3',
+      'let go 7',
+    ]);
+    expect(listeners.size).toBe(0);
+  });
+
+  it('rings the fields the agent stopped for the person on while its card shows, with the person’s on its frame (DESIGN 6)', () => {
+    const { panel, lineTo, said, becomes } = world(beside(FILLED, [WHY, SPONSOR]));
+    let acting: AgentRing | undefined;
+    let asked: Rings | undefined;
+    const listeners = new Set<() => void>();
+    const agent = {
+      acting: () => acting,
+      asked: () => asked,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const told = () => {
+      for (const listener of listeners) listener();
+    };
+
+    const stop = holdRings(panel, lineTo, agent);
+    acting = { tabId: 7, frame: 'top', id: 'e9', doing: 'pressing' };
+    told();
+    // It stops at the submit for two fields, one of them the person's already.
+    acting = undefined;
+    asked = { tabId: 7, frame: 'top', ids: ['e3', 'e8'] };
+    told();
+    // Its card goes: back to the form, or on again.
+    asked = undefined;
+    told();
+    // In another frame, only its own are ringed.
+    asked = { tabId: 7, frame: 'board', ids: ['e4'] };
+    told();
+    becomes(beside(FILLED, [], [], 9));
+    stop();
+
+    expect(said).toEqual([
+      'open 7',
+      'ask top e2,e3',
+      'ask top e2,e3 pressing e9',
+      'ask top e2,e3,e8',
+      'ask top e2,e3',
+      'let go 7',
+      'open 7',
+      'ask board e4',
       'let go 7',
     ]);
     expect(listeners.size).toBe(0);
