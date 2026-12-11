@@ -267,6 +267,50 @@ describe('blocks laid down a column', () => {
     }
   });
 
+  it('sets a marker where it’s told, broken in its width level with the text, as a column', () => {
+    const name = 'Navigation and seamanship';
+    const textOf = (line: Line) => line.parts.map((part) => part.text).join('');
+    const names = linesOf([run(name)], 90).map(textOf);
+    expect(names.length).toBeGreaterThan(1);
+    const item: Block = {
+      kind: 'paragraph',
+      runs: [run('Radar')],
+      leading: LEADING,
+      inset: 104,
+      marker: [run(name)],
+      markerAt: 8,
+      markerWidth: 90,
+    };
+    const rowsOf = (placed: readonly Placed[]) =>
+      [...new Set(baselinesIn(placed))].map((baseline) =>
+        placed.flatMap((part) =>
+          part.kind === 'text' && part.baseline === baseline ? [[part.text, part.x]] : [],
+        ),
+      );
+    // The name runs on past the text: as many rows as the longer has, a leading apart.
+    const [frame = []] = flow([item], frames(5));
+    expect(rowsOf(frame)).toEqual([
+      [
+        [names[0], 64],
+        ['Radar', 160],
+      ],
+      ...names.slice(1).map((line) => [[line, 64]]),
+    ]);
+    expect(new Set(baselinesIn(frame)).size).toBe(names.length);
+    // With no text, no marker either.
+    expect(flow([{ ...item, runs: [] }], frames(5)).flat()).toEqual([]);
+    // A position or a width that isn't one, and the marker is one line at the frame's edge.
+    for (const bad of [-5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const [one = []] = flow([{ ...item, markerAt: bad, markerWidth: bad }], frames(5));
+      expect(rowsOf(one)).toEqual([
+        [
+          [name, 56],
+          ['Radar', 160],
+        ],
+      ]);
+    }
+  });
+
   it('puts a row in each frame too small for any, and places nothing for no blocks', () => {
     for (const height of [0, -10, Number.NaN]) {
       const frameOf = (): Frame => ({ x: 56, y: 40, width: 300, height });
