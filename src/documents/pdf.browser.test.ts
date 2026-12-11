@@ -4,6 +4,7 @@ import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { describe, expect, it } from 'vitest';
 import { readPdf } from '../resume/pdf';
 import { flow, type Block } from './flow';
+import { widthOf } from './fonts';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import type { Run } from './lines';
 import { A4, pagesOf, type Layout, type Page } from './pages';
@@ -104,6 +105,21 @@ describe('a document’s PDF as it reads back', () => {
       expect(item.transform[5]).toBeCloseTo(A4.height - baseline, 2);
       expect(item.width).toBeCloseTo(width, 2);
     });
+  });
+
+  it('moves on from a character it has no glyph for as far as the layout measured', async () => {
+    // Each prints as the font's mark for a missing glyph, 1,344 of Inter's 2,048 units wide.
+    const line = 'Ystad \u2605 pilot \u738B\u6E2F station';
+    const width = widthOf(regular, line, 10);
+    const page: Page = {
+      paper: A4,
+      placed: [{ kind: 'text', run: run(line), text: line, x: 56, baseline: 60, width }],
+    };
+    const [items = []] = await itemsOf(await pdfOf([page]));
+    const last = items.at(-1);
+    expect(last?.str.endsWith('station')).toBe(true);
+    const left = (last?.transform[4] ?? 0) as number;
+    expect(left + (last?.width ?? 0)).toBeCloseTo(56 + width, 2);
   });
 
   it('reads each character back as written, from any of a face’s files or a stand-in', async () => {

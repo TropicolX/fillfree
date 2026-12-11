@@ -98,6 +98,9 @@ interface Writer {
   readonly names: Map<PDFFont, PDFName>;
 }
 
+/** A font's code for the mark it draws where it has no glyph, as pdf-lib writes it. */
+const MISSING = '0000';
+
 /** The operators that set `text` on a page `height` points high. */
 async function textOf(writer: Writer, text: PlacedText, height: number): Promise<PDFOperator[]> {
   const { document, page, fontOf, names } = writer;
@@ -111,11 +114,13 @@ async function textOf(writer: Writer, text: PlacedText, height: number): Promise
     const codes = font.encodeText(part).asString().match(/.{4}/g) ?? [];
     const { glyphs, positions } = file.font.layout(part);
     if (codes.length !== glyphs.length) throw new Error('A document’s text couldn’t be written.');
+    // pdf-lib's widths leave out the mark for a missing glyph, code 0, which a PDF then moves on
+    // by the default width, a whole em, whatever the mark's own advance.
     const shown = shownOf(
-      glyphs.map(({ advanceWidth }, index) => ({
-        code: codes[index] ?? '',
-        advance: advanceWidth,
-      })),
+      glyphs.map(({ advanceWidth }, index) => {
+        const code = codes[index] ?? '';
+        return { code, advance: code === MISSING ? file.font.unitsPerEm : advanceWidth };
+      }),
       positions,
       file.font.unitsPerEm,
       text.run.size,
