@@ -17,6 +17,8 @@ import { unseenIn } from './unseen';
 export interface PostingPart {
   headings: readonly string[];
   lines: readonly string[];
+  /** Which of its lines are a list's items, by their place in `lines`, where any are. */
+  items?: readonly number[];
   /**
    * Where its links go, in order, each as often as it's linked: only links whose words a page
    * shows, to a whole `http` or `https` address (the company's site is found among them).
@@ -25,11 +27,16 @@ export interface PostingPart {
 }
 
 /** A part as it's checked where it comes from another page, or from storage. */
-export const PostingPartSchema = z.object({
-  headings: z.array(z.string()).readonly(),
-  lines: z.array(z.string()).readonly(),
-  links: z.array(z.string()).readonly().exactOptional(),
-}) satisfies z.ZodType<PostingPart>;
+export const PostingPartSchema = z
+  .object({
+    headings: z.array(z.string()).readonly(),
+    lines: z.array(z.string()).readonly(),
+    items: z.array(z.number().int().nonnegative()).readonly().exactOptional(),
+    links: z.array(z.string()).readonly().exactOptional(),
+  })
+  .refine(({ lines, items = [] }) => items.every((at) => at < lines.length), {
+    error: 'A list item is past the part’s lines.',
+  }) satisfies z.ZodType<PostingPart>;
 
 const GreenhouseJob = z.object({ content: z.string() });
 const GreenhouseBoard = z.object({
@@ -101,6 +108,8 @@ interface Line {
   text: string;
   /** Where it's a heading, how deep. */
   level?: number;
+  /** Whether it's in a list's item. */
+  item: boolean;
   /** The addresses its links go to. */
   links: string[];
 }
@@ -137,12 +146,13 @@ function linesOf(markup: string): Line[] {
       const numbered = levelOf(block);
       const boldAlone =
         bold && ['P', 'DIV'].includes(block.tagName) && said.length <= HEADING_LENGTH;
+      const item = block.closest('li') !== null;
       lines.push(
         numbered !== undefined
-          ? { text: said, level: numbered, links }
+          ? { text: said, level: numbered, links, item }
           : boldAlone
-            ? { text: said, level: BOLD_LEVEL, links }
-            : { text: said, links },
+            ? { text: said, level: BOLD_LEVEL, links, item }
+            : { text: said, links, item },
       );
     }
     text = '';
@@ -178,6 +188,12 @@ function linesOf(markup: string): Line[] {
 }
 
 /**
+ * Which reading of markup into parts this is, kept with each posting: a posting kept by an older
+ * one is read again. Moved on whenever what `partsOf` gives changes (2: list items).
+ */
+export const POSTING_READER = 2;
+
+/**
  * Some markup's lines, in parts under their headings. A heading's links go to the first part
  * under it that has lines, or to the last part where none comes after it.
  */
@@ -185,17 +201,25 @@ export function partsOf(markup: string, under: readonly string[] = []): PostingP
   const parts: PostingPart[] = [];
   const path: { text: string; level: number }[] = [];
   let lines: string[] = [];
+  let items: number[] = [];
   let links: string[] = [];
   const headings = () => [...under, ...path.map(({ text }) => text)];
   const close = () => {
     if (lines.length > 0) {
-      parts.push({ headings: headings(), lines, ...(links.length > 0 ? { links } : {}) });
+      parts.push({
+        headings: headings(),
+        lines,
+        ...(items.length > 0 && { items }),
+        ...(links.length > 0 ? { links } : {}),
+      });
       links = [];
     }
     lines = [];
+    items = [];
   };
   for (const line of linesOf(markup)) {
     if (line.level === undefined) {
+      if (line.item) items.push(lines.length);
       lines.push(line.text);
       links.push(...line.links);
       continue;
