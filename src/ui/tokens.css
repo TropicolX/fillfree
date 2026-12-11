@@ -112,6 +112,7 @@
   --type-wordmark-sm: 800 21px / normal var(--font-display);
   --type-wordmark-tracking: -0.04em;
   --type-fit: 800 30px / 1 var(--font-display);
+  --type-fit-row: 800 20px / 1 var(--font-display); /* added: the fit score in a list's row */
   --type-stat: 800 48px / 1 var(--font-display); /* added: a number on practice done, as its reference sets it */
   --type-title: 800 26px / 1.05 var(--font-display);
   --type-employer-title: 600 24px / 1.2 var(--font-text); /* added: an employer's own form's title, not fillfree's face */
@@ -212,6 +213,7 @@
   --currency-width: 112px; /* added: a select of currency codes, "USD" and its chevron */
   --count-height: 20px; /* added: a count beside a page's name in the dashboard's rail */
   --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
+  --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
   --feed-sources-width: 240px; /* added: the sources a job is on, beside it in the feed */
   --menu-max-width: 320px;
   --tooltip-max-width: 240px;

@@ -1,3 +1,4 @@
+import { VisuallyHidden } from 'react-aria-components';
 import moment from './moment.module.css';
 import styles from './progress.module.css';
 
@@ -8,12 +9,34 @@ export interface Step {
   state: StepState;
 }
 
-/** The fit score, 0 to 100, on the highlighter, with "Fit" under it. */
-export function FitScore({ score }: { score: number }) {
+/**
+ * The fit score, 0 to 100, with "Fit" under it: on the highlighter where it's a strong fit, and in
+ * ink with no fill under that, as a weak fit on the brand's yellow would read as good news. A
+ * list's row has it smaller. Said as "Fit 82 of 100".
+ */
+export function FitScore({
+  score,
+  strong,
+  size = 'alone',
+}: {
+  score: number;
+  /** Whether it's a strong fit, on the highlighter. */
+  strong: boolean;
+  size?: 'alone' | 'row';
+}) {
+  const shown = Math.round(score);
+  const className = [styles['fit'], size === 'row' && styles['fitRow'], strong && styles['strong']]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <p className={styles['fit']}>
-      <span className={styles['fitNumber']}>{Math.round(score)}</span>
-      <span className={styles['fitLabel']}>Fit</span>
+    <p className={className}>
+      <VisuallyHidden>{`Fit ${String(shown)} of 100`}</VisuallyHidden>
+      <span className={styles['fitNumber']} aria-hidden="true">
+        {shown}
+      </span>
+      <span className={styles['fitLabel']} aria-hidden="true">
+        Fit
+      </span>
     </p>
   );
 }

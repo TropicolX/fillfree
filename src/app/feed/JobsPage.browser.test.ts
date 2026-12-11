@@ -15,8 +15,10 @@ import {
   saveSearch,
   type SavedSearch,
 } from '../../jobs/saved-searches';
+import type { KeptPosting } from '../../jobs/postings';
 import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
+import type { FitOf, PostingsOf } from './fit-scores';
 import { JobsPage } from './JobsPage';
 import type { SavedSearchServices } from './SavedSearches';
 
@@ -115,12 +117,19 @@ function savedOf(initial: SavedSearch[] = []) {
   return { searches, list: () => list };
 }
 
+/** No profile in use, so no fits. */
+const NO_FIT: { fitAgainst: () => Promise<FitOf | undefined>; postings: PostingsOf } = {
+  fitAgainst: () => Promise.resolve(undefined),
+  postings: (ids) => Promise.resolve(ids.map(() => undefined)),
+};
+
 function show(
   jobs: () => Promise<Job[]>,
   seenAt = 0,
   lookUp: (job: Job) => Promise<Job> = (each) => Promise.resolve(each),
   queue = queueOf(),
   searches = savedOf().searches,
+  fit = NO_FIT,
 ) {
   const counted = counting();
   const host = document.createElement('div');
@@ -141,6 +150,7 @@ function show(
           queued: queue.queued,
           addToQueue: queue.addToQueue,
           searches,
+          ...fit,
         }),
       ),
     );
@@ -176,6 +186,59 @@ describe('the feed’s page', () => {
       .toHaveAttribute('href', 'https://remoteok.com/remote-jobs/9');
     // Looking at it is seeing it, as it was when read: the rail's count goes.
     expect(seen()).toBe(1);
+  });
+
+  it('puts each job’s fit first, on the highlighter where it’s strong, and none with no posting or no profile', async () => {
+    // A posting asking for tidal modelling is a strong fit; any other, a weak one.
+    const posting = (jobId: string, line: string): KeptPosting => ({
+      jobId,
+      from: `remote-ok|${jobId}`,
+      stamp: '0'.repeat(64),
+      parts: [{ headings: ['Requirements'], lines: [line] }],
+    });
+    const kept = new Map([
+      ['j1', posting('j1', 'Tidal modelling and route planning')],
+      ['j2', posting('j2', 'Sonar mapping and survey work')],
+    ]);
+    const asked: string[][] = [];
+    const fit = {
+      fitAgainst: () =>
+        Promise.resolve<FitOf>((asks) => ({
+          score: JSON.stringify(asks).includes('tidal') ? 82 : 54,
+          fits: [],
+          gaps: [],
+          words: [],
+        })),
+      postings: (ids: readonly string[]) => {
+        asked.push([...ids]);
+        return Promise.resolve(ids.map((id) => kept.get(id)));
+      },
+    };
+    const three = [job(1, 300), job(2, 200), job(3, 100)];
+    show(() => Promise.resolve(three), 0, undefined, undefined, undefined, fit);
+
+    await expect.element(rows().first()).toMatchTextContent(/^Fit 82 of 100.*Fleet Planner 1/);
+    await expect.element(rows().nth(1)).toMatchTextContent(/^Fit 54 of 100.*Fleet Planner 2/);
+    await expect.element(rows().nth(2)).not.toMatchTextContent(/Fit/);
+    // The rows' postings are read in one go.
+    expect(asked).toEqual([['j1', 'j2', 'j3']]);
+    // Strong on the highlighter; weak in ink with nothing under it.
+    const under = (row: number) =>
+      getComputedStyle(
+        rows().nth(row).getByText('82').or(rows().nth(row).getByText('54')).element(),
+      ).backgroundColor;
+    expect(under(0)).not.toBe('rgba(0, 0, 0, 0)');
+    expect(under(1)).toBe('rgba(0, 0, 0, 0)');
+
+    // With no profile in use, the list has no fits at all.
+    root?.unmount();
+    document.body.replaceChildren();
+    show(() => Promise.resolve(three), 0, undefined, undefined, undefined, {
+      ...fit,
+      fitAgainst: () => Promise.resolve(undefined),
+    });
+    await expect.element(rows().first()).toMatchTextContent(/^NewFleet Planner 1/);
+    expect(asked).toHaveLength(1);
   });
 
   it('adds a job to the queue at the person’s press where its page is known, and says so once it’s in', async () => {

@@ -1,0 +1,79 @@
+import type { BankRepository } from '../../bank/repository';
+import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
+import { fitter, type JobFit } from '../../jobs/fit/fit';
+import type { Job } from '../../jobs/job';
+import type { KeptPosting } from '../../jobs/postings';
+import { profileInUse, type AnswerSources } from '../answers';
+
+/** A job's fit from what its posting asks, against the profile in use (`fitter`). */
+export type FitOf = (asks: PostingAsks) => JobFit | undefined;
+
+/** Each job's posting as kept, by the jobs' ids, in their order: none where it has none. */
+export type PostingsOf = (ids: readonly string[]) => Promise<readonly (KeptPosting | undefined)[]>;
+
+/**
+ * The fit against the profile in use and what they said they want next, as of `now`: none where
+ * there's no profile in use, or it has nothing to measure.
+ */
+export async function fitInUse(
+  stores: Pick<AnswerSources, 'settings' | 'profiles'> & {
+    bank: Pick<BankRepository, 'nextRoleFor'>;
+  },
+  now: Date,
+): Promise<FitOf | undefined> {
+  const profile = await profileInUse(stores);
+  if (profile === undefined) return undefined;
+  const wants = (await stores.bank.nextRoleFor(profile.id).catch(() => undefined))?.words;
+  return fitter({ profile, ...(wants !== undefined && wants !== '' && { wants }), now });
+}
+
+/**
+ * The fit score of each job the list draws, against the profile in use, worked out as its row is
+ * first drawn, from its kept posting: the rows' postings read in one go, and each job worked out
+ * once a look, as the list is read once a look. A job with no posting, or one that gives too
+ * little to measure, has none; so does every job of a look whose postings couldn't be read.
+ */
+export class FitScores {
+  /** Each job asked for, by its id: its score, or null where it has none or isn't in yet. */
+  private readonly scores = new Map<string, number | null>();
+  private readonly listeners = new Set<() => void>();
+  private seenCount = 0;
+
+  constructor(
+    private readonly fit: FitOf,
+    private readonly postingsOf: PostingsOf,
+  ) {}
+
+  /** Works out the fit of each of these jobs not asked for before, and says so once they're in. */
+  async ask(jobs: readonly Job[]): Promise<void> {
+    const wanted = jobs.filter(({ id }) => !this.scores.has(id));
+    if (wanted.length === 0) return;
+    // Asked once: a row drawn again while its posting is read doesn't read it twice.
+    for (const { id } of wanted) this.scores.set(id, null);
+    const postings = await this.postingsOf(wanted.map(({ id }) => id)).catch(() => []);
+    wanted.forEach((job, at) => {
+      const parts = postings[at]?.parts ?? [];
+      const asks = parts.length === 0 ? undefined : asksOf(job, parts);
+      const score = asks === undefined ? undefined : this.fit(asks)?.score;
+      if (score !== undefined) this.scores.set(job.id, score);
+    });
+    this.seenCount += 1;
+    for (const listener of this.listeners) listener();
+  }
+
+  /** A job's fit score, where it has one worked out. */
+  of(id: string): number | undefined {
+    return this.scores.get(id) ?? undefined;
+  }
+
+  /** For `useSyncExternalStore`: told each time more scores are in. */
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /** For `useSyncExternalStore`: how many times scores have come in, so a row draws again. */
+  readonly version = (): number => this.seenCount;
+}

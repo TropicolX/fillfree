@@ -10,11 +10,28 @@
 .fitNumber {
   padding: var(--space-1) var(--space-3) var(--space-1-5);
   border-radius: var(--radius-highlight);
-  background: var(--highlighter);
-  color: var(--on-highlighter);
+  color: var(--panel-text);
   font: var(--type-fit);
   letter-spacing: var(--type-display-tracking);
   font-variant-numeric: tabular-nums;
+}
+
+/* A strong fit, on the highlighter; under it the number is ink, in the same box, so a column of
+   them lines up. */
+.strong .fitNumber {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+/* A list's row: the number smaller, its box with it. */
+.fitRow .fitNumber {
+  padding: var(--space-0-5) var(--space-2) var(--space-1);
+  border-radius: var(--radius-highlight-title);
+  font: var(--type-fit-row);
+}
+
+.fitRow {
+  gap: var(--space-0-5);
 }
 
 .fitLabel {
