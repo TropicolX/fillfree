@@ -35,6 +35,7 @@ export function GroupsCard({
   laterWords = 'Ask me when it comes up',
   onDeclineAll,
   still = false,
+  heading: Heading = 'h2',
 }: {
   question: RefObject<HTMLHeadingElement | null> | undefined;
   /** What's ticked to begin with: their groups, on a card brought back to change them. */
@@ -46,6 +47,8 @@ export function GroupsCard({
   laterWords?: string | undefined;
   onDeclineAll: (() => void) | undefined;
   still?: boolean;
+  /** The question's heading, by its place on the page, as an `AnswerCard`'s is. */
+  heading?: 'h2' | 'h4';
 }) {
   const [ticked, setTicked] = useState<readonly string[]>(start);
   const [error, setError] = useState<string>();
@@ -75,9 +78,14 @@ export function GroupsCard({
       {still ? (
         <p className={styles['question']}>{asked}</p>
       ) : (
-        <h2 id="the-question" ref={question} tabIndex={-1} className={styles['question']}>
+        <Heading
+          id="the-question"
+          ref={question}
+          tabIndex={-1}
+          className={Heading === 'h2' ? styles['question'] : styles['sectionQuestion']}
+        >
           {asked}
-        </h2>
+        </Heading>
       )}
       <p className={styles['note']}>
         Pick all that apply. Where a form’s groups are finer than these, it asks you.

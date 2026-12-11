@@ -1,8 +1,9 @@
 import type { BankEntry } from '../../bank/entry';
 import type { Standing, StandingTopic } from '../../bank/standing';
 import { entryOf } from '../../engine/entries';
-import type { Topic } from '../../engine/classify';
+import { isNeverGuessed, type Topic } from '../../engine/classify';
 import type { Answers } from '../../engine/plan';
+import { isSelfIdAnswered, selfIdCardOf } from '../../engine/self-id';
 import { withOwn } from '../answers';
 import type { QueueItem } from '../../queue/item';
 import type { Profile } from '../../profiles/profile';
@@ -34,15 +35,31 @@ import type { OneTap } from '../panel/seen';
  * the open questions ask of the person's stories and notes (SPEC 4.14), as the side panel asks it.
  */
 
-/** The "answer once" card for each question fillfree never guesses that has one. */
+/** The "answer once" card for each question fillfree never guesses that has one, self-ID's aside. */
 const CARDS: Partial<Record<Topic, StandingTopic>> = {
   'start-date': 'start',
   salary: 'salary',
   relocation: 'moving',
-  gender: 'gender',
-  disability: 'disability',
-  'veteran-status': 'veteran',
 };
+
+/** The order the cards are asked in: "answer once"'s, self-ID last. */
+const CARD_ORDER: readonly StandingTopic[] = [
+  'start',
+  'salary',
+  'moving',
+  'gender',
+  'ethnicity',
+  'disability',
+  'veteran',
+  'orientation',
+  'transgender',
+  'religion',
+  'pronouns',
+];
+
+/** The card a never-guessed question is asked on, where one could answer it. */
+const cardOf = ({ field, topic }: Asked): StandingTopic | undefined =>
+  isNeverGuessed(topic) && isSelfIdAnswered(topic) ? selfIdCardOf(field, topic) : CARDS[topic];
 
 /** A question asked on its "answer once" card, and the waiting applications asking it. */
 export interface CardAsked {
@@ -149,7 +166,7 @@ export function asksOf(
   const rest: OwnAsked[] = [];
   for (const each of asked) {
     if (entryOf(each.field) !== undefined) continue;
-    const card = each.why === 'never-guessed' ? CARDS[each.topic] : undefined;
+    const card = each.why === 'never-guessed' ? cardOf(each) : undefined;
     const topic = card !== undefined && !saved.includes(card) ? card : undefined;
     if (topic === undefined) {
       const own = ownAsked(each);
@@ -163,9 +180,10 @@ export function asksOf(
   const byQueue = (one: string, other: string) =>
     (order.get(one) ?? Infinity) - (order.get(other) ?? Infinity);
   return {
-    cards: Object.values(CARDS)
-      .filter((topic) => cards.has(topic))
-      .map((topic) => ({ topic, from: [...(cards.get(topic) ?? [])].sort(byQueue) })),
+    cards: CARD_ORDER.filter((topic) => cards.has(topic)).map((topic) => ({
+      topic,
+      from: [...(cards.get(topic) ?? [])].sort(byQueue),
+    })),
     asked: rest,
   };
 }

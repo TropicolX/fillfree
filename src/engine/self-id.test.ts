@@ -4,6 +4,7 @@ import type { Field, FieldOption } from '../page/snapshot/fields';
 import type { NeverGuessed } from './classify';
 import { fitWords } from './fit';
 import { listCouldTake, savedFit, savedWords } from './saved-fit';
+import { selfIdCardOf } from './self-id';
 
 const asked = (label: string, labels: string[], more: Partial<Field> = {}): Field => ({
   id: 'e1',
@@ -332,5 +333,27 @@ describe('being LGBTQ+, from orientation and being transgender', () => {
       expect(listCouldTake(question, 'lgbtq', answers, null)).toBe(false);
     }
     expect(listCouldTake(question, 'lgbtq', said('gay'), null)).toBe(true);
+  });
+});
+
+describe('the card a queue asks a self-ID question on', () => {
+  it('is the one "answer once" asks it on, ethnicity’s groups for Hispanic or Latino too', () => {
+    const cardOf = (label: string, topic: NeverGuessed) => selfIdCardOf(asked(label, []), topic);
+
+    expect(cardOf('Gender', 'gender')).toBe('gender');
+    expect(cardOf('Race / Ethnicity', 'ethnicity')).toBe('ethnicity');
+    expect(cardOf('Are you Hispanic or Latino?', 'ethnicity')).toBe('ethnicity');
+    expect(cardOf('Sexual orientation', 'sexual-orientation')).toBe('orientation');
+    expect(cardOf('Do you identify as transgender?', 'transgender')).toBe('transgender');
+    expect(cardOf('Religion or belief', 'religion')).toBe('religion');
+    expect(cardOf('Pronouns', 'pronouns')).toBe('pronouns');
+    expect(cardOf('Veteran status', 'veteran-status')).toBe('veteran');
+  });
+
+  it('is none for being LGBTQ+ or a person of colour, which no one answer says', () => {
+    expect(selfIdCardOf(asked('Do you identify as LGBTQ+?', []), 'lgbtq')).toBeUndefined();
+    expect(
+      selfIdCardOf(asked('Do you identify as a person of color?', []), 'ethnicity'),
+    ).toBeUndefined();
   });
 });

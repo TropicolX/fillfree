@@ -103,6 +103,35 @@ describe('what a queue asks before it starts', () => {
     expect(asks.asked.map(({ field: { label } }) => label)).toEqual(['Desired salary band']);
   });
 
+  it('asks self-ID questions on their cards, in "answer once"’s order, and in a form’s words what no card answers', () => {
+    const queue = ['1', '2'].map(waiting);
+
+    const asks = asksOf(
+      [
+        asked('Pronouns', 'pronouns', ['1']),
+        asked('Are you Hispanic or Latino?', 'ethnicity', ['2']),
+        asked('Race', 'ethnicity', ['1']),
+        asked('Do you identify as a person of color?', 'ethnicity', ['1']),
+        asked('Do you identify as LGBTQ+?', 'lgbtq', ['2']),
+        asked('Sexual orientation', 'sexual-orientation', ['2']),
+        asked('Gender', 'gender', ['2']),
+      ],
+      queue,
+      [],
+    );
+
+    expect(asks.cards).toEqual([
+      { topic: 'gender', from: ['2'] },
+      { topic: 'ethnicity', from: ['1', '2'] },
+      { topic: 'orientation', from: ['2'] },
+      { topic: 'pronouns', from: ['1'] },
+    ]);
+    expect(asks.asked.map(({ field: { label } }) => label)).toEqual([
+      'Do you identify as a person of color?',
+      'Do you identify as LGBTQ+?',
+    ]);
+  });
+
   it('asks in a form’s words only what a kept answer can fill, from its choices or as words', () => {
     const yesNo = [
       { label: 'Yes', value: 'yes', chosen: false },
