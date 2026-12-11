@@ -39,7 +39,7 @@ export interface CloserRead {
   planted: PlantedInstruction[];
 }
 
-/** The most of each part kept: sentences, fits and needs. */
+/** The most of each part kept: sentences, fits, needs, and lines written for an AI. */
 const MOST = 3;
 /** The most words in a sentence or a fit. */
 const MOST_WORDS = 30;
@@ -176,7 +176,10 @@ export function checkedRead(found: ModelRead, posting: string, profile: string):
     (need) => wordCount(need) <= MOST_NEED_WORDS && backed(need, theirs, true),
     (need) => need,
   );
-  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]);
+  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]).slice(
+    0,
+    MOST,
+  );
   return { sentences, fits, needs, planted };
 }
 

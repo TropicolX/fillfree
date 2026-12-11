@@ -16,7 +16,7 @@ const KeptCloserRead = z.object({
   // A passage is the posting's own words, as long as the posting's line it's from.
   fits: z.array(z.object({ words: Words, passage: z.string().min(1).max(12_000) })).max(3),
   needs: z.array(Words).max(3),
-  planted: z.array(z.object({ source: z.string(), sentence: z.string() })).max(50),
+  planted: z.array(z.object({ source: z.string(), sentence: z.string() })).max(3),
 }) satisfies z.ZodType<CloserRead>;
 
 export const KeptRead = z.object({
