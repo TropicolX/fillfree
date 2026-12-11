@@ -73,6 +73,28 @@ describe("running a task on the person's AI", () => {
     expect(onSending).toHaveBeenCalledOnce();
   });
 
+  it('tries a dropped connection again only where the task says it’s safe to', async () => {
+    const { connections } = connectionsOf([connection('mine', 'anthropic')]);
+    const build = (each: Connection) =>
+      Promise.resolve(
+        scriptedProvider(
+          [{ error: new ProviderError('network', 'Connection error.') }, { text: 'done' }],
+          { id: each.id, ref: { kind: each.kind }, capabilities: each.capabilities },
+        ),
+      );
+    vi.useFakeTimers();
+    try {
+      const retried = runOnYourAi(task, { connections, build, log, retryOn: ['network'] });
+      await vi.runAllTimersAsync();
+      expect(await retried).toBe('mine: done');
+    } finally {
+      vi.useRealTimers();
+    }
+    await expect(runOnYourAi(task, { connections, build, log })).rejects.toMatchObject({
+      kind: 'network',
+    });
+  });
+
   it('logs its requests against the application it’s for', async () => {
     const { connections } = connectionsOf([connection('mine', 'anthropic')]);
     const build = (each: Connection) =>

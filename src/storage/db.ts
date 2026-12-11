@@ -3,6 +3,7 @@ import type { UsageEntry } from '../ai/usage-log';
 import type { BankEntry } from '../bank/entry';
 import type { KeptFile } from '../files/kept-file';
 import type { Job } from '../jobs/job';
+import type { KeptRead } from '../jobs/fit/kept-reads';
 import type { KeptPosting } from '../jobs/postings';
 import type { Profile } from '../profiles/profile';
 import type { QueueItem } from '../queue/item';
@@ -26,6 +27,7 @@ export class AppDb extends Dexie {
   declare files: Table<KeptFile, string>;
   declare jobs: Table<Job, string>;
   declare postings: Table<KeptPosting, string>;
+  declare reads: Table<KeptRead, string>;
   declare records: Table<ApplicationRecord, string>;
   declare queue: Table<QueueItem, string>;
   declare changes: Table<DraftChange, string>;

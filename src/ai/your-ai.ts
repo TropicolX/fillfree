@@ -1,6 +1,7 @@
 import type { Connection } from './connection';
 import type { Connections } from './connections';
 import type { Provider } from './provider';
+import type { RetryOptions } from './retry';
 import { route } from './router';
 import { NoRouteError, runTask, type Task, type TaskContext } from './run-task';
 import { watchAllowance, type Spent } from './spent';
@@ -62,6 +63,8 @@ export interface YourAiOptions {
   /** Told just before a request goes out, once a connected AI can take the task. */
   onSending?: () => void;
   signal?: AbortSignal;
+  /** The failures worth another try, where a task is safe to repeat (`RetryOptions.retryOn`). */
+  retryOn?: RetryOptions['retryOn'];
 }
 
 /**
@@ -72,7 +75,7 @@ export interface YourAiOptions {
  */
 export async function runOnYourAi<T>(
   task: Task<T>,
-  { connections, build, onDevice, log, application, onSending, signal }: YourAiOptions,
+  { connections, build, onDevice, log, application, onSending, signal, retryOn }: YourAiOptions,
 ): Promise<T> {
   const { connected, defaultId, spent } = await yourAis(connections, build, onDevice);
   const routed = route(task.needs, connected, defaultId, spent);
@@ -85,5 +88,6 @@ export async function runOnYourAi<T>(
     ...(defaultId === undefined ? {} : { defaultId }),
     ...(application === undefined ? {} : { application }),
     ...(signal === undefined ? {} : { signal }),
+    ...(retryOn === undefined ? {} : { retry: { retryOn } }),
   });
 }

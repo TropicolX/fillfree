@@ -1,7 +1,7 @@
 import { ProviderError, toProviderError, type ProviderErrorKind } from './errors';
 
 /** Failures that may clear by themselves. Everything else needs the user, so it isn't retried. */
-const RETRYABLE: readonly ProviderErrorKind[] = ['rate-limit', 'overloaded', 'timeout'];
+export const RETRYABLE: readonly ProviderErrorKind[] = ['rate-limit', 'overloaded', 'timeout'];
 
 export interface RetryOptions {
   /** Tries in total, the first one included. */
