@@ -3,8 +3,8 @@ import { setAs, widthOf, type Face } from './fonts';
 /*
  * A paragraph broken into lines within a width, ragged right, as documents set it: at a space,
  * after a hyphen or dash inside a word, and inside a word only when the word alone is wider than
- * the line. A line is measured as the PDF sets it: each run's stretch on it as one, kerned, and
- * the spaces it ends on left out.
+ * the line. A run set whole, as an address, is broken like one word. A line is measured as the PDF
+ * sets it: each run's stretch on it as one, kerned, and the spaces it ends on left out.
  */
 
 /** A colour as six hex digits, "#1F3B57". */
@@ -21,6 +21,11 @@ export interface Run {
   /** An address the text opens: a web page ("https://…"), an email ("mailto:…") or a phone. */
   readonly link?: string;
   readonly colour?: Colour;
+  /**
+   * Whether the run is kept on one line, as an address or a phone number is: a line breaks inside
+   * it only where it's wider than the line on its own, as inside a word.
+   */
+  readonly whole?: boolean;
 }
 
 /** A run's part of a line: its text as set, where it starts and how wide it is, in points. */
@@ -76,9 +81,18 @@ function graphemesOf(runs: readonly Run[]): Grapheme[] {
 }
 
 /** Whether a line may end after grapheme `at`, and whether it must. */
-function breakAfter(graphemes: readonly Grapheme[], at: number): 'may' | 'must' | undefined {
+function breakAfter(
+  runs: readonly Run[],
+  graphemes: readonly Grapheme[],
+  at: number,
+): 'may' | 'must' | undefined {
   const grapheme = graphemes[at]?.text;
   if (grapheme === '\n') return 'must';
+  // Inside a run set whole, only a new line breaks it.
+  const run = graphemes[at]?.run;
+  if (run !== undefined && runs[run]?.whole === true && graphemes[at + 1]?.run === run) {
+    return undefined;
+  }
   if (grapheme === ' ') return 'may';
   const before = graphemes[at - 1]?.text;
   const after = graphemes[at + 1]?.text;
@@ -150,7 +164,7 @@ export function linesOf(runs: readonly Run[], width: number): Line[] {
 
   const stops: Stop[] = [];
   graphemes.forEach((_, at) => {
-    const kind = breakAfter(graphemes, at);
+    const kind = breakAfter(runs, graphemes, at);
     if (kind !== undefined || at === graphemes.length - 1) {
       stops.push({ at: at + 1, must: kind === 'must' });
     }

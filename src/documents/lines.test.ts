@@ -76,6 +76,37 @@ describe('a paragraph broken into lines', () => {
     ]);
   });
 
+  it('keeps a run set whole on one line, breaking before it rather than at its spaces or dashes', () => {
+    const whole = (text: string): Run => ({ ...run(text), whole: true });
+    const address = 'linkedin.com/in/linnea-haverkamp';
+    // Room for the address, and for the line's start and the address's first half, but not both.
+    const width = Math.max(w(address), w('Ystad, Sweden · linkedin.com/in/linnea-'));
+    expect(w(`Ystad, Sweden · ${address}`)).toBeGreaterThan(width);
+    expect(textsOf(linesOf([run('Ystad, Sweden · '), run(address)], width))).toEqual([
+      'Ystad, Sweden · linkedin.com/in/linnea-',
+      'haverkamp',
+    ]);
+    expect(textsOf(linesOf([run('Ystad, Sweden · '), whole(address)], width))).toEqual([
+      'Ystad, Sweden ·',
+      address,
+    ]);
+    const phone = '+46 70 123 45 67';
+    expect(textsOf(linesOf([run('Ystad · '), whole(phone)], w('Ystad · +46 70 123')))).toEqual([
+      'Ystad ·',
+      phone,
+    ]);
+    // A line break still breaks it.
+    expect(textsOf(linesOf([whole('+46 70\n123 45 67')], 400))).toEqual(['+46 70', '123 45 67']);
+  });
+
+  it('cuts a run set whole that’s wider than the line on its own, as it cuts a word', () => {
+    const lines = linesOf(
+      [{ ...run('linkedin.com/in/linnea-haverkamp'), whole: true }],
+      w('linkedin.com/in/lin'),
+    );
+    expect(textsOf(lines)).toEqual(['linkedin.com/in/lin', 'nea-haverkamp']);
+  });
+
   it('breaks a word wider than the line between its letters, as late as it fits', () => {
     expect(textsOf(linesOf([run('Haverkampsvägen 4')], w('Haverkamp')))).toEqual([
       'Haverkamp',
