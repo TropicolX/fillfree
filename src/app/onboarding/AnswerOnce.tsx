@@ -65,9 +65,14 @@ const LISTED: readonly StandingTopic[] = [
   'veteran',
 ];
 
-/** The groups saved for ethnicity, which its card starts with ticked when it's brought back. */
-const groupsOf = (saved: readonly Standing[]) =>
-  saved.find((each) => each.topic === 'ethnicity')?.groups ?? [];
+/**
+ * What ethnicity's card starts with ticked when it's brought back: the groups saved, or "Prefer not
+ * to say" where that was said. Nothing where nothing was.
+ */
+const tickedOf = (saved: readonly Standing[]): readonly string[] => {
+  const before = saved.find((each) => each.topic === 'ethnicity');
+  return before === undefined ? [] : (before.groups ?? ['not-say']);
+};
 
 /**
  * How long an answer's small moment keeps the card it answered: the next card starts coming in 700
@@ -535,7 +540,7 @@ export function AnswerOnce({
                 ) : next.topic === 'ethnicity' ? (
                   <GroupsCard
                     question={question}
-                    ticked={groupsOf(saved)}
+                    ticked={tickedOf(saved)}
                     current={again === undefined ? undefined : currentOf(next.key)?.words}
                     onAnswer={(standing) => void answer(next, standing)}
                     onLater={again === undefined ? () => void askLater(next) : keep}

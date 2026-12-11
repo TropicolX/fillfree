@@ -296,6 +296,10 @@ test('asks ethnicity as groups to tick, all that apply, saved with “Save”, a
   await expect(saved.getByRole('listitem').filter({ hasText: 'Ethnicity' })).toHaveText(
     'Ethnicity · Prefer not to say',
   );
+  // Brought back again, "Prefer not to say" is the one ticked.
+  await saved.getByRole('button', { name: 'Change Ethnicity' }).click();
+  await expect(question(page, asked)).toBeFocused();
+  await expect(groups.getByRole('button', { pressed: true })).toHaveText(['8Prefer not to say']);
 });
 
 test('its segment fills as the last question is done, and coming back shows where they are', async ({
