@@ -184,16 +184,28 @@ export function checkedRead(found: ModelRead, posting: string, profile: string):
 export const nothingHeld = ({ sentences, fits, needs }: CloserRead): boolean =>
   sentences.length === 0 && fits.length === 0 && needs.length === 0;
 
+/** What a read is of: a job's posting, a profile, and when its years of work are counted to. */
+export interface ReadOf {
+  parts: readonly PostingPart[];
+  profile: Profile;
+  now: Date;
+}
+
+/** The posting's and the profile's words as a read sends them, each cut where it's too long. */
+export const readTexts = ({ parts, profile, now }: ReadOf) => ({
+  posting: postingText(parts).slice(0, MOST_TEXT),
+  profile: profileText(profile, now).slice(0, MOST_PROFILE),
+});
+
 /**
  * Their AI's closer read of a job's posting against a profile (`ask` runs the request on their
- * AI), checked (`checkedRead`). `now` is when the profile's years of work are counted to. A
- * request that fails, fails here: the person asked, so they're told.
+ * AI), checked (`checkedRead`). A request that fails, fails here: the person asked, so they're
+ * told.
  */
 export async function closerRead(
-  { parts, profile, now }: { parts: readonly PostingPart[]; profile: Profile; now: Date },
+  of: ReadOf,
   ask: (task: Task<ModelRead>) => Promise<ModelRead>,
 ): Promise<CloserRead> {
-  const posting = postingText(parts).slice(0, MOST_TEXT);
-  const theirs = profileText(profile, now).slice(0, MOST_PROFILE);
-  return checkedRead(await ask(closerReadTask(posting, theirs)), posting, theirs);
+  const { posting, profile } = readTexts(of);
+  return checkedRead(await ask(closerReadTask(posting, profile)), posting, profile);
 }
