@@ -108,6 +108,23 @@ function current(profile: Profile, pick: (role: Experience) => string): ProfileV
   return role === undefined ? undefined : value(pick(role), roles.length === 1);
 }
 
+/**
+ * A part of the role they're in now or, where they're in none, of the one they left last, for a
+ * question that takes either ("current (or most recent) company"). Sure as `current` is, and for
+ * the one left last only where it ended after every other.
+ */
+function latestRole(
+  profile: Profile,
+  pick: (role: Experience) => string,
+): ProfileValue | undefined {
+  if (profile.experience.some((role) => role.current)) return current(profile, pick);
+  const role = latest(profile.experience);
+  if (role === undefined) return undefined;
+  const last = dateOrder(role.end ?? role.start);
+  const alike = profile.experience.filter((each) => dateOrder(each.end ?? each.start) === last);
+  return value(pick(role), last !== '' && alike.length === 1);
+}
+
 /** Their latest education; sure only when it's their only one. */
 function education(profile: Profile, pick: (entry: Education) => string): ProfileValue | undefined {
   const entry = latest(profile.education);
@@ -181,6 +198,10 @@ export function profileValue(topic: ProfileTopic, profile: Profile): ProfileValu
       return current(profile, (role) => role.company);
     case 'current-title':
       return current(profile, (role) => role.title);
+    case 'latest-company':
+      return latestRole(profile, (role) => role.company);
+    case 'latest-title':
+      return latestRole(profile, (role) => role.title);
     case 'school':
       return education(profile, (entry) => entry.institution);
     case 'degree':
