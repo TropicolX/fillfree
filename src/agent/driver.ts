@@ -623,18 +623,22 @@ export function drivenPage({
                 );
                 if (picked === undefined) break;
                 let went = 0;
+                // A lone box their AI says "No" to is left as it is, and is the person's as a
+                // question it left is: the model never ticks it.
+                const answered = new Set<string>();
                 for (const { id, choices } of picked) {
                   if (stopped()) break;
                   const field = fields.find((each) => each.id === id);
                   const fit = field === undefined ? undefined : pickFit(field, choices);
-                  if (field === undefined || fit === undefined || fit === 'as-is') continue;
+                  if (fit === 'as-is') continue;
+                  answered.add(id);
+                  if (field === undefined || fit === undefined) continue;
                   if (!(await form.fill(id, fit)).done) continue;
                   modelChoseAt(readAt).add(questionOf(field));
                   went += 1;
                 }
                 filled += went;
                 if (stopped()) break;
-                const answered = new Set(picked.map(({ id }) => id));
                 for (const { one, words } of closed) if (!answered.has(one.id)) left.add(words);
                 if (went === 0) break;
               }

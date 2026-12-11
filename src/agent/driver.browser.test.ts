@@ -732,7 +732,7 @@ describe('the agent’s loop on a real page', () => {
     expect(document.querySelector<HTMLSelectElement>('#class')?.value).toBe('Coastal waters');
   });
 
-  it('ticks a lone box their resume says yes to, and leaves one it says no to as it is, answered', async () => {
+  it('ticks a lone box their resume says yes to, and leaves one it says no to as it is, for the person', async () => {
     const { driver, asked } = picking(showLicence, (closed) => [
       ...pick(closed, 'first-aid', ['Yes']),
       ...pick(closed, 'night crossing', ['No']),
@@ -747,8 +747,30 @@ describe('the agent’s loop on a real page', () => {
     const { elements } = await driver.read();
     const named = (words: string) => elements.find(({ label }) => label.includes(words));
     expect(named('first-aid')).toMatchObject({ value: 'ticked', newWords: true });
-    expect(named('night crossing')).not.toHaveProperty('guarded');
+    expect(named('night crossing')).toMatchObject({ guarded: true });
+    expect(named('night crossing')).not.toHaveProperty('theirs');
     expect(named('boatmaster')).toMatchObject({ guarded: true, theirs: true });
+  });
+
+  it('stops for a box their resume says no to where the form needs it ticked', async () => {
+    const { driver } = picking(
+      () => {
+        show(LICENCE);
+        const night = document.querySelector<HTMLInputElement>('[name="night"]');
+        if (night !== null) night.required = true;
+      },
+      (closed) => pick(closed, 'night crossing', ['No']),
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toBe(0);
+    const { elements } = await driver.read();
+    const night = elements.find(({ label }) => label.includes('night crossing'));
+    expect(night).toMatchObject({ guarded: true, theirs: true });
+    expect(await driver.stopsFor?.()).toContainEqual({
+      id: night?.id,
+      words: 'I have crewed a night crossing',
+    });
   });
 
   it('asks what to stop for of the page’s plan, as code fills it, at the address read', async () => {
