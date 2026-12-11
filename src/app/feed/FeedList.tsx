@@ -35,9 +35,18 @@ export function FeedList({
   queued,
   add,
   scores,
+  addressOf,
+  focusOn,
+  onFocused,
 }: {
   jobs: readonly Job[];
   since: number;
+  /** Where each job's detail is, its title a link there. */
+  addressOf: (id: string) => string;
+  /** A job whose title takes focus once its row is drawn: the one just closed. */
+  focusOn?: string | undefined;
+  /** Says the job's title has taken focus, or that it has no row to take it. */
+  onFocused?: () => void;
   /** Each job's fit against the profile in use; none where there's no profile to measure. */
   scores?: FitScores | undefined;
   /** Looks for a job's own page on the employers' boards, and keeps what's found. */
@@ -56,6 +65,17 @@ export function FeedList({
   }, [scores, jobs, from, to]);
   // Drawn again as more scores are in.
   useSyncExternalStore(scores?.subscribe ?? NO_SCORES, scores?.version ?? (() => 0));
+  // Back from a job, its title takes focus where its row is drawn, without moving the list: the
+  // list is put back where it was first.
+  useEffect(() => {
+    if (focusOn === undefined) return;
+    const at = jobs.findIndex(({ id }) => id === focusOn);
+    if (at !== -1 && (at < from || at >= to)) return;
+    list.current
+      ?.querySelector<HTMLElement>(`a[href="${CSS.escape(addressOf(focusOn))}"]`)
+      ?.focus({ preventScroll: true });
+    onFocused?.();
+  }, [focusOn, jobs, from, to, addressOf, onFocused]);
   return (
     <ol
       ref={list}
@@ -84,7 +104,9 @@ export function FeedList({
             <div className={styles['job']}>
               <p className={styles['title']}>
                 {job.createdAt > since && <span className={styles['new']}>New</span>}
-                {job.title}
+                <a href={addressOf(job.id)} className={styles['open']}>
+                  {job.title}
+                </a>
               </p>
               <p className={styles['meta']}>
                 {job.place === '' ? job.company : `${job.company} · ${job.place}`}

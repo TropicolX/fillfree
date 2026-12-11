@@ -1,0 +1,70 @@
+import { expect, test } from './fixtures';
+import { putRecord } from './storage';
+
+/*
+ * A job opened from the Jobs list on the built dashboard: in the list's place, at an address of
+ * its own that keeps the search, so a reload opens it again and back finds the list searched.
+ */
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** A made-up job as the feed keeps one from an employer's board. */
+const job = (at: number, title: string, more: Record<string, unknown> = {}) => ({
+  id: `job-${String(at)}`,
+  createdAt: at,
+  updatedAt: at,
+  source: 'lever',
+  sourceId: `practice-studio/${String(at)}`,
+  title,
+  company: 'Practice Studio',
+  place: 'Ystad, Sweden',
+  listing: `https://jobs.lever.co/practice-studio/${String(at)}`,
+  application: { state: 'unknown' },
+  alsoOn: [],
+  ...more,
+});
+
+test('a job opens from its title in the list’s place, keeps its address over a reload, and back finds the search', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', job(3, 'Deck Officer'));
+  await putRecord(
+    page,
+    'fillfree',
+    'jobs',
+    job(2, 'Harbour Pilot', {
+      workplace: 'hybrid',
+      postedAt: Date.now() - 2 * DAY,
+      pay: { currency: 'SEK', min: 42_000, max: 48_000, per: 'month' },
+    }),
+  );
+  await putRecord(page, 'fillfree', 'jobs', job(1, 'Harbour Pilot Trainee'));
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs?role=pilot`);
+  // The list is read once a look.
+  await page.reload();
+  const rows = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+
+  await rows.getByRole('link', { name: 'Harbour Pilot', exact: true }).click();
+  const detail = page.getByRole('article', { name: 'Harbour Pilot' });
+  await expect(detail).toBeVisible();
+  await expect(page).toHaveURL(/#\/jobs\/job-2\?role=pilot$/);
+  await expect(detail.getByRole('heading', { name: 'Harbour Pilot' })).toBeFocused();
+  await expect(detail).toContainText('Found on Lever');
+  await expect(detail).toContainText('Practice Studio · Ystad, Sweden · Hybrid');
+  await expect(detail).toContainText('a month · Posted 2 days ago');
+  await expect(detail.getByRole('link', { name: 'See it on Lever' })).toHaveAttribute(
+    'href',
+    'https://jobs.lever.co/practice-studio/2',
+  );
+
+  await page.reload();
+  await expect(detail).toBeVisible();
+
+  await detail.getByRole('link', { name: 'Back to jobs' }).click();
+  await expect(page).toHaveURL(/#\/jobs\?role=pilot$/);
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByRole('textbox', { name: 'Role or company' })).toHaveValue('pilot');
+});

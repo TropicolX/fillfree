@@ -788,3 +788,84 @@ describe('the Jobs page’s saved searches', () => {
     await expect.element(page.getByRole('textbox', { name: 'Role or company' })).toHaveFocus();
   });
 });
+
+describe('a job’s detail', () => {
+  afterEach(() => {
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+  });
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const listed = (at: number) =>
+    job(at, 5_000 - at, {
+      title: at === 1_200 ? 'Harbour Pilot' : `Fleet Planner ${String(at)}`,
+      source: 'lever',
+      sourceId: `practice/${String(at)}`,
+      listing: `https://jobs.lever.co/practice/${String(at)}`,
+      workplace: 'hybrid',
+      postedAt: Date.now() - 3 * DAY,
+      pay: { currency: 'SEK', min: 42_000, max: 48_000, per: 'month' },
+      alsoOn: [
+        {
+          source: 'remote-ok',
+          sourceId: String(at),
+          listing: `https://remoteok.com/${String(at)}`,
+        },
+      ],
+    });
+  const article = () => page.getByRole('article', { name: 'Harbour Pilot' });
+
+  it('opens at its title in the list’s place, and back puts the list where it was, at its title', async () => {
+    const many = Array.from({ length: 2_000 }, (_, at) => listed(at));
+    history.replaceState(null, '', '#/jobs');
+    show(() => Promise.resolve(many));
+    await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
+    // The list scrolled a long way down.
+    scrollTo(0, 96 * 1_195);
+    const title = page.getByRole('link', { name: 'Harbour Pilot' });
+    await userEvent.click(title);
+
+    await expect.element(article()).toBeVisible();
+    expect(location.hash).toBe('#/jobs/j1200');
+    expect(scrollY).toBe(0);
+    await expect.element(article().getByRole('heading', { name: 'Harbour Pilot' })).toHaveFocus();
+    await expect.element(article()).toMatchTextContent(/^Back to jobsFound on Lever/);
+    await expect
+      .element(article())
+      .toMatchTextContent(/Northwind Freight · Ystad, Sweden · Hybrid/);
+    await expect
+      .element(article())
+      .toMatchTextContent(/SEK\s42,000 to SEK\s48,000 a month · Posted 3 days ago/);
+    await expect
+      .element(article().getByRole('link', { name: 'See it on Remote OK' }))
+      .toHaveAttribute('href', 'https://remoteok.com/1200');
+    await expect.element(article().getByRole('link', { name: 'See it on Lever' })).toBeVisible();
+    // Nothing of the list behind it.
+    await expect.element(page.getByRole('list', { name: 'Jobs' })).not.toBeInTheDocument();
+
+    await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
+    await expect.element(title).toHaveFocus();
+    expect(location.hash).toBe('#/jobs');
+    expect(scrollY).toBe(96 * 1_195);
+  });
+
+  it('keeps the search in its address, and back finds the list searched', async () => {
+    const many = Array.from({ length: 30 }, (_, at) => listed(at + 1_190));
+    history.replaceState(null, '', '#/jobs?role=harbour');
+    show(() => Promise.resolve(many));
+    await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
+    expect(location.hash).toBe('#/jobs/j1200?role=harbour');
+    await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
+    await expect.element(page.getByText('1 of 30 jobs')).toBeVisible();
+    expect(location.hash).toBe('#/jobs?role=harbour');
+  });
+
+  it('says so where the job isn’t in the list', async () => {
+    history.replaceState(null, '', '#/jobs/j404');
+    show(() => Promise.resolve([listed(1)]));
+    await expect.element(page.getByRole('heading', { name: 'That job isn’t here' })).toBeVisible();
+    await expect.element(page.getByText('It may have gone from your feed.')).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Back to jobs' }))
+      .toHaveAttribute('href', '#/jobs');
+  });
+});

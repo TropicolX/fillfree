@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
@@ -13,13 +21,15 @@ import { EmptyState, NothingFound } from '../../ui/components/States';
 import { Toasts } from '../../ui/components/Toast';
 import type { QueueItem } from '../../queue/item';
 import type { Live } from '../live';
+import { openOf, useOpen } from '../router';
 import type { NewJobs } from '../new-jobs';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { FitScores, type FitOf, type PostingsOf } from './fit-scores';
+import { JobDetail } from './JobDetail';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { SaveSearch } from './SaveSearch';
-import { useSearchAddress } from './search-address';
+import { jobsAddress, useSearchAddress } from './search-address';
 import { SearchBar } from './SearchBar';
 
 /*
@@ -133,6 +143,45 @@ export function JobsPage({
   const inUse = savedAs(saved, search);
   // A search just saved, or put back, is focused once its pill shows.
   const [focusSaved, setFocusSaved] = useState<string>();
+  const open = useOpen();
+  const named = useRef<HTMLHeadingElement>(null);
+  // Where the list was scrolled to, kept while it's shown, and the job whose title takes focus
+  // back on the list once it's drawn: the one just closed.
+  const listScroll = useRef(0);
+  const before = useRef(open);
+  const [returning, setReturning] = useState<string>();
+  const returned = useCallback(() => {
+    setReturning(undefined);
+  }, []);
+  const addressOf = useCallback((id: string) => jobsAddress(search, id), [search]);
+
+  useEffect(() => {
+    if (open !== undefined) return;
+    // Not once a job is open: the page grown shorter under the list scrolls it too.
+    const keep = () => {
+      if (openOf(location.hash) === undefined) listScroll.current = scrollY;
+    };
+    keep();
+    addEventListener('scroll', keep, { passive: true });
+    return () => {
+      removeEventListener('scroll', keep);
+    };
+  }, [open]);
+
+  // A job opened shows from its top, with focus on its title; back on the list, the list is
+  // where it was, and the job's title takes focus.
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = open;
+    if (was === open || shown.is !== 'shown') return;
+    if (open !== undefined) {
+      scrollTo(0, 0);
+      named.current?.focus({ preventScroll: true });
+    } else if (was !== undefined) {
+      scrollTo(0, listScroll.current);
+      setReturning(was);
+    }
+  }, [open, shown.is]);
 
   useEffect(() => {
     const gone = new AbortController();
@@ -200,6 +249,23 @@ export function JobsPage({
   }
   if (shown.is === 'failed') {
     return <Failure error={ERRORS.jobsUnread} className={styles['problem']} step="jobs" />;
+  }
+  if (open !== undefined) {
+    return (
+      <div className={styles['feed']}>
+        <JobDetail
+          job={shown.jobs.find(({ id }) => id === open) ?? 'gone'}
+          scores={shown.scores}
+          readAt={shown.readAt}
+          back={jobsAddress(search)}
+          heading={named}
+          find={find}
+          queued={inQueue.get(open)}
+          add={addToQueue}
+        />
+        <Toasts />
+      </div>
+    );
   }
   if (shown.jobs.length === 0) {
     return (
@@ -275,6 +341,9 @@ export function JobsPage({
           jobs={found}
           since={shown.since}
           scores={shown.scores}
+          addressOf={addressOf}
+          focusOn={returning}
+          onFocused={returned}
           find={find}
           queued={inQueue}
           add={addToQueue}
