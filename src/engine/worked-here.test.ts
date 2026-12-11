@@ -24,9 +24,12 @@ const asked = (label: string, choices = options('Yes', 'No')): Field => ({
 const harbour = { name: 'Harbour Ferries', names: ['Harbour Ferries', 'harbourferries'] };
 const resume = ['Northwind Freight', 'Brightwater Haulage Ltd'];
 
-/** The answer's words and whether it's sure, or why there's none. */
-const answered = (field: Field, worked: readonly string[] | undefined = resume, at = harbour) => {
-  const answer = workedHere(field, at, worked);
+/**
+ * The answer's words and whether it's sure, or why there's none, for a person whose resume names
+ * these companies and who is in none of their jobs now.
+ */
+const answered = (field: Field, ever: readonly string[] = resume, at = harbour) => {
+  const answer = workedHere(field, at, { ever, now: [] });
   if ('fit' in answer) return { said: fitWords(answer.fit), sure: answer.fit.sure };
   return answer;
 };
@@ -63,7 +66,7 @@ describe('whether they have worked at the company', () => {
     expect(answered(agency)).toEqual({ notHere: true });
     // With no company known for the application, none is this one.
     expect(
-      workedHere(asked('Have you ever worked for Harbour Ferries?'), undefined, resume),
+      workedHere(asked('Have you ever worked for Harbour Ferries?'), undefined, { ever: resume }),
     ).toEqual({
       notHere: true,
     });
@@ -75,6 +78,19 @@ describe('whether they have worked at the company', () => {
     );
     expect(answered(wider)).toEqual({ said: 'No', sure: false });
     expect(answered(wider, ['Harbour Ferries'])).toEqual({ said: 'Yes', sure: true });
+  });
+
+  it('answers a question about now alone by the jobs they’re in', () => {
+    const now = asked('Do you currently work for Harbour Ferries?');
+    const left = { ever: [...resume, 'Harbour Ferries'], now: [] };
+    expect(workedHere(now, harbour, left)).toMatchObject({ fit: { option: { label: 'No' } } });
+    const there = { ever: [...resume, 'Harbour Ferries'], now: ['Harbour Ferries Ltd'] };
+    expect(workedHere(now, harbour, there)).toMatchObject({ fit: { option: { label: 'Yes' } } });
+    // With no resume in use, the jobs they're in aren't known.
+    expect(workedHere(now, harbour, { ever: resume })).toEqual({ left: 'missing' });
+    // Now or before is every job.
+    const either = asked('Are you currently, or have you ever, worked for Harbour Ferries?');
+    expect(workedHere(either, harbour, left)).toMatchObject({ fit: { option: { label: 'Yes' } } });
   });
 
   it('leaves it to them with no resume, or where the choices don’t say a yes or a no once', () => {

@@ -534,6 +534,13 @@ const KIND_TOPICS: Partial<Record<FieldKind, ProfileTopic>> = { email: 'email', 
 const WORKED_THERE =
   /\b(have|had|are|were) you\b.*\b(worked (for|at)|been (employed|engaged|contracted)|consulted for|employed by)\b|\bcurrently work(s|ing)? (for|at)\b|\bare you an? (current or )?former\b/;
 
+/**
+ * Others a question about working somewhere can ask about with them, whose answer their resume
+ * doesn't give: "Are you or any of your relatives currently employed by…".
+ */
+const WORKED_OTHERS =
+  /\b(relatives?|(your|a|any) family|family members?|immediate family|spouse|domestic partner|friends?|anyone|anybody|someone|somebody|household|related to)\b/;
+
 /** Fields that ask it with choices: a yes or a no picked. */
 const WORKED_KINDS: ReadonlySet<FieldKind> = new Set(['select', 'choice', 'combobox', 'listbox']);
 
@@ -605,7 +612,9 @@ function topicOf(field: Field, asked: string, context: string): Topic {
   }
   // Whether they work or have worked somewhere, asked as a choice: which company it names is the
   // plan's to check (`worked-here.ts`), as "a government agency" is asked about the same way.
-  if (WORKED_KINDS.has(field.kind) && WORKED_THERE.test(asked)) return 'worked-here';
+  if (WORKED_KINDS.has(field.kind) && WORKED_THERE.test(asked) && !WORKED_OTHERS.test(asked)) {
+    return 'worked-here';
+  }
   // Years with a skill, or of work, where the question says which: before the profile's topics,
   // as "years of experience with GitHub" asks about GitHub, not for it. Read in its own case, as
   // the skill's case matters (`years.ts`).

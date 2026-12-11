@@ -14,15 +14,27 @@ import { fitYesNo, type Fit } from './fit';
 const WIDER =
   /\b(subsidiar(y|ies)|affiliates?|affiliated|acquired|entity|entities|business units?|parent company|group compan(y|ies))\b/;
 
+/** A question about now alone: "Do you currently work for…", with no "or have you ever". */
+const NOW = /\b(currently|presently|at present|right now)\b/;
+const EVER = /\b(ever|previously|before|in the past|formerly|former|prior|past)\b/;
+
 /** "Have you worked for us before?": the company asking, by no name. */
 const US = /\b(for|at|by|with) us\b|\b(our|this) (company|organi[sz]ation)\b/;
+
+/** The companies they've worked at: on every resume of theirs, and those they're at now. */
+export interface Worked {
+  ever: readonly string[];
+  /** The jobs they're in on the resume in use, where one is in use. */
+  now?: readonly string[];
+}
 
 /** The answer to the question, or why there's none (`missing`, `no-fit`) or it's not this one. */
 export type WorkedHere = { fit: Fit } | { left: 'missing' | 'no-fit' } | { notHere: true };
 
 /**
  * Whether they've worked at the company a question names: a yes where a company on their resumes
- * is it, or is named after it ("Harbour Ferries Freight" for Harbour Ferries), else a no. A
+ * is it, or is named after it ("Harbour Ferries Freight" for Harbour Ferries), else a no. One
+ * that asks about now alone ("Do you currently work for…") goes by the jobs they're in. A
  * question that doesn't name the company this application is for is `notHere`, and one with no
  * resume to go by, or whose choices don't say a yes or a no once each, is left to them. A no to a
  * question that takes in the company's subsidiaries, or companies it bought, isn't sure: their
@@ -31,17 +43,20 @@ export type WorkedHere = { fit: Fit } | { left: 'missing' | 'no-fit' } | { notHe
 export function workedHere(
   field: Field,
   company: CompanyHere | undefined,
-  worked: readonly string[] | undefined,
+  worked: Worked | undefined,
 ): WorkedHere {
   const words = [field.label, field.group].filter(Boolean).join(' ');
+  const lower = words.toLowerCase();
   const names = company?.names ?? [];
-  if (!US.test(words.toLowerCase()) && namedIn(words, names).length === 0) return { notHere: true };
-  if (worked === undefined || worked.length === 0) return { left: 'missing' };
-  const there = worked.some(
+  if (!US.test(lower) && namedIn(words, names).length === 0) return { notHere: true };
+  if (worked === undefined || worked.ever.length === 0) return { left: 'missing' };
+  const asked = NOW.test(lower) && !EVER.test(lower) ? worked.now : worked.ever;
+  if (asked === undefined) return { left: 'missing' };
+  const there = asked.some(
     (each) =>
       namedIn(each, names).length > 0 || names.some((name) => namedIn(name, [each]).length > 0),
   );
   const fitted = fitYesNo(field, there);
   if (fitted === undefined) return { left: 'no-fit' };
-  return { fit: { ...fitted, sure: fitted.sure && (there || !WIDER.test(words.toLowerCase())) } };
+  return { fit: { ...fitted, sure: fitted.sure && (there || !WIDER.test(lower)) } };
 }

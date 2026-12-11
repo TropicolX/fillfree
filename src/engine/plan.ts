@@ -274,8 +274,14 @@ function heardStep(field: Field, { heard }: Answers): Step {
  * that names no topic is.
  */
 function workedHereStep(field: Field, answers: Answers): Step {
-  const known = answers.profile !== undefined || answers.theirs !== undefined;
-  const answer = workedHere(field, answers.company, known ? workedFor(answers) : undefined);
+  const { profile } = answers;
+  const known = profile !== undefined || answers.theirs !== undefined;
+  const now = profile?.experience.filter((job) => job.current).map((job) => job.company);
+  const answer = workedHere(
+    field,
+    answers.company,
+    known ? { ever: workedFor(answers), ...(now === undefined ? {} : { now }) } : undefined,
+  );
   if ('notHere' in answer) return { field, topic: 'unknown', by: 'model' };
   const topic = 'worked-here';
   if ('left' in answer) return { field, topic, by: 'person', why: answer.left };

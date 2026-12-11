@@ -192,6 +192,10 @@ describe('classifying a field', () => {
       'worked-here',
     );
     expect(topicOf('Have you worked with Harbour Ferries’ booking API?', choice)).toBe('unknown');
+    // About others too, whom their resume says nothing of.
+    expect(
+      topicOf('Are you or any of your relatives currently employed by Harbour Ferries?', choice),
+    ).toBe('unknown');
     // A sponsorship question names working somewhere too, and is never guessed.
     expect(topicOf('Will you need sponsorship to work at Harbour Ferries?', choice)).toBe(
       'visa-sponsorship',
