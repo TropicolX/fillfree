@@ -12,7 +12,9 @@ import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
 import { JobsRepository } from '../jobs/jobs-repository';
+import { postingKeeper } from '../jobs/postings';
 import { listen } from '../messaging/transports';
+import { backgroundMarkupReader } from '../offscreen/postings';
 import { createSiteAccess } from '../permissions/access';
 import { pressUnderCap } from '../queue/cap';
 import { runQueued } from '../queue/queue-run';
@@ -50,10 +52,12 @@ export default defineBackground(() => {
   // The feed, refreshed every 20 minutes (SPEC 4.3).
   const settings = new SettingsRepository(getDb());
   const jobs = new JobsRepository(getDb());
+  const keepPosting = postingKeeper(getDb(), backgroundMarkupReader());
   void startFeed(browser.alarms, () =>
     refresh({
       sources: async () => feedSources(await settings.get('feedEmployers')),
       keep: (listing) => jobs.keep(listing),
+      keepPosting,
       readAt: () => settings.get('feedReadAt'),
       wasRead: async (key, at) => {
         await settings.update('feedReadAt', (all) => ({ ...all, [key]: at }));

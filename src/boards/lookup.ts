@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { plain } from '../engine/fit';
 import { factsOf, momentOf, payOf, workplaceOf, type Facts } from '../jobs/facts';
+import type { Markup } from './description';
 import { boardNamesFor, titlesAmong } from './names';
 import type { Board, Posting } from './posting';
 
@@ -12,7 +13,44 @@ export interface Listed extends Facts {
   job: string;
   title: string;
   place: string;
+  /** Its posting's markup, where the board's list gives it with the job: Lever's and Ashby's do. */
+  posting?: readonly Markup[];
 }
+
+/** Markup a list gives, or none where it gives something else: never the job left out for it. */
+const MarkupPart = z.string().nullish().catch(undefined);
+const LeverMarkup = {
+  description: MarkupPart,
+  lists: z
+    .array(z.object({ text: z.string(), content: z.string() }))
+    .nullish()
+    .catch(undefined),
+  additional: MarkupPart,
+};
+
+/** A Lever posting's markup: its description, each of its lists under its own title, its close. */
+export function leverPieces({
+  description,
+  lists,
+  additional,
+}: {
+  description?: string | null | undefined;
+  lists?: readonly { text: string; content: string }[] | null | undefined;
+  additional?: string | null | undefined;
+}): Markup[] {
+  return [
+    { markup: description ?? '' },
+    ...(lists ?? []).map(({ text, content }) => {
+      const title = text.replace(/\s+/g, ' ').trim().replace(/:$/, '');
+      return { markup: content, under: title === '' ? [] : [title] };
+    }),
+    { markup: additional ?? '' },
+  ];
+}
+
+/** A job's posting as a list gives it, where any piece has markup. */
+const postingOf = (pieces: readonly Markup[]): Pick<Listed, 'posting'> =>
+  pieces.some(({ markup }) => markup.trim() !== '') ? { posting: pieces } : {};
 
 /** A place a board gives in parts, as one line. */
 const line = (...parts: (string | null | undefined)[]) =>
@@ -28,6 +66,7 @@ const Ashby = z.object({
       title: z.string(),
       location: z.string().nullish(),
       isListed: z.boolean().optional(),
+      descriptionHtml: MarkupPart,
       publishedAt: z.unknown().optional(),
       workplaceType: z.unknown().optional(),
       isRemote: z.unknown().optional(),
@@ -50,6 +89,7 @@ const Lever = z.array(
     id: z.string(),
     text: z.string(),
     categories: z.object({ location: z.string().nullish() }).nullish(),
+    ...LeverMarkup,
     createdAt: z.unknown().optional(),
     workplaceType: z.unknown().optional(),
     salaryRange: PayParts({
@@ -128,6 +168,7 @@ const BOARDS: readonly {
               workplaceOf(job.workplaceType) ?? (job.isRemote === true ? 'remote' : undefined),
             pay: ashbyPay(job.compensation),
           }),
+          ...postingOf([{ markup: job.descriptionHtml ?? '' }]),
         })),
   },
   {
@@ -146,6 +187,7 @@ const BOARDS: readonly {
               ? undefined
               : payOf({ ...job.salaryRange, per: job.salaryRange.interval }),
         }),
+        ...postingOf(leverPieces(job)),
       })),
   },
   {

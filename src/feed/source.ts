@@ -1,3 +1,4 @@
+import type { Markup } from '../boards/description';
 import { factsOf, type Facts } from '../jobs/facts';
 import { JobFields, type Listing } from '../jobs/job';
 
@@ -27,6 +28,9 @@ export interface SourceTerms {
   links: LinkKind;
 }
 
+/** A listing as a source gives it, with its posting's markup where the source gives that too. */
+export type Sourced = Listing & { posting?: readonly Markup[] };
+
 /** One of the feed's sources. */
 export interface Source {
   /** fillfree's own name for it: its listings' `source`. */
@@ -38,7 +42,7 @@ export interface Source {
   key: string;
   terms: SourceTerms;
   /** Its jobs now, as listings; none where it doesn't answer, or answers in a shape it doesn't know. */
-  jobs(send?: typeof fetch): Promise<Listing[]>;
+  jobs(send?: typeof fetch): Promise<Sourced[]>;
 }
 
 /** How often the feed refreshes (SPEC 4.3), for a source whose terms set no pace of their own. */

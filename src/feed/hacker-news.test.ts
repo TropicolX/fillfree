@@ -142,6 +142,8 @@ describe('Hacker News’ job stories, as a source of the feed', () => {
         place: '',
         listing: 'https://news.ycombinator.com/item?id=41001',
         postedAt: 1796170000_000,
+        // A story with words of its own has them as its posting; one with only a link has none.
+        posting: [{ markup: 'Write to us.' }],
       },
     ]);
     expect(asked[0]).toBe(`${API}/jobstories.json`);

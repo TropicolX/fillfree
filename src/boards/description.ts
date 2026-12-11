@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ask } from './lookup';
+import { ask, leverPieces } from './lookup';
 import type { Posting } from './posting';
 import { unseenIn } from './unseen';
 
@@ -222,15 +222,7 @@ export async function postingParts(
       const answer = LeverPosting.safeParse(
         await ask(`https://${host}/v0/postings/${company}/${id}`, send),
       ).data;
-      if (answer === undefined) return undefined;
-      return parse([
-        { markup: answer.description ?? '' },
-        ...(answer.lists ?? []).map(({ text, content }) => {
-          const title = text.replace(/\s+/g, ' ').trim().replace(/:$/, '');
-          return { markup: content, under: title === '' ? [] : [title] };
-        }),
-        { markup: answer.additional ?? '' },
-      ]);
+      return answer === undefined ? undefined : parse(leverPieces(answer));
     }
     case 'ashby': {
       const answer = AshbyBoard.safeParse(

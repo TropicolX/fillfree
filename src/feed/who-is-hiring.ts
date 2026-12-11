@@ -170,7 +170,8 @@ export const WHO_IS_HIRING: Source = {
         listing: `https://news.ycombinator.com/item?id=${String(id)}`,
         ...factsOf({ postedAt: secondsOf(postedAt) }),
       });
-      return listing === undefined ? [] : [listing];
+      // The post is the job's posting, its first line and all.
+      return listing === undefined ? [] : [{ ...listing, posting: [{ markup: text ?? '' }] }];
     });
   },
 };

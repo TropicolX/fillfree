@@ -14,6 +14,8 @@ const Posting = z.object({
   company: z.string().nullish(),
   location: z.string().nullish(),
   url: z.string(),
+  /** The job's posting, as markup. */
+  description: z.string().nullish().catch(undefined),
   epoch: z.unknown().optional(),
   salary_min: z.unknown().optional(),
   salary_max: z.unknown().optional(),
@@ -60,7 +62,10 @@ export const REMOTE_OK: Source = {
           }),
         }),
       });
-      return listing === undefined ? [] : [listing];
+      const words = posting.description ?? '';
+      return listing === undefined
+        ? []
+        : [{ ...listing, ...(words.trim() !== '' && { posting: [{ markup: words }] }) }];
     });
   },
 };

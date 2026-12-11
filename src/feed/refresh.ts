@@ -1,3 +1,4 @@
+import type { Markup } from '../boards/description';
 import type { Listing } from '../jobs/job';
 import { EVERY_20_MINUTES, type Source } from './source';
 
@@ -12,17 +13,27 @@ const SLACK = 2 * 60_000;
 /*
  * The feed's refresh (SPEC 4.3): every source that's due, by its own terms' pace,
  * read once, and every listing it gives kept as a job (`JobsRepository.keep`, which keeps the
- * same job from two sources as one). Run in the background every 20 minutes. A source that
- * doesn't answer gives nothing and is read again at its next turn; one listing that can't be
- * kept is no reason to drop the rest.
+ * same job from two sources as one), with its posting where the source gives one. Run in the
+ * background every 20 minutes. A source that doesn't answer gives nothing and is read again at
+ * its next turn; one listing that can't be kept, or a posting that can't be read, is no reason
+ * to drop the rest.
  */
+
+/** A job as the refresh keeps it: its id, and the listing it's kept from. */
+export interface KeptJob {
+  id: string;
+  source: string;
+  sourceId: string;
+}
 
 /** What the refresh needs, each a stand-in in tests. */
 export interface RefreshDeps {
   /** The feed's sources now: the employers' boards the person reads, and the others. */
   sources: () => Promise<readonly Source[]>;
   /** Keeps a listing as a job. */
-  keep: (listing: Listing) => Promise<unknown>;
+  keep: (listing: Listing) => Promise<KeptJob>;
+  /** Keeps a listing's posting, as its markup, for the job it was kept as (`postingKeeper`). */
+  keepPosting: (job: KeptJob, listing: Listing, posting: readonly Markup[]) => Promise<void>;
   /** When each source was last read, by its key. */
   readAt: () => Promise<Readonly<Record<string, number>>>;
   /** Notes when a source was read, by its key. */
@@ -41,6 +52,7 @@ export interface Refreshed {
 export async function refresh({
   sources,
   keep,
+  keepPosting,
   readAt,
   wasRead,
   now = Date.now,
@@ -61,13 +73,17 @@ export async function refresh({
     done.read.push(source.key);
     // A source that fails gives nothing this turn, and the others are still read.
     const listings = await source.jobs(send).catch(() => []);
-    for (const listing of listings) {
+    for (const { posting, ...listing } of listings) {
+      let job: KeptJob;
       try {
-        await keep(listing);
+        job = await keep(listing);
         done.kept += 1;
       } catch {
         // A listing the jobs table refuses is left out; the rest are still kept.
+        continue;
       }
+      // A posting that can't be read is read again at the source's next turn.
+      if (posting !== undefined) await keepPosting(job, listing, posting).catch(() => undefined);
     }
   }
   return done;
