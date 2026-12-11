@@ -138,6 +138,8 @@ describe('the newest “Who is hiring?” thread, as a source of the feed', () =
         place: 'Ystad, Sweden',
         listing: 'https://news.ycombinator.com/item?id=46000101',
         postedAt: Date.UTC(2026, 11, 1, 16, 2),
+        // The post is its posting, its first line and all.
+        posting: [{ markup: 'Northwind Freight | Fleet Planner | Ystad, Sweden<p>Ferries.' }],
       },
     ]);
     expect(asked).toEqual([THREADS, `${ALGOLIA}/items/46000001`]);

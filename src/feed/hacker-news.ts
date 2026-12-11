@@ -23,6 +23,8 @@ const Story = z.object({
   type: z.literal('job'),
   title: z.string(),
   url: z.string().optional(),
+  /** Its words, as markup, where it has words of its own and not only a link. */
+  text: z.string().nullish().catch(undefined),
   time: z.unknown().optional(),
   dead: z.boolean().optional(),
   deleted: z.boolean().optional(),
@@ -94,7 +96,10 @@ export const HACKER_NEWS_JOBS: Source = {
         listing: story.url ?? `https://news.ycombinator.com/item?id=${String(story.id)}`,
         ...factsOf({ postedAt: secondsOf(story.time) }),
       });
-      return listing === undefined ? [] : [listing];
+      const words = story.text ?? '';
+      return listing === undefined
+        ? []
+        : [{ ...listing, ...(words.trim() !== '' && { posting: [{ markup: words }] }) }];
     });
   },
 };

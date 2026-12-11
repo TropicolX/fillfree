@@ -52,6 +52,8 @@ const BOARDS = {
     page: 'https://job-boards.greenhouse.io/northwind-freight/jobs/4417702',
     job: '4417702',
     facts: { postedAt: Date.UTC(2026, 10, 28, 14) },
+    // Its list gives no posting with each job.
+    posting: {},
   },
   lever: {
     at: 'https://api.lever.co/v0/postings/northwind-freight?mode=json',
@@ -64,6 +66,9 @@ const BOARDS = {
         createdAt: Date.UTC(2026, 10, 27, 9),
         workplaceType: 'hybrid',
         salaryRange: { currency: 'SEK', interval: 'per-month-salary', min: 42000, max: 48000 },
+        description: '<p>Plan the routes.</p>',
+        lists: [{ text: 'What you bring: ', content: '<li>Tidal modelling</li>' }],
+        additional: '<p>Ystad office.</p>',
       },
       { id: '9a8b7c6d-0000-4000-8000-000000000001', text: '', categories: {} },
     ],
@@ -73,6 +78,13 @@ const BOARDS = {
       postedAt: Date.UTC(2026, 10, 27, 9),
       workplace: 'hybrid',
       pay: { currency: 'SEK', min: 42000, max: 48000, per: 'month' },
+    },
+    posting: {
+      posting: [
+        { markup: '<p>Plan the routes.</p>' },
+        { markup: '<li>Tidal modelling</li>', under: ['What you bring'] },
+        { markup: '<p>Ystad office.</p>' },
+      ],
     },
   },
   ashby: {
@@ -89,6 +101,7 @@ const BOARDS = {
           publishedAt: '2026-11-29T08:41:19.683+00:00',
           isRemote: false,
           workplaceType: 'OnSite',
+          descriptionHtml: '<h2>What you bring</h2><ul><li>Tidal modelling</li></ul>',
           compensation: {
             compensationTierSummary: 'SEK 520K – 600K',
             scrapeableCompensationSalarySummary: 'SEK 520K - 600K',
@@ -120,6 +133,9 @@ const BOARDS = {
       workplace: 'onsite',
       pay: { currency: 'SEK', min: 520000, max: 600000, per: 'year' },
     },
+    posting: {
+      posting: [{ markup: '<h2>What you bring</h2><ul><li>Tidal modelling</li></ul>' }],
+    },
   },
   workable: {
     at: 'https://apply.workable.com/api/v1/widget/accounts/northwind-freight',
@@ -142,14 +158,15 @@ const BOARDS = {
     page: 'https://apply.workable.com/northwind-freight/j/A1B2C3D4E5/',
     job: 'A1B2C3D4E5',
     facts: { postedAt: Date.UTC(2026, 10, 26), workplace: 'remote' },
+    posting: {},
   },
 } as const;
 
 describe('an employer’s own board, as a source of the feed', () => {
-  for (const [board, { at, answer, page, job, facts }] of Object.entries(BOARDS)) {
+  for (const [board, { at, answer, page, job, facts, posting }] of Object.entries(BOARDS)) {
     const feedBoard = board as keyof typeof BOARDS;
 
-    it(`gives an employer’s ${board} jobs, each linked to its own page there and with what it says of it, and asks with no cookies`, async () => {
+    it(`gives an employer’s ${board} jobs, each linked to its own page there and with what it says of it and its posting, and asks with no cookies`, async () => {
       const { send, asked } = network({ [at]: answer });
       const source = employerBoard({ board: feedBoard, ...NORTHWIND });
 
@@ -173,6 +190,7 @@ describe('an employer’s own board, as a source of the feed', () => {
           place: 'Ystad, Sweden',
           listing: page,
           ...facts,
+          ...posting,
         },
       ]);
       // The page is the employer's own posting, as fillfree reads a board's addresses.
@@ -200,7 +218,7 @@ describe('an employer’s own board, as a source of the feed', () => {
     );
   });
 
-  it('keeps a job whose date, way of working or pay is in a shape it doesn’t know, without them', async () => {
+  it('keeps a job whose date, way of working, pay or posting is in a shape it doesn’t know, without them', async () => {
     const [ashby] = BOARDS.ashby.answer.jobs;
     const [lever] = BOARDS.lever.answer;
     const odd = network({
@@ -211,10 +229,20 @@ describe('an employer’s own board, as a source of the feed', () => {
             publishedAt: 'last week',
             workplaceType: 'Flexible',
             compensation: { summaryComponents: 'on request' },
+            descriptionHtml: { html: '<p>Plan the routes.</p>' },
           },
         ],
       },
-      [BOARDS.lever.at]: [{ ...lever, createdAt: -1, salaryRange: 'competitive' }],
+      [BOARDS.lever.at]: [
+        {
+          ...lever,
+          createdAt: -1,
+          salaryRange: 'competitive',
+          description: 42,
+          lists: 'Tidal modelling',
+          additional: null,
+        },
+      ],
     });
 
     const [fromAshby] = await employerBoard({ board: 'ashby', ...NORTHWIND }).jobs(odd.send);
@@ -224,11 +252,13 @@ describe('an employer’s own board, as a source of the feed', () => {
     expect(fromAshby).not.toHaveProperty('postedAt');
     expect(fromAshby).not.toHaveProperty('workplace');
     expect(fromAshby).not.toHaveProperty('pay');
+    expect(fromAshby).not.toHaveProperty('posting');
     expect(fromLever).toEqual(
       expect.objectContaining({ title: 'Fleet Planner', workplace: 'hybrid' }),
     );
     expect(fromLever).not.toHaveProperty('postedAt');
     expect(fromLever).not.toHaveProperty('pay');
+    expect(fromLever).not.toHaveProperty('posting');
   });
 
   it('gives nothing where the board doesn’t answer, or answers in a shape it doesn’t know', async () => {
@@ -259,6 +289,7 @@ describe('Remote OK, as a source of the feed', () => {
           epoch: Date.UTC(2026, 11, 9, 18, 40, 16) / 1000,
           salary_min: 70000,
           salary_max: 90000,
+          description: '<p>Plan the routes from home.</p>',
         },
         {
           id: '1138367',
@@ -292,6 +323,7 @@ describe('Remote OK, as a source of the feed', () => {
         postedAt: Date.UTC(2026, 11, 9, 18, 40, 16),
         workplace: 'remote',
         pay: { currency: 'USD', min: 70000, max: 90000, per: 'year' },
+        posting: [{ markup: '<p>Plan the routes from home.</p>' }],
       },
       {
         source: 'remote-ok',

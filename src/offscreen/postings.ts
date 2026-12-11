@@ -41,13 +41,17 @@ export function markupReader({ parsesHere, isOpen, open, ask, read = partsHere }
   };
 }
 
+let shared: ((pieces: readonly Markup[]) => Promise<PostingPart[]>) | undefined;
+
 /**
- * The background's read of a posting's words (`postingParts`): fetched here, where a test's
- * stand-in board answers, and read here in Firefox, off-screen in Chrome and Edge.
+ * The background's read of a posting's markup: here in Firefox, off-screen in Chrome and Edge.
+ * One for the whole background, so the feed and the side panel's asks never open the document
+ * twice.
  */
-export function backgroundPostingParts(): (posting: Posting) => Promise<PostingPart[] | undefined> {
+export function backgroundMarkupReader(): (pieces: readonly Markup[]) => Promise<PostingPart[]> {
+  if (shared !== undefined) return shared;
   const send = createClient(OffscreenContract, runtimeTransport, { to: OFFSCREEN });
-  const parse = markupReader({
+  shared = markupReader({
     parsesHere: typeof DOMParser !== 'undefined',
     isOpen: async () =>
       (await browser.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0,
@@ -59,5 +63,14 @@ export function backgroundPostingParts(): (posting: Posting) => Promise<PostingP
       }),
     ask: (pieces) => send('partsOf', { pieces }),
   });
+  return shared;
+}
+
+/**
+ * The background's read of a posting's words (`postingParts`): fetched here, where a test's
+ * stand-in board answers, and read with `backgroundMarkupReader`.
+ */
+export function backgroundPostingParts(): (posting: Posting) => Promise<PostingPart[] | undefined> {
+  const parse = backgroundMarkupReader();
   return (posting) => postingParts(posting, fetch, parse);
 }
