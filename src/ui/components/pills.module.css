@@ -36,7 +36,9 @@
   outline-offset: var(--focus-offset);
 }
 
-.pill[data-picked] {
+/* Picked, or ticked: a tick pill is pressed (`TickPills`). */
+.pill[data-picked],
+.pill[data-selected] {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--on-primary);
@@ -88,7 +90,8 @@
   }
 }
 
-.pill[data-picked] .number {
+.pill[data-picked] .number,
+.pill[data-selected] .number {
   border-color: currentcolor;
   color: inherit;
 }

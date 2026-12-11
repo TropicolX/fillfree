@@ -43,7 +43,7 @@ test('answers each question by press or number, one card at a time, and lists wh
   await atAnswers(page, extensionId);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('answer once, never again.');
   const saved = page.getByRole('region', { name: /^Saved/ });
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 7');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 8');
   await expect(question(page, 'Would you move for a job?')).toBeVisible();
   await expect(page.getByText('Press 1 or 2', { exact: true })).toBeVisible();
 
@@ -61,6 +61,7 @@ test('answers each question by press or number, one card at a time, and lists wh
   for (const [asked, key] of [
     ['What salary are you after?', '1'],
     ['How do you describe your gender?', '4'],
+    ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
   ] as const) {
@@ -76,12 +77,13 @@ test('answers each question by press or number, one card at a time, and lists wh
   await expect(page.getByRole('contentinfo')).toHaveText(
     /each is used only where a form asks for it\./,
   );
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 6 of 7');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 8');
   await expect(saved.getByRole('listitem')).toHaveText([
     'Moving for a job · Open to it',
     'Start date · In a month',
     'Salary · Decide per job',
     'Gender · Prefer not to say',
+    'Ethnicity · Prefer not to say',
     'Disability · No',
     'Veteran status · No',
   ]);
@@ -190,6 +192,7 @@ test('"skip the rest" leaves each open question for a form, and finishes the ste
     'start',
     'salary',
     'gender',
+    'ethnicity',
     'disability',
     'veteran',
   ]);
@@ -229,6 +232,69 @@ test('"prefer not to say to all of these" answers every self-ID question, ethnic
   await page.reload();
   await expect(page.getByRole('button', { name: 'Prefer not to say to all of these' })).toHaveCount(
     0,
+  );
+});
+
+test('asks ethnicity as groups to tick, all that apply, saved with “Save”, and brings them back ticked to change', async ({
+  page,
+  extensionId,
+}) => {
+  await atAnswers(page, extensionId);
+  await page.keyboard.press('1');
+  for (const [asked, key] of [
+    ['When could you start?', '3'],
+    ['What salary are you after?', '1'],
+    ['How do you describe your gender?', '4'],
+  ] as const) {
+    await expect(question(page, asked)).toBeFocused();
+    await page.keyboard.press(key);
+  }
+  const asked = 'Which of these describe you?';
+  await expect(question(page, asked)).toBeFocused();
+  await expect(page.getByText('Press 1 to 8, then Save', { exact: true })).toBeVisible();
+  const groups = page.getByRole('group', { name: asked });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+
+  // With nothing ticked, "Save" says what to do and saves nothing.
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText('Pick one or more, or Prefer not to say.');
+  await expect(question(page, asked)).toBeVisible();
+  // Ticked by press or number, and a second press unticks.
+  await groups.getByRole('button', { name: 'White' }).click();
+  await page.keyboard.press('2');
+  await page.keyboard.press('1');
+  await page.keyboard.press('1');
+  await expect(groups.getByRole('button', { pressed: true })).toHaveText([
+    '2Black or African',
+    '7White',
+  ]);
+  await save.click();
+
+  await expect(question(page, 'Do you have a disability?')).toBeFocused();
+  const saved = page.getByRole('region', { name: /^Saved/ });
+  await expect(saved.getByRole('listitem').filter({ hasText: 'Ethnicity' })).toHaveText(
+    'Ethnicity · Black or African, White',
+  );
+  expect(await stored(page)).toEqual(
+    expect.arrayContaining([
+      {
+        standing: { topic: 'ethnicity', choice: 'groups', groups: ['black', 'white'] },
+        words: 'Black or African, White',
+      },
+    ]),
+  );
+
+  // Brought back to change, it starts as they left it; "Prefer not to say" saves at its press.
+  await saved.getByRole('button', { name: 'Change Ethnicity' }).click();
+  await expect(question(page, asked)).toBeFocused();
+  await expect(page.getByText('You said: Black or African, White.')).toBeVisible();
+  await expect(groups.getByRole('button', { pressed: true })).toHaveText([
+    '2Black or African',
+    '7White',
+  ]);
+  await page.keyboard.press('8');
+  await expect(saved.getByRole('listitem').filter({ hasText: 'Ethnicity' })).toHaveText(
+    'Ethnicity · Prefer not to say',
   );
 });
 
@@ -420,7 +486,7 @@ test('asks where they can already work, from the country on their resume, then a
   await atAnswersWithResume(page, extensionId);
   const saved = page.getByRole('region', { name: /^Saved/ });
   await expect(question(page, 'Where can you already work?')).toBeVisible();
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 8');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 9');
   // The resume's country, suggested: whether they need sponsorship there is theirs to say.
   await expect(row(page, 'Nigeria').getByRole('radio')).toHaveCount(2);
   await expect(row(page, 'Nigeria').getByRole('radio', { checked: true })).toHaveCount(0);
@@ -433,7 +499,7 @@ test('asks where they can already work, from the country on their resume, then a
 
   await expect(question(page, 'And everywhere else?')).toBeFocused();
   await expect(page.getByText('Every country but Nigeria and the United Kingdom.')).toBeVisible();
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 9');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 10');
   await expect(saved.getByRole('listitem')).toHaveText([
     'Nigeria · No sponsorship needed',
     'United Kingdom · I’ll need sponsorship later',
@@ -505,6 +571,7 @@ test('while a card asks, its own Save leads and “Continue” is a quiet way ou
     ['When could you start?', '3'],
     ['What salary are you after?', '1'],
     ['How do you describe your gender?', '4'],
+    ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
   ] as const) {
@@ -531,6 +598,7 @@ test('what’s still to answer is listed under what’s saved, the card asking n
     'Start date',
     'Salary',
     'Gender',
+    'Ethnicity',
     'Disability',
     'Veteran status',
   ]);
@@ -539,7 +607,7 @@ test('what’s still to answer is listed under what’s saved, the card asking n
   await row(page, 'Nigeria').getByText('No sponsorship needed').click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(question(page, 'And everywhere else?')).toBeFocused();
-  await expect(still.getByRole('listitem')).toHaveCount(7);
+  await expect(still.getByRole('listitem')).toHaveCount(8);
   await expect(current).toHaveText('Everywhere else');
   for (const [asked, key] of [
     ['And everywhere else?', '1'],
@@ -563,6 +631,7 @@ test('what’s still to answer is listed under what’s saved, the card asking n
     ['When could you start?', '3'],
     ['What salary are you after?', '1'],
     ['How do you describe your gender?', '4'],
+    ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
   ] as const) {
@@ -585,6 +654,7 @@ test('with every question done, the card says so in its own size, and “Continu
     ['When could you start?', '3'],
     ['What salary are you after?', '1'],
     ['How do you describe your gender?', '4'],
+    ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
   ] as const) {
@@ -746,7 +816,7 @@ test('with no country listed, everywhere else is every country', async ({ page, 
 
   await expect(question(page, 'And everywhere else?')).toBeFocused();
   await expect(page.getByText('That’s every country, since you didn’t list one.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 0 of 7');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 0 of 8');
   expect(await storedSetting(page, 'workIn')).toEqual([]);
 });
 
@@ -807,7 +877,7 @@ test('an answer lands with the small moment, then the next card is the only one'
   await page.keyboard.press('2');
   await expect(question(page, 'What salary are you after?')).toBeFocused();
 
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 2 of 7');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 2 of 8');
   await expect(page.locator('[inert]')).toHaveCount(0);
   expect((await stored(page)).map(({ words }) => words)).toEqual(
     expect.arrayContaining(['Open to it', 'In two weeks']),
@@ -895,7 +965,7 @@ test('the countries land as an answer does: each row turns in place, the count t
     page.locator('[inert]').getByRole('radiogroup', { name: 'Canada', includeHidden: true }),
   ).toHaveCount(1);
   await expect(page.locator('[inert]')).toHaveCount(0);
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 9');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 10');
 });
 
 /**
@@ -977,5 +1047,5 @@ test('with reduced motion an answer lands at once, with the same words', async (
     'Moving for a job · Open to it',
   ]);
   expect(await playing(page, 'pick|_pop_|_drop_|_out_|_in_')).toBe(0);
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 1 of 7');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 1 of 8');
 });

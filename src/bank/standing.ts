@@ -201,7 +201,7 @@ const QUESTIONS: Record<StandingTopic, { label: string; question: string }> = {
   start: { label: 'Start date', question: 'When could you start?' },
   salary: { label: 'Salary', question: 'What salary are you after?' },
   gender: { label: 'Gender', question: 'How do you describe your gender?' },
-  ethnicity: { label: 'Ethnicity', question: 'What is your ethnicity?' },
+  ethnicity: { label: 'Ethnicity', question: 'Which of these describe you?' },
   disability: { label: 'Disability', question: 'Do you have a disability?' },
   veteran: { label: 'Veteran status', question: 'Are you a veteran?' },
   orientation: {

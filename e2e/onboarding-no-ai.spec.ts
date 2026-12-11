@@ -118,6 +118,7 @@ test('the whole flow works with AI turned off, and every number on the way is wh
     ['When could you start?', '3'],
     ['What salary are you after?', '1'],
     ['How do you describe your gender?', '4'],
+    ['Which of these describe you?', '8'],
     ['Do you have a disability?', '2'],
     ['Are you a veteran?', '2'],
   ] as const) {

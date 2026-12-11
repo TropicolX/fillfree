@@ -42,7 +42,7 @@ test('the resume, AI and answer once steps each say where the data goes, in one 
   for (const [screen, line] of [
     ['resume', 'It stays on this device unless you connect an AI.'],
     ['ai', 'Your AI reads your resume once, then only what each question needs.'],
-    // The step that takes gender, disability and veteran status.
+    // The step that takes the questions fillfree never guesses, self-ID among them.
     [
       'answers',
       'Your answers stay on this device, and each is used only where a form asks for it.',

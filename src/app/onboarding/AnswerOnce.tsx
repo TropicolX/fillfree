@@ -21,6 +21,7 @@ import { StepPage } from './StepPage';
 import { elsewhereNote, startRows } from './work-rights';
 import { WorkRights } from './WorkRights';
 import { AnswerCard, choicesOf } from './AnswerCard';
+import { GroupsCard } from './GroupsCard';
 import { labelOf, SavedAnswers } from './SavedAnswers';
 import styles from './answer-once.module.css';
 
@@ -34,14 +35,12 @@ const QUESTIONS: readonly { topic: StandingTopic; leaveOut?: string }[] = [
   { topic: 'start' },
   { topic: 'salary' },
   { topic: 'gender' },
+  { topic: 'ethnicity' },
   { topic: 'disability' },
   { topic: 'veteran' },
 ];
 
-/**
- * The self-ID questions "prefer not to say to all of these" answers: the cards', and ethnicity,
- * which has no card, since its categories differ from one country's forms to another's.
- */
+/** The self-ID questions "prefer not to say to all of these" answers, those not yet answered. */
 const SELF_ID: readonly StandingTopic[] = ['gender', 'ethnicity', 'disability', 'veteran'];
 
 /**
@@ -54,7 +53,7 @@ interface Question {
   leaveOut?: string | undefined;
 }
 
-/** The order saved answers are listed in, after work: the questions', ethnicity with self-ID. */
+/** The order saved answers are listed in, after work: the questions'. */
 const LISTED: readonly StandingTopic[] = [
   'elsewhere',
   'moving',
@@ -65,6 +64,10 @@ const LISTED: readonly StandingTopic[] = [
   'disability',
   'veteran',
 ];
+
+/** The groups saved for ethnicity, which its card starts with ticked when it's brought back. */
+const groupsOf = (saved: readonly Standing[]) =>
+  saved.find((each) => each.topic === 'ethnicity')?.groups ?? [];
 
 /**
  * How long an answer's small moment keeps the card it answered: the next card starts coming in 700
@@ -128,6 +131,8 @@ export function AnswerOnce({
     choice: string;
     count: string;
     fresh: readonly string[];
+    /** On the ethnicity card, what was ticked, as it stays a moment. */
+    ticked?: readonly string[];
   }>();
   useEffect(() => {
     if (landed === undefined) return;
@@ -235,14 +240,11 @@ export function AnswerOnce({
     setPicking(undefined);
     setAgain(undefined);
   };
-  // The count is of what the list can hold: a row a country they can work in, one until they say,
-  // and ethnicity once "prefer not to say to all of these" answered it, so it reads "7 of 7" then
-  // rather than 7 of 6.
+  // The count is of what the list can hold: a row a country they can work in, one until they say.
   const shown = [...listed.map((country) => `work:${country}`), ...LISTED].flatMap(
     (key) => saved?.filter((each) => standingKey(each) === key) ?? [],
   );
-  const total =
-    (workIn === null ? 1 : listed.length) + questions.length + (answered('ethnicity') ? 1 : 0);
+  const total = (workIn === null ? 1 : listed.length) + questions.length;
   const count = `${String(shown.length)} of ${String(total)}`;
   // What's still to come on this step, under what's saved: the card asking now first. A question
   // left for a form is done with here, so it isn't one of them. It waits, as the card does, for
@@ -290,7 +292,13 @@ export function AnswerOnce({
         ...(before ?? []).filter((each) => standingKey(each) !== asked.key),
         standing,
       ]);
-      setLanded({ question: asked, choice: standing.choice, count, fresh: [asked.key] });
+      setLanded({
+        question: asked,
+        choice: standing.choice,
+        count,
+        fresh: [asked.key],
+        ...(standing.topic === 'ethnicity' ? { ticked: standing.groups ?? ['not-say'] } : {}),
+      });
       setSaid(`Saved: ${labelOf(standing)}, ${answerWords(standing)}.`);
       setAgain(undefined);
     });
@@ -463,6 +471,15 @@ export function AnswerOnce({
                       onSave={() => undefined}
                       onLater={() => undefined}
                     />
+                  ) : landed.question.topic === 'ethnicity' ? (
+                    <GroupsCard
+                      still
+                      ticked={landed.ticked}
+                      question={undefined}
+                      onAnswer={() => undefined}
+                      onLater={() => undefined}
+                      onDeclineAll={() => undefined}
+                    />
                   ) : (
                     <AnswerCard
                       still
@@ -515,6 +532,16 @@ export function AnswerOnce({
                       </Button>
                     </div>
                   </>
+                ) : next.topic === 'ethnicity' ? (
+                  <GroupsCard
+                    question={question}
+                    ticked={groupsOf(saved)}
+                    current={again === undefined ? undefined : currentOf(next.key)?.words}
+                    onAnswer={(standing) => void answer(next, standing)}
+                    onLater={again === undefined ? () => void askLater(next) : keep}
+                    laterWords={again === undefined ? undefined : 'Keep my answer'}
+                    onDeclineAll={again === undefined ? () => void declineSelfId() : undefined}
+                  />
                 ) : (
                   <AnswerCard
                     topic={next.topic}
