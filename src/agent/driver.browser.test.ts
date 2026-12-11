@@ -221,6 +221,49 @@ const showLicence = () => {
   show(LICENCE);
 };
 
+/**
+ * A form whose list holds no choices until it's opened, as Greenhouse's lists do: opened by a key,
+ * shut by Escape, and a choice taken when it's pressed. Each time it's opened is counted on it.
+ */
+function showCrossings(names = ['Day crossings', 'Night crossings']) {
+  show(`
+    <form>
+      <label for="crossing">Which crossing would you work on?</label>
+      <input id="crossing" role="combobox" aria-controls="crossing-list" aria-expanded="false" />
+      <ul id="crossing-list" role="listbox" hidden></ul>
+    </form>`);
+  const input = document.querySelector<HTMLInputElement>('#crossing');
+  const list = document.querySelector<HTMLUListElement>('#crossing-list');
+  if (input === null || list === null) throw new Error('no list');
+  const shut = () => {
+    list.replaceChildren();
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+  };
+  input.addEventListener('keydown', ({ key }) => {
+    if (key === 'Escape') {
+      shut();
+      return;
+    }
+    if (key !== 'ArrowDown') return;
+    input.dataset['opened'] = String(Number(input.dataset['opened'] ?? 0) + 1);
+    list.replaceChildren(
+      ...names.map((name) => {
+        const option = document.createElement('li');
+        option.setAttribute('role', 'option');
+        option.textContent = name;
+        option.addEventListener('click', () => {
+          input.value = name;
+          shut();
+        });
+        return option;
+      }),
+    );
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  });
+}
+
 describe('the agent’s loop on a real page', () => {
   it('fills a fixture page in one call: what code allows goes in, and the model is told which it refused and why', async () => {
     const { page, driver } = onLever();
@@ -716,6 +759,49 @@ describe('the agent’s loop on a real page', () => {
     expect(elements.find(({ label }) => label.includes('Which languages'))).not.toHaveProperty(
       'guarded',
     );
+  });
+
+  it('opens a list that shows its choices only once opened, to read them, and picks from them', async () => {
+    const { driver, asked } = picking(
+      () => {
+        showCrossings();
+      },
+      (closed) => pick(closed, 'Which crossing', ['Night crossings']),
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 1, left: 0 });
+    expect(asked).toEqual([
+      [
+        {
+          id: expect.any(String) as string,
+          question: 'Which crossing would you work on?',
+          choices: ['Day crossings', 'Night crossings'],
+          many: false,
+        },
+      ],
+    ]);
+    expect(document.querySelector<HTMLInputElement>('#crossing')?.value).toBe('Night crossings');
+    const { elements } = await driver.read();
+    expect(elements.find(({ label }) => label.includes('Which crossing'))).toMatchObject({
+      came: { from: 'new' },
+      newWords: true,
+    });
+  });
+
+  it('opens a list that shows nothing once a run, and asks their AI nothing of it', async () => {
+    const { driver, asked } = picking(
+      () => {
+        showCrossings([]);
+      },
+      () => [],
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(asked).toEqual([]);
+    expect(document.querySelector<HTMLInputElement>('#crossing')?.dataset['opened']).toBe('1');
   });
 
   it('picks what a pick brings up on the page in the same go', async () => {
