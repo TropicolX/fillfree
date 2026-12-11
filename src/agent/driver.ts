@@ -388,9 +388,13 @@ export function drivenPage({
   // whatever the page says its markup set later, as a form drawn again writes its choices in.
   const modelChoseAt = perAddress();
   // The closed questions at each address asked of their AI this run, by their words, whatever
-  // came of it; and of those, the ones it left, which are the person's.
+  // came of it, and of those the ones it left, the person's; and the lists that showed nothing
+  // when opened, a typeahead's or one waiting on another answer, with the page's answers then:
+  // they're opened again once those change.
   const pickAskedAt = perAddress();
   const pickLeftAt = perAddress();
+  const pickEmptyAt = perAddress();
+  const pickEmptyWhen = new Map<string, string>();
   const chosenAt = async (address: string): Promise<Chosen> =>
     (await once(choices, address, async () => {
       // A record that can't be read is none: the run's own choices are still known.
@@ -599,27 +603,46 @@ export function drivenPage({
       : {
           pickFirst: async (signal?: AbortSignal) => {
             // The page's closed questions as it is now, the model's in the plan, each asked of
-            // their AI once a run however often it's read. A question a pick brings up is asked
-            // next, in the same go; a pick code can't put in stays the model's.
+            // their AI once a run however often it's read: a list that shows its choices only once
+            // opened is opened to read them, as this is a run the person started, and one that
+            // showed nothing is opened again only once the page's answers change. A question a
+            // pick brings up is asked next, in the same go; a pick code can't put in stays the
+            // model's.
             let filled = 0;
             let leftNow = 0;
             const stopped = () => signal?.aborted === true;
             const known = await answersAt(readAt);
             const asked = pickAskedAt(readAt);
             const left = pickLeftAt(readAt);
+            const empty = pickEmptyAt(readAt);
             await acting(async (send, { form }) => {
               for (let round = 0; round < PICK_ROUNDS; round += 1) {
                 const { fields } = await send('readPage', {});
-                const closed = plan(fields, known).flatMap((step) => {
+                const answers = JSON.stringify(fields.map(({ id, value }) => [id, value]));
+                if (pickEmptyWhen.get(readAt) !== answers) empty.clear();
+                pickEmptyWhen.set(readAt, answers);
+                const asking: { one: ClosedAsked; words: string; field: Field }[] = [];
+                for (const step of plan(fields, known)) {
+                  if (stopped()) break;
                   const words = questionOf(step.field);
-                  if (step.by !== 'model' || keptFromModel(step) || asked.has(words)) return [];
-                  const one = closedAsked(step.field);
-                  return one === undefined ? [] : [{ one, words }];
-                });
-                if (closed.length === 0) break;
-                for (const { words } of closed) asked.add(words);
+                  const done = asked.has(words) || empty.has(words);
+                  if (step.by !== 'model' || keptFromModel(step) || done) continue;
+                  let { field } = step;
+                  if (closed(field)) {
+                    const { options } = await send('readChoices', { id: field.id });
+                    if (options.length === 0) {
+                      empty.add(words);
+                      continue;
+                    }
+                    field = { ...field, options };
+                  }
+                  const one = closedAsked(field);
+                  if (one !== undefined) asking.push({ one, words, field });
+                }
+                if (stopped() || asking.length === 0) break;
+                for (const { words } of asking) asked.add(words);
                 const picked = await picks(
-                  closed.map(({ one }) => one),
+                  asking.map(({ one }) => one),
                   readAt,
                   signal,
                 );
@@ -630,7 +653,7 @@ export function drivenPage({
                 const answered = new Set<string>();
                 for (const { id, choices } of picked) {
                   if (stopped()) break;
-                  const field = fields.find((each) => each.id === id);
+                  const field = asking.find(({ one }) => one.id === id)?.field;
                   const fit = field === undefined ? undefined : pickFit(field, choices);
                   if (fit === 'as-is') continue;
                   answered.add(id);
@@ -641,7 +664,7 @@ export function drivenPage({
                 }
                 filled += went;
                 if (stopped()) break;
-                for (const { one, words } of closed) {
+                for (const { one, words } of asking) {
                   if (answered.has(one.id) || left.has(words)) continue;
                   left.add(words);
                   leftNow += 1;
