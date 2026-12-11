@@ -82,6 +82,11 @@ export interface AgentDeps {
    * model's turn (`Driving.drafts`): a queued run's, as nobody's at the side panel to see a draft.
    */
   drafts?: Driving['drafts'];
+  /**
+   * The closed questions the person's resume answers, picked for code to fill before the model's
+   * turn (`Driving.picks`): a queued run's, as drafts are.
+   */
+  picks?: Driving['picks'];
   /** The questions a queued run stops for, as nothing asked them before the start (`Driving`). */
   asks?: Driving['asks'];
   /**
@@ -118,6 +123,7 @@ export function agentServices({
   namesAt,
   answeredAt,
   drafts,
+  picks,
   asks,
   noAi,
   log,
@@ -157,6 +163,7 @@ export function agentServices({
         ...(namesAt === undefined ? {} : { namesAt }),
         ...(answeredAt === undefined ? {} : { answeredAt }),
         ...(drafts === undefined ? {} : { drafts }),
+        ...(picks === undefined ? {} : { picks }),
         ...(asks === undefined ? {} : { asks }),
         navigate: navigator(tabId),
       });

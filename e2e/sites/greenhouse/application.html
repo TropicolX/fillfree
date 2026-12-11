@@ -15,7 +15,8 @@
       their choices as they open and search them by the words typed. On another (job 4300), a
       question about a time, before the one about the water, and on another (job 4500), four of
       them; on another (job 4600), one more on taking the lead, put another way; and on another (job
-      4700), after the one about the water, an open question no other posting asks. The employer,
+      4700), after the one about the water, an open question no other posting asks; and on another
+      (job 4800), two lists of the employer's own, which harbour and a licence. The employer,
       the job and every question are made up, and so are the words and styles, but for the page's
       title, set out as the real one is, and the class names the page reader keys on. Tests serve it
       under the real hostname; nothing reaches the real site.
@@ -385,6 +386,23 @@
         <label id="question_4104-label" for="question_4104">How did you hear about this job?</label>
         <script type="application/json">
           ["A friend or colleague", "A job board", "Practice Studio's own site", "Somewhere else"]
+        </script>
+      </div>
+      <!-- On one posting only (job 4800): two lists of the employer's own, one a yes or no. -->
+      <div class="field" data-select="question_4113" data-required data-posting="4800">
+        <label id="question_4113-label" for="question_4113"
+          >Which of our harbours would you work from?<span>*</span></label
+        >
+        <script type="application/json">
+          ["Harbourside", "Old Town"]
+        </script>
+      </div>
+      <div class="field" data-select="question_4114" data-required data-posting="4800">
+        <label id="question_4114-label" for="question_4114"
+          >Do you hold a boatmaster’s licence?<span>*</span></label
+        >
+        <script type="application/json">
+          ["Yes", "No"]
         </script>
       </div>
       <!-- On one posting only (job 4500): four questions about a time, each a story answers. -->
