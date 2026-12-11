@@ -183,9 +183,10 @@ function holdsFit({ kind, value }: Field, fitted: Fit): boolean {
  * person's only where code chose what it holds, in this run or one before (`chosen`), and else
  * new. New words typed hold the submit: a draft of the model's, or anything else typed. So does a
  * new choice a model could have made: never the page's own, as its markup sets it (`byDefault`),
- * never one on a field only the person answers (`theirsOnly`, which code keeps a model from
- * filling), and never a box agreeing to the employer's terms, which no profile or saved answer
- * ticks, so it would hold every form that asks one.
+ * unless the model chose it this run (`modelChose`); never one on a field only the person answers
+ * (`theirsOnly`, which code keeps a model from filling); and never a box agreeing to the
+ * employer's terms, which no profile or saved answer ticks, so it would hold every form that asks
+ * one.
  * An unknown always waits for the person (SPEC 2.4).
  */
 function answersIn(
@@ -193,6 +194,7 @@ function answersIn(
   known: Answers,
   chosen: Chosen,
   theirsOnly: ReadonlySet<string>,
+  modelChose: ReadonlySet<string>,
 ) {
   const coded = new Map(
     plan(fields.map(emptied), known).flatMap((step) =>
@@ -217,7 +219,7 @@ function answersIn(
     if (
       TYPED.has(field.kind) ||
       (CHOICES.has(field.kind) &&
-        field.byDefault !== true &&
+        (field.byDefault !== true || modelChose.has(questionOf(field))) &&
         !theirsOnly.has(field.id) &&
         !isAgreement(field))
     ) {
@@ -309,6 +311,14 @@ export function drivenPage({
   // What code chose at each address, by each question's words: from the record of a run before,
   // asked once a run, then from each of this run's fills.
   const choices = new Map<string, Promise<Chosen | undefined>>();
+  // The questions the model chose an answer to at each address this run, by their words: new
+  // whatever the page says its markup set later, as a form drawn again writes its choices in.
+  const modelChose = new Map<string, Set<string>>();
+  const modelChoseAt = (address: string) => {
+    const chose = modelChose.get(address) ?? new Set<string>();
+    modelChose.set(address, chose);
+    return chose;
+  };
   const chosenAt = async (address: string): Promise<Chosen> =>
     (await once(choices, address, async () => {
       // A record that can't be read is none: the run's own choices are still known.
@@ -446,7 +456,13 @@ export function drivenPage({
           )
           .map(({ field }) => field.id),
       );
-      const { came, held } = answersIn(page.fields, known, await chosenAt(page.address), guarded);
+      const { came, held } = answersIn(
+        page.fields,
+        known,
+        await chosenAt(page.address),
+        guarded,
+        modelChoseAt(page.address),
+      );
       // An assessment's field, and a button that starts one, show the model none of their words
       // (SPEC 2.4: "no request is made about it"); one still to do, field or button, is the
       // run's to stop for, in the page's order (DESIGN 6, "An assessment").
@@ -572,9 +588,10 @@ export function drivenPage({
         if ('why' in fitted) return { done: false, why: fitted.why };
         // Never another company they're applying to, in words typed as theirs (SPEC 4.14).
         const named = leftoverTyped(field, fitted.fit, leftoverFor(await answersAt(readAt)));
-        return named.length > 0
-          ? { done: false, why: leftoverWhy(named) }
-          : outcomeOf(await form.fill(id, fitted.fit));
+        if (named.length > 0) return { done: false, why: leftoverWhy(named) };
+        const outcome = outcomeOf(await form.fill(id, fitted.fit));
+        if (outcome.done && CHOICES.has(field.kind)) modelChoseAt(readAt).add(questionOf(field));
+        return outcome;
       }),
     scroll: (direction) =>
       acting(async (send) =>

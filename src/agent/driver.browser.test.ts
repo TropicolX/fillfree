@@ -717,6 +717,40 @@ describe('the agent’s loop on a real page', () => {
     expect(site.practiceStudio.submissions).toBe(0);
   });
 
+  it('holds the model’s choice in auto-submit though the form draws it again as its own at once', async () => {
+    const { page: shown, driver } = onLever(() => Promise.resolve());
+    answerTheirs(shown);
+    askAlso(shown);
+    // A form that draws the list again as it's chosen, the choice now in its markup.
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+      fill: async (id, value) => {
+        const outcome = await driver.fill(id, value);
+        for (const option of shown.querySelectorAll<HTMLOptionElement>('[name="office"] option')) {
+          option.defaultSelected = option.selected;
+        }
+        return outcome;
+      },
+    };
+    const { elements } = await page.read();
+    const office = elements.find(({ label }) => label.includes('Which office'))?.id;
+    const submit = elements.find(({ submits }) => submits === true)?.id;
+    const model = scriptedProvider([
+      step({ action: 'fill', id: office, value: 'Old Town' }),
+      step({ action: 'click', id: submit }),
+    ]);
+
+    const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET, policy: AUTO });
+
+    expect(run.ending).toMatchObject({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', held: 'new-words' },
+    });
+    const site = window as unknown as { practiceStudio: { submissions: number } };
+    expect(site.practiceStudio.submissions).toBe(0);
+  });
+
   it('marks a choice no profile or saved answer made as new, but not a box agreeing to the employer’s terms, nor the person’s own answer to a question only they answer', async () => {
     const { page: shown, driver } = onLever(() => Promise.resolve());
     askAlso(shown);
