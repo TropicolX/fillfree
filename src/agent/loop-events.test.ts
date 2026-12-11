@@ -164,7 +164,7 @@ describe('the agent’s run, as it happens', () => {
         expect(signal).toBeUndefined();
         order.push('pick');
         picked += 1;
-        return Promise.resolve(picked === 1 ? 1 : 0);
+        return Promise.resolve({ filled: picked === 1 ? 1 : 0, left: 0 });
       },
       draftFirst: () => {
         order.push('draft');
@@ -191,6 +191,41 @@ describe('the agent’s run, as it happens', () => {
     );
   });
 
+  it('shows the model a question their AI left as the person’s, though it filled nothing', async () => {
+    const page = application();
+    let left = false;
+    const picking: AgentPage = {
+      ...page,
+      read: async () => {
+        const shown = await page.read();
+        return {
+          ...shown,
+          elements: [
+            ...shown.elements,
+            {
+              id: 'e5',
+              role: 'select',
+              label: 'Which office?',
+              ...(left ? { guarded: true } : {}),
+            },
+          ],
+        };
+      },
+      pickFirst: () => {
+        const now = left ? 0 : 1;
+        left = true;
+        return Promise.resolve({ filled: 0, left: now });
+      },
+    };
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Done.' })]);
+
+    await runAgent({ goal: GOAL, page: picking, model, budget: BUDGET });
+
+    expect(model.requests[0]?.messages[1]?.content).toContain(
+      `e5 select "Which office?" (the person's)`,
+    );
+  });
+
   it('ends at the person’s stop while it picks, writing and asking nothing', async () => {
     const stop = new AbortController();
     let wrote = 0;
@@ -199,7 +234,7 @@ describe('the agent’s run, as it happens', () => {
       pickFirst: (signal) => {
         expect(signal).toBe(stop.signal);
         stop.abort();
-        return Promise.resolve(1);
+        return Promise.resolve({ filled: 1, left: 0 });
       },
       draftFirst: () => {
         wrote += 1;

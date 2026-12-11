@@ -293,12 +293,13 @@ function answersIn(
 const TICK = /^(ticked|tick|yes|true|checked)$/i;
 
 /** Why a fill or a press didn't take, in words for the model. */
-const WHY: Record<Extract<FillResult, { done: false }>['why'], string> = {
+const WHY: Record<Extract<FillResult, { done: false }>['why'] | 'theirs', string> = {
   gone: 'it is no longer on the page',
   locked: 'it cannot be changed',
   filled: 'it holds an answer already, and nothing there is replaced',
   refused: 'the page did not take it',
   'not-yet': 'fillfree cannot fill this kind of field yet',
+  theirs: "it is the person's to answer: fillfree never answers it",
 };
 
 /** Why words that name other companies the person is applying to aren't put in, for the model. */
@@ -601,6 +602,7 @@ export function drivenPage({
             // their AI once a run however often it's read. A question a pick brings up is asked
             // next, in the same go; a pick code can't put in stays the model's.
             let filled = 0;
+            let leftNow = 0;
             const stopped = () => signal?.aborted === true;
             const known = await answersAt(readAt);
             const asked = pickAskedAt(readAt);
@@ -639,12 +641,16 @@ export function drivenPage({
                 }
                 filled += went;
                 if (stopped()) break;
-                for (const { one, words } of closed) if (!answered.has(one.id)) left.add(words);
+                for (const { one, words } of closed) {
+                  if (answered.has(one.id) || left.has(words)) continue;
+                  left.add(words);
+                  leftNow += 1;
+                }
                 if (went === 0) break;
               }
               return { done: true };
             });
-            return filled;
+            return { filled, left: leftNow };
           },
         }),
     ...(drafts === undefined
@@ -724,6 +730,8 @@ export function drivenPage({
       acting(async (send, { form }) => {
         const field = (await send('readPage', {})).fields.find((each) => each.id === id);
         if (field === undefined) return { done: false, why: WHY.gone };
+        // A question their AI left is the person's, whatever view of the page the model had.
+        if (pickLeftAt(readAt).has(questionOf(field))) return { done: false, why: WHY.theirs };
         const fitted = fitFor(field, value);
         if ('why' in fitted) return { done: false, why: fitted.why };
         // Never another company they're applying to, in words typed as theirs (SPEC 4.14).

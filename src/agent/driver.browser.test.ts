@@ -621,7 +621,7 @@ describe('the agent’s loop on a real page', () => {
     await driver.read();
     await driver.codeFirst();
 
-    expect(await driver.pickFirst?.()).toBe(2);
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 0 });
     // Never one the person tells, one the page holds, nor a box agreeing to the employer's terms.
     expect(asked).toEqual([
       [
@@ -657,7 +657,7 @@ describe('the agent’s loop on a real page', () => {
       newWords: true,
     });
 
-    expect(await driver.pickFirst?.()).toBe(0);
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
     expect(asked).toHaveLength(1);
   });
 
@@ -666,7 +666,7 @@ describe('the agent’s loop on a real page', () => {
     await driver.read();
     await driver.codeFirst();
 
-    expect(await driver.pickFirst?.()).toBe(0);
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 2 });
 
     const { elements } = await driver.read();
     const languages = elements.find(({ label }) => label.includes('Which languages'));
@@ -677,6 +677,11 @@ describe('the agent’s loop on a real page', () => {
     expect(await driver.stopsFor?.()).toEqual([
       { id: languages?.id, words: 'Which languages do you work in?' },
     ]);
+    // Whatever view of the page the model had.
+    expect(await driver.fill(office?.id ?? '', 'Old Town')).toEqual({
+      done: false,
+      why: "it is the person's to answer: fillfree never answers it",
+    });
   });
 
   it('leaves to the model what it couldn’t ask their AI, as without it, and asks no more this run', async () => {
@@ -684,8 +689,8 @@ describe('the agent’s loop on a real page', () => {
     await driver.read();
     await driver.codeFirst();
 
-    expect(await driver.pickFirst?.()).toBe(0);
-    expect(await driver.pickFirst?.()).toBe(0);
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
 
     const { elements } = await driver.read();
     expect(elements.find(({ label }) => label.includes('Which office'))).not.toHaveProperty(
@@ -703,7 +708,7 @@ describe('the agent’s loop on a real page', () => {
     });
     await driver.read();
 
-    expect(await driver.pickFirst?.(stop.signal)).toBe(0);
+    expect(await driver.pickFirst?.(stop.signal)).toEqual({ filled: 0, left: 0 });
     const { elements } = await driver.read();
     const office = elements.find(({ label }) => label.includes('Which office'));
     expect(office?.value).toBe('Select...');
@@ -720,7 +725,7 @@ describe('the agent’s loop on a real page', () => {
     ]);
     await driver.read();
 
-    expect(await driver.pickFirst?.()).toBe(2);
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 2 });
     expect(asked.map((each) => each.map(({ question }) => question))).toEqual([
       [
         'Do you hold a boatmaster’s licence?',
@@ -739,7 +744,7 @@ describe('the agent’s loop on a real page', () => {
     ]);
     await driver.read();
 
-    expect(await driver.pickFirst?.()).toBe(1);
+    expect(await driver.pickFirst?.()).toEqual({ filled: 1, left: 2 });
     expect(asked[0]?.find(({ question }) => question.includes('first-aid'))).toMatchObject({
       choices: ['Yes', 'No'],
       many: false,
@@ -763,7 +768,7 @@ describe('the agent’s loop on a real page', () => {
     );
     await driver.read();
 
-    expect(await driver.pickFirst?.()).toBe(0);
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 3 });
     const { elements } = await driver.read();
     const night = elements.find(({ label }) => label.includes('night crossing'));
     expect(night).toMatchObject({ guarded: true, theirs: true });

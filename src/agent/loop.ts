@@ -49,11 +49,11 @@ export interface AgentPage {
    */
   draftFirst?(signal?: AbortSignal): Promise<number>;
   /**
-   * Before those, the closed questions their resume answers, each picked from it on their AI, and
-   * says how many it filled. One their AI leaves is the person's, never the model's. Left out,
+   * Before those, the closed questions their resume answers, each picked from it on their AI: says
+   * how many it filled, and how many it left, which are the person's, never the model's. Left out,
    * the model answers them. A stop lets go of the picking, and nothing more goes in.
    */
-  pickFirst?(signal?: AbortSignal): Promise<number>;
+  pickFirst?(signal?: AbortSignal): Promise<{ filled: number; left: number }>;
   /**
    * The questions here only the person can answer that nothing asked them before the start, in the
    * page's order, by their fields: the run stops for them once code has filled the rest. Left out,
@@ -450,12 +450,13 @@ export async function runAgent({
     // stories and notes cover are written from them, once nothing holds the run here, before its
     // model is asked anything of the page (SPEC 4.14): both are new answers. Picked first, so a
     // question a pick brings up is written in the same turn.
-    const picked = (await page.pickFirst?.(signal)) ?? 0;
+    const picked = (await page.pickFirst?.(signal)) ?? { filled: 0, left: 0 };
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
-    if (picked > 0) {
-      announce({ is: 'picked', filled: picked });
+    if (picked.filled > 0) {
+      const { filled } = picked;
+      announce({ is: 'picked', filled });
       done.push(
-        `fillfree chose ${String(picked)} answer${picked === 1 ? '' : 's'} from the person's resume`,
+        `fillfree chose ${String(filled)} answer${filled === 1 ? '' : 's'} from the person's resume`,
       );
     }
     const drafted = (await page.draftFirst?.(signal)) ?? 0;
@@ -466,7 +467,9 @@ export async function runAgent({
         `fillfree wrote ${String(drafted)} answer${drafted === 1 ? '' : 's'} from what the person told it`,
       );
     }
-    if (picked + drafted > 0) {
+    // Read again where anything went in, or a question became the person's, so the model's view
+    // of the page says so.
+    if (picked.filled + picked.left + drafted > 0) {
       shown = await page.read();
       if (shown.blocker !== undefined) {
         return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
