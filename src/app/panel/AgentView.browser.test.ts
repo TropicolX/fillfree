@@ -82,6 +82,16 @@ describe('the agent’s run in the side panel', () => {
     expect(page.getByRole('button').elements()).toHaveLength(0);
   });
 
+  it('puts what it’s doing over the application’s name, as the form’s view does, at the panel’s width', async () => {
+    await page.viewport(380, 800);
+    show({ title: TITLE, state: { is: 'working', lines: [] } });
+
+    const eyebrow = page.getByText('Applying', { exact: true }).element().getBoundingClientRect();
+    const title = page.getByRole('heading', { name: TITLE }).element().getBoundingClientRect();
+    expect(eyebrow.bottom).toBeLessThanOrEqual(title.top);
+    expect(eyebrow.left).toBe(title.left);
+  });
+
   it('once over: how it ended, focus on the application, and back to the form', async () => {
     const lines = [line('a', 'Pressed “Next”', '14:03')];
     const { pressed, draw } = show({ title: TITLE, state: { is: 'working', lines } });

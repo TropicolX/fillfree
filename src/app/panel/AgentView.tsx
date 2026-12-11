@@ -68,11 +68,14 @@ export function AgentView({
   return (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
-        {/* "Applying" only while it is: once over, or never started, it's the page again. */}
-        <span className={styles['eyebrow']}>{busy ? 'Applying' : 'On this page'}</span>
-        <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
-          {title.trim() || 'This application'}
-        </h1>
+        {/* Over the title, as on the form's view: the heading is a row, for the form's fit. */}
+        <div className={styles['named']}>
+          {/* "Applying" only while it is: once over, or never started, it's the page again. */}
+          <span className={styles['eyebrow']}>{busy ? 'Applying' : 'On this page'}</span>
+          <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
+            {title.trim() || 'This application'}
+          </h1>
+        </div>
       </header>
       {/* Where the run is, and a failure's code close under it (DESIGN 7). The status is always
           there, so each change is heard. */}
