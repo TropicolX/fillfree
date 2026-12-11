@@ -9,7 +9,7 @@ import type { ElementIds } from '../snapshot/ids';
 import { seen } from '../snapshot/shown';
 import { seenText } from '../snapshot/text';
 import { siteListOf } from '../sites/lists';
-import { announce, CHOICE_WAIT, later, locked, setValue, type FillResult } from './basics';
+import { announce, CHOICE_WAIT, later, leave, locked, setValue, type FillResult } from './basics';
 
 /*
  * Lists and typeaheads filled as a person fills them: a list opened and its option pressed, words
@@ -56,7 +56,7 @@ async function pressAndRead(box: Element, input: HTMLElement, option: Element): 
     if (took && holdsIt()) return holds();
     await later(25);
   }
-  input.blur();
+  leave(input);
   await later(25);
   return holdsIt() ? holds() : '';
 }
@@ -166,7 +166,7 @@ async function shutList(box: Element, input: HTMLElement) {
   key(input, 'Escape');
   await later(25);
   const open = [box, input].some((each) => each.getAttribute('aria-expanded') === 'true');
-  if (open || optionsShown(box, input).length > 0) input.blur();
+  if (open || optionsShown(box, input).length > 0) leave(input);
 }
 
 /**
