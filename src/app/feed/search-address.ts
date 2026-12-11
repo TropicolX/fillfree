@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { searchFrom, searchQuery, type JobSearch } from '../../jobs/search';
-import { queryOf } from '../router';
+import { hrefOf, openOf, queryOf } from '../router';
 
 /** The search the page's address holds now. */
 const searchNow = () => searchFrom(queryOf(location.hash));
+
+/**
+ * The Jobs page's address with this search, and the job open on it, where one is:
+ * `#/jobs/<id>?role=designer`, so back from a job finds the list as it was searched.
+ */
+export function jobsAddress(search: JobSearch, open?: string): string {
+  const query = searchQuery(search).toString();
+  const page = hrefOf('jobs', open);
+  return query === '' ? page : `${page}?${query}`;
+}
 
 /**
  * The Jobs page's search, kept in its address (`#/jobs?role=designer`) so back, a bookmark and a
@@ -25,9 +35,9 @@ export function useSearchAddress(): [JobSearch, (search: JobSearch) => void] {
   }, []);
   const change = useCallback((next: JobSearch) => {
     setSearch(next);
-    const query = searchQuery(next).toString();
-    // Replacing the address fires no "hashchange", so nothing reads it back.
-    history.replaceState(history.state, '', `#/jobs${query === '' ? '' : `?${query}`}`);
+    // Replacing the address fires no "hashchange", so nothing reads it back. A job open beside
+    // the list stays open.
+    history.replaceState(history.state, '', jobsAddress(next, openOf(location.hash)));
   }, []);
   return [search, change];
 }

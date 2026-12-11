@@ -47,11 +47,29 @@
 }
 
 .job {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* The title opens the job's detail from anywhere on the job's words, its title and who and
+   where: at least two lines, past the 44px a target needs. */
+.open {
+  color: inherit;
+  text-decoration: none;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.open:hover {
+  text-decoration: underline;
 }
 
 /* A long title wraps to two lines, then ends in "…": the row keeps its height. */
@@ -183,4 +201,118 @@
   margin: 0;
   color: var(--error-text);
   font: var(--type-small);
+}
+
+/* A job opened from the list, in its place: back to the list, then the job's heading, its ways
+   on, and its listings. Its lines keep to a reading measure. */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--measure);
+}
+
+/* "Back to jobs", a link in the muted text with a chevron, on a target's height. */
+.back {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--target);
+  margin-bottom: calc(var(--space-3) - var(--space-6));
+  color: var(--panel-muted);
+  font: var(--type-body);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.back:hover {
+  color: var(--panel-text);
+  text-decoration-thickness: var(--link-underline-active);
+}
+
+.chevron {
+  flex: none;
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+
+/* Where it was found, its title, then who and where, and its pay and age: the fit beside them. */
+.detailHeading {
+  display: flex;
+  gap: var(--space-6);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.named {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.eyebrow {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* A title three to five times the usual length wraps whole. */
+.detailTitle {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+.detailMeta {
+  margin: 0;
+  font: var(--type-body);
+}
+
+.detailFacts {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* The ways on, as buttons, from the start of the line, each failure's code under its way. Each
+   button is centred on the primary's height, so the two line up, and a code shown under one
+   moves neither. */
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.detailActions .way {
+  display: grid;
+  grid-template-rows: var(--button-primary-height) auto;
+  place-items: center start;
+}
+
+.detailActions .queued {
+  min-height: var(--button-primary-height);
+}
+
+.listings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listing {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--panel-text);
+  font: var(--type-small);
+  text-underline-offset: var(--space-0-75);
 }
