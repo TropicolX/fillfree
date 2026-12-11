@@ -24,8 +24,9 @@ export interface Paragraph {
 }
 
 /**
- * A line with words at both ends, as a role and its dates: `end` set flush right on the first line,
- * and `start` broken into lines in the width left of it.
+ * A line with words at both ends, as a role and its dates: each line of `end` flush right beside
+ * the line of `start` it's level with, `start` broken in the width the widest leaves. Where that
+ * would leave `start` less than half the width, `end` goes under it instead, each line flush right.
  */
 export interface Ends {
   readonly kind: 'ends';
@@ -106,21 +107,27 @@ function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
         height: block.leading,
       }));
     case 'ends': {
-      const [end] = linesOf(block.end, width);
-      const endWidth = end?.width ?? 0;
-      const room = end === undefined ? width : width - endWidth - gapOf(block.end);
-      const lines = linesOf(block.start, room);
-      const rows = lines.map((line) => ({
-        kind: 'line' as const,
-        parts: partsOf(line),
+      const ends = linesOf(block.end, width);
+      const widest = Math.max(0, ...ends.map((line) => line.width));
+      const room = ends.length === 0 ? width : width - widest - gapOf(block.end);
+      const beside = room >= width / 2;
+      const starts = linesOf(block.start, beside ? room : width);
+      const rowOf = (start?: Line, end?: Line): Row => ({
+        kind: 'line',
+        parts: [
+          ...(start === undefined ? [] : partsOf(start)),
+          ...(end === undefined ? [] : partsOf(end, width - end.width)),
+        ],
         height: block.leading,
-      }));
-      const endParts = end === undefined ? [] : partsOf(end, width - endWidth);
-      const [first, ...rest] = rows;
-      return [
-        { kind: 'line', parts: [...(first?.parts ?? []), ...endParts], height: block.leading },
-        ...rest,
-      ];
+      });
+      if (!beside) {
+        return [
+          ...starts.map((start) => rowOf(start)),
+          ...ends.map((end) => rowOf(undefined, end)),
+        ];
+      }
+      const count = Math.max(1, starts.length, ends.length);
+      return Array.from({ length: count }, (_, at) => rowOf(starts[at], ends[at]));
     }
   }
 }

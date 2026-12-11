@@ -152,6 +152,36 @@ describe('blocks laid down a column', () => {
     expect(starts.length).toBeGreaterThan(1);
     for (const start of starts) expect(start.x + start.width).toBeLessThanOrEqual(56 + room);
   });
+  it('sets every line of a line’s end flush right, and under the start where it’s too wide', () => {
+    const ends = (end: string): Block => ({
+      kind: 'ends',
+      start: [run('Harbour pilot', bold)],
+      end: [run(end)],
+      leading: LEADING,
+    });
+    const rowsIn = (frame: readonly Placed[] = []) =>
+      [...new Set(baselinesIn(frame))].map((baseline) =>
+        frame.flatMap((item) =>
+          item.kind === 'text' && item.baseline === baseline
+            ? [[item.text, Math.round((item.x - 56) * 1000) / 1000]]
+            : [],
+        ),
+      );
+    const flush = (text: string) => Math.round((300 - widthOf(regular, text, 11)) * 1000) / 1000;
+    const [two] = flow([ends('Ystad\n2020\u20132024')], frames(5));
+    expect(rowsIn(two)).toEqual([
+      [
+        ['Harbour pilot', 0],
+        ['Ystad', flush('Ystad')],
+      ],
+      [['2020\u20132024', flush('2020\u20132024')]],
+    ]);
+    // Wider than half the line, so the start keeps the whole width and the end goes under it.
+    const wide = 'Ystad pilotage and vessel traffic service';
+    const [under] = flow([ends(wide)], frames(5));
+    expect(rowsIn(under)).toEqual([[['Harbour pilot', 0]], [[wide, flush(wide)]]]);
+  });
+
   it('puts a row in each frame too small for any, and places nothing for no blocks', () => {
     for (const height of [0, -10, Number.NaN]) {
       const frameOf = (): Frame => ({ x: 56, y: 40, width: 300, height });
