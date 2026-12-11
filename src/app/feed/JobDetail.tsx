@@ -91,8 +91,8 @@ export function JobDetail({
             {score !== undefined && <FitScore score={score} strong={score >= STRONG_FIT} />}
           </header>
           <div className={styles['detailActions']}>
-            <ApplyAction job={job} find={find} />
-            <QueueAction job={job} queued={queued} add={add} />
+            <ApplyAction job={job} find={find} look="detail" />
+            <QueueAction job={job} queued={queued} add={add} look="detail" />
           </div>
           <ul className={styles['listings']}>
             {[job, ...job.alsoOn].map((listed) => (

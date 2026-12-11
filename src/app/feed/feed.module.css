@@ -70,7 +70,6 @@
 
 .open:hover {
   text-decoration: underline;
-  text-underline-offset: var(--link-underline-offset);
 }
 
 /* A long title wraps to two lines, then ends in "…": the row keeps its height. */
@@ -280,15 +279,24 @@
   font: var(--type-small);
 }
 
-/* The row's ways on, from the start of the line, each failure's code under its way. */
+/* The ways on, as buttons, from the start of the line, each failure's code under its way. Each
+   button is centred on the primary's height, so the two line up, and a code shown under one
+   moves neither. */
 .detailActions {
   display: flex;
-  gap: var(--space-6);
+  flex-wrap: wrap;
+  gap: var(--space-3);
   align-items: flex-start;
 }
 
 .detailActions .way {
-  align-items: flex-start;
+  display: grid;
+  grid-template-rows: var(--button-primary-height) auto;
+  place-items: center start;
+}
+
+.detailActions .queued {
+  min-height: var(--button-primary-height);
 }
 
 .listings {

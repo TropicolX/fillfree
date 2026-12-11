@@ -3,6 +3,7 @@ import { ERRORS } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
+import { Button, ButtonLink } from '../../ui/components/Button';
 import styles from './feed.module.css';
 
 /*
@@ -10,69 +11,79 @@ import styles from './feed.module.css';
  * applied to. Where the employer's page is known it's "Apply", to that page. Where it isn't, it's
  * looked for at the person's press, on the employers' boards, and kept with the job. Where it's
  * not there, or could be any of several, the listing is where the person goes on from, with the
- * side panel beside it.
+ * side panel beside it. In a row it's a link in the small type; on the job's detail, where it's the
+ * page's way on, it's the primary button.
  */
 export function ApplyAction({
   job,
   find,
+  look = 'row',
 }: {
   job: Job;
   /** Looks for the job's own page on the employers' boards, and keeps what's found. */
   find: (job: Job) => Promise<unknown>;
+  look?: 'row' | 'detail';
 }) {
   const [finding, setFinding] = useState(false);
   const [failed, setFailed] = useState(false);
   const shown = useContext(ShownAt);
   const address = whereToApply(job);
-  if (address !== undefined) {
-    return (
+  const goTo = (href: string, label: string, words: string) =>
+    look === 'detail' ? (
+      <ButtonLink variant="primary" href={href} target="_blank" rel="noreferrer" aria-label={label}>
+        {words}
+      </ButtonLink>
+    ) : (
       <a
-        href={address}
+        href={href}
         target="_blank"
         rel="noreferrer"
         className={styles['apply']}
-        aria-label={`Apply: ${job.title}`}
+        aria-label={label}
       >
-        Apply
+        {words}
       </a>
     );
-  }
+  if (address !== undefined) return goTo(address, `Apply: ${job.title}`, 'Apply');
   if (job.application.state !== 'unknown') {
-    return (
-      <a
-        href={job.listing}
-        target="_blank"
-        rel="noreferrer"
-        className={styles['apply']}
-        aria-label={`Open the listing: ${job.title}`}
-      >
-        Open the listing
-      </a>
-    );
+    return goTo(job.listing, `Open the listing: ${job.title}`, 'Open the listing');
   }
-  // A press, where the others are links, but the row's one way on all the same, so it looks it.
+  const label = `${failed ? 'Try again to find' : 'Find'} where to apply: ${job.title}`;
+  const words = finding
+    ? 'Finding…'
+    : failed
+      ? ERRORS.boardsUnreached.words
+      : 'Find where to apply';
+  const press = () => {
+    setFinding(true);
+    setFailed(false);
+    // Where the boards couldn't be reached, nothing's kept, and it says so to try again.
+    void find(job)
+      .catch(() => {
+        setFailed(true);
+      })
+      .finally(() => {
+        setFinding(false);
+      });
+  };
+  // A press, where the others are links, but the way on all the same, so it looks it.
   return (
     <div className={styles['way']}>
-      <button
-        type="button"
-        className={styles['apply']}
-        disabled={finding}
-        aria-label={`${failed ? 'Try again to find' : 'Find'} where to apply: ${job.title}`}
-        onClick={() => {
-          setFinding(true);
-          setFailed(false);
-          // Where the boards couldn't be reached, nothing's kept, and it says so to try again.
-          void find(job)
-            .catch(() => {
-              setFailed(true);
-            })
-            .finally(() => {
-              setFinding(false);
-            });
-        }}
-      >
-        {finding ? 'Finding…' : failed ? ERRORS.boardsUnreached.words : 'Find where to apply'}
-      </button>
+      {look === 'detail' ? (
+        <Button variant="primary" isDisabled={finding} aria-label={label} onPress={press}>
+          {words}
+        </Button>
+      ) : (
+        <button
+          type="button"
+          className={styles['apply']}
+          disabled={finding}
+          aria-label={label}
+          onClick={press}
+        >
+          {words}
+        </button>
+      )}
       {failed && <ErrorCode error={ERRORS.boardsUnreached} {...shown} />}
     </div>
   );
