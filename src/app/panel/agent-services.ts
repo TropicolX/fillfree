@@ -3,7 +3,8 @@ import type { Provider } from '../../ai/provider';
 import { logged } from '../../ai/logged';
 import { movingOn } from '../../ai/moving';
 import type { UsageLog } from '../../ai/usage-log';
-import { yourAis, type YourConnections } from '../../ai/your-ai';
+import type { Task } from '../../ai/run-task';
+import { runOnYourAi, yourAis, type YourConnections } from '../../ai/your-ai';
 import { drivenPage, type Driving, type Names, type Where } from '../../agent/driver';
 import type { AgentPage } from '../../agent/loop';
 import type { Policy } from '../../agent/policy';
@@ -18,6 +19,8 @@ import type { PanelServices } from './agent-panel';
 import type { RecordInput } from '../../tracker/record';
 import { pageOf } from '../../tracker/records-repository';
 import type { AgentRing } from './rings';
+import { runJobsLike } from '../run-jobs-like';
+import { runPicks } from '../run-picks';
 
 /*
  * The auto-apply agent's run, as the side panel gives it what it needs: the person's
@@ -27,6 +30,12 @@ import type { AgentRing } from './rings';
 
 /** The agent's requests, as the usage log names them (Settings' "Usage" says it in words). */
 export const AGENT_TASK = 'apply';
+
+/** How long their AI may take to pick a page's closed answers or name the jobs, as a draft may. */
+const ASKING_TAKES_AT_MOST = 20_000;
+
+/** Where nothing logs the requests. */
+const NO_LOG: Pick<UsageLog, 'record'> = { record: () => Promise.resolve() };
 
 /** What the side panel has to give. */
 export interface AgentDeps {
@@ -82,16 +91,6 @@ export interface AgentDeps {
    * model's turn (`Driving.drafts`): a queued run's, as nobody's at the side panel to see a draft.
    */
   drafts?: Driving['drafts'];
-  /**
-   * The closed questions the person's resume answers, picked for code to fill before the model's
-   * turn (`Driving.picks`): a queued run's, as drafts are.
-   */
-  picks?: Driving['picks'];
-  /**
-   * The resume's jobs like the role applied for, named for code to count years in the kind of
-   * role before the model's turn (`Driving.jobsLike`): a queued run's, as picks are.
-   */
-  jobsLike?: Driving['jobsLike'];
   /** The questions a queued run stops for, as nothing asked them before the start (`Driving`). */
   asks?: Driving['asks'];
   /**
@@ -128,8 +127,6 @@ export function agentServices({
   namesAt,
   answeredAt,
   drafts,
-  picks,
-  jobsLike,
   asks,
   noAi,
   log,
@@ -147,6 +144,37 @@ export function agentServices({
   let profile: Answers['profile'];
   const application = () =>
     at === undefined ? undefined : { address: pageOf(at), title: title.slice(0, 300) };
+  /**
+   * What the run asks the person's AI before the model's turn, as every run does, the side
+   * panel's and the queue's: the closed questions the resume answers (`Driving.picks`), and the
+   * resume's jobs like the role (`Driving.jobsLike`), from the profile the run fills from. Each
+   * request is logged under the application, as the agent's are.
+   */
+  const askedOfYourAi = (given: Answers): Pick<Driving, 'picks' | 'jobsLike'> => {
+    const run = <T>(task: Task<T>, stop?: AbortSignal) => {
+      const here = application();
+      return runOnYourAi(task, {
+        connections,
+        build,
+        log: log ?? NO_LOG,
+        ...(here === undefined ? {} : { application: here }),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(ASKING_TAKES_AT_MOST),
+          ...(stop === undefined ? [] : [stop]),
+        ]),
+      });
+    };
+    const resume = () => Promise.resolve(given.profile);
+    return {
+      picks: runPicks({ profile: resume, job: title, run }),
+      jobsLike: runJobsLike({
+        profile: resume,
+        job: title,
+        company: async (address) => (await companyAt?.(address))?.name,
+        run,
+      }),
+    };
+  };
   return {
     route: async (moved) => {
       const ais = await yourAis(connections, build);
@@ -169,8 +197,7 @@ export function agentServices({
         ...(namesAt === undefined ? {} : { namesAt }),
         ...(answeredAt === undefined ? {} : { answeredAt }),
         ...(drafts === undefined ? {} : { drafts }),
-        ...(picks === undefined ? {} : { picks }),
-        ...(jobsLike === undefined ? {} : { jobsLike }),
+        ...askedOfYourAi(given),
         ...(asks === undefined ? {} : { asks }),
         navigate: navigator(tabId),
       });

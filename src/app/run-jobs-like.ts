@@ -5,7 +5,7 @@ import type { Profile } from '../profiles/profile';
 import { jobsLikeTask } from '../writing/jobs-like-the-role';
 
 /*
- * A queued run's jobs like the role: for years in the kind of role applied for, the resume's jobs
+ * A run's jobs like the role: for years in the kind of role applied for, the resume's jobs
  * their AI names as that kind of work (`jobsLikeTask`), for code to count. Where their AI couldn't
  * be asked, or there's no resume to name them from, nothing comes back, and the question is the
  * person's.
@@ -15,10 +15,10 @@ import { jobsLikeTask } from '../writing/jobs-like-the-role';
 export interface RunJobsLike {
   /** The profile in use: the resume whose jobs are named. */
   profile: () => Promise<Profile | undefined>;
-  /** The job's title, as the queue has it. */
+  /** The job's title, as the run has it. */
   job: string;
-  /** The company hiring, where it's known. */
-  company: () => Promise<string | undefined>;
+  /** The company hiring at an address, where it's known. */
+  company: (address: string) => Promise<string | undefined>;
   /** The request on their AI, let go with `signal`. */
   run: (task: Task<string[]>, signal?: AbortSignal) => Promise<string[]>;
 }
@@ -33,10 +33,10 @@ export function runJobsLike({
   company,
   run,
 }: RunJobsLike): NonNullable<Driving['jobsLike']> {
-  return async (signal) => {
+  return async (address, signal) => {
     const resume = await profile().catch(() => undefined);
     if (resume === undefined) return undefined;
-    const hiring = await company().catch(() => undefined);
+    const hiring = await company(address).catch(() => undefined);
     const task = jobsLikeTask({
       profile: resume,
       job,
@@ -48,7 +48,7 @@ export function runJobsLike({
       return await run(task, signal);
     } catch (error) {
       if (signal?.aborted !== true) {
-        logger.warn('Queue: their AI could not name the jobs like the role', error);
+        logger.warn('Agent: their AI could not name the jobs like the role', error);
       }
       return undefined;
     }

@@ -5,8 +5,8 @@ import type { Profile } from '../profiles/profile';
 import { picksTask, type Picked } from '../writing/picks';
 
 /*
- * A queued run's picks: the closed questions on its page that the person's resume answers, picked
- * on their AI in one request a page (`picksTask`), for code to fill before the model's turn. A
+ * A run's picks: the closed questions on its page that the person's resume answers, picked on
+ * their AI in one request a page (`picksTask`), for code to fill before the model's turn. A
  * question it leaves is the person's. Where their AI couldn't be asked, or there's no resume to
  * pick from, nothing comes back, and the model has the questions, as without it.
  */
@@ -15,7 +15,7 @@ import { picksTask, type Picked } from '../writing/picks';
 export interface RunPicking {
   /** The profile in use: the resume the picks come from. */
   profile: () => Promise<Profile | undefined>;
-  /** The job's title, as the queue has it. */
+  /** The job's title, as the run has it. */
   job: string;
   /** The request on their AI, let go with `signal`. */
   run: (task: Task<Picked[]>, signal?: AbortSignal) => Promise<Picked[]>;
@@ -42,7 +42,7 @@ export function runPicks({
     try {
       return await run(task, signal);
     } catch (error) {
-      if (signal?.aborted !== true) logger.warn('Queue: their AI could not pick answers', error);
+      if (signal?.aborted !== true) logger.warn('Agent: their AI could not pick answers', error);
       return undefined;
     }
   };

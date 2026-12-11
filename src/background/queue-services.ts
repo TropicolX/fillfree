@@ -10,8 +10,6 @@ import { jobReads } from '../app/job-reads';
 import { applicationAt } from '../app/panel/drafts';
 import { runAsks } from '../app/run-asks';
 import { runDrafts } from '../app/run-drafts';
-import { runJobsLike } from '../app/run-jobs-like';
-import { runPicks } from '../app/run-picks';
 import { questionsOf } from '../boards/questions';
 import { BankRepository } from '../bank/repository';
 import { theirsIn } from '../companies/applying';
@@ -42,7 +40,7 @@ import { openingsFor } from '../writing/openings';
  * ringed on the page, as nobody watches a queued run.
  */
 
-/** How long one draft's request may take, as on the side panel, and the picks' for a page. */
+/** How long one draft's request may take, as on the side panel. */
 const WRITING_TAKES_AT_MOST = 20_000;
 
 /** The services for each queued application's run, in its tab. */
@@ -122,54 +120,6 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
     });
   };
   /**
-   * An application's picks: the closed questions on its page that the resume in use answers,
-   * picked on their AI in one request a page, logged against it.
-   */
-  const picksFor = (item: QueueItem) => {
-    const application = applicationAt(item.address, item.title);
-    return runPicks({
-      profile: () => profileInUse(sources),
-      job: item.title,
-      run: (task, stop) =>
-        runOnYourAi(task, {
-          connections,
-          build: (connection) => providerFor(connection, working),
-          log: usage,
-          ...(application === undefined ? {} : { application }),
-          signal: AbortSignal.any([
-            AbortSignal.timeout(WRITING_TAKES_AT_MOST),
-            ...(stop === undefined ? [] : [stop]),
-          ]),
-        }),
-    });
-  };
-  /**
-   * An application's jobs like the role, for years in the kind of role: the resume's jobs their AI
-   * names as that kind of work, asked once a run, logged against it.
-   */
-  const jobsLikeFor = (
-    item: QueueItem,
-    companyAt: (address: string) => Promise<{ name?: string } | undefined>,
-  ) => {
-    const application = applicationAt(item.address, item.title);
-    return runJobsLike({
-      profile: () => profileInUse(sources),
-      job: item.title,
-      company: async () => (await companyAt(item.address))?.name,
-      run: (task, stop) =>
-        runOnYourAi(task, {
-          connections,
-          build: (connection) => providerFor(connection, working),
-          log: usage,
-          ...(application === undefined ? {} : { application }),
-          signal: AbortSignal.any([
-            AbortSignal.timeout(WRITING_TAKES_AT_MOST),
-            ...(stop === undefined ? [] : [stop]),
-          ]),
-        }),
-    });
-  };
-  /**
    * What an application's run stops for: what the step before the start would have asked of a
    * question it never read, from what they've told fillfree now and the form the step read.
    */
@@ -211,8 +161,6 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       companyAt: reads.companyAt,
       answeredAt: async (address) => (await records.at(address))?.answers,
       drafts: draftsFor(item),
-      picks: picksFor(item),
-      jobsLike: jobsLikeFor(item, reads.companyAt),
       asks: asksFor(item),
       log: usage,
       startsAt: item.address,

@@ -5,7 +5,7 @@ import { Profile } from '../profiles/profile';
 import type { ClosedAsked } from '../writing/picks';
 import { runPicks } from './run-picks';
 
-/* A queued run's picks, from a made-up deck officer's resume. */
+/* A run's picks, from a made-up deck officer's resume. */
 
 const AT = 'https://job-boards.greenhouse.io/northwind/jobs/2';
 const NOW = Date.UTC(2026, 11, 11);
@@ -49,7 +49,7 @@ afterEach(() => {
 });
 afterAll(restore);
 
-describe('a queued run’s picks', () => {
+describe('a run’s picks', () => {
   it('asks their AI once for the page’s closed questions, from the resume in use and the job, and gives back its checked picks', async () => {
     const provider = scriptedProvider([
       { value: { picks: [{ question: 1, choices: ['Harbourside'] }] } },
@@ -111,7 +111,7 @@ describe('a queued run’s picks', () => {
     expect(lines).toMatchObject([
       {
         level: 'warn',
-        message: 'Queue: their AI could not pick answers',
+        message: 'Agent: their AI could not pick answers',
         details: [expect.objectContaining({ message: 'Provider returned error 503' })],
       },
     ]);
