@@ -132,6 +132,50 @@ async function textOf(writer: Writer, text: PlacedText, height: number): Promise
   return operators;
 }
 
+/** The schemes a document's link may open: the web, an email and a phone. */
+const OPENS = new Set(['http:', 'https:', 'mailto:', 'tel:']);
+
+/**
+ * A link's address as a PDF holds it, in ASCII, characters beyond it percent-encoded; none for an
+ * address that isn't one, or that would open anything but a web page, an email or a phone.
+ */
+export function addressOf(link: string): string | undefined {
+  if (!URL.canParse(link)) return undefined;
+  const address = new URL(link);
+  return OPENS.has(address.protocol) ? address.href : undefined;
+}
+
+/**
+ * An address as a hex string. In a literal string, a lone bracket or a backslash would have to be
+ * escaped, as in a page's address with "(" in it, and pdf-lib doesn't escape them.
+ */
+const hexOf = (address: string): PDFHexString =>
+  PDFHexString.of(
+    Array.from(address, (letter) => letter.charCodeAt(0).toString(16).padStart(2, '0')).join(''),
+  );
+
+/** A link over `text` on a page `height` points high, from its baseline to its font's height. */
+function linkOver(document: PDFDocument, page: PDFPage, text: PlacedText, height: number) {
+  const address = text.run.link === undefined ? undefined : addressOf(text.run.link);
+  const font = text.run.face.files[0]?.font;
+  if (address === undefined || font === undefined) return;
+  const scale = text.run.size / font.unitsPerEm;
+  const baseline = height - text.baseline;
+  const annotation = document.context.obj({
+    Type: 'Annot',
+    Subtype: 'Link',
+    Rect: [
+      text.x,
+      baseline + font.descent * scale,
+      text.x + text.width,
+      baseline + font.ascent * scale,
+    ],
+    Border: [0, 0, 0],
+    A: { Type: 'Action', S: 'URI', URI: hexOf(address) },
+  });
+  page.node.addAnnot(document.context.register(annotation));
+}
+
 /** Options for the PDF as a whole. */
 export interface PdfOptions {
   /** The document's title, which a PDF viewer shows; nothing else about it is written. */
@@ -140,8 +184,9 @@ export interface PdfOptions {
 
 /**
  * `pages` as a PDF's bytes. Its fonts are embedded as subsets of the files a document's text is
- * set from, each only if some text is. Its information holds the title, if there's one, and
- * nothing else: no dates, and no names of the programs that made it.
+ * set from, each only if some text is, and a run with a link opens it from over its text. Its
+ * information holds the title, if there's one, and nothing else: no dates, and no names of the
+ * programs that made it.
  */
 export async function pdfOf(pages: readonly Page[], options: PdfOptions = {}): Promise<Uint8Array> {
   const document = await PDFDocument.create({ updateMetadata: false });
@@ -159,6 +204,7 @@ export async function pdfOf(pages: readonly Page[], options: PdfOptions = {}): P
     for (const item of placed) {
       if (item.kind === 'text') {
         page.pushOperators(...(await textOf(writer, item, paper.height)));
+        linkOver(document, page, item, paper.height);
       } else {
         const bottom = paper.height - item.y - item.thickness;
         page.pushOperators(rectangle(item.x, bottom, item.width, item.thickness), fill());

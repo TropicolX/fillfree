@@ -3,9 +3,12 @@ import {
   PDFArray,
   PDFDict,
   PDFDocument,
+  PDFHexString,
   PDFName,
+  PDFNumber,
   PDFRawStream,
   PDFRef,
+  PDFString,
 } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { Placed } from './flow';
@@ -13,7 +16,7 @@ import type { FontFile } from './fonts';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import type { Run } from './lines';
 import { LETTER, type Page } from './pages';
-import { pdfOf, shownOf } from './pdf';
+import { addressOf, pdfOf, shownOf } from './pdf';
 
 const { regular, bold } = INTER_FOR_TESTS;
 const [latin, latinExt] = regular.files;
@@ -46,6 +49,14 @@ const text = (value: string, x: number, baseline: number, run: Partial<Run> = {}
 const page = (placed: readonly Placed[], paper = LETTER): Page => ({ paper, placed });
 
 const opened = (bytes: Uint8Array) => PDFDocument.load(bytes, { updateMetadata: false });
+
+/** The address a link's action opens, as text, written as either kind of PDF string. */
+const addressIn = (action: PDFDict | undefined) => {
+  const address = action?.lookup(PDFName.of('URI'));
+  return address instanceof PDFHexString || address instanceof PDFString
+    ? address.decodeText()
+    : undefined;
+};
 
 /** The fonts a PDF's first page names. */
 const fontsOf = async (bytes: Uint8Array) => {
@@ -121,6 +132,26 @@ describe('a document’s text as a PDF shows it', () => {
   });
 });
 
+const LINK = 'https://linkedin.com/in/linnea-haverkamp';
+
+describe('a link’s address', () => {
+  it('opens a web page, an email or a phone, and nothing else', () => {
+    for (const address of [LINK, 'mailto:linnea.haverkamp@example.com', 'tel:+46701234567']) {
+      expect(addressOf(address)).toBe(address);
+    }
+    for (const address of ['javascript:alert(1)', 'file:///etc/hosts', 'data:text/html,hi', '']) {
+      expect(addressOf(address)).toBeUndefined();
+    }
+    // Not an address without its scheme: a template adds one.
+    expect(addressOf('linkedin.com/in/linnea-haverkamp')).toBeUndefined();
+  });
+
+  it('is written in ASCII, the rest percent-encoded', () => {
+    expect(addressOf('https://example.com/sjöfart')).toBe('https://example.com/sj%C3%B6fart');
+    expect(addressOf('https://bär.example/')).toBe('https://xn--br-via.example/');
+  });
+});
+
 describe('a document as a PDF', () => {
   it('has a page for each of the document’s, each the size of its paper', async () => {
     const document = await opened(
@@ -168,6 +199,47 @@ describe('a document as a PDF', () => {
     const drawing = await drawingOf(await pdfOf([page([rule])]));
     // 100 down to its top, so 691 up to its foot.
     expect(drawing).toContain('56 691 483 1 re');
+  });
+
+  it('opens a run’s link from over its text, from its baseline to its font’s height', async () => {
+    // "LinkedIn" at 10 points, 40 wide.
+    const linked = (link: string): Placed => ({
+      ...text('LinkedIn', 56, 60, { link, size: 10 }),
+      width: 40,
+    });
+    const [made] = (await opened(await pdfOf([page([linked(LINK)])]))).getPages();
+    const annotations = made?.node.Annots()?.asArray() ?? [];
+    expect(annotations).toHaveLength(1);
+    const annotation = made?.doc.context.lookup(annotations[0], PDFDict);
+    const rect = annotation
+      ?.lookup(PDFName.of('Rect'), PDFArray)
+      .asArray()
+      .map((value) => (value instanceof PDFNumber ? value.asNumber() : Number.NaN));
+    // 732 up from the page's foot; Inter reaches 1984 up and 494 down in 2048, at 10 points.
+    expect(rect?.map((value) => Math.round(value * 1000) / 1000)).toEqual([
+      56,
+      Math.round((732 - (494 * 10) / 2048) * 1000) / 1000,
+      96,
+      Math.round((732 + (1984 * 10) / 2048) * 1000) / 1000,
+    ]);
+    const action = annotation?.lookup(PDFName.of('A'), PDFDict);
+    expect(action?.lookup(PDFName.of('S'))?.toString()).toBe('/URI');
+    expect(addressIn(action)).toBe(LINK);
+    // Addresses with a lone bracket or a backslash, which a literal string would have to escape.
+    for (const odd of [
+      'https://en.wikipedia.org/wiki/Pilot_(boat',
+      String.raw`mailto:harbour\pilot(on-call@example.com`,
+    ]) {
+      const [oddly] = (await opened(await pdfOf([page([linked(odd)])]))).getPages();
+      const [ref] = oddly?.node.Annots()?.asArray() ?? [];
+      const oddAction = oddly?.doc.context.lookup(ref, PDFDict).lookup(PDFName.of('A'), PDFDict);
+      expect(addressIn(oddAction)).toBe(odd);
+    }
+    // A link that would run a script, or isn't an address, isn't written.
+    for (const link of ['javascript:alert(1)', 'linkedin.com/in/linnea-haverkamp']) {
+      const [none] = (await opened(await pdfOf([page([linked(link)])]))).getPages();
+      expect(none?.node.Annots()?.size() ?? 0).toBe(0);
+    }
   });
 
   it('writes nothing about the document but its title', async () => {

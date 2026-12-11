@@ -2,7 +2,8 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { describe, expect, it } from 'vitest';
-import type { Block } from './flow';
+import { readPdf } from '../resume/pdf';
+import { flow, type Block } from './flow';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import type { Run } from './lines';
 import { A4, pagesOf, type Layout, type Page } from './pages';
@@ -114,6 +115,19 @@ describe('a document’s PDF as it reads back', () => {
     };
     const [items = []] = await itemsOf(await pdfOf([page]));
     expect(items.map(({ str }) => str).join('')).toBe('Łukasz Nguyễn, Αθήνα, Москва, co-founder');
+  });
+
+  it('opens each link from over its words, as fillfree’s resume reader finds them', async () => {
+    const email = `mailto:${EMAIL}`;
+    const link = `https://${LINK}`;
+    const contact: Block = {
+      kind: 'paragraph',
+      runs: [{ ...run('Email'), link: email }, run(' · '), { ...run('LinkedIn'), link }],
+      leading: 14,
+    };
+    const [placed = []] = flow([contact], () => ({ x: 56, y: 48, width: 483, height: 700 }));
+    const [line] = await readPdf(await pdfOf([{ paper: A4, placed }]));
+    expect(line).toMatchObject({ text: 'Email · LinkedIn', links: [email, link] });
   });
 
   it('keeps sections in order and contact details whole, as an ATS reads them', async () => {
