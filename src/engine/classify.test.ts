@@ -185,6 +185,23 @@ describe('classifying a field', () => {
     );
   });
 
+  it('reads whether they have worked somewhere as a choice, never as using something', () => {
+    const choice = { kind: 'select' as const };
+    expect(topicOf('Have you ever worked for Harbour Ferries before?', choice)).toBe('worked-here');
+    expect(topicOf('Have you previously been employed by Harbour Ferries?', choice)).toBe(
+      'worked-here',
+    );
+    expect(topicOf('Have you worked with Harbour Ferries’ booking API?', choice)).toBe('unknown');
+    // A sponsorship question names working somewhere too, and is never guessed.
+    expect(topicOf('Will you need sponsorship to work at Harbour Ferries?', choice)).toBe(
+      'visa-sponsorship',
+    );
+    // Asked in a box, it wants more than a yes or a no.
+    expect(
+      topicOf('Have you ever worked for Harbour Ferries? If so, when?', { kind: 'longText' }),
+    ).toBe('question');
+  });
+
   it('calls a question with no topic an open question, and anything else unknown', () => {
     expect(classify(field('Why do you want to work here?', { kind: 'longText' }))).toEqual({
       topic: 'question',

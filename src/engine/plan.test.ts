@@ -435,6 +435,56 @@ describe('planning a form', () => {
     });
   });
 
+  describe('whether they have worked at the company, from the jobs on their resume', () => {
+    const coastal = { name: 'Coastal Crossings', names: ['Coastal Crossings'] };
+    const before = 'Have you ever worked for Coastal Crossings, as an employee or a contractor?';
+    const agency = 'Have you ever worked for a government agency?';
+    const yesNoSelect = { ...yesNo, kind: 'select' as const };
+    const elsewhere = profileOf({
+      experience: [
+        {
+          id: 'j1',
+          company: 'Northwind Freight',
+          title: 'Route Clerk',
+          start: '2017',
+          end: '2021',
+        },
+      ],
+    });
+
+    it('answers no where no job is at it, never asking a model, and leaves another company’s', () => {
+      const steps = plan(
+        [field(before, yesNoSelect), field(agency, yesNoSelect)],
+        answers({ profile: elsewhere, company: coastal }),
+      );
+      expect(outcomes(steps)).toEqual({ [before]: 'code: No', [agency]: 'model' });
+    });
+
+    it('answers yes where a job on their resume is at it', () => {
+      const profile = profileOf({
+        experience: [
+          {
+            id: 'j1',
+            company: 'Coastal Crossings Ltd',
+            title: 'Deckhand',
+            start: '2016',
+            end: '2018',
+          },
+        ],
+      });
+      const steps = plan([field(before, yesNoSelect)], answers({ profile, company: coastal }));
+      expect(outcomes(steps)).toEqual({ [before]: 'code: Yes' });
+    });
+
+    it('leaves it to them with no resume to go by', () => {
+      const steps = plan(
+        [field(before, yesNoSelect)],
+        answers({ profile: undefined, company: coastal }),
+      );
+      expect(outcomes(steps)).toEqual({ [before]: 'person (missing)' });
+    });
+  });
+
   describe('with the answers the person kept from forms, where the fill uses them', () => {
     const record = field('Have you ever been convicted of a criminal offence?', yesNo);
     const kept = [

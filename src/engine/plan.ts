@@ -20,6 +20,7 @@ import { dialFit, fit, holdsValue, type Fit } from './fit';
 import { profileValue } from './profile-values';
 import { keptWords } from './kept-words';
 import { savedFit } from './saved-fit';
+import { workedHere } from './worked-here';
 import { asksYesOrNo, monthsWith, thresholdAsked, yearsAnswer, yearsAsked } from './years';
 
 /** A file as a message carries one: its name, its media type and its bytes in base64. */
@@ -214,6 +215,7 @@ function ownStep(field: Field, answers: Answers): Step {
     return entryStep(field, entry, answers);
   }
   if (topic === 'years') return yearsStep(field, answers);
+  if (topic === 'worked-here') return workedHereStep(field, answers);
   if (topic === 'question' || topic === 'unknown') return { field, topic, by: 'model' };
   const value = answers.profile === undefined ? undefined : profileValue(topic, answers.profile);
   if (value === undefined) return { field, topic, by: 'person', why: 'missing' };
@@ -266,6 +268,20 @@ function heardStep(field: Field, { heard }: Answers): Step {
  * holds them; a yes only where they have the years asked for. Where the resume can't date it, or
  * the field would say more than they have, it's the person's: never a model's guess.
  */
+/**
+ * Whether they've worked at the company the application is for, from the companies on their
+ * resumes (`workedHere`). A question about another one ("a government agency") is left as one
+ * that names no topic is.
+ */
+function workedHereStep(field: Field, answers: Answers): Step {
+  const known = answers.profile !== undefined || answers.theirs !== undefined;
+  const answer = workedHere(field, answers.company, known ? workedFor(answers) : undefined);
+  if ('notHere' in answer) return { field, topic: 'unknown', by: 'model' };
+  const topic = 'worked-here';
+  if ('left' in answer) return { field, topic, by: 'person', why: answer.left };
+  return { field, topic, by: 'code', from: 'profile', fit: answer.fit };
+}
+
 function yearsStep(field: Field, answers: Answers): Step {
   const topic = 'years';
   const asked = yearsAsked(field.label);
