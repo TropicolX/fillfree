@@ -7,8 +7,8 @@ const { regular, bold } = INTER_FOR_TESTS;
 
 /** Each stretch as the group of scripts its file covers, and its text. */
 const scriptsOf = (text: string) =>
-  piecesOf(regular, text).map(({ font, text: part }) => [
-    SCRIPTS[regular.files.indexOf(font)],
+  piecesOf(regular, text).map(({ file, text: part }) => [
+    SCRIPTS[regular.files.indexOf(file)],
     part,
   ]);
 

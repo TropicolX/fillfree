@@ -149,7 +149,7 @@ function baselineIn(parts: readonly Omit<PlacedText, 'baseline'>[], leading: num
   let ascent = 0;
   let descent = 0;
   for (const { run } of parts) {
-    const font = run.face.files[0];
+    const font = run.face.files[0]?.font;
     if (font === undefined) continue;
     ascent = Math.max(ascent, (font.ascent * run.size) / font.unitsPerEm);
     descent = Math.max(descent, (-font.descent * run.size) / font.unitsPerEm);
