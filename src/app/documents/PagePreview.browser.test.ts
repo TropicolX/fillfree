@@ -1,0 +1,139 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
+import { pagesOf, type Page } from '../../documents/pages';
+import { plain } from '../../documents/plain';
+import { LINNEA } from '../../documents/resume.fixture';
+import { Profile } from '../../profiles/profile';
+import '../../ui/tokens.css';
+import { PagePreview } from './PagePreview';
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+  delete document.documentElement.dataset['theme'];
+});
+
+const pagesFor = (profile: Profile): readonly Page[] => {
+  const { layout, flows } = plain(profile, INTER_FOR_TESTS);
+  return pagesOf(layout, flows).pages;
+};
+
+const textsOf = (page: Page) => page.placed.flatMap((item) => (item.kind === 'text' ? [item] : []));
+
+/** `page` drawn 600 pixels wide, once the faces its text needs have loaded. */
+async function drawn(page: Page | undefined): Promise<SVGSVGElement> {
+  if (page === undefined) throw new Error('no page');
+  const host = document.createElement('div');
+  host.style.width = '600px';
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(createElement(PagePreview, { page, faces: INTER_FOR_TESTS, label: 'Page 1' }));
+  });
+  const text = textsOf(page)
+    .map((item) => item.text)
+    .join('');
+  await Promise.all(
+    [400, 700].map((weight) =>
+      document.fonts.load(`${String(weight)} 10px "fillfree document"`, text),
+    ),
+  );
+  const svg = host.querySelector('svg');
+  if (svg === null) throw new Error('no page drawn');
+  return svg;
+}
+
+/** How far a run may start from where the PDF sets it, in points: rounding only. */
+const START = 0.01;
+
+/**
+ * How much wider or narrower than the PDF's a run may be drawn, in points. The browsers shape text
+ * with HarfBuzz and the PDF is shaped with fontkit, and they agree but for a few of Inter's
+ * contextual forms: fontkit raises a plus before a phone number's digits and HarfBuzz doesn't,
+ * which kerns "+46 70 123 45 67" 0.16 points narrower at 9.5. A browser also rounds a width to
+ * 1/64. A space lost at a run's end, a weight or a kerning missed, or another font is far more.
+ */
+const WIDTH = 0.2;
+
+/** Each run drawn away from where the PDF sets it, or wider or narrower than it is there. */
+function misplaced(svg: SVGSVGElement, page: Page): string[] {
+  const placed = textsOf(page);
+  return [...svg.querySelectorAll('text')].flatMap((element, at) => {
+    const item = placed[at];
+    if (item === undefined) return ['a run drawn that the PDF hasn’t'];
+    const { x, y } = element.getStartPositionOfChar(0);
+    const width = element.getComputedTextLength();
+    const off =
+      Math.abs(x - item.x) > START ||
+      Math.abs(y - item.baseline) > START ||
+      Math.abs(width - item.width) > WIDTH;
+    const drawnAt = String([x, y, width]);
+    return off
+      ? [`${item.text}: ${drawnAt} for ${String([item.x, item.baseline, item.width])}`]
+      : [];
+  });
+}
+
+describe('a page drawn as it prints', () => {
+  it('draws each run of text where the PDF sets it, as wide as the PDF measures it', async () => {
+    for (const page of pagesFor(LINNEA)) {
+      const svg = await drawn(page);
+      expect([...svg.querySelectorAll('text')].map((element) => element.textContent)).toEqual(
+        textsOf(page).map((item) => item.text),
+      );
+      expect(misplaced(svg, page)).toEqual([]);
+      root?.unmount();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('draws runs in other scripts where the PDF sets them too', async () => {
+    const [page] = pagesFor(
+      Profile.parse({
+        ...LINNEA,
+        contact: { ...LINNEA.contact, fullName: 'Łukasz Nguyễn Παπαδόπουλος' },
+        headline: 'Лоцман и штурман, Ελλάδα και Việt Nam',
+      }),
+    );
+    if (page === undefined) throw new Error('no page');
+    expect(misplaced(await drawn(page), page)).toEqual([]);
+  });
+
+  it('sets bold runs in bold, and draws a rule as a bar across the column', async () => {
+    const [page] = pagesFor(LINNEA);
+    const svg = await drawn(page);
+    const weightOf = (text: string) =>
+      [...svg.querySelectorAll('text')]
+        .find((element) => element.textContent === text)
+        ?.getAttribute('font-weight');
+    expect([weightOf('Linnea Haverkamp'), weightOf('Harbour pilot and deck officer')]).toEqual([
+      '700',
+      '400',
+    ]);
+    const rules = (page?.placed ?? []).flatMap((item) => (item.kind === 'rule' ? [item] : []));
+    const bars = [...svg.querySelectorAll('rect')].slice(1);
+    expect(
+      bars.map((bar) => ['x', 'y', 'width', 'height'].map((name) => bar.getAttribute(name))),
+    ).toEqual(rules.map(({ x, y, width, thickness }) => [x, y, width, thickness].map(String)));
+  });
+
+  it('draws white paper and black ink in the dark theme too', async () => {
+    document.documentElement.dataset['theme'] = 'dark';
+    const svg = await drawn(pagesFor(LINNEA)[0]);
+    const fill = (element: Element | null) =>
+      element === null ? '' : getComputedStyle(element).fill;
+    expect([
+      fill(svg.querySelector('rect')),
+      fill(svg.querySelector('text')),
+      fill(svg.querySelectorAll('rect')[1] ?? null),
+    ]).toEqual(['rgb(255, 255, 255)', 'rgb(0, 0, 0)', 'rgb(0, 0, 0)']);
+    expect([svg.getAttribute('role'), svg.getAttribute('aria-label')]).toEqual(['group', 'Page 1']);
+  });
+});

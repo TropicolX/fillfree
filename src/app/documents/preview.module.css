@@ -1,0 +1,20 @@
+/*
+ * A page as it prints: white paper and black ink in any theme, as wide as its container, its type
+ * set as the PDF sets it, kerned as the PDF kerns it.
+ */
+.page {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  font-family: 'fillfree document', sans-serif;
+  font-kerning: normal;
+  text-rendering: geometricprecision;
+}
+
+.paper {
+  fill: var(--document-paper);
+}
+
+.ink {
+  fill: var(--document-ink);
+}

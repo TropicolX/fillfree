@@ -79,6 +79,11 @@
   --app-icon-tile: #2b3bff;
   --app-icon-caret: #0e0f1a; /* its caret, ink in every theme, as the icon files draw it */
 
+  /* Added: a document's page as it prints, white paper and black ink in every theme. A resume is
+     the person's, not fillfree's (DESIGN.md section 7, "The resume templates"). */
+  --document-paper: #ffffff;
+  --document-ink: #000000;
+
   /* Focus (added). */
   --focus: #2b3bff;
   --focus-on-brand: #ffe45c;
