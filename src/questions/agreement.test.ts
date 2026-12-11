@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAgreement } from './agreement';
+import { agrees, isAgreement } from './agreement';
 
 const box = (label: string, hint = '') => ({ kind: 'checkbox' as const, label, hint });
 
@@ -67,6 +67,37 @@ describe('a box agreeing to an employer’s terms', () => {
   it('reads only a lone box: a list or a yes or no asking whether they agree is a question', () => {
     for (const kind of ['select', 'choice', 'checkboxes', 'switch', 'text'] as const) {
       expect(isAgreement({ kind, label: 'Do you agree to work weekends?', hint: '' })).toBe(false);
+    }
+  });
+});
+
+describe('words that agree to something', () => {
+  it('reads a box or a question that agrees to anything, the employer’s terms or not', () => {
+    for (const label of [
+      'I agree to Practice Studio’s privacy policy',
+      'I confirm I hold a valid boatmaster’s licence',
+      'Do you consent to a check of your references?',
+    ]) {
+      for (const kind of ['checkbox', 'select', 'choice'] as const) {
+        expect(agrees({ kind, label, group: '', hint: '' })).toBe(true);
+      }
+    }
+  });
+
+  it('reads a group’s question where a field has no words of its own, and a lone box’s hint', () => {
+    expect(agrees({ kind: 'choice', label: '', group: 'I accept the rota', hint: '' })).toBe(true);
+    expect(agrees({ kind: 'checkbox', label: 'Yes', group: '', hint: 'I certify it' })).toBe(true);
+    expect(
+      agrees({ kind: 'select', label: 'Office', group: '', hint: 'We confirm by email' }),
+    ).toBe(false);
+  });
+
+  it('reads a question that asks for no agreement as none', () => {
+    for (const label of [
+      'Which office would you work from?',
+      'Do you hold a boatmaster’s licence?',
+    ]) {
+      expect(agrees({ kind: 'select', label, group: '', hint: '' })).toBe(false);
     }
   });
 });

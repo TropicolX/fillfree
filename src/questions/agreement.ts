@@ -85,3 +85,19 @@ export function isAgreement({ kind, label, hint }: Pick<Field, 'kind' | 'label' 
   const words = said.toLowerCase();
   return AGREE.test(words) && NAMES_TERMS.test(words);
 }
+
+/**
+ * Whether a field's words agree to something, as a box or a question asking for an agreement
+ * does: "I agree to the privacy policy", "I confirm I hold a valid driving licence", "Do you
+ * consent to a check of your references?". Read in what it asks, or its group's question where it
+ * has no words of its own; a lone box's hint too, as a radio of one keeps its own words there.
+ */
+export function agrees({
+  kind,
+  label,
+  group,
+  hint,
+}: Pick<Field, 'kind' | 'label' | 'group' | 'hint'>) {
+  if (AGREE.test((label || group).toLowerCase())) return true;
+  return kind === 'checkbox' && AGREE.test(hint.toLowerCase());
+}
