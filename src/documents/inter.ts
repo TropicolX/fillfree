@@ -13,11 +13,8 @@ import type { Faces } from './plain';
 
 /*
  * Inter, regular and bold, as documents are set in it: Fontsource's static files, as WOFF, which
- * pdf-lib's fontkit embeds (it can't subset WOFF2). In the order a character is looked for.
+ * pdf-lib's fontkit embeds (it can't subset WOFF2), in the order of `SCRIPTS`.
  */
-
-/** Each group of scripts a file of a weight covers, in the order a character is looked for. */
-export const SCRIPTS = ['latin', 'latin-ext', 'vietnamese', 'greek', 'cyrillic'] as const;
 
 export const INTER = {
   regular: [latinRegular, latinExtRegular, vietnameseRegular, greekRegular, cyrillicRegular],
@@ -27,5 +24,5 @@ export const INTER = {
 /** Inter's regular and bold as a document's faces, read from the extension's own files. */
 export async function interFaces(): Promise<Faces> {
   const [regular, bold] = await Promise.all([loadFace(INTER.regular), loadFace(INTER.bold)]);
-  return { regular, bold };
+  return { typeface: 'inter', regular, bold };
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { lacks, piecesOf, setAs, stretchesOf, widthOf } from './fonts';
-import { SCRIPTS } from './inter';
+import { lacks, piecesOf, setAs, stretchesOf, widthOf, type Face } from './fonts';
+import { INTER } from './inter';
 import { INTER_FOR_TESTS } from './inter.fixture';
+import { SOURCE_SERIF } from './source-serif';
+import { SOURCE_SERIF_FOR_TESTS } from './source-serif.fixture';
+import { SCRIPTS } from './typefaces';
 
 const { regular, bold } = INTER_FOR_TESTS;
 
@@ -78,5 +81,37 @@ describe('the fonts documents are set in', () => {
       6.5625, 6.5625,
     ]);
     expect(king).toBeCloseTo((pilot ?? 0) + widthOf(regular, ' pilot ', 10), 9);
+  });
+});
+
+describe('the typefaces documents are set in', () => {
+  it('lists each typeface’s files in the order of its scripts, regular and bold', () => {
+    for (const [name, files] of [
+      ['inter', INTER],
+      ['source-serif-4', SOURCE_SERIF],
+    ] as const) {
+      expect(files.regular.map((file) => file.split('/').pop())).toEqual(
+        SCRIPTS.map((script) => `${name}-${script}-400-normal.woff`),
+      );
+      expect(files.bold.map((file) => file.split('/').pop())).toEqual(
+        SCRIPTS.map((script) => `${name}-${script}-700-normal.woff`),
+      );
+    }
+  });
+
+  it('sets each character from the first of Source Serif’s files that has it, as Inter does', () => {
+    const serif = SOURCE_SERIF_FOR_TESTS.regular;
+    const text = 'Łukasz Nguyễn Αθήνα Москва';
+    const scriptsIn = (face: Face) =>
+      piecesOf(face, text).map(({ file, text: part }) => [SCRIPTS[face.files.indexOf(file)], part]);
+    expect(scriptsIn(serif)).toEqual(scriptsIn(regular));
+    expect(lacks(SOURCE_SERIF_FOR_TESTS.bold, text)).toEqual([]);
+    // Source Serif 4 as Fontsource 5.3.2 ships it, kerned: a change to the files shows here.
+    expect(widthOf(serif, 'AV', 11)).toBeLessThan(
+      widthOf(serif, 'A', 11) + widthOf(serif, 'V', 11),
+    );
+    expect(widthOf(serif, 'Linnea Haverkamp, harbour pilot', 11)).toBeCloseTo(175.417, 3);
+    const bold = SOURCE_SERIF_FOR_TESTS.bold;
+    expect(widthOf(bold, 'Linnea Haverkamp, harbour pilot', 11)).toBeCloseTo(181.082, 3);
   });
 });

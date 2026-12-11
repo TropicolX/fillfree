@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { drawnText } from '../../documents/fonts';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
 import { A4, pagesOf, type Page } from '../../documents/pages';
-import { plain } from '../../documents/plain';
+import { plain, type Faces } from '../../documents/plain';
 import { LINNEA } from '../../documents/resume.fixture';
+import { SOURCE_SERIF_FOR_TESTS } from '../../documents/source-serif.fixture';
+import type { Typeface } from '../../documents/typefaces';
 import { Profile } from '../../profiles/profile';
 import '../../ui/tokens.css';
 import { PagePreview } from './PagePreview';
@@ -20,15 +22,24 @@ afterEach(() => {
   delete document.documentElement.dataset['theme'];
 });
 
-const pagesFor = (profile: Profile): readonly Page[] => {
-  const { layout, flows } = plain(profile, INTER_FOR_TESTS);
+const pagesFor = (profile: Profile, faces: Faces = INTER_FOR_TESTS): readonly Page[] => {
+  const { layout, flows } = plain(profile, faces);
   return pagesOf(layout, flows).pages;
 };
 
 const textsOf = (page: Page) => page.placed.flatMap((item) => (item.kind === 'text' ? [item] : []));
 
-/** `page` drawn 600 pixels wide, once the faces its text needs have loaded. */
-async function drawn(page: Page | undefined): Promise<SVGSVGElement> {
+/** Each typeface's family in `document-fonts.css`. */
+const FAMILY: Readonly<Record<Typeface, string>> = {
+  inter: 'fillfree document',
+  'source-serif': 'fillfree document serif',
+};
+
+/** `page` drawn 600 pixels wide in `faces`, once the faces its text needs have loaded. */
+async function drawn(
+  page: Page | undefined,
+  faces: Faces = INTER_FOR_TESTS,
+): Promise<SVGSVGElement> {
   if (page === undefined) throw new Error('no page');
   const host = document.createElement('div');
   host.style.width = '600px';
@@ -36,14 +47,14 @@ async function drawn(page: Page | undefined): Promise<SVGSVGElement> {
   const shown = createRoot(host);
   root = shown;
   flushSync(() => {
-    shown.render(createElement(PagePreview, { page, faces: INTER_FOR_TESTS, label: 'Page 1' }));
+    shown.render(createElement(PagePreview, { page, faces, label: 'Page 1' }));
   });
   const text = textsOf(page)
     .map((item) => drawnText(item.run.face, item.text))
     .join('');
   await Promise.all(
     [400, 700].map((weight) =>
-      document.fonts.load(`${String(weight)} 10px "fillfree document"`, text),
+      document.fonts.load(`${String(weight)} 10px "${FAMILY[faces.typeface]}"`, text),
     ),
   );
   const svg = host.querySelector('svg');
@@ -83,17 +94,22 @@ function misplaced(svg: SVGSVGElement, page: Page): string[] {
 }
 
 describe('a page drawn as it prints', () => {
-  it('draws each run of text where the PDF sets it, as wide as the PDF measures it', async () => {
-    for (const page of pagesFor(LINNEA)) {
-      const svg = await drawn(page);
-      expect([...svg.querySelectorAll('text')].map((element) => element.textContent)).toEqual(
-        textsOf(page).map((item) => item.text),
-      );
-      expect(misplaced(svg, page)).toEqual([]);
-      root?.unmount();
-      document.body.replaceChildren();
-    }
-  });
+  it.each([INTER_FOR_TESTS, SOURCE_SERIF_FOR_TESTS])(
+    'draws each run of text in $typeface where the PDF sets it, as wide as it measures it',
+    async (faces) => {
+      for (const page of pagesFor(LINNEA, faces)) {
+        const svg = await drawn(page, faces);
+        const [family = ''] = getComputedStyle(svg).fontFamily.split(',');
+        expect(family.replace(/["']/g, '').trim()).toBe(FAMILY[faces.typeface]);
+        expect([...svg.querySelectorAll('text')].map((element) => element.textContent)).toEqual(
+          textsOf(page).map((item) => item.text),
+        );
+        expect(misplaced(svg, page)).toEqual([]);
+        root?.unmount();
+        document.body.replaceChildren();
+      }
+    },
+  );
 
   it('draws runs in other scripts where the PDF sets them too', async () => {
     const [page] = pagesFor(

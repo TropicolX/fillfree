@@ -6,9 +6,17 @@
   display: block;
   inline-size: 100%;
   block-size: auto;
-  font-family: 'fillfree document', sans-serif;
   font-kerning: normal;
   text-rendering: geometricprecision;
+}
+
+/* The page's typeface, as its faces say (`document-fonts.css`). */
+.inter {
+  font-family: 'fillfree document', sans-serif;
+}
+
+.sourceSerif {
+  font-family: 'fillfree document serif', serif;
 }
 
 .paper {

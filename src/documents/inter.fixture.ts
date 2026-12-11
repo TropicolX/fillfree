@@ -18,10 +18,18 @@ import { faceOf, type Face } from './fonts';
 const bytesOf = (inlined: string): Uint8Array =>
   Uint8Array.from(atob(inlined.slice(inlined.indexOf(',') + 1)), (letter) => letter.charCodeAt(0));
 
-const face = (files: readonly string[]): Face => faceOf(files.map(bytesOf));
+/** A face from its files as Vite inlines them (`?inline`), in the order a character is looked for. */
+export const inlinedFace = (files: readonly string[]): Face => faceOf(files.map(bytesOf));
 
 /** Each weight's files in the order of `SCRIPTS`, as `INTER` has them. */
 export const INTER_FOR_TESTS = {
-  regular: face([latinRegular, latinExtRegular, vietnameseRegular, greekRegular, cyrillicRegular]),
-  bold: face([latinBold, latinExtBold, vietnameseBold, greekBold, cyrillicBold]),
+  typeface: 'inter',
+  regular: inlinedFace([
+    latinRegular,
+    latinExtRegular,
+    vietnameseRegular,
+    greekRegular,
+    cyrillicRegular,
+  ]),
+  bold: inlinedFace([latinBold, latinExtBold, vietnameseBold, greekBold, cyrillicBold]),
 } as const;
