@@ -118,6 +118,16 @@ describe('blocks laid down a column', () => {
     ]);
   });
 
+  it('keeps a rule with what follows it, as under a heading', () => {
+    const rule: Block = { kind: 'rule', thickness: 1, keepWithNext: true };
+    const blocks = [lines(3), heading('Experience'), rule, { kind: 'space', height: 6 } as Block];
+    // The heading, its rule, the space and two lines would need 52 points, and 45 are left.
+    expect(flow([...blocks, lines(4)], frames(6)).map(textsIn)).toEqual([
+      ['1 of 3', '2 of 3', '3 of 3'],
+      ['Experience', 'rule 300', '1 of 4', '2 of 4', '3 of 4', '4 of 4'],
+    ]);
+  });
+
   it('draws a rule across the frame, and takes the next frame for one that doesn’t fit', () => {
     const rule: Block = { kind: 'rule', thickness: 1 };
     expect(flow([lines(2), rule, lines(1)], frames(3)).map(textsIn)).toEqual([
