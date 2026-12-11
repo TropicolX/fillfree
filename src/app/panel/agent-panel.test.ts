@@ -158,6 +158,49 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.shown().state).toMatchObject({ ending: { why: 'stopped', reason: 'Done.' } });
   });
 
+  it('rings the fields a stop is for while its card shows, in the frame the form was found in, and none once it goes (DESIGN 6)', async () => {
+    const page: AgentPage = {
+      ...blank(),
+      read: () =>
+        Promise.resolve({
+          address: 'https://jobs.lever.co/a/b/apply',
+          elements: [
+            { id: 'e2', role: 'text', label: 'Current (or most recent) company' },
+            { id: 'e5', role: 'text', label: 'Why Coastal Crossings?' },
+          ],
+        }),
+    };
+    const model = scriptedProvider([
+      step({ action: 'ask_user', ids: ['e5', 'e2'], question: 'Where do you work now?' }),
+      step({ action: 'ask_user', ids: [], question: 'Which of your two portfolios?' }),
+    ]);
+    const found: { frame?: string } = {};
+    const panel = agentPanel(() => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => page,
+      mayUse: () => Promise.resolve(true),
+      frame: () => found.frame,
+    }));
+
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    // Where no form was found, there's no frame to ring them in.
+    expect(panel.asked()).toBeUndefined();
+    found.frame = 'board-form';
+    expect(panel.asked()).toEqual({ tabId: 7, frame: 'board-form', ids: ['e2', 'e5'] });
+    // Its AI's own words name no field to ring.
+    panel.carryOn();
+    await expect.poll(() => model.requests.length).toBe(2);
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(panel.shown().state).toMatchObject({
+      ending: { why: 'asked', ask: { said: 'Which of your two portfolios?' } },
+    });
+    expect(panel.asked()).toBeUndefined();
+    panel.back();
+    expect(panel.asked()).toBeUndefined();
+  });
+
   it('remembers new words in a tab through its runs, retitled or come back to, and keeps each tab’s apart', async () => {
     const job = (id: number) => `https://job-boards.greenhouse.io/northwind/jobs/${String(id)}`;
     // Tab 7's form drafts an answer on its first step; tab 9's is on its last, with none.

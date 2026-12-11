@@ -1,8 +1,7 @@
-import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { findTraces } from './page-traces';
-import { GREENHOUSE, LINKEDIN, panelBeside, runStatus } from './sites';
+import { GREENHOUSE, LINKEDIN, panelBeside, ringed, runStatus } from './sites';
 
 /*
  * The side panel ringing on the page what a run left for the person, and what it filled unsure
@@ -11,18 +10,6 @@ import { GREENHOUSE, LINKEDIN, panelBeside, runStatus } from './sites';
  */
 
 const SCREENSHOTS = process.env['MARKS_SCREENSHOTS'];
-
-/** Whether fillfree's layer is on the page: a bare div at its end, its root closed. */
-const ringed = (job: Page) =>
-  job.evaluate(() => {
-    const last = document.body.lastElementChild;
-    return (
-      last?.tagName === 'DIV' &&
-      last.attributes.length === 0 &&
-      last.childNodes.length === 0 &&
-      last.shadowRoot === null
-    );
-  });
 
 test('after a run, rings what’s left on the page, and the rings go when the panel shuts', async ({
   context,

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { idsOn, QUESTION, setUp, test } from './agent-setup';
-import { cardIn, GREENHOUSE, panelBeside, runStatus, siteSaw, type StandIn } from './sites';
+import { cardIn, GREENHOUSE, panelBeside, ringed, runStatus, siteSaw, type StandIn } from './sites';
 
 /*
  * The agent hands over what only the person gets past (SPEC 4.9 and 2.4): a bot check, a site
@@ -92,9 +92,15 @@ test('hands an application over at its submit where a question it never guesses 
     '“Are you legally authorised to work in the country this job is based in?”',
     '“Will you now or in the future need sponsorship to work there?”',
   ]);
+  // Ringed on the page while the card shows, as nothing else is: no "Fill it" ran.
+  await expect.poll(() => ringed(job)).toBe(true);
 
   // Everything else went in first; nothing was sent.
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
   expect((await siteSaw(job)).submissions).toBe(0);
   expect(openRouter.seen.agentRequests).toHaveLength(2);
+
+  // The rings go with the card.
+  await panel.getByRole('button', { name: 'Back to the form' }).click();
+  await expect.poll(() => ringed(job)).toBe(false);
 });

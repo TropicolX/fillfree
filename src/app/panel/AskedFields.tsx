@@ -7,8 +7,9 @@ const MOST = 5;
 /**
  * What a run stopped for the person to answer, on its card (DESIGN 6, "The agent's stop for the
  * person's answers"): each field in the page's order, quoted in the form's own words, five at
- * most with the rest counted; or, where its AI named no field on the page, its words, said to be
- * its own, so they're never taken for the form's.
+ * most with the rest counted, as every one is ringed on the page while the card shows; or, where
+ * its AI named no field on the page, its words, said to be its own, so they're never taken for
+ * the form's.
  */
 export function AskedFields({ ask }: { ask: Ask }) {
   if ('said' in ask) {
@@ -30,7 +31,7 @@ export function AskedFields({ ask }: { ask: Ask }) {
           </li>
         ))}
       </ul>
-      {more > 0 && <p className={styles['more']}>And {String(more)} more on the page.</p>}
+      {more > 0 && <p className={styles['more']}>And {String(more)} more, ringed on the page.</p>}
     </div>
   );
 }

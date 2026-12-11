@@ -64,6 +64,7 @@ describe('following the agent’s run', () => {
       carryOn: () => undefined,
       stop: () => undefined,
       back: () => undefined,
+      asked: () => undefined,
     } satisfies AgentPanel;
     const show = (next: AgentShown) => {
       shown = next;

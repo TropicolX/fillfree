@@ -138,7 +138,7 @@ describe('the AI the agent runs on, as a free allowance is used up', () => {
 });
 
 describe('the ring the agent asks for', () => {
-  it('is in the frame the form was last found in, and nothing before a form is found', async () => {
+  it('is in the frame the form was last found in, which the panel is told, and nothing before a form is found', async () => {
     const { deps, rings } = servicesFor([]);
     let frame = 'board-form';
     const where = (): Where => ({
@@ -161,6 +161,7 @@ describe('the ring the agent asks for', () => {
     const services = agentServices({ ...deps, drive, locate: () => Promise.resolve(where()) });
 
     services.acting?.({ id: 'e2', doing: 'filling' });
+    expect(services.frame?.()).toBeUndefined();
     const page = services.page(NOBODY);
     await page.read();
     services.acting?.({ id: 'e2', doing: 'filling' });
@@ -168,6 +169,8 @@ describe('the ring the agent asks for', () => {
     await page.read();
     services.acting?.({ id: 'e1', doing: 'pressing' });
     services.acting?.(undefined);
+    // Once the run is over, for the rings of the fields it stopped for.
+    expect(services.frame?.()).toBe('after-a-submit');
 
     expect(rings).toEqual([
       undefined,

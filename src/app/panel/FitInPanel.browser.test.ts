@@ -34,6 +34,7 @@ const agent: AgentPanel = {
   carryOn: () => undefined,
   stop: () => undefined,
   back: () => undefined,
+  asked: () => undefined,
 };
 
 /** The side panel, 380px wide, beside a made-up form called `title`, its job's fit `fit`. */

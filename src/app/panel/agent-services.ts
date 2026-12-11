@@ -12,7 +12,7 @@ import type { Answers } from '../../engine/plan';
 import { companyKey } from '../../jobs/match';
 import { formLocator, navigator } from './agent-tab';
 import { recordOf, standsForForm, type LastSeen } from './agent-record';
-import type { AgentServices } from './agent-run';
+import type { PanelServices } from './agent-panel';
 import type { RecordInput } from '../../tracker/record';
 import { pageOf } from '../../tracker/records-repository';
 import type { AgentRing } from './rings';
@@ -117,7 +117,7 @@ export function agentServices({
   noAi,
   log,
   startsAt,
-}: AgentDeps): AgentServices {
+}: AgentDeps): PanelServices {
   // The frame the form was last found in, so the ring is asked of the frame the IDs are from.
   let frame: string | undefined;
   // The form as the run last read it, for the tracker's record once it's over.
@@ -210,5 +210,6 @@ export function agentServices({
     acting: (acting) => {
       ring(acting === undefined || frame === undefined ? undefined : { tabId, frame, ...acting });
     },
+    frame: () => frame,
   };
 }
