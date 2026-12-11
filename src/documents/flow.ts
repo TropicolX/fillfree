@@ -42,10 +42,14 @@ export interface Ends {
   readonly keepWithNext?: boolean;
 }
 
-/** A line across the column, `thickness` points high. */
+/**
+ * A line across the column, `thickness` points high; with `keepWithNext`, never at a frame's foot
+ * alone, as a rule under a heading.
+ */
 export interface Rule {
   readonly kind: 'rule';
   readonly thickness: number;
+  readonly keepWithNext?: boolean;
 }
 
 /** Space between blocks, dropped at a frame's top. */
@@ -201,7 +205,7 @@ export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame
     if (block === undefined) return 0;
     if (block.kind === 'space') return block.height + needed(at + 1);
     const rows = rowsOf(block, frame.width);
-    const keeps = block.kind !== 'rule' && block.keepWithNext === true;
+    const keeps = block.keepWithNext === true;
     return keeps ? heightOf(rows) + needed(at + 1) : heightOf(headOf(rows));
   };
 
