@@ -176,6 +176,73 @@ function picking(shown: () => void, picks: Picks) {
   return { driver, asked };
 }
 
+/**
+ * A made-up person with three jobs: a deck officer's two years since December 2024, a deckhand's
+ * two before it, and a barista's four before that.
+ */
+const SAILOR: Answers = {
+  ...PERSON,
+  profile: Profile.parse({
+    id: 'p1',
+    createdAt: 1,
+    updatedAt: 1,
+    name: 'Harbour work',
+    experience: [
+      {
+        id: 'x1',
+        title: 'Deck Officer',
+        company: 'Harbour Ferries',
+        start: '2024-12',
+        end: null,
+        current: true,
+      },
+      {
+        id: 'x2',
+        title: 'Deckhand',
+        company: 'Coastal Crossings',
+        start: '2020-01',
+        end: '2022-01',
+      },
+      { id: 'x3', title: 'Barista', company: 'Quayside Coffee', start: '2016-01', end: '2020-01' },
+    ],
+  }),
+  today: new Date(Date.UTC(2026, 11, 11)),
+};
+
+/** A form asking years in the kind of role, as a list and in words. */
+function showRoleYears() {
+  show(`
+    <form>
+      <label for="years">How many years of experience do you have in this type of role?</label>
+      <select id="years" name="years" required>
+        <option value="">Select...</option>
+        <option>Less than 1 year</option>
+        <option>1-2 years</option>
+        <option>3-5 years</option>
+        <option>6+ years</option>
+      </select>
+      <label for="relevant">Years of relevant experience</label>
+      <input id="relevant" name="relevant" type="text">
+    </form>`);
+}
+
+/** The driver on a page, with their AI naming `like` as the jobs like the role, counted. */
+function namingJobs(shown: () => void, like: readonly string[] | undefined) {
+  shown();
+  const where = lineTo(FRAME);
+  let asked = 0;
+  const driver = drivenPage({
+    locate: () => Promise.resolve(where),
+    answers: SAILOR,
+    wait: () => Promise.resolve(),
+    jobsLike: () => {
+      asked += 1;
+      return Promise.resolve(like);
+    },
+  });
+  return { driver, asked: () => asked };
+}
+
 /** The pick of a question by its words: its field, and the choices given. */
 const pick = (closed: readonly ClosedAsked[], words: string, choices: string[]): Picked[] => {
   const one = closed.find(({ question }) => question.includes(words));
@@ -873,6 +940,62 @@ describe('the agent’s loop on a real page', () => {
     expect(
       document.querySelector<HTMLInputElement>('#crossing')?.dataset['opened'],
     ).toBeUndefined();
+  });
+
+  it('puts in years in the kind of role from the jobs their AI names, counted in code, as new', async () => {
+    const { driver, asked } = namingJobs(showRoleYears, ['x1', 'x2']);
+    await driver.read();
+
+    // The officer's two years and the deckhand's two: four, never the barista's.
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 0 });
+    expect(document.querySelector<HTMLSelectElement>('#years')?.value).toBe('3-5 years');
+    expect(document.querySelector<HTMLInputElement>('#relevant')?.value).toBe('4');
+    const { elements } = await driver.read();
+    const named = (words: string) => elements.find(({ label }) => label.includes(words));
+    expect(named('this type of role')).toMatchObject({ came: { from: 'new' }, newWords: true });
+    expect(named('this type of role')).not.toHaveProperty('theirs');
+    expect(named('relevant')).toMatchObject({ value: '4', newWords: true });
+    // Asked once a run.
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(asked()).toBe(1);
+  });
+
+  it.each([
+    ['names none', []],
+    ['couldn’t be asked', undefined],
+  ])('leaves years in the kind of role to the person where their AI %s', async (_, like) => {
+    const { driver, asked } = namingJobs(showRoleYears, like);
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(asked()).toBe(1);
+    const { elements } = await driver.read();
+    expect(elements.find(({ label }) => label.includes('this type of role'))).toMatchObject({
+      guarded: true,
+      theirs: true,
+    });
+    expect(document.querySelector<HTMLInputElement>('#relevant')?.value).toBe('');
+  });
+
+  it('asks nothing of a page with no years in the kind of role, or once the run is stopped', async () => {
+    const radar = namingJobs(() => {
+      show(`
+        <form>
+          <label for="radar">How many years of experience do you have with radar?</label>
+          <input id="radar" name="radar" type="text">
+        </form>`);
+    }, ['x1']);
+    await radar.driver.read();
+    expect(await radar.driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
+    expect(radar.asked()).toBe(0);
+
+    const stop = new AbortController();
+    stop.abort();
+    const stopped = namingJobs(showRoleYears, ['x1']);
+    await stopped.driver.read();
+    expect(await stopped.driver.pickFirst?.(stop.signal)).toEqual({ filled: 0, left: 0 });
+    expect(stopped.asked()).toBe(0);
   });
 
   it('picks what a pick brings up on the page in the same go', async () => {

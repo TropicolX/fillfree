@@ -21,7 +21,7 @@ import { profileValue } from './profile-values';
 import { keptWords } from './kept-words';
 import { savedFit } from './saved-fit';
 import { workedHere } from './worked-here';
-import { asksYesOrNo, monthsWith, thresholdAsked, yearsAnswer, yearsAsked } from './years';
+import { monthsWith, yearsAsked, yearsWords } from './years';
 
 /** A file as a message carries one: its name, its media type and its bytes in base64. */
 export interface FileToAttach {
@@ -276,7 +276,7 @@ function yearsStep(field: Field, answers: Answers): Step {
       ? undefined
       : monthsWith(answers.profile, asked, answers.today ?? new Date());
   if (months === undefined) return { field, topic, by: 'person', why: 'missing' };
-  const words = yearsAnswer(field, months, thresholdAsked(field.label), asksYesOrNo(field.label));
+  const words = yearsWords(field, months);
   const fitted = words === undefined ? undefined : fit(field, words);
   return fitted === undefined
     ? { field, topic, by: 'person', why: 'no-fit' }

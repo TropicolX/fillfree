@@ -275,6 +275,10 @@ const YES_OR_NO = /^\s*(?:(?:do|does|did|have|has|are|is|can|will|would)\b|i\s+h
 /** Whether a question asks for a yes or no, not how many years. */
 export const asksYesOrNo = (question: string): boolean => YES_OR_NO.test(question);
 
+/** The answer a field takes for the months they have, as its question asks (`yearsAnswer`). */
+export const yearsWords = (field: Field, months: number): string | undefined =>
+  yearsAnswer(field, months, thresholdAsked(field.label), asksYesOrNo(field.label));
+
 /**
  * The answer a field takes for the months they have (`monthsWith`), never more: a yes where it
  * asks for at least so many years and they have them; the choice whose range, in its own unit,
