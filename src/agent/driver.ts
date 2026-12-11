@@ -89,11 +89,12 @@ export interface Driving {
   ) => Promise<readonly Picked[] | undefined>;
   /**
    * The ids of the resume's jobs that were the kind of work applied for, named by their AI, for
-   * years in the kind of role: code adds up their dates. Asked once a run, and only of a page
-   * that asks such a question. Nothing where their AI couldn't be asked: the question is then the
-   * person's, as it is where none is named. Left out, it's always the person's.
+   * years in the kind of role on the page at an address: code adds up their dates. Asked once a
+   * run, and only of a page that asks such a question. Nothing where their AI couldn't be asked:
+   * the question is then the person's, as it is where none is named. Left out, it's always the
+   * person's.
    */
-  jobsLike?: (signal?: AbortSignal) => Promise<readonly string[] | undefined>;
+  jobsLike?: (address: string, signal?: AbortSignal) => Promise<readonly string[] | undefined>;
   /**
    * The questions on the page at an address, by its plan, that only the person can answer and
    * nothing asked them before the start, for the run to stop for (`runAsks`). Left out, it stops
@@ -641,7 +642,7 @@ export function drivenPage({
                   const role = yearsAsked(field.label);
                   if (topic !== 'years' || by !== 'person' || role?.of !== 'role') continue;
                   if (asked.has(words)) continue;
-                  likeTheRole ??= jobsLike(signal);
+                  likeTheRole ??= jobsLike(readAt, signal);
                   const like = await likeTheRole;
                   if (stopped() || like === undefined || like.length === 0) break;
                   asked.add(words);

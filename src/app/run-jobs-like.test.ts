@@ -4,7 +4,7 @@ import { setLogSink, type LogLevel } from '../lib/logger';
 import { Profile } from '../profiles/profile';
 import { runJobsLike } from './run-jobs-like';
 
-/* A queued run's jobs like the role, from a made-up deck officer's resume. */
+/* A run's jobs like the role, from a made-up deck officer's resume. */
 
 const RESUME = Profile.parse({
   id: 'p1',
@@ -24,7 +24,11 @@ const RESUME = Profile.parse({
   ],
 });
 
-const NORTHWIND = () => Promise.resolve('Northwind Freight');
+const AT = 'https://job-boards.greenhouse.io/northwind/jobs/2';
+
+/** The company hiring, by the page asking. */
+const NORTHWIND = (address: string) =>
+  Promise.resolve(address === AT ? 'Northwind Freight' : undefined);
 
 let lines: { level: LogLevel; message: string; details: unknown[] }[] = [];
 const restore = setLogSink((level, message, details) => lines.push({ level, message, details }));
@@ -34,7 +38,7 @@ afterEach(() => {
 });
 afterAll(restore);
 
-describe('a queued run’s jobs like the role', () => {
+describe('a run’s jobs like the role', () => {
   it('asks their AI from the resume in use, the job and the company, and gives back the jobs’ ids', async () => {
     const provider = scriptedProvider([{ value: { jobs: [1] } }]);
     const jobsLike = runJobsLike({
@@ -44,7 +48,7 @@ describe('a queued run’s jobs like the role', () => {
       run: async (task, signal) => (await task.run(provider, signal)).value,
     });
 
-    expect(await jobsLike()).toEqual(['x1']);
+    expect(await jobsLike(AT)).toEqual(['x1']);
     const sent = JSON.stringify(provider.requests[0]?.messages);
     expect(sent).toContain('1. Deck Officer at Harbour Ferries');
     expect(sent).toContain('The job: Harbour Pilot at Northwind Freight');
@@ -63,7 +67,7 @@ describe('a queued run’s jobs like the role', () => {
         run: async (task, signal) => (await task.run(provider, signal)).value,
       });
 
-      expect(await jobsLike()).toEqual([]);
+      expect(await jobsLike(AT)).toEqual([]);
       expect(JSON.stringify(provider.requests[0]?.messages)).toContain('The job: Harbour Pilot\\n');
     }
   });
@@ -80,7 +84,7 @@ describe('a queued run’s jobs like the role', () => {
       () => Promise.reject(new Error('The database is closed.')),
     ]) {
       expect(
-        await runJobsLike({ profile, job: 'Harbour Pilot', company: NORTHWIND, run })(),
+        await runJobsLike({ profile, job: 'Harbour Pilot', company: NORTHWIND, run })(AT),
       ).toBeUndefined();
     }
     expect(asked).toBe(0);
@@ -98,7 +102,7 @@ describe('a queued run’s jobs like the role', () => {
       },
     });
 
-    expect(await jobsLike()).toEqual([]);
+    expect(await jobsLike(AT)).toEqual([]);
     expect(asked).toBe(0);
   });
 
@@ -110,11 +114,11 @@ describe('a queued run’s jobs like the role', () => {
       run: () => Promise.reject(new Error('Provider returned error 503')),
     });
 
-    expect(await jobsLike()).toBeUndefined();
+    expect(await jobsLike(AT)).toBeUndefined();
     expect(lines).toMatchObject([
       {
         level: 'warn',
-        message: 'Queue: their AI could not name the jobs like the role',
+        message: 'Agent: their AI could not name the jobs like the role',
         details: [expect.objectContaining({ message: 'Provider returned error 503' })],
       },
     ]);
@@ -133,7 +137,7 @@ describe('a queued run’s jobs like the role', () => {
       },
     });
 
-    expect(await jobsLike(stop.signal)).toBeUndefined();
+    expect(await jobsLike(AT, stop.signal)).toBeUndefined();
     expect(lines).toEqual([]);
   });
 });
