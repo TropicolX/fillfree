@@ -282,7 +282,7 @@ describe('the template picker', () => {
     expect(banded()).toBe(true);
     // Drawn after the pages, each a picture hidden from assistive tech: the pages say the same.
     await vi.waitFor(() => {
-      expect(cardPages()).toHaveLength(2);
+      expect(cardPages()).toHaveLength(3);
     });
     for (const drawn of cardPages()) {
       expect(drawn.getAttribute('aria-hidden')).toBe('true');

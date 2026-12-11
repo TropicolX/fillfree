@@ -1,5 +1,6 @@
 import { getDocument } from 'pdfjs-dist';
 import { describe, expect, it } from 'vitest';
+import { parseResume } from '../resume/parse';
 import { readPdf } from '../resume/pdf';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { pagesOf } from './pages';
@@ -58,14 +59,50 @@ describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it('reads back in fillfree’s own resume reader: headings, roles, dates and links', async () => {
+  it('reads back in fillfree’s own resume reader: headings, entries, skills and links', async () => {
     const lines = await readPdf(await pdf());
     const headings = lines.filter(({ heading }) => heading).map(({ text }) => text);
     // The headline is set larger than the body text, so the reader takes it as a heading too.
     expect(headings).toEqual(['Linnea Haverkamp', 'Harbour pilot and deck officer', ...SECTIONS]);
     const texts = lines.map(({ text }) => text);
-    expect(texts).toContain('Deck officer, Harbour Ferries\tApr 2019 \u2013 Aug 2023');
     expect(texts).toContain('\u2022 Trained 12 new deck cadets on radar and electronic charts.');
+    // Each role, school, certificate and language as the profile has it, whichever side of an
+    // entry its dates are on, and no skill left out.
+    const { profile } = parseResume(lines);
+    /** A role as it reads: title, company, place and dates. */
+    const role = (each: {
+      title: string;
+      company: string;
+      location?: string;
+      start?: string | null;
+      end?: string | null;
+    }) => [each.title, each.company, each.location ?? '', each.start ?? null, each.end ?? null];
+    expect(profile.experience?.map(role)).toEqual(LINNEA.experience.map(role));
+    /**
+     * A degree as it reads: the degree, the field and school's words together (the reader doesn't
+     * yet tell "Nautical Science" from the school after it), and the dates.
+     */
+    const school = (each: {
+      institution: string;
+      degree?: string;
+      field?: string;
+      start?: string | null;
+      end?: string | null;
+    }) => [
+      each.degree ?? '',
+      [each.field, each.institution].filter((part) => part !== undefined && part !== '').join(', '),
+      each.start ?? null,
+      each.end ?? null,
+    ];
+    expect(profile.education?.map(school)).toEqual(LINNEA.education.map(school));
+    expect(profile.certifications?.map(({ name, date }) => [name, date])).toEqual(
+      LINNEA.certifications.map(({ name, date }) => [name, date]),
+    );
+    expect(profile.languages?.map(({ name }) => name)).toEqual(
+      LINNEA.languages.map(({ name }) => name),
+    );
+    const skills = new Set(profile.skills?.map(({ name }) => name));
+    expect(LINNEA.skills.filter(({ name }) => !skills.has(name))).toEqual([]);
     const contact = lines.find(({ text }) => text.startsWith('linnea.haverkamp@example.com'));
     expect(contact?.links).toEqual([
       'mailto:linnea.haverkamp@example.com',
