@@ -30,7 +30,7 @@ describe('an action the model answers, checked by code', () => {
       { action: 'click', id: 'e3' },
       { action: 'scroll', direction: 'down' },
       { action: 'go_to', url: 'https://job-boards.greenhouse.io/northwind/jobs/1' },
-      { action: 'ask_user', question: 'Which of your two resumes should go in?' },
+      { action: 'ask_user', ids: [], question: 'Which of your two resumes should go in?' },
       { action: 'stop', reason: 'The form is filled up to its submit button.' },
     ]) {
       expect(checked(step(action), PAGE)).toEqual({ ok: true, action });

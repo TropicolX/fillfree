@@ -32,7 +32,8 @@ const EVERY: AgentState[] = [
   { is: 'working', lines: [] },
   ended({ why: 'stopped', reason: 'Up to the submit button.' }),
   ended({ why: 'sent' }),
-  ended({ why: 'asked', question: 'Which of your two work samples should go in?' }),
+  ended({ why: 'asked', ask: { said: 'Which of your two work samples should go in?' } }),
+  ended({ why: 'asked', ask: { fields: [{ id: 'e4', words: 'Work sample' }] } }),
   ended({ why: 'stuck', reason: 'Three answers in a row were waits.' }),
   ended({ why: 'budget' }),
   ended({ why: 'cancelled' }),
@@ -217,11 +218,24 @@ describe('what the panel says of the agent’s run', () => {
   it('quotes a question the agent has for the person on one short line', () => {
     const question = `Which sample?\n${'Pick one of the two links. '.repeat(10)}`;
 
-    const words = agentStatus(ended({ why: 'asked', question }));
+    const words = agentStatus(ended({ why: 'asked', ask: { said: question } }));
 
     expect(words).toMatch(/^It needs you for this: “Which sample\? Pick one .*…”$/);
     expect(words).not.toContain('\n');
     expect(words.length).toBeLessThanOrEqual('It needs you for this: “”'.length + 160);
+  });
+
+  it('says a field it stopped for in the form’s words', () => {
+    const ask = {
+      fields: [
+        { id: 'e4', words: 'Current (or most recent) company' },
+        { id: 'e9', words: 'Privacy notice' },
+      ],
+    } as const;
+
+    expect(agentStatus(ended({ why: 'asked', ask }))).toBe(
+      'It needs you for this: “Current (or most recent) company”',
+    );
   });
 });
 

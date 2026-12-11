@@ -81,7 +81,12 @@ export const Action = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('scroll'), direction: z.enum(['up', 'down']) }),
   z.object({ action: z.literal('go_to'), url: z.string().max(2_000) }),
-  z.object({ action: z.literal('ask_user'), question: z.string().min(1).max(500) }),
+  /** The fields it needs the person for, by their IDs, and what it would ask them. */
+  z.object({
+    action: z.literal('ask_user'),
+    ids: z.array(Id).max(20),
+    question: z.string().min(1).max(500),
+  }),
   z.object({ action: z.literal('stop'), reason: z.string().min(1).max(500) }),
 ]);
 export type Action = z.infer<typeof Action>;

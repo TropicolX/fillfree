@@ -293,10 +293,11 @@ describe('the agent’s loop', () => {
     const asked = await runAgent({
       goal: GOAL,
       page: application().page,
-      model: scriptedProvider([step({ action: 'ask_user', question: 'Which resume?' })]),
+      model: scriptedProvider([step({ action: 'ask_user', ids: [], question: 'Which resume?' })]),
       budget: BUDGET,
     });
-    expect(asked.ending).toEqual({ why: 'asked', question: 'Which resume?' });
+    // It named no field on the page: its words are its own.
+    expect(asked.ending).toEqual({ why: 'asked', ask: { said: 'Which resume?' } });
 
     const stopping = new AbortController();
     stopping.abort();
@@ -337,6 +338,36 @@ describe('the agent’s loop, under its policy', () => {
     expect(did).toEqual([]);
   });
 
+  it('names the fields the model asks the person for, as the form words them, and never its own words', async () => {
+    const { page, elements } = application();
+    elements.push({ id: 'e8', role: 'text', label: 'Current (or most recent) company' });
+    const model = scriptedProvider([
+      step({
+        action: 'ask_user',
+        // Out of the page's order, one twice, and one not on the page at all.
+        ids: ['e8', 'e2', 'e8', 'e40'],
+        question: 'What is your current employer, and why do you want to work at Northwind?',
+      }),
+    ]);
+    const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET });
+
+    expect(run.ending).toEqual({
+      why: 'asked',
+      ask: {
+        fields: [
+          { id: 'e2', words: 'Why Northwind?' },
+          { id: 'e8', words: 'Current (or most recent) company' },
+        ],
+      },
+    });
+    // And the model is told to name them, and that its question is shown only where it names
+    // none.
+    expect(model.requests[0]?.messages[0]?.content).toContain(
+      "naming the fields you need them for by their IDs: they're shown each field as the form " +
+        'words it, and your question only where no field on the page is what you need.',
+    );
+  });
+
   it('hands the application over as it comes to the submit, in every mode, where a question it never guesses is still unanswered', async () => {
     const AUTO = { mode: 'auto-submit' as const, sentToday: 0, dailyCap: 10 };
     for (const policy of [undefined, AUTO, { ...AUTO, mode: 'review-every-step' as const }]) {
@@ -349,6 +380,7 @@ describe('the agent’s loop, under its policy', () => {
           guarded: true,
           theirs: true,
         },
+        { id: 'e10', role: 'select', label: 'Veteran status', guarded: true, theirs: true },
         { id: 'e9', role: 'button', label: 'Submit application', submits: true },
       );
       const model = scriptedProvider([step({ action: 'click', id: 'e9' })]);
@@ -361,7 +393,16 @@ describe('the agent’s loop, under its policy', () => {
         ...(policy === undefined ? {} : { policy }),
       });
 
-      expect(run.ending).toEqual({ why: 'asked', question: 'Will you need sponsorship?' });
+      expect(run.ending).toEqual({
+        why: 'asked',
+        // Every one of them, as the page has them.
+        ask: {
+          fields: [
+            { id: 'e8', words: 'Will you need sponsorship?' },
+            { id: 'e10', words: 'Veteran status' },
+          ],
+        },
+      });
       expect(did).toEqual([]);
     }
   });
@@ -382,7 +423,10 @@ describe('the agent’s loop, under its policy', () => {
 
     const run = await runAgent({ goal: GOAL, page, model, budget: BUDGET });
 
-    expect(run.ending).toEqual({ why: 'asked', question: 'Start the 30-minute test' });
+    expect(run.ending).toEqual({
+      why: 'asked',
+      ask: { fields: [{ id: 'e7', words: 'Start the 30-minute test' }] },
+    });
     expect(did).toEqual([]);
     expect(model.remaining()).toBe(2);
     // And the model is told not to, and to ask the person where it's all that's left.
@@ -414,7 +458,10 @@ describe('the agent’s loop, under its policy', () => {
       policy: { mode: 'auto-submit', sentToday: 0, dailyCap: 10 },
     });
 
-    expect(run.ending).toEqual({ why: 'asked', question: 'I consent to a background check' });
+    expect(run.ending).toEqual({
+      why: 'asked',
+      ask: { fields: [{ id: 'e8', words: 'I consent to a background check' }] },
+    });
     expect(did).toEqual([]);
   });
 
@@ -856,7 +903,7 @@ describe('the agent’s loop, submitting (SPEC 3)', () => {
       page,
       model: scriptedProvider([
         step({ action: 'click', id: 'e2' }),
-        step({ action: 'ask_user', question: 'Which office?' }),
+        step({ action: 'ask_user', ids: [], question: 'Which office?' }),
       ]),
       budget: BUDGET,
       policy: AUTO,
@@ -910,7 +957,7 @@ describe('the agent’s loop, submitting (SPEC 3)', () => {
       policy: AUTO,
     });
 
-    expect(first.ending).toEqual({ why: 'asked', question: 'Which office?' });
+    expect(first.ending).toEqual({ why: 'asked', ask: { said: 'Which office?' } });
     expect(afterFirst).toEqual({ newWords: true, job: 'greenhouse|northwind|4417702' });
     const held = { why: 'paused', pause: { why: 'ready-to-submit' } };
     expect(next.ending).toMatchObject(held);

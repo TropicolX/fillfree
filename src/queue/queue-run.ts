@@ -98,7 +98,12 @@ export function outcomeOf(state: AgentState): QueueOutcome {
         return { state: 'ended', why: ending.why };
       }
       if (ending.why === 'asked') {
-        return { state: 'paused', why: 'asked', question: ending.question };
+        const { ask } = ending;
+        return {
+          state: 'paused',
+          why: 'asked',
+          question: 'said' in ask ? ask.said : ask.fields[0].words,
+        };
       }
       if (ending.why === 'paused' && ending.pause.why === 'site-access') {
         return { state: 'paused', why: 'site-access', site: ending.pause.url };

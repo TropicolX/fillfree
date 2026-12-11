@@ -52,8 +52,10 @@ function endingWords(ending: Ending): string {
       return `It stopped, saying ${quoted(ending.reason)} Check the page before you submit it yourself.`;
     case 'sent':
       return 'Sent. The page said it went through.';
-    case 'asked':
-      return `It needs you for this: ${quoted(ending.question)}`;
+    case 'asked': {
+      const { ask } = ending;
+      return `It needs you for this: ${quoted('said' in ask ? ask.said : ask.fields[0].words)}`;
+    }
     case 'stuck':
       return 'It got stuck, so it stopped. The rest is yours.';
     case 'budget':

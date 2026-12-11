@@ -1,3 +1,4 @@
+import type { AskedField } from '../agent/loop';
 import type { Step } from '../engine/plan';
 import type { Field } from '../page/snapshot/fields';
 import type { Profile } from '../profiles/profile';
@@ -36,8 +37,9 @@ export interface RunAsking {
 }
 
 /**
- * The run's stops: given a page's plan, the questions on it to stop for, in the page's order, as
- * the side panel words them (`askedBy`). None where what they've told fillfree can't be read.
+ * The run's stops: given a page's plan, the questions on it to stop for, in the page's order, by
+ * their fields, each as the side panel words it (`askedBy`) and once however many fields ask it.
+ * None where what they've told fillfree can't be read.
  */
 export function runAsks({
   item,
@@ -59,7 +61,7 @@ export function runAsks({
     return readOnce;
   };
   let captured = item.captureAsked === true;
-  return async (steps: readonly Step[]): Promise<string[]> => {
+  return async (steps: readonly Step[]): Promise<AskedField[]> => {
     if (!steps.some(({ by }) => by === 'model')) return [];
     const [theirs, known, before] = await Promise.all([
       told().catch(() => undefined),
@@ -80,16 +82,16 @@ export function runAsks({
     // asked one asks no other, here or on a page after.
     const capturing = before.form || captured ? [] : captures;
     const asked = new Set([...pieces, ...capturing].map(({ question }) => question));
-    const questions = [
-      ...new Set(
-        unread.map(({ field }) => askedBy(field)).filter((question) => asked.has(question)),
-      ),
-    ];
+    const questions = new Map<string, AskedField>();
+    for (const { field } of unread) {
+      const words = askedBy(field);
+      if (asked.has(words) && !questions.has(words)) questions.set(words, { id: field.id, words });
+    }
     if (capturing.length > 0) {
       captured = true;
       // Unkept, a carried-on run may ask another: the run still stops for this one.
       await keepCapture().catch(() => undefined);
     }
-    return questions;
+    return [...questions.values()];
   };
 }
