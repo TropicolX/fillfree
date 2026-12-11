@@ -1,0 +1,50 @@
+diff --git a/dist/fontkit.es.js b/dist/fontkit.es.js
+index 2711b07413d1eb095487d4fddc7273f4afc1d82b..aefa1855f6b1e6fb79b9014762960518b3086162 100644
+--- a/dist/fontkit.es.js
++++ b/dist/fontkit.es.js
+@@ -19279,7 +19279,9 @@ var implementation$1 = function bind(that) {
+     boundArgs.push('$' + i);
+   }
+ 
+-  bound = Function('binder', 'return function (' + boundArgs.join(',') + '){ return binder.apply(this,arguments); }')(binder);
++  // fillfree: no Function constructor, which an extension may not ship; never run, as
++  // Function.prototype.bind is native everywhere fillfree runs.
++  bound = function () { return binder.apply(this, arguments); };
+ 
+   if (target.prototype) {
+     var Empty = function Empty() {};
+@@ -19465,7 +19467,8 @@ var INTRINSICS = {
+   '%encodeURIComponent%': encodeURIComponent,
+   '%Error%': Error,
+   '%ErrorPrototype%': Error.prototype,
+-  '%eval%': eval,
++  // fillfree: no reference to eval, which an extension may not ship.
++  '%eval%': undefined,
+   // eslint-disable-line no-eval
+   '%EvalError%': EvalError,
+   '%EvalErrorPrototype%': EvalError.prototype,
+diff --git a/dist/fontkit.umd.js b/dist/fontkit.umd.js
+index c18af0e3cfce5893cc0012cc3a4e2b69c78d4c95..516886629ce28ab3411c9c2fe07414bfd57e837c 100644
+--- a/dist/fontkit.umd.js
++++ b/dist/fontkit.umd.js
+@@ -19282,7 +19282,9 @@
+ 	    boundArgs.push('$' + i);
+ 	  }
+ 
+-	  bound = Function('binder', 'return function (' + boundArgs.join(',') + '){ return binder.apply(this,arguments); }')(binder);
++	  // fillfree: no Function constructor, which an extension may not ship; never run, as
++	  // Function.prototype.bind is native everywhere fillfree runs.
++	  bound = function () { return binder.apply(this, arguments); };
+ 
+ 	  if (target.prototype) {
+ 	    var Empty = function Empty() {};
+@@ -19468,7 +19470,8 @@
+ 	  '%encodeURIComponent%': encodeURIComponent,
+ 	  '%Error%': Error,
+ 	  '%ErrorPrototype%': Error.prototype,
+-	  '%eval%': eval,
++	  // fillfree: no reference to eval, which an extension may not ship.
++	  '%eval%': undefined,
+ 	  // eslint-disable-line no-eval
+ 	  '%EvalError%': EvalError,
+ 	  '%EvalErrorPrototype%': EvalError.prototype,
