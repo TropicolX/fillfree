@@ -1,7 +1,7 @@
 import type { Profile } from '../profiles/profile';
 import type { Block, Paragraph } from './flow';
 import type { Face } from './fonts';
-import type { Run } from './lines';
+import type { Colour, Run } from './lines';
 import { paperFor, type Layout } from './pages';
 import { contactOf, dateOf, datesOf, webAddress } from './resume';
 
@@ -51,10 +51,33 @@ interface Entry {
   readonly highlights?: readonly string[];
 }
 
-/** `profile` set as Plain sets it, in `faces`. */
-export function plain(profile: Profile, { regular, bold }: Faces): SetResume {
-  const run = (text: string, face: Face, { size }: Type, link?: string): Run =>
-    link === undefined ? { text, face, size } : { text, face, size, link };
+/** The colours and the rule a template sets the parts every resume has in. */
+export interface Look {
+  /** The header's text: the name, the headline and the contact line. */
+  readonly header?: Colour;
+  /** Each section's heading, and the rule under it. */
+  readonly headings?: Colour;
+  /** How thick the rule under a heading is, in points. */
+  readonly rule: number;
+}
+
+const PLAIN: Look = { rule: 0.6 };
+
+/** A resume's parts, set in `faces` at Plain's measures in `look`: its header, then its sections. */
+export interface Parts {
+  readonly header: readonly Block[];
+  readonly body: readonly Block[];
+}
+
+/** `profile`'s parts as Plain sets them, in `faces`, in the colours and rule of `look`. */
+export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look = PLAIN): Parts {
+  const run = (text: string, face: Face, { size }: Type, link?: string, colour?: Colour): Run => ({
+    text,
+    face,
+    size,
+    ...(link === undefined ? {} : { link }),
+    ...(colour === undefined ? {} : { colour }),
+  });
   const line = (runs: Run[], { leading }: Type, keepWithNext = false): Paragraph => ({
     kind: 'paragraph',
     runs,
@@ -68,9 +91,14 @@ export function plain(profile: Profile, { regular, bold }: Faces): SetResume {
       ? []
       : [
           space(18),
-          line([run(name, bold, TYPE.heading)], TYPE.heading, true),
+          line([run(name, bold, TYPE.heading, undefined, look.headings)], TYPE.heading, true),
           space(2),
-          { kind: 'rule', thickness: 0.6, keepWithNext: true },
+          {
+            kind: 'rule',
+            thickness: look.rule,
+            keepWithNext: true,
+            ...(look.headings === undefined ? {} : { colour: look.headings }),
+          },
           space(7),
           ...body,
         ];
@@ -113,19 +141,22 @@ export function plain(profile: Profile, { regular, bold }: Faces): SetResume {
 
   const { contact } = profile;
   const pieces = contactOf(profile);
+  const ink = look.header;
   const header: Block[] = [
-    ...(contact.fullName === '' ? [] : [line([run(contact.fullName, bold, TYPE.name)], TYPE.name)]),
+    ...(contact.fullName === ''
+      ? []
+      : [line([run(contact.fullName, bold, TYPE.name, undefined, ink)], TYPE.name)]),
     ...(profile.headline === ''
       ? []
-      : [line([run(profile.headline, regular, TYPE.headline)], TYPE.headline)]),
+      : [line([run(profile.headline, regular, TYPE.headline, undefined, ink)], TYPE.headline)]),
     ...(pieces.length === 0
       ? []
       : [
           space(4),
           line(
             pieces.flatMap(({ text, link }, at) => [
-              ...(at === 0 ? [] : [run(' \u00B7 ', regular, TYPE.contact)]),
-              run(text, regular, TYPE.contact, link),
+              ...(at === 0 ? [] : [run(' \u00B7 ', regular, TYPE.contact, undefined, ink)]),
+              run(text, regular, TYPE.contact, link, ink),
             ]),
             TYPE.contact,
           ),
@@ -139,8 +170,7 @@ export function plain(profile: Profile, { regular, bold }: Faces): SetResume {
   const uncategorised = categories.get('') ?? [];
   categories.delete('');
 
-  const main: Block[] = [
-    ...header,
+  const body: Block[] = [
     ...section(
       'Summary',
       profile.summary === '' ? [] : [line([run(profile.summary, regular, TYPE.body)], TYPE.body)],
@@ -229,6 +259,12 @@ export function plain(profile: Profile, { regular, bold }: Faces): SetResume {
     ),
   ];
 
+  return { header, body };
+}
+
+/** `profile` set as Plain sets it, in `faces`: one column, its header at the top. */
+export function plain(profile: Profile, faces: Faces): SetResume {
+  const { header, body } = partsOf(profile, faces);
   const paper = paperFor(profile);
   const frame = {
     x: SIDES,
@@ -236,5 +272,6 @@ export function plain(profile: Profile, { regular, bold }: Faces): SetResume {
     width: paper.width - 2 * SIDES,
     height: paper.height - 2 * ENDS,
   };
+  const main = [...header, ...body];
   return { layout: { paper, first: { main: frame }, rest: { main: frame } }, flows: { main } };
 }

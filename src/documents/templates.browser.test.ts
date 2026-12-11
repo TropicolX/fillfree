@@ -1,17 +1,18 @@
 import { getDocument } from 'pdfjs-dist';
 import { describe, expect, it } from 'vitest';
 import { readPdf } from '../resume/pdf';
+import { banner } from './banner';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { pagesOf } from './pages';
 import { pdfOf } from './pdf';
 import { plain } from './plain';
 import { LINNEA } from './resume.fixture';
 
-/** Linnea's resume in Plain, as a PDF. */
-const pdf = async () => {
-  const { layout, flows } = plain(LINNEA, INTER_FOR_TESTS);
-  return pdfOf(pagesOf(layout, flows).pages);
-};
+/** Each template, by name. */
+const TEMPLATES = [
+  ['Plain', plain],
+  ['Banner', banner],
+] as const;
 
 /** The PDF's text in the order it holds it, page after page, as a basic ATS parse reads it. */
 const textOf = async (bytes: Uint8Array): Promise<string> => {
@@ -39,7 +40,13 @@ const SECTIONS = [
   'Languages',
 ];
 
-describe('a resume in Plain, as an ATS reads it', () => {
+describe.each(TEMPLATES)('a resume in %s, as an ATS reads it', (_, template) => {
+  /** Linnea's resume in the template, as a PDF. */
+  const pdf = async () => {
+    const { layout, flows } = template(LINNEA, INTER_FOR_TESTS);
+    return pdfOf(pagesOf(layout, flows).pages);
+  };
+
   it('keeps its sections in order and its contact details whole, in the PDF’s order', async () => {
     const text = await textOf(await pdf());
     for (const detail of [
