@@ -158,6 +158,10 @@ function salaryFit(field: Field, answer: SalaryAnswer): Fit | undefined {
 const topicOf: Partial<Record<NeverGuessed, Standing['topic']>> = {
   relocation: 'moving',
   gender: 'gender',
+  // Until it has a saved answer of its own: "prefer not to say" to their gender declines this
+  // too, as it did while this was read as a gender question; a gender itself fits none of its
+  // choices, so it's theirs.
+  transgender: 'gender',
   ethnicity: 'ethnicity',
   disability: 'disability',
   'veteran-status': 'veteran',

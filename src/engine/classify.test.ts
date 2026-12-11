@@ -141,6 +141,11 @@ describe('classifying a field', () => {
       ['Are you Hispanic or Latino?', 'ethnicity'],
       ['Race / Ethnicity', 'ethnicity'],
       ['Sexual orientation', 'sexual-orientation'],
+      ['Do you consider yourself part of the LGBTQ+ community?', 'lgbtq'],
+      ['Are you a person of transgender experience?', 'transgender'],
+      ['Pick up to two ethnicities that describe you best.', 'ethnicity'],
+      ['Do you identify as a person of color?', 'ethnicity'],
+      ['What is your religion or belief?', 'religion'],
       ['Pronouns', 'pronouns'],
       ['Disability status', 'disability'],
       ['Protected veteran status', 'veteran-status'],
@@ -172,7 +177,7 @@ describe('classifying a field', () => {
     );
     // A group's question counts, as a self-identification section's does.
     expect(topicOf('Yes', { kind: 'checkbox', group: 'Do you identify as transgender?' })).toBe(
-      'gender',
+      'transgender',
     );
   });
 

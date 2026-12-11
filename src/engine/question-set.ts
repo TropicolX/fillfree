@@ -259,9 +259,22 @@ const WORDINGS: readonly SetQuestion[] = [
   ...of('select', 'start-date', 'When can you start?', 'Availability to join'),
   ...of('date', 'start-date', 'Earliest date to start'),
   ...of('combobox', 'gender', 'What is your gender identity?', 'Sex'),
-  ...of('choice', 'gender', 'Do you identify as transgender?'),
+  // Transgender experience is asked on its own, not as their gender.
+  ...of('choice', 'transgender', 'Do you identify as transgender?', 'Are you a trans person?'),
+  ...of('combobox', 'transgender', 'Do you have transgender experience?'),
   ...of('combobox', 'ethnicity', 'Race/Ethnicity', 'Ethnic origin'),
+  // In the plural, as a list that takes several does, and as colour.
+  ...of('checkboxes', 'ethnicity', 'Pick the ethnicities that describe you'),
+  ...of('choice', 'ethnicity', 'Do you consider yourself a person of colour?', 'Are you BIPOC?'),
   ...of('select', 'sexual-orientation', 'Sexual orientation'),
+  ...of(
+    'choice',
+    'lgbtq',
+    'Are you part of the LGBTQIA+ community?',
+    'Do you identify as 2SLGBTQ+?',
+  ),
+  ...of('select', 'religion', 'Religion or belief', 'What is your religion?'),
+  ...of('choice', 'religion', 'Are you religious?'),
   ...text('pronouns', 'Pronouns', 'What are your pronouns?'),
   ...of('combobox', 'disability', 'Do you have a disability?'),
   ...of('choice', 'disability', 'Do you consider yourself disabled?'),
