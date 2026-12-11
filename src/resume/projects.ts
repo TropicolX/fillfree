@@ -38,8 +38,13 @@ export function projectOf(block: Block): {
 /** A credential or licence number: after its keyword, and holding a digit, so "Class A" isn't one. */
 const CREDENTIAL =
   /\b(?:[Cc]redential(?:\s+(?:ID|Id|id))?|[Ll]icen[cs]e(?:\s+(?:[Nn]o\.?|[Nn]umber))?)\s*[:#.]?\s*((?=[A-Za-z-]*\d)[A-Za-z0-9][A-Za-z0-9-]{3,})\b/;
-/** A date at the end of a line, after a comma, a dash or a bracket: ", March 2024", "(2022)". */
-const TRAILING_DATE = /(?:,|\s[—–-]|\()\s*((?:[a-z]+\.?\s+)?(?:19|20)\d{2})\)?\s*$/i;
+/**
+ * A date at the end of a line, after a comma, a dash, a bracket or a column gap: ", March 2024",
+ * "(2022)", "⇥2016".
+ */
+const TRAILING_DATE = /(?:,|\t|\s[—–-]|\()\s*((?:[a-z]+\.?\s+)?(?:19|20)\d{2})\)?\s*$/i;
+/** A date at the start of a line, before a column gap, as a dates column sets it: "Oct 2017⇥". */
+const LEADING_DATE = /^((?:[a-z]+\.?\s+)?(?:19|20)\d{2})\t\s*/i;
 
 export interface Certification {
   name: string;
@@ -74,8 +79,11 @@ export function certificationOf(
   const credential = CREDENTIAL.exec(text);
   if (credential) text = text.replace(credential[0], '');
   text = text.replace(/[\s,·|—–-]+$/, '');
-  const dated = TRAILING_DATE.exec(text);
-  const range = dated ? readRange(dated[1] ?? '') : undefined;
+  const leading = LEADING_DATE.exec(text);
+  const first = leading ? readRange(leading[1] ?? '') : undefined;
+  if (leading && first) text = text.slice(leading[0].length);
+  const dated = first ? null : TRAILING_DATE.exec(text);
+  const range = first ?? (dated ? readRange(dated[1] ?? '') : undefined);
   if (dated && range) text = text.slice(0, dated.index);
   text = text.replace(/[\s,·|—–-]+$/, '').trim();
   const bracketed = issuerInBrackets(text);
