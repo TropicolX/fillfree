@@ -8,3 +8,9 @@ import type { Colour } from './lines';
 
 /** Ink: what text and rules print in unless a template says otherwise. */
 export const BLACK: Colour = '#000000';
+
+/** Text on a band of colour. */
+export const WHITE: Colour = '#ffffff';
+
+/** Banner's band, headings and rules: deep navy, 11.5 to 1 against white. */
+export const NAVY: Colour = '#1f3b57';
