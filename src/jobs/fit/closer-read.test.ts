@@ -125,16 +125,33 @@ describe('a read, checked', () => {
     expect(checked.needs).toEqual(['Fluent Norwegian']);
   });
 
+  it('checks the first word of a need, and of a sentence unless sentences open with it', () => {
+    const checked = checkedRead(
+      read({
+        read: 'Kubernetes is missing from your profile. Overall, you fit well. You’ve 8 years.',
+        needs: ['Kubernetes experience', 'Radar skills'],
+      }),
+      POSTING,
+      THEIRS,
+    );
+    expect(checked.sentences).toEqual(['Overall, you fit well.', 'You’ve 8 years.']);
+    expect(checked.needs).toEqual(['Radar skills']);
+  });
+
   it('keeps three of each at most, each once', () => {
     const checked = checkedRead(
       read({
-        read: 'One. Two. Two. Three. Four.',
+        read: 'You fit. You fit. Your radar work counts. Your AIS work counts. Your pilotage counts.',
         needs: ['radar', 'Radar', 'pilotage', 'route planning', 'harbour work'],
       }),
       POSTING,
       THEIRS,
     );
-    expect(checked.sentences).toEqual(['One.', 'Two.', 'Three.']);
+    expect(checked.sentences).toEqual([
+      'You fit.',
+      'Your radar work counts.',
+      'Your AIS work counts.',
+    ]);
     expect(checked.needs).toEqual(['radar', 'pilotage', 'route planning']);
   });
 

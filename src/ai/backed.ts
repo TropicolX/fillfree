@@ -30,13 +30,14 @@ export function foundIn(passage: string, text: string): string | undefined {
 
 /**
  * What in some words must come from what was read: every figure, and every word with a capital
- * past the first, which names something (a place, a product, a company).
+ * past the first, which names something (a place, a product, a company). With `first`, the first
+ * word too, where its capital may be a name's and not just the sentence's.
  */
-export const claims = (words: string): string[] =>
+export const claims = (words: string, { first = false } = {}): string[] =>
   words.split(' ').flatMap((word, index) => {
     const bare = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
     if (/\p{N}/u.test(bare)) return [bare];
-    return index > 0 && /^\p{Lu}/u.test(bare) ? [bare] : [];
+    return (first || index > 0) && /^\p{Lu}/u.test(bare) ? [bare] : [];
   });
 
 /** Whether a figure or a name is in a text as a whole word: "12" isn't in "120". */

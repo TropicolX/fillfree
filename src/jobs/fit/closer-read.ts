@@ -111,6 +111,28 @@ const sentencesOf = (read: string): string[] =>
 const wordCount = (words: string) => words.split(' ').length;
 
 /**
+ * The words a read's sentences open with that name nothing, so their capital is the sentence's:
+ * any other first word is checked as a name would be ("Kubernetes is missing from your profile").
+ */
+const OPENERS = new Set(
+  (
+    'you your you’re you’ve you’d you’ll yours the this that these those it its it’s there here ' +
+    'what where while with both as at in on for from by to a an and but so overall still also ' +
+    'however although though since most many some one not no nothing few if only all each even ' +
+    'beyond apart besides otherwise then now yet after before given plus'
+  ).split(' '),
+);
+
+/** Whether some words open with one of `OPENERS`, as it's spelt with either kind of apostrophe. */
+const opens = (words: string) =>
+  OPENERS.has(
+    (words.split(' ')[0] ?? '')
+      .toLowerCase()
+      .replace(/'/g, '’')
+      .replace(/[,:;]$/, ''),
+  );
+
+/**
  * What of their AI's read fillfree stands behind: a sentence, fit or need is kept only
  * where each figure and name in it is in what it read, a need's in the posting; a fit only where
  * its passage is in the posting word for word, kept as the posting has it. Each part at most
@@ -119,8 +141,10 @@ const wordCount = (words: string) => words.split(' ').length;
 export function checkedRead(found: ModelRead, posting: string, profile: string): CloserRead {
   const both = compared(`${posting}\n${profile}`);
   const theirs = compared(posting);
-  const backed = (words: string, by: string) =>
-    claims(words).every((claim) => within(by, compared(claim)));
+  // A first word counts unless a sentence opens with it; a need's always does, as a need is a
+  // few words, often a name first ("Kubernetes experience").
+  const backed = (words: string, by: string, first = !opens(words)) =>
+    claims(words, { first }).every((claim) => within(by, compared(claim)));
   const kept = <T>(all: readonly T[], keep: (each: T) => boolean, key: (each: T) => string) => {
     const seen = new Set<string>();
     return all
@@ -149,7 +173,7 @@ export function checkedRead(found: ModelRead, posting: string, profile: string):
   );
   const needs = kept(
     found.needs.map(flat).filter((need) => need !== ''),
-    (need) => wordCount(need) <= MOST_NEED_WORDS && backed(need, theirs),
+    (need) => wordCount(need) <= MOST_NEED_WORDS && backed(need, theirs, true),
     (need) => need,
   );
   const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]);
