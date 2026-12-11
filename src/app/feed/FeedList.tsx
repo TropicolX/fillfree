@@ -36,6 +36,7 @@ export function FeedList({
   add,
   scores,
   addressOf,
+  current,
   focusOn,
   onFocused,
 }: {
@@ -43,6 +44,8 @@ export function FeedList({
   since: number;
   /** Where each job's detail is, its title a link there. */
   addressOf: (id: string) => string;
+  /** The job open beside the list, shown as chosen. */
+  current?: string | undefined;
   /** A job whose title takes focus once its row is drawn: the one just closed. */
   focusOn?: string | undefined;
   /** Says the job's title has taken focus, or that it has no row to take it. */
@@ -89,7 +92,7 @@ export function FeedList({
         return (
           <li
             key={job.id}
-            className={styles['row']}
+            className={job.id === current ? `${styles['row']} ${styles['current']}` : styles['row']}
             style={{ top: index * height }}
             aria-setsize={jobs.length}
             aria-posinset={index + 1}
@@ -104,7 +107,11 @@ export function FeedList({
             <div className={styles['job']}>
               <p className={styles['title']}>
                 {job.createdAt > since && <span className={styles['new']}>New</span>}
-                <a href={addressOf(job.id)} className={styles['open']}>
+                <a
+                  href={addressOf(job.id)}
+                  className={styles['open']}
+                  aria-current={job.id === current ? 'page' : undefined}
+                >
                   {job.title}
                 </a>
               </p>

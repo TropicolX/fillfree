@@ -212,7 +212,37 @@
   max-width: var(--measure);
 }
 
-/* "Back to jobs", a link in the muted text with a chevron, on a target's height. */
+/* From 1440px, the list and the job open beside it, which stays in view as the list scrolls
+   and scrolls on its own, a rule between them. Its scroll keeps room for a focus ring at its top
+   and end. */
+.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--measure));
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.detailBeside {
+  --focus-room: calc(var(--focus-width) + var(--focus-offset));
+
+  position: sticky;
+  top: calc(var(--space-6) - var(--focus-room));
+  max-height: calc(100dvh - 2 * var(--space-6));
+  margin-block-start: calc(-1 * var(--focus-room));
+  padding-block: var(--focus-room);
+  padding-inline-start: var(--space-8);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-inline-start: var(--border-hairline) solid var(--panel-divider);
+}
+
+/* The job open beside the list, on the page's canvas. */
+.current {
+  background: var(--canvas);
+}
+
+/* "Back to jobs", a link in the muted text with a chevron, on a target's height; "Close" with a
+   cross beside the list. */
 .back {
   display: inline-flex;
   gap: var(--space-1);
