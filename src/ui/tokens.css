@@ -216,6 +216,7 @@
   --select-name-min: 180px; /* added: the narrowest it gets before what's beside it goes under it */
   --filter-list-width: 320px; /* added: the widest a filter's list gets */
   --currency-width: 112px; /* added: a select of currency codes, "USD" and its chevron */
+  --thumbnail-width: 112px; /* added: a template's card on the Documents page, its first page */
   --count-height: 20px; /* added: a count beside a page's name in the dashboard's rail */
   --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
   --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
@@ -307,6 +308,7 @@
   --border-hairline: 1px;
   --border-control: 1.5px;
   --border-fill-ring: 2px; /* added: the ring round the field fillfree is filling (DESIGN 7) */
+  --border-chosen: 2px; /* added: the ring round a chosen card, as a template on Documents */
 
   /* Control states (added): hover and press lay a veil of the control's own text colour over its
      fill, so they work on every fill in both themes. */

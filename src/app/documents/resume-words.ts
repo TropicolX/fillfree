@@ -11,11 +11,11 @@ export function nameOf(profile: Profile): string | undefined {
   return name === '' ? undefined : name;
 }
 
-/** "Plain · A4 · 2 pages": the resume's template, its paper, and how many pages it runs to. */
-export function summaryOf(pages: readonly Page[]): string {
+/** "Banner · A4 · 2 pages": the resume's template, its paper, and how many pages it runs to. */
+export function summaryOf(template: string, pages: readonly Page[]): string {
   const paper = pages[0]?.paper.width === LETTER.width ? 'Letter' : 'A4';
   const count = pages.length === 1 ? '1 page' : `${pages.length.toLocaleString()} pages`;
-  return `Plain · ${paper} · ${count}`;
+  return `${template} · ${paper} · ${count}`;
 }
 
 /** What the PDF is saved as: "Linnea Haverkamp resume.pdf", or "Resume.pdf" without a name. */

@@ -6,8 +6,8 @@ import { putRecord, readStore } from './storage';
 /*
  * The Documents page in the built extension: the profile in use set as a resume in the extension's
  * own copy of Inter, its PDF saved as a download, and a way to a resume where none was read,
- * through setup's resume and "check your profile" and back, and another profile's resume chosen
- * there without changing the one forms get.
+ * through setup's resume and "check your profile" and back, another profile's resume chosen
+ * there without changing the one forms get, and a template chosen and kept.
  */
 
 /** "Plain · A4 · 1 page", whatever the paper and the length. */
@@ -109,4 +109,23 @@ test('shows another profile’s resume when chosen, and opens that one on Profil
   );
   await expect(page.getByRole('button', { name: /\bProfile\b/u })).toContainText('Pilotage roles');
   expect(await storedSetting(page, 'profileInUse')).toBe(profileId);
+});
+
+test('sets the resume in the template chosen, and keeps it for next time', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents`);
+  const template = (name: string) => page.getByRole('radio', { name });
+  await expect(template('Plain')).toBeChecked();
+
+  await page.getByRole('radiogroup', { name: 'Template' }).getByText('Banner').click();
+  await expect(page.getByText(/^Banner · (A4|Letter) · \d+ pages?$/u)).toBeVisible();
+  await expect.poll(() => storedSetting(page, 'resumeTemplate')).toBe('banner');
+
+  await page.reload();
+  await expect(template('Banner')).toBeChecked();
+  await expect(page.getByText(/^Banner · /u)).toBeVisible();
 });

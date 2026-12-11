@@ -259,6 +259,8 @@ async function start() {
       list: () => profileNames(profileStores),
       open: async (profileId) => (await readProfile(profileStores, profileId))?.profile ?? null,
       faces: documentFaces,
+      chosenTemplate: () => settings.get('resumeTemplate'),
+      keepTemplate: (template) => settings.set('resumeTemplate', template),
       save: saveFile,
       addResume: () => {
         location.assign(browser.runtime.getURL(DOCUMENTS_RESUME_VISIT));

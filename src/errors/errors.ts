@@ -224,7 +224,7 @@ export const ERRORS = {
   resumeUnshown: {
     code: 'E139',
     cause:
-      'The Documents page couldn’t read the profile in use, or the typeface its resume is set in.',
+      'The Documents page couldn’t read the profile in use or the typeface its resume is set in, or couldn’t set it in the template chosen.',
     words: 'fillfree couldn’t show your resume. Reload the page to try again.',
   },
   resumeUnsaved: {
@@ -236,6 +236,11 @@ export const ERRORS = {
     code: 'E141',
     cause: 'A profile chosen on the Documents page couldn’t be read.',
     words: 'fillfree couldn’t show that profile’s resume. Try again.',
+  },
+  templateUnkept: {
+    code: 'E142',
+    cause: 'A template chosen on the Documents page couldn’t be kept, so the one before it stays.',
+    words: 'fillfree couldn’t change your template. Try again.',
   },
   signOutUnconfirmed: {
     code: 'E220',

@@ -6,6 +6,7 @@ import { AT_ONCE } from '../queue/at-once';
 import { Employer } from '../feed/employer-board';
 import { STARTER_EMPLOYERS } from '../feed/starter';
 import { CountryCode } from '../bank/standing';
+import { TEMPLATE_IDS, type TemplateId } from '../documents/template-ids';
 import { SavedSearches } from '../jobs/saved-searches';
 import { QUESTION_KINDS, type QuestionKind } from '../questions/kind-names';
 import { RESUME_TEXT_LIMIT, ResumeSummary } from '../resume/summary';
@@ -69,6 +70,11 @@ const SETTINGS = {
    * what code missed (SPEC 4.1, step 3). The next resume replaces it.
    */
   resumeText: { schema: z.string().max(RESUME_TEXT_LIMIT).nullable(), fallback: null },
+  /**
+   * The template every profile's resume is set in on the Documents page (SPEC 4.5): Plain until
+   * the person picks another. One for every profile, as most people want one look.
+   */
+  resumeTemplate: { schema: z.enum(TEMPLATE_IDS), fallback: 'plain' as TemplateId },
   /** How far the agent goes by itself (SPEC 4.9): "review before submit" until the person says. */
   agentMode: { schema: z.enum(MODES), fallback: DEFAULT_POLICY.mode },
   /**

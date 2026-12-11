@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { drawnText, stretchesOf } from '../../documents/fonts';
 import type { PlacedText } from '../../documents/flow';
 import type { Colour } from '../../documents/lines';
@@ -10,24 +11,27 @@ interface PagePreviewProps {
   readonly page: Page;
   /** The faces the page is set in, to tell bold from regular. */
   readonly faces: Faces;
-  /** What a screen reader calls the page, as "Page 1 of 2". */
-  readonly label: string;
+  /**
+   * What a screen reader calls the page, as "Page 1 of 2". Without one the page is a picture of
+   * itself, as a template's thumbnail is, and hidden from assistive tech.
+   */
+  readonly label?: string;
 }
 
 /**
  * A page of a document as it prints, drawn as SVG in points: each run of text where the PDF sets
  * it, in the same files of the same typeface (`document-fonts.css`) and with the same stand-ins
  * for characters they lack, and each rule as a bar. Its text stays text, for a screen reader to
- * read in the order it's set.
+ * read in the order it's set. It's drawn again only when its page or faces change, not each time
+ * a template's thumbnail comes in beside it.
  */
-export function PagePreview({ page, faces, label }: PagePreviewProps) {
+export const PagePreview = memo(function PagePreview({ page, faces, label }: PagePreviewProps) {
   const { paper, placed } = page;
   return (
     <svg
       className={styles['page']}
       viewBox={`0 0 ${String(paper.width)} ${String(paper.height)}`}
-      role="group"
-      aria-label={label}
+      {...(label === undefined ? { 'aria-hidden': true } : { role: 'group', 'aria-label': label })}
     >
       <rect className={styles['paper']} width={paper.width} height={paper.height} />
       {placed.map((item, at) =>
@@ -47,7 +51,7 @@ export function PagePreview({ page, faces, label }: PagePreviewProps) {
       )}
     </svg>
   );
-}
+});
 
 /** Ink of a colour other than black, over the stylesheet's. */
 const inkOf = (colour: Colour | undefined) => (colour === undefined ? undefined : { fill: colour });
