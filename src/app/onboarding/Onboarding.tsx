@@ -252,8 +252,8 @@ export function Onboarding({
     },
     [importResume, into, readWithAi],
   );
-  // Opened from settings to connect an AI, or from Profiles or Documents to add a resume, this is
-  // a visit, not setup going on.
+  // Opened from settings to connect an AI or change saved answers, or from Profiles or Documents
+  // to add a resume, this is a visit, not setup going on.
   const visit = visitFrom(location.search);
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
@@ -298,6 +298,10 @@ export function Onboarding({
     location.assign(
       browser.runtime.getURL(profilesShowing(into === undefined ? undefined : (readInto ?? into))),
     );
+  };
+  /** Back to Settings, which opened the step for a visit. */
+  const toSettings = () => {
+    location.assign(browser.runtime.getURL('/dashboard.html#/settings'));
   };
   /** On a visit to add a resume, the top bar's way out leads back where it came from. */
   const outOfVisit = forResume
@@ -357,9 +361,8 @@ export function Onboarding({
   if (current === 'ai') {
     // On a visit from settings, the step leads back there, not on through setup.
     const goOn = () => {
-      location.assign(
-        fromSettings ? browser.runtime.getURL('/dashboard.html#/settings') : addressOf('profile'),
-      );
+      if (fromSettings) toSettings();
+      else location.assign(addressOf('profile'));
     };
     return (
       <StepPage
@@ -509,7 +512,8 @@ export function Onboarding({
             step="answers"
             done={done}
             justFinished={answersJustFinished}
-            onSkip={openDashboard}
+            onSkip={fromSettings ? toSettings : openDashboard}
+            {...(fromSettings ? { skipWords: 'Back to settings' } : {})}
           />
         }
         onFinished={(now) => {
@@ -519,9 +523,11 @@ export function Onboarding({
         onContinue={(all) => {
           // Finished once each question is answered or left for a form; else "finish setting up" keeps it.
           void (all ? finish('answers') : Promise.resolve()).then(() => {
-            location.assign(addressOf('pin'));
+            if (fromSettings) toSettings();
+            else location.assign(addressOf('pin'));
           });
         }}
+        {...(fromSettings ? { continueWords: 'Back to settings' } : {})}
       />
     );
   }

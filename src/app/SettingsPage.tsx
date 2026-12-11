@@ -9,6 +9,7 @@ import { HowYouWrite } from './settings/HowYouWrite';
 import { JobFeed } from './settings/JobFeed';
 import { MicrophoneSetting } from './settings/MicrophoneSetting';
 import { QuestionsNotAsked } from './settings/QuestionsNotAsked';
+import { SavedAnswersSetting } from './settings/SavedAnswersSetting';
 import { Sites } from './settings/Sites';
 import { Usage } from './settings/Usage';
 import { YourAi } from './settings/YourAi';
@@ -23,10 +24,10 @@ const THEMES: readonly { id: ThemePreference; title: string }[] = [
 ];
 
 /**
- * Settings: the person's AI, what fillfree asked of it, how far it goes when it applies, the
- * kinds of question it leaves to them, how it writes as them, the feed, the sites it may use,
- * appearance, their data, a way to report a problem, and last a line on fillfree itself: its
- * version, its licence and the third-party notices, both of which ship in the build.
+ * Settings: the person's AI, what fillfree asked of it, how far it goes when it applies, their
+ * saved answers, the kinds of question it leaves to them, how it writes as them, the feed, the
+ * sites it may use, appearance, their data, a way to report a problem, and last a line on fillfree
+ * itself: its version, its licence and the third-party notices, both of which ship in the build.
  */
 export function SettingsPage({
   connections,
@@ -39,6 +40,7 @@ export function SettingsPage({
   data,
   agent,
   notAsked,
+  savedAnswers,
   voice,
   employers,
   sites,
@@ -59,6 +61,7 @@ export function SettingsPage({
       />
       <Usage usage={usage} connections={connections} />
       <ApplyingForYou {...agent} />
+      <SavedAnswersSetting {...savedAnswers} />
       <QuestionsNotAsked {...notAsked} />
       <HowYouWrite {...voice} />
       <JobFeed {...employers} />

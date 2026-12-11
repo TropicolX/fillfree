@@ -25,37 +25,7 @@ import { GroupsCard } from './GroupsCard';
 import { MoreCard } from './MoreCard';
 import { labelOf, SavedAnswers } from './SavedAnswers';
 import styles from './answer-once.module.css';
-
-/**
- * The questions this step asks after where the person can already work, in order: everywhere else
- * first, which only means something after that list.
- */
-const QUESTIONS: readonly { topic: StandingTopic; leaveOut?: string }[] = [
-  { topic: 'elsewhere' },
-  { topic: 'moving' },
-  { topic: 'start' },
-  { topic: 'salary' },
-  { topic: 'gender' },
-  { topic: 'ethnicity' },
-  { topic: 'disability' },
-  { topic: 'veteran' },
-  { topic: 'orientation' },
-  { topic: 'transgender' },
-  { topic: 'religion' },
-  { topic: 'pronouns' },
-];
-
-/**
- * The self-ID questions most forms ask, which "prefer not to say to all of these" on any of them
- * answers, those not yet answered.
- */
-const SELF_ID: readonly StandingTopic[] = ['gender', 'ethnicity', 'disability', 'veteran'];
-
-/**
- * The self-ID questions fewer forms ask, the same way. Until one is answered they stand as one card,
- * "More about you", and its "Answer them now" brings theirs.
- */
-const MORE: readonly StandingTopic[] = ['orientation', 'transgender', 'religion', 'pronouns'];
+import { MORE, moreAsOne, QUESTIONS, SELF_ID, stillToAnswer } from './answer-once-questions';
 
 /** The questions a self-ID card's "prefer not to say to all of these" answers: its own group. */
 const groupOf = (topic: StandingTopic) =>
@@ -133,6 +103,7 @@ export function AnswerOnce({
   profiles,
   onFinished,
   onContinue,
+  continueWords = 'Continue',
 }: {
   bar: ReactNode;
   bank: Pick<BankRepository, 'standingAnswers' | 'saveStanding' | 'saveWorkRights'>;
@@ -146,6 +117,8 @@ export function AnswerOnce({
   onFinished: (now: boolean) => void;
   /** Goes on to the next step; `all` says whether every question was answered or left. */
   onContinue: (all: boolean) => void;
+  /** The way on's words: "Back to settings" when settings opened the step. */
+  continueWords?: string;
 }) {
   const [saved, setSaved] = useState<readonly Standing[] | undefined>();
   const [later, setLater] = useState<readonly string[] | undefined>();
@@ -268,14 +241,9 @@ export function AnswerOnce({
       ? questions.find(({ key }) => !answered(key) && !left(key))
       : questions.find(({ key }) => key === again);
   // The questions of MORE stand as one, "More about you", until its "Answer them now" on this
-  // visit, or until one of them is answered or left on its own, as only its cards can; its card
-  // asks in place of the first of them. Left together, by its "Ask me when it comes up", they're
-  // still one.
-  const leftOfMore = MORE.filter((topic) => left(topic)).length;
-  const asOne =
-    !opened &&
-    MORE.every((topic) => !answered(topic)) &&
-    (leftOfMore === 0 || leftOfMore === MORE.length);
+  // visit, or until one of them is answered or left on its own; its card asks in place of the first
+  // of them.
+  const asOne = moreAsOne({ saved: saved ?? [], later: later ?? [] }, opened);
   const onMore = again === undefined && asOne && next !== undefined && MORE.includes(next.topic);
   /** What they said to a question, shown on its card while they change it, chosen and in words. */
   const currentOf = (key: string) => {
@@ -298,21 +266,19 @@ export function AnswerOnce({
   const count = `${String(shown.length)} of ${String(total)}`;
   // What's still to come on this step, under what's saved: the card asking now first. A question
   // left for a form is done with here, so it isn't one of them. It waits, as the card does, for
-  // what was saved, what was left and where they can work, each read on its own. The questions of
-  // MORE come last, so while they stand as one, their row goes last.
-  const open = questions.filter(({ key }) => !answered(key) && !left(key));
+  // what was saved, what was left and where they can work, each read on its own.
   const pending =
     saved === undefined || later === undefined || workIn === undefined
       ? []
-      : [
-          ...(workOpen ? [{ key: 'work', label: 'Right to work' }] : []),
-          ...open
-            .filter(({ topic }) => !asOne || !MORE.includes(topic))
-            .map(({ key, topic }) => ({ key, label: questionOf(topic).label })),
-          ...(asOne && open.some(({ topic }) => MORE.includes(topic))
-            ? [{ key: 'more', label: 'More about you' }]
-            : []),
-        ];
+      : stillToAnswer({ saved, later, workIn }, opened).map((key) => ({
+          key,
+          label:
+            key === 'work'
+              ? 'Right to work'
+              : key === 'more'
+                ? 'More about you'
+                : questionOf(key).label,
+        }));
 
   /**
    * Runs one change of answers at a time, so a quick second key can't answer a card twice. The
@@ -440,6 +406,9 @@ export function AnswerOnce({
       await leave(MORE);
       setSaid('More about you: fillfree will ask when a form does.');
     });
+
+  // The questions neither answered nor left, which "Skip the rest" leaves for a form.
+  const open = questions.filter(({ key }) => !answered(key) && !left(key));
 
   /**
    * Leaves every open question for a form and goes on, the step finished. Through `once`, so not
@@ -620,7 +589,7 @@ export function AnswerOnce({
                           onContinue(true);
                         }}
                       >
-                        Continue
+                        {continueWords}
                       </Button>
                     </div>
                   </>
@@ -680,7 +649,7 @@ export function AnswerOnce({
                 onContinue(!stillOpen);
               }}
             >
-              Continue
+              {continueWords}
             </Button>
           )}
           <Button variant="link" onPress={() => void skipRest()}>

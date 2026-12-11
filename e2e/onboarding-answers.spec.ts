@@ -421,6 +421,46 @@ test('a question left for a form stays left: “Prefer not to say to all of thes
   );
 });
 
+test('opened from settings’ “Saved answers”, it asks what isn’t answered yet and leads back there', async ({
+  page,
+  extensionId,
+}) => {
+  // Set up before ethnicity and the rest of self-ID were asked: everything else answered or left.
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'workIn', []);
+  await putSetting(page, 'answersAskLater', [
+    'elsewhere',
+    'moving',
+    'start',
+    'salary',
+    'gender',
+    'disability',
+    'veteran',
+  ]);
+  await page.reload();
+  const section = page.getByRole('region', { name: 'Saved answers' });
+  await expect(section).toContainText('2 not answered yet.');
+  await section.getByRole('link', { name: 'See and change them' }).click();
+
+  await expect(question(page, 'Which of these describe you?')).toBeVisible();
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: 'Back to settings' }),
+  ).toBeVisible();
+  await page.keyboard.press('8');
+  await expect(question(page, MORE)).toBeFocused();
+  await page.getByRole('button', { name: 'Ask me when it comes up' }).click();
+  await expect(question(page, 'That’s all of them.')).toBeFocused();
+  await page
+    .getByRole('region', { name: 'That’s all of them.' })
+    .getByRole('button', { name: 'Back to settings' })
+    .click();
+
+  await expect(page).toHaveURL(/dashboard\.html#\/settings$/);
+  // Each is answered or left now, so there's no count to give.
+  await expect(section.getByRole('link', { name: 'See and change them' })).toBeVisible();
+  await expect(section).not.toContainText('not answered yet');
+});
+
 test('asks ethnicity as groups to tick, all that apply, saved with “Save”, and brings them back ticked to change', async ({
   page,
   extensionId,

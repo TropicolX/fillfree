@@ -22,6 +22,7 @@ import type { AgentSettingsServices } from './settings/ApplyingForYou';
 import type { KeyChange } from './settings/ChangeKey';
 import type { HowYouWriteServices } from './settings/HowYouWrite';
 import type { NotAskedServices } from './settings/QuestionsNotAsked';
+import type { SavedAnswersServices } from './settings/SavedAnswersSetting';
 import type { JobFeedServices } from './settings/JobFeed';
 import type { ModelChange } from './settings/ChangeModel';
 import type { DataServices } from './settings/YourData';
@@ -89,6 +90,8 @@ export interface PageServices {
   agent: AgentSettingsServices;
   /** The kinds of question turned off on a card, as settings lists them to ask again. */
   notAsked: NotAskedServices;
+  /** "Answer once"'s questions, as settings' "Saved answers" opens them and counts what's left. */
+  savedAnswers: SavedAnswersServices;
   /** How fillfree writes as them, as settings' "How fillfree writes as you" shows and changes it. */
   voice: HowYouWriteServices;
   /** The employers whose boards the feed reads, as settings' "Job feed" edits them. */
