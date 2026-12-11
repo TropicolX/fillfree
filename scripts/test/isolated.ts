@@ -4,7 +4,8 @@
  * importing its modules again, and locally the suite took 30 seconds isolated and about 6 split
  * like this. A file that touches state a worker keeps from one file to the next still runs alone,
  * found by what it names: the fake IndexedDB, WXT's fake browser, the logger's sink, or one of the
- * browser's APIs.
+ * browser's APIs. So does a file that mocks a module, as a mock takes only in a graph that hasn't
+ * loaded the module yet.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -12,8 +13,8 @@ import { join, sep } from 'node:path';
 /** Where the Node project's test files are, as `vitest.config.ts` includes them. */
 const DIRS = ['src', 'lint', 'scripts'];
 
-/** What a test file names when it touches state its worker keeps across files. */
-const SHARED_STATE = /fake-indexeddb|fakeBrowser|setLogSink|\bbrowser\.[a-z]+\./;
+/** What a test file names when it touches state its worker keeps, or mocks a module. */
+const SHARED_STATE = /fake-indexeddb|fakeBrowser|setLogSink|\bbrowser\.[a-z]+\.|\bvi\.mock\(/;
 
 /** The Node test files under `root` that touch shared state, from the root, in order. */
 export function isolatedTests(root: string): string[] {

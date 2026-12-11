@@ -1,8 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { widthOf } from './fonts';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { flow, type Block, type Frame, type Placed } from './flow';
 import { linesOf, type Line, type Run } from './lines';
+import type * as Lines from './lines';
+
+/** How many times text has been broken into lines, `linesOf` passed through unchanged. */
+const broken = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./lines', async (importOriginal) => {
+  const original = await importOriginal<typeof Lines>();
+  return {
+    ...original,
+    linesOf: (...args: Parameters<typeof original.linesOf>) => {
+      if (args[0].length > 0) broken.count += 1;
+      return original.linesOf(...args);
+    },
+  };
+});
 
 const { regular, bold } = INTER_FOR_TESTS;
 const LEADING = 15;
@@ -239,5 +253,34 @@ describe('blocks laid down a column', () => {
     }
     expect(flow([], frames(5))).toEqual([]);
     expect(flow([{ kind: 'space', height: 6 }], frames(5))).toEqual([]);
+  });
+
+  it('breaks each block into lines once, however many blocks are kept with it', () => {
+    const chain = Array.from({ length: 6 }, (_, at) => lines(2, { keepWithNext: at < 5 }));
+    broken.count = 0;
+    flow(chain, frames(40));
+    expect(broken.count).toBe(6);
+  });
+
+  it('breaks a block into lines again at the width of a frame it moves on to', () => {
+    // The paragraph is set in two lines in the wide frame, finds one line's room, and moves on.
+    const frameAt = (index: number): Frame =>
+      index === 0 ? { x: 56, y: 40, width: 300, height: 2 * LEADING } : frames(10)();
+    const narrow = (index: number): Frame => ({ ...frameAt(index), width: index === 0 ? 300 : 90 });
+    const words = {
+      ...lines(1),
+      runs: [
+        run(
+          'Kept the bridge watch on the crossing, four sailings a day, all year, in all weathers.',
+        ),
+      ],
+    };
+    const [first, second] = flow([lines(1), words], narrow);
+    expect(textsIn(first ?? [])).toEqual(['1 of 1']);
+    const widest = Math.max(
+      ...(second ?? []).map((item) => (item.kind === 'text' ? item.x + item.width : 0)),
+    );
+    expect(widest).toBeLessThanOrEqual(56 + 90);
+    expect(baselinesIn(second).length).toBeGreaterThan(2);
   });
 });

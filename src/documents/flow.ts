@@ -199,12 +199,23 @@ export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame
     y += row.height;
   };
 
+  // Each block's rows, set once a width: where a block may start depends on every block kept with
+  // it, so a chain of them would otherwise be set again for each block in it, and again to place.
+  const set = new Map<Block, { readonly width: number; readonly rows: readonly Row[] }>();
+  const rowsAt = (block: Exclude<Block, Space>, width: number): readonly Row[] => {
+    const known = set.get(block);
+    if (known?.width === width) return known.rows;
+    const rows = rowsOf(block, width);
+    set.set(block, { width, rows });
+    return rows;
+  };
+
   /** How much must fit in the frame for block `at` to start there. */
   const needed = (at: number): number => {
     const block = blocks[at];
     if (block === undefined) return 0;
     if (block.kind === 'space') return block.height + needed(at + 1);
-    const rows = rowsOf(block, frame.width);
+    const rows = rowsAt(block, frame.width);
     const keeps = block.keepWithNext === true;
     return keeps ? heightOf(rows) + needed(at + 1) : heightOf(headOf(rows));
   };
@@ -217,7 +228,7 @@ export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame
       return;
     }
     if (!empty() && needed(at) > room() + ROUNDING) nextFrame();
-    let rows = rowsOf(block, frame.width);
+    let rows = rowsAt(block, frame.width);
     while (rows.length > 0) {
       let fit = 0;
       while (fit < rows.length && heightOf(rows.slice(0, fit + 1)) <= room() + ROUNDING) fit += 1;
