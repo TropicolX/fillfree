@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readPackage, renderNotices } from './notices';
+import { canShip, readPackage, renderNotices } from './notices';
 
 let root: string;
 afterEach(() => {
@@ -73,5 +73,23 @@ describe('renderNotices', () => {
     expect(markdown).toContain('| `b` | 2.0.0 | MIT | not given |');
     expect(markdown).toContain('### `a`, `b`');
     expect(markdown.split('MIT License').length - 1).toBe(1);
+  });
+});
+
+describe('canShip', () => {
+  it('ships a permissive licence, and an SPDX expression of them, and nothing else', () => {
+    expect(
+      ['MIT', '(MIT AND Zlib)', 'MIT AND Zlib', '(MIT OR GPL-3.0-only)', 'OFL-1.1'].map(canShip),
+    ).toEqual([true, true, true, true, true]);
+    expect(
+      [
+        'GPL-3.0-only',
+        '(MIT AND GPL-3.0-only)',
+        'Apache-2.0 WITH LLVM-exception',
+        '((MIT OR Zlib) AND ISC)',
+        'UNKNOWN',
+        '',
+      ].map(canShip),
+    ).toEqual([false, false, false, false, false, false]);
   });
 });

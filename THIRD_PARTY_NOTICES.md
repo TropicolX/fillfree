@@ -14,13 +14,19 @@ fails when it falls out of date. Every build carries a copy, next to LICENSE.
 | `@anthropic-ai/sdk` | 1.14.0 | Apache-2.0 | https://github.com/anthropics/anthropic-sdk-typescript |
 | `@fontsource-variable/bricolage-grotesque` | 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
 | `@fontsource-variable/inter` | 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
+| `@fontsource/inter` | 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
 | `@internationalized/string` | 3.2.10 | Apache-2.0 | https://github.com/adobe/react-spectrum |
 | `@opentelemetry/api` | 1.10.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-js |
+| `@pdf-lib/fontkit` | 1.1.1 | MIT | https://github.com/Hopding/fontkit |
+| `@pdf-lib/standard-fonts` | 1.0.0 | MIT | https://github.com/Hopding/standard-fonts |
+| `@pdf-lib/upng` | 1.0.1 | MIT | https://github.com/Hopding/upng |
 | `@stablelib/base64` | 1.0.1 | MIT | https://github.com/StableLib/stablelib |
 | `@wxt-dev/browser` | 0.3.8 | MIT | https://github.com/wxt-dev/wxt |
 | `clsx` | 2.1.1 | MIT | https://github.com/lukeed/clsx |
 | `dexie` | 4.4.7 | Apache-2.0 | https://github.com/dexie/Dexie.js |
 | `fast-sha256` | 1.3.0 | Unlicense | https://github.com/dchest/fast-sha256-js |
+| `pako` | 1.0.11 | (MIT AND Zlib) | https://github.com/nodeca/pako |
+| `pdf-lib` | 1.17.1 | MIT | https://github.com/Hopding/pdf-lib |
 | `pdfjs-dist` | 6.5.438 | Apache-2.0 | https://github.com/mozilla/pdf.js |
 | `react` | 19.3.1 | MIT | https://github.com/react/react |
 | `react-aria` | 3.53.1 | Apache-2.0 | https://github.com/adobe/react-spectrum |
@@ -30,12 +36,13 @@ fails when it falls out of date. Every build carries a copy, next to LICENSE.
 | `rolldown` | 1.3.4 | MIT | https://github.com/rolldown/rolldown |
 | `scheduler` | 0.28.0 | MIT | https://github.com/react/react |
 | `standardwebhooks` | 1.3.0 | MIT | https://github.com/standard-webhooks/standard-webhooks |
+| `tslib` | 1.14.1 | 0BSD | https://github.com/Microsoft/tslib |
 | `use-sync-external-store` | 1.7.0 | MIT | https://github.com/react/react |
 | `vite` | 8.4.0 | MIT | https://github.com/vitejs/vite |
 | `wxt` | 0.21.5 | MIT | https://github.com/wxt-dev/wxt |
 | `zod` | 4.6.7 | MIT | https://github.com/colinhacks/zod |
 
-The fonts are `@fontsource-variable/bricolage-grotesque` and `@fontsource-variable/inter`, under the SIL Open Font License
+The fonts are `@fontsource-variable/bricolage-grotesque` and `@fontsource-variable/inter` and `@fontsource/inter`, under the SIL Open Font License
 1.1. Its full text is below, with each font's copyright line.
 
 ## Icons and logos
@@ -362,7 +369,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ~~~
 
-### `@fontsource-variable/inter`
+### `@fontsource-variable/inter`, `@fontsource/inter`
 
 ~~~text
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
@@ -872,6 +879,79 @@ Apache License
    limitations under the License.
 ~~~
 
+### `@pdf-lib/fontkit`
+
+~~~text
+@pdf-lib/fontkit ships no licence file. Its package.json gives the licence as MIT, by Andrew Dillon.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+~~~
+
+### `@pdf-lib/standard-fonts`
+
+~~~text
+MIT License
+
+Copyright (c) 2018 Andrew Dillon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~
+
+### `@pdf-lib/upng`
+
+~~~text
+MIT License
+
+Copyright (c) 2017 Photopea
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~
+
 ### `@stablelib/base64`
 
 ~~~text
@@ -1189,6 +1269,58 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org>
 ~~~
 
+### `pako`
+
+~~~text
+(The MIT License)
+
+Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+~~~
+
+### `pdf-lib`
+
+~~~text
+MIT License
+
+Copyright (c) 2019 Andrew Dillon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~
+
 ### `pdfjs-dist`
 
 ~~~text
@@ -1445,6 +1577,23 @@ NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPO
 NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
 OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+~~~
+
+### `tslib`
+
+~~~text
+Copyright (c) Microsoft Corporation.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 ~~~
 
 ### `vite`
