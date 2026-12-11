@@ -69,6 +69,7 @@ export function createApplication({
   theirs,
   whereIs,
   companyAt,
+  fitAt,
   told,
   stories,
   taps,
@@ -325,14 +326,16 @@ export function createApplication({
       // Where the job is posted, from its board, for a question about the right to work that
       // names no country (`placesOf`); the company it's for, for an answer kept from it to mark;
       // and whose names count, but this application's, for the check before an answer goes in
-      // (SPEC 4.14's company names). A look that waited for them may be overtaken.
+      // (SPEC 4.14's company names); and the job's fit, for the heading. A look that waited for
+      // them may be overtaken.
       const address = beside.address;
-      const [jobIn, company, named, rule, profiles] = await Promise.all([
+      const [jobIn, company, named, rule, profiles, fit] = await Promise.all([
         address === undefined ? undefined : placesOf(address),
         address === undefined ? undefined : companyAt?.(address).catch(() => undefined),
         theirs?.(address).catch(() => undefined),
         noAiRule(address, beside.fields),
         profileCount?.().catch(() => 1),
+        address === undefined ? undefined : fitAt?.(address, beside.title).catch(() => undefined),
       ]);
       if (!wanted()) return;
       // Where the employer asks for no AI and they have one, what they chose at the company; and
@@ -476,6 +479,7 @@ export function createApplication({
             : [],
         noAi: here,
         told: toldHere,
+        ...(fit === undefined ? {} : { fit }),
         changing: null,
         storyOffer: null,
         ...captures,
