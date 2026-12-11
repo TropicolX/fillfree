@@ -1,0 +1,280 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { describeError, type ErrorAction } from '../../ai/error-messages';
+import { toProviderError } from '../../ai/errors';
+import { Failure } from '../../errors/Failure';
+import { nothingHeld, type CloserRead } from '../../jobs/fit/closer-read';
+import { Button, ButtonLink } from '../../ui/components/Button';
+import { hrefOf } from '../router';
+import { OfferChanged, type CloserReads, type ReadOffer } from './closer-reads';
+import styles from './fit.module.css';
+import { askButton, askWords, plantedWords } from './read-words';
+
+/*
+ * An AI's closer read of a job, under its fit, in a card of its own as their AI's words and not
+ * fillfree's: what asking does and costs, with the button; a line while it reads; then the read,
+ * what of it held up against the posting and the profile; or why it didn't come. Nothing where no
+ * AI of theirs can do it. Where what asking would be changed before it was sent, nothing was, and
+ * the new offer is said. Each change takes the keyboard where the press left it.
+ */
+
+type Step =
+  /** `changed` where it's said again because what asking would be changed at the press. */
+  | { step: 'ask'; offer: ReadOffer; changed?: boolean }
+  | { step: 'reading'; offer: ReadOffer }
+  | { step: 'read'; read: CloserRead; offer?: ReadOffer }
+  /** `action` is the failure's own way on: another try, settings, or the provider's page. */
+  | {
+      step: 'failed';
+      offer: ReadOffer;
+      words: string;
+      code?: string | undefined;
+      action?: ErrorAction | undefined;
+    }
+  /** No AI of theirs could read it by the press. */
+  | { step: 'gone' };
+
+export function CloserReadView({
+  jobId,
+  reads,
+  named,
+}: {
+  jobId: string;
+  reads: CloserReads;
+  /** The profile's name, where more than one is kept. */
+  named?: string | undefined;
+}) {
+  const heading = useId();
+  const why = useId();
+  const [here, setHere] = useState<{ jobId: string } & Step>();
+  useEffect(() => {
+    let live = true;
+    reads.of(jobId).then(
+      (found) => {
+        if (!live || found === undefined) return;
+        setHere(
+          'kept' in found
+            ? { jobId, step: 'read', read: found.kept }
+            : { jobId, step: 'ask', offer: found.offer },
+        );
+      },
+      // A read that can't be offered is left out: the fit above is whole without it.
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [reads, jobId]);
+
+  // Where the press left the keyboard, the next step takes it: the line, the read, or the way on.
+  const pressed = useRef(false);
+  const line = useRef<HTMLParagraphElement>(null);
+  const note = useRef<HTMLParagraphElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  const away = useRef<HTMLAnchorElement>(null);
+  const step = here?.jobId === jobId ? here : undefined;
+  useEffect(() => {
+    if (!pressed.current || step === undefined) return;
+    if (step.step !== 'reading') pressed.current = false;
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    const next =
+      step.step === 'failed'
+        ? (again.current ?? away.current)
+        : { ask: note, gone: note, reading: line, read: title }[step.step].current;
+    next?.focus();
+  }, [step]);
+
+  if (step === undefined) return null;
+
+  const ask = (offer: ReadOffer) => {
+    pressed.current = true;
+    setHere({ jobId, step: 'reading', offer });
+    const shown = (next: Step) => {
+      setHere((now) => (now?.jobId === jobId ? { jobId, ...next } : now));
+    };
+    reads.ask(jobId, offer).then(
+      (read) => {
+        shown({ step: 'read', read, offer });
+      },
+      (error: unknown) => {
+        if (error instanceof OfferChanged) {
+          shown(
+            error.offer === undefined
+              ? { step: 'gone' }
+              : { step: 'ask', offer: error.offer, changed: true },
+          );
+          return;
+        }
+        const {
+          title: said,
+          body,
+          code,
+          action,
+        } = describeError(toProviderError(error), offer.ref);
+        shown({ step: 'failed', offer, words: `${said}. ${body}`, code, action });
+      },
+    );
+  };
+
+  if (step.step === 'read' && !nothingHeld(step.read)) {
+    const { sentences, fits, needs, planted } = step.read;
+    return (
+      <section className={styles['closer']} aria-labelledby={heading}>
+        <h3 id={heading} ref={title} tabIndex={-1} className={styles['heading']}>
+          Your AI’s read
+        </h3>
+        {sentences.length > 0 && <p className={styles['said']}>{sentences.join(' ')}</p>}
+        {fits.length > 0 && (
+          <div className={styles['group']}>
+            <h4 className={styles['heading']}>Where it says you fit</h4>
+            <ul className={styles['readFits']}>
+              {fits.map(({ words, passage }) => (
+                <li key={words} className={styles['readFit']}>
+                  {words}
+                  <span className={styles['passage']}>“{passage}”</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {needs.length > 0 && (
+          <div className={styles['group']}>
+            <h4 className={styles['heading']}>What it says you’d need</h4>
+            <ul className={styles['gaps']}>
+              {needs.map((need) => (
+                <li key={need}>{need}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {planted.length > 0 && (
+          <div className={styles['group']}>
+            <p className={styles['whence']}>{plantedWords(planted.length)}</p>
+            {planted.map(({ sentence }) => (
+              <p key={sentence} className={styles['whence']}>
+                “{sentence}”
+              </p>
+            ))}
+          </div>
+        )}
+        <p className={styles['whence']}>
+          Your AI’s words, checked against the posting and your profile. The score stays fillfree’s,
+          worked out the same way for every job.
+        </p>
+      </section>
+    );
+  }
+
+  // Nothing of a read held up: said, with the way to ask again where it was asked here.
+  if (step.step === 'read') {
+    const { offer } = step;
+    return (
+      <section className={styles['closer']} aria-labelledby={heading}>
+        <h3 id={heading} ref={title} tabIndex={-1} className={styles['heading']}>
+          A closer read
+        </h3>
+        <p className={styles['said']}>
+          None of what your AI said could be checked against the posting and your profile, so it
+          isn’t shown.
+        </p>
+        {offer !== undefined && (
+          <div>
+            <Button
+              variant="secondary"
+              onPress={() => {
+                ask(offer);
+              }}
+            >
+              {askButton(offer, 'Ask again')}
+            </Button>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  if (step.step === 'gone') {
+    return (
+      <section className={styles['closer']} aria-labelledby={heading}>
+        <h3 id={heading} className={styles['heading']}>
+          A closer read
+        </h3>
+        <p ref={note} role="status" tabIndex={-1} className={styles['said']}>
+          None of your AIs can read it now, so nothing was sent.
+        </p>
+      </section>
+    );
+  }
+
+  const { offer } = step;
+  return (
+    <section className={styles['closer']} aria-labelledby={heading}>
+      <h3 id={heading} className={styles['heading']}>
+        A closer read
+      </h3>
+      {step.step === 'ask' && step.changed === true && (
+        <p ref={note} role="status" tabIndex={-1} className={styles['whence']}>
+          Nothing was sent: who reads it or what it costs changed since this was shown.
+        </p>
+      )}
+      <p id={why} className={styles['said']}>
+        {askWords(offer, named)}
+      </p>
+      {step.step === 'ask' && (
+        <div>
+          <Button
+            variant="secondary"
+            aria-describedby={why}
+            onPress={() => {
+              ask(offer);
+            }}
+          >
+            {askButton(offer)}
+          </Button>
+        </div>
+      )}
+      {step.step === 'reading' && (
+        <p ref={line} role="status" tabIndex={-1} className={styles['whence']}>
+          Your AI is reading the posting and your profile.
+        </p>
+      )}
+      {step.step === 'failed' && (
+        <>
+          <Failure
+            error={{ words: step.words, code: step.code }}
+            className={styles['problem']}
+            step="jobs"
+          />
+          <div>
+            {step.action === undefined || step.action.kind === 'retry' ? (
+              <Button
+                ref={again}
+                variant="secondary"
+                onPress={() => {
+                  ask(offer);
+                }}
+              >
+                {askButton(offer, 'Try again')}
+              </Button>
+            ) : step.action.kind === 'link' ? (
+              <ButtonLink
+                ref={away}
+                variant="secondary"
+                href={step.action.href}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {step.action.label}
+              </ButtonLink>
+            ) : (
+              // A key, a model or a sign-in is put right in settings, and the read is there after.
+              <ButtonLink ref={away} variant="secondary" href={hrefOf('settings')}>
+                Open settings
+              </ButtonLink>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

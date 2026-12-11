@@ -10,6 +10,8 @@ import type { QueueItem } from '../../queue/item';
 import { ButtonLink } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
 import { ApplyAction } from './ApplyAction';
+import type { CloserReads } from './closer-reads';
+import { CloserReadView } from './CloserReadView';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { FitView } from './FitView';
 import styles from './feed.module.css';
@@ -19,8 +21,9 @@ import { QueueAction } from './QueueAction';
 
 /*
  * A job opened from the Jobs list, in the list's place or beside it: where it was found, its
- * title, who and where and how it's worked, its pay and when it was posted, its fit, the ways on
- * the row has, its posting as its board gave it, and a link to each listing of it.
+ * title, who and where and how it's worked, its pay and when it was posted, its fit and an AI's
+ * closer read of it, the ways on the row has, its posting as its board gave it, and a link to each
+ * listing of it.
  */
 
 /** "Northwind Freight · Ystad, Sweden · Hybrid": each where it's known. */
@@ -39,6 +42,7 @@ type PostingRead = { id: string; parts: readonly PostingPart[] } | { id: string;
 export function JobDetail({
   job,
   fit,
+  reads,
   resumeVisit,
   postings,
   readAt,
@@ -53,6 +57,8 @@ export function JobDetail({
   job: Job | 'gone';
   /** The fit against the profile in use; none where there's no profile to measure. */
   fit?: FitInUse | undefined;
+  /** An AI's closer read of the job, where there's a fit to read it beside. */
+  reads?: CloserReads | undefined;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
   /** Each job's posting as kept, by its id. */
@@ -152,7 +158,12 @@ export function JobDetail({
           ) : jobFit === undefined ? (
             <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
           ) : (
-            <FitView fit={jobFit} named={fit.named} />
+            <>
+              <FitView fit={jobFit} named={fit.named} />
+              {reads !== undefined && (
+                <CloserReadView jobId={job.id} reads={reads} named={fit.named} />
+              )}
+            </>
           )}
           {posting !== undefined &&
             ('failed' in posting ? (

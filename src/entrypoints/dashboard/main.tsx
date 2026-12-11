@@ -13,7 +13,8 @@ import { freeRequestsToday } from '../../ai/models';
 import { askingFirst } from '../../ai/sites';
 import { UsageLog } from '../../ai/usage-log';
 import type { Task } from '../../ai/run-task';
-import { runOnYourAi } from '../../ai/your-ai';
+import { RETRYABLE } from '../../ai/retry';
+import { runOnYourAi, yourAis } from '../../ai/your-ai';
 import { heardIn } from '../../questions/clauses';
 import { hearStory } from '../../questions/facts';
 import { storiesIn } from '../../questions/passages';
@@ -32,6 +33,7 @@ import { runtimeTransport } from '../../messaging/transports';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { newJobs } from '../../app/new-jobs';
+import { closerReads } from '../../app/feed/closer-reads';
 import { fitInUse } from '../../app/feed/fit-scores';
 import { employerAt } from '../../feed/add-employer';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
@@ -56,6 +58,7 @@ import { settle } from '../../bank/settle';
 import { postingAt } from '../../boards/posting';
 import { questionsOf } from '../../boards/questions';
 import { whereIsJob } from '../../boards/where';
+import { KeptReads } from '../../jobs/fit/kept-reads';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
 import { browserOf } from '../../report/report';
 import { exportData, importData } from '../../storage/backup';
@@ -101,6 +104,12 @@ const HEARING_TAKES_AT_MOST = 20_000;
  * story: past it, fillfree finds them in code instead.
  */
 const FINDING_TAKES_AT_MOST = 30_000;
+
+/**
+ * The longest their AI may take to read a job against the profile, retries and all: past it, the
+ * read says it failed and offers to try again.
+ */
+const READING_TAKES_AT_MOST = 60_000;
 
 /** Where the day of a backup just restored waits, across the reload that follows it. */
 const RESTORED = 'fillfree:restored';
@@ -411,6 +420,29 @@ async function start() {
       fitAgainst: () => fitInUse({ ...profileStores, bank }, new Date()),
       resumeVisit: browser.runtime.getURL(resumeVisit()),
       postings: (ids) => getDb().postings.bulkGet([...ids]),
+      reads: closerReads({
+        profile: inUse,
+        posting: (jobId) => getDb().postings.get(jobId),
+        ais: () =>
+          yourAis(
+            connections,
+            (connection) => providerFor(connection, working),
+            () => readyOnDevice(deps.languageModel),
+          ),
+        models: async () => new Map((await connections.list()).map(({ id, model }) => [id, model])),
+        // A read changes nothing, so a dropped connection is worth another try too.
+        ask: (task, signal) =>
+          runOnYourAi(task, {
+            connections,
+            build: (connection) => providerFor(connection, working),
+            onDevice: () => readyOnDevice(deps.languageModel),
+            log: usage,
+            retryOn: [...RETRYABLE, 'network'],
+            signal,
+          }),
+        takesAtMost: READING_TAKES_AT_MOST,
+        kept: new KeptReads(getDb()),
+      }),
       searches: {
         saved: live(() => settings.get('savedSearches'), []),
         save: (name, search) => saveSearch(settings, name, search),

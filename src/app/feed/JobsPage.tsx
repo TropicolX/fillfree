@@ -23,6 +23,7 @@ import type { QueueItem } from '../../queue/item';
 import type { Live } from '../live';
 import { openOf, useOpen } from '../router';
 import type { NewJobs } from '../new-jobs';
+import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
@@ -99,6 +100,8 @@ export interface FeedServices {
   fitAgainst: () => Promise<FitInUse | undefined>;
   /** Each job's posting as kept, for its fit. */
   postings: PostingsOf;
+  /** An AI's closer read of a job, beside its fit; none where the page doesn't offer it. */
+  reads?: CloserReads | undefined;
   /** Setup's resume step, for a job's fit where there's no profile to measure against. */
   resumeVisit: string;
 }
@@ -129,6 +132,7 @@ export function JobsPage({
   searches,
   fitAgainst,
   postings,
+  reads,
   resumeVisit,
 }: FeedServices) {
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
@@ -279,6 +283,7 @@ export function JobsPage({
       key={id}
       job={shown.jobs.find((each) => each.id === id) ?? 'gone'}
       fit={shown.fit}
+      reads={reads}
       resumeVisit={resumeVisit}
       postings={postings}
       readAt={shown.readAt}
