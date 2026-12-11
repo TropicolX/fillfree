@@ -28,7 +28,11 @@ let stores: { settings: SettingsRepository; profiles: ProfilesRepository };
 
 beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
-  stores = { settings: new SettingsRepository(db), profiles: new ProfilesRepository(db) };
+  // A clock that moves on at every write, as a person's clicks do: two profiles made in one
+  // millisecond would tie on when each was made, and the order they're listed in with them.
+  let at = Date.now();
+  const profiles = new ProfilesRepository(db, { now: () => (at += 1) });
+  stores = { settings: new SettingsRepository(db), profiles };
 });
 afterEach(async () => {
   db.close();
