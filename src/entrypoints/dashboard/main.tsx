@@ -31,8 +31,8 @@ import {
   resumeVisit,
   shownFirst,
 } from '../../app/onboarding/steps';
-import type { Faces } from '../../documents/plain';
 import { saveFile } from '../../lib/save-file';
+import { documentFaces } from '../../app/documents/document-faces';
 import { allowanceToday } from '../../app/applications/allowance-today';
 import { queueActions } from '../../app/applications/queue-actions';
 import { queueControl } from '../../app/applications/queue-control';
@@ -215,18 +215,8 @@ async function start() {
   // The profile in use, the one forms get.
   const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
   const inUse = () => profileInUse(profileStores);
-  // Inter, as resumes are set in it, and the code that reads it: read the first time the Documents
-  // page opens, and read again there after a read that failed.
-  let inter: Promise<Faces> | undefined;
-  const documentFaces = (): Promise<Faces> => {
-    const reading = (inter ??= import('../../documents/inter').then(({ interFaces }) =>
-      interFaces(),
-    ));
-    reading.catch(() => {
-      if (inter === reading) inter = undefined;
-    });
-    return reading;
-  };
+  // Each typeface resumes are set in, read the first time the Documents page asks for it.
+  const typefaceFaces = documentFaces();
   const pages = pagesFor({
     queue: queueView(queue, jobs, new RecordsRepository(getDb())),
     // The stories kept, newest first, read again as more are kept (in the side panel too).
@@ -259,7 +249,7 @@ async function start() {
       read: async () => (await readInUse(profileStores))?.profile ?? null,
       list: () => profileNames(profileStores),
       open: async (profileId) => (await readProfile(profileStores, profileId))?.profile ?? null,
-      faces: documentFaces,
+      faces: typefaceFaces,
       chosenTemplate: () => settings.get('resumeTemplate'),
       keepTemplate: (template) => settings.set('resumeTemplate', template),
       save: saveFile,

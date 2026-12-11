@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { A4 } from '../../documents/pages';
 import type { Faces } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
+import type { FacesByTypeface } from '../../documents/templates';
+import type { Typeface } from '../../documents/typefaces';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
@@ -23,8 +25,8 @@ export interface DocumentServices {
   list: () => Promise<readonly ProfileName[]>;
   /** A profile; null where it's gone. */
   open: (profileId: string) => Promise<Profile | null>;
-  /** The faces a resume is set in. */
-  faces: () => Promise<Faces>;
+  /** A typeface's faces, as a resume is set in them. */
+  faces: (typeface: Typeface) => Promise<Faces>;
   /** The template every profile's resume is set in. */
   chosenTemplate: () => Promise<TemplateId>;
   /** Keeps a template as the one every profile's resume is set in. */
@@ -37,10 +39,16 @@ export interface DocumentServices {
   openProfile: (profileId: string) => void;
 }
 
-/** A profile to show as a resume, and the faces it's set in. */
+/** A profile to show as a resume, and every typeface's faces, each template's in its own. */
 interface Resume {
   readonly profile: Profile;
-  readonly faces: Faces;
+  readonly faces: FacesByTypeface;
+}
+
+/** Every typeface's faces, as a template may be set in any of them. */
+async function everyFaces(faces: DocumentServices['faces']): Promise<FacesByTypeface> {
+  const [inter, serif] = await Promise.all([faces('inter'), faces('source-serif')]);
+  return { inter, 'source-serif': serif };
 }
 
 /** Undefined while it's read; null with no profile; "unread" where it can't be read or set. */
@@ -64,7 +72,7 @@ async function opening({
   const [profile, names, set, template] = await Promise.all([
     read(),
     list(),
-    faces().catch(() => undefined),
+    everyFaces(faces).catch(() => undefined),
     chosenTemplate().catch((): TemplateId => 'plain'),
   ]);
   if (profile === null) return null;
