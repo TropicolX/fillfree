@@ -236,6 +236,13 @@ describe('an employer’s own board, as a source of the feed', () => {
     ]);
   });
 
+  it('gives a Greenhouse job’s posting no revision where its board gives no change time', async () => {
+    const list = 'https://boards-api.greenhouse.io/v1/boards/northwind-freight/jobs';
+    const { send } = network({ [list]: { jobs: [{ id: 4417702, title: 'Fleet Planner' }] } });
+    const [job] = await employerBoard({ board: 'greenhouse', ...NORTHWIND }).jobs(send);
+    expect(job?.posting).toEqual({ fetch: expect.any(Function) as unknown });
+  });
+
   it('names each board as the feed shows it', () => {
     expect(
       (['greenhouse', 'lever', 'ashby', 'workable'] as const).map(

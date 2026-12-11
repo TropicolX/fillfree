@@ -22,7 +22,11 @@ export const KeptPosting = z
     stamp: z.string().regex(/^[0-9a-f]{64}$/),
     /** When its source last changed it, where the source fetches it apart (`PostingToFetch`). */
     revision: z.string().max(100).exactOptional(),
-    parts: z.array(PostingPartSchema).min(1),
+    /**
+     * None where the posting had no lines or was longer than fillfree keeps: the row stays so the
+     * same markup isn't fetched or read again, and reads as a job with no posting.
+     */
+    parts: z.array(PostingPartSchema),
   })
   .refine(({ parts }) => JSON.stringify(parts).length <= LONGEST_POSTING, {
     error: 'This posting is longer than fillfree keeps.',
@@ -38,11 +42,12 @@ async function stampOf(pieces: readonly Markup[]): Promise<string> {
 
 /**
  * A posting its source gives only when asked, a job at a time, as Greenhouse's does: when the
- * source last changed it, so it's fetched only where that's new, and how to fetch its markup.
- * Nothing fetched is nothing kept, and it's asked again at the next refresh.
+ * source last changed it, so it's fetched only where that's new (and at every refresh where the
+ * source doesn't say), and how to fetch its markup. Nothing fetched is nothing kept, and it's
+ * asked again at the next refresh.
  */
 export interface PostingToFetch {
-  revision: string;
+  revision?: string;
   fetch: () => Promise<readonly Markup[] | undefined>;
 }
 
@@ -57,8 +62,8 @@ interface Listed {
  * in the offscreen document) only where it's new or changed, and fetching a posting to fetch
  * only where its revision is. The job's own listing's posting
  * comes first: another source's is kept only where the job has none, and a later one from a
- * third source doesn't replace it. A posting with no lines, or longer than fillfree keeps, isn't
- * kept, and one its listing gave before is removed.
+ * third source doesn't replace it. A posting with no lines, or longer than fillfree keeps, is kept
+ * as none, in place of one its listing gave before but not of another listing's.
  */
 export function postingKeeper(
   db: AppDb,
@@ -70,16 +75,17 @@ export function postingKeeper(
     posting: readonly Markup[] | PostingToFetch,
   ): Promise<void> => {
     const from = listedKey(listing);
-    // Whether this listing's posting may stand where this one is kept.
-    const mayReplace = (kept: KeptPosting | undefined) =>
-      kept === undefined || kept.from === from || from === listedKey(job);
+    // Whether none from this listing may stand where `kept` is, and whether a posting may.
+    const mayClear = (kept: KeptPosting | undefined) =>
+      kept === undefined || kept.parts.length === 0 || kept.from === from;
+    const mayReplace = (kept: KeptPosting | undefined) => mayClear(kept) || from === listedKey(job);
     const before = await db.postings.get(job.id);
     if (!mayReplace(before)) return;
     const same = before?.from === from ? before : undefined;
     let pieces: readonly Markup[];
     let revision: string | undefined;
-    if ('revision' in posting) {
-      if (same?.revision === posting.revision) return;
+    if ('fetch' in posting) {
+      if (posting.revision !== undefined && same?.revision === posting.revision) return;
       const fetched = await posting.fetch();
       if (fetched === undefined) return;
       pieces = fetched;
@@ -89,20 +95,18 @@ export function postingKeeper(
     }
     const stamp = await stampOf(pieces);
     if (same?.stamp === stamp && same.revision === revision) return;
-    const read = KeptPosting.safeParse({
-      jobId: job.id,
-      from,
-      stamp,
-      ...(revision !== undefined && { revision }),
-      parts: await parse(pieces),
-    });
+    const fields = { jobId: job.id, from, stamp, ...(revision !== undefined && { revision }) };
+    const read = KeptPosting.safeParse({ ...fields, parts: await parse(pieces) });
+    const row = read.success ? read.data : KeptPosting.safeParse({ ...fields, parts: [] }).data;
     // Decided again as it's written: another keep may have written the job's posting while this
     // one was read.
     await db.transaction('rw', db.postings, async () => {
       const kept = await db.postings.get(job.id);
-      if (!mayReplace(kept)) return;
-      if (read.success) await db.postings.put(read.data);
-      else if (kept?.from === from) await db.postings.delete(job.id);
+      if (row === undefined) {
+        if (kept?.from === from) await db.postings.delete(job.id);
+      } else if (row.parts.length > 0 ? mayReplace(kept) : mayClear(kept)) {
+        await db.postings.put(row);
+      }
     });
   };
 }

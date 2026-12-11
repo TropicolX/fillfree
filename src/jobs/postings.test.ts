@@ -78,6 +78,50 @@ describe("a job's posting", () => {
     ]);
   });
 
+  it('fetches a posting with no revision at every refresh, and reads it only when it changes', async () => {
+    const { reads, keep } = keeper();
+    const GREENHOUSE = { source: 'greenhouse', sourceId: 'harbour-ferries/4417702' };
+    const job = { id: 'job-2', ...GREENHOUSE };
+    let fetches = 0;
+    const toFetch = (answer: string) => ({
+      fetch: () => {
+        fetches += 1;
+        return Promise.resolve(markup(answer));
+      },
+    });
+    await keep(job, GREENHOUSE, toFetch('Tidal modelling'));
+    await keep(job, GREENHOUSE, toFetch('Tidal modelling'));
+    await keep(job, GREENHOUSE, toFetch('Sonar mapping'));
+    expect(fetches).toBe(3);
+    expect(reads).toHaveLength(2);
+  });
+
+  it('keeps a posting it can’t keep as none, so it isn’t fetched or read again until it changes', async () => {
+    const { db, reads, keep } = keeper();
+    const GREENHOUSE = { source: 'greenhouse', sourceId: 'harbour-ferries/4417702' };
+    const job = { id: 'job-2', ...GREENHOUSE };
+    let fetches = 0;
+    const empty = (revision: string) => ({
+      revision,
+      fetch: () => {
+        fetches += 1;
+        return Promise.resolve(markup(''));
+      },
+    });
+    await keep(job, GREENHOUSE, empty('monday'));
+    await keep(job, GREENHOUSE, empty('monday'));
+    expect(fetches).toBe(1);
+    expect(await db.postings.get('job-2')).toMatchObject({ revision: 'monday', parts: [] });
+    await keep(job, GREENHOUSE, empty('tuesday'));
+    expect(fetches).toBe(2);
+    await keep(JOB, LEVER, markup('x'.repeat(LONGEST_POSTING)));
+    await keep(JOB, LEVER, markup('x'.repeat(LONGEST_POSTING)));
+    expect(reads).toHaveLength(3);
+    // None doesn't stand in the way of another source's posting.
+    await keep(JOB, REMOTE, markup('From Remote OK'));
+    expect((await db.postings.get('job-1'))?.from).toBe('remote-ok|90412');
+  });
+
   it('reads it again when its markup changes', async () => {
     const { db, reads, keep } = keeper();
     await keep(JOB, LEVER, markup('Tidal modelling'));
@@ -129,13 +173,16 @@ describe("a job's posting", () => {
     expect((await db.postings.get('job-1'))?.from).toBe('lever|harbour-ferries/7c1');
   });
 
-  it('keeps none with no lines or past the longest, and removes what its listing gave before', async () => {
+  it('keeps none with no lines or past the longest, in place of what its listing gave before', async () => {
     const { db, keep } = keeper();
     await keep(JOB, LEVER, markup(''));
-    expect(await db.postings.get('job-1')).toBeUndefined();
+    expect((await db.postings.get('job-1'))?.parts).toEqual([]);
     await keep(JOB, LEVER, markup('Tidal modelling'));
     await keep(JOB, LEVER, markup('x'.repeat(LONGEST_POSTING)));
-    expect(await db.postings.get('job-1')).toBeUndefined();
+    expect(await db.postings.get('job-1')).toMatchObject({
+      from: 'lever|harbour-ferries/7c1',
+      parts: [],
+    });
     // Another source's stays where the job's own listing gives none.
     await keep(JOB, REMOTE, markup('From Remote OK'));
     await keep(JOB, LEVER, markup(''));

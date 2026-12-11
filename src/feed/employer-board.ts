@@ -105,8 +105,10 @@ export function employerBoard(employer: Employer): Source {
           listing: pageOf(employer, job),
           ...facts,
         });
-        const toFetch: PostingToFetch | undefined =
-          fetchOf === undefined ? undefined : { revision: revised ?? '', fetch: fetchOf(job) };
+        const toFetch: PostingToFetch | undefined = fetchOf && {
+          ...(revised !== undefined && { revision: revised }),
+          fetch: fetchOf(job),
+        };
         const given = posting ?? toFetch;
         return listing === undefined ? [] : [{ ...listing, ...(given && { posting: given }) }];
       });
