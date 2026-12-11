@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { Profile } from '../profiles/profile';
 import type { Block, Frame, Placed } from './flow';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import type { Run } from './lines';
-import { A4, LETTER, pagesOf, paperFor, type Layout } from './pages';
+import { A4, LETTER, pagesOf, paperFor, paperForCountry, type Layout } from './pages';
 
 const { regular } = INTER_FOR_TESTS;
 const LEADING = 15;
@@ -34,11 +35,25 @@ describe('a document’s pages', () => {
     expect(A4.width).toBeCloseTo(595.276, 3);
     expect(A4.height).toBeCloseTo(841.89, 2);
     expect(LETTER).toEqual({ width: 612, height: 792 });
-    expect(paperFor('US')).toBe(LETTER);
-    expect(paperFor('CA')).toBe(LETTER);
-    expect(paperFor('SE')).toBe(A4);
-    expect(paperFor('GB')).toBe(A4);
-    expect(paperFor(undefined)).toBe(A4);
+    expect(paperForCountry('US')).toBe(LETTER);
+    expect(paperForCountry('ca')).toBe(LETTER);
+    expect(paperForCountry('SE')).toBe(A4);
+    expect(paperForCountry(undefined)).toBe(A4);
+    // A profile's country as people write it, or its region where it gives none.
+    const living = (location: Partial<Profile['contact']['location']>) =>
+      Profile.parse({
+        id: 'p',
+        createdAt: 0,
+        updatedAt: 0,
+        name: 'Pilotage roles',
+        contact: { location },
+      });
+    expect(paperFor(living({ country: 'United States' }))).toBe(LETTER);
+    expect(paperFor(living({ country: 'canada' }))).toBe(LETTER);
+    expect(paperFor(living({ region: 'Oregon' }))).toBe(LETTER);
+    expect(paperFor(living({ country: 'United Kingdom' }))).toBe(A4);
+    expect(paperFor(living({ country: 'Sweden' }))).toBe(A4);
+    expect(paperFor(living({}))).toBe(A4);
   });
 
   it('lays each flow down its own frame on every page, as many pages as the longest takes', () => {

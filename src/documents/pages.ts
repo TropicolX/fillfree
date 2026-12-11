@@ -1,3 +1,5 @@
+import { countryOfProfile } from '../jobs/other-boards';
+import type { Profile } from '../profiles/profile';
 import { flow, type Block, type Frame, type Placed } from './flow';
 
 /*
@@ -20,9 +22,17 @@ export const A4: Paper = { width: 210 * POINTS_A_MILLIMETRE, height: 297 * POINT
 /** US Letter, 8.5 by 11 inches. */
 export const LETTER: Paper = { width: 612, height: 792 };
 
-/** Paper for a profile's country, by its two-letter code: Letter in the US and Canada, else A4. */
-export const paperFor = (country: string | undefined): Paper =>
-  country === 'US' || country === 'CA' ? LETTER : A4;
+/** Paper for a country by its two-letter code, in either case: Letter in the US and Canada. */
+export const paperForCountry = (country: string | undefined): Paper => {
+  const code = country?.toUpperCase();
+  return code === 'US' || code === 'CA' ? LETTER : A4;
+};
+
+/**
+ * Paper for a profile: its country read as the rest of fillfree reads it, from the country it gives
+ * in any of the ways people write one, or from its region and phone without one.
+ */
+export const paperFor = (profile: Profile): Paper => paperForCountry(countryOfProfile(profile));
 
 /** Where each flow goes on a page, by the flow's name. */
 export type Frames = Readonly<Record<string, Frame>>;
