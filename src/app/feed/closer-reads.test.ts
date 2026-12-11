@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
-import { ProviderError } from '../../ai/errors';
+import { ProviderError, toProviderError } from '../../ai/errors';
 import { requestCost } from '../../ai/prices';
 import type { ProviderKind } from '../../ai/providers';
 import type { Task } from '../../ai/run-task';
@@ -80,6 +80,9 @@ interface World {
   model?: string;
   steps?: readonly ScriptStep[];
   their?: Their;
+  /** How their AI answers, where it isn't by its script. */
+  answer?: (task: Task<ModelRead>, signal: AbortSignal) => Promise<ModelRead>;
+  takesAtMost?: number;
   /** null for none: undefined would give the default. */
   profile?: Profile | null;
   posting?: KeptPosting | null;
@@ -94,13 +97,16 @@ function reads({
   profile = PROFILE,
   posting = POSTING,
   kept = memory(),
+  answer,
+  takesAtMost = 60_000,
 }: World = {}) {
   return closerReads({
     profile: () => Promise.resolve(profile ?? undefined),
     posting: () => Promise.resolve(posting ?? undefined),
     ais: () => Promise.resolve({ connected: [their.ai], spent: {} }),
     models: () => Promise.resolve(new Map([[their.ai.id, their.model]])),
-    ask: async (task: Task<ModelRead>) => (await task.run(their.ai)).value,
+    ask: answer ?? (async (task: Task<ModelRead>) => (await task.run(their.ai)).value),
+    takesAtMost,
     kept,
     now: () => NOW,
   });
@@ -168,6 +174,20 @@ describe('asking for a job’s closer read', () => {
     const failing = reads({ steps: [{ error: new ProviderError('auth', 'Bad key.') }] });
     await expect(failing.ask('job-1', await offerOf(failing))).rejects.toMatchObject({
       kind: 'auth',
+    });
+  });
+
+  it('says a read that ran past its time as a timeout, not as a stop of theirs', async () => {
+    // As an adapter does: a stopped request fails as their stop.
+    const never = (_: Task<ModelRead>, signal: AbortSignal) =>
+      new Promise<ModelRead>((_, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(toProviderError(signal.reason, signal));
+        });
+      });
+    const late = reads({ answer: never, takesAtMost: 5 });
+    await expect(late.ask('job-1', await offerOf(late))).rejects.toMatchObject({
+      kind: 'timeout',
     });
   });
 

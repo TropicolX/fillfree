@@ -1,3 +1,4 @@
+import { ProviderError } from '../../ai/errors';
 import { priceOf, requestCost } from '../../ai/prices';
 import { PROVIDERS, type ProviderRef } from '../../ai/providers';
 import { route } from '../../ai/router';
@@ -59,7 +60,8 @@ export interface CloserReads {
   of: (jobId: string) => Promise<ReadHere | undefined>;
   /**
    * Asks their AI for a job's read, as `offered`, checked and kept where any of it held; a request
-   * that fails, fails here, and an offer that has changed since fails as `OfferChanged`.
+   * that fails, fails here, one past its time as a timeout, and an offer that has changed since
+   * fails as `OfferChanged`.
    */
   ask: (jobId: string, offered: ReadOffer) => Promise<CloserRead>;
 }
@@ -70,6 +72,7 @@ export function closerReads({
   ais,
   models,
   ask,
+  takesAtMost,
   kept,
   now = () => new Date(),
 }: {
@@ -81,8 +84,10 @@ export function closerReads({
   ais: () => Promise<YourAis>;
   /** Each connection's model, by the connection's id. */
   models: () => Promise<ReadonlyMap<string, string>>;
-  /** Runs the read's request on their AI (`runOnYourAi`). */
-  ask: (task: Task<ModelRead>) => Promise<ModelRead>;
+  /** Runs the read's request on their AI (`runOnYourAi`), stopped by `signal`. */
+  ask: (task: Task<ModelRead>, signal: AbortSignal) => Promise<ModelRead>;
+  /** The longest their AI may take, retries and all, in milliseconds. */
+  takesAtMost: number;
   kept: Pick<KeptReads, 'of' | 'keep'>;
   now?: () => Date;
 }): CloserReads {
@@ -124,7 +129,12 @@ export function closerReads({
       const task = closerReadTask(words, theirs);
       const now = await offerFor(task);
       if (now === undefined || !sameOffer(now, offered)) throw new OfferChanged(now);
-      const checked = checkedRead(await ask(task), words, theirs);
+      // A stop at the time limit is said as the wait it was, not as a stop of theirs.
+      const late = AbortSignal.timeout(takesAtMost);
+      const found = await ask(task, late).catch((error: unknown) => {
+        throw late.aborted ? new ProviderError('timeout', 'The read took too long.') : error;
+      });
+      const checked = checkedRead(found, words, theirs);
       // A read none of which held is asked again next time; one that can't be kept is still theirs.
       if (!nothingHeld(checked)) {
         await kept.keep(jobId, read.profile, read.stamp, checked).catch(() => undefined);
