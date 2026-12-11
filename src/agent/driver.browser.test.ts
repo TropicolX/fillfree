@@ -224,10 +224,21 @@ const showLicence = () => {
 /**
  * A form whose list holds no choices until it's opened, as Greenhouse's lists do: opened by a key,
  * shut by Escape, and a choice taken when it's pressed. Each time it's opened is counted on it.
+ * One that `waits` on a licence asked before it offers its choices only once that's a yes.
  */
-function showCrossings(names = ['Day crossings', 'Night crossings']) {
+function showCrossings({ names = ['Day crossings', 'Night crossings'], waits = false } = {}) {
   show(`
     <form>
+      ${
+        waits
+          ? `<label for="licence">Do you hold a boatmaster’s licence?</label>
+            <select id="licence" name="licence">
+              <option value="">Select...</option>
+              <option>Yes</option>
+              <option>No</option>
+            </select>`
+          : ''
+      }
       <label for="crossing">Which crossing would you work on?</label>
       <input id="crossing" role="combobox" aria-controls="crossing-list" aria-expanded="false" />
       <ul id="crossing-list" role="listbox" hidden></ul>
@@ -247,8 +258,10 @@ function showCrossings(names = ['Day crossings', 'Night crossings']) {
     }
     if (key !== 'ArrowDown') return;
     input.dataset['opened'] = String(Number(input.dataset['opened'] ?? 0) + 1);
+    const licence = document.querySelector<HTMLSelectElement>('#licence');
+    const offered = licence === null || licence.value === 'Yes' ? names : [];
     list.replaceChildren(
-      ...names.map((name) => {
+      ...offered.map((name) => {
         const option = document.createElement('li');
         option.setAttribute('role', 'option');
         option.textContent = name;
@@ -792,7 +805,7 @@ describe('the agent’s loop on a real page', () => {
   it('opens a list that shows nothing once a run, and asks their AI nothing of it', async () => {
     const { driver, asked } = picking(
       () => {
-        showCrossings([]);
+        showCrossings({ names: [] });
       },
       () => [],
     );
@@ -802,6 +815,64 @@ describe('the agent’s loop on a real page', () => {
     expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
     expect(asked).toEqual([]);
     expect(document.querySelector<HTMLInputElement>('#crossing')?.dataset['opened']).toBe('1');
+  });
+
+  it('opens a list again once a pick has gone in, as it may offer its choices only then', async () => {
+    const { driver, asked } = picking(
+      () => {
+        showCrossings({ waits: true });
+      },
+      (closed) => [
+        ...pick(closed, 'boatmaster', ['Yes']),
+        ...pick(closed, 'Which crossing', ['Night crossings']),
+      ],
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 0 });
+    expect(asked.map((each) => each.map(({ question }) => question))).toEqual([
+      ['Do you hold a boatmaster’s licence?'],
+      ['Which crossing would you work on?'],
+    ]);
+    expect(document.querySelector<HTMLInputElement>('#crossing')?.value).toBe('Night crossings');
+  });
+
+  it('opens a list again on a later go once another answer on the page has changed', async () => {
+    const { driver, asked } = picking(
+      () => {
+        showCrossings({ waits: true });
+      },
+      (closed) => pick(closed, 'Which crossing', ['Day crossings']),
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 1 });
+    const licence = document.querySelector<HTMLSelectElement>('#licence');
+    if (licence !== null) licence.value = 'Yes';
+    expect(await driver.pickFirst?.()).toEqual({ filled: 1, left: 0 });
+    expect(asked.map((each) => each.map(({ question }) => question))).toEqual([
+      ['Do you hold a boatmaster’s licence?'],
+      ['Which crossing would you work on?'],
+    ]);
+    expect(document.querySelector<HTMLInputElement>('#crossing')?.value).toBe('Day crossings');
+  });
+
+  it('opens no list and asks nothing once the run is stopped', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    const { driver, asked } = picking(
+      () => {
+        showCrossings();
+      },
+      () => [],
+    );
+    await driver.read();
+
+    expect(await driver.pickFirst?.(stop.signal)).toEqual({ filled: 0, left: 0 });
+    expect(asked).toEqual([]);
+    expect(
+      document.querySelector<HTMLInputElement>('#crossing')?.dataset['opened'],
+    ).toBeUndefined();
   });
 
   it('picks what a pick brings up on the page in the same go', async () => {
