@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { claims, compared, flat, foundIn, within } from '../ai/backed';
 import { buildMessages, type PageText } from '../ai/prompt';
 import type { Task } from '../ai/run-task';
 import type { PostingPart } from '../boards/description';
@@ -52,8 +53,6 @@ const SEARCH_SYSTEM =
 export const MOST_TEXT = 12_000;
 /** A hook's words: a few, as a chip holds them. */
 const MOST_WORDS = 12;
-/** A passage this short could be found anywhere, so it proves nothing. */
-const FEWEST_PASSAGE_WORDS = 3;
 /**
  * Words that speak as the company or the person, which a hook said to the company can't, as it
  * can't speak to someone (`TO_SOMEONE`): "your" in an answer would be the company's.
@@ -132,31 +131,8 @@ export const searchHooksTask = (pages: readonly PageText[]): Task<ModelHooks> =>
     pages,
   );
 
-/** Text on one line, each run of spaces one space. */
-const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
-/** Text as compared: one case, and one kind of quote and of dash, each a character as before. */
-const compared = (text: string) =>
-  text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[‐-―]/g, '-');
 /** One key for a hook's words, however they're spaced, cased, quoted or dashed: it's one hook. */
 export const hookKey = (words: string) => compared(flat(words));
-
-/**
- * What in a hook's words must come from its passage: every figure, and every word with a capital
- * past the first, which names something (a place, a product, the company).
- */
-const claims = (words: string): string[] =>
-  words.split(' ').flatMap((word, index) => {
-    const bare = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-    if (/\p{N}/u.test(bare)) return [bare];
-    return index > 0 && /^\p{Lu}/u.test(bare) ? [bare] : [];
-  });
-
-/** Whether a figure or a name is in a passage as a whole word: "12" isn't in "120". */
-const within = (passage: string, claim: string) =>
-  new RegExp(
-    String.raw`(?<![\p{L}\p{N}])${claim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\p{L}\p{N}])`,
-    'u',
-  ).test(passage);
 
 /**
  * The model's hooks fillfree can stand behind, each with its passage as the posting has it: a few
@@ -173,24 +149,18 @@ export function checkedHooks(
   board: string,
   origin: HookSource = { source: 'posting' },
 ): Hook[] {
-  const posting = flat(text.slice(0, MOST_TEXT));
-  const lower = compared(posting);
+  const posting = text.slice(0, MOST_TEXT);
   const seen = new Set<string>();
   const kept: Hook[] = [];
   for (const { words, passage } of found) {
     const said = flat(words);
-    const from = compared(flat(passage));
     const key = hookKey(words);
-    const at = lower.indexOf(from);
-    const theirs = posting.slice(at, at + from.length);
-    // Not in the posting, or there but where a change of case changed its length: dropped.
-    if (at < 0 || compared(theirs) !== from || from.split(' ').length < FEWEST_PASSAGE_WORDS) {
-      continue;
-    }
+    const theirs = foundIn(passage, posting);
+    if (theirs === undefined) continue;
     if (said === '' || said.split(' ').length > MOST_WORDS || seen.has(key)) continue;
     if ([FIRST_PERSON, TO_SOMEONE, HIRING, PAY].some((left) => left.test(said))) continue;
     if (PAY.test(theirs)) continue;
-    if (!claims(said).every((claim) => within(from, compared(claim)))) continue;
+    if (!claims(said).every((claim) => within(compared(theirs), compared(claim)))) continue;
     seen.add(key);
     kept.push({ words: said, said: inAnswer(said, board), passage: theirs, ...origin });
     if (kept.length === MOST_HOOKS) break;
