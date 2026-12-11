@@ -360,9 +360,11 @@ describe('the agent’s loop, under its policy', () => {
         ],
       },
     });
-    // And the model is told to name them.
+    // And the model is told to name them, and that its question is shown only where it names
+    // none.
     expect(model.requests[0]?.messages[0]?.content).toContain(
-      'naming the fields you need them for by their IDs',
+      "naming the fields you need them for by their IDs: they're shown each field as the form " +
+        'words it, and your question only where no field on the page is what you need.',
     );
   });
 

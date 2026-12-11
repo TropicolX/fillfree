@@ -198,9 +198,10 @@ const SYSTEM =
   'already filled are done; never change them, nor answer a question or press a button marked ' +
   "as the person's: where one is all that's left, ask the person. " +
   'Ask the person when something needs them, naming the fields you need them for by their ' +
-  "IDs; they're shown each field as the form words it, so say in your question only what the " +
-  'fields leave out. Stop when the form is filled up to its submit button. The goal and what ' +
-  'has been done so far are in the block for this run; the page is in its own block.';
+  "IDs: they're shown each field as the form words it, and your question only where no field " +
+  'on the page is what you need. Stop when the form is filled up to its submit button. The ' +
+  'goal and what has been done so far are in the block for this run; the page is in its own ' +
+  'block.';
 
 /** The marked block code's memory of the run goes in: it holds page text, so it's data too. */
 const THIS_RUN = 'fillfree: this run';
