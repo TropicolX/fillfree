@@ -32,6 +32,7 @@ import { runtimeTransport } from '../../messaging/transports';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { newJobs } from '../../app/new-jobs';
+import { fitInUse } from '../../app/feed/fit-scores';
 import { employerAt } from '../../feed/add-employer';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
 import { pagesFor } from '../../app/pages';
@@ -407,6 +408,8 @@ async function start() {
           ? Promise.reject(new Error('This job’s application page isn’t known yet.'))
           : queue.add([{ jobId: job.id, address, title: job.title }]);
       },
+      fitAgainst: () => fitInUse({ ...profileStores, bank }, new Date()),
+      postings: (ids) => getDb().postings.bulkGet([...ids]),
       searches: {
         saved: live(() => settings.get('savedSearches'), []),
         save: (name, search) => saveSearch(settings, name, search),

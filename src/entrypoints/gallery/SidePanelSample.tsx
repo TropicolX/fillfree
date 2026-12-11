@@ -24,7 +24,7 @@ export function SidePanelSample() {
             <h2 className={styles['title']}>Product Designer</h2>
             <span className={styles['meta']}>Remote · via Lever</span>
           </div>
-          <FitScore score={82} />
+          <FitScore score={82} strong />
         </div>
         <div className={styles['progress']}>
           <Progress

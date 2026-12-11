@@ -1,17 +1,24 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { sourceName } from '../../feed/names';
+import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
+import { FitScore } from '../../ui/components/Progress';
 import { ApplyAction } from './ApplyAction';
+import type { FitScores } from './fit-scores';
 import { QueueAction } from './QueueAction';
 import styles from './feed.module.css';
 import { useWindowed } from './window';
 
 /*
- * The feed's jobs as a list (SPEC 4.3): the job, who and where, each source it's on
- * with a link back to its listing there (as some sources' terms ask), and "New" on those first
- * kept since the person last looked. Only the rows near the screen are drawn.
+ * The feed's jobs as a list (SPEC 4.3): the job's fit against the profile in use, where
+ * there's a profile to measure, the job, who and where, each source it's on with a link back to
+ * its listing there (as some sources' terms ask), and "New" on those first kept since the person
+ * last looked. Only the rows near the screen are drawn, and their fits worked out as they are.
  */
+
+/** No scores, where there's no profile to measure against. */
+const NO_SCORES = () => () => undefined;
 
 /** A row's height, in pixels, as the tokens set it, so the list can tell where each row is. */
 function rowHeight(): number {
@@ -27,9 +34,12 @@ export function FeedList({
   find,
   queued,
   add,
+  scores,
 }: {
   jobs: readonly Job[];
   since: number;
+  /** Each job's fit against the profile in use; none where there's no profile to measure. */
+  scores?: FitScores | undefined;
   /** Looks for a job's own page on the employers' boards, and keeps what's found. */
   find: (job: Job) => Promise<unknown>;
   /** Where each job's application stands in the queue, by the job's ID, if it's there. */
@@ -41,6 +51,11 @@ export function FeedList({
   // Read once, as the list first draws: the tokens don't change under it.
   const [height] = useState(rowHeight);
   const { from, to } = useWindowed(list, jobs.length, height);
+  useEffect(() => {
+    void scores?.ask(jobs.slice(from, to));
+  }, [scores, jobs, from, to]);
+  // Drawn again as more scores are in.
+  useSyncExternalStore(scores?.subscribe ?? NO_SCORES, scores?.version ?? (() => 0));
   return (
     <ol
       ref={list}
@@ -50,6 +65,7 @@ export function FeedList({
     >
       {jobs.slice(from, to).map((job, at) => {
         const index = from + at;
+        const score = scores?.of(job.id);
         return (
           <li
             key={job.id}
@@ -58,6 +74,13 @@ export function FeedList({
             aria-setsize={jobs.length}
             aria-posinset={index + 1}
           >
+            {scores !== undefined && (
+              <div className={styles['fit']}>
+                {score !== undefined && (
+                  <FitScore score={score} strong={score >= STRONG_FIT} size="row" />
+                )}
+              </div>
+            )}
             <div className={styles['job']}>
               <p className={styles['title']}>
                 {job.createdAt > since && <span className={styles['new']}>New</span>}

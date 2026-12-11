@@ -182,7 +182,10 @@ function Gallery() {
         <h2 id="panel-progress" className={styles['heading']}>
           Progress
         </h2>
-        <FitScore score={82} />
+        <FitScore score={82} strong />
+        <FitScore score={54} strong={false} />
+        <FitScore score={91} strong size="row" />
+        <FitScore score={38} strong={false} size="row" />
         <Progress
           headline="Halfway there."
           detail="3 of 5 questions answered."

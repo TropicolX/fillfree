@@ -16,6 +16,7 @@ import type { Live } from '../live';
 import type { NewJobs } from '../new-jobs';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
+import { FitScores, type FitOf, type PostingsOf } from './fit-scores';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { SaveSearch } from './SaveSearch';
 import { useSearchAddress } from './search-address';
@@ -83,13 +84,20 @@ export interface FeedServices {
   addToQueue: (job: Job) => Promise<unknown>;
   /** The searches the person saved. */
   searches: SavedSearchServices;
+  /** The fit against the profile in use, read once a look: none where there's no profile. */
+  fitAgainst: () => Promise<FitOf | undefined>;
+  /** Each job's posting as kept, for its fit. */
+  postings: PostingsOf;
 }
 
 type Shown =
   | { is: 'loading' }
   | { is: 'failed' }
-  /** The jobs as read at `readAt`, and the person's last look before this one, `since`. */
-  | { is: 'shown'; jobs: Job[]; since: number; readAt: number };
+  /**
+   * The jobs as read at `readAt`, the person's last look before this one, `since`, and the jobs'
+   * fits, where there's a profile to measure them against.
+   */
+  | { is: 'shown'; jobs: Job[]; since: number; readAt: number; scores?: FitScores | undefined };
 
 export function JobsPage({
   jobs,
@@ -99,6 +107,8 @@ export function JobsPage({
   queued,
   addToQueue,
   searches,
+  fitAgainst,
+  postings,
 }: FeedServices) {
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
@@ -130,11 +140,15 @@ export function JobsPage({
       try {
         // What's new is new since the look before this one, so that's read before this look.
         const since = await seenAt();
-        const all = await jobs();
+        // A profile that can't be read leaves the list without fits, not without jobs.
+        const [all, fit] = await Promise.all([jobs(), fitAgainst().catch(() => undefined)]);
         // Seen as the jobs were read, not after: one kept in between is still new, and comes in
         // with "Show new jobs".
         fresh.seen(all[0]?.createdAt ?? since);
-        if (!gone.signal.aborted) setShown({ is: 'shown', jobs: all, since, readAt: Date.now() });
+        const scores = fit && new FitScores(fit, postings);
+        if (!gone.signal.aborted) {
+          setShown({ is: 'shown', jobs: all, since, readAt: Date.now(), scores });
+        }
       } catch {
         if (!gone.signal.aborted) setShown({ is: 'failed' });
       }
@@ -142,14 +156,14 @@ export function JobsPage({
     return () => {
       gone.abort();
     };
-  }, [jobs, seenAt, fresh]);
+  }, [jobs, seenAt, fresh, fitAgainst, postings]);
 
   const showNew = async () => {
     if (shown.is !== 'shown') return;
     const all = await jobs().catch(() => undefined);
     if (all === undefined) return;
     fresh.seen(all[0]?.createdAt ?? shown.since);
-    setShown({ is: 'shown', jobs: all, since: shown.since, readAt: Date.now() });
+    setShown({ ...shown, jobs: all, readAt: Date.now() });
   };
 
   const toFirstField = () => {
@@ -257,7 +271,14 @@ export function JobsPage({
           Try fewer words, or fewer filters.
         </NothingFound>
       ) : (
-        <FeedList jobs={found} since={shown.since} find={find} queued={inQueue} add={addToQueue} />
+        <FeedList
+          jobs={found}
+          since={shown.since}
+          scores={shown.scores}
+          find={find}
+          queued={inQueue}
+          add={addToQueue}
+        />
       )}
       <Toasts />
     </div>

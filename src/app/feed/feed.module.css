@@ -37,6 +37,15 @@
   border-bottom: var(--border-hairline) solid var(--panel-divider);
 }
 
+/* The fit, first, in a column of its own, so the eye runs down the numbers: empty where a job
+   has none. */
+.fit {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: var(--feed-fit);
+}
+
 .job {
   display: flex;
   flex: 1;
