@@ -157,6 +157,8 @@ const PAIRS: [string, string, number][] = [
   ['--site-input-border', '--site', NON_TEXT],
   ['--focus', '--site', NON_TEXT],
   ['--accent', '--site', NON_TEXT],
+  // A document's page, as it prints.
+  ['--document-ink', '--document-paper', TEXT],
 ];
 
 /** Colours below 3:1 on purpose, and why that's allowed (DESIGN.md section 5.1, "Contrast"). */
