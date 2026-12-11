@@ -32,8 +32,13 @@ const ALL_WORK_ASKED =
 const WITHOUT_INTERNSHIPS =
   /\b(excluding|not including|without|except|other than|apart from)\s+(any\s+)?internships?\b|\binternships?\s+(excluded|not included|(do not|don['’]t) count)\b/i;
 
-/** A job that's an internship, by its title: "Deck intern", "Co-op student". */
-const INTERNSHIP = /\b(intern|internship|co-?op)\b/i;
+/**
+ * A job that's an internship, by its title: "Deck intern", "Co-op student", and the names some
+ * trades and countries give one: "Summer Analyst", "Industrial Placement", "Year in Industry".
+ * "Placement" alone isn't one, since a placement officer finds other people work.
+ */
+const INTERNSHIP =
+  /\b(interns?|internships?|co-?op|summer (analyst|associate)|(industrial|work|summer|sandwich|year-long) placement|placement (student|year)|year in industry)\b/i;
 
 /** How a skill is named in a years question, the skill being the part each pattern captures. */
 const NAMED: readonly RegExp[] = [

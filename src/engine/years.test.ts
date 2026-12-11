@@ -158,29 +158,40 @@ describe('the years their resume gives', () => {
     expect(yearsWith(profile, { of: 'all-work' }, NOW)).toBe(4);
   });
 
-  it('leaves internships out where the question does, and only then', () => {
-    const intern = Profile.parse({
+  /** Six months under the first title, then three years as a deckhand. */
+  const workedAs = (title: string) =>
+    Profile.parse({
       id: 'p2',
       createdAt: 1,
       updatedAt: 1,
       name: 'Harbour work',
       experience: [
-        job('j1', { title: 'Operations Intern', start: '2019-06', end: '2019-12' }),
+        job('j1', { title, start: '2019-06', end: '2019-12' }),
         job('j2', { start: '2020-01', end: '2023-01' }),
       ],
     });
-    expect(monthsWith(intern, { of: 'all-work' }, NOW)).toBe(42);
-    expect(monthsWith(intern, { of: 'all-work', withoutInternships: true }, NOW)).toBe(36);
-    // "Internal" isn't an intern.
-    const internal = Profile.parse({
-      id: 'p3',
-      createdAt: 1,
-      updatedAt: 1,
-      name: 'Harbour work',
-      experience: [job('j1', { title: 'Internal Auditor', start: '2020-01', end: '2023-01' })],
-    });
-    expect(monthsWith(internal, { of: 'all-work', withoutInternships: true }, NOW)).toBe(36);
+
+  it.each([
+    'Operations Intern',
+    'Internship, ferry scheduling',
+    'Co-op student',
+    'Summer Analyst',
+    'Industrial Placement',
+    'Placement student, fleet planning',
+    'Year in Industry',
+  ])('leaves out %s where the question leaves internships out, and only then', (title) => {
+    expect(monthsWith(workedAs(title), { of: 'all-work' }, NOW)).toBe(42);
+    expect(monthsWith(workedAs(title), { of: 'all-work', withoutInternships: true }, NOW)).toBe(36);
   });
+
+  it.each(['Internal Auditor', 'Placement Officer', 'Summer schedules lead'])(
+    'counts %s, which isn’t an internship',
+    (title) => {
+      expect(monthsWith(workedAs(title), { of: 'all-work', withoutInternships: true }, NOW)).toBe(
+        42,
+      );
+    },
+  );
 
   it('counts a year with no month as the fewest months it could be', () => {
     // 2019 to 2021 could be December 2019 to January 2021: one whole year, not two.
