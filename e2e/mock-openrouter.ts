@@ -42,6 +42,12 @@ export interface MockOpenRouter {
    */
   picks?: Record<string, string[]>;
   /**
+   * Where set, the answer to a request to name the resume's jobs like the role applied for
+   * (`jobs_like_the_role`): their numbers in the request. Where not, the request isn't answered as
+   * one, and the run goes on without.
+   */
+  jobsLike?: number[];
+  /**
    * The auto-apply agent's answers, one a turn, each its next step (`next_step`), played in
    * order; once they're played, it stops. A step can name its element by its words (`on`) in
    * place of its ID, for a page whose IDs aren't known beforehand: the ID is the one the turn's
@@ -78,6 +84,8 @@ export interface MockOpenRouter {
     agentRequests: { role: string; content: string }[][];
     /** The messages of each request to pick a page's closed questions. */
     pickRequests: { role: string; content: string }[][];
+    /** The messages of each request to name the resume's jobs like the role. */
+    jobsLikeRequests: { role: string; content: string }[][];
   };
   /** Chromium flags that send openrouter.ai here and accept the throwaway certificate. */
   browserArgs: string[];
@@ -150,6 +158,7 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       whyRequests: [],
       agentRequests: [],
       pickRequests: [],
+      jobsLikeRequests: [],
     },
   };
 
@@ -277,6 +286,19 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
           choices: [
             {
               message: { role: 'assistant', content: JSON.stringify({ picks }) },
+              finish_reason: 'stop',
+            },
+          ],
+        });
+      }
+      // The resume's jobs like the role, by their numbers in the request.
+      if (format?.json_schema?.name === 'jobs_like_the_role' && mock.jobsLike !== undefined) {
+        mock.seen.jobsLikeRequests.push(messages);
+        return json(200, {
+          model,
+          choices: [
+            {
+              message: { role: 'assistant', content: JSON.stringify({ jobs: mock.jobsLike }) },
               finish_reason: 'stop',
             },
           ],

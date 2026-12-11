@@ -87,6 +87,11 @@ export interface AgentDeps {
    * turn (`Driving.picks`): a queued run's, as drafts are.
    */
   picks?: Driving['picks'];
+  /**
+   * The resume's jobs like the role applied for, named for code to count years in the kind of
+   * role before the model's turn (`Driving.jobsLike`): a queued run's, as picks are.
+   */
+  jobsLike?: Driving['jobsLike'];
   /** The questions a queued run stops for, as nothing asked them before the start (`Driving`). */
   asks?: Driving['asks'];
   /**
@@ -124,6 +129,7 @@ export function agentServices({
   answeredAt,
   drafts,
   picks,
+  jobsLike,
   asks,
   noAi,
   log,
@@ -164,6 +170,7 @@ export function agentServices({
         ...(answeredAt === undefined ? {} : { answeredAt }),
         ...(drafts === undefined ? {} : { drafts }),
         ...(picks === undefined ? {} : { picks }),
+        ...(jobsLike === undefined ? {} : { jobsLike }),
         ...(asks === undefined ? {} : { asks }),
         navigate: navigator(tabId),
       });

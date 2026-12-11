@@ -397,6 +397,12 @@ const OPEN_QUESTIONS: readonly (readonly [number, string, number?])[] = [
 const LISTS: readonly (readonly [number, string, readonly string[], number])[] = [
   [4113, 'Which of our harbours would you work from?', ['Harbourside', 'Old Town'], 4800],
   [4114, 'Do you hold a boatmaster’s licence?', ['Yes', 'No'], 4800],
+  [
+    4115,
+    'How many years of experience do you have in this type of role?',
+    ['Less than 3 years', '3-5 years', '6+ years'],
+    4900,
+  ],
 ];
 
 /**
