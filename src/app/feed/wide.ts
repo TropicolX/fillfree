@@ -11,7 +11,8 @@ function subscribe(changed: () => void): () => void {
   };
 }
 
-const isWide = () => matchMedia(WIDE).matches;
+/** Whether the window is wide enough now, for what runs outside a render. */
+export const isWide = () => matchMedia(WIDE).matches;
 
 /** Whether the window is wide enough for a job's detail beside the list, as it changes. */
 export function useWide(): boolean {

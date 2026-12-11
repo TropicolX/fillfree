@@ -960,6 +960,48 @@ describe('a job’s detail', () => {
     }
   });
 
+  it('keeps the list’s place as the window crosses 1440px with a job open', async () => {
+    /** Two frames on, so a scroll has been told to the page. */
+    const settled = () =>
+      new Promise((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(done));
+      });
+    const jobs = page.getByRole('list', { name: 'Jobs' });
+    await page.viewport(1_600, 900);
+    try {
+      const many = Array.from({ length: 2_000 }, (_, at) => listed(at));
+      history.replaceState(null, '', '#/jobs');
+      show(() => Promise.resolve(many));
+      await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
+      scrollTo(0, 96 * 1_195);
+      await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
+      await expect.element(article()).toBeVisible();
+      // The list scrolled on beside the job.
+      scrollTo(0, 96 * 1_300);
+      await settled();
+
+      // Narrower, the job takes the list's place, from its top.
+      await page.viewport(414, 896);
+      await expect.element(jobs).not.toBeInTheDocument();
+      await expect.element(article()).toBeVisible();
+      expect(scrollY).toBe(0);
+
+      // Wider again, the list comes back where it was.
+      await page.viewport(1_600, 900);
+      await expect.element(jobs).toBeVisible();
+      expect(scrollY).toBe(96 * 1_300);
+
+      // And back from the job when narrow, too.
+      await page.viewport(414, 896);
+      await expect.element(jobs).not.toBeInTheDocument();
+      await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
+      await expect.element(jobs).toBeVisible();
+      expect(scrollY).toBe(96 * 1_300);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('says so where the job isn’t in the list', async () => {
     history.replaceState(null, '', '#/jobs/j404');
     show(() => Promise.resolve([listed(1)]));

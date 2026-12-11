@@ -31,7 +31,7 @@ import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { SaveSearch } from './SaveSearch';
 import { jobsAddress, useSearchAddress } from './search-address';
 import { SearchBar } from './SearchBar';
-import { useWide } from './wide';
+import { isWide, useWide } from './wide';
 
 /*
  * The feed's page (SPEC 4.3): every job fillfree keeps, newest first. It's read once
@@ -148,11 +148,13 @@ export function JobsPage({
   // From 1440px a job opens beside the list, which keeps its place; under that, in its place.
   const wide = useWide();
   const beside = wide && open !== undefined;
+  const listShown = open === undefined || wide;
   const named = useRef<HTMLHeadingElement>(null);
   // Where the list was scrolled to, kept while it's shown, and the job whose title takes focus
   // back on the list once it's drawn: the one just closed.
   const listScroll = useRef(0);
   const before = useRef(open);
+  const wasWide = useRef(wide);
   const [returning, setReturning] = useState<string>();
   const returned = useCallback(() => {
     setReturning(undefined);
@@ -160,24 +162,32 @@ export function JobsPage({
   const addressOf = useCallback((id: string) => jobsAddress(search, id), [search]);
 
   useEffect(() => {
-    if (open !== undefined) return;
-    // Not once a job is open: the page grown shorter under the list scrolls it too.
+    if (!listShown) return;
+    // Not once a job takes the list's place: the page grown shorter under the list scrolls it too.
     const keep = () => {
-      if (openOf(location.hash) === undefined) listScroll.current = scrollY;
+      if (openOf(location.hash) === undefined || isWide()) listScroll.current = scrollY;
     };
     keep();
     addEventListener('scroll', keep, { passive: true });
     return () => {
       removeEventListener('scroll', keep);
     };
-  }, [open]);
+  }, [listShown]);
 
   // A job opened shows from its top, with focus on its title; back on the list, the list is
   // where it was, and the job's title takes focus. Beside the list, the list hasn't moved.
   useLayoutEffect(() => {
     const was = before.current;
+    const widened = wasWide.current !== wide;
     before.current = open;
-    if (was === open || shown.is !== 'shown') return;
+    wasWide.current = wide;
+    if (shown.is !== 'shown') return;
+    // The window crossing 1440px with a job open: the job takes the list's place from its top,
+    // or the list comes back beside it where it was.
+    if (was === open) {
+      if (open !== undefined && widened) scrollTo(0, wide ? listScroll.current : 0);
+      return;
+    }
     if (open !== undefined) {
       if (!wide) scrollTo(0, 0);
       named.current?.focus({ preventScroll: true });
