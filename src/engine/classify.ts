@@ -51,8 +51,11 @@ export const NEVER_GUESSED = [
   'relocation',
   'start-date',
   'gender',
+  'transgender',
   'ethnicity',
   'sexual-orientation',
+  'lgbtq',
+  'religion',
   'pronouns',
   'disability',
   'accommodation',
@@ -218,9 +221,23 @@ export const NEVER_GUESSED_ASKED: readonly Asked<NeverGuessed>[] = [
     ],
   ],
   ['sexual-orientation', [/\bsexual orientation\b/]],
+  // Whether they count themselves part of it, which isn't their orientation alone: "Do you
+  // identify as a member of the 2SLGBTQIA+ community?"
+  ['lgbtq', [/\b(2s)?lgbt/]],
   ['pronouns', [/\bpronouns?\b/]],
-  ['gender', [/\bgender\b/, /\bsex\b/, /\btransgender\b/]],
-  ['ethnicity', [/\b(race|racial|ethnicity|ethnic|hispanic|latin[oax])\b/]],
+  // Before gender, whose words it holds: "Are you a person of transgender experience?"
+  ['transgender', [/\btransgender\b/, /\btrans (person|people|man|woman|experience)\b/]],
+  ['gender', [/\bgender\b/, /\bsex\b/]],
+  [
+    'ethnicity',
+    [
+      /\b(race|races|racial|ethnicity|ethnicities|ethnic|hispanic|latin[oaxe])\b/,
+      /\b(person|people) of colou?r\b/,
+      /\bbipoc\b/,
+    ],
+  ],
+  // "Religion or belief", as British forms ask it, and in the languages that share the word.
+  ['religion', [/\breligi(on|ons|ous|ón|ão|one|e)\b/]],
   ['disability', [/\bdisabilit(y|ies)\b/, /\bdisabled\b/]],
   // What they'd need at the interview, for health or a disability. Without "reasonable", only the
   // plural accommodation counts, as one is somewhere to live or stay in British English: "Do you

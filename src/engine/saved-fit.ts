@@ -166,6 +166,19 @@ const topicOf: Partial<Record<NeverGuessed, Standing['topic']>> = {
 };
 
 /**
+ * The saved answer a never-guessed topic is answered by, where one is. Whether they're
+ * transgender has none of its own yet: "prefer not to say" to their gender declines it too, as it
+ * did while it was read as a gender question, but their gender itself says nothing about it.
+ */
+function savedFor(topic: NeverGuessed, saved: readonly Standing[]): Standing | undefined {
+  if (topic === 'transgender') {
+    const gender = saved.find((each) => each.topic === 'gender');
+    return gender?.choice === 'not-say' ? gender : undefined;
+  }
+  return saved.find((each) => each.topic === topicOf[topic]);
+}
+
+/**
  * The saved answer a never-guessed question is answered by, in words: "Yes" or "No" where a yes
  * or a no is what goes in (the right to work in the country the question names, and moving for
  * a job), else what they chose ("Prefer not to say", "In two weeks"). Nothing where none is saved.
@@ -184,7 +197,7 @@ export function savedWords(
     const answer = workRightsAnswer(topic, askedIn(field), workIn, saved, jobIn);
     return answer === undefined ? undefined : answer ? 'Yes' : 'No';
   }
-  const answer = saved.find((each) => each.topic === topicOf[topic]);
+  const answer = savedFor(topic, saved);
   if (answer?.topic === 'moving') return answer.choice === 'yes' ? 'Yes' : 'No';
   return answer === undefined ? undefined : answerWords(answer);
 }
@@ -207,7 +220,7 @@ export function listCouldTake(
   if (topic === 'work-authorization' || topic === 'visa-sponsorship') {
     return workRightsAnswer(topic, askedIn(field), workIn, saved, jobIn) !== undefined;
   }
-  const answer = saved.find((each) => each.topic === topicOf[topic]);
+  const answer = savedFor(topic, saved);
   if (answer === undefined || answer.topic === 'salary') return false;
   if (answer.topic === 'start') return answer.choice !== 'date';
   if (answer.topic === 'veteran') return answer.choice !== 'yes' || !asksProtected(field);
@@ -237,7 +250,7 @@ export function savedFit(
     const answer = workRightsAnswer(topic, askedIn(field), workIn, saved, jobIn);
     return answer === undefined ? undefined : fitYesNo(field, answer);
   }
-  const answer = saved.find((each) => each.topic === topicOf[topic]);
+  const answer = savedFor(topic, saved);
   if (answer === undefined) return undefined;
   switch (answer.topic) {
     case 'moving':

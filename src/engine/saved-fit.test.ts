@@ -64,6 +64,26 @@ describe('a never-guessed question answered from saved answers', () => {
     ).toBe('No');
   });
 
+  it('declines whether they are transgender where they declined their gender, and no more', () => {
+    const trans = asked('Are you a person of transgender experience?', [
+      'Yes',
+      'No',
+      'I don’t wish to answer',
+    ]);
+    const declined: Standing[] = [{ topic: 'gender', choice: 'not-say' }];
+    expect(picked(trans, 'transgender', declined)).toBe('I don’t wish to answer');
+    // Their gender itself says nothing about it, though a choice holds its word: theirs to answer.
+    expect(picked(trans, 'transgender')).toBeUndefined();
+    const named = asked('Do you identify as transgender?', [
+      'Yes, I am a trans woman',
+      'Yes, I am a trans man',
+      'No',
+    ]);
+    expect(picked(named, 'transgender')).toBeUndefined();
+    const box = asked('Do you identify as transgender?', [], { kind: 'text' });
+    expect(picked(box, 'transgender')).toBeUndefined();
+  });
+
   it('answers whether they would move for a job', () => {
     expect(picked(asked('Are you willing to relocate?', ['Yes', 'No']), 'relocation')).toBe('No');
   });
