@@ -256,7 +256,10 @@ describe('the agent’s loop on a real page', () => {
     expect(run.log[0]?.waited).toBe(
       `${shown?.id ?? ''} starts an assessment: it's the person's to do.`,
     );
-    expect(run.ending).toEqual({ why: 'asked', question: 'Start the 30-minute test' });
+    expect(run.ending).toEqual({
+      why: 'asked',
+      ask: { fields: [{ id: shown?.id, words: 'Start the 30-minute test' }] },
+    });
     expect(JSON.stringify(model.requests)).not.toContain('30-minute');
     // Pressed by fillfree's script anyway, it isn't: the page takes no click from it.
     expect(await driver.click(shown?.id ?? '')).toMatchObject({ done: false });
@@ -515,13 +518,15 @@ describe('the agent’s loop on a real page', () => {
           questions: steps.flatMap(({ by, field }) => (by === 'model' ? [field.label] : [])),
           address,
         });
-        return Promise.resolve(['What draws you to working on the water?']);
+        return Promise.resolve([{ id: 'e7', words: 'What draws you to working on the water?' }]);
       },
     });
     await driver.read();
     await driver.codeFirst();
 
-    expect(await driver.stopsFor?.()).toEqual(['What draws you to working on the water?']);
+    expect(await driver.stopsFor?.()).toEqual([
+      { id: 'e7', words: 'What draws you to working on the water?' },
+    ]);
     expect(given).toEqual([
       {
         questions: [

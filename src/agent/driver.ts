@@ -10,7 +10,7 @@ import type { Field } from '../page/snapshot/fields';
 import { assessmentIn, assessmentStartedBy } from '../questions/assessment';
 import { noAiAsked } from '../research/no-ai';
 import type { AgentElement, Came } from './action';
-import type { AgentPage, Outcome } from './loop';
+import type { AgentPage, AskedField, Outcome } from './loop';
 import type { Found } from './policy';
 import { elementOf, oneLine } from './view';
 
@@ -78,7 +78,7 @@ export interface Driving {
    * nothing asked them before the start, for the run to stop for (`runAsks`). Left out, it stops
    * for none.
    */
-  asks?: (steps: readonly Step[], address: string) => Promise<readonly string[]>;
+  asks?: (steps: readonly Step[], address: string) => Promise<readonly AskedField[]>;
   /** How the driver waits between looks; a test's own, to run without a clock. */
   wait?: (ms: number) => Promise<void>;
 }

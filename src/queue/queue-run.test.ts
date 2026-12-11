@@ -201,7 +201,7 @@ describe('one application’s run in the queue', () => {
     const log: string[] = [];
     const onPage: AgentPage = {
       ...application(log),
-      stopsFor: () => Promise.resolve(['Why Northwind?']),
+      stopsFor: () => Promise.resolve([{ id: 'e2', words: 'Why Northwind?' }]),
     };
     const first = services([], onPage, log);
 
@@ -400,8 +400,21 @@ describe('one application’s run in the queue', () => {
         { state: 'paused', why: 'site-access', site: 'https://careers.northwind.example/apply/7' },
       ],
       [
-        ended({ why: 'asked', question: 'Which office?' }),
+        ended({ why: 'asked', ask: { said: 'Which office?' } }),
         { state: 'paused', why: 'asked', question: 'Which office?' },
+      ],
+      [
+        // Its fields: the first, in the form's words, as the row has kept a question so far.
+        ended({
+          why: 'asked',
+          ask: {
+            fields: [
+              { id: 'e4', words: 'Office' },
+              { id: 'e5', words: 'Start date' },
+            ],
+          },
+        }),
+        { state: 'paused', why: 'asked', question: 'Office' },
       ],
       [
         ended({

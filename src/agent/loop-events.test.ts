@@ -183,7 +183,10 @@ describe('the agent’s run, as it happens', () => {
   });
 
   it('stops once for what nothing asked before the start, and answers it when carried on', async () => {
-    const asked = ['What do you hope to learn?', 'Why Northwind?'];
+    const asked = [
+      { id: 'e4', words: 'What do you hope to learn?' },
+      { id: 'e2', words: 'Why Northwind?' },
+    ];
     const page = (): AgentPage => ({
       ...application(),
       stopsFor: () => Promise.resolve(asked),
@@ -198,8 +201,9 @@ describe('the agent’s run, as it happens', () => {
       remembered,
     });
 
-    expect(stopped.ending).toEqual({ why: 'asked', question: 'What do you hope to learn?' });
-    expect(remembered).toMatchObject({ askedOf: asked });
+    // Both at the one stop, as the page has them.
+    expect(stopped.ending).toEqual({ why: 'asked', ask: { fields: asked } });
+    expect(remembered).toMatchObject({ askedOf: asked.map(({ words }) => words) });
 
     // Carried on: the run goes on to its model, as both were told of at the one stop.
     const carried = await runAgent({

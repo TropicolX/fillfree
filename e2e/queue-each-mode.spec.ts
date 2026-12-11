@@ -79,7 +79,7 @@ test('“review before submit”: 20 run to their submit and wait for the person
   // can answer; the rest press their submit.
   openRouter.agentLimited = 1;
   openRouter.agentSteps.push(
-    { action: 'ask_user', question: 'Which of our two offices would you work from?' },
+    { action: 'ask_user', ids: [], question: 'Which of our two offices would you work from?' },
     ...JOBS.slice(1).map(() => SUBMIT),
   );
 

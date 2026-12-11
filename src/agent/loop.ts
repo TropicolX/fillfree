@@ -50,9 +50,10 @@ export interface AgentPage {
   draftFirst?(signal?: AbortSignal): Promise<number>;
   /**
    * The questions here only the person can answer that nothing asked them before the start, in the
-   * page's order: the run stops for them once code has filled the rest. Left out, it stops for none.
+   * page's order, by their fields: the run stops for them once code has filled the rest. Left out,
+   * it stops for none.
    */
-  stopsFor?(): Promise<readonly string[]>;
+  stopsFor?(): Promise<readonly AskedField[]>;
   click(id: string): Promise<Outcome>;
   fill(id: string, value: string): Promise<Outcome>;
   scroll(direction: 'up' | 'down'): Promise<Outcome>;
@@ -74,10 +75,23 @@ export interface Budget {
   ms: number;
 }
 
+/** A field on the page the run stopped for the person to answer: its ID, and the form's words. */
+export interface AskedField {
+  id: string;
+  words: string;
+}
+
+/**
+ * What a run stopped for the person asks of them: the fields on the page they're to answer, in
+ * the page's order, each in the form's own words; or, where its AI asked them and named no field
+ * on the page, its words, which are the AI's and never the form's.
+ */
+export type Ask = { fields: readonly [AskedField, ...AskedField[]] } | { said: string };
+
 /** How a run ended. */
 export type Ending =
   | { why: 'stopped'; reason: string }
-  | { why: 'asked'; question: string }
+  | { why: 'asked'; ask: Ask }
   | { why: 'stuck'; reason: string }
   | { why: 'budget' }
   | { why: 'cancelled' }
@@ -183,9 +197,10 @@ const SYSTEM =
   'one action; to fill several fields at once, fill the page in one call. Fields fillfree ' +
   'already filled are done; never change them, nor answer a question or press a button marked ' +
   "as the person's: where one is all that's left, ask the person. " +
-  'Ask the person when something needs them, and stop when the form is filled up to its ' +
-  'submit button. The goal and what has been done so far are in the block for this run; the ' +
-  'page is in its own block.';
+  'Ask the person when something needs them, naming the fields you need them for by their ' +
+  "IDs; they're shown each field as the form words it, so say in your question only what the " +
+  'fields leave out. Stop when the form is filled up to its submit button. The goal and what ' +
+  'has been done so far are in the block for this run; the page is in its own block.';
 
 /** The marked block code's memory of the run goes in: it holds page text, so it's data too. */
 const THIS_RUN = 'fillfree: this run';
@@ -281,6 +296,21 @@ async function perform(
     case 'stop':
       return { outcome: { done: true }, told: action.action };
   }
+}
+
+/** An element of the page as a stop for the person names it: as the form words it. */
+const askedOf = ({ id, label }: AgentElement): AskedField => ({ id, words: shownAs(label) });
+
+/**
+ * What the AI's ask of the person asks: the fields it named that are on the page, in the page's
+ * order, in the form's words; or its own words, where it named none of them.
+ */
+function askOf(
+  { ids, question }: Extract<Action, { action: 'ask_user' }>,
+  elements: readonly AgentElement[],
+): Ask {
+  const [first, ...rest] = elements.filter(({ id }) => ids.includes(id)).map(askedOf);
+  return first === undefined ? { said: question } : { fields: [first, ...rest] };
 }
 
 /**
@@ -427,12 +457,12 @@ export async function runAgent({
     // page (SPEC 4.14). Carried on, the run answers them.
     const stoppedFor = remembered.askedOf ?? [];
     const unasked = ((await page.stopsFor?.()) ?? [])
-      .map(shownAs)
-      .filter((question) => !stoppedFor.includes(question));
-    const [first] = unasked;
+      .map(({ id, words }) => ({ id, words: shownAs(words) }))
+      .filter(({ words }) => !stoppedFor.includes(words));
+    const [first, ...rest] = unasked;
     if (first !== undefined) {
-      remembered.askedOf = [...stoppedFor, ...unasked];
-      return { ending: { why: 'asked', question: first }, log };
+      remembered.askedOf = [...stoppedFor, ...unasked.map(({ words }) => words)];
+      return { ending: { why: 'asked', ask: { fields: [first, ...rest] } }, log };
     }
     const shape = shapeOf(shown);
     unchanged = shape === before ? unchanged + 1 : 0;
@@ -469,7 +499,7 @@ export async function runAgent({
       // Pressing what starts an assessment: the way on is the person's, so the run hands the
       // application over to them, as at a submit with a question of theirs (SPEC 2.4).
       if (check.handOver !== undefined) {
-        return { ending: { why: 'asked', question: shownAs(check.handOver.label) }, log };
+        return { ending: { why: 'asked', ask: { fields: [askedOf(check.handOver)] } }, log };
       }
       last = `it was a wait: ${check.why}`;
       waits += 1;
@@ -485,7 +515,7 @@ export async function runAgent({
     }
     if (action.action === 'ask_user') {
       log.push({ turn, address: shown.address, codeFilled, action });
-      return { ending: { why: 'asked', question: action.question }, log };
+      return { ending: { why: 'asked', ask: askOf(action, shown.elements) }, log };
     }
     // The policy, in code, before anything is done: a wait, a stop for the person, or go on.
     const element =
@@ -494,10 +524,10 @@ export async function runAgent({
     // run comes to the submit, in every mode, it hands the application over and asks them, rather
     // than send it with that question unanswered.
     if (action.action === 'click' && element?.submits === true) {
-      const unanswered = shown.elements.find(({ theirs }) => theirs === true);
-      if (unanswered !== undefined) {
+      const [first, ...rest] = shown.elements.filter(({ theirs }) => theirs === true).map(askedOf);
+      if (first !== undefined) {
         log.push({ turn, address: shown.address, codeFilled, action });
-        return { ending: { why: 'asked', question: shownAs(unanswered.label) }, log };
+        return { ending: { why: 'asked', ask: { fields: [first, ...rest] } }, log };
       }
     }
     let verdict = judged(action, element, shown.address, policy, remembered.newWords);

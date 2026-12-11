@@ -192,7 +192,7 @@ describe('the agent’s run in the side panel', () => {
     });
     const model = scriptedProvider([
       step({ action: 'click', id: 'e2' }),
-      step({ action: 'ask_user', question: 'Which office?' }),
+      step({ action: 'ask_user', ids: [], question: 'Which office?' }),
       step({ action: 'click', id: 'e9' }),
       step({ action: 'click', id: 'e9' }),
       step({ action: 'click', id: 'e9' }),

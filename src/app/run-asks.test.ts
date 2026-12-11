@@ -54,6 +54,9 @@ const open = (label: string, required = true): Step => ({
   by: 'model',
 });
 
+/** A stop for the question an open step asks, by its field, as the field's ID is its words here. */
+const stopFor = (words: string) => ({ id: words, words });
+
 /** The stops over `told`, the step having read `read` from the job's board. */
 const stops = (
   told: Told | (() => Promise<Told>) = { entries: [], notAsked: [] },
@@ -73,7 +76,7 @@ const stops = (
 
 describe('what a queued run stops for', () => {
   it('stops for a required question its stories can’t answer, that nothing asked before', async () => {
-    expect(await stops()([open(FAILED), open(DRILL, false)])).toEqual([FAILED]);
+    expect(await stops()([open(FAILED), open(DRILL, false)])).toEqual([stopFor(FAILED)]);
   });
 
   it('stops for none the step read from the board, though it’s still unanswered', async () => {
@@ -85,7 +88,7 @@ describe('what a queued run stops for', () => {
 
   it('stops for a piece an entry lacks, as the step would have asked it', async () => {
     expect(await stops({ entries: [UNTOLD], notAsked: [] })([open(DISAGREED)])).toEqual([
-      DISAGREED,
+      stopFor(DISAGREED),
     ]);
   });
 
@@ -95,7 +98,7 @@ describe('what a queued run stops for', () => {
     // A piece an entry lacks still stops the run.
     expect(
       await stops({ entries: [UNTOLD], notAsked: [] }, [field(DRILL)])([open(DISAGREED)]),
-    ).toEqual([DISAGREED]);
+    ).toEqual([stopFor(DISAGREED)]);
   });
 
   it('asks an application one capture card, at the stop that asks it first, and keeps that on its row', async () => {
@@ -107,7 +110,7 @@ describe('what a queued run stops for', () => {
       },
     });
 
-    expect(await ask([open(FAILED), open(DISAGREED)])).toEqual([FAILED]);
+    expect(await ask([open(FAILED), open(DISAGREED)])).toEqual([stopFor(FAILED)]);
     expect(kept).toBe(1);
     // Its card answered, the next question would have been the card's: it isn't.
     expect(await ask([open(DISAGREED)])).toEqual([]);
@@ -118,14 +121,14 @@ describe('what a queued run stops for', () => {
       await stops({ entries: [UNTOLD], notAsked: [] }, undefined, { item: carried })([
         open(DISAGREED),
       ]),
-    ).toEqual([DISAGREED]);
+    ).toEqual([stopFor(DISAGREED)]);
     expect(kept).toBe(1);
     // Where the row can't keep it, the run still stops for this one.
     expect(
       await stops(undefined, undefined, {
         keepCapture: () => Promise.reject(new Error('The queue can’t be written.')),
       })([open(FAILED)]),
-    ).toEqual([FAILED]);
+    ).toEqual([stopFor(FAILED)]);
   });
 
   it('stops for none of a kind turned off, nor where what they’ve told can’t be read', async () => {
@@ -148,7 +151,7 @@ describe('what a queued run stops for', () => {
       keepCapture: () => Promise.resolve(),
     });
 
-    expect(await ask([open(FAILED)])).toEqual([FAILED]);
+    expect(await ask([open(FAILED)])).toEqual([stopFor(FAILED)]);
     expect(await ask([open(DRILL, false)])).toEqual([]);
     expect(reads).toBe(1);
   });

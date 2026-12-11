@@ -54,7 +54,7 @@ test('a mixed queue tells of each pause and sums itself up once, with nothing of
   );
   // One job's turn asks the person a question only they can answer; the others press submit:
   // one is sent, and today's limit of 1 holds the other for the person.
-  openRouter.agentSteps.push({ action: 'ask_user', question: QUESTION }, SUBMIT, SUBMIT);
+  openRouter.agentSteps.push({ action: 'ask_user', ids: [], question: QUESTION }, SUBMIT, SUBMIT);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
   // And a LinkedIn job, as a backup could bring one: the queue refuses it (SPEC 2.4).
   await putRecord(page, 'fillfree', 'queue', {
