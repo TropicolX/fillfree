@@ -1,5 +1,6 @@
 import type { Markup } from '../boards/description';
 import type { Listing } from '../jobs/job';
+import type { PostingToFetch } from '../jobs/postings';
 import { EVERY_20_MINUTES, type Source } from './source';
 
 /**
@@ -33,7 +34,11 @@ export interface RefreshDeps {
   /** Keeps a listing as a job. */
   keep: (listing: Listing) => Promise<KeptJob>;
   /** Keeps a listing's posting, as its markup, for the job it was kept as (`postingKeeper`). */
-  keepPosting: (job: KeptJob, listing: Listing, posting: readonly Markup[]) => Promise<void>;
+  keepPosting: (
+    job: KeptJob,
+    listing: Listing,
+    posting: readonly Markup[] | PostingToFetch,
+  ) => Promise<void>;
   /** When each source was last read, by its key. */
   readAt: () => Promise<Readonly<Record<string, number>>>;
   /** Notes when a source was read, by its key. */

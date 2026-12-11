@@ -15,6 +15,8 @@ export interface Listed extends Facts {
   place: string;
   /** Its posting's markup, where the board's list gives it with the job: Lever's and Ashby's do. */
   posting?: readonly Markup[];
+  /** When the board last changed its posting, where the list says and gives no posting. */
+  revised?: string;
 }
 
 /** Markup a list gives, or none where it gives something else: never the job left out for it. */
@@ -107,6 +109,7 @@ const Greenhouse = z.object({
       title: z.string(),
       location: z.object({ name: z.string().nullish() }).nullish(),
       first_published: z.unknown().optional(),
+      updated_at: z.string().nullish().catch(undefined),
     }),
   ),
 });
@@ -199,6 +202,7 @@ const BOARDS: readonly {
         title: job.title,
         place: line(job.location?.name),
         ...factsOf({ postedAt: momentOf(job.first_published) }),
+        ...(typeof job.updated_at === 'string' && { revised: job.updated_at }),
       })),
   },
   {
