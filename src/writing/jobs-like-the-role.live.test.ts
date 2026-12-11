@@ -27,7 +27,7 @@ const PROFILE = Profile.parse({
   name: 'Harbour work',
   experience: [
     {
-      id: 'officer',
+      id: 'j1',
       title: 'Deck Officer',
       company: 'Harbour Ferries',
       start: '2021-03',
@@ -35,7 +35,7 @@ const PROFILE = Profile.parse({
       highlights: ['Officer of the watch on the night crossings'],
     },
     {
-      id: 'mate',
+      id: 'j2',
       title: 'Second Mate',
       company: 'Northwind Freight',
       start: '2018-01',
@@ -43,14 +43,14 @@ const PROFILE = Profile.parse({
       highlights: ['Kept the bridge watch on coastal cargo runs'],
     },
     {
-      id: 'barista',
+      id: 'j3',
       title: 'Barista',
       company: 'Quayside Coffee',
       start: '2015-06',
       end: '2017-12',
     },
     {
-      id: 'office',
+      id: 'j4',
       title: 'Operations Coordinator',
       company: 'Brightwater Haulage',
       start: '2014-01',
@@ -75,7 +75,7 @@ describe.runIf(key)('jobs like the role named live', () => {
         log: { record: () => Promise.resolve() },
       });
 
-      expect([...named].sort()).toEqual(['mate', 'officer']);
+      expect([...named].sort()).toEqual(['j1', 'j2']);
     },
   );
 });
