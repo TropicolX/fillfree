@@ -3,16 +3,28 @@ import { banner } from './banner';
 import { plain, type Faces, type SetResume } from './plain';
 import type { TemplateId } from './template-ids';
 import { timeline } from './timeline';
+import type { Typeface } from './typefaces';
 
-/** A resume template: its name, as the Documents page shows it, and how it sets a profile. */
+/**
+ * A resume template: its name, as the Documents page shows it, the typeface it's set in, and how
+ * it sets a profile in that typeface's faces.
+ */
 export interface Template {
   readonly name: string;
+  readonly typeface: Typeface;
   readonly set: (profile: Profile, faces: Faces) => SetResume;
 }
 
 /** Every template, by its id. */
 export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
-  plain: { name: 'Plain', set: plain },
-  banner: { name: 'Banner', set: banner },
-  timeline: { name: 'Timeline', set: timeline },
+  plain: { name: 'Plain', typeface: 'inter', set: plain },
+  banner: { name: 'Banner', typeface: 'inter', set: banner },
+  timeline: { name: 'Timeline', typeface: 'inter', set: timeline },
 };
+
+/** Each typeface's faces, for every template to be set in its own. */
+export type FacesByTypeface = Readonly<Record<Typeface, Faces>>;
+
+/** The faces `template` is set in. */
+export const facesFor = (faces: FacesByTypeface, template: TemplateId): Faces =>
+  faces[TEMPLATES[template].typeface];

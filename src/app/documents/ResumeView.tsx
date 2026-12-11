@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { pagesOf, paperFor, type Page } from '../../documents/pages';
 import { pdfOf } from '../../documents/pdf';
-import type { Faces } from '../../documents/plain';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
-import { TEMPLATES } from '../../documents/templates';
+import { facesFor, TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
@@ -26,12 +25,12 @@ interface SetPages {
 /** A profile's set in each template, made the first time it's asked for. */
 type SetIn = (template: TemplateId) => SetPages;
 
-function setsOf(profile: Profile, faces: Faces): SetIn {
+function setsOf(profile: Profile, faces: FacesByTypeface): SetIn {
   const made = new Map<TemplateId, SetPages>();
   return (template) => {
     const known = made.get(template);
     if (known !== undefined) return known;
-    const { layout, flows } = TEMPLATES[template].set(profile, faces);
+    const { layout, flows } = TEMPLATES[template].set(profile, facesFor(faces, template));
     const { pages } = pagesOf(layout, flows);
     const set = { pages, missing: lackingIn(pages) };
     made.set(template, set);
@@ -92,7 +91,8 @@ const isBlank = (page: Page) => page.placed.length === 0;
 
 interface ResumeViewProps {
   readonly profile: Profile;
-  readonly faces: Faces;
+  /** Every typeface's faces, each template set in its own. */
+  readonly faces: FacesByTypeface;
   /** The template it's set in. */
   readonly template: TemplateId;
   readonly onTemplate: (template: TemplateId) => void;
@@ -196,7 +196,7 @@ export function ResumeView({
             <div key={at} className={styles['sheet']}>
               <PagePreview
                 page={page}
-                faces={faces}
+                faces={facesFor(faces, template)}
                 label={`Page ${String(at + 1)} of ${String(pages.length)}`}
               />
             </div>

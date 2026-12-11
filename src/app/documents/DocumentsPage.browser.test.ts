@@ -7,9 +7,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
+import { SOURCE_SERIF_FOR_TESTS } from '../../documents/source-serif.fixture';
 import { LINNEA } from '../../documents/resume.fixture';
 import type { TemplateId } from '../../documents/template-ids';
 import { TEMPLATES } from '../../documents/templates';
+import type { Typeface } from '../../documents/typefaces';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import '../../ui/base.css';
@@ -61,7 +63,9 @@ function show(overrides: Partial<DocumentServices> = {}) {
     open: vi.fn((id: string) =>
       Promise.resolve([linnea, deck].find((one) => one.id === id) ?? null),
     ),
-    faces: vi.fn(() => Promise.resolve(INTER_FOR_TESTS)),
+    faces: vi.fn((typeface: Typeface) =>
+      Promise.resolve(typeface === 'inter' ? INTER_FOR_TESTS : SOURCE_SERIF_FOR_TESTS),
+    ),
     chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('plain')),
     keepTemplate: vi.fn(() => Promise.resolve()),
     save: vi.fn(),
@@ -113,9 +117,16 @@ const profileSelect = () => page.getByRole('button', { name: /\bProfile\b/u });
 
 describe('the Documents page', () => {
   it('shows the profile in use as a resume, page by page, and saves its PDF under their name', async () => {
-    const { save } = show();
+    const { save, faces } = show();
     await expect.element(download()).toBeVisible();
     await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    // Every typeface's faces, each template set in its own.
+    expect(
+      vi
+        .mocked(faces)
+        .mock.calls.map(([typeface]) => typeface)
+        .sort(),
+    ).toEqual(['inter', 'source-serif']);
     // With one profile there's nothing to choose, and nothing it lacks.
     expect(profileSelect().query()).toBeNull();
     expect(
@@ -231,10 +242,18 @@ describe('the Documents page', () => {
     });
   });
 
-  it('says when the profile or its typeface can’t be read, with the code to report', async () => {
+  it('says when the profile or a typeface can’t be read, with the code to report', async () => {
     for (const unread of [
       { read: vi.fn(() => Promise.reject(new Error('Not read'))) },
       { faces: vi.fn(() => Promise.reject(new Error('Not read'))) },
+      // Any typeface: every template is offered, each in its own.
+      {
+        faces: vi.fn((typeface: Typeface) =>
+          typeface === 'inter'
+            ? Promise.resolve(INTER_FOR_TESTS)
+            : Promise.reject(new Error('Not read')),
+        ),
+      },
     ]) {
       show(unread);
       await expect
