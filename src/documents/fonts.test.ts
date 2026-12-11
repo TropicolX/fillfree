@@ -52,14 +52,26 @@ describe('the fonts documents are set in', () => {
     expect(widthOf(regular, '', 11)).toBe(0);
   });
 
-  it('sets text composed, ligatures as their letters, and no soft hyphens', () => {
+  it('sets text composed, ligatures as their letters, and nothing that prints nothing', () => {
     expect(setAs('\uFB01ne o\uFB03ce \uFB02oor')).toBe('fine office floor');
     expect(setAs('Nguye\u0302\u0303n')).toBe('Nguyễn');
     expect(setAs('harbour\u00ADpilot')).toBe('harbourpilot');
+    expect(setAs('re\u200Buse\u200D\u2060 \u2764\uFE0F')).toBe('reuse \u2764');
+  });
+
+  it('sets a character no file has as one that reads the same, where there is one', () => {
+    expect(piecesOf(regular, 're\u2011use 100\u202F\u20AC').map(({ text }) => text)).toEqual([
+      're-use 100\u00A0\u20AC',
+    ]);
+    expect(widthOf(regular, 'pilot\u2010boat', 11)).toBe(widthOf(regular, 'pilot-boat', 11));
   });
 
   it('names each character none of a face’s files has, once', () => {
     expect(lacks(regular, setAs('Łukasz Nguyễn, Αθήνα, Москва: 1,234 € (2020–2024)'))).toEqual([]);
     expect(lacks(regular, 'Ystad 王 港 🙂 王')).toEqual(['王', '港', '🙂']);
+    expect(lacks(regular, setAs('re\u2011use \u2764\uFE0F 100\u202F\u20AC \u2192'))).toEqual([
+      '\u2764',
+      '\u2192',
+    ]);
   });
 });
