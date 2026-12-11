@@ -11,20 +11,26 @@ import fontkit, { type Font } from '@pdf-lib/fontkit';
  * it unkerned, each glyph at its full advance, so its lines come out wider than measured here.
  */
 
+/** One of a typeface's files: the font read from it, and its bytes, which a PDF embeds. */
+export interface FontFile {
+  readonly font: Font;
+  readonly bytes: Uint8Array;
+}
+
 /** One weight or style of a typeface: its files, in the order a character is looked for in them. */
 export interface Face {
-  readonly files: readonly Font[];
+  readonly files: readonly FontFile[];
 }
 
 /** A stretch of text set from one of a face's files. */
 export interface Piece {
-  readonly font: Font;
+  readonly file: FontFile;
   readonly text: string;
 }
 
 /** Reads a face from its files' bytes, in the order a character is looked for in them. */
 export function faceOf(files: readonly Uint8Array[]): Face {
-  return { files: files.map((bytes) => fontkit.create(bytes)) };
+  return { files: files.map((bytes) => ({ font: fontkit.create(bytes), bytes })) };
 }
 
 /** Fetches a face's files, as the extension ships them, and reads it. */
@@ -79,9 +85,9 @@ const STAND_INS: Readonly<Record<string, string>> = {
 const MARK = /^\p{M}$/u;
 
 /** The file of `face` that has a character, or none. */
-const fileFor = (face: Face, character: string): Font | undefined => {
+const fileFor = (face: Face, character: string): FontFile | undefined => {
   const code = character.codePointAt(0) ?? 0;
-  return face.files.find((file) => file.hasGlyphForCodePoint(code));
+  return face.files.find(({ font }) => font.hasGlyphForCodePoint(code));
 };
 
 /** A character as the face draws it: itself where a file has it, else its stand-in, if any. */
@@ -95,7 +101,7 @@ const drawnAs = (face: Face, character: string): string =>
  * the stretch before it, to print as the font's empty box: say so first, with `lacks`.
  */
 export function piecesOf(face: Face, text: string): Piece[] {
-  const pieces: { font: Font; text: string }[] = [];
+  const pieces: { file: FontFile; text: string }[] = [];
   const first = face.files[0];
   if (first === undefined) return [];
   for (const original of text) {
@@ -104,10 +110,10 @@ export function piecesOf(face: Face, text: string): Piece[] {
     const keepsMark =
       last !== undefined &&
       MARK.test(character) &&
-      last.font.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
-    const font = keepsMark ? last.font : (fileFor(face, character) ?? last?.font ?? first);
-    if (last?.font === font) last.text += character;
-    else pieces.push({ font, text: character });
+      last.file.font.hasGlyphForCodePoint(character.codePointAt(0) ?? 0);
+    const file = keepsMark ? last.file : (fileFor(face, character) ?? last?.file ?? first);
+    if (last?.file === file) last.text += character;
+    else pieces.push({ file, text: character });
   }
   return pieces;
 }
@@ -115,7 +121,8 @@ export function piecesOf(face: Face, text: string): Piece[] {
 /** How wide `text` (as `setAs` gives it) is set at `size` points, in points, kerned. */
 export function widthOf(face: Face, text: string, size: number): number {
   let width = 0;
-  for (const { font, text: part } of piecesOf(face, text)) {
+  for (const { file, text: part } of piecesOf(face, text)) {
+    const { font } = file;
     const { positions } = font.layout(part);
     let units = 0;
     for (const { xAdvance } of positions) units += xAdvance;

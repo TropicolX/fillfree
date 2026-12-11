@@ -47,7 +47,7 @@ const textsIn = (frame: readonly Placed[]) =>
 describe('blocks laid down a column', () => {
   it('sets each line on its baseline, half the leading’s spare room above the text', () => {
     const [frame] = flow([lines(2)], frames(10));
-    const font = regular.files[0];
+    const font = regular.files[0]?.font;
     expect(font).toBeDefined();
     const ascent = ((font?.ascent ?? 0) * 11) / (font?.unitsPerEm ?? 1);
     const descent = (-(font?.descent ?? 0) * 11) / (font?.unitsPerEm ?? 1);
