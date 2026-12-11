@@ -49,8 +49,9 @@ let shared: ((pieces: readonly Markup[]) => Promise<PostingPart[]>) | undefined;
  * twice.
  */
 export function backgroundMarkupReader(): (pieces: readonly Markup[]) => Promise<PostingPart[]> {
+  if (shared !== undefined) return shared;
   const send = createClient(OffscreenContract, runtimeTransport, { to: OFFSCREEN });
-  shared ??= markupReader({
+  shared = markupReader({
     parsesHere: typeof DOMParser !== 'undefined',
     isOpen: async () =>
       (await browser.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0,
