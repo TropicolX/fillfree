@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../page/snapshot/fields';
 import { Profile } from '../profiles/profile';
-import { asksYesOrNo, thresholdAsked, yearsAnswer, yearsAsked, yearsWith } from './years';
+import {
+  asksYesOrNo,
+  monthsWith,
+  thresholdAsked,
+  yearsAnswer,
+  yearsAsked,
+  yearsWith,
+} from './years';
 
 /* Years of experience, from a made-up deck officer's resume (SPEC 4.14: never overstate). */
 
@@ -101,6 +108,22 @@ describe('a years question', () => {
     expect(yearsAsked('Years of professional experience (required)')).toEqual(allWork);
   });
 
+  it('says where a question leaves their internships out', () => {
+    expect(
+      yearsAsked('How many years of professional experience do you have (excluding internships)?'),
+    ).toEqual({ of: 'all-work', withoutInternships: true });
+    expect(yearsAsked('Years of experience, not including internships')).toEqual({
+      of: 'all-work',
+      withoutInternships: true,
+    });
+    expect(yearsAsked('Years of experience with radar (internships don’t count)')).toEqual({
+      of: 'skill',
+      skill: 'radar',
+      withoutInternships: true,
+    });
+    expect(yearsAsked('Years of professional experience')).toEqual({ of: 'all-work' });
+  });
+
   it('reads the skill past a colon or a mark after the question', () => {
     expect(yearsAsked('Years of experience with radar:')).toEqual({ of: 'skill', skill: 'radar' });
     expect(yearsAsked('How many years of experience do you have with radar *')).toEqual({
@@ -133,6 +156,30 @@ describe('the years their resume gives', () => {
     expect(yearsWith(profile, { of: 'skill', skill: 'radar' }, NOW)).toBe(2);
     // All their work: 2016 to 2018, then December 2024 on.
     expect(yearsWith(profile, { of: 'all-work' }, NOW)).toBe(4);
+  });
+
+  it('leaves internships out where the question does, and only then', () => {
+    const intern = Profile.parse({
+      id: 'p2',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Harbour work',
+      experience: [
+        job('j1', { title: 'Operations Intern', start: '2019-06', end: '2019-12' }),
+        job('j2', { start: '2020-01', end: '2023-01' }),
+      ],
+    });
+    expect(monthsWith(intern, { of: 'all-work' }, NOW)).toBe(42);
+    expect(monthsWith(intern, { of: 'all-work', withoutInternships: true }, NOW)).toBe(36);
+    // "Internal" isn't an intern.
+    const internal = Profile.parse({
+      id: 'p3',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Harbour work',
+      experience: [job('j1', { title: 'Internal Auditor', start: '2020-01', end: '2023-01' })],
+    });
+    expect(monthsWith(internal, { of: 'all-work', withoutInternships: true }, NOW)).toBe(36);
   });
 
   it('counts a year with no month as the fewest months it could be', () => {
