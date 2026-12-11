@@ -122,6 +122,7 @@ const NO_FIT: {
   fitAgainst: () => Promise<FitInUse | undefined>;
   postings: PostingsOf;
   resumeVisit: string;
+  homeCountry?: () => Promise<string | undefined>;
 } = {
   fitAgainst: () => Promise.resolve(undefined),
   postings: (ids) => Promise.resolve(ids.map(() => undefined)),
@@ -626,6 +627,30 @@ describe('the Jobs page’s search', () => {
     await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
     await expect.element(counted('3 jobs')).toBeVisible();
     await expect.element(role()).toHaveFocus();
+  });
+
+  it('offers the search on other boards while "Role or company" or "Where" has words, found or not', async () => {
+    const fromBritain = { ...NO_FIT, homeCountry: () => Promise.resolve('GB') };
+    show(three, 10, undefined, undefined, undefined, fromBritain);
+    await expect.element(counted('3 jobs')).toBeVisible();
+    const other = () => page.getByRole('button', { name: 'Search other boards' });
+    expect(other().elements()).toHaveLength(0);
+
+    // A filter alone isn't a search another board takes the same way.
+    await userEvent.click(pill(/Way of working/));
+    await userEvent.click(page.getByRole('option', { name: 'Remote' }));
+    await expect.element(pill(/^Remote/)).toBeVisible();
+    expect(other().elements()).toHaveLength(0);
+
+    await userEvent.fill(role(), 'tugboat');
+    await expect.element(counted('No jobs match this search.')).toBeVisible();
+    await userEvent.click(other());
+    // Indeed's site for the profile's country, as "Where" names none.
+    const indeed = page.getByRole('link', { name: 'Jobs on Indeed, opens in a new tab' });
+    await expect.element(indeed).toBeVisible();
+    const href = new URL(indeed.element().getAttribute('href') ?? '');
+    expect(href.host).toBe('uk.indeed.com');
+    expect([href.searchParams.get('q'), href.searchParams.get('l')]).toEqual(['tugboat', 'Remote']);
   });
 });
 

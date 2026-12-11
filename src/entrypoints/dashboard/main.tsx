@@ -43,6 +43,7 @@ import { ThemeProvider } from '../../app/theme';
 import { SecretStore } from '../../secrets/secret-store';
 import { applicationFor, whereToApply } from '../../jobs/employer-page';
 import { JobsRepository } from '../../jobs/jobs-repository';
+import { countryOfProfile } from '../../jobs/other-boards';
 import { postingHooks } from '../../research/hooks';
 import { keepNoAiChoice } from '../../companies/no-ai-choice';
 import { createSiteAccess } from '../../permissions/access';
@@ -418,6 +419,10 @@ async function start() {
           : queue.add([{ jobId: job.id, address, title: job.title }]);
       },
       fitAgainst: () => fitInUse({ ...profileStores, bank }, new Date()),
+      homeCountry: async () => {
+        const profile = await inUse();
+        return profile && countryOfProfile(profile);
+      },
       resumeVisit: browser.runtime.getURL(resumeVisit()),
       postings: (ids) => getDb().postings.bulkGet([...ids]),
       reads: closerReads({

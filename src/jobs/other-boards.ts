@@ -1,4 +1,7 @@
-import { countriesIn } from '../bank/standing';
+import { countriesIn, countryCodeOf } from '../bank/standing';
+import { countryOfState } from '../bank/states';
+import { countryOfLetters } from '../engine/country-codes';
+import type { Profile } from '../profiles/profile';
 import { POSTED, type JobSearch } from './search';
 
 /*
@@ -50,6 +53,24 @@ const DAY = 24 * 60 * 60;
 
 /** Words as an address takes them: spaces run together, and no quotes of their own. */
 const tidy = (words: string) => words.replace(/["“”]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * The country a profile says they live in, as its code, for the boards' searches: its own, by name
+ * or code, or else the one its state is in, where the phone doesn't say otherwise.
+ */
+export function countryOfProfile({ contact: { location, phone } }: Profile): string | undefined {
+  const written = location.country.trim();
+  if (written !== '') return countryCodeOf(written) ?? countryOfLetters(written);
+  return countryOfState(location.region, phone);
+}
+
+/**
+ * Whether the search has words a board can take: a filter alone isn't a search another board takes
+ * the same way.
+ */
+export function takesWords(search: JobSearch): boolean {
+  return tidy(search.role ?? '') !== '' || tidy(search.where ?? '') !== '';
+}
 
 /**
  * The search as each board's address: `country` is the profile's, for Indeed's site where "Where"

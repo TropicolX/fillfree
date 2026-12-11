@@ -13,6 +13,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import type { Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
+import { takesWords } from '../../jobs/other-boards';
 import { finder, isSet, type JobSearch } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
@@ -29,6 +30,7 @@ import { FeedList } from './FeedList';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { JobDetail } from './JobDetail';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
+import { OtherBoards } from './OtherBoards';
 import { SaveSearch } from './SaveSearch';
 import { jobsAddress, useSearchAddress } from './search-address';
 import { SearchBar } from './SearchBar';
@@ -104,6 +106,8 @@ export interface FeedServices {
   reads?: CloserReads | undefined;
   /** Setup's resume step, for a job's fit where there's no profile to measure against. */
   resumeVisit: string;
+  /** The country of the profile in use, for the other boards' searches; none without one. */
+  homeCountry?: (() => Promise<string | undefined>) | undefined;
 }
 
 type Shown =
@@ -120,6 +124,7 @@ type Shown =
       readAt: number;
       fit?: FitInUse | undefined;
       scores?: FitScores | undefined;
+      country?: string | undefined;
     };
 
 export function JobsPage({
@@ -134,6 +139,7 @@ export function JobsPage({
   postings,
   reads,
   resumeVisit,
+  homeCountry,
 }: FeedServices) {
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
@@ -218,13 +224,17 @@ export function JobsPage({
         // What's new is new since the look before this one, so that's read before this look.
         const since = await seenAt();
         // A profile that can't be read leaves the list without fits, not without jobs.
-        const [all, fit] = await Promise.all([jobs(), fitAgainst().catch(() => undefined)]);
+        const [all, fit, country] = await Promise.all([
+          jobs(),
+          fitAgainst().catch(() => undefined),
+          homeCountry?.().catch(() => undefined),
+        ]);
         // Seen as the jobs were read, not after: one kept in between is still new, and comes in
         // with "Show new jobs".
         fresh.seen(all[0]?.createdAt ?? since);
         const scores = fit && new FitScores(fit.of, postings);
         if (!gone.signal.aborted) {
-          setShown({ is: 'shown', jobs: all, since, readAt: Date.now(), fit, scores });
+          setShown({ is: 'shown', jobs: all, since, readAt: Date.now(), fit, scores, country });
         }
       } catch {
         if (!gone.signal.aborted) setShown({ is: 'failed' });
@@ -233,7 +243,7 @@ export function JobsPage({
     return () => {
       gone.abort();
     };
-  }, [jobs, seenAt, fresh, fitAgainst, postings]);
+  }, [jobs, seenAt, fresh, fitAgainst, postings, homeCountry]);
 
   const showNew = async () => {
     if (shown.is !== 'shown') return;
@@ -358,6 +368,7 @@ export function JobsPage({
             }}
           />
         )}
+        {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
         <VisuallyHidden role="status">{said}</VisuallyHidden>
         {waiting > 0 && (
           <Button variant="secondary" onPress={() => void showNew()}>
