@@ -461,6 +461,41 @@ test('opened from settings’ “Saved answers”, it asks what isn’t answered
   await expect(section).not.toContainText('not answered yet');
 });
 
+test('“Prefer not to say to all of these” shows only where it answers more than the card’s own question', async ({
+  page,
+  extensionId,
+}) => {
+  // Ethnicity the one question of its group still open, and pronouns of the four.
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/answers`);
+  await putSetting(page, 'workIn', []);
+  await putSetting(page, 'answersAskLater', [
+    'elsewhere',
+    'moving',
+    'start',
+    'salary',
+    'gender',
+    'disability',
+    'veteran',
+    'orientation',
+    'transgender',
+    'religion',
+  ]);
+  await page.reload();
+  const decline = page.getByText('Prefer not to say to all of these');
+
+  await expect(question(page, 'Which of these describe you?')).toBeVisible();
+  await expect(decline).toHaveCount(0);
+  await page.keyboard.press('1');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  // The card answered stays a moment as it was, without it too: read once, as it fades.
+  const still = await page.locator('[inert]').evaluate((node) => node.textContent);
+  expect(still).toContain('Which of these describe you?');
+  expect(still).not.toContain('Prefer not to say to all of these');
+
+  await expect(question(page, 'What are your pronouns?')).toBeFocused();
+  await expect(decline).toHaveCount(0);
+});
+
 test('asks ethnicity as groups to tick, all that apply, saved with “Save”, and brings them back ticked to change', async ({
   page,
   extensionId,
