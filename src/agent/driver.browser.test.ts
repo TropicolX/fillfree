@@ -705,6 +705,29 @@ describe('the agent’s loop on a real page', () => {
     expect(after.find(({ label }) => label.includes('Email'))).not.toHaveProperty('came');
   });
 
+  it('shows the model a self-ID question code answered as answered, never what it holds', async () => {
+    show(greenhouse);
+    const where = lineTo(FRAME);
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: {
+        ...PERSON,
+        saved: [...PERSON.saved, { topic: 'gender', choice: 'woman' }],
+        heard: heardOn('greenhouse'),
+      },
+      wait: () => Promise.resolve(),
+    });
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Everything I can is in.' })]);
+
+    await runAgent({ goal: GOAL, page: driver, model, budget: BUDGET });
+
+    const gender = (await driver.read()).elements.find(({ label }) => label === 'Gender');
+    expect(gender).toMatchObject({ value: 'Female', guarded: true, withheld: true });
+    const sent = JSON.stringify(model.requests);
+    expect(sent).toContain(`${gender?.id ?? ''} combobox \\"Gender\\" (the person's, answered)`);
+    expect(sent).not.toContain('Female');
+  });
+
   it('says a list that shows its choices only once opened holds code’s answer only where code chose what it holds, in this run or one before, and else a new one', async () => {
     show(greenhouse);
     const where = lineTo(FRAME);

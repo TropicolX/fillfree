@@ -1,5 +1,5 @@
 import { leftoverFor, leftoverTyped } from '../companies/leftover';
-import { isNeverGuessed, type Topic } from '../engine/classify';
+import { isNeverGuessed, isPrivate, type Topic } from '../engine/classify';
 import { fitWords, plain, type Fit } from '../engine/fit';
 import { plan, type Answers, type Step } from '../engine/plan';
 import { runOn, type CodeStep, type FormPage } from '../engine/run';
@@ -407,6 +407,10 @@ export function drivenPage({
           )
           .map(({ field }) => field.id),
       );
+      // Of those, the ones whose answers the model is never shown (`PRIVATE_TOPICS`).
+      const withheld = new Set(
+        steps.filter((step) => isPrivate(step.topic)).map(({ field }) => field.id),
+      );
       // Of those, the ones still the person's to answer, as the plan says from the field itself:
       // a box unticked counts, one locked doesn't. How they heard, or their
       // years, only where the form needs it: one it doesn't is left empty, as they may leave it.
@@ -435,6 +439,7 @@ export function drivenPage({
         ...page.fields.map((field) => ({
           ...elementOf(field),
           ...(guarded.has(field.id) ? { guarded: true } : {}),
+          ...(withheld.has(field.id) ? { withheld: true } : {}),
           ...(theirs.has(field.id) ? { theirs: true } : {}),
           ...(typed.has(field.id) ? { newWords: true } : {}),
           ...(assessed.has(field.id) ? { assessment: true } : {}),

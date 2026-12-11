@@ -78,6 +78,33 @@ export const NEVER_GUESSED = [
 
 export type ProfileTopic = (typeof PROFILE_TOPICS)[number];
 export type NeverGuessed = (typeof NEVER_GUESSED)[number];
+
+/**
+ * The questions whose answers are the person's alone to tell: who they are (gender and being
+ * transgender, ethnicity, sexual orientation and being LGBTQ+, religion, pronouns, disability and
+ * what they need for it, veteran status), their age, a criminal record, and their health or what
+ * they care for. What these hold is never shown to an AI.
+ */
+export const PRIVATE_TOPICS = [
+  'gender',
+  'transgender',
+  'ethnicity',
+  'sexual-orientation',
+  'lgbtq',
+  'religion',
+  'pronouns',
+  'disability',
+  'accommodation',
+  'veteran-status',
+  'age',
+  'criminal-record',
+  'health-caregiving',
+] as const satisfies readonly NeverGuessed[];
+
+/** Whether what a topic's question holds is the person's alone to tell (`PRIVATE_TOPICS`). */
+export const isPrivate = (topic: string): boolean =>
+  (PRIVATE_TOPICS as readonly string[]).includes(topic);
+
 /**
  * What a field asks for; "how-heard" is where they found the job, which code answers from where
  * fillfree did (SPEC 4.14); "years" their years with a skill, or of work, which code answers from
