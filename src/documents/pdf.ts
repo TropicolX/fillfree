@@ -101,8 +101,15 @@ interface Writer {
   readonly names: Map<PDFFont, PDFName>;
 }
 
-/** A colour's red, green and blue, each from 0 to 1, from its six hex digits. */
+const SIX_DIGITS = /^#[0-9a-f]{6}$/iu;
+
+/**
+ * A colour's red, green and blue, each from 0 to 1, from its six hex digits. Anything else is a
+ * mistake in a template, refused rather than written into the PDF as a colour it can't show.
+ */
 export const rgbOf = (colour: Colour): [number, number, number] => {
+  if (!SIX_DIGITS.test(colour))
+    throw new Error(`A document’s colour isn’t six hex digits: ${colour}`);
   const [red = 0, green = 0, blue = 0] = [1, 3, 5].map(
     (at) => Number.parseInt(colour.slice(at, at + 2), 16) / 255,
   );

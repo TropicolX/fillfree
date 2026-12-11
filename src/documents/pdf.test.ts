@@ -11,6 +11,7 @@ import {
   PDFString,
 } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
+import * as colours from './colours';
 import type { Placed } from './flow';
 import type { FontFile } from './fonts';
 import { INTER_FOR_TESTS } from './inter.fixture';
@@ -196,6 +197,12 @@ describe('a document as a PDF', () => {
 
   it('fills each run and rule in its colour, setting a colour only where it changes', async () => {
     expect(rgbOf('#1f3b57')).toEqual([31 / 255, 59 / 255, 87 / 255]);
+    // Only six digits: a short or broken one would put NaN in the PDF, as the preview still drew it.
+    for (const wrong of ['#fff', '#1f3b5', '#1f3b5g', '1f3b57'] as const) {
+      expect(() => rgbOf(wrong as `#${string}`)).toThrow('six hex digits');
+    }
+    // So every colour a document prints in is one.
+    for (const colour of Object.values(colours)) expect(() => rgbOf(colour)).not.toThrow();
     const band: Placed = {
       kind: 'rule',
       x: 0,
