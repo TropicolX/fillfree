@@ -166,15 +166,17 @@ test.describe('fillfree on the Workday stand-in', () => {
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
     await giveResume(page, 'alex-rivera.pdf');
     const { panel, job } = await panelBeside(context, extensionId, WORKDAY);
-    await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 10 fields.');
-    // The phone's kind is no phone number, and the country is chosen already.
+    await expect(runStatus(panel)).toHaveText('Ready to fill 6 of 10 fields.');
+    // The phone's kind is no phone number, and the country is chosen already. No job on the
+    // resume is at Practice Studio, so they've not worked there before.
     const proposed = panel.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
-    await expect(proposed).toHaveCount(5);
+    await expect(proposed).toHaveCount(6);
     await expect(proposed.filter({ hasText: 'Phone Device Type' })).toHaveCount(0);
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
-    await expect(runStatus(panel)).toHaveText('Filled 5 of 10 fields. 4 for you.');
+    await expect(runStatus(panel)).toHaveText('Filled 6 of 10 fields. 3 for you.');
     expect(await held(job)).toMatchObject({
+      previousWorker: 'No',
       firstName: 'Alex',
       lastName: 'Rivera',
       email: 'alex.rivera@example.com',

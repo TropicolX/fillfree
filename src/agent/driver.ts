@@ -138,10 +138,10 @@ const SENT_WAIT = 10_000;
 
 /**
  * Questions code answers from what fillfree knows, and the person where it can't, never the
- * model: how they heard of the job, from where fillfree found it, and their years with a skill,
- * from the resume's dates.
+ * model: how they heard of the job, from where fillfree found it, their years with a skill, from
+ * the resume's dates, and whether they've worked at the company, from the resume's jobs.
  */
-const CODE_OR_THEIRS: readonly Topic[] = ['how-heard', 'years'];
+const CODE_OR_THEIRS: readonly Topic[] = ['how-heard', 'years', 'worked-here'];
 
 /** Kinds of field a model's words are typed into. */
 const TYPED = new Set(['text', 'email', 'tel', 'url', 'number', 'date', 'month', 'longText']);

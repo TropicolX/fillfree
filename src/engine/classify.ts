@@ -84,7 +84,8 @@ export type NeverGuessed = (typeof NEVER_GUESSED)[number];
  * the resume's dates (`years.ts`); "question" is an open one a draft can answer, "unknown"
  * anything else.
  */
-export type Topic = ProfileTopic | NeverGuessed | 'how-heard' | 'years' | 'question' | 'unknown';
+export type Topic =
+  ProfileTopic | NeverGuessed | 'how-heard' | 'years' | 'worked-here' | 'question' | 'unknown';
 
 export interface Classification {
   topic: Topic;
@@ -522,6 +523,24 @@ const YEARS_KINDS: ReadonlySet<FieldKind> = new Set([
 const KIND_TOPICS: Partial<Record<FieldKind, ProfileTopic>> = { email: 'email', tel: 'phone' };
 
 /**
+ * How a question asks whether they work or have worked somewhere: "Have you ever worked for…",
+ * "Are you currently, or have you previously, worked at…", "Have you been employed by…". Not
+ * "worked with", which is using something: "Have you worked with its plugin API?"
+ */
+const WORKED_THERE =
+  /\b(have|had|are|were) you\b.*\b(worked (for|at)|been (employed|engaged|contracted)|consulted for|employed by)\b|\bcurrently work(s|ing)? (for|at)\b|\bare you an? (current or )?former\b/;
+
+/**
+ * Others a question about working somewhere can ask about with them, whose answer their resume
+ * doesn't give: "Are you or any of your relatives currently employed by…".
+ */
+const WORKED_OTHERS =
+  /\b(relatives?|(your|a|any) family|family members?|immediate family|spouse|domestic partner|friends?|anyone|anybody|someone|somebody|household|related to)\b/;
+
+/** Fields that ask it with choices: a yes or a no picked. */
+const WORKED_KINDS: ReadonlySet<FieldKind> = new Set(['select', 'choice', 'combobox', 'listbox']);
+
+/**
  * A field about someone other than the person applying: an emergency contact, a reference, a
  * manager, whoever referred them. The person's own details never go in one.
  */
@@ -590,6 +609,11 @@ function topicOf(field: Field, asked: string, context: string): Topic {
     // inside a group "Resume/CV". A group that names both
     // files ("Documents: resume and cover letter") doesn't decide for a label that says one.
     return fileAsked(asked) ?? fileAsked(field.group.toLowerCase()) ?? 'unknown';
+  }
+  // Whether they work or have worked somewhere, asked as a choice: which company it names is the
+  // plan's to check (`worked-here.ts`), as "a government agency" is asked about the same way.
+  if (WORKED_KINDS.has(field.kind) && WORKED_THERE.test(asked) && !WORKED_OTHERS.test(asked)) {
+    return 'worked-here';
   }
   // Years with a skill, or of work, where the question says which: before the profile's topics,
   // as "years of experience with GitHub" asks about GitHub, not for it. Read in its own case, as

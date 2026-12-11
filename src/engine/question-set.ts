@@ -91,7 +91,7 @@ const ASHBY: readonly SetQuestion[] = [
  */
 const WORKDAY: readonly SetQuestion[] = [
   // A yes or no about the person and this employer: no topic.
-  ['Have you previously worked for Practice Studio?', 'choice', 'unknown'],
+  ['Have you previously worked for Practice Studio?', 'choice', 'worked-here'],
   ['Country', 'combobox', 'country'],
   ['First Name', 'text', 'first-name'],
   ['Last Name', 'text', 'last-name'],
@@ -260,6 +260,17 @@ const WORDINGS: readonly SetQuestion[] = [
     'Earnings expectations',
   ),
   ...of('choice', 'relocation', 'Are you willing to relocate?', 'Would you be open to move?'),
+  // Whether they've worked at a company, as a choice; which one is the plan's to check.
+  ...of(
+    'select',
+    'worked-here',
+    'Have you ever worked for Harbour Ferries, as an employee or a contractor?',
+    'Are you currently, or have you previously, worked at Harbour Ferries?',
+    'Have you been employed by Harbour Ferries or any of its subsidiaries?',
+    'Are you a current or former employee of Harbour Ferries?',
+  ),
+  // "Worked with" is using something; asked in a box, it wants more than a yes.
+  ...of('select', 'unknown', 'Have you worked with its route-planning API?'),
   ...text('start-date', 'Earliest start date', 'Notice period', 'When could you start?'),
   ...of('select', 'start-date', 'When can you start?', 'Availability to join'),
   ...of('date', 'start-date', 'Earliest date to start'),
