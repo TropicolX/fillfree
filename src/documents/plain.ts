@@ -26,20 +26,24 @@ export interface SetResume {
 }
 
 /** A kind of text's size, and the leading its lines are set on. */
-interface Type {
+export interface Type {
   readonly size: number;
   readonly leading: number;
 }
 
-const TYPE = {
-  name: { size: 24, leading: 30 },
-  headline: { size: 11.5, leading: 16 },
-  contact: { size: 9.5, leading: 14 },
-  heading: { size: 12, leading: 17 },
-  entry: { size: 10.5, leading: 15 },
-  small: { size: 9.5, leading: 13 },
-  body: { size: 10, leading: 14 },
-} as const satisfies Record<string, Type>;
+/**
+ * Each kind of text a resume has: the header's three, each section's heading, an entry's first
+ * line, the line under it and a date in a column, and the body.
+ */
+export interface Scale {
+  readonly name: Type;
+  readonly headline: Type;
+  readonly contact: Type;
+  readonly heading: Type;
+  readonly entry: Type;
+  readonly small: Type;
+  readonly body: Type;
+}
 
 const SIDES = 54;
 const ENDS = 50;
@@ -54,8 +58,11 @@ interface Entry {
   readonly highlights?: readonly string[];
 }
 
-/** The colours and the rule a template sets the parts every resume has in. */
+/** The sizes, colours and rule a template sets the parts every resume has in. */
 export interface Look {
+  readonly type: Scale;
+  /** Whether the header's lines are centred, not set from the left. */
+  readonly centred?: boolean;
   /** The header's text: the name, the headline and the contact line. */
   readonly header?: Colour;
   /** Each section's heading, and the rule under it. */
@@ -71,18 +78,29 @@ export interface Look {
 }
 
 /** Plain's look: black, with a hairline under each heading. */
-export const PLAIN: Look = { rule: 0.6 };
+export const PLAIN: Look = {
+  type: {
+    name: { size: 24, leading: 30 },
+    headline: { size: 11.5, leading: 16 },
+    contact: { size: 9.5, leading: 14 },
+    heading: { size: 12, leading: 17 },
+    entry: { size: 10.5, leading: 15 },
+    small: { size: 9.5, leading: 13 },
+    body: { size: 10, leading: 14 },
+  },
+  rule: 0.6,
+};
 
 /** Between the column's dates and names and the text beside them. */
 const GUTTER = 12;
 
-/** A resume's parts, set in `faces` at Plain's measures in `look`: its header, then its sections. */
+/** A resume's parts, set in `faces` in `look`: its header, then its sections. */
 export interface Parts {
   readonly header: readonly Block[];
   readonly body: readonly Block[];
 }
 
-/** `profile`'s parts as Plain sets them, in `faces`, in the colours and rule of `look`. */
+/** `profile`'s parts as Plain sets them, in `faces`, in the sizes, colours and rule of `look`. */
 export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look = PLAIN): Parts {
   const run = (text: string, face: Face, { size }: Type, link?: string, colour?: Colour): Run => ({
     text,
@@ -98,7 +116,7 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
     keepWithNext,
   });
   const space = (height: number): Block => ({ kind: 'space', height });
-  const { column } = look;
+  const { column, type } = look;
   /** A paragraph of a section's text, in the column where there's one. */
   const inColumn = (paragraph: Paragraph): Paragraph =>
     column === undefined
@@ -136,7 +154,7 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
       ? []
       : [
           space(18),
-          line([run(name, bold, TYPE.heading, undefined, look.headings)], TYPE.heading, true),
+          line([run(name, bold, type.heading, undefined, look.headings)], type.heading, true),
           space(2),
           {
             kind: 'rule',
@@ -150,25 +168,25 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
 
   const entry = ({ start, dates, under = '', summary = '', highlights = [] }: Entry): Block[] => {
     const below: Block[] = [
-      ...(summary === '' ? [] : [inColumn(line([run(summary, regular, TYPE.body)], TYPE.body))]),
+      ...(summary === '' ? [] : [inColumn(line([run(summary, regular, type.body)], type.body))]),
       ...highlights.map((highlight): Block =>
         inColumn({
-          ...line([run(highlight, regular, TYPE.body)], TYPE.body),
+          ...line([run(highlight, regular, type.body)], type.body),
           inset: 12,
-          marker: [run(BULLET, regular, TYPE.body)],
+          marker: [run(BULLET, regular, type.body)],
         }),
       ),
     ];
     const kept = under !== '' || below.length > 0;
     const when =
-      dates === '' ? [] : [run(dates, regular, column === undefined ? TYPE.entry : TYPE.small)];
+      dates === '' ? [] : [run(dates, regular, column === undefined ? type.entry : type.small)];
     return [
       column === undefined
-        ? { kind: 'ends', start, end: when, leading: TYPE.entry.leading, keepWithNext: kept }
-        : beside(start, when, TYPE.entry, kept),
+        ? { kind: 'ends', start, end: when, leading: type.entry.leading, keepWithNext: kept }
+        : beside(start, when, type.entry, kept),
       ...(under === ''
         ? []
-        : [inColumn(line([run(under, regular, TYPE.small)], TYPE.small, below.length > 0))]),
+        : [inColumn(line([run(under, regular, type.small)], type.small, below.length > 0))]),
       ...(below.length === 0 ? [] : [space(3), ...below]),
     ];
   };
@@ -179,31 +197,41 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
   const named = (name: string, rest: string, link?: string): Run[] => {
     const [first, second] = name === '' ? [rest, ''] : [name, rest];
     return [
-      run(first, bold, TYPE.entry, link),
-      ...(second === '' ? [] : [run(`, ${second}`, regular, TYPE.entry)]),
+      run(first, bold, type.entry, link),
+      ...(second === '' ? [] : [run(`, ${second}`, regular, type.entry)]),
     ];
   };
 
   const { contact } = profile;
   const pieces = contactOf(profile);
   const ink = look.header;
+  /** A line of the header, centred where the look centres it. */
+  const headerLine = (runs: Run[], kind: Type): Paragraph => ({
+    ...line(runs, kind),
+    ...(look.centred === true ? { align: 'centre' } : {}),
+  });
   const header: Block[] = [
     ...(contact.fullName === ''
       ? []
-      : [line([run(contact.fullName, bold, TYPE.name, undefined, ink)], TYPE.name)]),
+      : [headerLine([run(contact.fullName, bold, type.name, undefined, ink)], type.name)]),
     ...(profile.headline === ''
       ? []
-      : [line([run(profile.headline, regular, TYPE.headline, undefined, ink)], TYPE.headline)]),
+      : [
+          headerLine(
+            [run(profile.headline, regular, type.headline, undefined, ink)],
+            type.headline,
+          ),
+        ]),
     ...(pieces.length === 0
       ? []
       : [
           space(4),
-          line(
+          headerLine(
             pieces.flatMap(({ text, link }, at) => [
-              ...(at === 0 ? [] : [run(' \u00B7 ', regular, TYPE.contact, undefined, ink)]),
-              run(text, regular, TYPE.contact, link, ink),
+              ...(at === 0 ? [] : [run(' \u00B7 ', regular, type.contact, undefined, ink)]),
+              run(text, regular, type.contact, link, ink),
             ]),
-            TYPE.contact,
+            type.contact,
           ),
         ]),
   ];
@@ -220,7 +248,7 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
       'Summary',
       profile.summary === ''
         ? []
-        : [inColumn(line([run(profile.summary, regular, TYPE.body)], TYPE.body))],
+        : [inColumn(line([run(profile.summary, regular, type.body)], type.body))],
     ),
     ...section(
       'Experience',
@@ -252,22 +280,22 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
       // In a column, skills with no category come first: under the last category, beside nothing
       // in the column, they'd read as its.
       ...(column !== undefined && uncategorised.length > 0
-        ? [inColumn(line([run(uncategorised.join(', '), regular, TYPE.body)], TYPE.body))]
+        ? [inColumn(line([run(uncategorised.join(', '), regular, type.body)], type.body))]
         : []),
       ...[...categories].map(([category, names]) =>
         column === undefined
           ? line(
-              [run(`${category}: `, bold, TYPE.body), run(names.join(', '), regular, TYPE.body)],
-              TYPE.body,
+              [run(`${category}: `, bold, type.body), run(names.join(', '), regular, type.body)],
+              type.body,
             )
           : beside(
-              [run(names.join(', '), regular, TYPE.body)],
-              [run(category, bold, TYPE.body)],
-              TYPE.body,
+              [run(names.join(', '), regular, type.body)],
+              [run(category, bold, type.body)],
+              type.body,
             ),
       ),
       ...(column === undefined && uncategorised.length > 0
-        ? [line([run(uncategorised.join(', '), regular, TYPE.body)], TYPE.body)]
+        ? [line([run(uncategorised.join(', '), regular, type.body)], type.body)]
         : []),
     ]),
     ...section(
@@ -294,10 +322,10 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
           ? {
               kind: 'ends',
               start,
-              end: date === '' ? [] : [run(date, regular, TYPE.entry)],
-              leading: TYPE.entry.leading,
+              end: date === '' ? [] : [run(date, regular, type.entry)],
+              leading: type.entry.leading,
             }
-          : beside(start, date === '' ? [] : [run(date, regular, TYPE.small)], TYPE.entry);
+          : beside(start, date === '' ? [] : [run(date, regular, type.small)], type.entry);
       }),
     ),
     ...section(
@@ -315,10 +343,10 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
                       )
                       .join(', '),
                     regular,
-                    TYPE.body,
+                    type.body,
                   ),
                 ],
-                TYPE.body,
+                type.body,
               ),
             ),
           ],
