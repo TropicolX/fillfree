@@ -173,6 +173,7 @@ describe('AppDb', () => {
       'postings',
       'profiles',
       'queue',
+      'reads',
       'records',
       'settings',
       'usage',
@@ -206,6 +207,21 @@ describe('AppDb', () => {
 
     expect(upgraded.verno).toBe(LATEST);
     expect(await upgraded.postings.count()).toBe(0);
+    expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
+  });
+
+  it('gains the table of closer reads on upgrade, with everything else as it was', async () => {
+    const name = crypto.randomUUID();
+    const v18 = new AppDb(name, MIGRATIONS.slice(0, 18));
+    await v18.table('settings').put({ key: 'theme', value: 'dark' });
+    expect(v18.tables.map((table) => table.name)).not.toContain('reads');
+    v18.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(upgraded.verno).toBe(LATEST);
+    expect(await upgraded.reads.count()).toBe(0);
     expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
   });
 
