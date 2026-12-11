@@ -17,8 +17,11 @@ export interface Frame {
 
 /**
  * Lines of text, `leading` points apart; with `keepWithNext`, never at a frame's foot alone. A list
- * item's lines are set `inset` points in from the frame's left, its `marker` on the first line at
- * the frame's left edge.
+ * item's lines are set `inset` points in from the frame's left, its `marker` beside them from the
+ * first line, `markerAt` points in (the frame's left edge unless said): a bullet, or the dates or
+ * a name in a column to the left of the text. A marker is one line however wide, or with
+ * `markerWidth`, broken in that width, its lines level with the text's, the rows as many as the
+ * longer has.
  */
 export interface Paragraph {
   readonly kind: 'paragraph';
@@ -27,6 +30,8 @@ export interface Paragraph {
   readonly keepWithNext?: boolean;
   readonly inset?: number;
   readonly marker?: readonly Run[];
+  readonly markerAt?: number;
+  readonly markerWidth?: number;
 }
 
 /**
@@ -107,20 +112,37 @@ const partsOf = (line: Line, from = 0): Omit<PlacedText, 'baseline'>[] =>
     width: part.width,
   }));
 
+/** A distance given in points, or none where it isn't one: not given, not finite, or below none. */
+const pointsIn = (points: number | undefined): number =>
+  points !== undefined && Number.isFinite(points) ? Math.max(0, points) : 0;
+
 /** A block's rows in a frame `width` points wide. */
 function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
   switch (block.kind) {
     case 'rule':
       return [{ kind: 'rule', height: block.thickness, colour: block.colour }];
     case 'paragraph': {
-      const inset = Number.isFinite(block.inset) ? Math.max(0, block.inset ?? 0) : 0;
-      // A marker is one line, however wide: wider than the inset, it runs into the text.
-      const [marker] = linesOf(block.marker ?? [], Number.POSITIVE_INFINITY);
-      return linesOf(block.runs, width - inset).map((line, at) => ({
-        kind: 'line',
-        parts: [...(at === 0 && marker ? partsOf(marker) : []), ...partsOf(line, inset)],
-        height: block.leading,
-      }));
+      const inset = pointsIn(block.inset);
+      const markerAt = pointsIn(block.markerAt);
+      // Without a width a marker is one line, however wide: wider than its room, it runs into the
+      // text.
+      const room = pointsIn(block.markerWidth);
+      const markers = linesOf(block.marker ?? [], room > 0 ? room : Number.POSITIVE_INFINITY);
+      const lines = linesOf(block.runs, width - inset);
+      // A marker goes with its text: a bullet with nothing after it is no item.
+      if (lines.length === 0) return [];
+      return Array.from({ length: Math.max(lines.length, markers.length) }, (_, at): Row => {
+        const marker = markers[at];
+        const line = lines[at];
+        return {
+          kind: 'line',
+          parts: [
+            ...(marker === undefined ? [] : partsOf(marker, markerAt)),
+            ...(line === undefined ? [] : partsOf(line, inset)),
+          ],
+          height: block.leading,
+        };
+      });
     }
     case 'ends': {
       const ends = linesOf(block.end, width);
