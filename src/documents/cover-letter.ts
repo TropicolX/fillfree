@@ -36,9 +36,15 @@ interface Part {
 const LETTER_TYPE: Type = PLAIN.type.entry;
 
 /**
+ * The paragraphs typed in one of a letter's: a blank line between two starts another, as in a
+ * letter of their own, written in one box.
+ */
+const paragraphsIn = (words: string): string[] => words.split(/\n\s*\n/u);
+
+/**
  * `letter` as a template sets it under its header, in `LETTER_TYPE`: a line's space between the
- * date, who it's to and the greeting, and before the name, and a little less between paragraphs.
- * A part with no words is left out.
+ * date, who it's to and the greeting, and before the name, and a little less between paragraphs,
+ * those typed in one with a blank line between them too. A part with no words is left out.
  */
 export const letterContent =
   (letter: LetterText): Content =>
@@ -52,7 +58,9 @@ export const letterContent =
         .filter((words) => words.trim() !== '')
         .map((words, at) => ({ words, above: at === 0 ? line : 0, keepWithNext: true })),
       { words: letter.greeting, above: line, keepWithNext: true },
-      ...letter.paragraphs.map((words) => ({ words, above: between, keepWithNext: false })),
+      ...letter.paragraphs
+        .flatMap(paragraphsIn)
+        .map((words) => ({ words, above: between, keepWithNext: false })),
       { words: letter.signOff, above: between, keepWithNext: true },
       { words: letter.name, above: line, keepWithNext: false },
     ].filter(({ words }) => words.trim() !== '');
