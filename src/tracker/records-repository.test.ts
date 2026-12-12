@@ -391,3 +391,147 @@ describe('an application moved on the board', () => {
     expect(moves.at(-1)).toEqual({ to: 'screening', at: MOST_MOVES + 1 });
   });
 });
+
+describe('what the person keeps on an application’s page', () => {
+  /** A record of a made-up application the agent filled, and a repository with ids in order. */
+  async function kept() {
+    let made = 0;
+    const records = new RecordsRepository(freshDb(), {
+      now: () => 5,
+      newId: () => `id-${String((made += 1))}`,
+    });
+    const record = await records.keep({
+      address: PAGE,
+      title: 'Fleet Planner',
+      by: 'agent',
+      answers: [{ question: 'Why Northwind?', answer: 'The routes.' }],
+    });
+    return { records, record };
+  }
+
+  const step = (words: string, due?: string) => ({ words, at: 5, ...(due ? { due } : {}) });
+
+  it('keeps a note, and nothing else on the record changes', async () => {
+    const { records, record } = await kept();
+
+    expect(
+      await records.note(record.id, 'Call back on Tuesday.\nAsk about the night shifts.'),
+    ).toBe(true);
+
+    expect(await records.get(record.id)).toEqual({
+      ...record,
+      notes: 'Call back on Tuesday.\nAsk about the night shifts.',
+    });
+  });
+
+  it('keeps steps in the order they’re added, each with its own id, and one changed in its place', async () => {
+    const { records, record } = await kept();
+    const first = await records.add(record.id, 'steps', step('Send the references', '2026-12-18'));
+    await records.add(record.id, 'steps', step('Read up on the fleet'));
+    if (first === undefined) throw new Error('No step was added.');
+
+    expect(await records.replace(record.id, 'steps', { ...first, doneAt: 9 })).toBe(true);
+
+    expect((await records.get(record.id))?.steps).toEqual([
+      { id: first.id, words: 'Send the references', due: '2026-12-18', at: 5, doneAt: 9 },
+      { id: 'id-3', words: 'Read up on the fleet', at: 5 },
+    ]);
+  });
+
+  it('takes a step off and gives it back where it stood, once', async () => {
+    const { records, record } = await kept();
+    for (const words of ['Send the references', 'Read up on the fleet', 'Ask about the shifts']) {
+      await records.add(record.id, 'steps', step(words));
+    }
+
+    const taken = await records.take(record.id, 'steps', 'id-3');
+    expect(taken).toMatchObject({ index: 1, item: { words: 'Read up on the fleet' } });
+    expect((await records.get(record.id))?.steps.map(({ words }) => words)).toEqual([
+      'Send the references',
+      'Ask about the shifts',
+    ]);
+
+    if (taken === undefined) throw new Error('No step was taken.');
+    expect(await records.giveBack(taken)).toBe(true);
+    expect(await records.giveBack(taken)).toBe(false);
+    expect((await records.get(record.id))?.steps.map(({ words }) => words)).toEqual([
+      'Send the references',
+      'Read up on the fleet',
+      'Ask about the shifts',
+    ]);
+  });
+
+  it('gives a contact back last where the list is shorter now', async () => {
+    const { records, record } = await kept();
+    const ada = await records.add(record.id, 'contacts', { name: 'Ada Okafor', role: 'Recruiter' });
+    const ben = await records.add(record.id, 'contacts', {
+      name: 'Ben Iyer',
+      email: 'ben@example.com',
+      link: 'https://www.linkedin.com/in/ben-iyer',
+    });
+    if (ada === undefined || ben === undefined) throw new Error('No contact was added.');
+    const tookBen = await records.take(record.id, 'contacts', ben.id);
+    const tookAda = await records.take(record.id, 'contacts', ada.id);
+    if (tookBen === undefined || tookAda === undefined) throw new Error('No contact was taken.');
+
+    await records.giveBack(tookBen);
+    await records.giveBack(tookAda);
+
+    expect((await records.get(record.id))?.contacts).toEqual([ada, ben]);
+  });
+
+  it('gives back an item added as it was kept: trimmed, and with nothing it doesn’t keep', async () => {
+    const { records, record } = await kept();
+
+    const given = { name: '  Ada Okafor ', role: ' Recruiter', team: 'Fleet' };
+    const added = await records.add(record.id, 'contacts', given);
+
+    expect(added).toEqual({ id: added?.id, name: 'Ada Okafor', role: 'Recruiter' });
+    expect((await records.get(record.id))?.contacts).toEqual([added]);
+  });
+
+  it('keeps no contact whose email or page isn’t one', async () => {
+    const { records, record } = await kept();
+
+    await expect(
+      records.add(record.id, 'contacts', { name: 'Ada Okafor', email: 'ada at northwind' }),
+    ).rejects.toThrow();
+    await expect(
+      records.add(record.id, 'contacts', { name: 'Ada Okafor', link: 'javascript:alert(1)' }),
+    ).rejects.toThrow();
+    expect((await records.get(record.id))?.contacts).toEqual([]);
+  });
+
+  it('keeps its note, steps and contacts as the agent keeps the record again', async () => {
+    const { records, record } = await kept();
+    await records.note(record.id, 'Call back on Tuesday.');
+    await records.add(record.id, 'steps', step('Send the references'));
+    await records.add(record.id, 'contacts', { name: 'Ada Okafor' });
+
+    await records.keep({
+      address: PAGE,
+      title: 'Fleet Planner',
+      by: 'agent',
+      answers: [{ question: 'Why Northwind?', answer: 'The routes and the crews.' }],
+    });
+
+    expect(await records.get(record.id)).toMatchObject({
+      notes: 'Call back on Tuesday.',
+      steps: [{ words: 'Send the references' }],
+      contacts: [{ name: 'Ada Okafor' }],
+      answers: [{ question: 'Why Northwind?', answer: 'The routes and the crews.' }],
+    });
+  });
+
+  it('changes nothing where the record or the item is gone', async () => {
+    const { records, record } = await kept();
+
+    expect(await records.note('gone', 'Call back on Tuesday.')).toBe(false);
+    expect(await records.add('gone', 'steps', step('Send the references'))).toBeUndefined();
+    expect(await records.take(record.id, 'steps', 'gone')).toBeUndefined();
+    expect(await records.replace(record.id, 'contacts', { id: 'gone', name: 'Ada Okafor' })).toBe(
+      false,
+    );
+    expect(await records.get(record.id)).toEqual(record);
+  });
+});

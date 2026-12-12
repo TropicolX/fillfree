@@ -57,6 +57,36 @@ export const Document = z.object({
   name: z.string().min(1).max(255),
 });
 
+/**
+ * Something left to do on an application (SPEC 4.11's next steps): its words, the day it's due
+ * where they gave one ("2026-12-18", a day on the calendar with no time or zone), when it was
+ * added, and when it was done.
+ */
+export const Step = z.object({
+  id: z.string().min(1),
+  words: z.string().trim().min(1).max(500),
+  due: z.iso.date().optional(),
+  at: Moment,
+  doneAt: Moment.optional(),
+});
+export type Step = z.infer<typeof Step>;
+
+/** Someone on an application: their name, what they do, and each way to reach them they gave. */
+export const Contact = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(200),
+  role: z.string().trim().min(1).max(200).optional(),
+  email: z.email().max(320).optional(),
+  phone: z.string().trim().min(1).max(50).optional(),
+  link: WebAddress.optional(),
+});
+export type Contact = z.infer<typeof Contact>;
+
+/** As much as an application keeps of its own: its note's characters, its steps, its contacts. */
+export const MOST_NOTES = 20_000;
+export const MOST_STEPS = 100;
+export const MOST_CONTACTS = 50;
+
 export const ApplicationRecord = z.object({
   id: z.string().min(1),
   createdAt: Moment,
@@ -99,6 +129,12 @@ export const ApplicationRecord = z.object({
    * with `sentAt` was the agent's, the only one that set it then.
    */
   sentBy: z.enum(['agent', 'person']).optional(),
+  /** What the person wrote about it on its page: one note, as a notepad is. */
+  notes: z.string().max(MOST_NOTES).default(''),
+  /** What's left to do on it, and what's done, in the order they were added. */
+  steps: z.array(Step).max(MOST_STEPS).default([]),
+  /** The people on it, in the order they were added. */
+  contacts: z.array(Contact).max(MOST_CONTACTS).default([]),
 });
 export type ApplicationRecord = z.infer<typeof ApplicationRecord>;
 export type RecordInput = Omit<z.input<typeof ApplicationRecord>, 'id' | 'createdAt' | 'updatedAt'>;

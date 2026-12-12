@@ -175,11 +175,51 @@ describe('AppDb', () => {
     ]);
     v21.close();
 
-    const upgraded = track(new AppDb(name));
+    const upgraded = track(new AppDb(name, MIGRATIONS.slice(0, 22)));
     await upgraded.open();
 
     expect(await upgraded.records.get('r1')).toEqual({ ...record, moves: [] });
     expect((await upgraded.records.get('r2'))?.moves).toEqual([{ to: 'applied', at: 3 }]);
+  });
+
+  it('gives each record kept before version 23 no note, steps or contacts, and keeps those it has', async () => {
+    const name = crypto.randomUUID();
+    const v22 = new AppDb(name, MIGRATIONS.slice(0, 22));
+    const record = {
+      id: 'r1',
+      createdAt: 1,
+      updatedAt: 1,
+      address: 'https://jobs.lever.co/northwind/1/apply',
+      title: 'Fleet Planner',
+      stage: 'applied',
+      moves: [],
+      by: 'agent',
+      documents: [],
+      answers: [],
+    };
+    const theirs = {
+      notes: 'Call back on Tuesday.',
+      steps: [{ id: 's1', words: 'Send the references', at: 2 }],
+      contacts: [{ id: 'c1', name: 'Ada Okafor' }],
+    };
+    await v22
+      .table('records')
+      .bulkAdd([
+        record,
+        { ...record, id: 'r2', address: 'https://jobs.lever.co/northwind/2/apply', ...theirs },
+      ]);
+    v22.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(await upgraded.records.get('r1')).toEqual({
+      ...record,
+      notes: '',
+      steps: [],
+      contacts: [],
+    });
+    expect(await upgraded.records.get('r2')).toMatchObject(theirs);
   });
 
   it('leaves the profile in use unset where no resume was read', async () => {
