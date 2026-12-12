@@ -42,6 +42,19 @@ const QUALIFICATIONS =
 /** Each sentence of a line, so a capital starting one isn't taken for a name. */
 const sentencesOf = (line: string) => line.split(/(?<=[.!?:;])\s+|\n+/);
 
+/**
+ * The names in a sentence: each word with a capital past its first word, and its first word
+ * only where it has a capital past its own first letter ("SQL", "TideLog"), as a capital starting
+ * a sentence may be only the sentence's.
+ */
+function namesIn(sentence: string): string[] {
+  const opening = (sentence.trim().split(' ')[0] ?? '').replace(
+    /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,
+    '',
+  );
+  return [...(/\p{Lu}/u.test(opening.slice(1)) ? [opening] : []), ...claims(sentence)];
+}
+
 /** What a line says that isn't there, each with the test that finds it in a fact. */
 interface Missing {
   kind: 'figure' | 'unsaid' | 'stronger';
@@ -68,7 +81,7 @@ function unsaid(line: string, said: string, terms: readonly Term[]): Missing[] {
   // A hyphen's parts apart, so "Kubernetes-based" names Kubernetes; and a name without the
   // ending a possessive or a contraction gives it, so "Northwind’s" is Northwind and "I’m" is I.
   const names = sentencesOf(line.replace(/(?<=\p{L})[-‐‑](?=\p{L})/gu, ' '))
-    .flatMap((sentence) => claims(sentence))
+    .flatMap(namesIn)
     .map((word) => word.replace(/['’](?:s|m|re|ve|ll|d)$/iu, ''))
     .filter((word) => !/\p{N}/u.test(word) && word !== 'I');
   const key = ` ${keyOf(wordsOf(line))} `;

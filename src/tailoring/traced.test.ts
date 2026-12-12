@@ -186,7 +186,11 @@ describe('the traceability check (SPEC 2.4)', () => {
     ]);
   });
 
-  it('takes no capital starting a sentence for a name, and names each thing once', () => {
+  it('checks a first word as a name only by an inner capital, and flags each once', () => {
+    expect(flagged('SQL reports for 40 drivers. TideLog rotas too.')).toEqual([
+      { kind: 'unsaid', what: 'SQL' },
+      { kind: 'unsaid', what: 'TideLog' },
+    ]);
     expect(flagged('Route planner. Known for calm rotas.', { part: 'summary' })).toEqual([]);
     expect(flagged('Planned 45 routes, then 45 more')).toEqual([{ kind: 'figure', what: '45' }]);
     expect(flagged('One of three planners of delivery routes for 40 drivers')).toEqual([]);
