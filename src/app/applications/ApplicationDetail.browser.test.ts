@@ -133,7 +133,7 @@ function show({
   records = [PLANNER, PILOT],
   application = readingOf(records),
   moving = { move: unused, putBack: unused },
-  changes = { note: unused },
+  changes = { note: unused, add: unused, replace: unused },
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
@@ -175,7 +175,7 @@ const detail = (name: string) => page.getByRole('article', { name });
 const literal = (text: string) => text.replace(/[.*+?^$(){}|[\]\\]/gu, '\\$&');
 
 /** An article's text from its start that's its head, as said, and then its parts. */
-const headed = (head: string) => new RegExp(`^${literal(head)}Notes`, 'u');
+const headed = (head: string) => new RegExp(`^${literal(head)}Next steps`, 'u');
 
 describe('an application’s page', () => {
   it('opens from its card’s title at its own address, and goes back to its card', async () => {
@@ -444,6 +444,8 @@ describe('what an application’s page says under its head', () => {
     location.hash = '#/applications/a1';
     show({ application: () => fixed<Reading>(undefined) });
 
+    await expect.element(part('Next steps')).toBeVisible();
+    await expect.element(part('Next steps').getByRole('textbox')).not.toBeInTheDocument();
     await expect.element(part('Notes')).toBeVisible();
     await expect.element(part('Notes').getByRole('textbox')).not.toBeInTheDocument();
     await expect.element(part('What you told them')).toBeVisible();
@@ -459,14 +461,15 @@ describe('what an application’s page says under its head', () => {
       .toBeVisible();
     await expect.element(part('History')).not.toBeInTheDocument();
     await expect.element(part('Notes')).not.toBeInTheDocument();
+    await expect.element(part('Next steps')).not.toBeInTheDocument();
   });
 
-  it('puts their notes first, and keeps what they type as they go back to the board', async () => {
+  it('puts what’s next first, then their notes, kept as they go back to the board', async () => {
     location.hash = '#/applications/a1';
     const note = vi.fn<ApplicationChanges['note']>(() => Promise.resolve(true));
     show({
       records: [record('a1', { notes: 'Ask about the night rota.' }), PILOT],
-      changes: { note },
+      changes: { note, add: unused, replace: unused },
     });
 
     const opened = detail('Fleet Planner');
@@ -477,7 +480,7 @@ describe('what an application’s page says under its head', () => {
           .elements()
           .map((each) => each.querySelector('h3')?.textContent),
       )
-      .toEqual(['Notes', 'What you told them', 'History']);
+      .toEqual(['Next steps', 'Notes', 'What you told them', 'History']);
     const box = part('Notes').getByRole('textbox', { name: 'Notes' });
     await expect.element(box).toHaveValue('Ask about the night rota.');
     await box.fill('Ask about the night rota. Called back.');

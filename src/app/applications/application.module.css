@@ -152,6 +152,69 @@
   list-style: none;
 }
 
+/* What's left to do, what's done under it, and the row to add one. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.stepList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.stepWords {
+  overflow-wrap: anywhere;
+}
+
+.day {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* A ticked step, struck through and quiet, its words still read. */
+.ticked {
+  color: var(--panel-muted);
+  text-decoration: line-through;
+  overflow-wrap: anywhere;
+}
+
+/* Past its day and not done: the words say so as well as the colour. */
+.overdue {
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
+.done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+/* The step's words, then its day with "Add" beside it; on a narrow page, one under the other. */
+.adding {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.addingWords {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
 /* A change that wasn't saved, said under its part. */
 .problem {
   margin: 0;

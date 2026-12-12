@@ -5,12 +5,14 @@ import { shortDay } from '../short-day';
 import type { ApplicationChanges } from './application-changes';
 import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
+import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
 import styles from './application.module.css';
 
 /*
- * An application's page under its head: what the person wrote about it, what it told them when
- * it was sent, for the person to read before an interview, and what happened to it.
+ * An application's page under its head: what's left to do, first as it's what they come for; what
+ * the person wrote about it; what it told them when it was sent, for the person to read before an
+ * interview; and what happened to it.
  */
 
 /** Its parts, or a skeleton row in each while it's read. */
@@ -25,6 +27,13 @@ export function ApplicationParts({
 }) {
   return (
     <div className={styles['parts']}>
+      <Part title="Next steps">
+        {record === undefined ? (
+          <Held />
+        ) : (
+          <NextSteps id={record.id} steps={record.steps} changes={changes} now={now} />
+        )}
+      </Part>
       <Part title="Notes">
         {(named) =>
           record === undefined ? (

@@ -26,7 +26,7 @@ export function Notes({
   id: string;
   /** What's kept, as the box starts. */
   notes: string;
-  changes: ApplicationChanges;
+  changes: Pick<ApplicationChanges, 'note'>;
   /** The part's title, which names the box. */
   labelledBy: string;
 }) {
