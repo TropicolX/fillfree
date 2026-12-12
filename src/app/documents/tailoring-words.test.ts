@@ -3,7 +3,17 @@ import { asksOf } from '../../jobs/fit/asks';
 import { Profile } from '../../profiles/profile';
 import type { Run } from '../../tailoring/changed-words';
 import { type Change, orderFor } from '../../tailoring/changes';
-import { flagWords, groupsOf, lineOf, orderWords } from './tailoring-words';
+import type { Offer } from '../../ai/offer';
+import {
+  flagWords,
+  groupsOf,
+  hasLines,
+  landedWords,
+  lineOf,
+  noneHeldWords,
+  offerWords,
+  orderWords,
+} from './tailoring-words';
 
 const PLANNER = Profile.parse({
   id: 'p1',
@@ -46,6 +56,18 @@ const rewrite = (at: Extract<Change, { kind: 'rewrite' }>['at']): Change => ({
   answers: 'A passage',
   flags: [],
 });
+
+const ORDER: Change = { kind: 'order', of: { part: 'skills' }, by: TERMS, leads: [] };
+
+const STORY: Change = {
+  kind: 'story',
+  entry: 't1',
+  under: { part: 'job', id: 'x1' },
+  words: 'Moved every route in one night.',
+  answers: 'Calm problem solving.',
+  flags: [],
+  by: TERMS,
+};
 
 /** The runs as the page marks them: [marked] in brackets. */
 const shown = (runs: readonly Run[]) =>
@@ -156,5 +178,37 @@ describe('the words of a tailoring’s changes', () => {
     expect(flagWords({ kind: 'unconfirmed', what: '12%', fact: 'Cut fuel costs by 12%' })).toBe(
       'Uses a fact you haven’t confirmed: “Cut fuel costs by 12%”.',
     );
+  });
+
+  it('says what asking their AI does, and who pays', () => {
+    const offer: Offer = {
+      id: 'anthropic',
+      ref: { kind: 'anthropic' },
+      account: 'Anthropic',
+      free: false,
+      price: 0.031,
+    };
+    expect(offerWords(offer)).toBe(
+      'Your AI says your lines in this job’s words. Your Anthropic account pays for it.',
+    );
+  });
+
+  it('counts what their AI brought, and says nothing where none of it held', () => {
+    const summary = rewrite({ part: 'summary' });
+    expect(landedWords([ORDER, summary, summary, STORY])).toBe(
+      'Your AI’s lines are here: 2 lines and 1 from your stories.',
+    );
+    expect(landedWords([summary])).toBe('Your AI’s lines are here: 1 line.');
+    expect(landedWords([STORY, STORY])).toBe('Your AI’s lines are here: 2 from your stories.');
+    expect(landedWords([ORDER])).toBeUndefined();
+    expect(hasLines([ORDER])).toBe(false);
+    expect(hasLines([ORDER, STORY])).toBe(true);
+  });
+
+  it('says none of their AI’s lines held, and that the order changes only where one does', () => {
+    expect(noneHeldWords([ORDER])).toBe(
+      'None of your AI’s lines held up against the posting, so only the order changes.',
+    );
+    expect(noneHeldWords([])).toBe('None of your AI’s lines held up against the posting.');
   });
 });

@@ -1,0 +1,38 @@
+/* Their AI's part over a job's changes, in a card of its own as a job's closer read is. */
+.ask {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.said {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body-wrap);
+}
+
+/* What's said beside the card's own words: a press that sent nothing, a posting's lines. */
+.note {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.planted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.problem {
+  align-self: stretch;
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-body-wrap);
+}
