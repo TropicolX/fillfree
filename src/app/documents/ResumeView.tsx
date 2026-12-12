@@ -138,7 +138,8 @@ export function ResumeView({
 }: ResumeViewProps) {
   const setIn = useMemo(() => setsOf(profile, faces), [profile, faces]);
   const firsts = useFirsts(setIn);
-  const [making, setMaking] = useState<FileKind>();
+  // Each file being made, so either button stays pending until its own file is.
+  const [making, setMaking] = useState<ReadonlySet<FileKind>>(new Set());
   const set = setOrNot(setIn, template);
   const picker = (first?: Page) => (
     <TemplatePicker
@@ -161,7 +162,7 @@ export function ResumeView({
   const { resume, pages, missing } = set;
 
   const download = async (kind: FileKind) => {
-    setMaking(kind);
+    setMaking((was) => new Set([...was, kind]));
     const { type, called, failure } = FILES[kind];
     try {
       const name = nameOf(profile);
@@ -173,7 +174,7 @@ export function ResumeView({
     } catch {
       showToast({ text: withCode(failure) });
     } finally {
-      setMaking(undefined);
+      setMaking((was) => new Set([...was].filter((each) => each !== kind)));
     }
   };
 
@@ -215,14 +216,14 @@ export function ResumeView({
           <div className={styles['downloads']}>
             <Button
               variant="primary"
-              isPending={making === 'pdf'}
+              isPending={making.has('pdf')}
               onPress={() => void download('pdf')}
             >
               Download PDF
             </Button>
             <Button
               variant="secondary"
-              isPending={making === 'docx'}
+              isPending={making.has('docx')}
               onPress={() => void download('docx')}
             >
               Download Word

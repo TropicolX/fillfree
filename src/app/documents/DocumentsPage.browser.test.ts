@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
+import { pdfOf } from '../../documents/pdf';
 import { SOURCE_SERIF_FOR_TESTS } from '../../documents/source-serif.fixture';
 import { LINNEA } from '../../documents/resume.fixture';
 import type { TemplateId } from '../../documents/template-ids';
@@ -84,6 +85,9 @@ function show(overrides: Partial<DocumentServices> = {}) {
   });
   return services;
 }
+
+// The PDF as it's made, for a test to hold it while the Word file is made.
+vi.mock('../../documents/pdf', { spy: true });
 
 const download = () => page.getByRole('button', { name: 'Download PDF' });
 const downloadWord = () => page.getByRole('button', { name: 'Download Word' });
@@ -325,6 +329,36 @@ describe('the Documents page', () => {
     expect(await partOf(bytes, 'docProps/core.xml')).toContain(
       '<dc:title>Linnea Haverkamp</dc:title>',
     );
+  });
+
+  it('keeps each download pending until its own file is made', async () => {
+    let made: (bytes: Uint8Array) => void = () => undefined;
+    vi.mocked(pdfOf).mockImplementationOnce(
+      () =>
+        new Promise<Uint8Array>((done) => {
+          made = done;
+        }),
+    );
+    const { save } = show();
+    await userEvent.click(download());
+    await expect.element(download()).toHaveAttribute('data-pending', 'true');
+    await userEvent.click(downloadWord());
+    await expect
+      .element(page.getByText('Word file made: Linnea Haverkamp resume.docx.', { exact: false }))
+      .toBeVisible();
+    // The PDF is still being made, so its button still can't be pressed again.
+    await expect.element(download()).toHaveAttribute('data-pending', 'true');
+    expect(downloadWord().element().hasAttribute('data-pending')).toBe(false);
+
+    made(new TextEncoder().encode('%PDF-'));
+    await expect
+      .element(page.getByText('PDF made: Linnea Haverkamp resume.pdf.', { exact: false }))
+      .toBeVisible();
+    expect(download().element().hasAttribute('data-pending')).toBe(false);
+    expect(vi.mocked(save).mock.calls.map(([name]) => name)).toEqual([
+      'Linnea Haverkamp resume.docx',
+      'Linnea Haverkamp resume.pdf',
+    ]);
   });
 
   it('says when the Word file can’t be saved, and the pages stay', async () => {
