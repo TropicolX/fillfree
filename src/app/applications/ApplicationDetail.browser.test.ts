@@ -480,7 +480,7 @@ describe('what an application’s page says under its head', () => {
           .elements()
           .map((each) => each.querySelector('h3')?.textContent),
       )
-      .toEqual(['Next steps', 'Notes', 'What you told them', 'History']);
+      .toEqual(['Next steps', 'Notes', 'Contacts', 'What you told them', 'History']);
     const box = part('Notes').getByRole('textbox', { name: 'Notes' });
     await expect.element(box).toHaveValue('Ask about the night rota.');
     await box.fill('Ask about the night rota. Called back.');

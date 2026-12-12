@@ -309,6 +309,34 @@ test('a next step edited, deleted and put back on an application’s page is kep
   await expect(steps.getByRole('checkbox', { name: 'Call the recruiter back' })).toBeAttached();
 });
 
+test('a contact added on an application’s page is kept', async ({ page, extensionId }) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/r4`);
+  await putRecord(page, 'fillfree', 'records', record('r4', { title: 'Harbour Pilot' }));
+  await page.reload();
+  const contacts = page
+    .getByRole('article', { name: 'Harbour Pilot' })
+    .getByRole('region', { name: 'Contacts' });
+
+  await contacts.getByRole('button', { name: 'Add a contact' }).click();
+  await contacts.getByRole('textbox', { name: 'Name', exact: true }).fill('Ada Okafor');
+  await contacts.getByRole('textbox', { name: 'Email', exact: true }).fill('ada@northwind.example');
+  await contacts.getByRole('textbox', { name: 'Link', exact: true }).fill('linkedin.com/in/ada');
+  await contacts.getByRole('button', { name: 'Save contact' }).click();
+  await expect(contacts.getByRole('link', { name: 'linkedin.com/in/ada' })).toBeVisible();
+
+  // Read from the store before the reload, which could cut the write short.
+  await expect
+    .poll(async () => {
+      const kept = (await readStore(page, 'fillfree', 'records', 'r4')) as {
+        contacts: { name: string; email?: string; link?: string }[];
+      };
+      return kept.contacts.map(({ name, email, link }) => [name, email, link]);
+    })
+    .toEqual([['Ada Okafor', 'ada@northwind.example', 'https://linkedin.com/in/ada']]);
+  await page.reload();
+  await expect(contacts.getByText('Ada Okafor')).toBeVisible();
+});
+
 test('a card’s day keeps its line beside the grip and Move', async ({ page, extensionId }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);

@@ -338,6 +338,11 @@ export const ERRORS = {
     cause: 'Undoing a next step’s deletion, on an application’s page, didn’t put it back.',
     words: 'fillfree couldn’t put that step back. Try again.',
   },
+  contactUnsaved: {
+    code: 'E161',
+    cause: 'A contact on an application’s page wasn’t added.',
+    words: 'fillfree couldn’t save that contact. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
