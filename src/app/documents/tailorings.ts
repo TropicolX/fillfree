@@ -1,5 +1,13 @@
 import { ProviderError } from '../../ai/errors';
-import { offerFor, OfferChanged, sameOffer, type Offer, type OfferFrom } from '../../ai/offer';
+import {
+  offerFor,
+  OfferChanged,
+  offerOrWhy,
+  sameOffer,
+  type Offer,
+  type OfferFrom,
+} from '../../ai/offer';
+import type { NoRoute } from '../../ai/router';
 import type { Task } from '../../ai/run-task';
 import type { BankEntry } from '../../bank/entry';
 import { readKey } from '../../jobs/fit/kept-reads';
@@ -30,6 +38,8 @@ export interface TailoringHere {
   tailoring: KeptTailoring;
   /** What asking their AI would be, where it hasn't been asked and an AI of theirs can. */
   offer?: Offer;
+  /** Why none of their AIs can be asked now, where it hasn't been asked. */
+  why?: NoRoute;
   /** Whether one kept before was out of date, so this one is new. */
   changed: boolean;
   /** Their AI's tailoring, where it's being asked for now. */
@@ -147,7 +157,7 @@ export function tailorings({
       );
 
   const offerOf = (of: TailorOf) =>
-    offerFor(tailorRequest(of).task.needs, TAILOR_OUTPUT_TOKENS, { ais, models });
+    offerOrWhy(tailorRequest(of).task.needs, TAILOR_OUTPUT_TOKENS, { ais, models });
 
   return {
     open: async (jobId, profileId) => {
@@ -158,11 +168,12 @@ export function tailorings({
         found !== undefined && 'kept' in found
           ? found.kept
           : await keeping(toKeep(jobId, read, (await tailor(read.of)).changes, false));
-      const offer = tailoring.asked ? undefined : await offerOf(read.of);
+      // What asking would be, or why it can't be: none once it's been asked.
+      const routed = tailoring.asked ? {} : await offerOf(read.of);
       const asking = running.get(readKey(jobId, read.of.profile.id));
       return {
         tailoring,
-        ...(offer === undefined ? {} : { offer }),
+        ...routed,
         changed: found !== undefined && 'changed' in found,
         ...(asking === undefined ? {} : { asking }),
       };

@@ -306,5 +306,6 @@ describe('a resume tailored to a job, for the Documents page', () => {
     const here = await made.open('job-1');
     expect(here?.tailoring.changes).toHaveLength(2);
     expect(here?.offer).toBeUndefined();
+    expect(here?.why).toBe('none-connected');
   });
 });

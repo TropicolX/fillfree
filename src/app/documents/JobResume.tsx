@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Offer } from '../../ai/offer';
+import type { NoRoute } from '../../ai/router';
 import type { FacesByTypeface } from '../../documents/templates';
 import type { TemplateId } from '../../documents/template-ids';
 import { Failure } from '../../errors/Failure';
@@ -37,6 +38,8 @@ interface Shown {
   readonly on: readonly boolean[];
   /** What asking their AI would be, where it hasn't been asked and an AI of theirs can. */
   readonly offer: Offer | undefined;
+  /** Why none of their AIs can be asked now, where it hasn't been asked. */
+  readonly why: NoRoute | undefined;
   /** Their AI's tailoring, where it's being asked for as the page opens. */
   readonly asking: Promise<KeptTailoring> | undefined;
   readonly faces: FacesByTypeface;
@@ -107,6 +110,7 @@ async function openingFor(jobId: string, reads: Reads, profileId?: string) {
     tailoring,
     on: typeof tailoring === 'string' ? [] : tailoring.on,
     offer: found?.offer,
+    why: found?.why,
     asking: found?.asking,
     faces,
     stories,
@@ -277,6 +281,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
           jobId={jobId}
           tailoring={here.tailoring}
           offer={here.offer}
+          why={here.why}
           asking={here.asking}
           ask={tailorings.ask}
           onAsked={asked}

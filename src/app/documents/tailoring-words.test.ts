@@ -13,6 +13,7 @@ import {
   noneHeldWords,
   offerWords,
   orderWords,
+  withoutAiWords,
 } from './tailoring-words';
 
 const PLANNER = Profile.parse({
@@ -210,5 +211,24 @@ describe('the words of a tailoring’s changes', () => {
       'None of your AI’s lines held up against the posting, so only the order changes.',
     );
     expect(noneHeldWords([])).toBe('None of your AI’s lines held up against the posting.');
+  });
+
+  it('says why no AI of theirs can say their lines, and what would let one', () => {
+    expect(withoutAiWords('none-connected')).toBe(
+      'With an AI connected, it can say your lines in this job’s words too.',
+    );
+    expect(withoutAiWords(undefined)).toBe(withoutAiWords('none-connected'));
+    expect(withoutAiWords('needs-stronger')).toBe(
+      'Your AI is for small tasks. A stronger one could say your lines in this job’s words.',
+    );
+    for (const why of ['needs-structured', 'needs-search', 'too-large'] as const) {
+      expect(withoutAiWords(why)).toBe(
+        'None of your AIs can say your lines in this job’s words. Another one could.',
+      );
+    }
+    expect(withoutAiWords('all-spent')).toBe(
+      'Your free AIs have used up today’s allowance. Once one is back, it can say your lines in ' +
+        'this job’s words.',
+    );
   });
 });

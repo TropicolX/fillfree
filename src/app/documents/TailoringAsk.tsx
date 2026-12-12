@@ -3,13 +3,20 @@ import { VisuallyHidden } from 'react-aria-components';
 import { describeError, type ErrorAction } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
 import { OfferChanged, type Offer } from '../../ai/offer';
+import type { NoRoute } from '../../ai/router';
 import { Failure } from '../../errors/Failure';
 import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { askButton, plantedWords } from '../feed/read-words';
 import { hrefOf } from '../router';
 import styles from './tailoring-ask.module.css';
-import { hasLines, landedWords, noneHeldWords, offerWords } from './tailoring-words';
+import {
+  hasLines,
+  landedWords,
+  noneHeldWords,
+  offerWords,
+  withoutAiWords,
+} from './tailoring-words';
 import type { Tailorings } from './tailorings';
 
 /*
@@ -46,6 +53,7 @@ export function TailoringAsk({
   jobId,
   tailoring,
   offer,
+  why: none,
   asking,
   ask,
   onAsked,
@@ -55,6 +63,8 @@ export function TailoringAsk({
   tailoring: KeptTailoring;
   /** What asking would be, where it hasn't been asked and an AI of theirs can. */
   offer: Offer | undefined;
+  /** Why none of their AIs can be asked now, where it hasn't been asked. */
+  why: NoRoute | undefined;
   /** Their AI's tailoring, where it was being asked for as the page opened. */
   asking: Promise<KeptTailoring> | undefined;
   ask: Tailorings['ask'];
@@ -220,11 +230,11 @@ export function TailoringAsk({
     if (!tailoring.asked) {
       return (
         <>
-          <p className={styles['said']}>
-            With an AI connected, it can say your lines in this job’s words too.
-          </p>
+          <p className={styles['said']}>{withoutAiWords(none)}</p>
           <ButtonLink variant="link" href={hrefOf('settings')}>
-            Connect an AI
+            {none === undefined || none === 'none-connected'
+              ? 'Connect an AI'
+              : 'Connect another AI'}
           </ButtonLink>
         </>
       );

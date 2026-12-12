@@ -83,6 +83,8 @@ const FOUND: ModelTailoring = {
 interface Theirs {
   connected: boolean;
   model: string;
+  /** Only Chrome's built-in AI, which is for small tasks. */
+  light?: boolean;
 }
 
 interface World {
@@ -102,11 +104,20 @@ function show({
   const db = new AppDb(crypto.randomUUID());
   dbs.push(db);
   const store = new KeptTailorings(db);
-  const ai = scriptedProvider(steps, {
-    id: 'anthropic',
-    ref: { kind: 'anthropic' },
-    capabilities: DEFAULT_CAPABILITIES.anthropic,
-  });
+  const ai = scriptedProvider(
+    steps,
+    theirs.light === true
+      ? {
+          id: 'chrome-ai',
+          ref: { kind: 'chrome-ai' },
+          capabilities: DEFAULT_CAPABILITIES['chrome-ai'],
+        }
+      : {
+          id: 'anthropic',
+          ref: { kind: 'anthropic' },
+          capabilities: DEFAULT_CAPABILITIES.anthropic,
+        },
+  );
   const made = tailorings({
     inUse: () => Promise.resolve(PLANNER),
     profile: (id) => Promise.resolve(id === PLANNER.id ? PLANNER : undefined),
@@ -294,6 +305,22 @@ describe('their AI’s part in a job’s resume', () => {
       .element(page.getByRole('link', { name: 'Connect an AI' }))
       .toHaveAttribute('href', '#/settings');
     await expect.element(page.getByText('2 of 2 in use')).toBeVisible();
+    expect(page.getByRole('button', { name: ASK }).elements()).toHaveLength(0);
+  });
+
+  it('says where their AI can’t do it, and that another could', async () => {
+    const { render } = show({ theirs: { connected: true, model: 'gemini-nano', light: true } });
+    render();
+    await expect
+      .element(
+        page.getByText(
+          'Your AI is for small tasks. A stronger one could say your lines in this job’s words.',
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Connect another AI' }))
+      .toHaveAttribute('href', '#/settings');
     expect(page.getByRole('button', { name: ASK }).elements()).toHaveLength(0);
   });
 

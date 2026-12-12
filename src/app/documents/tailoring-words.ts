@@ -1,4 +1,5 @@
 import type { Offer } from '../../ai/offer';
+import type { NoRoute } from '../../ai/router';
 import type { Profile } from '../../profiles/profile';
 import type { Run } from '../../tailoring/changed-words';
 import { type Change, type LineAt, ordered, weightIn } from '../../tailoring/changes';
@@ -159,3 +160,23 @@ export const noneHeldWords = (changes: readonly Change[]): string =>
   changes.length === 0
     ? 'None of your AI’s lines held up against the posting.'
     : 'None of your AI’s lines held up against the posting, so only the order changes.';
+
+/** Why their AI can't say their lines for this job, and what would let it, as the panel says it. */
+export function withoutAiWords(why: NoRoute | undefined): string {
+  switch (why) {
+    case undefined:
+    case 'none-connected':
+      return 'With an AI connected, it can say your lines in this job’s words too.';
+    case 'needs-stronger':
+      return 'Your AI is for small tasks. A stronger one could say your lines in this job’s words.';
+    case 'needs-structured':
+    case 'needs-search':
+    case 'too-large':
+      return 'None of your AIs can say your lines in this job’s words. Another one could.';
+    case 'all-spent':
+      return (
+        'Your free AIs have used up today’s allowance. Once one is back, it can say your lines ' +
+        'in this job’s words.'
+      );
+  }
+}
