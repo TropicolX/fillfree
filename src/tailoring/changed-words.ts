@@ -52,8 +52,15 @@ export function changedWords(was: string, now: string): Run[] {
   const tokens = now.split(/(\s+)/u).filter((token) => token !== '');
   const words = tokens.filter((token) => !isSpace(token));
   const kept = keptIn((was.match(/\S+/gu) ?? []).map(keyOf), words.map(keyOf));
-  // A word that's all punctuation is never new on its own.
-  const isNew = words.map((word, at) => keyOf(word) !== '' && kept[at] !== true);
+  const isWord = words.map((word) => keyOf(word) !== '');
+  const said = words.map((_, at) => isWord[at] === true && kept[at] !== true);
+  // A word that's all punctuation is new only between two new words, so a mark runs through it.
+  const isNew = words.map((_, at) => {
+    if (isWord[at] === true) return said[at] === true;
+    const before = isWord.findLastIndex((word, other) => word && other < at);
+    const after = isWord.findIndex((word, other) => word && other > at);
+    return said[before] === true && said[after] === true;
+  });
   let word = -1;
   const marks = tokens.map((token) => {
     if (!isSpace(token)) {

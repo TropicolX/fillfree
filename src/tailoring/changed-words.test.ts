@@ -39,10 +39,25 @@ describe('the words a new line says differently', () => {
         changedWords("answered drivers' calls - nightly.", 'Answered drivers’ calls – nightly'),
       ),
     ).toBe('Answered drivers’ calls – nightly');
-    // A dash on its own is no word of theirs, new or not.
+    // A dash on its own, between words they had, is no new word of theirs.
     expect(
       shown(changedWords('Cut late deliveries by a third', 'Cut late deliveries – by a third')),
     ).toBe('Cut late deliveries – by a third');
+  });
+
+  it('keeps one mark through a dash or an ampersand between two new words', () => {
+    expect(
+      shown(
+        changedWords('Cut late deliveries', 'Cut late deliveries by a third – and fewer calls'),
+      ),
+    ).toBe('Cut late deliveries [by a third – and fewer calls]');
+    expect(shown(changedWords('Planned depots', 'Planned routes – & rotas for depots'))).toBe(
+      'Planned [routes – & rotas for] depots',
+    );
+    // Beside a word they already had, it stays out of the mark.
+    expect(shown(changedWords('Planned routes', 'Planned weekly – routes'))).toBe(
+      'Planned [weekly] – routes',
+    );
   });
 
   it('gives back the new line exactly, its spacing as it is', () => {
