@@ -33,6 +33,20 @@ function sentOnMove(was: Sent, to: Stage, at: number): Sent {
   return to === 'saved' && was.sentBy === 'person' ? {} : sentOf(was);
 }
 
+/** Whether a record still stands where `moved` left it: its stage, sent day, sender and moves. */
+function standsAs(record: ApplicationRecord, moved: ApplicationRecord): boolean {
+  const last = record.moves.at(-1);
+  const left = moved.moves.at(-1);
+  return (
+    record.stage === moved.stage &&
+    record.sentAt === moved.sentAt &&
+    record.sentBy === moved.sentBy &&
+    record.moves.length === moved.moves.length &&
+    last?.to === left?.to &&
+    last?.at === left?.at
+  );
+}
+
 /** A move on the board: the record as it was, for Undo, and as it is now. */
 export interface Moved {
   before: ApplicationRecord;
@@ -171,12 +185,14 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
 
   /**
    * Puts an application back where it stood before a move, as Undo does: its stage, when it was
-   * sent and by whom, and its moves, as they were. What else changed since stays. False where
-   * there's no record.
+   * sent and by whom, and its moves, as they were. What else changed since stays. False, with
+   * nothing changed, where there's no record, or it no longer stands as the move left it: sent by
+   * fillfree since, say, or moved again in another tab, which Undo mustn't take back.
    */
-  putBack(before: ApplicationRecord): Promise<boolean> {
+  putBack({ before, after }: Moved): Promise<boolean> {
     return this.table.db.transaction('rw', this.table, async () => {
-      if ((await this.get(before.id)) === undefined) return false;
+      const now = await this.get(before.id);
+      if (now === undefined || !standsAs(now, after)) return false;
       await this.update(before.id, (current) => {
         const { sentAt: _sentAt, sentBy: _sentBy, ...rest } = current;
         return {

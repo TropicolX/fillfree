@@ -326,12 +326,40 @@ describe('an application moved on the board', () => {
     const answered = { question: 'Why Northwind?', answer: 'The routes.' };
     await records.keepAnswered({ address: PAGE, title: 'Fleet Planner' }, answered);
 
-    expect(moved && (await records.putBack(moved.before))).toBe(true);
+    expect(moved && (await records.putBack(moved))).toBe(true);
     const back = await records.get(record.id);
     expect(back).toMatchObject({ stage: 'saved', moves: [], answers: [answered] });
     expect(back).not.toHaveProperty('sentAt');
     expect(back).not.toHaveProperty('sentBy');
-    expect(await records.putBack({ ...record, id: 'no-such-record' })).toBe(false);
+    const gone = { ...record, id: 'no-such-record' };
+    expect(await records.putBack({ before: gone, after: gone })).toBe(false);
+  });
+
+  it('takes back nothing with Undo once fillfree sent it since, or it moved again', async () => {
+    const { records, record, clock } = await kept();
+    clock.now = 10;
+    const withdrawn = await records.move(record.id, 'withdrawn');
+    // fillfree's agent sends it before Undo is pressed.
+    clock.now = 20;
+    await records.keep({
+      address: PAGE,
+      title: 'Fleet Planner',
+      by: 'agent',
+      stage: 'applied',
+      sentAt: 20,
+      sentBy: 'agent',
+    });
+    expect(withdrawn && (await records.putBack(withdrawn))).toBe(false);
+    expect(await records.get(record.id)).toMatchObject({ stage: 'applied', sentAt: 20 });
+    expect(await records.sentByAgentSince(0)).toBe(1);
+
+    // Moved again, in another tab, say: the first move's Undo takes back neither.
+    clock.now = 30;
+    const offer = await records.move(record.id, 'offer');
+    clock.now = 40;
+    await records.move(record.id, 'rejected');
+    expect(offer && (await records.putBack(offer))).toBe(false);
+    expect((await records.get(record.id))?.stage).toBe('rejected');
   });
 
   it('gets back the day they gave with Undo, once a move to Saved forgot it', async () => {
@@ -342,7 +370,7 @@ describe('an application moved on the board', () => {
     const saved = await records.move(record.id, 'saved');
     expect(saved?.after).not.toHaveProperty('sentAt');
 
-    expect(saved && (await records.putBack(saved.before))).toBe(true);
+    expect(saved && (await records.putBack(saved))).toBe(true);
     expect(await records.get(record.id)).toMatchObject({
       stage: 'applied',
       sentAt: 10,
