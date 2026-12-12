@@ -135,6 +135,16 @@ describe('the job open on LinkedIn', () => {
     });
   });
 
+  it('keeps a company’s words apart where blocks part them', () => {
+    page({
+      body: `<main>${details({
+        company: '<a href="/company/practice-studio/"><div>Practice</div><div>Studio</div></a>',
+      })}</main>`,
+    });
+
+    expect(linkedInJobOn(document, OWN)?.company).toBe('Practice Studio');
+  });
+
   it('finds its description by “About the job” where no element is named for it', () => {
     page({
       body: `<main>${details({

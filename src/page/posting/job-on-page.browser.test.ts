@@ -183,6 +183,17 @@ describe('the job on a page', () => {
     expect(jobOnPage(document)?.title).toBe('Fleet Planner');
   });
 
+  it('keeps the words of its heading apart where a line break or a block parts them', () => {
+    page({ body: '<main><h1>Fleet Planner<br>Remote</h1></main>' });
+    expect(jobOnPage(document)?.title).toBe('Fleet Planner Remote');
+
+    page({ body: '<main><h1><div>Fleet Planner</div><div>Rotterdam</div></h1></main>' });
+    expect(jobOnPage(document)?.title).toBe('Fleet Planner Rotterdam');
+
+    page({ body: '<main><h1>Fleet <em>Planner</em><span>, Rotterdam</span></h1></main>' });
+    expect(jobOnPage(document)?.title).toBe('Fleet Planner, Rotterdam');
+  });
+
   it('keeps words folded under a "See more", as they’re there to be read', () => {
     page({
       body: `

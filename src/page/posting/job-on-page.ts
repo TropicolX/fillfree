@@ -81,8 +81,20 @@ function headingIn(page: Document, main: Element | null): HTMLElement | undefine
 /** A page's title without the site's name after it: "Fleet Planner | Northwind" is the first. */
 const titleOf = (title: string) => wordsOf(title.split(/\s+[|–—·-]\s+/)[0]);
 
-/** A copy of an element as a person sees it: what they can't read taken out, and what's `out`. */
-function shownCopy(main: Element, out: (element: Element) => boolean): Element {
+/** Whether an element parts the words either side of it, as a line break or a block does. */
+const partsWords = (element: Element) =>
+  element.localName === 'br' || !/^(inline|contents)/.test(getComputedStyle(element).display);
+
+/**
+ * A copy of an element as a person sees it: what they can't read taken out, and what's `out`.
+ * `spaced`, a space either side of what parts words, so its text reads as words, as `innerText`
+ * has them.
+ */
+function shownCopy(
+  main: Element,
+  out: (element: Element) => boolean,
+  { spaced = false } = {},
+): Element {
   const copy = main.cloneNode(true) as Element;
   const originals = [...main.querySelectorAll('*')];
   const copies = [...copy.querySelectorAll('*')];
@@ -98,8 +110,12 @@ function shownCopy(main: Element, out: (element: Element) => boolean): Element {
       : EMPTY.has(original.localName)
         ? 'all'
         : readingOf(original);
-    if (reading === 'all') return;
     const copied = copies[at];
+    if (reading !== 'none' && spaced && partsWords(original)) {
+      copied?.before(' ');
+      copied?.after(' ');
+    }
+    if (reading === 'all') return;
     if (reading === 'inner') {
       // Its own words go, and the elements in it are each read for themselves.
       for (const node of [...(copied?.childNodes ?? [])]) {
@@ -126,7 +142,9 @@ export function shownMarkup(main: Element, title: Element | undefined): string {
  * only what they can. Its `innerText` would keep words set in a 1px box or clipped away.
  */
 export function shownWords(element: Element): string {
-  return readable(element) ? wordsOf(shownCopy(element, () => false).textContent) : '';
+  return readable(element)
+    ? wordsOf(shownCopy(element, () => false, { spaced: true }).textContent)
+    : '';
 }
 
 /** The job a page's own data names, its description in parts; none where its data names none. */
