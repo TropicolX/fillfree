@@ -282,6 +282,31 @@ describe('a resume tailored to a job, for the Documents page', () => {
     }
   });
 
+  it('tells a job’s detail what’s kept and what asking costs, keeping nothing', async () => {
+    const db = freshDb();
+    const { made, store } = service({ db });
+    const before = await made.wayIn('job-1');
+    expect(before).toEqual({
+      profileId: PLANNER.id,
+      changed: false,
+      offer: expect.objectContaining({ account: 'Anthropic' }) as unknown,
+    });
+    expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
+
+    const { tailoring } = await opened(made);
+    expect(await made.wayIn('job-1')).toEqual({
+      profileId: PLANNER.id,
+      kept: tailoring,
+      changed: false,
+    });
+
+    const later = await service({ db, profile: { ...PLANNER, updatedAt: 5 } }).made.wayIn('job-1');
+    expect(later?.changed).toBe(true);
+    expect(later?.kept).toBeUndefined();
+    expect(later?.offer).toBeDefined();
+    expect((await service({ noAi: true }).made.wayIn('job-1'))?.offer).toBeUndefined();
+  });
+
   it('is none where there’s no profile, job or posting with words to tailor to', async () => {
     for (const world of [
       { profile: null },
@@ -290,6 +315,7 @@ describe('a resume tailored to a job, for the Documents page', () => {
       { posting: { ...POSTING, parts: [] } },
     ]) {
       expect(await service(world).made.open('job-1')).toBeUndefined();
+      expect(await service(world).made.wayIn('job-1')).toBeUndefined();
     }
   });
 

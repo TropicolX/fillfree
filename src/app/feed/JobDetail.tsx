@@ -9,6 +9,7 @@ import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { ButtonLink } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
+import type { Tailorings } from '../documents/tailorings';
 import { ApplyAction } from './ApplyAction';
 import type { CloserReads } from './closer-reads';
 import { CloserReadView } from './CloserReadView';
@@ -18,6 +19,7 @@ import styles from './feed.module.css';
 import { payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
 import { QueueAction } from './QueueAction';
+import { TailoringWayIn } from './TailoringWayIn';
 
 /*
  * A job opened from the Jobs list, in the list's place or beside it: where it was found, its
@@ -43,6 +45,7 @@ export function JobDetail({
   job,
   fit,
   reads,
+  tailorings,
   resumeVisit,
   postings,
   readAt,
@@ -59,6 +62,8 @@ export function JobDetail({
   fit?: FitInUse | undefined;
   /** An AI's closer read of the job, where there's a fit to read it beside. */
   reads?: CloserReads | undefined;
+  /** The way to its resume, tailored to it, under the fit. */
+  tailorings?: Tailorings | undefined;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
   /** Each job's posting as kept, by its id. */
@@ -165,6 +170,10 @@ export function JobDetail({
               )}
             </>
           )}
+          {tailorings !== undefined &&
+            fit !== undefined &&
+            parts !== undefined &&
+            parts.length > 0 && <TailoringWayIn jobId={job.id} tailorings={tailorings} />}
           {posting !== undefined &&
             ('failed' in posting ? (
               <Failure

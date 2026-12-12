@@ -46,6 +46,18 @@ export interface TailoringHere {
   asking?: Promise<KeptTailoring>;
 }
 
+/** What a job's detail says of its resume, read without keeping anything. */
+export interface WayIn {
+  /** The profile in use, which a press tailors it for. */
+  profileId: string;
+  /** The tailoring kept for it, where there's one and it's up to date. */
+  kept?: KeptTailoring;
+  /** Whether one was kept and the posting or the profile has changed since. */
+  changed: boolean;
+  /** What asking their AI would be, where none is kept up to date and an AI of theirs can. */
+  offer?: Offer;
+}
+
 export interface Tailorings {
   /**
    * A job's tailoring for a profile, the one in use unless another is named: kept, or code's
@@ -61,6 +73,11 @@ export interface Tailorings {
   ask: (jobId: string, profileId: string, offered: Offer) => Promise<KeptTailoring>;
   /** Keeps which changes are in use; false where they can't be kept. */
   choose: (jobId: string, profileId: string, on: readonly boolean[]) => Promise<boolean>;
+  /**
+   * What a job's detail says of its resume, for the profile in use, without keeping anything:
+   * none where there's nothing to tailor to.
+   */
+  wayIn: (jobId: string) => Promise<WayIn | undefined>;
 }
 
 export function tailorings({
@@ -211,6 +228,21 @@ export function tailorings({
     },
 
     choose: (jobId, profileId, on) => kept.choose(jobId, profileId, on).catch(() => false),
+
+    wayIn: async (jobId) => {
+      const read = await tailoringOf(jobId);
+      if (read === undefined) return undefined;
+      const found = await kept.of(jobId, read.of.profile, read.stamp);
+      const current = found !== undefined && 'kept' in found ? found.kept : undefined;
+      // Why there's no offer is said on the resume's own page, once they're there.
+      const routed = current === undefined ? await offerOf(read.of) : undefined;
+      return {
+        profileId: read.of.profile.id,
+        ...(current === undefined ? {} : { kept: current }),
+        changed: found !== undefined && 'changed' in found,
+        ...(routed !== undefined && 'offer' in routed ? { offer: routed.offer } : {}),
+      };
+    },
   };
 }
 
