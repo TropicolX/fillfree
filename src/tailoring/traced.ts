@@ -119,9 +119,13 @@ function unsaid(line: string, said: string, terms: readonly Term[]): Missing[] {
     }));
   const qualifications = [...line.matchAll(QUALIFICATIONS)].map(([words]) => words);
   const plain = (what: string) => ({ what, in: (fact: string) => holds(fact, what) });
-  return [...names.map(plain), ...asked, ...qualifications.map(plain)]
+  const missing = [...names.map(plain), ...asked, ...qualifications.map(plain)]
     .filter(({ what }) => !holds(said, what))
-    .map((missing) => ({ kind: 'unsaid', ...missing }));
+    .map((one) => ({ ...one, key: ` ${keyOf(wordsOf(one.what))} ` }));
+  // One inside a longer one that's flagged is said by that one's flag: "AIS" in "AIS charts".
+  return missing
+    .filter(({ key }) => !missing.some((other) => other.key !== key && other.key.includes(key)))
+    .map(({ what, in: inFact }) => ({ kind: 'unsaid', what, in: inFact }));
 }
 
 function stronger(line: string, said: string): Missing[] {

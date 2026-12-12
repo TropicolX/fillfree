@@ -135,6 +135,15 @@ describe('the traceability check (SPEC 2.4)', () => {
     ]);
   });
 
+  it('flags a name or a term once, as part of the longer term that holds it', () => {
+    expect(flagged('Planned routes with AIS charts', PLANNER, 'AIS charts')).toEqual([
+      { kind: 'unsaid', what: 'AIS charts' },
+    ]);
+    expect(
+      flagged('Planned route optimisation', PLANNER, 'Route optimisation and optimisation'),
+    ).toEqual([{ kind: 'unsaid', what: 'Route optimisation' }]);
+  });
+
   it('takes a term as said where its words are in order, a word or two apart', () => {
     const terms = asksOf({ title: 'Route Planner', company: 'Practice Studio', place: 'Leeds' }, [
       { headings: ['What you’ll bring'], lines: ['Plan routes and Excel'] },
