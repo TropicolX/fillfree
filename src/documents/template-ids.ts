@@ -10,6 +10,7 @@ export const TEMPLATE_IDS = [
   'compact',
   'spacious',
   'accent',
+  'capitals',
 ] as const;
 
 export type TemplateId = (typeof TEMPLATE_IDS)[number];

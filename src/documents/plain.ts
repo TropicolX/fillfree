@@ -74,7 +74,12 @@ export interface Look {
   readonly name?: Colour;
   /** Each section's heading, and the rule under it. */
   readonly headings?: Colour;
-  /** How thick the rule under a heading is, in points. */
+  /** Whether each section's heading is set in capitals. */
+  readonly capitals?: boolean;
+  /**
+   * How thick the rule under a heading is, in points; 0 for none, the heading then 8 points above
+   * what follows it.
+   */
   readonly rule: number;
   /**
    * Where each section's text starts, in points from the frame's left, with each entry's dates, a
@@ -171,15 +176,31 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
       ? []
       : [
           space(look.gaps.section),
-          line([run(name, bold, type.heading, undefined, look.headings)], type.heading, true),
-          space(2),
-          {
-            kind: 'rule',
-            thickness: look.rule,
-            keepWithNext: true,
-            ...(look.headings === undefined ? {} : { colour: look.headings }),
-          },
-          space(7),
+          line(
+            [
+              run(
+                look.capitals === true ? name.toUpperCase() : name,
+                bold,
+                type.heading,
+                undefined,
+                look.headings,
+              ),
+            ],
+            type.heading,
+            true,
+          ),
+          ...(look.rule === 0
+            ? [space(8)]
+            : [
+                space(2),
+                {
+                  kind: 'rule',
+                  thickness: look.rule,
+                  keepWithNext: true,
+                  ...(look.headings === undefined ? {} : { colour: look.headings }),
+                } satisfies Block,
+                space(7),
+              ]),
           ...body,
         ];
 

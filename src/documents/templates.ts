@@ -1,6 +1,7 @@
 import type { Profile } from '../profiles/profile';
 import { accent } from './accent';
 import { banner } from './banner';
+import { capitals } from './capitals';
 import { classic } from './classic';
 import { compact } from './compact';
 import { plain, type Faces, type SetResume } from './plain';
@@ -28,6 +29,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
   compact: { name: 'Compact', typeface: 'inter', set: compact },
   spacious: { name: 'Spacious', typeface: 'inter', set: spacious },
   accent: { name: 'Accent', typeface: 'inter', set: accent },
+  capitals: { name: 'Capitals', typeface: 'inter', set: capitals },
 };
 
 /** Each typeface's faces, for every template to be set in its own. */
