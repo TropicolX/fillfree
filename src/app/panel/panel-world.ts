@@ -10,7 +10,7 @@ import type { Sorted } from '../../questions/sort';
 import type { Hook } from '../../research/hooks';
 import type { SearchReading } from '../../research/search-reading';
 import type { SiteReading } from '../../research/site-reading';
-import type { Answered } from '../../tracker/record';
+import type { Answered, Why } from '../../tracker/record';
 import type { Sent } from '../../tracker/told';
 import type { Checked } from '../../writing/checked';
 import type { DraftChange } from '../../writing/draft-change';
@@ -68,6 +68,8 @@ export interface World {
   companies: Record<string, CompanyHere>;
   /** The job's fit score at each address, as the Jobs page gives it, where it has one. */
   fits: Record<string, number>;
+  /** What drew them to the job at each address, where they said as they saved it. */
+  whys: Record<string, Why>;
   /** Each address and page title a fit was asked for. */
   fitsAsked: [string, string][];
   /** Whether keeping an answer fails, as a store that can't be written to would. */

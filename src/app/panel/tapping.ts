@@ -3,6 +3,7 @@ import type { BankEntry } from '../../bank/entry';
 import { typedOf } from '../../bank/new-facts';
 import type { Answers } from '../../engine/plan';
 import type { Hook } from '../../research/hooks';
+import type { Why } from '../../tracker/record';
 import { stepsLeft } from '../../engine/run';
 import type { Card } from './cards';
 import type { Desk } from './desk';
@@ -271,11 +272,14 @@ export function tapping(
         tabId,
         title,
         address,
+        why,
       }: {
         tabId: number;
         title: string;
         /** Where the job's posting is read from, for a why card's hooks. */
         address?: string | undefined;
+        /** What drew them to the job, where they said as they saved it: a why card opens with it. */
+        why?: Why | undefined;
       },
       card: Card,
       answers: Answers,
@@ -299,6 +303,7 @@ export function tapping(
         today: answers.today ?? new Date(),
         views: viewed.get(slot(placeOf(tabId, title, card.question))),
         taps: bank.taps,
+        why,
       });
       if (facts === undefined) return null;
       // Each request their AI is asked for the card counts toward this application's (SPEC 4.14).

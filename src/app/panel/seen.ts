@@ -15,7 +15,7 @@ import type { Sorted } from '../../questions/sort';
 import type { Hook } from '../../research/hooks';
 import type { SearchReading } from '../../research/search-reading';
 import type { SiteReading } from '../../research/site-reading';
-import type { Answered } from '../../tracker/record';
+import type { Answered, Why } from '../../tracker/record';
 import type { Sent } from '../../tracker/told';
 import type { UsageApplication } from '../../ai/usage-log';
 import type { PillChoice } from '../../ui/components/pill-choices';
@@ -84,6 +84,11 @@ export interface PanelServices {
    * use, as the Jobs page gives it (`fitHere`). Left out, failing or none, the heading has no fit.
    */
   fitAt?: (address: string, title: string) => Promise<number | undefined>;
+  /**
+   * What drew them to the job at an address, where they said as they saved it: the why card at
+   * its question opens with it (SPEC 4.14's why). Left out, failing or none, the card asks it.
+   */
+  whyAt?: (address: string) => Promise<Why | undefined>;
   /**
    * The applications sent to a company before, the latest first, never the one at this page
    * (`toldTo`): what they told it (SPEC 2.4). Left out, or failing, the panel says nothing of it.
@@ -520,6 +525,8 @@ export type Seen =
          * own (DESIGN 6, "A part what drew them can't answer").
          */
         parts?: WhyParts;
+        /** Why: the line they wrote as they saved the job, in its box as the card opens. */
+        line?: string;
         profileId: string | null;
         closed: boolean;
       } | null;

@@ -59,6 +59,7 @@ function savingOf(keeps = true) {
   const whys: [string, Why | undefined][] = [];
   const saving: Saving = {
     keptAt: () => Promise.resolve(undefined),
+    whyAt: () => Promise.resolve(undefined),
     save: () => Promise.resolve<Saved>({ is: 'saved', job: SAVED }),
     keepWhy: (id, why) => {
       whys.push([id, why]);

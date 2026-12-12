@@ -36,9 +36,11 @@ const CHIPS = [...Object.keys(DREW), I_USE_IT, THE_PAY];
 /**
  * The why card's question (DESIGN 6): what drew them, as many as they like, then their own
  * words. Under the chips, before they tap, the card says the pay stays out of the answer, so a
- * draft without it is no surprise, and the pay alone writes nothing.
+ * draft without it is no surprise, and the pay alone writes nothing. The chips `drew` names, as
+ * they tapped them saving the job, are picked as it opens, and the line under them says so.
  */
-export function whyAsks(): HowAsks {
+export function whyAsks(drew: readonly string[] = []): HowAsks {
+  const picked = CHIPS.filter((chip) => drew.includes(chip));
   return {
     asks: [
       {
@@ -46,7 +48,12 @@ export function whyAsks(): HowAsks {
         prompt: 'What drew you to it?',
         choices: CHIPS.map((words) => ({ id: words, words })),
         many: true,
-        note: 'The pay stays out of your answer.',
+        // Where chips come picked, it says from where, as a skill check's span does.
+        note:
+          picked.length === 0
+            ? 'The pay stays out of your answer.'
+            : 'Tapped as you saved the job. The pay stays out of your answer.',
+        ...(picked.length === 0 ? {} : { picked }),
       },
     ],
     lineLabel: 'In your own words (optional)',

@@ -41,6 +41,17 @@ describe('what the why card asks', () => {
     ]);
     expect(lineLabel).toBe('In your own words (optional)');
   });
+
+  it('opens with the chips they tapped as they saved the job, in its order, and no other', () => {
+    const [drew] = whyAsks(['The pay', 'Remote', 'The view from the bridge']).asks;
+
+    expect(drew?.picked).toEqual(['Remote', 'The pay']);
+    expect(drew?.note).toBe('Tapped as you saved the job. The pay stays out of your answer.');
+    expect(whyAsks().asks[0]).not.toHaveProperty('picked');
+    expect(whyAsks(['The view from the bridge']).asks[0]?.note).toBe(
+      'The pay stays out of your answer.',
+    );
+  });
 });
 
 describe('the why draft', () => {

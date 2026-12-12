@@ -95,6 +95,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     marked: [],
     companies: {},
     fits: {},
+    whys: {},
     fitsAsked: [],
     cannotKeep: false,
     answersInBank: false,
@@ -470,6 +471,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       return held === null ? read() : new Promise<void>((go) => held.push(go)).then(read);
     },
     companyAt: (address) => Promise.resolve(world.companies[address]),
+    whyAt: (address) => Promise.resolve(world.whys[address]),
     fitAt: (address, title) => {
       world.fitsAsked.push([address, title]);
       return Promise.resolve(world.fits[address]);
