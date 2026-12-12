@@ -316,7 +316,7 @@ describe('the template picker', () => {
     expect(banded()).toBe(true);
     // Drawn after the pages, each a picture hidden from assistive tech: the pages say the same.
     await vi.waitFor(() => {
-      expect(cardPages()).toHaveLength(6);
+      expect(cardPages()).toHaveLength(7);
     });
     for (const drawn of cardPages()) {
       expect(drawn.getAttribute('aria-hidden')).toBe('true');
@@ -358,13 +358,14 @@ describe('the template picker', () => {
     const first = page.getByRole('group', { name: /^Page 1 of / }).element();
     expect(familyOf(first.querySelector('svg') ?? first)).toBe('fillfree document serif');
     await vi.waitFor(() => {
-      expect(cardPages()).toHaveLength(6);
+      expect(cardPages()).toHaveLength(7);
     });
     expect(cardPages().map(familyOf)).toEqual([
       'fillfree document',
       'fillfree document',
       'fillfree document',
       'fillfree document serif',
+      'fillfree document',
       'fillfree document',
       'fillfree document',
     ]);

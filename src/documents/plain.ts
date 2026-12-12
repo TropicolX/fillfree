@@ -70,6 +70,8 @@ export interface Look {
   readonly centred?: boolean;
   /** The header's text: the name, the headline and the contact line. */
   readonly header?: Colour;
+  /** The name alone, where it differs from the rest of the header. */
+  readonly name?: Colour;
   /** Each section's heading, and the rule under it. */
   readonly headings?: Colour;
   /** How thick the rule under a heading is, in points. */
@@ -228,7 +230,12 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
   const header: Block[] = [
     ...(contact.fullName === ''
       ? []
-      : [headerLine([run(contact.fullName, bold, type.name, undefined, ink)], type.name)]),
+      : [
+          headerLine(
+            [run(contact.fullName, bold, type.name, undefined, look.name ?? ink)],
+            type.name,
+          ),
+        ]),
     ...(profile.headline === ''
       ? []
       : [

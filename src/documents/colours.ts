@@ -14,3 +14,6 @@ export const WHITE: Colour = '#ffffff';
 
 /** Banner's band, headings and rules: deep navy, 11.5 to 1 against white. */
 export const NAVY: Colour = '#1f3b57';
+
+/** Accent's name, headings and rules: wine, 10.2 to 1 against white. */
+export const WINE: Colour = '#7a1f2e';
