@@ -31,6 +31,8 @@ export type ModelTailoring = z.infer<typeof ModelTailoring>;
 /** The most lines said in other words, the summary aside, and the most lines from stories. */
 const MOST_LINES = 8;
 const MOST_STORIES = 2;
+/** The most lines of the posting written for an AI that are shown, as the closer read shows. */
+const MOST_PLANTED = 3;
 /** The most characters of the resume and of the stories sent: longer is cut there. */
 const MOST_RESUME = 12_000;
 const MOST_STORIES_TEXT = 4_000;
@@ -338,6 +340,9 @@ export async function tailor(
     of,
     terms,
   );
-  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]);
+  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]).slice(
+    0,
+    MOST_PLANTED,
+  );
   return { changes: [...order, ...changes], planted };
 }
