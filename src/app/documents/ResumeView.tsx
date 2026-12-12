@@ -1,28 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { docxOf } from '../../documents/docx';
 import { pagesOf, paperFor, type Page } from '../../documents/pages';
-import { pdfOf } from '../../documents/pdf';
 import type { SetResume } from '../../documents/plain';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
 import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import { Failure } from '../../errors/Failure';
-import { ERRORS, withCode } from '../../errors/errors';
+import { ERRORS } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
 import { Highlighter } from '../../ui/components/Brand';
-import { Button } from '../../ui/components/Button';
 import { Notice } from '../../ui/components/OneForYou';
 import { EmptyState } from '../../ui/components/States';
-import { showToast } from '../../ui/components/Toast';
 import styles from './documents-page.module.css';
-import { PagePreview } from './PagePreview';
-import {
-  fileNameOf,
-  lackingIn,
-  lackingWords,
-  nameOf,
-  summaryOf,
-  type FileKind,
-} from './resume-words';
+import { Printed } from './Printed';
+import { fileNameOf, lackingIn, lackingWords, nameOf, summaryOf } from './resume-words';
 import { TemplatePicker } from './TemplatePicker';
 
 /**
@@ -99,15 +88,8 @@ function useFirsts(setIn: SetIn): Partial<Record<TemplateId, Page>> {
 
 const yet = <Highlighter size="title">yet.</Highlighter>;
 
-/** Each file a resume downloads as: its type, what the toast calls it, and why it can fail. */
-const FILES = {
-  pdf: { type: 'application/pdf', called: 'PDF', failure: ERRORS.resumeUnsaved },
-  docx: {
-    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    called: 'Word file',
-    failure: ERRORS.resumeWordUnsaved,
-  },
-} as const;
+/** What's said where a resume's PDF or Word file can't be made. */
+const FAILURES = { pdf: ERRORS.resumeUnsaved, docx: ERRORS.resumeWordUnsaved } as const;
 
 /** Whether nothing's set on a page. */
 const isBlank = (page: Page) => page.placed.length === 0;
@@ -138,8 +120,6 @@ export function ResumeView({
 }: ResumeViewProps) {
   const setIn = useMemo(() => setsOf(profile, faces), [profile, faces]);
   const firsts = useFirsts(setIn);
-  // Each file being made, so either button stays pending until its own file is.
-  const [making, setMaking] = useState<ReadonlySet<FileKind>>(new Set());
   const set = setOrNot(setIn, template);
   const picker = (first?: Page) => (
     <TemplatePicker
@@ -160,23 +140,6 @@ export function ResumeView({
     );
   }
   const { resume, pages, missing } = set;
-
-  const download = async (kind: FileKind) => {
-    setMaking((was) => new Set([...was, kind]));
-    const { type, called, failure } = FILES[kind];
-    try {
-      const name = nameOf(profile);
-      const title = name === undefined ? {} : { title: name };
-      const bytes = kind === 'pdf' ? await pdfOf(pages, title) : await docxOf(resume, faces, title);
-      const file = fileNameOf(profile, kind);
-      save(file, bytes, type);
-      showToast({ text: `${called} made: ${file}. Look for it in your browser’s downloads.` });
-    } catch {
-      showToast({ text: withCode(failure) });
-    } finally {
-      setMaking((was) => new Set([...was].filter((each) => each !== kind)));
-    }
-  };
 
   if (pages.every(isBlank)) {
     return (
@@ -210,38 +173,16 @@ export function ResumeView({
           {lacking.text}
         </Notice>
       )}
-      <div className={styles['resume']}>
-        <div className={styles['bar']}>
-          <p className={styles['summary']}>{summaryOf(TEMPLATES[template].name, pages)}</p>
-          <div className={styles['downloads']}>
-            <Button
-              variant="primary"
-              isPending={making.has('pdf')}
-              onPress={() => void download('pdf')}
-            >
-              Download PDF
-            </Button>
-            <Button
-              variant="secondary"
-              isPending={making.has('docx')}
-              onPress={() => void download('docx')}
-            >
-              Download Word
-            </Button>
-          </div>
-        </div>
-        <div className={styles['sheets']}>
-          {pages.map((page, at) => (
-            <div key={at} className={styles['sheet']}>
-              <PagePreview
-                page={page}
-                faces={faces}
-                label={`Page ${String(at + 1)} of ${String(pages.length)}`}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
+      <Printed
+        set={resume}
+        pages={pages}
+        faces={faces}
+        summary={summaryOf(TEMPLATES[template].name, pages)}
+        title={nameOf(profile)}
+        fileName={(kind) => fileNameOf(profile, kind)}
+        failures={FAILURES}
+        save={save}
+      />
     </>
   );
 }
