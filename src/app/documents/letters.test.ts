@@ -13,6 +13,7 @@ import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
 import type { ModelLetter } from '../../letters/request';
 import { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
+import { ChangesRepository } from '../../writing/changes-repository';
 import type { Changed } from '../../writing/write';
 import { letters } from './letters';
 
@@ -63,6 +64,10 @@ interface World {
   unkept?: boolean;
   /** The store as the service has it, where it isn't the store itself. */
   kept?: (store: KeptLetters) => Pick<KeptLetters, 'of' | 'keep' | 'edit' | 'place'>;
+  /** What they made of a letter can't be kept as a change. */
+  unlearnt?: boolean;
+  /** While `now` is true, the bank can't be read. */
+  unread?: { now: boolean };
 }
 
 function freshDb() {
@@ -83,8 +88,11 @@ function service({
   changes = [],
   unkept = false,
   kept,
+  unlearnt = false,
+  unread = { now: false },
 }: World = {}) {
   const store = new KeptLetters(db);
+  const learnt = new ChangesRepository(db);
   const closed = () => Promise.reject(new Error('The database is closed.'));
   const ai = scriptedProvider(steps, {
     id: 'anthropic',
@@ -99,11 +107,13 @@ function service({
     inUse: () => Promise.resolve(profile),
     profile: (id) => Promise.resolve(id === profile.id ? profile : undefined),
     profiles: () => Promise.resolve([profile]),
-    entries: () => Promise.resolve([FLOOD]),
+    entries: () =>
+      unread.now ? Promise.reject(new Error('The bank can’t be read.')) : Promise.resolve([FLOOD]),
     job: (jobId) => Promise.resolve(jobId === JOB.id ? JOB : undefined),
     posting: (jobId) => Promise.resolve(jobId === posting.jobId ? posting : undefined),
     voice: () => Promise.resolve(voice),
     changes: () => Promise.resolve(changes),
+    learn: unlearnt ? closed : (jobId, id, change) => learnt.keepLetter(jobId, id, change),
     ais: () => Promise.resolve({ connected: noAi ? [] : [ai], spent: {} }),
     models: () => Promise.resolve(new Map([[ai.id, 'claude-opus-5-5']])),
     ask: run,
@@ -324,6 +334,81 @@ describe('a cover letter for a job, for its page', () => {
     await made.write('job-1', PLANNER.id, offer);
     expect(await made.restore(before)).toBe(true);
     expect((await made.open('job-1'))?.letter).toEqual(before);
+  });
+
+  it('keeps what they make of the letter as a change, and none once it’s as written', async () => {
+    const { made, db } = service({
+      steps: [{ value: WRITTEN }, { value: AGAIN }, { value: WRITTEN }],
+    });
+    const before = await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const { letter, again, offer } = await opened(made);
+    if (again === undefined) throw new Error('It should offer writing one again.');
+    const as = (...words: string[]) => words.join('\n\n');
+    const learnt = async () =>
+      (await db.changes.toArray()).map(({ drafted, filled }) => ({ drafted, filled }));
+    expect(await learnt()).toEqual([]);
+
+    const { words: opening } = paragraph(0);
+    const { words: story } = paragraph(1);
+    const { words: closing } = paragraph(2);
+    const words = ['My own opening.', story, closing];
+    await made.edit('job-1', PLANNER.id, { frame: letter.frame, words });
+    expect(await db.changes.toArray()).toEqual([
+      expect.objectContaining({
+        id: `letter job-1 ${PLANNER.id}`,
+        profileId: PLANNER.id,
+        kind: 'cover-letter',
+        question: 'Transport Planner at Practice Studio',
+        drafted: as(opening, story, closing),
+        filled: as('My own opening.', story, closing),
+      }),
+    ]);
+
+    const placed = await made.again('job-1', PLANNER.id, 1, again);
+    const now = { drafted: as(opening, AGAIN.words, closing) };
+    expect(await learnt()).toEqual([
+      { ...now, filled: as('My own opening.', AGAIN.words, closing) },
+    ]);
+
+    const was = before.paragraphs[1];
+    if (was === undefined) throw new Error('No paragraph.');
+    await made.putBack('job-1', PLANNER.id, 1, was);
+    expect((await learnt())[0]?.drafted).toBe(as(opening, story, closing));
+
+    await made.write('job-1', PLANNER.id, offer);
+    await made.restore(before);
+    expect(await learnt()).toEqual([]);
+    expect(placed.words).toBe(AGAIN.words);
+  });
+
+  it('keeps their edit where what they made of the letter can’t be learnt', async () => {
+    const { made } = service({ unlearnt: true });
+    await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const { letter } = await opened(made);
+    const words = ['Mine.', paragraph(1).words, paragraph(2).words];
+    expect(await made.edit('job-1', PLANNER.id, { frame: letter.frame, words })).toBe(true);
+    expect((await made.open('job-1'))?.letter.paragraphs[0]?.words).toBe('Mine.');
+  });
+
+  it('keeps their edit and Undo where what’s true of them can’t be read to learn', async () => {
+    const unread = { now: false };
+    const { made, store } = service({
+      steps: [{ value: WRITTEN }, { value: AGAIN }],
+      unread,
+    });
+    const before = await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const { letter, again } = await opened(made);
+    if (again === undefined) throw new Error('It should offer writing one again.');
+    await made.again('job-1', PLANNER.id, 1, again);
+    const was = before.paragraphs[1];
+    if (was === undefined) throw new Error('No paragraph.');
+    unread.now = true;
+
+    const words = ['Mine.', AGAIN.words, paragraph(2).words];
+    expect(await made.edit('job-1', PLANNER.id, { frame: letter.frame, words })).toBe(true);
+    expect(await made.putBack('job-1', PLANNER.id, 1, was)).toBe(true);
+    expect(await made.restore(before)).toBe(true);
+    expect((await store.of('job-1', PLANNER, STAMP))?.letter).toEqual(before);
   });
 
   it('still shows the letter as they left it once the posting has changed, saying so', async () => {

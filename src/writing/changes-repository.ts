@@ -22,6 +22,25 @@ export class ChangesRepository extends EntityRepository<DraftChange, NewDraftCha
     return (await this.under(profileId)).filter((change) => onSameKind(change, question));
   }
 
+  /**
+   * Keeps what they've made of a job's letter, one change a letter, in place of the one before;
+   * none forgets it, as a letter back as it was written says nothing of how they write.
+   */
+  keepLetter(jobId: string, profileId: string, change: NewDraftChange | undefined): Promise<void> {
+    const id = `letter ${jobId} ${profileId}`;
+    return this.table.db.transaction('rw', this.table, async () => {
+      if (change === undefined) {
+        await this.table.delete(id);
+        return;
+      }
+      const was = await this.table.get(id);
+      const at = Math.max(this.now(), was?.updatedAt ?? 0);
+      await this.table.put(
+        DraftChange.parse({ ...change, id, createdAt: was?.createdAt ?? at, updatedAt: at }),
+      );
+    });
+  }
+
   /** Forgets every change (DESIGN 7's "Forget them"), giving back what it forgot, for "Undo". */
   forget(): Promise<DraftChange[]> {
     return this.table.db.transaction('rw', this.table, async () => {

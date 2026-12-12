@@ -7,20 +7,30 @@ import type { Changed } from './write';
 
 const id = z.string().min(1);
 
+/** The kind of a cover letter's change: what they made of a letter fillfree wrote. */
+export const LETTER_KIND = 'cover-letter';
+
 /**
  * A draft their AI wrote that they changed before filling it in (DESIGN 6, "Their changes teach
  * it"; SPEC 4.14's "the before and after are saved"): the question and its kind, the draft as
- * written and what they filled in, with the entry it was written from and the profile in use.
+ * written and what they filled in, with the entry it was written from and the profile in use. A
+ * cover letter's is the letter as written and as they left it, under the job it's for.
  */
 export const DraftChange = z.object({
   id,
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
   profileId: id.nullable(),
-  /** The bank entry the draft was written from, so one made private since is never sent. */
-  entryId: id,
+  /**
+   * The bank entry an answer's draft was written from, so one made private since is never sent;
+   * none for a letter's.
+   */
+  entryId: id.nullable(),
+  /** The stories a letter told, each kept out as its entry is. */
+  told: z.array(id).max(50).optional(),
+  /** The question answered; for a letter, the job it's for. */
   question: z.string().trim().min(1).max(1000),
-  kind: z.enum(QUESTION_KINDS),
+  kind: z.enum([...QUESTION_KINDS, LETTER_KIND]),
   /** The question's theme, where it asks about a time and says which (`themeOf`). */
   theme: z.string().trim().min(1).max(60).nullable(),
   drafted: z.string().trim().min(1).max(10_000),
@@ -39,9 +49,12 @@ export interface KindOfQuestion {
 
 /**
  * Whether a change was made on the same kind of question (DESIGN 6): the same theme where the
- * question has one, else the same kind.
+ * question has one, else the same kind. A letter's is on no question's kind.
  */
-export const onSameKind = (change: KindOfQuestion, question: KindOfQuestion): boolean =>
+export const onSameKind = (
+  change: Pick<DraftChange, 'kind' | 'theme'>,
+  question: KindOfQuestion,
+): boolean =>
   question.theme === null ? change.kind === question.kind : change.theme === question.theme;
 
 /** Whether what they filled in differs from the draft by more than spaces and line breaks. */
@@ -81,14 +94,17 @@ export const examplesFor = (
 };
 
 /**
- * Their changes, only those from an entry still in the bank and not private now (SPEC 4.14): a
+ * Their changes, only those from entries still in the bank and not private now (SPEC 4.14): a
  * deleted or private entry's words are never sent, nor counted in how they write, and neither is
- * what was made of them. If the entry comes back with Undo, its changes count again.
+ * what was made of them. If the entry comes back with Undo, its changes count again. A letter's
+ * is from every story it told.
  */
 export function fromOpenEntries(
   changes: readonly DraftChange[],
   entries: readonly BankEntry[],
 ): DraftChange[] {
   const open = new Set(entries.flatMap(({ id, private: hidden }) => (hidden ? [] : [id])));
-  return changes.filter(({ entryId }) => open.has(entryId));
+  return changes.filter(({ entryId, told = [] }) =>
+    [...(entryId === null ? [] : [entryId]), ...told].every((one) => open.has(one)),
+  );
 }

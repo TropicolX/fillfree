@@ -31,7 +31,9 @@ import {
   letterRequest,
   type LetterOf,
 } from '../../letters/request';
+import { letterChange } from '../../letters/letter-change';
 import type { Profile } from '../../profiles/profile';
+import type { NewDraftChange } from '../../writing/draft-change';
 import type { Ask } from '../../writing/rewrite';
 import type { Changed } from '../../writing/write';
 
@@ -113,6 +115,7 @@ export function letters({
   posting,
   voice,
   changes,
+  learn,
   ais,
   models,
   ask,
@@ -136,6 +139,8 @@ export function letters({
   voice: (profile: Profile, entries: readonly BankEntry[]) => Promise<readonly string[]>;
   /** Their last letters under a profile, as fillfree wrote them and as they left them. */
   changes: (profileId: string) => Promise<readonly Changed[]>;
+  /** Keeps what they've made of a job's letter as a change; none forgets it (`keepLetter`). */
+  learn: (jobId: string, profileId: string, change: NewDraftChange | undefined) => Promise<void>;
   /** Runs a request on their AI (`runOnYourAi`), stopped by `signal`. */
   ask: <T>(task: Task<T>, signal: AbortSignal) => Promise<T>;
   /** The longest their AI may take, retries and all, in milliseconds. */
@@ -253,6 +258,22 @@ export function letters({
     };
   };
 
+  /**
+   * Keeps what the letter now says of how they write, as it is kept: a change to it, or none.
+   * Where it can't be read again or the change can't be kept, the letter is kept all the same,
+   * and only its change is missed.
+   */
+  const learning = async (jobId: string, profileId: string): Promise<void> => {
+    try {
+      const read = await letterOf(jobId, profileId);
+      const found = read && (await kept.of(jobId, read.of.profile, read.stamp));
+      if (found === undefined) return;
+      await learn(jobId, profileId, letterChange(found.letter));
+    } catch {
+      return;
+    }
+  };
+
   /** Runs `asked` once for `key` in `running`, so a press while it runs joins it. */
   function once<K, T>(running: Map<K, Promise<T>>, key: K, asked: () => Promise<T>): Promise<T> {
     const already = running.get(key);
@@ -350,16 +371,21 @@ export function letters({
         if (paragraph === undefined) throw new OfferChanged(undefined);
         const placed = keptOf(paragraph);
         // Where it can't be kept, it's still theirs for this visit.
-        await inTurn(jobId, profileId, () =>
-          kept.place(jobId, profileId, at, placed).catch(() => false),
-        );
+        await inTurn(jobId, profileId, async () => {
+          if (await kept.place(jobId, profileId, at, placed).catch(() => false)) {
+            await learning(jobId, profileId);
+          }
+        });
         return placed;
       });
     },
 
     edit: (jobId, profileId, { frame, words }) =>
       inTurn(jobId, profileId, async () => {
-        if (await kept.edit(jobId, profileId, { frame, words }).catch(() => false)) return true;
+        if (await kept.edit(jobId, profileId, { frame, words }).catch(() => false)) {
+          await learning(jobId, profileId);
+          return true;
+        }
         // None kept yet: their own letter, kept with its first words.
         const read = await letterOf(jobId, profileId);
         if (read === undefined || (await kept.of(jobId, read.of.profile, read.stamp))) {
@@ -375,16 +401,20 @@ export function letters({
       }),
 
     putBack: (jobId, profileId, at, paragraph) =>
-      inTurn(jobId, profileId, () =>
-        kept.place(jobId, profileId, at, paragraph).catch(() => false),
-      ),
+      inTurn(jobId, profileId, async () => {
+        const placed = await kept.place(jobId, profileId, at, paragraph).catch(() => false);
+        if (placed) await learning(jobId, profileId);
+        return placed;
+      }),
 
     restore: ({ key: _key, ...letter }) =>
-      inTurn(letter.jobId, letter.profileId, () =>
-        kept.keep(letter).then(
+      inTurn(letter.jobId, letter.profileId, async () => {
+        const restored = await kept.keep(letter).then(
           () => true,
           () => false,
-        ),
-      ),
+        );
+        if (restored) await learning(letter.jobId, letter.profileId);
+        return restored;
+      }),
   };
 }
