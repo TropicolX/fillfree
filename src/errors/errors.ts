@@ -277,6 +277,11 @@ export const ERRORS = {
     cause: 'A profile chosen on a job’s cover letter page, or its letter, couldn’t be read.',
     words: 'fillfree couldn’t show that profile’s letter. Try again.',
   },
+  letterUnrestored: {
+    code: 'E149',
+    cause: 'Undo couldn’t keep a cover letter as it was before it was written again.',
+    words: 'fillfree couldn’t keep your letter as it was. It holds until you leave this page.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

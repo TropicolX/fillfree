@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type Ref,
+} from 'react';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Frame } from '../../letters/frame';
 import type { KeptLetter } from '../../letters/kept-letters';
@@ -12,7 +20,8 @@ import styles from './letter-editor.module.css';
  * A job's cover letter as it reads, edited in place: the date, who it's to, the greeting, each
  * paragraph, the sign-off and their name, each a box that grows with its words. What they type is
  * kept half a second after they stop, and at once as they leave the page or it's hidden; where it
- * can't be, they're told once, and their words stay for the visit.
+ * can't be, they're told once, and their words stay for the visit. While their AI writes it, it
+ * can't be changed, and a line says so in the paragraphs' place.
  */
 
 /** How long after the last key their words are kept, in milliseconds. */
@@ -25,12 +34,34 @@ const WORDS_MOST = 10_000;
 const TO_LINES = 10;
 
 /** Their words as they are: the frame's and each paragraph's. */
-interface Words {
+export interface Words {
   readonly frame: Frame;
   readonly words: readonly string[];
 }
 
-export function LetterEditor({ letter, edit }: { letter: KeptLetter; edit: Letters['edit'] }) {
+/** What the page asks of the letter as it's shown. */
+export interface LetterHandle {
+  /** Keeps what's typed at once, before a request replaces it, and gives the words as they are. */
+  keepNow: () => Words;
+  /** Puts the keyboard in the letter: on its line while it's written, else its first paragraph. */
+  focus: () => void;
+}
+
+export function LetterEditor({
+  letter,
+  edit,
+  writing = false,
+  onType,
+  ref,
+}: {
+  letter: KeptLetter;
+  edit: Letters['edit'];
+  /** Whether their AI is writing it now. */
+  writing?: boolean;
+  /** Called as they type, each time. */
+  onType?: () => void;
+  ref?: Ref<LetterHandle>;
+}) {
   const { jobId, profileId } = letter;
   const [shown, setShown] = useState<Words>(() => ({
     frame: letter.frame,
@@ -71,7 +102,24 @@ export function LetterEditor({ letter, edit }: { letter: KeptLetter; edit: Lette
     };
   }, [keep]);
 
+  const sheet = useRef<HTMLDivElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      keepNow: () => {
+        keep();
+        return shown;
+      },
+      focus: () => {
+        (status.current ?? sheet.current?.querySelector('textarea[data-paragraph]'))?.focus();
+      },
+    }),
+    [keep, shown],
+  );
+
   const change = (next: Words) => {
+    onType?.();
     setShown(next);
     if (waiting.current !== undefined) clearTimeout(waiting.current.timer);
     waiting.current = { words: next, timer: window.setTimeout(keep, KEEP_AFTER) };
@@ -83,9 +131,10 @@ export function LetterEditor({ letter, edit }: { letter: KeptLetter; edit: Lette
   const own = letter.paragraphs.every(({ from }) => from === undefined);
 
   return (
-    <div className={styles['letter']}>
+    <div ref={sheet} className={styles['letter']} aria-busy={writing}>
       <Part
         name="Date"
+        still={writing}
         value={frame.date}
         onChange={(value) => {
           line('date', value);
@@ -93,6 +142,7 @@ export function LetterEditor({ letter, edit }: { letter: KeptLetter; edit: Lette
       />
       <Part
         name="Who it’s to"
+        still={writing}
         lines
         value={frame.to.join('\n')}
         most={TO_LINES * (LINE_MOST + 1) - 1}
@@ -107,31 +157,40 @@ export function LetterEditor({ letter, edit }: { letter: KeptLetter; edit: Lette
       />
       <Part
         name="Greeting"
+        still={writing}
         value={frame.greeting}
         onChange={(value) => {
           line('greeting', value);
         }}
       />
-      <div className={styles['paragraphs']}>
-        {words.map((paragraph, at) => (
-          <Part
-            // A paragraph stays where it is: none is added or taken away here.
-            key={at}
-            name={paragraphName(at)}
-            lines
-            rows={own && words.length === 1 ? 8 : 1}
-            placeholder={own ? 'Write your letter here.' : undefined}
-            most={WORDS_MOST}
-            value={paragraph}
-            onChange={(value) => {
-              change({ frame, words: words.map((was, here) => (here === at ? value : was)) });
-            }}
-          />
-        ))}
-      </div>
+      {writing ? (
+        <p ref={status} role="status" tabIndex={-1} className={styles['writing']}>
+          Your AI is writing your letter. It takes about half a minute.
+        </p>
+      ) : (
+        <div className={styles['paragraphs']}>
+          {words.map((paragraph, at) => (
+            <Part
+              // A paragraph stays where it is: none is added or taken away here.
+              key={at}
+              name={paragraphName(at)}
+              paragraph
+              lines
+              rows={own && words.length === 1 ? 8 : 1}
+              placeholder={own ? 'Write your letter here.' : undefined}
+              most={WORDS_MOST}
+              value={paragraph}
+              onChange={(value) => {
+                change({ frame, words: words.map((was, here) => (here === at ? value : was)) });
+              }}
+            />
+          ))}
+        </div>
+      )}
       <div className={styles['close']}>
         <Part
           name="Sign-off"
+          still={writing}
           value={frame.signOff}
           onChange={(value) => {
             line('signOff', value);
@@ -139,6 +198,7 @@ export function LetterEditor({ letter, edit }: { letter: KeptLetter; edit: Lette
         />
         <Part
           name="Your name"
+          still={writing}
           placeholder="Your name"
           value={frame.name}
           onChange={(value) => {
@@ -159,6 +219,8 @@ function Part({
   value,
   onChange,
   lines = false,
+  paragraph = false,
+  still = false,
   rows = 1,
   placeholder,
   most = LINE_MOST,
@@ -167,6 +229,10 @@ function Part({
   value: string;
   onChange: (value: string) => void;
   lines?: boolean;
+  /** One of the letter's paragraphs, for the keyboard to be put in the first. */
+  paragraph?: boolean;
+  /** Shown, not changed, as while their AI writes the letter. */
+  still?: boolean;
   rows?: number;
   placeholder?: string | undefined;
   most?: number;
@@ -178,6 +244,8 @@ function Part({
       ref={box}
       className={styles['part']}
       aria-label={name}
+      data-paragraph={paragraph || undefined}
+      readOnly={still}
       rows={rows}
       placeholder={placeholder}
       maxLength={most}

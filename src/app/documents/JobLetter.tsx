@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Job } from '../../jobs/job';
@@ -11,16 +11,13 @@ import type { DocumentServices } from './DocumentsPage';
 import styles from './documents-page.module.css';
 import { Back, JobGone, JobNamed } from './JobHeader';
 import editor from './letter-editor.module.css';
-import { LetterAsk } from './LetterAsk';
-import { LetterEditor } from './LetterEditor';
-import { leadWords, NO_PROFILE, UNWRITABLE, type Unwritable } from './letter-words';
+import { NO_PROFILE, UNWRITABLE, type Unwritable } from './letter-words';
+import { LetterView } from './LetterView';
 import type { LetterHere } from './letters';
 
 /*
  * A job's cover letter (`#/documents/<job id>/letter`): the job named as its detail names it, and
- * the letter as it reads, each part theirs to change in place and kept as they type. Before their
- * AI has written it, why it can't, and the letter is theirs to write. With more than one profile,
- * each has its own letter.
+ * the letter (`LetterView`), with more than one profile each one's own.
  */
 
 /** A job's letter, shown, with every profile's name and the one forms get. */
@@ -60,6 +57,12 @@ export function JobLetter({ jobId, read, list, job, posting, letters }: Reads & 
   const [page, setPage] = useState<Page>();
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
+  /** Counted up to read the page again, as it's read when it opens. */
+  const [round, setRound] = useState(0);
+  const readAgain = useCallback(() => {
+    setRound((count) => count + 1);
+  }, []);
+  // Read as it opens, and again each round.
   useEffect(() => {
     let reading = true;
     openingFor(jobId, { read, list, job, posting, letters }).then(
@@ -73,7 +76,7 @@ export function JobLetter({ jobId, read, list, job, posting, letters }: Reads & 
     return () => {
       reading = false;
     };
-  }, [jobId, read, list, job, posting, letters]);
+  }, [jobId, read, list, job, posting, letters, round]);
 
   if (page === 'gone') return <JobGone />;
   const toJob = <Back to={hrefOf('jobs', jobId)}>Back to the job</Back>;
@@ -132,26 +135,31 @@ export function JobLetter({ jobId, read, list, job, posting, letters }: Reads & 
     <div className={styles['page']}>
       {toJob}
       {named}
-      <p className={styles['lead']}>{leadWords(letter)}</p>
-      {names.length > 1 && (
-        <div className={styles['choose']}>
-          <Select
-            label="Profile"
-            options={names.map(({ id, name }) => ({ id, label: name }))}
-            value={letter.profileId}
-            help={
-              letter.profileId === inUse || using === undefined
-                ? 'Forms get this one.'
-                : `Forms get ${using}.`
-            }
-            onChange={(key) => {
-              if (typeof key === 'string' && key !== letter.profileId) void choose(key);
-            }}
-          />
-        </div>
-      )}
-      <LetterAsk here={here} />
-      <LetterEditor key={letter.profileId} letter={letter} edit={letters.edit} />
+      <LetterView
+        key={letter.profileId}
+        here={here}
+        letters={letters}
+        onGone={readAgain}
+        select={
+          names.length > 1 && (
+            <div className={styles['choose']}>
+              <Select
+                label="Profile"
+                options={names.map(({ id, name }) => ({ id, label: name }))}
+                value={letter.profileId}
+                help={
+                  letter.profileId === inUse || using === undefined
+                    ? 'Forms get this one.'
+                    : `Forms get ${using}.`
+                }
+                onChange={(key) => {
+                  if (typeof key === 'string' && key !== letter.profileId) void choose(key);
+                }}
+              />
+            </div>
+          )
+        }
+      />
       <Toasts />
     </div>
   );
