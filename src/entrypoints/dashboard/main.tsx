@@ -21,6 +21,7 @@ import { storiesIn } from '../../questions/passages';
 import { withThemes } from '../../questions/themes';
 import { edited } from '../../app/stories/edited';
 import { mergeInto } from '../../app/stories/merged';
+import { nameOf } from '../../app/stories/story-rows';
 import { jobReads } from '../../app/job-reads';
 import { FinishSetup } from '../../app/onboarding/FinishSetup';
 import { stillToAnswer } from '../../app/onboarding/answer-once-questions';
@@ -42,6 +43,7 @@ import { runtimeTransport } from '../../messaging/transports';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { newJobs } from '../../app/new-jobs';
+import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
 import { fitInUse } from '../../app/feed/fit-scores';
 import { employerAt } from '../../feed/add-employer';
@@ -69,6 +71,7 @@ import { postingAt } from '../../boards/posting';
 import { questionsOf } from '../../boards/questions';
 import { whereIsJob } from '../../boards/where';
 import { KeptReads } from '../../jobs/fit/kept-reads';
+import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
 import { browserOf } from '../../report/report';
 import { exportData, importData } from '../../storage/backup';
@@ -120,6 +123,12 @@ const FINDING_TAKES_AT_MOST = 30_000;
  * read says it failed and offers to try again.
  */
 const READING_TAKES_AT_MOST = 60_000;
+
+/**
+ * The longest their AI may take to tailor a resume to a job, retries and all: it writes about
+ * twice what a read does. Past it, the tailoring says it failed and offers to try again.
+ */
+const TAILORING_TAKES_AT_MOST = 120_000;
 
 /** Where the day of a backup just restored waits, across the reload that follows it. */
 const RESTORED = 'fillfree:restored';
@@ -212,6 +221,26 @@ async function start() {
         log: usage,
         signal: AbortSignal.timeout(takes),
       });
+  // Their AIs as a page offers a request (a closer read, a tailoring), and the model each uses.
+  const aisNow = () =>
+    yourAis(
+      connections,
+      (connection) => providerFor(connection, working),
+      () => readyOnDevice(deps.languageModel),
+    );
+  const modelsNow = async () =>
+    new Map((await connections.list()).map(({ id, model }) => [id, model]));
+  // A request offered on a page, run at their press until `signal`. It changes nothing until its
+  // answer is kept, so a dropped connection is worth another try too.
+  const askedOnAPage = <T,>(task: Task<T>, signal: AbortSignal) =>
+    runOnYourAi(task, {
+      connections,
+      build: (connection) => providerFor(connection, working),
+      onDevice: () => readyOnDevice(deps.languageModel),
+      log: usage,
+      retryOn: [...RETRYABLE, 'network'],
+      signal,
+    });
   // The profile in use, the one forms get.
   const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
   const inUse = () => profileInUse(profileStores);
@@ -260,6 +289,22 @@ async function start() {
       openProfile: (profileId) => {
         location.assign(browser.runtime.getURL(profilesShowing(profileId)));
       },
+      job: (jobId) => getDb().jobs.get(jobId),
+      tailorings: tailorings({
+        inUse,
+        profile: async (profileId) => (await readProfile(profileStores, profileId))?.profile,
+        profiles: () => profileStores.profiles.list(),
+        entries: () => getDb().bank.toArray(),
+        job: (jobId) => getDb().jobs.get(jobId),
+        posting: (jobId) => getDb().postings.get(jobId),
+        ais: aisNow,
+        models: modelsNow,
+        ask: askedOnAPage,
+        takesAtMost: TAILORING_TAKES_AT_MOST,
+        kept: new KeptTailorings(getDb()),
+      }),
+      storyNames: async () =>
+        new Map((await bank.onShelf('stories')).map((story) => [story.id, nameOf(story)])),
     },
     // Stocking up (SPEC 4.14): the resume in use, as forms are filled from; the stories in
     // something pasted and what's heard in a story, by their AI where there's one, else in code;
@@ -456,23 +501,9 @@ async function start() {
       reads: closerReads({
         profile: inUse,
         posting: (jobId) => getDb().postings.get(jobId),
-        ais: () =>
-          yourAis(
-            connections,
-            (connection) => providerFor(connection, working),
-            () => readyOnDevice(deps.languageModel),
-          ),
-        models: async () => new Map((await connections.list()).map(({ id, model }) => [id, model])),
-        // A read changes nothing, so a dropped connection is worth another try too.
-        ask: (task, signal) =>
-          runOnYourAi(task, {
-            connections,
-            build: (connection) => providerFor(connection, working),
-            onDevice: () => readyOnDevice(deps.languageModel),
-            log: usage,
-            retryOn: [...RETRYABLE, 'network'],
-            signal,
-          }),
+        ais: aisNow,
+        models: modelsNow,
+        ask: askedOnAPage,
         takesAtMost: READING_TAKES_AT_MOST,
         kept: new KeptReads(getDb()),
       }),

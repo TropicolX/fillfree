@@ -1,0 +1,271 @@
+import { Dexie } from 'dexie';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
+import { LINNEA } from '../../documents/resume.fixture';
+import { SOURCE_SERIF_FOR_TESTS } from '../../documents/source-serif.fixture';
+import type { TemplateId } from '../../documents/template-ids';
+import { Job } from '../../jobs/job';
+import type { KeptPosting } from '../../jobs/postings';
+import { Profile } from '../../profiles/profile';
+import { AppDb } from '../../storage/db';
+import { KeptTailorings } from '../../tailoring/kept-tailorings';
+import '../../ui/base.css';
+import '../../ui/tokens.css';
+import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import { tailorings } from './tailorings';
+
+/*
+ * The Documents page for one job, as someone about to apply makes their resume lead with what the
+ * job asks: an invented job and posting, the made-up deck officer's profile, the real service and
+ * store over the browser's IndexedDB, and no AI connected, so code's order is all there is.
+ */
+
+let root: Root | undefined;
+const dbs: AppDb[] = [];
+
+afterEach(async () => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+  location.hash = '';
+  for (const db of dbs.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
+});
+
+const linnea = Profile.parse(LINNEA);
+const deck = Profile.parse({ ...LINNEA, id: 'deck', name: 'Deck officer roles' });
+
+const JOB = Job.parse({
+  id: 'job-1',
+  createdAt: 1,
+  updatedAt: 1,
+  source: 'example',
+  sourceId: 'job-1',
+  title: 'Second Officer',
+  company: 'Practice Studio',
+  place: 'Ystad',
+  listing: 'https://jobs.example.com/job-1',
+});
+
+const POSTING: KeptPosting = {
+  jobId: 'job-1',
+  from: 'example|job-1',
+  stamp: 'b'.repeat(64),
+  parts: [
+    {
+      headings: ['What you’ll bring'],
+      lines: ['Crew training and electronic charts', 'Bridge watches on a passenger ferry'],
+    },
+  ],
+};
+
+interface World {
+  /** Where the job has gone from the feed. */
+  gone?: boolean;
+  posting?: KeptPosting;
+  profiles?: readonly Profile[];
+  db?: AppDb;
+  /** Where choosing can't be kept. */
+  unkept?: boolean;
+  faces?: DocumentServices['faces'];
+}
+
+function freshDb() {
+  const db = new AppDb(crypto.randomUUID());
+  dbs.push(db);
+  return db;
+}
+
+function show({
+  gone = false,
+  posting = POSTING,
+  profiles = [linnea],
+  db = freshDb(),
+  unkept = false,
+  faces = (typeface) =>
+    Promise.resolve(typeface === 'inter' ? INTER_FOR_TESTS : SOURCE_SERIF_FOR_TESTS),
+}: World = {}) {
+  const store = new KeptTailorings(db);
+  const kept = unkept
+    ? {
+        of: store.of.bind(store),
+        keep: store.keep.bind(store),
+        choose: () => Promise.reject(new Error('The database is closed.')),
+      }
+    : store;
+  const [inUse] = profiles;
+  const job = gone ? undefined : JOB;
+  const named = (id: string) => profiles.find((profile) => profile.id === id);
+  const services: DocumentServices = {
+    read: () => Promise.resolve(inUse ?? null),
+    list: () => Promise.resolve(profiles.map(({ id, name }) => ({ id, name }))),
+    open: (id) => Promise.resolve(named(id) ?? null),
+    faces,
+    chosenTemplate: () => Promise.resolve<TemplateId>('plain'),
+    keepTemplate: () => Promise.resolve(),
+    save: vi.fn(),
+    addResume: vi.fn(),
+    openProfile: vi.fn(),
+    job: () => Promise.resolve(job),
+    tailorings: tailorings({
+      inUse: () => Promise.resolve(inUse),
+      profile: (id) => Promise.resolve(named(id)),
+      profiles: () => Promise.resolve(profiles),
+      entries: () => Promise.resolve([]),
+      job: () => Promise.resolve(job),
+      posting: () => Promise.resolve(posting),
+      ais: () => Promise.resolve({ connected: [], spent: {} }),
+      models: () => Promise.resolve(new Map()),
+      ask: () => Promise.reject(new Error('No AI is connected here.')),
+      takesAtMost: 60_000,
+      kept,
+    }),
+    storyNames: () => Promise.resolve(new Map()),
+  };
+  location.hash = '#/documents/job-1';
+  const host = document.createElement('div');
+  host.style.width = '760px';
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(createElement(DocumentsPage, services));
+  });
+  return { store, db };
+}
+
+/** The resume's pages, as text, in the order they're set. */
+const resumeText = () =>
+  page
+    .getByRole('group', { name: /^Page \d+ of/u })
+    .elements()
+    .map(({ textContent }) => textContent)
+    .join(' ');
+
+/**
+ * Whether one thing comes before another on the resume, once it shows: two skills of the same
+ * category, as the template sets each category's skills together.
+ */
+async function leads(first: string, then: string) {
+  await expect.element(page.getByRole('group', { name: /^Page 1 of/u })).toBeVisible();
+  const text = resumeText();
+  return text.includes(first) && text.indexOf(first) < text.indexOf(then);
+}
+
+/** The switch in the row that says `words`, pressed by its label as a person presses it. */
+const useIn = (words: string) =>
+  page.getByRole('listitem').filter({ hasText: words }).getByText('Use this', { exact: true });
+
+describe('the Documents page for a job', () => {
+  it('names the job, and opens on code’s order with each change in use', async () => {
+    const { store } = show();
+    await expect.element(page.getByText('Your resume for')).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Second Officer' })).toBeVisible();
+    await expect.element(page.getByText('Practice Studio · Ystad')).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Back to the job' }))
+      .toHaveAttribute('href', '#/jobs/job-1');
+    await expect.element(page.getByText('2 of 2 in use')).toBeVisible();
+
+    // The skills the job asks for lead the resume, and the order is kept for next time.
+    expect(await leads('Electronic charts', 'Pilotage')).toBe(true);
+    const found = await store.of('job-1', linnea, POSTING.stamp);
+    expect(found !== undefined && 'kept' in found && found.kept.on).toEqual([true, true]);
+  });
+
+  it('keeps a change as pressed, and the resume follows it', async () => {
+    const db = freshDb();
+    const { store } = show({ db });
+    await expect.element(page.getByText('2 of 2 in use')).toBeVisible();
+    await useIn('skills this job asks for').click();
+    await expect.element(page.getByText('1 of 2 in use')).toBeVisible();
+    await vi.waitFor(async () => {
+      expect(await leads('Pilotage', 'Electronic charts')).toBe(true);
+    });
+    await vi.waitFor(async () => {
+      const found = await store.of('job-1', linnea, POSTING.stamp);
+      expect(found !== undefined && 'kept' in found && found.kept.on).toEqual([false, true]);
+    });
+
+    // Opened again, it's as they left it.
+    root?.unmount();
+    document.body.replaceChildren();
+    show({ db });
+    await expect.element(page.getByText('1 of 2 in use')).toBeVisible();
+  });
+
+  it('says where a choice can’t be kept, and holds it as pressed for the visit', async () => {
+    show({ unkept: true });
+    await expect.element(page.getByText('2 of 2 in use')).toBeVisible();
+    await useIn('skills this job asks for').click();
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t keep that choice for next time. It holds until you leave this page. Code E144.',
+        ),
+      )
+      .toBeVisible();
+    await expect.element(page.getByText('1 of 2 in use')).toBeVisible();
+  });
+
+  it('shows another profile’s resume for the job, and says which forms get', async () => {
+    const { store } = show({ profiles: [linnea, deck] });
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: /\bProfile\b/u }));
+    await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
+    await expect.element(page.getByText('Forms get Pilotage roles.')).toBeVisible();
+    await vi.waitFor(async () => {
+      expect(await store.of('job-1', deck, POSTING.stamp)).toBeDefined();
+    });
+  });
+
+  it('says the job has gone, with the way back to Documents', async () => {
+    show({ gone: true });
+    await expect.element(page.getByRole('heading', { name: 'That job isn’t here' })).toBeVisible();
+    await expect.element(page.getByText('It may have gone from your feed.')).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Back to Documents' }))
+      .toHaveAttribute('href', '#/documents');
+  });
+
+  it('shows their resume as it is where the board gave only the title', async () => {
+    show({ posting: { ...POSTING, parts: [] } });
+    await expect.element(page.getByRole('heading', { name: 'Second Officer' })).toBeVisible();
+    await expect
+      .element(page.getByText('Its board gave only the title, so there’s nothing to tailor it to.'))
+      .toBeVisible();
+    expect(page.getByRole('switch').elements()).toHaveLength(0);
+    // Their own order, as nothing changes it.
+    expect(await leads('Pilotage', 'Electronic charts')).toBe(true);
+  });
+
+  it('with no profile, names the job and says where to add one', async () => {
+    show({ profiles: [] });
+    await expect.element(page.getByRole('heading', { name: 'Second Officer' })).toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          'Add your resume on the Profiles page, and it can be tailored to this job here.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it('says where it can’t be shown, with its code', async () => {
+    show({ faces: () => Promise.reject(new Error('The faces couldn’t be read.')) });
+    await expect
+      .element(
+        page.getByText('fillfree couldn’t show this job’s resume. Reload the page to try again.'),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Report it' }))
+      .toHaveAttribute('href', '#/report?code=E145&step=documents');
+  });
+});

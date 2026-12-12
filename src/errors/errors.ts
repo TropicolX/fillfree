@@ -248,6 +248,18 @@ export const ERRORS = {
     cause: 'A template chosen on the Documents page couldn’t be kept, so the one before it stays.',
     words: 'fillfree couldn’t change your template. Try again.',
   },
+  tailoringUnkept: {
+    code: 'E144',
+    cause:
+      'A change switched on or off on the Documents page for a job couldn’t be kept, so it’s as pressed only until the page is left.',
+    words: 'fillfree couldn’t keep that choice for next time. It holds until you leave this page.',
+  },
+  tailoringUnshown: {
+    code: 'E145',
+    cause:
+      'The Documents page for a job couldn’t read the job, the profile, the typefaces or the tailoring kept for them.',
+    words: 'fillfree couldn’t show this job’s resume. Reload the page to try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

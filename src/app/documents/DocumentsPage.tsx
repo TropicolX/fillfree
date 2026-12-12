@@ -12,8 +12,13 @@ import { Select } from '../../ui/components/Select';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
+import type { Job } from '../../jobs/job';
 import type { ProfileName } from '../profile/changes';
+import { useOpen } from '../router';
+import type { Tailorings } from './tailorings';
 import styles from './documents-page.module.css';
+import { everyFaces } from './every-faces';
+import { JobResume } from './JobResume';
 import { ResumeView } from './ResumeView';
 import { TemplatePicker } from './TemplatePicker';
 
@@ -37,18 +42,18 @@ export interface DocumentServices {
   addResume: () => void;
   /** Opens the Profiles page showing a profile. */
   openProfile: (profileId: string) => void;
+  /** A job in the feed, for its page here; none where it's gone. */
+  job: (jobId: string) => Promise<Job | undefined>;
+  /** Each job's resume, tailored to it and kept. */
+  tailorings: Tailorings;
+  /** Each story's name, by its entry's id, as the Stories page names it. */
+  storyNames: () => Promise<ReadonlyMap<string, string>>;
 }
 
 /** A profile to show as a resume, and every typeface's faces, each template's in its own. */
 interface Resume {
   readonly profile: Profile;
   readonly faces: FacesByTypeface;
-}
-
-/** Every typeface's faces, as a template may be set in any of them. */
-async function everyFaces(faces: DocumentServices['faces']): Promise<FacesByTypeface> {
-  const [inter, serif] = await Promise.all([faces('inter'), faces('source-serif')]);
-  return { inter, 'source-serif': serif };
 }
 
 /** Undefined while it's read; null with no profile; "unread" where it can't be read or set. */
@@ -82,13 +87,23 @@ async function opening({
 
 const yet = <Highlighter size="title">yet.</Highlighter>;
 
+/** The Documents page: a job's resume where its address names one, else the profile's. */
+export function DocumentsPage(services: DocumentServices) {
+  const jobId = useOpen();
+  return jobId === undefined ? (
+    <ProfileResume {...services} />
+  ) : (
+    <JobResume key={jobId} jobId={jobId} {...services} />
+  );
+}
+
 /**
  * The Documents page (SPEC 4.5): the profile in use as a resume, each page as it prints, in the
  * template chosen, and its PDF to download. It's read and set each time the page opens, so a
  * change made on the Profiles page shows here. With more than one profile, a select shows another,
  * which changes nothing about the one forms get. The template chosen is kept for every profile.
  */
-export function DocumentsPage({
+function ProfileResume({
   read,
   list,
   open,

@@ -80,3 +80,24 @@
   aspect-ratio: 210 / 297;
   background: var(--upcoming-segment);
 }
+
+/* A job's page: where the changes go while they're read, about as tall as a few rows. */
+.changesLoading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Why there's nothing here to tailor, in the page's own words. */
+.said {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+/* "This job's resume", over its picker and pages. */
+.heading {
+  margin: 0;
+  font: var(--type-card-title);
+}
