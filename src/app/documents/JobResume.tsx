@@ -12,11 +12,11 @@ import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import { Select } from '../../ui/components/Select';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
-import feed from '../feed/feed.module.css';
 import { hrefOf } from '../router';
 import type { DocumentServices } from './DocumentsPage';
 import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
+import { Back, JobGone, JobNamed } from './JobHeader';
 import { ResumeView } from './ResumeView';
 import { TailoringAsk } from './TailoringAsk';
 import { TailoringChanges } from './TailoringChanges';
@@ -154,27 +154,8 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
     };
   }, [jobId, read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames]);
 
-  const back = (to: string, words: string) => (
-    <a className={feed['back']} href={to}>
-      <svg className={feed['chevron']} viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M14.5 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      {words}
-    </a>
-  );
-
-  if (here === 'gone') {
-    return (
-      <div className={styles['page']}>
-        {back(hrefOf('documents'), 'Back to Documents')}
-        <div className={feed['named']}>
-          <h2 className={feed['detailTitle']}>That job isn’t here</h2>
-          <p className={feed['detailFacts']}>It may have gone from your feed.</p>
-        </div>
-      </div>
-    );
-  }
-  const toJob = back(hrefOf('jobs', jobId), 'Back to the job');
+  if (here === 'gone') return <JobGone />;
+  const toJob = <Back to={hrefOf('jobs', jobId)}>Back to the job</Back>;
   if (here === undefined) {
     return (
       <div className={styles['page']}>
@@ -199,15 +180,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
       </div>
     );
   }
-  const named = (
-    <header className={feed['named']}>
-      <span className={feed['eyebrow']}>Your resume for</span>
-      <h2 className={feed['detailTitle']}>{here.job.title}</h2>
-      <p className={feed['detailMeta']}>
-        {[here.job.company, here.job.place].filter(Boolean).join(' · ')}
-      </p>
-    </header>
-  );
+  const named = <JobNamed of="Your resume for" job={here.job} />;
   if (here.profile === null) {
     return (
       <div className={styles['page']}>

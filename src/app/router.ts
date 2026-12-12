@@ -48,8 +48,19 @@ export function openOf(hash: string): string | undefined {
   }
 }
 
-export const hrefOf = (route: Route, open?: string): string =>
-  open === undefined ? `#/${route}` : `#/${route}/${encodeURIComponent(open)}`;
+/**
+ * What an address names of what it opens: "#/documents/abc/letter" names job "abc"'s letter on the
+ * Documents page. Nothing where it names nothing more.
+ */
+export function partOf(hash: string): string | undefined {
+  const [, open, part] = partsOf(hash);
+  return open === undefined || open === '' || part === undefined || part === '' ? undefined : part;
+}
+
+export const hrefOf = (route: Route, open?: string, part?: string): string =>
+  open === undefined
+    ? `#/${route}`
+    : `#/${route}/${encodeURIComponent(open)}${part === undefined ? '' : `/${part}`}`;
 
 function subscribe(onChange: () => void): () => void {
   addEventListener('hashchange', onChange);
@@ -66,6 +77,11 @@ export function useRoute(): Route {
 /** What's open on the page on screen (`openOf`), following the address. */
 export function useOpen(): string | undefined {
   return useSyncExternalStore(subscribe, () => openOf(location.hash));
+}
+
+/** What the address names of what the page opens (`partOf`), following the address. */
+export function usePart(): string | undefined {
+  return useSyncExternalStore(subscribe, () => partOf(location.hash));
 }
 
 /** What the address asks of the page on screen (`queryOf`), as text, following the address. */
