@@ -1,6 +1,6 @@
-import { partsOf, type PostingPart } from '../boards/description';
-import type { Facts } from '../jobs/facts';
-import { readable, readingOf } from '../page/snapshot/shown';
+import { partsOf, type PostingPart } from '../../boards/description';
+import type { Facts } from '../../jobs/facts';
+import { readable, readingOf } from '../snapshot/shown';
 import { postingIn, siteNameIn } from './posting-data';
 
 /*
