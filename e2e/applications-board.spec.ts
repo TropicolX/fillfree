@@ -34,6 +34,10 @@ const record = (id: string, over: Record<string, unknown>) => ({
   by: 'panel',
   documents: [],
   answers: [],
+  // As migration 23 and the record's defaults keep every application.
+  notes: '',
+  steps: [],
+  contacts: [],
   ...over,
 });
 
@@ -221,6 +225,37 @@ test('notes typed on an application’s page are kept a second after the last ke
   await expect(notes).toBeFocused();
   await page.reload();
   await expect(notes).toHaveValue('Ask about the night rota. Called back on Monday.');
+});
+
+test('a next step added and ticked on an application’s page is kept', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/r4`);
+  await putRecord(page, 'fillfree', 'records', record('r4', { title: 'Harbour Pilot' }));
+  await page.reload();
+  const steps = page
+    .getByRole('article', { name: 'Harbour Pilot' })
+    .getByRole('region', { name: 'Next steps' });
+
+  await steps.getByRole('textbox', { name: 'Add a next step' }).fill('Call the recruiter back');
+  await steps.getByLabel('Due (optional)').fill('2026-12-18');
+  await steps.getByRole('button', { name: 'Add' }).click();
+  await expect(steps.getByRole('checkbox', { name: 'Call the recruiter back' })).toBeAttached();
+  await steps.getByText('Call the recruiter back').click();
+  await expect(steps.getByRole('button', { name: 'Show done steps (1)' })).toBeVisible();
+
+  // Read from the store before the reload, which could cut the write short.
+  await expect
+    .poll(async () => {
+      const kept = (await readStore(page, 'fillfree', 'records', 'r4')) as {
+        steps: { words: string; due?: string; doneAt?: number }[];
+      };
+      return kept.steps.map(({ words, due, doneAt }) => [words, due, doneAt !== undefined]);
+    })
+    .toEqual([['Call the recruiter back', '2026-12-18', true]]);
+  await page.reload();
+  await expect(steps.getByRole('button', { name: 'Show done steps (1)' })).toBeVisible();
 });
 
 test('a card’s day keeps its line beside the grip and Move', async ({ page, extensionId }) => {
