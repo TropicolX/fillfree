@@ -70,3 +70,90 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+
+/* Its parts, 32px apart, each under a small title, as a story's are. */
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin-top: calc(var(--space-8) - var(--space-6));
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.partTitle {
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.body {
+  margin: 0;
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+/* Who sent it, and what went with it, a line each. */
+.went {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/*
+ * Each answer as it was sent, its question over it in the muted type, as the side panel's are, so
+ * a question isn't read as a part's title; 16px from the next.
+ */
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 0;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.question {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+/* Their answer with its own line breaks, a blank line closer than the next answer. */
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  font: var(--type-body-wrap);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.paragraph {
+  margin: 0;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  font: var(--type-body);
+  list-style: none;
+}
+
+/* Each thing that happened, with its day after it. */
+.when {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

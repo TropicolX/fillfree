@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { historyOf, sentWords } from './application-parts';
+
+/* The words of an application's page under its head, over made-up applications. */
+
+const NOW = new Date(2026, 11, 12, 14, 0).getTime();
+const DAY = 24 * 60 * 60 * 1000;
+const at = (daysAgo: number) => NOW - daysAgo * DAY;
+
+describe('who sent it, and when', () => {
+  it('says fillfree sent it where its agent did, or where nothing says who', () => {
+    expect(sentWords({ sentAt: at(9), sentBy: 'agent' }, NOW, 'en-GB')).toBe(
+      'fillfree sent it on 3 Dec.',
+    );
+    expect(sentWords({ sentAt: at(9) }, NOW, 'en-GB')).toBe('fillfree sent it on 3 Dec.');
+  });
+
+  it('says they sent it where they did, and nothing for one not sent', () => {
+    expect(sentWords({ sentAt: at(9), sentBy: 'person' }, NOW, 'en-GB')).toBe(
+      'You sent it on 3 Dec.',
+    );
+    expect(sentWords({}, NOW, 'en-GB')).toBeUndefined();
+  });
+});
+
+describe('what happened to it', () => {
+  it('is each move, its sending by fillfree and its saving, the latest first', () => {
+    expect(
+      historyOf({
+        createdAt: at(12),
+        sentAt: at(9),
+        sentBy: 'agent',
+        moves: [
+          { to: 'screening', at: at(5) },
+          { to: 'interviewing', at: at(2) },
+        ],
+      }),
+    ).toEqual([
+      { words: 'Moved to Interviewing', at: at(2) },
+      { words: 'Moved to Screening', at: at(5) },
+      { words: 'Sent by fillfree', at: at(9) },
+      { words: 'Saved', at: at(12) },
+    ]);
+  });
+
+  it('says Applied where they sent it, under the move that said so at the same moment', () => {
+    expect(
+      historyOf({
+        createdAt: at(12),
+        sentAt: at(4),
+        sentBy: 'person',
+        moves: [{ to: 'screening', at: at(4) }],
+      }),
+    ).toEqual([
+      { words: 'Moved to Screening', at: at(4) },
+      { words: 'Applied', at: at(4) },
+      { words: 'Saved', at: at(12) },
+    ]);
+  });
+
+  it('doesn’t say Applied twice where the move to Applied marked it sent', () => {
+    expect(
+      historyOf({
+        createdAt: at(12),
+        sentAt: at(4),
+        sentBy: 'person',
+        moves: [{ to: 'applied', at: at(4) }],
+      }).map(({ words }) => words),
+    ).toEqual(['Moved to Applied', 'Saved']);
+  });
+
+  it('shows what it knows for a record kept before moves were', () => {
+    expect(historyOf({ createdAt: at(12), sentAt: at(9), moves: [] })).toEqual([
+      { words: 'Sent by fillfree', at: at(9) },
+      { words: 'Saved', at: at(12) },
+    ]);
+    expect(historyOf({ createdAt: at(12), moves: [] })).toEqual([{ words: 'Saved', at: at(12) }]);
+  });
+});
