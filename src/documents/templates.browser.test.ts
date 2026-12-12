@@ -1,6 +1,6 @@
 import { getDocument } from 'pdfjs-dist';
 import { describe, expect, it } from 'vitest';
-import { parseResume } from '../resume/parse';
+import { parseResume, sectionsOf } from '../resume/parse';
 import { readPdf } from '../resume/pdf';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { pagesOf } from './pages';
@@ -58,19 +58,28 @@ describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
     ]) {
       expect(text).toContain(detail);
     }
-    const order = ['Linnea Haverkamp', ...SECTIONS].map((words) => text.indexOf(`${words}\n`));
+    // A section is found whatever its heading's case, as an ATS finds it: Capitals sets them in
+    // capitals.
+    const order = ['Linnea Haverkamp', ...SECTIONS].map((words) =>
+      text.toLowerCase().indexOf(`${words.toLowerCase()}\n`),
+    );
     expect(order.every((at) => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it('reads back in fillfree’s own resume reader: headings, entries, skills and links', async () => {
     const lines = await readPdf(await pdf());
-    const headings = lines.filter(({ heading }) => heading).map(({ text }) => text);
-    // Where the headline is set well above the body text's size, as in Plain, the reader takes it
-    // as a heading too; it reads as the headline either way, below.
-    expect(headings.filter((text) => text !== LINNEA.headline)).toEqual([
-      'Linnea Haverkamp',
-      ...SECTIONS,
+    // The reader opens a section on its heading's words, whatever their size or case, and the name
+    // is set large enough to read as a heading in every template.
+    expect(lines.find(({ heading }) => heading)?.text).toBe('Linnea Haverkamp');
+    expect(sectionsOf(lines).sections.map(({ kind }) => kind)).toEqual([
+      'summary',
+      'experience',
+      'education',
+      'skills',
+      'projects',
+      'certifications',
+      'languages',
     ]);
     const texts = lines.map(({ text }) => text);
     expect(texts).toContain('\u2022 Trained 12 new deck cadets on radar and electronic charts.');
@@ -115,7 +124,7 @@ describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
     // The contact line's links, on as many lines as it takes before the first section.
     const contact = lines.slice(
       lines.findIndex(({ text }) => text.startsWith('linnea.haverkamp@example.com')),
-      lines.findIndex(({ text }) => text === 'Summary'),
+      lines.findIndex(({ text }) => text.toLowerCase() === 'summary'),
     );
     expect(contact.flatMap(({ links }) => links)).toEqual([
       'mailto:linnea.haverkamp@example.com',
