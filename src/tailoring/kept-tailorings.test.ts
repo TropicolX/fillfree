@@ -2,9 +2,12 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readKey } from '../jobs/fit/kept-reads';
+import { LONGEST_SUMMARY } from '../profiles/profile';
+import { MOST_TEXT } from '../research/ai-hooks';
 import { AppDb } from '../storage/db';
 import type { Change } from './changes';
 import { KeptTailorings, type ToKeep } from './kept-tailorings';
+import { flagsOf } from './traced';
 
 const dbs: AppDb[] = [];
 afterEach(async () => {
@@ -103,6 +106,33 @@ describe('a kept tailoring', () => {
     const { db, tailorings } = kept();
     await expect(tailorings.keep(tailoring({ on: [true] }))).rejects.toThrow();
     expect(await db.tailorings.count()).toBe(0);
+  });
+
+  it('keeps the most a tailoring can give', async () => {
+    const { tailorings } = kept();
+    // The longest summary, every word of it a figure or a name its truth doesn't have.
+    const words = Array.from({ length: 1_400 }, (_, n) =>
+      n % 2 ? `${String(n)}%` : `Qx${String(n)}`,
+    )
+      .join(' ')
+      .slice(0, LONGEST_SUMMARY);
+    const flags = flagsOf(words, { said: [], unconfirmed: [] });
+    const terms = Array.from({ length: 30 }, (_, n) => ({
+      key: `${String(n)}${'k'.repeat(MOST_TEXT - 3)}`,
+      shown: `${String(n)}${'s'.repeat(MOST_TEXT - 3)}`,
+      weight: n,
+      asked: true,
+    }));
+    const changes: Change[] = [
+      { kind: 'order', of: { part: 'skills' }, by: terms, leads: terms.map(({ shown }) => shown) },
+      { kind: 'rewrite', at: { part: 'summary' }, words, answers: 'a'.repeat(MOST_TEXT), flags },
+    ];
+    // More than a hundred, which is more than this row held before.
+    expect(flags.length).toBeGreaterThan(100);
+
+    await tailorings.keep(tailoring({ changes, on: [true, false] }));
+    const found = await tailorings.of('job-1', PROFILE, STAMP);
+    expect(found && 'kept' in found && found.kept.changes).toEqual(changes);
   });
 
   it('lists a profile’s, newest first, leaving out what can’t be read', async () => {

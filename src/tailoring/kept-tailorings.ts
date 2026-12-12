@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Term as AskedTerm } from '../jobs/fit/asks';
 import { readKey, type ReadProfile } from '../jobs/fit/kept-reads';
+import { MOST_TEXT } from '../research/ai-hooks';
 import type { AppDb } from '../storage/db';
 import type { Change as TailoringChange } from './changes';
 import type { Flag as LineFlag } from './traced';
@@ -11,13 +12,15 @@ import type { Flag as LineFlag } from './traced';
  * profile are as they were. Left out of a backup, as the postings it's of are.
  */
 
+// Each limit holds whatever a tailoring can give (`tailor`): a new line is no longer than the
+// profile holds where it goes (5,000 characters at most), and what's flagged in it is its words.
 const Words = z.string().min(1).max(10_000);
-// A passage is the posting's own words, as long as the posting's line it's from.
-const Passage = z.string().min(1).max(12_000);
+// A passage and a term are the posting's own words, of the text a tailoring reads of it.
+const Posting = z.string().min(1).max(MOST_TEXT);
 
 const Term = z.object({
-  key: z.string().min(1).max(500),
-  shown: z.string().min(1).max(500),
+  key: Posting,
+  shown: Posting,
   weight: z.number().nonnegative(),
   asked: z.boolean(),
 }) satisfies z.ZodType<AskedTerm>;
@@ -27,7 +30,7 @@ const Flag = z.union([
   z.object({ kind: z.enum(['figure', 'unsaid', 'stronger', 'more']), what: Words }),
   z.object({ kind: z.literal('unconfirmed'), what: Words, fact: Words }),
 ]) satisfies z.ZodType<LineFlag>;
-const Flags = z.array(Flag).max(100);
+const Flags = z.array(Flag).max(5_000);
 
 const Item = z.object({ part: z.enum(['job', 'project']), id: z.string().min(1) });
 
@@ -36,7 +39,7 @@ const Change = z.union([
     kind: z.literal('order'),
     of: z.union([z.object({ part: z.literal('skills') }), Item]),
     by: Terms,
-    leads: z.array(z.string().min(1)).max(500),
+    leads: z.array(Posting).max(500),
   }),
   z.object({
     kind: z.literal('rewrite'),
@@ -45,7 +48,7 @@ const Change = z.union([
       Item.extend({ line: z.union([z.number().int().nonnegative(), z.literal('summary')]) }),
     ]),
     words: Words,
-    answers: Passage,
+    answers: Posting,
     flags: Flags,
   }),
   z.object({
@@ -53,7 +56,7 @@ const Change = z.union([
     entry: z.string().min(1),
     under: Item,
     words: Words,
-    answers: Passage,
+    answers: Posting,
     flags: Flags,
     by: Terms,
   }),

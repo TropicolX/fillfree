@@ -8,8 +8,15 @@ export const PartialDate = z
 const id = z.string().min(1);
 const text = (max: number) => z.string().trim().max(max);
 const optionalText = (max: number) => text(max).default('');
+
+/** The longest a line of a job, a project or a school may be. */
+export const LONGEST_LINE = 1000;
+/** The longest a job's or a project's summary may be. */
+export const LONGEST_ITEM_SUMMARY = 2000;
+/** The longest the profile's own summary may be. */
+export const LONGEST_SUMMARY = 5000;
 const date = PartialDate.nullable().default(null);
-const bullets = (max: number) => z.array(text(1000).min(1)).max(max).default([]);
+const bullets = (max: number) => z.array(text(LONGEST_LINE).min(1)).max(max).default([]);
 
 export const LinkKind = z.enum(['linkedin', 'github', 'portfolio', 'website', 'other']);
 
@@ -29,7 +36,7 @@ export const Experience = z.object({
   end: date,
   /** Still in this role; `end` is then null. */
   current: z.boolean().default(false),
-  summary: optionalText(2000),
+  summary: optionalText(LONGEST_ITEM_SUMMARY),
   highlights: bullets(30),
 });
 
@@ -50,7 +57,7 @@ export const Project = z.object({
   id,
   name: text(200).min(1),
   url: optionalText(2048),
-  summary: optionalText(2000),
+  summary: optionalText(LONGEST_ITEM_SUMMARY),
   highlights: bullets(20),
   start: date,
   end: date,
@@ -95,7 +102,7 @@ export const Profile = z.object({
   name: text(80).min(1, 'Give this profile a name.'),
   contact: ContactDetails,
   headline: optionalText(200),
-  summary: optionalText(5000),
+  summary: optionalText(LONGEST_SUMMARY),
   links: z.array(ProfileLink).max(20).default([]),
   experience: z.array(Experience).max(100).default([]),
   education: z.array(Education).max(50).default([]),
