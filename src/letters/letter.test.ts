@@ -69,8 +69,8 @@ describe('a cover letter written by their AI (SPEC 4.6)', () => {
     expect(
       await flagged(
         'J1',
-        'Since April 2021 I’ve planned routes in Leeds. Before Northwind Freight, I led the ' +
-          'night desk’s handovers at Harbour Ferries in Hull.',
+        'Since April 2021 I’ve planned routes in Leeds, and I’ve worked for 8 years in all. ' +
+          'Before Northwind Freight, I led the night desk’s handovers at Harbour Ferries in Hull.',
       ),
     ).toEqual([]);
   });

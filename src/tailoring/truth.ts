@@ -145,13 +145,26 @@ const profileLines = (profile: Profile): string[] => [
   ...profile.projects.flatMap(projectLines),
 ];
 
+/** The whole years they've worked, all their jobs together and with each skill they name. */
+function yearsOfThem(known: Known): string[] {
+  const { profile, now } = known;
+  const profiles = everyProfile(known);
+  const jobs = profiles.flatMap(({ experience }) => experience);
+  const skills = profiles.flatMap(({ skills: theirs }) => theirs.map(({ name }) => name));
+  return [
+    ...yearsRun(profile, jobs, now),
+    ...skills.flatMap((skill) => yearsRun(profile, jobs, now, skill)),
+  ];
+}
+
 /**
  * What's true of them wherever they speak of one job or project: what every profile says besides
- * its jobs' and projects' own lines, and where and when each job and project was, its dates in
- * words ("April 2021 to now"), so a letter can say when they joined.
+ * its jobs' and projects' own lines; where and when each job and project was, its dates in words
+ * ("April 2021 to now"), so a letter can say when they joined; and the years they've worked in
+ * all and with each skill (`yearsOfThem`), so "8 years of planning" holds under any job.
  */
-export const truthOfThem = (known: Known): string[] =>
-  everyProfile(known).flatMap((profile) => [
+export const truthOfThem = (known: Known): string[] => [
+  ...everyProfile(known).flatMap((profile) => [
     ...wideLines(profile),
     ...profile.experience.flatMap(({ title, company, location, start, end, current }) => [
       title,
@@ -160,7 +173,9 @@ export const truthOfThem = (known: Known): string[] =>
       span(start, end, current) ?? '',
     ]),
     ...profile.projects.flatMap(({ name, start, end }) => [name, span(start, end) ?? '']),
-  ]);
+  ]),
+  ...yearsOfThem(known),
+];
 
 /**
  * What's true of all of them: every profile, the bank, and the years their jobs ran, each job's,
@@ -170,14 +185,12 @@ function truthOfAll(known: Known): Truth {
   const { profile, entries, now } = known;
   const profiles = everyProfile(known);
   const jobs = profiles.flatMap(({ experience }) => experience);
-  const skills = profiles.flatMap(({ skills: theirs }) => theirs.map(({ name }) => name));
   return {
     said: [
       ...profiles.flatMap(profileLines),
       ...entries.flatMap(toldBy),
-      ...yearsRun(profile, jobs, now),
       ...jobs.flatMap((job) => yearsRun(profile, [job], now)),
-      ...skills.flatMap((skill) => yearsRun(profile, jobs, now, skill)),
+      ...yearsOfThem(known),
     ],
     unconfirmed: entries.flatMap(doubted),
   };
