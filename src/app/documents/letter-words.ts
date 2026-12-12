@@ -1,5 +1,7 @@
+import type { Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import type { KeptLetter } from '../../letters/kept-letters';
+import { payWords } from '../feed/read-words';
 
 /* The words of a job's cover letter page, as the person reads them. */
 
@@ -52,3 +54,22 @@ export const connectWords = (why: NoRoute): string =>
 
 /** A paragraph's name for a screen reader, as there's no label on the letter: "Paragraph 2". */
 export const paragraphName = (at: number): string => `Paragraph ${String(at + 1)}`;
+
+const WRITES =
+  'Your AI writes your letter from your stories, in your voice, about what this job asks.';
+
+/** What asking their AI to write the letter does, and who pays. */
+export const writeWords = (offer: Offer): string => `${WRITES} ${payWords(offer)}`;
+
+/** For a screen reader, as the letter their AI wrote takes the old one's place. */
+export const landedWords = ({ paragraphs }: KeptLetter): string =>
+  `Your letter is here: ${String(paragraphs.length)} ${
+    paragraphs.length === 1 ? 'paragraph' : 'paragraphs'
+  }.`;
+
+export const CHANGED_SINCE = 'Your profile or this posting has changed since this was written.';
+
+export const NOTHING_SENT =
+  'Nothing was sent, as your AI or its price changed since this was shown.';
+
+export const NONE_CAN = 'None of your AIs can do it now, so nothing was sent.';

@@ -1,0 +1,200 @@
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
+import { describeError } from '../../ai/error-messages';
+import { toProviderError } from '../../ai/errors';
+import { OfferChanged, type Offer } from '../../ai/offer';
+import { ERRORS, withCode } from '../../errors/errors';
+import type { KeptLetter } from '../../letters/kept-letters';
+import { showToast } from '../../ui/components/Toast';
+import styles from './documents-page.module.css';
+import { isUnder, LetterAsk, type Step } from './LetterAsk';
+import { type LetterHandle, LetterEditor, type Words } from './LetterEditor';
+import { isWritten, landedWords, leadWords } from './letter-words';
+import type { LetterHere, Letters } from './letters';
+
+/*
+ * A job's letter for a profile, as its page shows it: the lead, their AI's part, and the letter,
+ * edited in place. At their press their AI writes it, the old one kept until the new one comes,
+ * which takes its place with Undo beside it until they type in it. A request started before the
+ * page opened is followed here.
+ */
+
+/** A request for the letter, running: what it was asked as, and the letter it replaces. */
+interface Running {
+  readonly asked: Promise<KeptLetter>;
+  readonly offer: Offer | undefined;
+  /** What Undo puts back once it's written; none where there was nothing of theirs. */
+  readonly before: Shown | undefined;
+}
+
+/** A letter as shown, and whether the posting or the profile has changed since it was written. */
+interface Shown {
+  readonly letter: KeptLetter;
+  readonly changed: boolean;
+}
+
+/** A letter with the words they've typed in it, as Undo would put it back. */
+const withWords = (letter: KeptLetter, { frame, words }: Words): KeptLetter => ({
+  ...letter,
+  frame: { ...frame, to: [...frame.to] },
+  paragraphs: letter.paragraphs.map((paragraph, at) => ({
+    ...paragraph,
+    words: words[at] ?? paragraph.words,
+  })),
+});
+
+/** Whether a letter has anything of theirs in it to put back: their AI's, or words they typed. */
+const hasAny = (letter: KeptLetter): boolean =>
+  isWritten(letter) || letter.paragraphs.some(({ words }) => words.trim() !== '');
+
+export function LetterView({
+  here,
+  letters,
+  select,
+}: {
+  here: LetterHere;
+  letters: Letters;
+  /** The select of profiles, under the lead, where there's more than one. */
+  select?: ReactNode;
+}) {
+  const [shown, setShown] = useState<Shown>({ letter: here.letter, changed: here.changed });
+  const [offer, setOffer] = useState(here.offer);
+  const [step, setStep] = useState<Step>({ step: 'settled' });
+  const [running, setRunning] = useState<Running | undefined>(() =>
+    here.writing === undefined
+      ? undefined
+      : { asked: here.writing, offer: here.offer, before: undefined },
+  );
+  const [undo, setUndo] = useState<Shown>();
+  /** Counted up each time a letter takes the one shown's place, so the editor starts on it. */
+  const [drawn, setDrawn] = useState(0);
+  /** For a screen reader, what came, as the paragraphs take the line's place. */
+  const [landed, setLanded] = useState('');
+  const editor = useRef<LetterHandle>(null);
+  const { letter, changed } = shown;
+  const { jobId, profileId } = letter;
+
+  useEffect(() => {
+    if (running === undefined) return;
+    let still = true;
+    running.asked.then(
+      (kept) => {
+        if (!still) return;
+        setRunning(undefined);
+        setShown({ letter: kept, changed: false });
+        setUndo(running.before);
+        setDrawn((count) => count + 1);
+        setLanded(landedWords(kept));
+        // Writing it again costs what it does now, with what they made of the one before.
+        void letters.open(jobId, profileId).then(
+          (now) => {
+            if (still && now !== undefined) setOffer(now.offer);
+          },
+          () => undefined,
+        );
+      },
+      (error: unknown) => {
+        if (!still) return;
+        setRunning(undefined);
+        if (error instanceof OfferChanged) {
+          setOffer(error.offer);
+          setStep(
+            error.offer === undefined
+              ? { step: 'gone' }
+              : { step: 'offer changed', offer: error.offer },
+          );
+          return;
+        }
+        // Asked before the page opened by an AI that's gone since: there's none to try again on.
+        if (running.offer === undefined) return;
+        const said = describeError(toProviderError(error), running.offer.ref);
+        setStep({
+          step: 'failed',
+          offer: running.offer,
+          words: `${said.title}. ${said.body}`,
+          code: said.code,
+          action: said.action,
+        });
+      },
+    );
+    return () => {
+      still = false;
+    };
+  }, [running, letters, jobId, profileId]);
+
+  // Where a press left the keyboard with nothing, as its button went: on the line while it's
+  // written, then in the letter. A failure's way on takes it in the ask.
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (!pressed.current) return;
+    if (running === undefined) pressed.current = false;
+    if (step.step !== 'settled') return;
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    editor.current?.focus();
+  }, [running, step, drawn]);
+
+  const write = (offered: Offer) => {
+    // What they've typed is kept first, so it's what Undo puts back and the new letter isn't
+    // kept over with it.
+    const words = editor.current?.keepNow();
+    const before = words === undefined ? shown : { ...shown, letter: withWords(letter, words) };
+    pressed.current = true;
+    setShown(before);
+    setUndo(undefined);
+    setStep({ step: 'settled' });
+    setRunning({
+      asked: letters.write(jobId, profileId, offered),
+      offer: offered,
+      before: hasAny(before.letter) ? before : undefined,
+    });
+  };
+
+  const putBack = () => {
+    if (undo === undefined) return;
+    pressed.current = true;
+    setShown(undo);
+    setUndo(undefined);
+    setDrawn((count) => count + 1);
+    void letters.restore(undo.letter).then((restored) => {
+      if (!restored) showToast({ text: withCode(ERRORS.letterUnrestored) });
+    });
+  };
+
+  const typed = useCallback(() => {
+    setUndo(undefined);
+  }, []);
+
+  const written = isWritten(letter);
+  const under = isUnder(written, changed);
+  const asking = {
+    written,
+    changed,
+    offer,
+    why: here.why,
+    nothing: here.nothing === true,
+    step,
+    undo: undo !== undefined,
+    onWrite: write,
+    onUndo: putBack,
+  };
+  const ask = running === undefined && <LetterAsk {...asking} />;
+  return (
+    <>
+      <p className={styles['lead']}>{leadWords(letter)}</p>
+      {select}
+      {!under && ask}
+      <LetterEditor
+        key={drawn}
+        ref={editor}
+        letter={letter}
+        edit={letters.edit}
+        writing={running !== undefined}
+        onType={typed}
+      />
+      {under && ask}
+      <VisuallyHidden>
+        <p role="status">{landed}</p>
+      </VisuallyHidden>
+    </>
+  );
+}

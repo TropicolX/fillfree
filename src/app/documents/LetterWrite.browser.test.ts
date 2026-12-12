@@ -1,0 +1,374 @@
+import { Dexie } from 'dexie';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { DEFAULT_CAPABILITIES } from '../../ai/connections';
+import { ProviderError } from '../../ai/errors';
+import type { Task } from '../../ai/run-task';
+import { scriptedProvider } from '../../ai/scripted-provider';
+import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
+import type { TemplateId } from '../../documents/template-ids';
+import { Job } from '../../jobs/job';
+import type { KeptPosting } from '../../jobs/postings';
+import { KeptLetters } from '../../letters/kept-letters';
+import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
+import type { ModelLetter } from '../../letters/request';
+import { AppDb } from '../../storage/db';
+import '../../ui/base.css';
+import '../../ui/tokens.css';
+import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import { KEEP_AFTER } from './LetterEditor';
+import { letters, type Letters } from './letters';
+import { tailorings } from './tailorings';
+
+/*
+ * Their AI writing a job's cover letter on its page, as someone with an AI connected asks for it,
+ * reads it and puts back what was there: the made-up planner and story, an invented posting, the
+ * real service and store over the browser's IndexedDB, and a scripted AI that answers as told.
+ */
+
+let root: Root | undefined;
+const dbs: AppDb[] = [];
+
+afterEach(async () => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+  location.hash = '';
+  for (const db of dbs.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
+});
+
+const STAMP = 'a'.repeat(64);
+const JOB = Job.parse({
+  id: 'job-1',
+  createdAt: 1,
+  updatedAt: 1,
+  source: 'example',
+  sourceId: 'job-1',
+  title: 'Transport Planner',
+  company: 'Practice Studio',
+  place: 'Leeds',
+  listing: 'https://jobs.example.com/job-1',
+});
+const POSTING: KeptPosting = { jobId: 'job-1', from: 'example|job-1', stamp: STAMP, parts: PARTS };
+
+/** Their AI's letter, with no tell-tale in it, so it's the one request. */
+const WRITTEN: ModelLetter = {
+  paragraphs: [
+    { from: 'opening', words: 'I’d like to apply for the Transport Planner role in Leeds.' },
+    { from: 'J1', words: 'At Northwind Freight I plan delivery routes for 40 drivers.' },
+    { from: 'closing', words: 'I’d be glad to talk about the role.' },
+  ],
+};
+
+/** What their AI is, as it can change while the page is open. */
+interface Theirs {
+  connected: boolean;
+  model: string;
+}
+
+interface World {
+  theirs?: Theirs;
+  /** How their AI answers, where it isn't with `WRITTEN`. */
+  answer?: (task: Task<unknown>) => Promise<unknown>;
+  /** Where nothing can be kept. */
+  unkept?: boolean;
+  posting?: KeptPosting;
+  db?: AppDb;
+}
+
+function freshDb() {
+  const db = new AppDb(crypto.randomUUID());
+  dbs.push(db);
+  return db;
+}
+
+/** A promise and what settles it, for an answer that comes when the test says. */
+function later() {
+  return Promise.withResolvers<undefined>();
+}
+
+function show({
+  theirs = { connected: true, model: 'claude-opus-5-5' },
+  answer,
+  unkept = false,
+  posting = POSTING,
+  db = freshDb(),
+}: World = {}) {
+  const store = new KeptLetters(db);
+  const closed = () => Promise.reject(new Error('The database is closed.'));
+  // An answer for each time it's written in a test.
+  const ai = scriptedProvider([{ value: WRITTEN }, { value: WRITTEN }, { value: WRITTEN }], {
+    id: 'anthropic',
+    ref: { kind: 'anthropic' },
+    capabilities: DEFAULT_CAPABILITIES.anthropic,
+  });
+  const made: Letters = letters({
+    inUse: () => Promise.resolve(PLANNER),
+    profile: (id) => Promise.resolve(id === PLANNER.id ? PLANNER : undefined),
+    profiles: () => Promise.resolve([PLANNER]),
+    entries: () => Promise.resolve([FLOOD]),
+    job: () => Promise.resolve(JOB),
+    posting: () => Promise.resolve(posting),
+    voice: () => Promise.resolve([]),
+    changes: () => Promise.resolve([]),
+    learn: () => Promise.resolve(),
+    ais: () => Promise.resolve({ connected: theirs.connected ? [ai] : [], spent: {} }),
+    models: () => Promise.resolve(new Map([[ai.id, theirs.model]])),
+    ask: <T>(task: Task<T>) =>
+      (answer === undefined ? task.run(ai).then(({ value }) => value) : answer(task)) as Promise<T>,
+    takesAtMost: 60_000,
+    kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
+  });
+  const services: DocumentServices = {
+    read: () => Promise.resolve(PLANNER),
+    list: () => Promise.resolve([{ id: PLANNER.id, name: PLANNER.name }]),
+    open: (id) => Promise.resolve(id === PLANNER.id ? PLANNER : null),
+    faces: () => Promise.resolve(INTER_FOR_TESTS),
+    chosenTemplate: () => Promise.resolve<TemplateId>('plain'),
+    keepTemplate: () => Promise.resolve(),
+    save: vi.fn(),
+    addResume: vi.fn(),
+    openProfile: vi.fn(),
+    job: () => Promise.resolve(JOB),
+    posting: () => Promise.resolve(posting),
+    tailorings: tailorings({
+      inUse: () => Promise.resolve(PLANNER),
+      profile: () => Promise.resolve(undefined),
+      profiles: () => Promise.resolve([]),
+      entries: () => Promise.resolve([]),
+      job: () => Promise.resolve(undefined),
+      posting: () => Promise.resolve(undefined),
+      ais: () => Promise.resolve({ connected: [], spent: {} }),
+      models: () => Promise.resolve(new Map()),
+      ask: closed,
+      takesAtMost: 60_000,
+      kept: { of: closed, keep: closed, choose: closed, ofProfile: closed },
+    }),
+    storyNames: () => Promise.resolve(new Map()),
+    letters: made,
+  };
+  const render = () => {
+    location.hash = '#/documents/job-1/letter';
+    const host = document.createElement('div');
+    host.style.width = '760px';
+    document.body.append(host);
+    const shown = createRoot(host);
+    root = shown;
+    flushSync(() => {
+      shown.render(createElement(DocumentsPage, services));
+    });
+  };
+  return { render, store, made, ai };
+}
+
+const part = (name: string) => page.getByRole('textbox', { name, exact: true });
+const writeButton = (word: string) =>
+  page.getByRole('button', { name: new RegExp(`^${word}, about [\\d.]+¢$`, 'u') });
+const writing = () =>
+  page.getByText('Your AI is writing your letter. It takes about half a minute.');
+
+/** Keys pressed at the end of a part's words, as someone adding to them does. */
+async function typeAtEnd(name: string, keys: string) {
+  await expect.element(part(name)).toBeVisible();
+  const box = part(name).element() as HTMLTextAreaElement;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+  await userEvent.keyboard(keys);
+}
+
+describe('their AI writing a job’s cover letter', () => {
+  it('says what writing it does and costs, then puts it in the letter’s place', async () => {
+    const gate = later();
+    const { render, store, ai } = show({
+      answer: async (task) => {
+        await gate.promise;
+        return (await task.run(ai)).value;
+      },
+    });
+    render();
+    await expect
+      .element(
+        page.getByText(
+          'Your AI writes your letter from your stories, in your voice, about what this job ' +
+            'asks. Your Anthropic account pays for it.',
+        ),
+      )
+      .toBeVisible();
+    await userEvent.click(writeButton('Write my cover letter'));
+
+    await expect.element(writing()).toBeVisible();
+    await expect.element(writing()).toHaveFocus();
+    await expect.element(part('Greeting')).toHaveAttribute('readonly');
+    await expect.element(part('Paragraph 1')).not.toBeInTheDocument();
+
+    gate.resolve(undefined);
+    await expect
+      .element(part('Paragraph 2'))
+      .toHaveValue('At Northwind Freight I plan delivery routes for 40 drivers.');
+    await expect.element(part('Paragraph 1')).toHaveFocus();
+    await expect.element(part('Greeting')).not.toHaveAttribute('readonly');
+    await expect.element(page.getByText('Your letter is here: 3 paragraphs.')).toBeInTheDocument();
+    await expect
+      .element(
+        page.getByText(
+          'Change any word. What you change is kept, and teaches fillfree how you write.',
+        ),
+      )
+      .toBeVisible();
+    await expect.element(writeButton('Write it again')).toBeVisible();
+    // Nothing of theirs was there, so there's nothing to put back.
+    await expect.element(page.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    expect((await store.of('job-1', PLANNER, STAMP))?.letter.paragraphs).toHaveLength(3);
+  });
+
+  it('puts back what was there with Undo, typed just before the press too', async () => {
+    const { render, store } = show();
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(part('Paragraph 3')).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
+    await expect.element(part('Paragraph 2')).not.toBeInTheDocument();
+    await expect.element(part('Paragraph 1')).toHaveFocus();
+    await vi.waitFor(async () => {
+      const kept = await store.of('job-1', PLANNER, STAMP);
+      expect(kept?.letter.paragraphs.map(({ words }) => words)).toEqual(['I plan routes.']);
+    });
+  });
+
+  it('keeps words typed just before writing it again, never over the new letter', async () => {
+    const { render, store } = show();
+    render();
+    await userEvent.click(writeButton('Write my cover letter'));
+    await typeAtEnd('Paragraph 2', ' Every week.');
+    await userEvent.click(writeButton('Write it again'));
+    await expect.element(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect
+      .element(part('Paragraph 2'))
+      .toHaveValue('At Northwind Freight I plan delivery routes for 40 drivers.');
+    // Past the half second a key waits for the next, the letter kept is still the new one.
+    await new Promise((done) => setTimeout(done, KEEP_AFTER * 2));
+    const kept = await store.of('job-1', PLANNER, STAMP);
+    expect(kept?.letter.paragraphs.map(({ words }) => words)).toEqual(
+      WRITTEN.paragraphs.map(({ words }) => words),
+    );
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(part('Paragraph 2'))
+      .toHaveValue('At Northwind Freight I plan delivery routes for 40 drivers. Every week.');
+  });
+
+  it('takes Undo away once they type in the letter their AI wrote', async () => {
+    const { render, made } = show();
+    // Theirs, kept before the page opens, so there's something to put back.
+    const { letter } = (await made.open('job-1', PLANNER.id)) ?? {};
+    if (letter === undefined) throw new Error('The letter should open.');
+    await made.edit('job-1', PLANNER.id, { frame: letter.frame, words: ['Mine.'] });
+    render();
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await typeAtEnd('Paragraph 3', ' Thank you.');
+    await expect.element(page.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    await expect.element(writeButton('Write it again')).toBeVisible();
+  });
+
+  it('says what failed, with another try at its price, and keeps what was there', async () => {
+    const { render } = show({
+      answer: () => Promise.reject(new ProviderError('overloaded', 'Busy.')),
+    });
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(page.getByText(/Code E\d+\./u)).toBeVisible();
+    await expect.element(writeButton('Try again')).toHaveFocus();
+    await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
+  });
+
+  it('sends nothing where its price went up by the press, and offers it again', async () => {
+    const theirs = { connected: true, model: 'claude-sonnet-5-5' };
+    const { render, ai } = show({ theirs });
+    render();
+    await expect.element(writeButton('Write my cover letter')).toBeVisible();
+    theirs.model = 'claude-opus-5-5';
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect
+      .element(
+        page.getByText('Nothing was sent, as your AI or its price changed since this was shown.'),
+      )
+      .toHaveFocus();
+    await expect.element(writeButton('Write my cover letter')).toBeVisible();
+    expect(ai.requests).toHaveLength(0);
+  });
+
+  it('says none of their AIs can, where none is left by the press', async () => {
+    const theirs = { connected: true, model: 'claude-opus-5-5' };
+    const { render, ai } = show({ theirs });
+    render();
+    await expect.element(writeButton('Write my cover letter')).toBeVisible();
+    theirs.connected = false;
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect
+      .element(page.getByText('None of your AIs can do it now, so nothing was sent.'))
+      .toHaveFocus();
+    expect(ai.requests).toHaveLength(0);
+  });
+
+  it('says the posting has changed since, with writing it again over the letter', async () => {
+    const db = freshDb();
+    const { made } = show({ db });
+    const opened = await made.open('job-1', PLANNER.id);
+    if (opened?.offer === undefined) throw new Error('It should offer writing it.');
+    await made.write('job-1', PLANNER.id, opened.offer);
+    // The posting read again since, over the same store.
+    show({ db, posting: { ...POSTING, stamp: 'b'.repeat(64) } }).render();
+    const said = page.getByText('Your profile or this posting has changed since this was written.');
+    await expect.element(said).toBeVisible();
+    await expect.element(writeButton('Write it again')).toBeVisible();
+    // Over the letter, as it's said before it's read.
+    const over = said.element().compareDocumentPosition(part('Paragraph 1').element());
+    expect(over & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('follows a request started before the page opened', async () => {
+    const gate = later();
+    const { render, made, ai } = show({
+      answer: async (task) => {
+        await gate.promise;
+        return (await task.run(ai)).value;
+      },
+    });
+    const opened = await made.open('job-1', PLANNER.id);
+    if (opened?.offer === undefined) throw new Error('It should offer writing it.');
+    void made.write('job-1', PLANNER.id, opened.offer);
+    render();
+    await expect.element(writing()).toBeVisible();
+    gate.resolve(undefined);
+    await expect.element(part('Paragraph 3')).toHaveValue('I’d be glad to talk about the role.');
+  });
+
+  it('says where Undo can’t keep the letter as it was, and shows it all the same', async () => {
+    const { render } = show({ unkept: true });
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t keep your letter as it was. It holds until you leave this page. ' +
+            'Code E149.',
+        ),
+      )
+      .toBeVisible();
+  });
+});
