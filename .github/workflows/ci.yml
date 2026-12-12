@@ -88,8 +88,18 @@ jobs:
         uses: ./.github/actions/browsers
         with:
           browsers: ${{ matrix.browser }}
+      # The runner's memory each second the tests run, so a page that crashes "out of memory"
+      # can be told from one that crashed for another cause (`scripts/ci/memory.ts`).
+      - if: steps.plan.outputs.run == 'true'
+        run: nohup pnpm --silent ci:memory watch "$RUNNER_TEMP/memory.txt" > /dev/null 2>&1 &
       - if: steps.plan.outputs.run == 'true'
         run: pnpm ci:changed ${{ matrix.browser }} --shard ${{ matrix.shard }}
+      - name: The runner's memory while the tests ran
+        if: always() && steps.plan.outputs.run == 'true'
+        run: |
+          pnpm --silent ci:memory report "$RUNNER_TEMP/memory.txt"
+          sudo dmesg | grep -i -E 'out of memory|oom-kill|killed process' ||
+            echo 'The kernel killed nothing for memory.'
 
   builds:
     name: Builds for Chrome, Edge and Firefox
