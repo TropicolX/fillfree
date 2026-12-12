@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react';
+import type { Saved, Saving } from './saving';
+
+/** A job open beside the panel: its tab, the frame it's read in, and its address. */
+export interface JobBeside {
+  tabId: number;
+  /** The name of the frame whose script reads it; its top frame where there's none. */
+  frame?: string;
+  /** Where its application is kept, and looked up. */
+  address: string;
+}
+
+/** Where a press of "Save this job" has got to. */
+export type Pressed = { is: 'ready' } | { is: 'saving' } | Saved;
+
+export interface SaveJob {
+  /** Whether there's a job to save, and saving to do it. */
+  offered: boolean;
+  /** Its application's ID where it's kept, `null` where it isn't, unknown until looked up. */
+  kept: string | null | undefined;
+  pressed: Pressed;
+  save: () => void;
+  /** "Done" on the saved job: the panel as it was, with the job kept. */
+  done: () => void;
+}
+
+interface State {
+  key: string | undefined;
+  kept: string | null | undefined;
+  pressed: Pressed;
+}
+
+const READY: Pressed = { is: 'ready' };
+const fresh = (key: string | undefined): State => ({
+  key,
+  kept: undefined,
+  pressed: READY,
+});
+
+/**
+ * Saving the job open beside the panel (SPEC 4.11): whether it's kept, looked up from its address
+ * alone, and a press's way from "Saving…" to the job saved or what went wrong. Another job, or
+ * none, starts afresh; an answer about one that's gone is dropped.
+ */
+export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefined): SaveJob {
+  const key =
+    saving === undefined || job === undefined
+      ? undefined
+      : `${String(job.tabId)} ${job.frame ?? ''} ${job.address}`;
+  const [state, setState] = useState<State>(() => fresh(key));
+  const shown = state.key === key ? state : fresh(key);
+  if (state.key !== key) setState(shown);
+  const address = job?.address;
+  useEffect(() => {
+    if (key === undefined || saving === undefined || address === undefined) return undefined;
+    let current = true;
+    const found = (kept: string | null) => {
+      if (current) setState((was) => (was.key === key ? { ...was, kept } : was));
+    };
+    saving.keptAt(address).then(
+      (id) => {
+        found(id ?? null);
+      },
+      // Unknown, it's offered: saving again joins what's kept.
+      () => {
+        found(null);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [key, saving, address]);
+  return {
+    offered: key !== undefined,
+    kept: shown.kept,
+    pressed: shown.pressed,
+    save: () => {
+      if (saving === undefined || job === undefined) return;
+      setState((was) => ({ ...was, pressed: { is: 'saving' } }));
+      void saving.save(job.tabId, job.frame).then((pressed) => {
+        setState((was) => (was.key === key ? { ...was, pressed } : was));
+      });
+    },
+    done: () => {
+      setState((was) =>
+        was.pressed.is === 'saved' ? { ...was, kept: was.pressed.job.id, pressed: READY } : was,
+      );
+    },
+  };
+}

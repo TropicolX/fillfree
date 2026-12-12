@@ -5,7 +5,6 @@ import { browser } from 'wxt/browser';
 import { Highlighter, PanelLogo } from '../ui/components/Brand';
 import { Button } from '../ui/components/Button';
 import { EmptyState } from '../ui/components/States';
-import { linkedInJobAddress } from '../page/posting/linkedin-job';
 import type { AgentPanel, AgentShown } from './panel/agent-panel';
 import { AgentView } from './panel/AgentView';
 import type { Application } from './panel/application';
@@ -114,8 +113,6 @@ export function SidePanel({
         )}
         {applying.state.is === 'ready' && seen.is === 'ask' && (
           <AskHere
-            // Another job open starts afresh, from whether it's kept.
-            key={`${String(seen.tabId)} ${linkedInJobAddress(seen.page) ?? seen.page}`}
             tabId={seen.tabId}
             page={seen.page}
             saving={saving}
