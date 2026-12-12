@@ -39,12 +39,20 @@ const BROWSER = new RegExp(
   'i',
 );
 
-/** The megabytes the browser's processes hold, from `ps -e -o rss=,comm=`: names only. */
-export function browserMbOf(ps: string): number {
+/** A process's proportional set size in kB, from its `/proc/<pid>/smaps_rollup`; none as 0. */
+export const pssKbOf = (rollup: string): number =>
+  Number(/^Pss:\s+(\d+) kB/m.exec(rollup)?.[1] ?? 0);
+
+/**
+ * The megabytes the browser's processes hold, found by name in `ps -e -o pid=,comm=` (names only),
+ * each by its proportional set size (`pssKbOf`), so the pages they share are counted once in all,
+ * not once a process.
+ */
+export function browserMbOf(ps: string, pssOf: (pid: number) => number): number {
   let kb = 0;
   for (const line of ps.split('\n')) {
     const match = /^\s*(\d+)\s+(.+)$/.exec(line);
-    if (match !== null && BROWSER.test(match[2] ?? '')) kb += Number(match[1]);
+    if (match !== null && BROWSER.test(match[2] ?? '')) kb += pssOf(Number(match[1]));
   }
   return Math.round(kb / 1024);
 }
@@ -86,7 +94,7 @@ export function report(samples: readonly Sample[], totalMb: number, cores: numbe
     `The runner has ${String(totalMb)} MB and ${String(cores)} cores; ` +
       `${String(samples.length)} seconds sampled.`,
     `Least left: ${String(least.availableMb)} MB, at ${String(least.second)}s.`,
-    `Most the browser held: ${String(most.browserMb)} MB, at ${String(most.second)}s.`,
+    `Most the browser held (PSS): ${String(most.browserMb)} MB, at ${String(most.second)}s.`,
   ].join('\n');
 }
 
@@ -95,9 +103,20 @@ function watch(file: string) {
   const began = Date.now();
   setInterval(() => {
     const { availableMb } = memoryOf(readFileSync('/proc/meminfo', 'utf8'));
-    const ps = execFileSync('ps', ['-e', '-o', 'rss=,comm='], { encoding: 'utf8' });
+    const ps = execFileSync('ps', ['-e', '-o', 'pid=,comm='], { encoding: 'utf8' });
+    // A process gone between the list and the read holds nothing.
+    const pssOf = (pid: number) => {
+      try {
+        return pssKbOf(readFileSync(`/proc/${String(pid)}/smaps_rollup`, 'utf8'));
+      } catch {
+        return 0;
+      }
+    };
     const second = Math.round((Date.now() - began) / 1000);
-    appendFileSync(file, `${String(second)} ${String(availableMb)} ${String(browserMbOf(ps))}\n`);
+    appendFileSync(
+      file,
+      `${String(second)} ${String(availableMb)} ${String(browserMbOf(ps, pssOf))}\n`,
+    );
   }, 1000);
 }
 
