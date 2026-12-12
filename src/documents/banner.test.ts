@@ -4,13 +4,16 @@ import { banner } from './banner';
 import type { PlacedRule, PlacedText } from './flow';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { A4, pagesOf, type Page } from './pages';
-import { plain } from './plain';
+import { plain, type Faces, type SetResume } from './plain';
 import { LINNEA } from './resume.fixture';
+
+/** A template, or Plain, as it sets a profile in one typeface's faces. */
+type Sets = (profile: Profile, faces: Faces) => SetResume;
 
 const NAVY = '#1f3b57';
 const WHITE = '#ffffff';
 
-const pagesIn = (template: typeof banner, profile: Profile = LINNEA): readonly Page[] => {
+const pagesIn = (template: Sets, profile: Profile = LINNEA): readonly Page[] => {
   const { layout, flows } = template(profile, INTER_FOR_TESTS);
   const { pages, overflow } = pagesOf(layout, flows);
   expect(overflow).toEqual([]);

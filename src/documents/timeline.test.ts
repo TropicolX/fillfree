@@ -3,15 +3,18 @@ import { Profile } from '../profiles/profile';
 import type { PlacedRule, PlacedText } from './flow';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { A4, pagesOf, type Page } from './pages';
-import { plain } from './plain';
+import { plain, type Faces, type SetResume } from './plain';
 import { LINNEA } from './resume.fixture';
 import { timeline } from './timeline';
+
+/** A template, or Plain, as it sets a profile in one typeface's faces. */
+type Sets = (profile: Profile, faces: Faces) => SetResume;
 
 /** The frame's left edge, and where each section's text starts. */
 const EDGE = 54;
 const TEXT = EDGE + 112;
 
-const pagesIn = (template: typeof timeline, profile: Profile = LINNEA): readonly Page[] => {
+const pagesIn = (template: Sets, profile: Profile = LINNEA): readonly Page[] => {
   const { layout, flows } = template(profile, INTER_FOR_TESTS);
   const { pages, overflow } = pagesOf(layout, flows);
   expect(overflow).toEqual([]);

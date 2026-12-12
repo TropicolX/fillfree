@@ -111,6 +111,12 @@ export const PLAIN: Look = {
   rule: 0.6,
 };
 
+/**
+ * What a template sets under its header, in its faces and look: a resume's sections where it's
+ * not given, or another document's text, such as a cover letter's.
+ */
+export type Content = (faces: Faces, look: Look) => readonly Block[];
+
 /** A page's margins, in points: at its left and right, and at its top and foot. */
 export interface Margins {
   readonly sides: number;
@@ -129,12 +135,14 @@ export interface Parts {
   readonly body: readonly Block[];
 }
 
-/** `profile`'s parts as Plain sets them, in `faces`, in `look`. */
+/** `profile`'s parts as Plain sets them, in `faces`, in `look`, `content` under its header. */
 export function partsOf(
   profile: Profile,
-  { regular, bold, display = bold }: Faces,
+  faces: Faces,
   look: Look = PLAIN,
+  content?: Content,
 ): Parts {
+  const { regular, bold, display = bold } = faces;
   const run = (text: string, face: Face, { size }: Type, link?: string, colour?: Colour): Run => ({
     text,
     face,
@@ -318,7 +326,7 @@ export function partsOf(
   const uncategorised = categories.get('') ?? [];
   categories.delete('');
 
-  const body: Block[] = [
+  const sections = (): Block[] => [
     ...section(
       'Summary',
       profile.summary === ''
@@ -428,20 +436,21 @@ export function partsOf(
     ),
   ];
 
-  return { header, body };
+  return { header, body: content === undefined ? sections() : content(faces, look) };
 }
 
 /**
  * `profile` set as Plain sets it, in `faces`: one frame, its header at the top; or in another look,
- * inside other margins.
+ * inside other margins, or with other `content` under its header.
  */
 export function plain(
   profile: Profile,
   faces: Faces,
   look: Look = PLAIN,
   { sides, ends }: Margins = MARGINS,
+  content?: Content,
 ): SetResume {
-  const { header, body } = partsOf(profile, faces, look);
+  const { header, body } = partsOf(profile, faces, look, content);
   const paper = paperFor(profile);
   const frame = {
     x: sides,

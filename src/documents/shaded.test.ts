@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Block, PlacedRule, PlacedText } from './flow';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { A4, pagesOf, type Page } from './pages';
-import { partsOf, plain } from './plain';
+import type { Profile } from '../profiles/profile';
+import { partsOf, plain, type Faces, type SetResume } from './plain';
 import { LINNEA } from './resume.fixture';
 import { SHADED, shaded } from './shaded';
+
+/** A template, or Plain, as it sets a profile in one typeface's faces. */
+type Sets = (profile: Profile, faces: Faces) => SetResume;
 
 const GREY = '#ebebeb';
 
@@ -18,7 +22,7 @@ const HEADINGS = [
   'Languages',
 ];
 
-const pagesIn = (template: typeof shaded): readonly Page[] => {
+const pagesIn = (template: Sets): readonly Page[] => {
   const { layout, flows } = template(LINNEA, INTER_FOR_TESTS);
   const { pages, overflow } = pagesOf(layout, flows);
   expect(overflow).toEqual([]);

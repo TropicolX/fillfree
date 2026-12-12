@@ -2,7 +2,7 @@ import type { Profile } from '../profiles/profile';
 import { NAVY, WHITE } from './colours';
 import { depthOf, type Frame } from './flow';
 import { paperFor } from './pages';
-import { PLAIN, partsOf, type Faces, type SetResume } from './plain';
+import { PLAIN, partsOf, type Content, type Faces, type SetResume } from './plain';
 
 /*
  * Banner, the second resume template: Plain's parts, its header in white on a band of navy across
@@ -18,14 +18,14 @@ const BELOW = 24;
 /** From the band's foot to the first section's heading. */
 const UNDER = 24;
 
-/** `profile` set as Banner sets it, in `faces`. */
-export function banner(profile: Profile, faces: Faces): SetResume {
-  const { header, body } = partsOf(profile, faces, {
-    ...PLAIN,
-    header: WHITE,
-    headings: NAVY,
-    rule: 1,
-  });
+/** `profile` set as Banner sets it, in `faces`, with `content` under its header if it's given. */
+export function banner(profile: Profile, faces: Faces, content?: Content): SetResume {
+  const { header, body } = partsOf(
+    profile,
+    faces,
+    { ...PLAIN, header: WHITE, headings: NAVY, rule: 1 },
+    content,
+  );
   const paper = paperFor(profile);
   const width = paper.width - 2 * SIDES;
   // The band is as deep as the header it's behind, however many lines that wraps to.

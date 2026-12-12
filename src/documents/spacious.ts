@@ -1,5 +1,5 @@
 import type { Profile } from '../profiles/profile';
-import { PLAIN, plain, type Faces, type Look, type SetResume } from './plain';
+import { PLAIN, plain, type Content, type Faces, type Look, type SetResume } from './plain';
 
 /*
  * Spacious, the sixth resume template: Plain's parts and order, larger and further apart inside
@@ -22,6 +22,6 @@ export const SPACIOUS: Look = {
 };
 
 /** `profile` set as Spacious sets it, in `faces`. */
-export function spacious(profile: Profile, faces: Faces): SetResume {
-  return plain(profile, faces, SPACIOUS, { sides: 60, ends: 56 });
+export function spacious(profile: Profile, faces: Faces, content?: Content): SetResume {
+  return plain(profile, faces, SPACIOUS, { sides: 60, ends: 56 }, content);
 }

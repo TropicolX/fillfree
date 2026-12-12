@@ -1,5 +1,5 @@
 import type { Profile } from '../profiles/profile';
-import { PLAIN, plain, type Faces, type SetResume } from './plain';
+import { PLAIN, plain, type Content, type Faces, type SetResume } from './plain';
 
 /*
  * Timeline, the third resume template: Plain's header and headings, each section's text set in
@@ -12,6 +12,6 @@ import { PLAIN, plain, type Faces, type SetResume } from './plain';
 const COLUMN = 112;
 
 /** `profile` set as Timeline sets it, in `faces`. */
-export function timeline(profile: Profile, faces: Faces): SetResume {
-  return plain(profile, faces, { ...PLAIN, column: COLUMN });
+export function timeline(profile: Profile, faces: Faces, content?: Content): SetResume {
+  return plain(profile, faces, { ...PLAIN, column: COLUMN }, undefined, content);
 }

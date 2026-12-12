@@ -1,6 +1,6 @@
 import type { Profile } from '../profiles/profile';
 import { WINE } from './colours';
-import { PLAIN, plain, type Faces, type SetResume } from './plain';
+import { PLAIN, plain, type Content, type Faces, type SetResume } from './plain';
 
 /*
  * Accent, the seventh resume template: Plain, with the name, each section's heading and the rule
@@ -9,6 +9,12 @@ import { PLAIN, plain, type Faces, type SetResume } from './plain';
  */
 
 /** `profile` set as Accent sets it, in `faces`. */
-export function accent(profile: Profile, faces: Faces): SetResume {
-  return plain(profile, faces, { ...PLAIN, name: WINE, headings: WINE, rule: 1 });
+export function accent(profile: Profile, faces: Faces, content?: Content): SetResume {
+  return plain(
+    profile,
+    faces,
+    { ...PLAIN, name: WINE, headings: WINE, rule: 1 },
+    undefined,
+    content,
+  );
 }
