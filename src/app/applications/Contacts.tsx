@@ -24,9 +24,10 @@ import styles from './application.module.css';
  * its place. One form is open at a time: adding one, or editing one in its row's place. A change
  * is kept as it's saved, the form closing at once; one that can't be kept opens the form again
  * with what was written, and says so under the part, with its code. A deleted one goes with a
- * toast whose "Undo" gives it back where it stood. Focus follows a contact to its menu where it
- * shows; where it doesn't, it goes to the menu of the contact that took its place, else "Add a
- * contact"; and to the first field that's wrong where a form can't be saved as it is.
+ * toast whose "Undo" gives it back where it stood. An edit whose contact goes, as in another tab,
+ * shows in place of "Add a contact", and is saved as a new one. Focus follows a contact to its
+ * menu where it shows; where it doesn't, it goes to the menu of the contact that took its place,
+ * else "Add a contact"; and to the first field that's wrong where a form can't be saved as it is.
  */
 
 /** The form that's open: adding one, or editing the one with `id`. */
@@ -103,8 +104,8 @@ export function Contacts({
   };
 
   /** Logs why a change wasn't kept, says so under the part, and opens its form again. */
-  const unkept = (form: Open, cause: unknown) => {
-    if (form.id === undefined) logger.error('Applications: a contact couldn’t be added', cause);
+  const unkept = (form: Open, adding: boolean, cause: unknown) => {
+    if (adding) logger.error('Applications: a contact couldn’t be added', cause);
     else logger.error('Applications: a contact couldn’t be changed', cause);
     follow.current = undefined;
     setFailed(ERRORS.contactUnsaved);
@@ -120,8 +121,9 @@ export function Contacts({
       return;
     }
     const was = form.id === undefined ? undefined : contacts.find((each) => each.id === form.id);
-    if (form.id !== undefined && (was === undefined || same(was, checked.contact))) {
-      close(was?.id);
+    // An edit whose contact is gone is kept as a new one.
+    if (was !== undefined && same(was, checked.contact)) {
+      close(was.id);
       return;
     }
     follow.current =
@@ -143,11 +145,19 @@ export function Contacts({
             ? await changes.add(id, 'contacts', checked.contact)
             : await changes.replace(id, 'contacts', { id: was.id, ...checked.contact });
       } catch (error) {
-        unkept(form, error);
+        unkept(form, was === undefined, error);
         return;
       }
       if (kept === undefined || kept === false) {
-        unkept(form, new Error('The application is gone from the tracker, or holds 50 already.'));
+        unkept(
+          form,
+          was === undefined,
+          new Error(
+            was === undefined
+              ? 'The application is gone from the tracker, or holds 50 already.'
+              : 'The contact is gone from the application, or the application from the tracker.',
+          ),
+        );
         return;
       }
       setFailed(undefined);
@@ -188,7 +198,8 @@ export function Contacts({
     showToast({ text: 'Contact deleted.', undo });
   };
 
-  // One form is open at a time, adding one or in a row's place.
+  // One form is open at a time, adding one or in a row's place while that contact is listed.
+  const inRow = open?.id !== undefined && has(contacts, open.id);
   const form = open && (
     <ContactForm
       draft={open.draft}
@@ -232,7 +243,7 @@ export function Contacts({
           )}
         </ul>
       )}
-      {open !== undefined && open.id === undefined ? (
+      {open !== undefined && !inRow ? (
         form
       ) : contacts.length >= MOST_CONTACTS ? (
         <p className={styles['none']}>An application keeps up to 50 contacts.</p>

@@ -436,6 +436,64 @@ describe('an application’s contacts', () => {
     });
   });
 
+  it('keeps an edit whose contact is deleted elsewhere, in place of "Add a contact", as a new one', async () => {
+    const { add, replace, take } = show({ contacts: [ADA, BEN] });
+
+    await pick('Ada Okafor', 'Edit');
+    await named('Role').fill('Head of talent');
+    // Deleted in another tab while the form is open.
+    await take('a1', 'contacts', 'ada');
+    await expect.element(named('Role')).toHaveValue('Head of talent');
+    await expect.element(opener()).not.toBeInTheDocument();
+
+    await page.getByRole('button', { name: 'Save contact' }).click();
+    await expect.element(page.getByText('Head of talent')).toBeVisible();
+    expect(replace).not.toHaveBeenCalled();
+    expect(add).toHaveBeenCalledWith('a1', 'contacts', {
+      name: 'Ada Okafor',
+      role: 'Head of talent',
+      email: 'ada@northwind.example',
+      phone: '+44 20 7946 0000',
+      link: 'https://www.linkedin.com/in/ada-okafor/',
+    });
+    await expect.element(opener()).toHaveFocus();
+  });
+
+  it('opens an edit whose contact went as it was saved in place of "Add a contact", saying why', async () => {
+    const { add } = show({
+      contacts: [ADA, BEN],
+      // Deleted in another tab as the edit was saved.
+      replace: (kept, set) => () => {
+        set(kept().filter((each) => each.id !== 'ada'));
+        return Promise.resolve(false);
+      },
+    });
+
+    await pick('Ada Okafor', 'Edit');
+    await named('Role').fill('Head of talent');
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save that contact. Try again.');
+    await expect.element(named('Role')).toHaveValue('Head of talent');
+    expect(logged).toEqual([
+      {
+        level: 'error',
+        message: 'Applications: a contact couldn’t be changed',
+        cause: 'The contact is gone from the application, or the application from the tracker.',
+      },
+    ]);
+
+    await page.getByRole('button', { name: 'Save contact' }).click();
+    await expect.element(page.getByText('Head of talent')).toBeVisible();
+    expect(add).toHaveBeenCalledWith(
+      'a1',
+      'contacts',
+      expect.objectContaining({ name: 'Ada Okafor', role: 'Head of talent' }),
+    );
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('deletes a contact with a toast, focus going to the next one’s menu, and Undo gives it back', async () => {
     const { take, giveBack } = show({ contacts: [ADA, BEN, CHI] });
 
