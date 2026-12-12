@@ -20,6 +20,14 @@ export const STAGES = [
   'rejected',
   'withdrawn',
 ] as const;
+export type Stage = (typeof STAGES)[number];
+
+/** A move the person made on the board: the stage it went to, and when. */
+export const Move = z.object({ to: z.enum(STAGES), at: Moment });
+export type Move = z.infer<typeof Move>;
+
+/** As many moves as a record keeps: the latest, as its history shows them. */
+export const MOST_MOVES = 200;
 
 /**
  * Where an answer came from, as the agent read it (SPEC 2.4: "every answer shows which entry it
@@ -71,6 +79,11 @@ export const ApplicationRecord = z.object({
    */
   profile: z.object({ id: z.string().min(1), name: z.string().min(1).max(80) }).optional(),
   stage: z.enum(STAGES).default('saved'),
+  /**
+   * Each move the person made on the board, the latest last, for the application's history. A
+   * record kept before has none.
+   */
+  moves: z.array(Move).max(MOST_MOVES).default([]),
   /** Who filled it last: fillfree's agent, or the person with fillfree's panel. */
   by: z.enum(['agent', 'panel']),
   documents: z.array(Document).max(10).default([]),

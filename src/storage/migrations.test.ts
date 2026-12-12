@@ -150,6 +150,38 @@ describe('AppDb', () => {
     });
   });
 
+  it('gives each record kept before version 22 no moves, and keeps one that has them', async () => {
+    const name = crypto.randomUUID();
+    const v21 = new AppDb(name, MIGRATIONS.slice(0, 21));
+    const record = {
+      id: 'r1',
+      createdAt: 1,
+      updatedAt: 1,
+      address: 'https://jobs.lever.co/northwind/1/apply',
+      title: 'Fleet Planner',
+      stage: 'applied',
+      by: 'agent',
+      documents: [],
+      answers: [],
+    };
+    await v21.table('records').bulkAdd([
+      record,
+      {
+        ...record,
+        id: 'r2',
+        address: 'https://jobs.lever.co/northwind/2/apply',
+        moves: [{ to: 'applied', at: 3 }],
+      },
+    ]);
+    v21.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(await upgraded.records.get('r1')).toEqual({ ...record, moves: [] });
+    expect((await upgraded.records.get('r2'))?.moves).toEqual([{ to: 'applied', at: 3 }]);
+  });
+
   it('leaves the profile in use unset where no resume was read', async () => {
     const name = crypto.randomUUID();
     const v16 = new AppDb(name, MIGRATIONS.slice(0, 16));
