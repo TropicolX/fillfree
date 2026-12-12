@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { describeError, type ErrorAction } from '../../ai/error-messages';
-import { ProviderError, toProviderError } from '../../ai/errors';
+import { toProviderError } from '../../ai/errors';
 import { OfferChanged, type Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import { ERRORS, withCode } from '../../errors/errors';
@@ -131,10 +131,7 @@ export function useAgain({
             });
             return;
           }
-          // Their AI logs its own failures; anything else is logged with its cause here.
-          if (!(error instanceof ProviderError)) {
-            logger.error('Documents: a paragraph couldn’t be written again', error);
-          }
+          logger.error('Documents: a paragraph couldn’t be written again', error);
           // Asked before the page opened by an AI that's gone since: there's none to try again on.
           if (offer === undefined) {
             done(undefined);

@@ -267,8 +267,7 @@ describe('their AI’s part in a job’s resume', () => {
 
     await userEvent.click(again);
     await expect.element(page.getByText('3 of 5 in use')).toBeVisible();
-    // Their AI logs its own failures.
-    expect(logged).not.toContainEqual({
+    expect(logged).toContainEqual({
       level: 'error',
       message: 'Documents: a resume couldn’t be tailored',
     });

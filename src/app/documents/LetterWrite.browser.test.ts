@@ -96,7 +96,9 @@ interface World {
   theirs?: Theirs;
   held?: Held;
   /** How their AI answers, where it isn't with `WRITTEN`; `ai` is the scripted one. */
-  answer?: (task: Task<unknown>, ai: Provider) => Promise<unknown>;
+  answer?: (task: Task<unknown>, ai: Provider, signal: AbortSignal) => Promise<unknown>;
+  /** The longest their AI may take, in milliseconds. */
+  takesAtMost?: number;
   /** Where nothing can be kept. */
   unkept?: boolean;
   posting?: KeptPosting;
@@ -127,6 +129,7 @@ function show({
   db = freshDb(),
   script = [WRITTEN, WRITTEN, WRITTEN],
   unread = { now: false },
+  takesAtMost = 60_000,
 }: World = {}) {
   const store = new KeptLetters(db);
   const closed = () => Promise.reject(new Error('The database is closed.'));
@@ -154,11 +157,11 @@ function show({
     learn: () => Promise.resolve(),
     ais: () => Promise.resolve({ connected: theirs.connected ? [ai] : [], spent: {} }),
     models: () => Promise.resolve(new Map([[ai.id, theirs.model]])),
-    ask: <T>(task: Task<T>) =>
+    ask: <T>(task: Task<T>, signal: AbortSignal) =>
       (answer === undefined
         ? task.run(ai).then(({ value }) => value)
-        : answer(task, ai)) as Promise<T>,
-    takesAtMost: 60_000,
+        : answer(task, ai, signal)) as Promise<T>,
+    takesAtMost,
     kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
   });
   const services: DocumentServices = {
@@ -327,8 +330,7 @@ describe('their AI writing a job’s cover letter', () => {
     await expect.element(page.getByText(/Code E\d+\./u)).toBeVisible();
     await expect.element(writeButton('Try again')).toHaveFocus();
     await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
-    // Their AI logs its own failures.
-    expect(logged).not.toContainEqual({
+    expect(logged).toContainEqual({
       level: 'error',
       message: 'Documents: a cover letter couldn’t be written',
     });
@@ -342,6 +344,39 @@ describe('their AI writing a job’s cover letter', () => {
     await expect
       .element(page.getByText(/^Anthropic couldn't handle that request\./u))
       .toBeVisible();
+    await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be written',
+    });
+  });
+
+  it('says it took too long, and logs why', async () => {
+    const { render } = show({
+      takesAtMost: 50,
+      answer: (_task, _ai, signal) =>
+        new Promise((_done, fail) => {
+          signal.addEventListener('abort', () => {
+            fail(new Error('Stopped at the time limit.'));
+          });
+        }),
+    });
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(writeButton('Try again')).toHaveFocus();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be written',
+    });
+  });
+
+  it('says it came back empty, and logs why', async () => {
+    const { render } = show({ script: [{ ...WRITTEN, paragraphs: [] }] });
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(page.getByRole('link', { name: 'Report it' })).toBeVisible();
     await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
     expect(logged).toContainEqual({
       level: 'error',
@@ -724,7 +759,7 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
       .element(part('Paragraph 2'))
       .toHaveValue('At Northwind Freight I plan delivery routes for 40 drivers.');
     await expect.element(part('Paragraph 2')).not.toHaveAttribute('readonly');
-    expect(logged).not.toContainEqual({
+    expect(logged).toContainEqual({
       level: 'error',
       message: 'Documents: a paragraph couldn’t be written again',
     });
