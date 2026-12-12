@@ -176,6 +176,7 @@ describe('AppDb', () => {
       'reads',
       'records',
       'settings',
+      'tailorings',
       'usage',
     ]);
   });
@@ -222,6 +223,21 @@ describe('AppDb', () => {
 
     expect(upgraded.verno).toBe(LATEST);
     expect(await upgraded.reads.count()).toBe(0);
+    expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
+  });
+
+  it('gains the table of tailorings on upgrade, with everything else as it was', async () => {
+    const name = crypto.randomUUID();
+    const v19 = new AppDb(name, MIGRATIONS.slice(0, 19));
+    await v19.table('settings').put({ key: 'theme', value: 'dark' });
+    expect(v19.tables.map((table) => table.name)).not.toContain('tailorings');
+    v19.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(upgraded.verno).toBe(LATEST);
+    expect(await upgraded.tailorings.count()).toBe(0);
     expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
   });
 

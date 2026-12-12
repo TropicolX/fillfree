@@ -161,6 +161,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 18, stores: { postings: 'jobId' } },
   // Their AI's closer read of a job, by the job and the profile it read: none until one's asked.
   { version: 19, stores: { reads: 'key' } },
+  // A resume tailored to a job, by the job and the profile, listed by the profile: none until one's
+  // tailored.
+  { version: 20, stores: { tailorings: 'key, profileId' } },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */
