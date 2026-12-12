@@ -196,6 +196,9 @@ describe('the traceability check (SPEC 2.4)', () => {
       { kind: 'unsaid', what: 'SQL' },
       { kind: 'unsaid', what: 'TideLog' },
     ]);
+    expect(flagged('Planned routes on one tool: Kubernetes')).toEqual([
+      { kind: 'unsaid', what: 'Kubernetes' },
+    ]);
     expect(flagged('Route planner. Known for calm rotas.', { part: 'summary' })).toEqual([]);
     expect(flagged('Planned 45 routes, then 45 more')).toEqual([{ kind: 'figure', what: '45' }]);
     expect(flagged('One of three planners of delivery routes for 40 drivers')).toEqual([]);

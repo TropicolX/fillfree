@@ -39,8 +39,11 @@ const SIZES: readonly RegExp[] = [
 const QUALIFICATIONS =
   /\b(bachelor|master|doctorate|ph\.?d|mba|degree|diploma|certified|licensed|chartered)\b/gi;
 
-/** Each sentence of a line, so a capital starting one isn't taken for a name. */
-const sentencesOf = (line: string) => line.split(/(?<=[.!?:;])\s+|\n+/);
+/**
+ * Each sentence of a line, so a capital starting one isn't taken for a name. A colon or a
+ * semicolon doesn't end one, as what follows it is often a name ("on one tool: Kubernetes").
+ */
+const sentencesOf = (line: string) => line.split(/(?<=[.!?])\s+|\n+/);
 
 /**
  * The names in a sentence: each word with a capital past its first word, and its first word
