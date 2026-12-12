@@ -3,11 +3,12 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { createClient } from '../messaging/protocol';
 import { listen, runtimeTransport } from '../messaging/transports';
 import { pageHandlers } from '../page/answer';
-import { MARKS_LINE, MarksAsked, PageContract, PageNews } from '../page/contract';
+import { HandSends, MARKS_LINE, MarksAsked, PageContract, PageNews } from '../page/contract';
+import { watchHandSends } from '../page/hand-sends';
 import { marksOn } from '../page/layer/marks';
 import { ElementIds } from '../page/snapshot/ids';
 import { watchTurns } from '../page/turns';
-import { APPLICATION_PAGES, ASK_FIRST_PAGES } from '../permissions/hosts';
+import { APPLICATION_PAGES, ASK_FIRST_PAGES, isApplicationPage } from '../permissions/hosts';
 
 /**
  * fillfree's script on an application page (SPEC 2.6): it answers fillfree's own pages, reads the
@@ -26,6 +27,10 @@ import { APPLICATION_PAGES, ASK_FIRST_PAGES } from '../permissions/hosts';
  * Once it has read its page, it watches for another page of the form in place of that one, at
  * the same address, and tells fillfree's own pages when there is: the browser says nothing of
  * it, as it does when a page loads or its address changes.
+ *
+ * On a board's page it listens for the person's own press of a send, and tells the background
+ * when the page says the application went (SPEC 4.11). Not on LinkedIn, where it fills only what
+ * the person asks (SPEC 2.6).
  */
 export default defineContentScript({
   matches: [...APPLICATION_PAGES, ...ASK_FIRST_PAGES],
@@ -62,5 +67,13 @@ export default defineContentScript({
         if (lines === 0) marks.clear();
       });
     });
+    if (isApplicationPage(location.href)) {
+      const ask = createClient(HandSends, runtimeTransport);
+      watchHandSends(document, {
+        pressed: (at) => ask('pressedSend', at),
+        watchFor: async () => (await ask('watchFor', {})).for,
+        went: () => ask('sawSent', {}),
+      });
+    }
   },
 });

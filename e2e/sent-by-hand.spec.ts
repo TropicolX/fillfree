@@ -1,0 +1,145 @@
+import type { Page, Worker } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { ASHBY, askPage, GREENHOUSE, LEVER, openStandIn, type StandIn, WORKDAY } from './sites';
+import { putRecord, readStore } from './storage';
+
+/*
+ * An application the person sends themselves on a board's stand-in (SPEC 4.11): their own press
+ * of its send, then the page, or the one the tab moves to, saying it went. fillfree's script
+ * hears the press and the page's words, and the tracker keeps the application at Applied, sent
+ * by them. The real extension, its script on the page and its background.
+ */
+
+/** Every application the tracker keeps, read from one of fillfree's pages. */
+async function recordsOn(page: Page): Promise<Record<string, unknown>[]> {
+  const keys = ((await readStore(page, 'fillfree', 'records')) ?? []) as string[];
+  return Promise.all(
+    keys.map(async (key) => (await readStore(page, 'fillfree', 'records', key)) as never),
+  );
+}
+
+/** Opens a stand-in in a tab of its own, once fillfree's script there answers. */
+async function openForm(page: Page, worker: Worker, site: StandIn): Promise<Page> {
+  const job = await page.context().newPage();
+  await openStandIn(job, site);
+  await expect
+    .poll(() => askPage(worker, site, 'readSent').catch(() => undefined))
+    .toMatchObject({ ok: true });
+  return job;
+}
+
+/** Sends the application on a stand-in as a person does: the page's own button, pressed. */
+async function sendByHand(job: Page, site: StandIn): Promise<void> {
+  if (site === GREENHOUSE) {
+    // Its checks on the questions left empty aren't what's tested here.
+    await job.evaluate(() => {
+      (document.getElementById('application-form') as HTMLFormElement).noValidate = true;
+    });
+    await job.getByRole('button', { name: 'Submit application' }).click();
+  } else if (site === LEVER) {
+    await job.getByRole('button', { name: 'Submit application' }).click();
+  } else if (site === ASHBY) {
+    await job.getByRole('button', { name: 'Submit Application' }).click();
+  } else {
+    const submit = job.getByRole('button', { name: 'Submit', exact: true });
+    while (!(await submit.isVisible())) {
+      await job.getByRole('button', { name: 'Save and Continue' }).click();
+    }
+    await submit.click();
+  }
+}
+
+/** What each stand-in's page says once it went. */
+const WENT: [StandIn, string][] = [
+  [GREENHOUSE, 'Your application has been submitted.'],
+  [LEVER, 'Application submitted!'],
+  [ASHBY, 'Thank you for applying'],
+  [WORKDAY, 'Application Submitted'],
+];
+
+test('an application sent by hand on Greenhouse, Lever, Ashby or Workday is kept at Applied, sent by them', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+
+  for (const [site, words] of WENT) {
+    const job = await openForm(page, serviceWorker, site);
+    await sendByHand(job, site);
+    // Lever's on the page the tab moves to, the rest in the form's place.
+    await expect(job.getByRole('heading', { name: words })).toBeVisible();
+  }
+
+  await expect.poll(async () => (await recordsOn(page)).length).toBe(4);
+  const records = await recordsOn(page);
+  for (const [site] of WENT) {
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        address: site.address,
+        title: expect.stringMatching(/\S/),
+        stage: 'applied',
+        sentAt: expect.any(Number),
+        sentBy: 'person',
+      }),
+    );
+  }
+});
+
+test('a job saved from its posting moves to Applied once its form is sent by hand', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  const posting = LEVER.address.replace(/\/apply$/, '');
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'records', {
+    id: 'r1',
+    createdAt: 1,
+    updatedAt: 1,
+    address: posting,
+    title: 'Harbour Pilot',
+    stage: 'saved',
+    moves: [],
+    documents: [],
+    answers: [],
+    notes: '',
+    steps: [],
+    contacts: [],
+  });
+
+  const job = await openForm(page, serviceWorker, LEVER);
+  await sendByHand(job, LEVER);
+  await expect(job.getByRole('heading', { name: 'Application submitted!' })).toBeVisible();
+
+  await expect
+    .poll(() => readStore(page, 'fillfree', 'records', 'r1'))
+    .toMatchObject({ address: posting, stage: 'applied', sentBy: 'person' });
+  expect(await recordsOn(page)).toHaveLength(1);
+  await page.reload();
+  const board = page.getByRole('region', { name: /^Your applications/ });
+  await expect(board.getByRole('grid', { name: 'Applied 1' })).toContainText('Harbour Pilot');
+});
+
+test('a send a script presses, as fillfree’s agent does, isn’t taken for theirs', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  const scripted = await openForm(page, serviceWorker, GREENHOUSE);
+  await scripted.evaluate(() => {
+    const form = document.getElementById('application-form') as HTMLFormElement;
+    form.noValidate = true;
+    form.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+  });
+  await expect(
+    scripted.getByRole('heading', { name: 'Your application has been submitted.' }),
+  ).toBeVisible();
+
+  // One sent by hand after it is kept; the scripted one before it never is.
+  const byHand = await openForm(page, serviceWorker, ASHBY);
+  await sendByHand(byHand, ASHBY);
+  await expect.poll(async () => (await recordsOn(page)).length).toBe(1);
+  expect(await recordsOn(page)).toEqual([expect.objectContaining({ address: ASHBY.address })]);
+});

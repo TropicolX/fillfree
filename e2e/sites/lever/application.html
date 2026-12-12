@@ -12,7 +12,9 @@
       hidden input a card that holds the card's definition; a resume input laid unseen over the
       site's own "attach" link, which the site reads to fill fields itself; a location box with a
       dropdown of its own; a real submit button that's hidden and a visible one that isn't a submit;
-      a bot check; and a cookie bar over the foot of the window. The employer, the job and every
+      a bot check; a cookie bar over the foot of the window; and, once the visible button is
+      pressed, the job's "thanks" page in place of the form's (`/thanks` for `/apply`), as the
+      board's own page moves on once it takes one. The employer, the job and every
       question are made up, and so are the words and styles, but for the location box's class names.
       Tests serve it under the real hostname; nothing reaches the real site.
 
@@ -477,6 +479,13 @@
       (() => {
         'use strict';
         const form = document.getElementById('application-form');
+        // The page after a send: its words alone, where the form was.
+        if (window.location.pathname.endsWith('/thanks')) {
+          const thanks = document.createElement('h2');
+          thanks.textContent = 'Application submitted!';
+          form.replaceWith(thanks);
+          return;
+        }
 
         /** What the site saw: every try at sending, and the form as the site would send it. */
         const site = {
@@ -495,6 +504,8 @@
         // The button a person presses asks the bot check, which would then press the real submit.
         document.getElementById('visible-submit').addEventListener('click', () => {
           site.submissions += 1;
+          const thanks = window.location.pathname.replace(/\/apply$/, '/thanks');
+          setTimeout(() => window.location.assign(thanks), 200);
         });
         form.addEventListener('submit', (event) => {
           event.preventDefault();
