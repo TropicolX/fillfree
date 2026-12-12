@@ -195,6 +195,58 @@ describe('saving the job beside the panel', () => {
       ]);
     });
 
+    it('keeps what an earlier save found as it’s saved again, asking only for the rest', async () => {
+      const db = freshDb();
+      const read = () => Promise.resolve({ job: UNPLACED, address: ADDRESS });
+      const pay = { currency: 'EUR', min: 60_000, max: 70_000, per: 'year' as const };
+      let asked = 0;
+      const down = () => {
+        asked += 1;
+        return Promise.reject(new ProviderError('unavailable', 'The model was removed.'));
+      };
+
+      await savingIn(db, read, () => Promise.resolve({ ...READ, pays: [] })).save(7);
+      const again = await savingIn(db, read, down).save(7);
+
+      expect(asked).toBe(1);
+      expect(again).toMatchObject({ is: 'saved', job: { place: 'Rotterdam' } });
+      await savingIn(db, read, () => Promise.resolve(READ)).save(7);
+      const later = await savingIn(db, read, down).save(7);
+
+      expect(asked).toBe(1);
+      expect(later).toMatchObject({ is: 'saved', job: { place: 'Rotterdam', pay } });
+      expect(await db.jobs.toArray()).toEqual([
+        expect.objectContaining({ place: 'Rotterdam', pay }),
+      ]);
+      // What the page shows now goes before what was kept, which fills only what it doesn't.
+      const shown = { ...pay, min: 65_000 };
+      const showing = (job: JobOnPage) =>
+        savingIn(db, () => Promise.resolve({ job, address: ADDRESS }), down).save(7);
+      expect(await showing({ ...UNPLACED, place: 'Port of Rotterdam' })).toMatchObject({
+        job: { place: 'Port of Rotterdam', pay },
+      });
+      expect(await showing({ ...UNPLACED, facts: { pay: shown } })).toMatchObject({
+        job: { place: 'Port of Rotterdam', pay: shown },
+      });
+      expect(asked).toBe(1);
+    });
+
+    it('says the job wasn’t saved where what’s kept can’t be read, as without their AI', async () => {
+      const db = freshDb();
+      const lines = logged();
+      const saving = savingIn(
+        db,
+        () => Promise.resolve({ job: UNPLACED, address: ADDRESS }),
+        () => Promise.resolve(READ),
+      );
+      db.close();
+
+      expect(await saving.save(7)).toEqual({ is: 'failed', error: ERRORS.jobUnsaved });
+      expect(lines.map(([level, message]) => [level, message])).toEqual([
+        ['warn', 'Side panel: E164, a job read from its page wasn’t kept'],
+      ]);
+    });
+
     it('keeps the job without them where no AI of theirs can read it, and logs why', async () => {
       const lines = logged();
       const saved = await saveRead(

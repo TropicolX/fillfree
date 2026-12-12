@@ -1,6 +1,7 @@
 import { NoRouteError, type Task } from '../../ai/run-task';
 import { ERRORS, type ErrorEntry } from '../../errors/errors';
 import type { Pay } from '../../jobs/facts';
+import type { Job } from '../../jobs/job';
 import { withPlaceAndPay, type ModelPlaceAndPay } from '../../jobs/place-and-pay';
 import { logger } from '../../lib/logger';
 import type { JobOnPage } from '../../page/posting/job';
@@ -72,8 +73,31 @@ async function filledIn(job: JobOnPage, ask: AskPlaceAndPay, who: string): Promi
 }
 
 /**
+ * The job with the place and pay kept for it already, where the page gave none now: saved again, a
+ * job keeps what an earlier save found, as their AI may not answer this time. Where what's kept
+ * can't be read, it's as the page gave it, and keeping it says why it fails.
+ */
+async function withKept(db: AppDb, job: JobOnPage, address: string): Promise<JobOnPage> {
+  if (job.place !== '' && job.facts.pay !== undefined) return job;
+  let kept: Job | undefined;
+  try {
+    const jobId = (await savedFor(db, address))?.jobId;
+    kept = jobId === undefined ? undefined : await db.jobs.get(jobId);
+  } catch {
+    return job;
+  }
+  if (kept === undefined) return job;
+  const pay = job.facts.pay ?? kept.pay;
+  return {
+    ...job,
+    place: job.place === '' ? kept.place : job.place,
+    facts: { ...job.facts, ...(pay === undefined ? {} : { pay }) },
+  };
+}
+
+/**
  * Reads a job with `read` and keeps it, with its posting and an application at Saved, and the place
- * and pay their AI read where the page gave none (`ask`). Each way it fails is logged with its
+ * and pay their AI read where neither the page nor an earlier save gave them (`ask`). Each way it fails is logged with its
  * cause, under `who` asked, and said with its own words.
  */
 export async function saveRead(
@@ -94,7 +118,8 @@ export async function saveRead(
     logger.info(`${who}: ${ERRORS.jobUnfound.code}, nothing on the page read as a job`);
     return { is: 'failed', error: ERRORS.jobUnfound };
   }
-  const job = ask === undefined ? posting.job : await filledIn(posting.job, ask, who);
+  const known = await withKept(db, posting.job, address);
+  const job = ask === undefined ? known : await filledIn(known, ask, who);
   try {
     const kept = await saveJob(db, { job, address });
     return {
