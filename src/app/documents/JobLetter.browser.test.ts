@@ -1,0 +1,430 @@
+import { Dexie } from 'dexie';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
+import type { TemplateId } from '../../documents/template-ids';
+import { Job } from '../../jobs/job';
+import type { KeptPosting } from '../../jobs/postings';
+import { KeptLetters, type ToKeep } from '../../letters/kept-letters';
+import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
+import { Profile } from '../../profiles/profile';
+import { AppDb } from '../../storage/db';
+import '../../ui/base.css';
+import '../../ui/tokens.css';
+import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import { KEEP_AFTER } from './LetterEditor';
+import { letters, type Letters } from './letters';
+import { tailorings } from './tailorings';
+
+/*
+ * A job's cover letter page, as someone about to apply reads and changes their letter: an invented
+ * job and posting, the made-up planner's profile and story, the real service and store over the
+ * browser's IndexedDB, and no AI connected, so what's shown is what's kept.
+ */
+
+let root: Root | undefined;
+const dbs: AppDb[] = [];
+
+afterEach(async () => {
+  root?.unmount();
+  root = undefined;
+  // As a test may have hidden the page.
+  Reflect.deleteProperty(document, 'visibilityState');
+  document.body.replaceChildren();
+  location.hash = '';
+  for (const db of dbs.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
+});
+
+const STAMP = 'a'.repeat(64);
+const JOB = Job.parse({
+  id: 'job-1',
+  createdAt: 1,
+  updatedAt: 1,
+  source: 'example',
+  sourceId: 'job-1',
+  title: 'Transport Planner',
+  company: 'Practice Studio',
+  place: 'Leeds',
+  listing: 'https://jobs.example.com/job-1',
+});
+const POSTING: KeptPosting = { jobId: 'job-1', from: 'example|job-1', stamp: STAMP, parts: PARTS };
+
+/** Another profile of theirs, with no letter of its own yet. */
+const OFFICE = Profile.parse({ ...PLANNER, id: 'p2', name: 'Office roles' });
+
+/** A profile with nothing in it a letter could be written from. */
+const BARE = Profile.parse({
+  id: 'p3',
+  createdAt: 3,
+  updatedAt: 3,
+  name: 'Starting out',
+  contact: { fullName: 'Ines Marlow' },
+});
+
+const paragraph = (words: string, part: 'opening' | 'closing') => ({
+  words,
+  from: { part },
+  flags: [],
+  written: words,
+});
+
+/** A letter their AI wrote for the job, as kept. */
+const WRITTEN: ToKeep = {
+  jobId: 'job-1',
+  profileId: PLANNER.id,
+  posting: STAMP,
+  profile: PLANNER.updatedAt,
+  at: 1,
+  job: { title: 'Transport Planner', company: 'Practice Studio', place: 'Leeds' },
+  frame: {
+    date: '12 December 2026',
+    to: ['Practice Studio', 'Leeds'],
+    greeting: 'Dear hiring team at Practice Studio,',
+    signOff: 'Kind regards,',
+    name: 'Ines Marlow',
+  },
+  paragraphs: [
+    paragraph('I’d like to apply for the Transport Planner role in Leeds.', 'opening'),
+    paragraph('I’d be glad to talk about the role.', 'closing'),
+  ],
+  planted: [],
+};
+
+interface World {
+  /** Where the job has gone from the feed. */
+  gone?: boolean;
+  /** Its posting as kept: null where none is. */
+  posting?: KeptPosting | null;
+  /** Every profile, the first in use; those `readable` doesn't name can't be read. */
+  profiles?: readonly Profile[];
+  readable?: readonly Profile[];
+  /** A letter kept before the page opens. */
+  kept?: ToKeep;
+  /** Where the job can't be read. */
+  unread?: boolean;
+  /** Where their words can't be kept. */
+  unkept?: boolean;
+  db?: AppDb;
+}
+
+function freshDb() {
+  const db = new AppDb(crypto.randomUUID());
+  dbs.push(db);
+  return db;
+}
+
+async function show({
+  gone = false,
+  posting = POSTING,
+  profiles = [PLANNER],
+  readable = profiles,
+  kept,
+  unread = false,
+  unkept = false,
+  db = freshDb(),
+}: World = {}) {
+  const store = new KeptLetters(db);
+  if (kept !== undefined) await store.keep(kept);
+  const closed = () => Promise.reject(new Error('The database is closed.'));
+  const [inUse] = profiles;
+  const job = gone ? undefined : JOB;
+  const named = (id: string) => readable.find((profile) => profile.id === id);
+  const made = letters({
+    inUse: () => Promise.resolve(inUse),
+    profile: (id) => Promise.resolve(named(id)),
+    profiles: () => Promise.resolve(profiles),
+    entries: () => Promise.resolve(inUse === BARE ? [] : [FLOOD]),
+    job: () => Promise.resolve(job),
+    posting: () => Promise.resolve(posting ?? undefined),
+    voice: () => Promise.resolve([]),
+    changes: () => Promise.resolve([]),
+    learn: () => Promise.resolve(),
+    ais: () => Promise.resolve({ connected: [], spent: {} }),
+    models: () => Promise.resolve(new Map()),
+    ask: () => Promise.reject(new Error('No AI is connected here.')),
+    takesAtMost: 60_000,
+    kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
+  });
+  const edit = vi.fn<Letters['edit']>((...args) => made.edit(...args));
+  const services: DocumentServices = {
+    read: () => Promise.resolve(inUse ?? null),
+    list: () => Promise.resolve(profiles.map(({ id, name }) => ({ id, name }))),
+    open: (id) => Promise.resolve(named(id) ?? null),
+    faces: () => Promise.resolve(INTER_FOR_TESTS),
+    chosenTemplate: () => Promise.resolve<TemplateId>('plain'),
+    keepTemplate: () => Promise.resolve(),
+    save: vi.fn(),
+    addResume: vi.fn(),
+    openProfile: vi.fn(),
+    job: () => (unread ? closed() : Promise.resolve(job)),
+    posting: () => Promise.resolve(posting ?? undefined),
+    tailorings: tailorings({
+      inUse: () => Promise.resolve(inUse),
+      profile: (id) => Promise.resolve(named(id)),
+      profiles: () => Promise.resolve(profiles),
+      entries: () => Promise.resolve([]),
+      job: () => Promise.resolve(job),
+      posting: () => Promise.resolve(posting ?? undefined),
+      ais: () => Promise.resolve({ connected: [], spent: {} }),
+      models: () => Promise.resolve(new Map()),
+      ask: () => Promise.reject(new Error('No AI is connected here.')),
+      takesAtMost: 60_000,
+      kept: { of: closed, keep: closed, choose: closed, ofProfile: closed },
+    }),
+    storyNames: () => Promise.resolve(new Map()),
+    letters: { ...made, edit },
+  };
+  location.hash = '#/documents/job-1/letter';
+  const host = document.createElement('div');
+  host.style.width = '760px';
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(createElement(DocumentsPage, services));
+  });
+  return { store, edit };
+}
+
+const part = (name: string) => page.getByRole('textbox', { name, exact: true });
+
+/** Keys pressed at the end of a part's words, as someone adding to them does. */
+async function typeAtEnd(name: string, keys: string) {
+  await expect.element(part(name)).toBeVisible();
+  const box = part(name).element() as HTMLTextAreaElement;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+  await userEvent.keyboard(keys);
+}
+
+/** The words kept for the job's letter under a profile, a paragraph each. */
+const keptWords = async (store: KeptLetters, profile = PLANNER) =>
+  (await store.of('job-1', profile, STAMP))?.letter.paragraphs.map(({ words }) => words);
+
+describe('a job’s cover letter page', () => {
+  it('names the job, and shows the letter kept for it as it reads', async () => {
+    await show({ kept: WRITTEN });
+    await expect.element(page.getByText('Your cover letter for')).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Transport Planner' })).toBeVisible();
+    await expect.element(page.getByText('Practice Studio · Leeds')).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Back to the job' }))
+      .toHaveAttribute('href', '#/jobs/job-1');
+    await expect
+      .element(
+        page.getByText(
+          'Change any word. What you change is kept, and teaches fillfree how you write.',
+        ),
+      )
+      .toBeVisible();
+    await expect.element(part('Date')).toHaveValue('12 December 2026');
+    await expect.element(part('Who it’s to')).toHaveValue('Practice Studio\nLeeds');
+    await expect.element(part('Greeting')).toHaveValue('Dear hiring team at Practice Studio,');
+    await expect
+      .element(part('Paragraph 1'))
+      .toHaveValue('I’d like to apply for the Transport Planner role in Leeds.');
+    await expect.element(part('Paragraph 2')).toHaveValue('I’d be glad to talk about the role.');
+    await expect.element(part('Sign-off')).toHaveValue('Kind regards,');
+    await expect.element(part('Your name')).toHaveValue('Ines Marlow');
+    // Their AI wrote it, so there's nothing to say of one.
+    await expect.element(page.getByRole('link', { name: 'Connect an AI' })).not.toBeInTheDocument();
+  });
+
+  it('keeps what they type once they stop, and it’s there the next time', async () => {
+    const db = freshDb();
+    const { store, edit } = await show({ db, kept: WRITTEN });
+    await typeAtEnd('Paragraph 2', ' Thank you.');
+    await vi.waitFor(async () => {
+      expect(await keptWords(store)).toEqual([
+        'I’d like to apply for the Transport Planner role in Leeds.',
+        'I’d be glad to talk about the role. Thank you.',
+      ]);
+    });
+    // Once for all of it, as the keys stopped, not a key at a time.
+    await new Promise((done) => setTimeout(done, KEEP_AFTER * 2));
+    expect(edit).toHaveBeenCalledOnce();
+    await typeAtEnd('Greeting', '{Backspace}');
+    await vi.waitFor(async () => {
+      expect((await store.of('job-1', PLANNER, STAMP))?.letter.frame.greeting).toBe(
+        'Dear hiring team at Practice Studio',
+      );
+    });
+
+    root?.unmount();
+    document.body.replaceChildren();
+    await show({ db });
+    await expect
+      .element(part('Paragraph 2'))
+      .toHaveValue('I’d be glad to talk about the role. Thank you.');
+    await expect.element(part('Greeting')).toHaveValue('Dear hiring team at Practice Studio');
+  });
+
+  it('keeps their words at once as the page is hidden, and as it’s left', async () => {
+    const { store, edit } = await show({ kept: WRITTEN });
+    await part('Paragraph 1').fill('I’m applying for the planner role.');
+    expect(edit).not.toHaveBeenCalled();
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(edit).toHaveBeenCalledOnce();
+
+    await part('Paragraph 2').fill('Thank you.');
+    root?.unmount();
+    root = undefined;
+    expect(edit).toHaveBeenCalledTimes(2);
+    await vi.waitFor(async () => {
+      expect(await keptWords(store)).toEqual(['I’m applying for the planner role.', 'Thank you.']);
+    });
+  });
+
+  it('says once where their words can’t be kept, and they stay for the visit', async () => {
+    const { edit } = await show({ kept: WRITTEN, unkept: true });
+    await part('Paragraph 2').fill('Thank you.');
+    const said = page.getByText(
+      'fillfree couldn’t keep your letter’s last words. They hold until you leave this page. ' +
+        'Code E147.',
+    );
+    await expect.element(said).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Dismiss' }));
+    await expect.element(said).not.toBeInTheDocument();
+
+    await part('Paragraph 2').fill('Thank you for reading.');
+    await vi.waitFor(() => {
+      expect(edit).toHaveBeenCalledTimes(2);
+    });
+    await new Promise((done) => setTimeout(done, KEEP_AFTER));
+    await expect.element(said).not.toBeInTheDocument();
+    await expect.element(part('Paragraph 2')).toHaveValue('Thank you for reading.');
+  });
+
+  it('lets them write their own where no AI is connected, and keeps it', async () => {
+    const { store } = await show();
+    await expect
+      .element(page.getByText('What you write here is kept with this job as you type.'))
+      .toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          'With an AI connected, fillfree writes your letter from your stories, in your voice.',
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Connect an AI' }))
+      .toHaveAttribute('href', '#/settings');
+    await expect.element(part('Date')).not.toHaveValue('');
+    await expect.element(part('Greeting')).toHaveValue('Dear hiring team at Practice Studio,');
+    await expect
+      .element(part('Paragraph 1'))
+      .toHaveAttribute('placeholder', 'Write your letter here.');
+    await expect.element(part('Your name')).toHaveValue('Ines Marlow');
+
+    await part('Paragraph 1').fill('I plan routes for a fleet of forty vans.');
+    await vi.waitFor(async () => {
+      expect(await keptWords(store)).toEqual(['I plan routes for a fleet of forty vans.']);
+    });
+    expect((await store.of('job-1', PLANNER, STAMP))?.letter.paragraphs[0]?.from).toBeUndefined();
+  });
+
+  it('says where the profile has nothing a letter could be written from', async () => {
+    await show({ profiles: [BARE] });
+    await expect
+      .element(
+        page.getByText('Your profile doesn’t say enough about work like this for a letter yet.'),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Add a story' }))
+      .toHaveAttribute('href', '#/stories');
+    await expect.element(part('Paragraph 1')).toBeVisible();
+  });
+
+  it('says why there’s no letter where the posting has no words or isn’t read', async () => {
+    await show({ posting: { ...POSTING, parts: [] } });
+    await expect
+      .element(
+        page.getByText('Its board gave only the title, so there’s nothing to write a letter to.'),
+      )
+      .toBeVisible();
+    await expect.element(part('Paragraph 1')).not.toBeInTheDocument();
+
+    root?.unmount();
+    document.body.replaceChildren();
+    await show({ posting: null });
+    await expect
+      .element(
+        page.getByText(
+          'Its posting hasn’t been read yet, so there’s nothing to write a letter to.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it('says the job has gone, or that there’s no profile to write from', async () => {
+    await show({ gone: true });
+    await expect.element(page.getByRole('heading', { name: 'That job isn’t here' })).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Back to Documents' }))
+      .toHaveAttribute('href', '#/documents');
+
+    root?.unmount();
+    document.body.replaceChildren();
+    await show({ profiles: [] });
+    await expect
+      .element(
+        page.getByText(
+          'Add your resume on the Profiles page, and a cover letter can be written for this ' +
+            'job here.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it('says where the letter can’t be shown', async () => {
+    await show({ unread: true });
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t show this job’s cover letter. Reload the page to try again.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it('shows each profile’s own letter, and keeps the one shown where one can’t be read', async () => {
+    const broken = Profile.parse({ ...PLANNER, id: 'p4', name: 'Unreadable roles' });
+    await show({
+      kept: WRITTEN,
+      profiles: [PLANNER, OFFICE, broken],
+      readable: [PLANNER, OFFICE],
+    });
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: /\bProfile\b/u }));
+    await userEvent.click(page.getByRole('option', { name: 'Office roles' }));
+    await expect.element(page.getByText('Forms get Planning roles.')).toBeVisible();
+    await expect.element(part('Paragraph 1')).toHaveValue('');
+    await expect.element(part('Paragraph 2')).not.toBeInTheDocument();
+
+    await userEvent.click(page.getByRole('button', { name: /\bProfile\b/u }));
+    await userEvent.click(page.getByRole('option', { name: 'Unreadable roles' }));
+    await expect
+      .element(
+        page.getByText('fillfree couldn’t show that profile’s letter. Try again. Code E148.'),
+      )
+      .toBeVisible();
+    await expect.element(part('Paragraph 1')).toHaveValue('');
+  });
+
+  it('keeps a line of the frame to one line, typed or pasted', async () => {
+    await show({ kept: WRITTEN });
+    await typeAtEnd('Sign-off', '{Enter}');
+    await expect.element(part('Sign-off')).toHaveValue('Kind regards,');
+    await part('Greeting').fill('Dear Practice Studio\nteam,');
+    await expect.element(part('Greeting')).toHaveValue('Dear Practice Studio team,');
+  });
+});

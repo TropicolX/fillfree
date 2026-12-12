@@ -1,0 +1,55 @@
+/* A job's cover letter as it reads, on one sheet in the page's text face: each part a box that
+   grows with its words, with no border until it's hovered or has the keyboard, so it reads as a
+   letter and edits in place. Parts of the frame are a line apart, paragraphs a little less, and
+   the name sits under the sign-off. */
+
+.letter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  /* As a page's margins are, a share of its width: a narrow sheet keeps the words their room. */
+  padding: clamp(var(--space-6), 6%, var(--space-10)) clamp(var(--space-5), 7%, var(--space-12));
+  border: var(--border-hairline) solid var(--card-edge);
+  background: var(--panel);
+  color: var(--panel-text);
+  font: var(--type-row);
+}
+
+.paragraphs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.close {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Its words line up with the sheet's edge; its border and padding sit outside them. */
+.part {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% + 2 * (var(--space-2) + var(--border-control)));
+  margin-inline: calc(-1 * (var(--space-2) + var(--border-control)));
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-control) solid transparent;
+  border-radius: var(--radius-checkbox);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  resize: none;
+  transition: border-color var(--duration-quick) var(--ease-out);
+}
+
+.part::placeholder {
+  color: var(--panel-muted);
+  opacity: 1;
+}
+
+.part:hover,
+.part:focus {
+  border-color: var(--input-border);
+}

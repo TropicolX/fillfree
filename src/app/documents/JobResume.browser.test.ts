@@ -16,6 +16,7 @@ import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import { NO_LETTERS } from './letters.fixture';
 import { tailorings } from './tailorings';
 
 /*
@@ -130,6 +131,7 @@ function show({
       kept,
     }),
     storyNames: () => Promise.resolve(new Map()),
+    letters: NO_LETTERS,
   };
   location.hash = '#/documents/job-1';
   const host = document.createElement('div');
