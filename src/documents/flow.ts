@@ -23,7 +23,8 @@ export interface Frame {
  * `markerWidth`, broken in that width, its lines level with the text's, the rows as many as the
  * longer has. With `align` `'centre'`, each line is centred in the width right of the inset, as a
  * header's name and contact line are; a marker stays where it's set. With a `shade`, a band of its
- * colour lies behind the paragraph across the frame.
+ * colour lies behind the paragraph across the frame. Its `role`, where it has one, says what it is
+ * in the document, for a file that names it, as a Word file's Title and headings do.
  */
 export interface Paragraph {
   readonly kind: 'paragraph';
@@ -36,6 +37,7 @@ export interface Paragraph {
   readonly markerWidth?: number;
   readonly align?: 'centre';
   readonly shade?: Shade;
+  readonly role?: 'name' | 'heading';
 }
 
 /**

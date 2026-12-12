@@ -201,6 +201,7 @@ export function partsOf(
               type.heading,
               true,
             ),
+            role: 'heading',
             ...(look.shade === undefined
               ? {}
               : {
@@ -271,10 +272,13 @@ export function partsOf(
     ...(contact.fullName === ''
       ? []
       : [
-          headerLine(
-            [run(contact.fullName, display, type.name, undefined, look.name ?? ink)],
-            type.name,
-          ),
+          {
+            ...headerLine(
+              [run(contact.fullName, display, type.name, undefined, look.name ?? ink)],
+              type.name,
+            ),
+            role: 'name',
+          } satisfies Paragraph,
         ]),
     ...(profile.headline === ''
       ? []
