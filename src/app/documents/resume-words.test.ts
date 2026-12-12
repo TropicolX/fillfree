@@ -20,17 +20,21 @@ describe('the words around a resume', () => {
     ]).toEqual(['Plain · A4 · 1 page', 'Banner · A4 · 2 pages', 'Plain · Letter · 3 pages']);
   });
 
-  it('saves the PDF under the person’s name, or as a resume without one', () => {
+  it('saves the PDF and the Word file under the person’s name, or as a resume without one', () => {
     expect([
-      fileNameOf(named('Linnea Haverkamp')),
-      fileNameOf(named('  Linnea \t Haverkamp ')),
-      fileNameOf(named('   ')),
-      fileNameOf(named(undefined)),
+      fileNameOf(named('Linnea Haverkamp'), 'pdf'),
+      fileNameOf(named('  Linnea \t Haverkamp '), 'pdf'),
+      fileNameOf(named('   '), 'pdf'),
+      fileNameOf(named(undefined), 'pdf'),
+      fileNameOf(named('Linnea Haverkamp'), 'docx'),
+      fileNameOf(named(undefined), 'docx'),
     ]).toEqual([
       'Linnea Haverkamp resume.pdf',
       'Linnea Haverkamp resume.pdf',
       'Resume.pdf',
       'Resume.pdf',
+      'Linnea Haverkamp resume.docx',
+      'Resume.docx',
     ]);
     expect([nameOf(named(' Linnea Haverkamp ')), nameOf(named(''))]).toEqual([
       'Linnea Haverkamp',

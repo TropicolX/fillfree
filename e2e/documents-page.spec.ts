@@ -5,15 +5,15 @@ import { putRecord, readStore } from './storage';
 
 /*
  * The Documents page in the built extension: the profile in use set as a resume in the extension's
- * own copy of Inter, its PDF saved as a download, and a way to a resume where none was read,
- * through setup's resume and "check your profile" and back, another profile's resume chosen
- * there without changing the one forms get, and a template chosen and kept.
+ * own copy of Inter, its PDF and Word file saved as downloads, and a way to a resume where none
+ * was read, through setup's resume and "check your profile" and back, another profile's resume
+ * chosen there without changing the one forms get, and a template chosen and kept.
  */
 
 /** "Plain · A4 · 1 page", whatever the paper and the length. */
 const SUMMARY = /^Plain · (A4|Letter) · \d+ pages?$/u;
 
-test('shows the profile in use as a resume, and saves its PDF under their name', async ({
+test('shows the profile in use as a resume, and saves its PDF and Word file', async ({
   page,
   extensionId,
 }) => {
@@ -45,6 +45,20 @@ test('shows the profile in use as a resume, and saves its PDF under their name',
   ).toBeVisible();
   const bytes = await readFile(await download.path());
   expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+
+  const downloadingWord = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download Word' }).click();
+  const word = await downloadingWord;
+  expect(word.suggestedFilename()).toBe('Alex Rivera resume.docx');
+  await expect(
+    page.getByText(
+      'Word file made: Alex Rivera resume.docx. Look for it in your browser’s downloads.',
+    ),
+  ).toBeVisible();
+  // A zip, as every Word file is, with what each of its parts is first.
+  const wordBytes = await readFile(await word.path());
+  expect(wordBytes.subarray(0, 2).toString('latin1')).toBe('PK');
+  expect(wordBytes.subarray(30, 49).toString('latin1')).toBe('[Content_Types].xml');
 });
 
 test('with no resume read, takes one through setup’s resume and check, then back', async ({

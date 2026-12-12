@@ -44,6 +44,14 @@
   min-height: var(--button-primary-height);
 }
 
+/* "Download PDF", the page's main button, and "Download Word" after it. */
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
 .summary {
   margin: 0;
   color: var(--panel-text);

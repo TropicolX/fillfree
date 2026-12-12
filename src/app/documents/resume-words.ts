@@ -18,10 +18,16 @@ export function summaryOf(template: string, pages: readonly Page[]): string {
   return `${template} · ${paper} · ${count}`;
 }
 
-/** What the PDF is saved as: "Linnea Haverkamp resume.pdf", or "Resume.pdf" without a name. */
-export function fileNameOf(profile: Profile): string {
+/** The kinds of file a resume downloads as, by their extension: a PDF, and a Word file. */
+export type FileKind = 'pdf' | 'docx';
+
+/**
+ * What a resume's file is saved as: "Linnea Haverkamp resume.pdf", or "Resume.pdf" without a name,
+ * and the same with ".docx" for its Word file.
+ */
+export function fileNameOf(profile: Profile, kind: FileKind): string {
   const name = nameOf(profile);
-  return name === undefined ? 'Resume.pdf' : `${name} resume.pdf`;
+  return name === undefined ? `Resume.${kind}` : `${name} resume.${kind}`;
 }
 
 /** The characters set on `pages` that their typeface lacks, each once, in the order they're set. */

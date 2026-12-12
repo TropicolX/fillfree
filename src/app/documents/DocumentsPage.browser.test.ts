@@ -14,6 +14,8 @@ import { TEMPLATES } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
+import { readDocx } from '../../resume/docx';
+import { readZipEntry } from '../../resume/zip';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
@@ -84,6 +86,15 @@ function show(overrides: Partial<DocumentServices> = {}) {
 }
 
 const download = () => page.getByRole('button', { name: 'Download PDF' });
+const downloadWord = () => page.getByRole('button', { name: 'Download Word' });
+const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/** A Word file's part, as text. */
+async function partOf(docx: Uint8Array, name: string): Promise<string> {
+  const bytes = await readZipEntry(docx, name);
+  if (bytes === undefined) throw new Error(`No ${name}`);
+  return new TextDecoder().decode(bytes);
+}
 const picker = () => page.getByRole('radiogroup', { name: 'Template' });
 const card = (name: string) => page.getByRole('radio', { name });
 /** A card's name, where a click goes, as the radio itself is hidden for the card to show. */
@@ -287,9 +298,47 @@ describe('the Documents page', () => {
         .toBeVisible();
       await expectReportIt('E139', 'documents');
       expect(page.getByRole('button', { name: 'Download PDF' }).query()).toBeNull();
+      expect(downloadWord().query()).toBeNull();
       root?.unmount();
       document.body.replaceChildren();
     }
+  });
+
+  it('saves the resume as a Word file under their name, titled with it', async () => {
+    const { save } = show();
+    await userEvent.click(downloadWord());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
+    await expect
+      .element(
+        page.getByText(
+          'Word file made: Linnea Haverkamp resume.docx. Look for it in your browser’s downloads.',
+        ),
+      )
+      .toBeVisible();
+    const [name, bytes, type] = vi.mocked(save).mock.calls[0] ?? [];
+    expect([name, type]).toEqual(['Linnea Haverkamp resume.docx', WORD]);
+    if (bytes === undefined) throw new Error('nothing saved');
+    const [first] = await readDocx(bytes);
+    expect(first).toEqual({ text: 'Linnea Haverkamp', heading: true, bold: true });
+    expect(await partOf(bytes, 'docProps/core.xml')).toContain(
+      '<dc:title>Linnea Haverkamp</dc:title>',
+    );
+  });
+
+  it('says when the Word file can’t be saved, and the pages stay', async () => {
+    show({
+      save: vi.fn(() => {
+        throw new Error('Not saved');
+      }),
+    });
+    await userEvent.click(downloadWord());
+    await expect
+      .element(page.getByText('fillfree couldn’t make the Word file. Try again. Code E143.'))
+      .toBeVisible();
+    expect(page.getByRole('group').elements()).toHaveLength(2);
+    await expect.element(downloadWord()).toBeEnabled();
   });
 
   it('says when the PDF can’t be saved, and the pages stay', async () => {
@@ -313,6 +362,7 @@ describe('the Documents page', () => {
       .element(page.getByText('Your profile as a resume, ready to send.', { exact: false }))
       .toBeVisible();
     expect(download().query()).toBeNull();
+    expect(downloadWord().query()).toBeNull();
   });
 });
 
@@ -333,7 +383,7 @@ describe('the template picker', () => {
     }
   });
 
-  it('sets the pages, the line and the PDF in the one chosen, and keeps it', async () => {
+  it('sets the pages, the line and the files in the one chosen, and keeps it', async () => {
     const { keepTemplate, save } = show();
     await expect.element(card('Plain')).toBeChecked();
     expect(banded()).toBe(false);
@@ -358,6 +408,15 @@ describe('the template picker', () => {
     const bannerBytes = vi.mocked(save).mock.calls[1]?.[1];
     if (bannerBytes === undefined) throw new Error('nothing saved');
     expect(await coloured(bannerBytes)).toBe(true);
+
+    await userEvent.click(downloadWord());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(3);
+    });
+    const bannerWord = vi.mocked(save).mock.calls[2]?.[1];
+    if (bannerWord === undefined) throw new Error('nothing saved');
+    // Banner's band, behind its header.
+    expect(await partOf(bannerWord, 'word/document.xml')).toContain('w:fill="1F3B57"');
   });
 
   it('sets Classic’s pages, its card and its PDF in Source Serif 4', async () => {
