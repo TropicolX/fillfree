@@ -178,6 +178,16 @@ describe('the traceability check (SPEC 2.4)', () => {
     ).toEqual([]);
   });
 
+  it('counts no words of its own where asked not to, and still flags the rest', () => {
+    const truth = truthAt(DISPATCHER, KNOWN);
+    expect(flagsOf('Planned delivery routes for the depot', truth, [], { more: false })).toEqual(
+      [],
+    );
+    expect(flagsOf('Planned delivery routes for 4 depots', truth, [], { more: false })).toEqual([
+      { kind: 'figure', what: '4' },
+    ]);
+  });
+
   it('holds a line to the profile as given, not an older copy kept with the rest', () => {
     const known: Known = { ...KNOWN, profiles: [{ ...PLANNING, experience: [] }, OFFICE] };
     expect(flagsOf('Planned routes for 40 drivers', truthAt(PLANNER, known))).toEqual([]);

@@ -1,6 +1,7 @@
 import { compared, flat } from '../ai/backed';
 import type { BankEntry } from '../bank/entry';
 import { monthsWith } from '../engine/years';
+import { span } from '../jobs/fit/profile-text';
 import type { Profile } from '../profiles/profile';
 
 /*
@@ -120,11 +121,10 @@ function truthOf(part: 'job' | 'project', id: string, known: Known): Truth {
   };
 }
 
-/** Everything a profile says, each part as written. */
-const profileLines = (profile: Profile): string[] => [
+/** What a profile says of them besides its jobs' and projects' own lines, each part as written. */
+const wideLines = (profile: Profile): string[] => [
   profile.headline,
   profile.summary,
-  ...profile.experience.flatMap(jobLines),
   ...profile.education.flatMap((school) => [
     school.institution,
     school.degree,
@@ -134,10 +134,33 @@ const profileLines = (profile: Profile): string[] => [
     ...yearsOf(school.start, school.end),
   ]),
   ...profile.skills.flatMap(({ name, category }) => [name, category]),
-  ...profile.projects.flatMap(projectLines),
   ...profile.certifications.flatMap(({ name, issuer, date }) => [name, issuer, ...yearsOf(date)]),
   ...profile.languages.flatMap(({ name, proficiency }) => [name, proficiency]),
 ];
+
+/** Everything a profile says, each part as written. */
+const profileLines = (profile: Profile): string[] => [
+  ...wideLines(profile),
+  ...profile.experience.flatMap(jobLines),
+  ...profile.projects.flatMap(projectLines),
+];
+
+/**
+ * What's true of them wherever they speak of one job or project: what every profile says besides
+ * its jobs' and projects' own lines, and where and when each job and project was, its dates in
+ * words ("April 2021 to now"), so a letter can say when they joined.
+ */
+export const truthOfThem = (known: Known): string[] =>
+  everyProfile(known).flatMap((profile) => [
+    ...wideLines(profile),
+    ...profile.experience.flatMap(({ title, company, location, start, end, current }) => [
+      title,
+      company,
+      location,
+      span(start, end, current) ?? '',
+    ]),
+    ...profile.projects.flatMap(({ name, start, end }) => [name, span(start, end) ?? '']),
+  ]);
 
 /**
  * What's true of all of them: every profile, the bank, and the years their jobs ran, each job's,

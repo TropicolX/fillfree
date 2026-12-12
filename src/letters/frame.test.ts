@@ -14,7 +14,7 @@ describe('a cover letter’s frame, from code', () => {
     });
   });
 
-  it('greets the hiring team alone, and leaves out what the job and profile don’t say', () => {
+  it('greets the hiring team alone, and leaves out what isn’t given', () => {
     const nameless = Profile.parse({ ...PLANNER, contact: {} });
     expect(frameOf({ title: 'Planner', company: ' ', place: '' }, nameless, OF.now)).toEqual({
       date: '12 December 2026',

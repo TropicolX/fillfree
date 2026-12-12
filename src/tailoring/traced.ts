@@ -171,19 +171,26 @@ function more(line: string, said: string, flagged: readonly string[]): Missing[]
  * the order: figures, words never said, stronger claims, more than what's there says. `terms` are
  * the posting's, as a term it asks for is the likeliest thing to be added. Where a thing is only
  * in a fact they haven't confirmed, its flag names that fact, each fact once. None where the line
- * holds to what's true.
+ * holds to what's true. Without `more`, words of its own aren't counted, for prose round a claim.
  */
-export function flagsOf(line: string, truth: Truth, terms: readonly Term[] = []): Flag[] {
+export function flagsOf(
+  line: string,
+  truth: Truth,
+  terms: readonly Term[] = [],
+  { more: wordsOfItsOwn = true }: { more?: boolean } = {},
+): Flag[] {
   const said = truth.said.join('\n');
   const seen = new Set<string>();
   const found = [...figures(line, said), ...unsaid(line, said, terms), ...stronger(line, said)];
   const missing = [
     ...found,
-    ...more(
-      line,
-      said,
-      found.map(({ what }) => what),
-    ),
+    ...(wordsOfItsOwn
+      ? more(
+          line,
+          said,
+          found.map(({ what }) => what),
+        )
+      : []),
   ];
   return missing.flatMap(({ kind, what, in: inFact }): Flag[] => {
     const key = compared(what);

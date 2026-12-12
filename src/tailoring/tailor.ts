@@ -37,7 +37,7 @@ export type ModelTailoring = z.infer<typeof ModelTailoring>;
 const MOST_LINES = 8;
 const MOST_STORIES = 2;
 /** The most lines of the posting written for an AI that are shown, as the closer read shows. */
-const MOST_PLANTED = 3;
+export const MOST_PLANTED = 3;
 /** The most characters of the resume and of the stories sent: longer is cut there. */
 const MOST_RESUME = 12_000;
 const MOST_STORIES_TEXT = 4_000;
