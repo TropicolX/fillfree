@@ -100,7 +100,7 @@ const banded = () =>
 
 /**
  * How long every card's page may take to be drawn: one template a task after the pages, about
- * 480 ms for nine in Firefox on a laptop and two to three times that on CI's runners. Less than
+ * 50 ms each in Firefox on a laptop and two to three times that on CI's runners. Less than
  * a test's own 5 seconds, for this to be what says so.
  */
 const CARDS_DRAWN = { timeout: 3_000 };
@@ -325,7 +325,7 @@ describe('the template picker', () => {
     expect(banded()).toBe(true);
     // Drawn after the pages, each a picture hidden from assistive tech: the pages say the same.
     await vi.waitFor(() => {
-      expect(cardPages()).toHaveLength(9);
+      expect(cardPages()).toHaveLength(10);
     }, CARDS_DRAWN);
     for (const drawn of cardPages()) {
       expect(drawn.getAttribute('aria-hidden')).toBe('true');
@@ -367,7 +367,7 @@ describe('the template picker', () => {
     const first = page.getByRole('group', { name: /^Page 1 of / }).element();
     expect(familyOf(first.querySelector('svg') ?? first)).toBe('fillfree document serif');
     await vi.waitFor(() => {
-      expect(cardPages()).toHaveLength(9);
+      expect(cardPages()).toHaveLength(10);
     }, CARDS_DRAWN);
     expect(cardPages().map(familyOf)).toEqual([
       'fillfree document',
@@ -379,6 +379,7 @@ describe('the template picker', () => {
       'fillfree document',
       'fillfree document',
       'fillfree document serif',
+      'fillfree document',
     ]);
     await userEvent.click(download());
     await vi.waitFor(() => {

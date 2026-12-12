@@ -79,6 +79,11 @@ export interface Look {
   /** Whether each section's heading is set in capitals. */
   readonly capitals?: boolean;
   /**
+   * A band behind each section's heading, across the column: its colour, how far it reaches above
+   * and below the heading's line, and how far in from its left the heading starts.
+   */
+  readonly shade?: { readonly colour: Colour; readonly pad: number; readonly inset: number };
+  /**
    * How thick the rule under a heading is, in points; 0 for none, the heading then 8 points above
    * what follows it.
    */
@@ -182,19 +187,27 @@ export function partsOf(
       ? []
       : [
           space(look.gaps.section),
-          line(
-            [
-              run(
-                look.capitals === true ? name.toUpperCase() : name,
-                display,
-                type.heading,
-                undefined,
-                look.headings,
-              ),
-            ],
-            type.heading,
-            true,
-          ),
+          {
+            ...line(
+              [
+                run(
+                  look.capitals === true ? name.toUpperCase() : name,
+                  display,
+                  type.heading,
+                  undefined,
+                  look.headings,
+                ),
+              ],
+              type.heading,
+              true,
+            ),
+            ...(look.shade === undefined
+              ? {}
+              : {
+                  inset: look.shade.inset,
+                  shade: { colour: look.shade.colour, pad: look.shade.pad },
+                }),
+          },
           ...(look.rule === 0
             ? [space(8)]
             : [

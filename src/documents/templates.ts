@@ -6,6 +6,7 @@ import { classic } from './classic';
 import { compact } from './compact';
 import { editorial } from './editorial';
 import { plain, type Faces, type SetResume } from './plain';
+import { shaded } from './shaded';
 import { spacious } from './spacious';
 import type { TemplateId } from './template-ids';
 import { timeline } from './timeline';
@@ -40,4 +41,5 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
   accent: { name: 'Accent', set: setIn('inter', accent) },
   capitals: { name: 'Capitals', set: setIn('inter', capitals) },
   editorial: { name: 'Editorial', set: editorial },
+  shaded: { name: 'Shaded', set: setIn('inter', shaded) },
 };
