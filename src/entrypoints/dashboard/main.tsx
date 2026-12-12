@@ -40,6 +40,7 @@ import { queueControl } from '../../app/applications/queue-control';
 import { QueueNews, queueSession } from '../../background/queue';
 import { createClient } from '../../messaging/protocol';
 import { runtimeTransport } from '../../messaging/transports';
+import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { newJobs } from '../../app/new-jobs';
@@ -303,6 +304,7 @@ async function start() {
   const typefaceFaces = documentFaces();
   const pages = pagesFor({
     queue: queueView(queue, jobs, new RecordsRepository(getDb())),
+    board: boardView(new RecordsRepository(getDb()), jobs),
     // The stories kept, newest first, read again as more are kept (in the side panel too).
     stories: live(() => bank.onShelf('stories'), undefined),
     // The profile in use, changed as setup's "check your profile" changes it.

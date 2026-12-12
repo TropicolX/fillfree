@@ -221,6 +221,7 @@
   --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
   --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
   --feed-sources-width: 240px; /* added: the sources a job is on, beside it in the feed */
+  --board-column-width: 220px; /* added: a stage's column on the tracker's board */
   --menu-max-width: 320px;
   --tooltip-max-width: 240px;
   --toast-max-width: 480px;

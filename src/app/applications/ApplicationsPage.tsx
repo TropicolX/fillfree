@@ -3,7 +3,10 @@ import { Highlighter } from '../../ui/components/Brand';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState } from '../../ui/components/States';
 import type { Live } from '../live';
+import shell from '../shell.module.css';
 import type { AllowanceToday } from './allowance-words';
+import type { Card } from './board';
+import { BoardSection } from './BoardSection';
 import type { StartAsking } from './BeforeStart';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
@@ -12,11 +15,13 @@ import { QueueSection } from './QueueSection';
 import type { Lined } from './queue-view';
 
 /*
- * The Applications page (SPEC 4.9 and 4.11): the agent's queue as it works through it.
+ * The Applications page (SPEC 4.9 and 4.11): the agent's queue as it works through it, while it
+ * has anything in it, then the tracker's board of every application.
  */
 
 export function ApplicationsPage({
   queue,
+  board,
   control,
   actions,
   asking,
@@ -24,6 +29,8 @@ export function ApplicationsPage({
   now = Date.now,
 }: {
   queue: Live<readonly Lined[] | undefined>;
+  /** Every application as its card on the board, read again as they change (`boardView`). */
+  board: Live<readonly Card[] | 'unread' | undefined>;
   /** Starting and stopping the queue. */
   control: QueueControl;
   /** The person's ways on with an application that needs them. */
@@ -35,6 +42,7 @@ export function ApplicationsPage({
   now?: () => number;
 }) {
   const lined = useSyncExternalStore(queue.subscribe, queue.value);
+  const cards = useSyncExternalStore(board.subscribe, board.value);
   const on = useSyncExternalStore(control.on.subscribe, control.on.value);
   const [awake, setAwake] = useState<boolean>();
   // Asked again as it starts, as a Start may have just let fillfree keep it awake.
@@ -81,7 +89,8 @@ export function ApplicationsPage({
       clearTimeout(timer);
     };
   }, [lined, current]);
-  if (lined === undefined) {
+  // With nothing queued, whether the page is empty waits on the board.
+  if (lined === undefined || (lined.length === 0 && cards === undefined)) {
     return (
       <div className={styles['loading']} aria-busy="true" aria-label="Loading your applications">
         <Skeleton type="body" width="long" />
@@ -89,7 +98,7 @@ export function ApplicationsPage({
       </div>
     );
   }
-  if (lined.length === 0) {
+  if (lined.length === 0 && typeof cards === 'object' && cards.length === 0) {
     return (
       <EmptyState
         title={
@@ -103,13 +112,20 @@ export function ApplicationsPage({
     );
   }
   return (
-    <QueueSection
-      lined={lined}
-      now={current}
-      control={{ on, awake, onStart: control.start, onStop: control.stop }}
-      actions={actions}
-      asking={asking}
-      allowance={allowance}
-    />
+    <div className={shell['sections']}>
+      {lined.length > 0 && (
+        <QueueSection
+          lined={lined}
+          now={current}
+          control={{ on, awake, onStart: control.start, onStop: control.stop }}
+          actions={actions}
+          asking={asking}
+          allowance={allowance}
+        />
+      )}
+      {(typeof cards !== 'object' || cards.length > 0) && (
+        <BoardSection cards={cards} now={current} />
+      )}
+    </div>
   );
 }

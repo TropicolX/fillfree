@@ -1,0 +1,248 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { ShownAt } from '../../errors/Failure';
+import { expectReportIt } from '../../errors/report-it.fixture';
+import { QueueItem } from '../../queue/item';
+import type { Live } from '../live';
+import { shortDay } from '../short-day';
+import { ApplicationsPage } from './ApplicationsPage';
+import type { StartAsking } from './BeforeStart';
+import type { Card } from './board';
+import type { QueueActions } from './queue-actions';
+import type { QueueControl } from './queue-control';
+import type { Lined } from './queue-view';
+
+/* The tracker's board on the Applications page, over made-up applications. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const NOW = new Date(2026, 11, 12, 14, 0).getTime();
+const DAY = 24 * 60 * 60 * 1000;
+
+const fixed = <T>(value: T): Live<T> => ({
+  subscribe: () => () => undefined,
+  value: () => value,
+});
+
+/** None of the queue's ways is pressed here. */
+const unused = () => Promise.reject(new Error('Not asked of the board.'));
+const control: QueueControl = {
+  on: fixed(false),
+  start: () => undefined,
+  resume: () => undefined,
+  stop: () => undefined,
+  keptAwake: unused,
+};
+const actions: QueueActions = {
+  goTo: unused,
+  closes: unused,
+  skip: unused,
+  carryOn: unused,
+  allow: unused,
+  sent: unused,
+  chooseNoAi: unused,
+};
+const asking: StartAsking = { asks: unused, save: unused, keep: unused, settle: unused };
+
+/** One the agent sent, done in the queue, so nothing there asks before it starts. */
+const sent: Lined = {
+  item: QueueItem.parse({
+    id: 'q1',
+    createdAt: 1,
+    updatedAt: 1,
+    address: 'https://job-boards.greenhouse.io/northwind/jobs/1',
+    title: 'Cargo Lead',
+    state: 'ended',
+    why: 'sent',
+  }),
+  company: 'Northwind Freight',
+};
+
+const card = (id: string, title: string, over: Partial<Card> = {}): Card => ({
+  id,
+  stage: 'applied',
+  title,
+  company: 'Northwind Freight',
+  day: { sent: true, at: NOW - 3 * DAY },
+  came: NOW - 3 * DAY,
+  ...over,
+});
+
+function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lined[] = []) {
+  const host = document.createElement('main');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(
+        ShownAt.Provider,
+        { value: { step: 'applications' } },
+        createElement(ApplicationsPage, {
+          queue: fixed(lined),
+          board: fixed(cards),
+          control,
+          actions,
+          asking,
+          now: () => NOW,
+        }),
+      ),
+    );
+  });
+}
+
+const LAST_YEAR = new Date(2025, 10, 28).getTime();
+
+const BOARD = [
+  card('1', 'Harbour Pilot', {
+    stage: 'saved',
+    company: 'Brightwater Ports',
+    day: { sent: false, at: NOW - 11 * DAY },
+    came: NOW - 11 * DAY,
+  }),
+  card('2', 'Fleet Planner'),
+  card('3', 'Dock Scheduler', { day: { sent: true, at: NOW - DAY }, came: NOW - DAY }),
+  card('4', 'Route Analyst', {
+    stage: 'screening',
+    day: { sent: true, at: LAST_YEAR },
+    came: NOW - 2 * DAY,
+  }),
+];
+
+describe('the tracker’s board', () => {
+  it('puts each application in its stage’s column, the last to come first, by its job and day', async () => {
+    show(BOARD);
+
+    const board = page.getByRole('region', { name: 'Your applications 4' });
+    await expect.element(board).toBeVisible();
+    expect(
+      board
+        .getByRole('heading', { level: 3 })
+        .elements()
+        .map((each) => each.textContent),
+    ).toEqual([
+      'Saved 1',
+      'Applied 2',
+      'Screening 1',
+      'Interviewing 0',
+      'Offer 0',
+      'Rejected 0',
+      'Withdrawn 0',
+    ]);
+    expect(
+      board
+        .getByRole('list', { name: 'Applied 2' })
+        .getByRole('listitem')
+        .elements()
+        .map((each) => each.textContent),
+    ).toEqual([
+      `Dock SchedulerNorthwind FreightApplied ${shortDay(NOW - DAY, NOW)}`,
+      `Fleet PlannerNorthwind FreightApplied ${shortDay(NOW - 3 * DAY, NOW)}`,
+    ]);
+    await expect
+      .element(board.getByRole('list', { name: 'Saved 1' }))
+      .toHaveTextContent(`Harbour PilotBrightwater PortsSaved ${shortDay(NOW - 11 * DAY, NOW)}`);
+    // A day of another year says its year.
+    expect(shortDay(LAST_YEAR, NOW)).toContain('2025');
+    await expect
+      .element(board.getByRole('list', { name: 'Screening 1' }))
+      .toHaveTextContent(`Route AnalystNorthwind FreightApplied ${shortDay(LAST_YEAR, NOW)}`);
+    // A stage with nothing at it is its well and its "0", and no list.
+    expect(board.getByRole('list').elements()).toHaveLength(3);
+  });
+
+  it('sets each stage in a well of its own, as tall as the tallest, wider than the page scrolled', async () => {
+    await page.viewport(1024, 768);
+    show([
+      ...BOARD,
+      card('5', `Senior ${'Logistics Operations '.repeat(4)}Planner`, {
+        stage: 'offer',
+        company: 'Northwind Freight International Shipping and Container Logistics Group',
+      }),
+    ]);
+
+    const board = page.getByRole('region', { name: 'Your applications 5' });
+    await expect.element(board).toBeVisible();
+    const wells = board
+      .getByRole('heading', { level: 3 })
+      .elements()
+      .map((heading) => heading.parentElement?.getBoundingClientRect());
+    expect(new Set(wells.map((well) => well?.width))).toEqual(new Set([220]));
+    expect(new Set(wells.map((well) => well?.height)).size).toBe(1);
+    // A long title wraps in its card, the card inside its well.
+    const offer = board.getByRole('list', { name: 'Offer 1' }).getByRole('listitem').element();
+    expect(offer.getBoundingClientRect().width).toBe(220 - 2 * 12);
+    expect(offer.scrollWidth).toBe(offer.clientWidth);
+    // The seven don't fit at 1024px: the board scrolls sideways, and the page doesn't.
+    const row = board.getByRole('heading', { level: 3 }).first().element().parentElement;
+    expect(row?.parentElement?.scrollWidth).toBeGreaterThan(row?.parentElement?.clientWidth ?? 0);
+    expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+  });
+
+  it('comes after the queue while it has anything, and is the page without one', async () => {
+    show(BOARD, [sent]);
+    await expect.element(page.getByRole('region', { name: 'Your applications 4' })).toBeVisible();
+    expect(
+      page
+        .getByRole('heading', { level: 2 })
+        .elements()
+        .map((each) => each.textContent),
+    ).toEqual(['Applying for you', 'Your applications 4']);
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show(BOARD);
+    expect(
+      page
+        .getByRole('heading', { level: 2 })
+        .elements()
+        .map((each) => each.textContent),
+    ).toEqual(['Your applications 4']);
+  });
+
+  it('leaves the page’s empty state with no application, and shows the queue alone without one', async () => {
+    show([]);
+    await expect.element(page.getByRole('heading', { name: 'no applications yet.' })).toBeVisible();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show([], [sent]);
+    await expect.element(page.getByRole('region', { name: 'Applying for you' })).toBeVisible();
+    await expect
+      .element(page.getByRole('heading', { name: /Your applications/ }))
+      .not.toBeInTheDocument();
+  });
+
+  it('holds the seven wells while it’s read, and says where it can’t be', async () => {
+    show(undefined, [sent]);
+    await expect.element(page.getByRole('status')).toHaveTextContent('Loading your applications');
+    await expect.element(page.getByText('Interviewing')).toBeInTheDocument();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show('unread', [sent]);
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read your applications. Reload the page to try again.');
+    await expect.element(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
+    await expectReportIt('E153', 'applications');
+  });
+
+  it('waits on the board for whether the page is empty, while nothing is queued', async () => {
+    show(undefined);
+    await expect.element(page.getByLabelText('Loading your applications')).toBeVisible();
+    await expect
+      .element(page.getByRole('heading', { name: 'no applications yet.' }))
+      .not.toBeInTheDocument();
+  });
+});
