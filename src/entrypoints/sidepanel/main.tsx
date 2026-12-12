@@ -56,6 +56,7 @@ import { postingAt } from '../../boards/posting';
 import { keepNoAiChoice, noAiChoiceAt, type NoAiChoice } from '../../companies/no-ai-choice';
 import { theirsIn } from '../../companies/applying';
 import { JobsRepository } from '../../jobs/jobs-repository';
+import { PLACE_AND_PAY_TAKE_AT_MOST } from '../../jobs/place-and-pay';
 import { QueueRepository } from '../../queue/queue-repository';
 import { hooksFor } from '../../research/ai-hooks';
 import { whereIsJob } from '../../boards/where';
@@ -136,11 +137,22 @@ async function start() {
     keep: (company: string, choice: NoAiChoice) => keepNoAiChoice(settings, company, choice),
   };
   // The job is read in the frame its form is in, by that frame's script's name, else in the
-  // page's own frame, where it shows.
-  const saving = savingIn(getDb(), (tabId, frame) =>
-    (frame === undefined
-      ? createClient(PageContract, tabTransport(tabId, 0))
-      : createClient(PageContract, tabTransport(tabId), { to: frame }))('readPosting', {}),
+  // page's own frame, where it shows. Their AI reads its place and pay where the page gave none,
+  // its request logged; one that hasn't answered in time is let go, and the job kept without.
+  const saving = savingIn(
+    getDb(),
+    (tabId, frame) =>
+      (frame === undefined
+        ? createClient(PageContract, tabTransport(tabId, 0))
+        : createClient(PageContract, tabTransport(tabId), { to: frame }))('readPosting', {}),
+    (task) =>
+      runOnYourAi(task, {
+        connections,
+        build: (connection) => providerFor(connection, working),
+        onDevice: () => readyOnDevice(deps.languageModel),
+        log: usage,
+        signal: AbortSignal.timeout(PLACE_AND_PAY_TAKE_AT_MOST),
+      }),
   );
   // The page menu's presses, kept by the background: the tab's address, where the browser says
   // it, tells whether it still shows the page pressed on.

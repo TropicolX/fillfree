@@ -1,5 +1,10 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { browserLanguageModel, readyOnDevice } from '../ai/adapters/chrome-ai';
+import { chatGptAccount } from '../ai/chatgpt/browser-account';
+import { Connections, forWork, providerFor } from '../ai/connections';
+import { UsageLog } from '../ai/usage-log';
+import { runOnYourAi } from '../ai/your-ai';
 import { startOfDay } from '../app/panel/agent-policy';
 import { sessionMenuSaves } from '../app/panel/menu-saves';
 import { saveRead } from '../app/panel/saving';
@@ -15,6 +20,7 @@ import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
 import { JobsRepository } from '../jobs/jobs-repository';
+import { PLACE_AND_PAY_TAKE_AT_MOST } from '../jobs/place-and-pay';
 import { postingKeeper } from '../jobs/postings';
 import { logger } from '../lib/logger';
 import { listen } from '../messaging/transports';
@@ -25,6 +31,7 @@ import { runQueued } from '../queue/queue-run';
 import { turnOffIfDone } from '../queue/switch';
 import { QueueRepository } from '../queue/queue-repository';
 import { queueRunner } from '../queue/runner';
+import { SecretStore } from '../secrets/secret-store';
 import { getDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
 
@@ -66,6 +73,13 @@ export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(addMenu);
   browser.runtime.onStartup.addListener(addMenu);
   const readTab = readPressed(browser.scripting);
+  // Their AI reads a saved job's place and pay where the page gave none, as in the side panel,
+  // its request logged; one that hasn't answered in time is let go, and the job kept without.
+  const secrets = new SecretStore();
+  const languageModel = browserLanguageModel();
+  const connections = new Connections(new SettingsRepository(getDb()), secrets);
+  const working = forWork({ secrets, chatgpt: chatGptAccount(), languageModel }, connections);
+  const usage = new UsageLog(getDb());
   browser.contextMenus.onClicked.addListener(
     saveFromMenu({
       open: (tabId) => {
@@ -76,7 +90,20 @@ export default defineBackground(() => {
           logger.warn('Save menu: the side panel didn’t open', error);
         });
       },
-      save: (tabId, frameId) => saveRead(getDb(), () => readTab(tabId, frameId), 'Save menu'),
+      save: (tabId, frameId) =>
+        saveRead(
+          getDb(),
+          () => readTab(tabId, frameId),
+          'Save menu',
+          (task) =>
+            runOnYourAi(task, {
+              connections,
+              build: (connection) => providerFor(connection, working),
+              onDevice: () => readyOnDevice(languageModel),
+              log: usage,
+              signal: AbortSignal.timeout(PLACE_AND_PAY_TAKE_AT_MOST),
+            }),
+        ),
       presses: sessionMenuSaves(),
     }),
   );

@@ -18,6 +18,12 @@ describe('a passage found in a text', () => {
     expect(foundIn('AIS log', POSTING)).toBeUndefined();
     expect(foundIn('', POSTING)).toBeUndefined();
   });
+
+  it('may be as short as a check that holds what’s said to it asks', () => {
+    expect(foundIn('ais LOG', POSTING, { fewest: 1 })).toBe('AIS log');
+    expect(foundIn('AIS logs', POSTING, { fewest: 1 })).toBeUndefined();
+    expect(foundIn('', POSTING, { fewest: 1 })).toBeUndefined();
+  });
 });
 
 describe('what some words claim', () => {

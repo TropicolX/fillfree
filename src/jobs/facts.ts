@@ -11,7 +11,7 @@ export const Workplace = z.enum(['remote', 'hybrid', 'onsite']);
 export type Workplace = z.infer<typeof Workplace>;
 
 /** The spans of time pay is given for. */
-const PER = ['year', 'month', 'week', 'day', 'hour'] as const;
+export const PER = ['year', 'month', 'week', 'day', 'hour'] as const;
 
 /** Pay as a listing gives it: a range, or one end of one, in a currency, for a span of time. */
 export const Pay = z
