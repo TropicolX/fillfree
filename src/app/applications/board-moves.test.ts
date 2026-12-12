@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { type LogLevel, setLogSink } from '../../lib/logger';
 import { ApplicationRecord, type Stage } from '../../tracker/record';
 import type { ToastMessage } from '../../ui/components/Toast';
@@ -32,8 +32,12 @@ function heard() {
     said,
     settled,
     to: {
-      say: (each: ToastMessage) => said.push(each),
-      settled: (at: Settled) => settled.push(at),
+      say: (each: ToastMessage) => {
+        said.push(each);
+      },
+      settled: (at: Settled) => {
+        settled.push(at);
+      },
     },
   };
 }
@@ -66,6 +70,33 @@ describe('a card moved on the board', () => {
       { id: 'r1', stage: 'saved' },
     ]);
     expect(said).toHaveLength(1);
+  });
+
+  it('has Undo done only once the card shows back in its place', async () => {
+    const said: ToastMessage[] = [];
+    let arrive = (): void => undefined;
+    await moveCard(moving(), 'r1', 'offer', {
+      say: (each) => {
+        said.push(each);
+      },
+      settled: ({ stage }) =>
+        stage === 'saved'
+          ? new Promise<void>((resolve) => {
+              arrive = resolve;
+            })
+          : undefined,
+    });
+    let done = false;
+    void Promise.resolve(said[0]?.undo?.()).then(() => {
+      done = true;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(done).toBe(false);
+    arrive();
+    await vi.waitFor(() => {
+      expect(done).toBe(true);
+    });
   });
 
   it('stays where it was and says so with its code, with the cause logged, where it can’t be kept', async () => {

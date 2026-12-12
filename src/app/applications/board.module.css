@@ -21,16 +21,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Wider than the page, it scrolls sideways inside its section, the column at the edge cut. */
+/*
+ * Wider than the page, it scrolls sideways inside its section, the column at the edge cut. It
+ * keeps room round its columns, inside the scroll, for a column's ring, which it would cut.
+ */
 .board {
+  --focus-room: calc(var(--focus-width) + var(--focus-offset));
+
   display: flex;
   gap: var(--space-3);
+  margin: calc(-1 * var(--focus-room));
+  padding: var(--focus-room);
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
 
-/* As tall as the tallest, so one with nothing in it still has room for a card. */
+/*
+ * As tall as the tallest, so one with nothing in it still has room for a card. Placed, so what
+ * React Aria hides in it while a card is carried is inside the board's scroll, not the page's.
+ */
 .column {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -42,13 +53,17 @@
   background: var(--canvas);
 }
 
+/* Scrolled to, it brings its column's padding and ring into view with it. */
 .columnTitle {
   margin: 0;
   font: var(--type-body-strong);
+  scroll-margin-inline: calc(var(--space-3) + var(--focus-room));
 }
 
+/* The rest of the well, all of it a place to drop a card. */
 .cards {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-2);
   margin: 0;
@@ -56,14 +71,57 @@
   list-style: none;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+/*
+ * The well a dragged card would drop into takes the focus ring round its column, as does an empty
+ * one with focus: Tab stops at a column with nothing in it, to say so.
+ */
+.column:has(> .cards[data-drop-target]),
+.column:has(> .cards[data-focus-visible]) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+.cards:focus-visible {
+  outline-color: transparent;
+}
+
+.card,
+.preview {
+  box-sizing: border-box;
   padding: var(--space-3);
   border: var(--border-hairline) solid var(--panel-divider);
   border-radius: var(--radius-card);
   background: var(--panel);
+}
+
+/* A pointer picks up the card anywhere on it but "Move". */
+.card {
+  cursor: grab;
+}
+
+.face {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* A card's ring is React Aria's, which knows whether a pointer or the keyboard moved focus. */
+.card:focus-visible:not([data-focus-visible]) {
+  outline-color: transparent;
+}
+
+/*
+ * Picked up, it stays in its place, faded, while it's carried: a pointer's carries a copy, and a
+ * keyboard's carries nothing to see, so the faded card is what says which one is on the move.
+ */
+.card[data-dragging] {
+  opacity: var(--card-carried-opacity);
+}
+
+/* The card as it's carried, lifted off the page. */
+.preview {
+  width: calc(var(--board-column-width) - 2 * var(--space-3));
+  box-shadow: var(--panel-shadow);
 }
 
 .cardTitle {
@@ -85,19 +143,60 @@
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  justify-content: space-between;
   margin-top: var(--space-1);
 }
 
-/* In the line's small type, its 44px target overhanging the line into the card's padding. */
+.day {
+  flex: 1;
+}
+
+/*
+ * The grip a keyboard picks the card up by, against "Move" so it shares the room Move's target
+ * leaves beside the word: shown while the card is under the pointer, as a sign it can be dragged,
+ * or while focus is in it.
+ */
+.drag {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-3);
+  height: var(--icon-grip-height);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-stop);
+  background: none;
+  color: var(--panel-muted);
+  opacity: 0;
+}
+
+.drag svg {
+  flex: none;
+  width: var(--icon-grip);
+  height: var(--icon-grip);
+  fill: currentcolor;
+}
+
+.card[data-hovered] .drag,
+.card[data-focus-visible-within] .drag {
+  opacity: 1;
+}
+
+.drag[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* The grip and "Move", in the line's small type, Move's 44px target overhanging the line. */
 .move {
   display: flex;
   flex: none;
+  align-items: center;
   margin-block: var(--log-link-overhang);
   font: var(--type-small);
 }
 
-.move button {
+.move button:not(.drag) {
   justify-content: flex-end;
   min-width: var(--target);
   font: inherit;
