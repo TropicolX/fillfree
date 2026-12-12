@@ -112,8 +112,12 @@ describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
     );
     const skills = new Set(profile.skills?.map(({ name }) => name));
     expect(LINNEA.skills.filter(({ name }) => !skills.has(name))).toEqual([]);
-    const contact = lines.find(({ text }) => text.startsWith('linnea.haverkamp@example.com'));
-    expect(contact?.links).toEqual([
+    // The contact line's links, on as many lines as it takes before the first section.
+    const contact = lines.slice(
+      lines.findIndex(({ text }) => text.startsWith('linnea.haverkamp@example.com')),
+      lines.findIndex(({ text }) => text === 'Summary'),
+    );
+    expect(contact.flatMap(({ links }) => links)).toEqual([
       'mailto:linnea.haverkamp@example.com',
       'tel:+46701234567',
       'https://www.linkedin.com/in/linnea-haverkamp',
