@@ -323,6 +323,11 @@ export const ERRORS = {
     cause: 'What was written in an application’s notes, on its page, wasn’t saved.',
     words: 'fillfree couldn’t save your notes. Try again.',
   },
+  stepUnsaved: {
+    code: 'E158',
+    cause: 'A next step on an application’s page wasn’t added, or wasn’t ticked or unticked.',
+    words: 'fillfree couldn’t save that step. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
