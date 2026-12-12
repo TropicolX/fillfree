@@ -143,7 +143,7 @@ export const checked = (
  * A letter written by their AI (`ask`, run where they chose to), its tell-tales rewritten in a
  * light request (`withoutTellTales`) and each paragraph then checked (`checked`). Undefined where
  * there's nothing of theirs to write from, and nothing is asked. A request to write it that
- * fails, fails here: they asked, so they're told.
+ * fails, or gives no paragraph with words, fails here: they asked, so they're told.
  */
 export async function writeLetter(of: LetterOf, ask: Ask): Promise<Letter | undefined> {
   const request = letterRequest(of);
@@ -151,6 +151,7 @@ export async function writeLetter(of: LetterOf, ask: Ask): Promise<Letter | unde
   const { posting } = request.sent;
   const terms = askedIn(of);
   const kept = paragraphsOf(await ask(request.task), request.sent);
+  if (kept.length === 0) throw new ProviderError('invalid-output', 'The letter came back empty.');
   const drafted = kept.map(({ words, from }) => {
     const at = sourceOf(from);
     return { words, ...(at === undefined ? {} : { at }) };

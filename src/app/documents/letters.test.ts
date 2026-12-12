@@ -1,0 +1,360 @@
+import 'fake-indexeddb/auto';
+import { Dexie } from 'dexie';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_CAPABILITIES } from '../../ai/connections';
+import { toProviderError } from '../../ai/errors';
+import { OfferChanged, type Offer } from '../../ai/offer';
+import type { Task } from '../../ai/run-task';
+import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
+import { Job } from '../../jobs/job';
+import type { KeptPosting } from '../../jobs/postings';
+import { KeptLetters } from '../../letters/kept-letters';
+import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
+import type { ModelLetter } from '../../letters/request';
+import { Profile } from '../../profiles/profile';
+import { AppDb } from '../../storage/db';
+import type { Changed } from '../../writing/write';
+import { letters } from './letters';
+
+const dbs: AppDb[] = [];
+afterEach(async () => {
+  for (const db of dbs.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
+});
+
+const STAMP = 'a'.repeat(64);
+const JOB = Job.parse({
+  id: 'job-1',
+  createdAt: 1,
+  updatedAt: 1,
+  source: 'example',
+  sourceId: 'job-1',
+  title: 'Transport Planner',
+  company: 'Practice Studio',
+  place: 'Leeds',
+  listing: 'https://jobs.example.com/job-1',
+});
+const POSTING: KeptPosting = { jobId: 'job-1', from: 'example|job-1', stamp: STAMP, parts: PARTS };
+
+/** Their AI's letter, with no tell-tale in it, so it's the one request. */
+const WRITTEN: ModelLetter = {
+  paragraphs: [
+    { from: 'opening', words: 'I’d like to apply for the Transport Planner role in Leeds.' },
+    { from: 'J1', words: 'At Northwind Freight I plan delivery routes for 40 drivers.' },
+    { from: 'closing', words: 'I’d be glad to talk about the role.' },
+  ],
+};
+const AGAIN = { words: 'I plan delivery routes for 40 drivers at Northwind Freight.' };
+
+interface World {
+  steps?: readonly ScriptStep[];
+  /** How their AI answers, where it isn't by its script. */
+  answer?: (task: Task<unknown>, signal: AbortSignal) => Promise<unknown>;
+  noAi?: boolean;
+  takesAtMost?: number;
+  profile?: Profile;
+  posting?: KeptPosting;
+  db?: AppDb;
+  voice?: readonly string[];
+  changes?: readonly Changed[];
+  /** The store fails every keep. */
+  unkept?: boolean;
+  /** The store as the service has it, where it isn't the store itself. */
+  kept?: (store: KeptLetters) => Pick<KeptLetters, 'of' | 'keep' | 'edit' | 'place'>;
+}
+
+function freshDb() {
+  const db = new AppDb(crypto.randomUUID());
+  dbs.push(db);
+  return db;
+}
+
+function service({
+  steps = [{ value: WRITTEN }],
+  answer,
+  noAi = false,
+  takesAtMost = 60_000,
+  profile = PLANNER,
+  posting = POSTING,
+  db = freshDb(),
+  voice = [],
+  changes = [],
+  unkept = false,
+  kept,
+}: World = {}) {
+  const store = new KeptLetters(db);
+  const closed = () => Promise.reject(new Error('The database is closed.'));
+  const ai = scriptedProvider(steps, {
+    id: 'anthropic',
+    ref: { kind: 'anthropic' },
+    capabilities: DEFAULT_CAPABILITIES.anthropic,
+  });
+  const run = <T>(task: Task<T>, signal: AbortSignal): Promise<T> =>
+    answer === undefined
+      ? task.run(ai).then(({ value }) => value)
+      : (answer(task, signal) as Promise<T>);
+  const made = letters({
+    inUse: () => Promise.resolve(profile),
+    profile: (id) => Promise.resolve(id === profile.id ? profile : undefined),
+    profiles: () => Promise.resolve([profile]),
+    entries: () => Promise.resolve([FLOOD]),
+    job: (jobId) => Promise.resolve(jobId === JOB.id ? JOB : undefined),
+    posting: (jobId) => Promise.resolve(jobId === posting.jobId ? posting : undefined),
+    voice: () => Promise.resolve(voice),
+    changes: () => Promise.resolve(changes),
+    ais: () => Promise.resolve({ connected: noAi ? [] : [ai], spent: {} }),
+    models: () => Promise.resolve(new Map([[ai.id, 'claude-opus-5-5']])),
+    ask: run,
+    takesAtMost,
+    kept: unkept
+      ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed }
+      : (kept?.(store) ?? store),
+    now: () => new Date('2026-12-12T12:00:00Z'),
+  });
+  return { made, ai, store, db };
+}
+
+/** The letter a job opens on, and what writing it would be, which most cases here have. */
+async function opened(made: ReturnType<typeof service>['made']) {
+  const here = await made.open('job-1');
+  if (here?.offer === undefined) throw new Error('It should open with an offer.');
+  return { ...here, offer: here.offer };
+}
+
+describe('a cover letter for a job, for its page', () => {
+  it('opens on its frame and a paragraph of their own, unkept, with its price', async () => {
+    const { made, ai, store } = service();
+    const { letter, kept, changed, offer, again, rewriting } = await opened(made);
+
+    expect(letter.frame).toEqual({
+      date: '12 December 2026',
+      to: ['Practice Studio', 'Leeds'],
+      greeting: 'Dear hiring team at Practice Studio,',
+      signOff: 'Kind regards,',
+      name: 'Ines Marlow',
+    });
+    expect(letter.paragraphs).toEqual([{ words: '', flags: [] }]);
+    expect([kept, changed, again, rewriting.size]).toEqual([false, false, undefined, 0]);
+    expect(offer).toEqual(
+      expect.objectContaining({ account: 'Anthropic', price: expect.any(Number) as unknown }),
+    );
+    expect(ai.requests).toHaveLength(0);
+    expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
+  });
+
+  it('writes as offered and keeps it, each paragraph beside its words as written', async () => {
+    const { made, ai } = service();
+    const { offer } = await opened(made);
+    const letter = await made.write('job-1', PLANNER.id, offer);
+
+    expect(ai.requests).toHaveLength(1);
+    expect(letter.paragraphs).toEqual([
+      { ...paragraph(0), from: { part: 'opening' } },
+      { ...paragraph(1), from: { part: 'job', id: 'x1' } },
+      { ...paragraph(2), from: { part: 'closing' } },
+    ]);
+    const after = await opened(made);
+    expect([after.letter, after.kept, after.changed]).toEqual([letter, true, false]);
+    // Writing one again has a price of its own, now one is their AI's.
+    expect(after.again).toEqual(expect.objectContaining({ account: 'Anthropic' }));
+  });
+
+  it('sends how they write and their last letters with it', async () => {
+    const voice = ['Short sentences, like “I plan routes.”'];
+    const changes = [{ drafted: 'I am writing to apply.', filled: 'I’d like to apply.' }];
+    const { made, ai } = service({ voice, changes });
+    await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const sent = ai.requests[0]?.messages.map(({ content }) => content).join('\n') ?? '';
+    expect(sent).toContain('Short sentences, like “I plan routes.”');
+    expect(sent).toContain('I’d like to apply.');
+  });
+
+  it('sends nothing where what writing costs has changed since it was offered', async () => {
+    const { made, ai } = service();
+    const { offer } = await opened(made);
+    const stale: Offer = { ...offer, price: (offer.price ?? 0) / 2 };
+    const failed = await made.write('job-1', PLANNER.id, stale).catch((error: unknown) => error);
+    expect(failed).toBeInstanceOf(OfferChanged);
+    expect(ai.requests).toHaveLength(0);
+  });
+
+  it('joins a request still running, and shows it running when the page opens again', async () => {
+    let answer: (found: unknown) => void = () => undefined;
+    let asked = 0;
+    const { made } = service({
+      answer: () => {
+        asked += 1;
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+    });
+    const { offer } = await opened(made);
+    const first = made.write('job-1', PLANNER.id, offer);
+    expect(made.write('job-1', PLANNER.id, offer)).toBe(first);
+    expect((await made.open('job-1'))?.writing).toBe(first);
+
+    await expect.poll(() => asked).toBe(1);
+    answer(WRITTEN);
+    expect((await first).paragraphs).toHaveLength(3);
+    expect((await made.open('job-1'))?.writing).toBeUndefined();
+  });
+
+  it('says a wait past its time as a timeout', async () => {
+    const { made } = service({
+      takesAtMost: 5,
+      answer: (_, signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(new Error('Stopped.'));
+          });
+        }),
+    });
+    const { offer } = await opened(made);
+    const failed = await made.write('job-1', PLANNER.id, offer).catch((error: unknown) => error);
+    expect(toProviderError(failed).kind).toBe('timeout');
+  });
+
+  it('writes one paragraph again from the letter as they left it, in its place', async () => {
+    const { made, ai } = service({ steps: [{ value: WRITTEN }, { value: AGAIN }] });
+    await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const { letter, again } = await opened(made);
+    if (again === undefined) throw new Error('It should offer writing one again.');
+    const frame = { ...letter.frame, greeting: 'Dear Practice Studio,' };
+    const words = ['My own opening.', paragraph(1).words, paragraph(2).words];
+    expect(await made.edit('job-1', PLANNER.id, { frame, words })).toBe(true);
+
+    const placed = await made.again('job-1', PLANNER.id, 1, again);
+    expect(placed).toEqual({ ...paragraph(1, AGAIN.words), from: { part: 'job', id: 'x1' } });
+    expect(ai.requests[1]?.messages[1]?.content).toContain('1. My own opening.');
+    const after = (await made.open('job-1'))?.letter;
+    expect(after?.frame).toEqual(frame);
+    expect(after?.paragraphs.map(({ words: each }) => each)).toEqual([
+      'My own opening.',
+      AGAIN.words,
+      paragraph(2).words,
+    ]);
+  });
+
+  it('sends no paragraph again once what they typed makes it dearer than shown', async () => {
+    const { made, ai } = service();
+    await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const { letter, again } = await opened(made);
+    if (again === undefined) throw new Error('It should offer writing one again.');
+    const long = 'I plan delivery routes for 40 drivers. '.repeat(250);
+    const words = [long, paragraph(1).words, paragraph(2).words];
+    await made.edit('job-1', PLANNER.id, { frame: letter.frame, words });
+
+    const failed = await made.again('job-1', PLANNER.id, 1, again).catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(OfferChanged);
+    expect(ai.requests).toHaveLength(1);
+  });
+
+  it('writes no paragraph of their own again, and none past the letter', async () => {
+    const { made, ai } = service();
+    const { offer, letter } = await opened(made);
+    expect(await made.edit('job-1', PLANNER.id, { frame: letter.frame, words: ['Mine.'] })).toBe(
+      true,
+    );
+    for (const at of [0, 3]) {
+      const failed = await made.again('job-1', PLANNER.id, at, offer).catch((e: unknown) => e);
+      expect(failed).toBeInstanceOf(OfferChanged);
+    }
+    expect(ai.requests).toHaveLength(0);
+  });
+
+  it('keeps their own letter once they type, and not words for paragraphs it hasn’t', async () => {
+    const { made } = service();
+    const { letter } = await opened(made);
+    const { frame } = letter;
+    expect(await made.edit('job-1', PLANNER.id, { frame, words: ['One.', 'Two.'] })).toBe(false);
+    expect((await made.open('job-1'))?.kept).toBe(false);
+    expect(await made.edit('job-1', PLANNER.id, { frame, words: ['Mine.'] })).toBe(true);
+    const after = await made.open('job-1');
+    expect([after?.kept, after?.letter.paragraphs]).toEqual([
+      true,
+      [{ words: 'Mine.', flags: [] }],
+    ]);
+    expect(await made.edit('job-1', PLANNER.id, { frame, words: ['Mine, again.'] })).toBe(true);
+    expect((await made.open('job-1'))?.letter.paragraphs[0]?.words).toBe('Mine, again.');
+  });
+
+  it('keeps their words in the order they typed them, however long a keep takes', async () => {
+    const held = Promise.withResolvers<undefined>();
+    let keeps = 0;
+    const { made, store } = service({
+      kept: (them) => ({
+        of: them.of.bind(them),
+        edit: them.edit.bind(them),
+        place: them.place.bind(them),
+        keep: async (letter) => {
+          keeps += 1;
+          if (keeps === 1) await held.promise;
+          return them.keep(letter);
+        },
+      }),
+    });
+    const { frame } = (await opened(made)).letter;
+    const first = made.edit('job-1', PLANNER.id, { frame, words: ['I'] });
+    const second = made.edit('job-1', PLANNER.id, { frame, words: ['I plan'] });
+    setTimeout(() => {
+      held.resolve(undefined);
+    }, 50);
+    await second;
+    await made.edit('job-1', PLANNER.id, { frame, words: ['I plan routes.'] });
+    await first;
+
+    const found = await store.of('job-1', PLANNER, STAMP);
+    expect(found?.letter.paragraphs.map(({ words }) => words)).toEqual(['I plan routes.']);
+  });
+
+  it('puts back a paragraph, and the letter as it was, for Undo', async () => {
+    const { made } = service({ steps: [{ value: WRITTEN }, { value: AGAIN }, { value: WRITTEN }] });
+    const before = await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const { again, offer } = await opened(made);
+    if (again === undefined) throw new Error('It should offer writing one again.');
+    await made.again('job-1', PLANNER.id, 1, again);
+    const was = before.paragraphs[1];
+    if (was === undefined) throw new Error('No paragraph.');
+    expect(await made.putBack('job-1', PLANNER.id, 1, was)).toBe(true);
+    expect((await made.open('job-1'))?.letter).toEqual(before);
+
+    await made.write('job-1', PLANNER.id, offer);
+    expect(await made.restore(before)).toBe(true);
+    expect((await made.open('job-1'))?.letter).toEqual(before);
+  });
+
+  it('still shows the letter as they left it once the posting has changed, saying so', async () => {
+    const db = freshDb();
+    const { made } = service({ db });
+    const letter = await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const moved = service({ db, posting: { ...POSTING, stamp: 'b'.repeat(64) } }).made;
+    const after = await moved.open('job-1');
+    expect([after?.letter, after?.changed]).toEqual([letter, true]);
+  });
+
+  it('gives the letter it wrote where it can’t be kept, and says words aren’t', async () => {
+    const { made } = service({ unkept: true });
+    const { offer, letter } = await opened(made);
+    expect((await made.write('job-1', PLANNER.id, offer)).paragraphs).toHaveLength(3);
+    expect(await made.edit('job-1', PLANNER.id, { frame: letter.frame, words: ['Mine.'] })).toBe(
+      false,
+    );
+  });
+
+  it('says why where no AI of theirs can write it, or there’s nothing to write from', async () => {
+    const without = await service({ noAi: true }).made.open('job-1');
+    expect([without?.offer, without?.why]).toEqual([undefined, expect.any(String)]);
+
+    const empty = Profile.parse({ ...PLANNER, experience: [], projects: [] });
+    const none = await service({ profile: empty }).made.open('job-1');
+    expect([none?.offer, none?.nothing]).toEqual([undefined, true]);
+  });
+});
+
+/** Paragraph `at` of their AI's letter, as it's kept: `words` as written and as theirs. */
+function paragraph(at: number, words = WRITTEN.paragraphs[at]?.words ?? '') {
+  return { words, flags: [], written: words };
+}

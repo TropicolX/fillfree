@@ -1,4 +1,4 @@
-import type { Offer } from '../../ai/offer';
+import { saidPrice, type Offer } from '../../ai/offer';
 
 /*
  * The words of an AI's closer read on a job's detail: what asking does and who pays, said before
@@ -6,8 +6,7 @@ import type { Offer } from '../../ai/offer';
  */
 
 /** A price in US cents to a tenth, rounded up so it's never said under: $0.0405 is "4.1". */
-export const centsOf = (dollars: number): string =>
-  String(Math.max(1, Math.ceil(dollars * 1000 - 1e-9)) / 10);
+export const centsOf = (dollars: number): string => String(saidPrice(dollars) / 10);
 
 /**
  * A button that asks: "Ask, about 4.1¢", or just its word where it's free or its price isn't

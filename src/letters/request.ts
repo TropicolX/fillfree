@@ -75,6 +75,10 @@ const MOST_RESUME = 12_000;
 const OVERHEAD_TOKENS = 1_200;
 /** The most a letter's answer is taken to be, in tokens, its thinking with it. */
 export const LETTER_OUTPUT_TOKENS = 2_000;
+
+/** What the usage log names a letter's request, and a paragraph's written again. */
+export const LETTER_TASK = 'write a cover letter';
+export const AGAIN_TASK = 'write a cover letter’s paragraph again';
 /** The most a paragraph written again is taken to be: three live ones used 383 to 661. */
 export const AGAIN_OUTPUT_TOKENS = 1_200;
 
@@ -337,7 +341,7 @@ export function letterRequest(of: LetterOf): { task: Task<ModelLetter>; sent: Se
   if (matter === undefined) return undefined;
   const task = taskWords(matter, 'Write the paragraphs of their cover letter for the job above.');
   return {
-    task: structured('write a cover letter', 'cover_letter', ModelLetter, {
+    task: structured(LETTER_TASK, 'cover_letter', ModelLetter, {
       system: SYSTEM,
       task,
       pages: matter.pages,
@@ -406,7 +410,7 @@ export function againRequest(
     ].join(' '),
   );
   return {
-    task: structured('write a cover letter’s paragraph again', 'paragraph', ModelParagraph, {
+    task: structured(AGAIN_TASK, 'paragraph', ModelParagraph, {
       system: AGAIN_SYSTEM,
       task,
       pages: [...matter.pages, ...page('the letter as it is now', numbered.join('\n\n'))],
