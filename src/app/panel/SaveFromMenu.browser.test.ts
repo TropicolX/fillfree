@@ -244,6 +244,30 @@ describe('a job saved from the page’s menu, beside a page fillfree reads by it
     expect(page.getByRole('alert').elements()).toHaveLength(0);
   });
 
+  it('asks for the press again as the tab shows another page, not at each change a run makes', async () => {
+    const { menu } = pressesOf();
+    let asked = 0;
+    const counted: MenuSavesBeside = {
+      ...menu,
+      shown: (tabId) => {
+        asked += 1;
+        return menu.shown(tabId);
+      },
+    };
+    const made = await besideOf(form, counted);
+    await expect.element(page.getByRole('button', { name: 'Fill it' })).toBeVisible();
+    const before = asked;
+
+    await made.app.fill();
+    await settled();
+    expect(asked).toBe(before);
+
+    // Another page in the tab: the press is asked for again, as it may not be this page's.
+    made.world.beside = { ...form, address: `${address}/apply` };
+    made.world.changed();
+    await expect.poll(() => asked).toBeGreaterThan(before);
+  });
+
   it('says nothing of a press that went wrong where the job is found kept', async () => {
     const { menu } = pressesOf({ 7: { is: 'failed', error: ERRORS.jobUnread } });
     await besideOf(form, menu, savingOf({ [address]: 'a1' }));

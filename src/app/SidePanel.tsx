@@ -94,7 +94,11 @@ export function SidePanel({
   // A job saved from the page's menu in the tab beside the panel, shown while the tab shows the
   // page it was pressed on and the agent isn't at work; saved, it takes the body's place until
   // "Done", as a job saved from the panel does.
-  const pressed = useMenuSave(menu, 'tabId' in seen ? seen.tabId : undefined, seen);
+  // Asked again at each look, which gives a new `seen`; an application's own changes (a run, a
+  // card) give one too, but its page and frame are the same until it's another.
+  const looked =
+    seen.is === 'application' ? `${String(seen.tabId)} ${seen.frame} ${seen.address ?? ''}` : seen;
+  const pressed = useMenuSave(menu, 'tabId' in seen ? seen.tabId : undefined, looked);
   const idle = applying.state.is === 'ready';
   const fromMenu = idle && pressed.save?.is === 'saved' ? pressed.save.job : undefined;
   // What went wrong with it, while the job isn't found kept another way: then it's no longer
