@@ -9,6 +9,8 @@ import {
   examplesFor,
   fromOpenEntries,
   isChanged,
+  LETTER_KIND,
+  onSameKind,
   type DraftChange,
   type NewDraftChange,
 } from './draft-change';
@@ -178,5 +180,49 @@ describe('the changes that count', () => {
     ).toEqual([open]);
     // Back with Undo, the deleted story's change counts again.
     expect(fromOpenEntries([deleted], [story('story-gone')])).toEqual([deleted]);
+  });
+
+  it('are a letter’s only while every story it told is open', () => {
+    const letter: DraftChange = { ...LETTER, id: 'l1', createdAt: 1, updatedAt: 1 };
+    const told = { ...letter, id: 'l2', told: ['story-fog', 'story-hidden'] };
+    const bank = [story('story-fog'), story('story-hidden', true)];
+    expect(fromOpenEntries([letter, told], bank)).toEqual([letter]);
+    expect(fromOpenEntries([told], [story('story-fog'), story('story-hidden')])).toEqual([told]);
+  });
+});
+
+/** Jo Ferris's change to a cover letter fillfree wrote, which told no story. */
+const LETTER: NewDraftChange = {
+  profileId: 'deckhand',
+  entryId: null,
+  told: [],
+  question: 'Deckhand at Harbour Ferries',
+  kind: LETTER_KIND,
+  theme: null,
+  drafted: 'I am writing to apply for the deckhand role.',
+  filled: 'I’d like to work your crossings as a deckhand.',
+};
+
+describe('a letter’s change', () => {
+  it('is one a letter, kept in place of the one before, and forgotten as none', async () => {
+    await changes.keepLetter('job-1', 'deckhand', LETTER);
+    const [first] = await changes.list();
+    await changes.keepLetter('job-1', 'deckhand', { ...LETTER, filled: 'I’d like the job.' });
+    await changes.keepLetter('job-2', 'deckhand', LETTER);
+    const kept = await changes.under('deckhand');
+    expect(kept.map(({ filled }) => filled)).toEqual([LETTER.filled, 'I’d like the job.']);
+    // Kept in its place: made when it first was, changed now.
+    expect(kept[1]?.createdAt).toBe(first?.createdAt);
+    expect(kept[1]?.updatedAt).toBeGreaterThan(first?.updatedAt ?? 0);
+
+    await changes.keepLetter('job-1', 'deckhand', undefined);
+    expect((await changes.list()).map(({ id }) => id)).toEqual(['letter job-2 deckhand']);
+  });
+
+  it('is on no question’s kind, so no answer is sent one', () => {
+    for (const kind of ['why', 'about-you'] as const) {
+      expect(onSameKind(LETTER, { kind, theme: null })).toBe(false);
+    }
+    expect(onSameKind(LETTER, { kind: 'a-time-when', theme: 'lead' })).toBe(false);
   });
 });
