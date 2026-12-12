@@ -17,3 +17,6 @@ export const NAVY: Colour = '#1f3b57';
 
 /** Accent's name, headings and rules: wine, 10.2 to 1 against white. */
 export const WINE: Colour = '#7a1f2e';
+
+/** Shaded's band behind each heading: light grey, with black on it at 17.6 to 1. */
+export const GREY: Colour = '#ebebeb';
