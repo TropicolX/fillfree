@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useId, useRef } from 'react';
+import { GridList, isTextDropItem, useDragAndDrop } from 'react-aria-components';
+import type { Stage } from '../../tracker/record';
+import { type Card, type Column, STAGE_NAMES } from './board';
+import { BoardCard, CardFace } from './BoardCard';
+import styles from './board.module.css';
+import type { Settled } from './board-moves';
+
+/*
+ * A stage's column on the tracker's board: a well of its cards, each one that can be picked up and
+ * dropped on another column, by pointer or keyboard, as React Aria's drag and drop has it.
+ */
+
+/** What a card carries while it's dragged: its application's id. */
+export const CARD_TYPE = 'application/x-fillfree-card';
+
+export function StageColumn({
+  column: { stage, cards },
+  now,
+  onMove,
+  settled,
+  onFocused,
+}: {
+  column: Column;
+  now: number;
+  onMove: (id: string, to: Stage) => void;
+  settled: Settled | undefined;
+  onFocused: () => void;
+}) {
+  const heading = useId();
+  const title = useRef<HTMLHeadingElement>(null);
+  const column = useRef<HTMLDivElement>(null);
+  // Brings the column into view by its heading, which brings its padding and ring with it.
+  const reveal = useCallback(() => {
+    title.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, []);
+  // React Aria scrolls to a card it focuses, but not to an empty well it focuses.
+  useEffect(() => {
+    const well = column.current;
+    if (well === null) return;
+    const card = `.${styles['card'] ?? ''}`;
+    const focused = ({ target }: FocusEvent) => {
+      if (target instanceof Element && target.closest(card) === null) reveal();
+    };
+    well.addEventListener('focusin', focused);
+    return () => {
+      well.removeEventListener('focusin', focused);
+    };
+  }, [reveal]);
+  const { dragAndDropHooks } = useDragAndDrop<Card>({
+    getItems: (keys) => [...keys].map((key) => ({ [CARD_TYPE]: String(key) })),
+    acceptedDragTypes: [CARD_TYPE],
+    /*
+     * A column takes a card as a whole, to its top: there's no place between cards to aim for.
+     * React Aria offers a column no card of its own, so this is only asked of another column.
+     */
+    getDropOperation: () => 'move',
+    onRootDrop: ({ items }) => {
+      for (const item of items) {
+        if (isTextDropItem(item) && item.types.has(CARD_TYPE)) {
+          void item.getText(CARD_TYPE).then((id) => {
+            onMove(id, stage);
+          });
+        }
+      }
+    },
+    /*
+     * Nor to the well a card carried from the keyboard would drop in, its focus events held back
+     * while it's carried. A pointer finds its own way, the board scrolling at its edges.
+     */
+    onDropEnter: () => {
+      if (dragAndDropHooks.isVirtualDragging?.() === true) reveal();
+    },
+    renderDragPreview: (items) => {
+      const card = cards.find(({ id }) => id === items[0]?.[CARD_TYPE]);
+      return <div className={styles['preview']}>{card && <CardFace card={card} now={now} />}</div>;
+    },
+  });
+  return (
+    <div ref={column} className={styles['column']}>
+      <h3 id={heading} ref={title} className={styles['columnTitle']}>
+        {STAGE_NAMES[stage]}{' '}
+        <span className={styles['count']}>{cards.length.toLocaleString()}</span>
+      </h3>
+      <GridList
+        aria-labelledby={heading}
+        items={cards}
+        dragAndDropHooks={dragAndDropHooks}
+        keyboardNavigationBehavior="tab"
+        className={styles['cards']}
+      >
+        {(card) => (
+          <BoardCard
+            card={card}
+            now={now}
+            onMove={onMove}
+            focus={settled?.id === card.id && settled.stage === stage}
+            onFocused={onFocused}
+          />
+        )}
+      </GridList>
+    </div>
+  );
+}

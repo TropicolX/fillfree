@@ -222,6 +222,9 @@
   --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
   --feed-sources-width: 240px; /* added: the sources a job is on, beside it in the feed */
   --board-column-width: 220px; /* added: a stage's column on the tracker's board */
+  --icon-grip: 16px; /* added: the grip a board card is picked up by from the keyboard */
+  --icon-grip-height: 24px; /* added: the grip's height, beside Move */
+  --card-carried-opacity: 0.4; /* added: a board card while it's dragged */
   --menu-max-width: 320px;
   --tooltip-max-width: 240px;
   --toast-max-width: 480px;

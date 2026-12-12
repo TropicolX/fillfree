@@ -19,13 +19,18 @@ export interface Settled {
 /**
  * Moves an application to `to` and says so, with "Undo"; where it can't be kept, says that, and
  * it stays where it was. "Undo" puts it back where and as it was, unless it changed after the
- * move, as the agent sending it would.
+ * move, as the agent sending it would. It's done once the card shows back in its place
+ * (`settled` resolves), so the toast closes with focus already on the card, not handing it back
+ * to where the card was.
  */
 export async function moveCard(
   moving: Moving,
   id: string,
   to: Stage,
-  { say, settled }: { say: (message: ToastMessage) => void; settled: (at: Settled) => void },
+  {
+    say,
+    settled,
+  }: { say: (message: ToastMessage) => void; settled: (at: Settled) => void | Promise<void> },
 ): Promise<void> {
   let moved: Awaited<ReturnType<Moving['move']>>;
   try {
@@ -38,10 +43,10 @@ export async function moveCard(
   // Gone from the tracker since the board was read: the board reads it gone.
   if (moved === undefined) return;
   const { before } = moved;
-  settled({ id, stage: to });
+  void settled({ id, stage: to });
   const undo = async () => {
     try {
-      if (await moving.putBack(moved)) settled({ id, stage: before.stage });
+      if (await moving.putBack(moved)) await settled({ id, stage: before.stage });
       else say({ text: 'It changed after the move, so it stays where it is.' });
     } catch (error) {
       logger.error('Applications: a move on the board couldn’t be undone', error);

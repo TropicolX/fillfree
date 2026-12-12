@@ -64,21 +64,25 @@ async function board() {
       createElement(ShownAt.Provider, { value: { step: 'applications' } }, createElement(Board)),
     );
   });
-  await expect.element(page.getByRole('list', { name: 'Saved 1' })).toBeVisible();
+  await expect.element(page.getByRole('grid', { name: 'Saved 1' })).toBeVisible();
   return { records, pilot };
 }
 
 const today = () => shortDay(Date.now(), Date.now());
 
+/** A card in a column, as the row that takes focus. */
+const cardIn = (column: string, title: string) =>
+  page.getByRole('grid', { name: column }).getByRole('row').filter({ hasText: title });
+
 const itemsOf = (name: string) =>
   page
-    .getByRole('list', { name })
-    .getByRole('listitem')
+    .getByRole('grid', { name })
+    .getByRole('row')
     .elements()
     .map((each) => each.querySelector('p')?.textContent);
 
 describe('moving a card on the board', () => {
-  it('moves it from its menu to the top of the stage picked, says so, and focus follows it', async () => {
+  it('moves it from its menu to the top of the stage picked, says so, and focus follows the card', async () => {
     await board();
 
     await page.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
@@ -93,35 +97,35 @@ describe('moving a card on the board', () => {
     ).toEqual(['Applied', 'Screening', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn']);
     await menu.getByRole('menuitem', { name: 'Applied' }).click();
 
-    await expect.element(page.getByRole('list', { name: 'Applied 2' })).toBeVisible();
+    await expect.element(page.getByRole('grid', { name: 'Applied 2' })).toBeVisible();
     expect(itemsOf('Applied 2')).toEqual(['Harbour Pilot', 'Fleet Planner']);
     await expect.element(page.getByRole('heading', { name: 'Saved 0' })).toBeVisible();
     // Out of Saved, it's said to be sent that day.
     await expect
-      .element(page.getByRole('list', { name: 'Applied 2' }).getByRole('listitem').first())
+      .element(page.getByRole('grid', { name: 'Applied 2' }).getByRole('row').first())
       .toHaveTextContent(`Harbour PilotApplied ${today()}Move`);
     await expect.element(page.getByText('Moved to Applied.')).toBeVisible();
-    const moved = page.getByRole('button', { name: 'Move: Harbour Pilot' });
+    const moved = cardIn('Applied 2', 'Harbour Pilot');
     await expect.element(moved).toHaveFocus();
     // Moved by pointer, it shows no ring, though the browser may match its own :focus-visible.
     expect(getComputedStyle(moved.element()).outlineColor).toBe('rgba(0, 0, 0, 0)');
     await expect.element(moved).not.toHaveAttribute('data-focus-visible');
   });
 
-  it('puts it back where and as it was with Undo, and focus follows it back', async () => {
+  it('puts it back where and as it was with Undo, and focus follows the card back', async () => {
     const { records, pilot } = await board();
     await page.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
     await page.getByRole('menuitem', { name: 'Screening' }).click();
-    await expect.element(page.getByRole('list', { name: 'Screening 1' })).toBeVisible();
+    await expect.element(page.getByRole('grid', { name: 'Screening 1' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Undo' }).click();
 
-    await expect.element(page.getByRole('list', { name: 'Saved 1' })).toBeVisible();
+    await expect.element(page.getByRole('grid', { name: 'Saved 1' })).toBeVisible();
     await expect
-      .element(page.getByRole('list', { name: 'Saved 1' }))
+      .element(page.getByRole('grid', { name: 'Saved 1' }))
       .toHaveTextContent(`Harbour PilotSaved ${today()}Move`);
     await expect.element(page.getByRole('heading', { name: 'Screening 0' })).toBeVisible();
-    await expect.element(page.getByRole('button', { name: 'Move: Harbour Pilot' })).toHaveFocus();
+    await expect.element(cardIn('Saved 1', 'Harbour Pilot')).toHaveFocus();
     const kept = await records.get(pilot.id);
     expect([kept?.stage, kept?.sentAt, kept?.moves]).toEqual(['saved', undefined, []]);
   });
@@ -135,10 +139,11 @@ describe('moving a card on the board', () => {
     await expect.element(page.getByRole('menu', { name: 'Move: Harbour Pilot' })).toBeVisible();
     await userEvent.keyboard('{ArrowDown}{Enter}');
 
-    await expect.element(page.getByRole('list', { name: 'Screening 1' })).toBeVisible();
-    await expect.element(move).toHaveFocus();
-    // By keyboard, its ring shows, round its word.
-    await expect.element(move).toHaveAttribute('data-focus-visible');
+    await expect.element(page.getByRole('grid', { name: 'Screening 1' })).toBeVisible();
+    const moved = cardIn('Screening 1', 'Harbour Pilot');
+    await expect.element(moved).toHaveFocus();
+    // By keyboard, its ring shows.
+    await expect.element(moved).toHaveAttribute('data-focus-visible');
   });
 
   it('gives "Move" a 44px target inside its card’s line', async () => {
@@ -147,7 +152,58 @@ describe('moving a card on the board', () => {
     const box = target.getBoundingClientRect();
     expect(box.height).toBe(44);
     expect(box.width).toBeGreaterThanOrEqual(44);
-    const card = target.closest('li')?.getBoundingClientRect();
+    const card = target.closest('[role="row"]')?.getBoundingClientRect();
     expect(box.right).toBeLessThanOrEqual(card?.right ?? 0);
+  });
+});
+
+// A pointer's drag is the browser's own, which a test in this frame can't make: e2e moves one.
+describe('dragging a card on the board', () => {
+  it('moves it by keyboard: its grip picks it up, Tab and Shift+Tab go between columns, Enter drops it', async () => {
+    await board();
+    const card = cardIn('Saved 1', 'Harbour Pilot');
+    card.element().focus();
+    // From the card, Tab goes to its grip, shown as it takes focus.
+    await userEvent.keyboard('{Tab}');
+    const grip = card.getByRole('button', { name: 'Drag Harbour Pilot' });
+    await expect.element(grip).toHaveFocus();
+    await expect.poll(() => getComputedStyle(grip.element()).opacity).toBe('1');
+
+    // Picked up, it's faded in its place, and the first column it can go to is where it would
+    // drop, its well ringed.
+    await userEvent.keyboard('{Enter}');
+    const applied = page.getByRole('grid', { name: 'Applied 1' });
+    await expect.element(applied).toHaveAttribute('data-drop-target');
+    await expect.poll(() => getComputedStyle(card.element()).opacity).toBe('0.4');
+    const well = applied.element().parentElement ?? document.body;
+    await expect.poll(() => getComputedStyle(well).outlineStyle).toBe('solid');
+    await userEvent.keyboard('{Tab}');
+    await expect
+      .element(page.getByRole('grid', { name: 'Screening 0' }))
+      .toHaveAttribute('data-drop-target');
+    await expect.element(applied).not.toHaveAttribute('data-drop-target');
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect.element(applied).toHaveAttribute('data-drop-target');
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(page.getByRole('grid', { name: 'Applied 2' })).toBeVisible();
+    expect(itemsOf('Applied 2')).toEqual(['Harbour Pilot', 'Fleet Planner']);
+    await expect.element(page.getByText('Moved to Applied.')).toBeVisible();
+    await expect.element(cardIn('Applied 2', 'Harbour Pilot')).toHaveFocus();
+  });
+
+  it('puts it back with Escape, moving nothing', async () => {
+    const { records, pilot } = await board();
+    const card = cardIn('Saved 1', 'Harbour Pilot');
+    card.element().focus();
+    await userEvent.keyboard('{Tab}');
+
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Tab}');
+    await userEvent.keyboard('{Escape}');
+
+    await expect.element(page.getByRole('grid', { name: 'Saved 1' })).toBeVisible();
+    expect((await records.get(pilot.id))?.stage).toBe('saved');
+    await expect.element(page.getByText(/^Moved to/)).not.toBeInTheDocument();
   });
 });

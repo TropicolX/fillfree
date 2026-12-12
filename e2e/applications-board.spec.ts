@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { putRecord } from './storage';
 
@@ -62,10 +63,10 @@ test('the board shows each application in its stage, by its job where the feed h
   const board = page.getByRole('region', { name: /^Your applications/ });
   await expect(board.getByRole('heading', { level: 2 })).toHaveText('Your applications 2');
   // By the job the feed has, not the page's own title.
-  await expect(board.getByRole('list', { name: 'Screening 1' })).toContainText('Fleet Planner');
-  await expect(board.getByRole('list', { name: 'Screening 1' })).toContainText('Northwind Freight');
+  await expect(board.getByRole('grid', { name: 'Screening 1' })).toContainText('Fleet Planner');
+  await expect(board.getByRole('grid', { name: 'Screening 1' })).toContainText('Northwind Freight');
   // Else by the page's own title.
-  await expect(board.getByRole('list', { name: 'Saved 1' })).toContainText('Harbour Pilot');
+  await expect(board.getByRole('grid', { name: 'Saved 1' })).toContainText('Harbour Pilot');
   await expect(board.getByRole('heading', { name: 'Withdrawn 0' })).toBeVisible();
 
   // The seven are wider than the page at 1024px: the board scrolls sideways, the page doesn't.
@@ -92,15 +93,150 @@ test('a card moved from its menu stays moved, and Undo puts it back', async ({
 
   await board.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
   await page.getByRole('menuitem', { name: 'Interviewing' }).click();
-  await expect(board.getByRole('list', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await expect(board.getByRole('grid', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
   await expect(page.getByText('Moved to Interviewing.')).toBeVisible();
 
   // Kept: the page opened again has it there.
   await page.reload();
-  await expect(board.getByRole('list', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await expect(board.getByRole('grid', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
   await board.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
   await page.getByRole('menuitem', { name: 'Offer' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(board.getByRole('list', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await expect(board.getByRole('grid', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
   await expect(board.getByRole('heading', { name: 'Offer 0' })).toBeVisible();
+});
+
+test('a card dragged by pointer goes to the top of the column it’s let go over', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'records', record('r2', { title: 'Harbour Pilot' }));
+  await page.reload();
+  const board = page.getByRole('region', { name: /^Your applications/ });
+  const card = board.getByRole('grid', { name: 'Saved 1' }).getByRole('row');
+
+  await card.dragTo(board.getByRole('grid', { name: 'Interviewing 0' }));
+
+  await expect(board.getByRole('grid', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await expect(page.getByText('Moved to Interviewing.')).toBeVisible();
+});
+
+test('a card’s day keeps its line beside the grip and Move', async ({ page, extensionId }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  // One of the widest days a card shows, and this year's, so it's written without the year.
+  const sentAt = new Date(new Date().getFullYear(), 10, 30).getTime();
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r3', { title: 'Fleet Planner', stage: 'applied', sentAt, sentBy: 'agent' }),
+  );
+  await page.reload();
+
+  const day = page.getByRole('grid', { name: 'Applied 1' }).getByText('Applied Nov 30');
+  const lines = await day.evaluate((words) => {
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    return range.getClientRects().length;
+  });
+  expect(lines).toBe(1);
+});
+
+test('a card dragged by pointer isn’t offered its own column', async ({ page, extensionId }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'records', record('r2', { title: 'Harbour Pilot' }));
+  // Two in another column, so its own has room under it.
+  for (const id of ['r3', 'r4']) {
+    const sent = { stage: 'applied', sentAt: Date.now() - DAY, sentBy: 'agent' };
+    await putRecord(page, 'fillfree', 'records', record(id, { title: 'Dock Scheduler', ...sent }));
+  }
+  await page.reload();
+  const board = page.getByRole('region', { name: /^Your applications/ });
+  const saved = board.getByRole('grid', { name: 'Saved 1' });
+  const interviewing = board.getByRole('grid', { name: 'Interviewing 0' });
+  const card = await saved.getByRole('row').boundingBox();
+  const well = await saved.boundingBox();
+  const there = await interviewing.boundingBox();
+  if (card === null || well === null || there === null) throw new Error('No board to drag on.');
+
+  await page.mouse.move(card.x + 40, card.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(there.x + 40, there.y + 20, { steps: 10 });
+  await expect(interviewing).toHaveAttribute('data-drop-target');
+  // Back over where it came from, under the card: nowhere to drop it.
+  await page.mouse.move(well.x + 40, well.y + well.height - 20, { steps: 10 });
+  await expect(interviewing).not.toHaveAttribute('data-drop-target');
+  await expect(saved).not.toHaveAttribute('data-drop-target');
+  await page.mouse.up();
+
+  await expect(board.getByRole('grid', { name: 'Saved 1' })).toContainText('Harbour Pilot');
+  await expect(page.getByText(/^Moved to/)).toHaveCount(0);
+});
+
+/** Whether a column's well is all in sight on the board, and the page hasn't moved sideways. */
+const inSight = (page: Page, name: string) =>
+  page.getByRole('grid', { name }).evaluate((grid) => {
+    const column = grid.parentElement?.getBoundingClientRect();
+    const board = grid.parentElement?.parentElement?.getBoundingClientRect();
+    const html = document.documentElement;
+    return (
+      column !== undefined &&
+      board !== undefined &&
+      column.left >= board.left &&
+      column.right <= board.right &&
+      window.scrollX === 0 &&
+      html.scrollWidth <= html.clientWidth
+    );
+  });
+
+test('Tab to an empty column past the board’s edge brings it into sight', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  const sentAt = Date.now() - DAY;
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r2', { title: 'Harbour Pilot', stage: 'screening', sentAt, sentBy: 'agent' }),
+  );
+  await page.reload();
+  expect(await inSight(page, 'Interviewing 0')).toBe(false);
+
+  await page.getByRole('grid', { name: 'Screening 1' }).getByRole('row').focus();
+  // Past the card's grip and its Move, to the column after.
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+
+  await expect(page.getByRole('grid', { name: 'Interviewing 0' })).toBeFocused();
+  await expect.poll(() => inSight(page, 'Interviewing 0')).toBe(true);
+});
+
+test('a card carried from the keyboard brings each column it would drop in into sight', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'records', record('r2', { title: 'Harbour Pilot' }));
+  await page.reload();
+  const board = page.getByRole('region', { name: /^Your applications/ });
+
+  await board.getByRole('grid', { name: 'Saved 1' }).getByRole('row').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(board.getByRole('grid', { name: 'Applied 0' })).toHaveAttribute('data-drop-target');
+  for (const name of ['Screening 0', 'Interviewing 0', 'Offer 0', 'Rejected 0', 'Withdrawn 0']) {
+    await page.keyboard.press('Tab');
+    await expect(board.getByRole('grid', { name })).toHaveAttribute('data-drop-target');
+    await expect.poll(() => inSight(page, name)).toBe(true);
+  }
+  await page.keyboard.press('Escape');
 });

@@ -1,18 +1,21 @@
-import { useCallback, useContext, useId, useState } from 'react';
+import { useCallback, useContext, useId, useRef, useState } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { STAGES, type Stage } from '../../tracker/record';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
-import { type Card, type Column, columnsOf, STAGE_NAMES } from './board';
-import { BoardCard } from './BoardCard';
+import { type Card, columnsOf, STAGE_NAMES } from './board';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
+import { StageColumn } from './StageColumn';
 
 /*
  * "Your applications" on the Applications page (SPEC 4.11): the tracker's board, a column for
  * each of SPEC's seven stages, each application a card in the one it stands at.
  */
+
+/** How long Undo waits for its card to show back in place, in milliseconds. */
+const SETTLE_WAIT = 1_000;
 
 export function BoardSection({
   cards,
@@ -26,13 +29,29 @@ export function BoardSection({
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
-  // The card just moved or put back, whose "Move" takes focus once it shows in its new place.
+  // The card just moved or put back, which takes focus once it shows in its new place; and
+  // what's waiting for that, told once it has, or after a while where it never shows.
   const [settled, setSettled] = useState<Settled>();
+  const arrived = useRef<() => void>(undefined);
+  const settle = useCallback(
+    (at: Settled) =>
+      new Promise<void>((resolve) => {
+        const waited = setTimeout(resolve, SETTLE_WAIT);
+        arrived.current = () => {
+          clearTimeout(waited);
+          resolve();
+        };
+        setSettled(at);
+      }),
+    [],
+  );
   const focused = useCallback(() => {
+    arrived.current?.();
+    arrived.current = undefined;
     setSettled(undefined);
   }, []);
-  const onMove = (card: Card, to: Stage) => {
-    void moveCard(moving, card.id, to, { say: showToast, settled: setSettled });
+  const onMove = (id: string, to: Stage) => {
+    void moveCard(moving, id, to, { say: showToast, settled: settle });
   };
   return (
     <section className={styles['section']} aria-labelledby={heading}>
@@ -59,44 +78,6 @@ export function BoardSection({
         </div>
       )}
     </section>
-  );
-}
-
-function StageColumn({
-  column: { stage, cards },
-  now,
-  onMove,
-  settled,
-  onFocused,
-}: {
-  column: Column;
-  now: number;
-  onMove: (card: Card, to: Stage) => void;
-  settled: Settled | undefined;
-  onFocused: () => void;
-}) {
-  const heading = useId();
-  return (
-    <div className={styles['column']}>
-      <h3 id={heading} className={styles['columnTitle']}>
-        {STAGE_NAMES[stage]}{' '}
-        <span className={styles['count']}>{cards.length.toLocaleString()}</span>
-      </h3>
-      {cards.length > 0 && (
-        <ol className={styles['cards']} aria-labelledby={heading}>
-          {cards.map((card) => (
-            <BoardCard
-              key={card.id}
-              card={card}
-              now={now}
-              onMove={onMove}
-              focus={settled?.id === card.id && settled.stage === stage}
-              onFocused={onFocused}
-            />
-          ))}
-        </ol>
-      )}
-    </div>
   );
 }
 

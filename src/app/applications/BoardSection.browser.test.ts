@@ -2,13 +2,14 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { QueueItem } from '../../queue/item';
 import type { Live } from '../live';
+import shell from '../shell.module.css';
 import { shortDay } from '../short-day';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { StartAsking } from './BeforeStart';
@@ -82,7 +83,9 @@ const card = (id: string, title: string, over: Partial<Card> = {}): Card => ({
 });
 
 function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lined[] = []) {
+  // Inside the dashboard's page, as it's shown.
   const host = document.createElement('main');
+  host.className = shell['page'] ?? '';
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
@@ -144,8 +147,8 @@ describe('the tracker’s board', () => {
     ]);
     expect(
       board
-        .getByRole('list', { name: 'Applied 2' })
-        .getByRole('listitem')
+        .getByRole('grid', { name: 'Applied 2' })
+        .getByRole('row')
         .elements()
         .map((each) => each.textContent),
     ).toEqual([
@@ -153,17 +156,41 @@ describe('the tracker’s board', () => {
       `Fleet PlannerNorthwind FreightApplied ${shortDay(NOW - 3 * DAY, NOW)}Move`,
     ]);
     await expect
-      .element(board.getByRole('list', { name: 'Saved 1' }))
+      .element(board.getByRole('grid', { name: 'Saved 1' }))
       .toHaveTextContent(
         `Harbour PilotBrightwater PortsSaved ${shortDay(NOW - 11 * DAY, NOW)}Move`,
       );
     // A day of another year says its year.
     expect(shortDay(LAST_YEAR, NOW)).toContain('2025');
     await expect
-      .element(board.getByRole('list', { name: 'Screening 1' }))
+      .element(board.getByRole('grid', { name: 'Screening 1' }))
       .toHaveTextContent(`Route AnalystNorthwind FreightApplied ${shortDay(LAST_YEAR, NOW)}Move`);
-    // A stage with nothing at it is its well and its "0", and no list.
-    expect(board.getByRole('list').elements()).toHaveLength(3);
+    // A stage with nothing at it is its well and its "0", and no card.
+    expect(board.getByRole('grid', { name: 'Offer 0' }).getByRole('row').elements()).toHaveLength(
+      0,
+    );
+  });
+
+  it('stops Tab at a column with nothing in it, ringed round its well', async () => {
+    show(BOARD);
+    const screening = page.getByRole('grid', { name: 'Screening 1' }).getByRole('row');
+    await expect.element(screening).toBeVisible();
+    screening.element().focus();
+    // Past the card's grip and its Move, to the column after.
+    await userEvent.keyboard('{Tab}{Tab}{Tab}');
+
+    const empty = page.getByRole('grid', { name: 'Interviewing 0' });
+    await expect.element(empty).toHaveFocus();
+    const well = empty.element().parentElement ?? document.body;
+    await expect.poll(() => getComputedStyle(well).outlineStyle).toBe('solid');
+    expect(getComputedStyle(empty.element()).outlineColor).toBe('rgba(0, 0, 0, 0)');
+    // Shown whole: the board leaves room for it round its columns, inside its sideways scroll.
+    const ring = getComputedStyle(well);
+    const reach = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+    const room = getComputedStyle(well.parentElement ?? document.body);
+    for (const side of [room.paddingTop, room.paddingRight, room.paddingBottom, room.paddingLeft]) {
+      expect(parseFloat(side)).toBeGreaterThanOrEqual(reach);
+    }
   });
 
   it('sets each stage in a well of its own, as tall as the tallest, wider than the page scrolled', async () => {
@@ -185,7 +212,7 @@ describe('the tracker’s board', () => {
     expect(new Set(wells.map((well) => well?.width))).toEqual(new Set([220]));
     expect(new Set(wells.map((well) => well?.height)).size).toBe(1);
     // A long title wraps in its card, the card inside its well.
-    const offer = board.getByRole('list', { name: 'Offer 1' }).getByRole('listitem').element();
+    const offer = board.getByRole('grid', { name: 'Offer 1' }).getByRole('row').element();
     expect(offer.getBoundingClientRect().width).toBe(220 - 2 * 12);
     expect(offer.scrollWidth).toBe(offer.clientWidth);
     // The seven don't fit at 1024px: the board scrolls sideways, and the page doesn't.
