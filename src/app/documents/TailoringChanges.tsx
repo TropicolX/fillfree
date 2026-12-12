@@ -6,8 +6,9 @@ import type { Profile } from '../../profiles/profile';
 import { ButtonLink } from '../../ui/components/Button';
 import { Switch } from '../../ui/components/Choice';
 import { hrefOf } from '../router';
+import { FlagList } from './FlagList';
 import styles from './tailoring-changes.module.css';
-import { flagWords, groupsOf, lineOf, orderWords } from './tailoring-words';
+import { groupsOf, lineOf, orderWords } from './tailoring-words';
 
 /*
  * A tailoring's changes on the Documents page for a job, for the person to take or leave one by
@@ -193,27 +194,7 @@ function Answers({ passage, flags }: { passage: string; flags: readonly Flag[] }
   return (
     <>
       <p className={styles['passage']}>Answers “{passage}”</p>
-      {flags.length > 0 && (
-        <ul className={styles['flags']}>
-          {flags.map((flag) => {
-            const words = flagWords(flag);
-            return (
-              <li key={words} className={styles['flag']}>
-                <svg
-                  className={styles['flagIcon']}
-                  viewBox="0 0 24 24"
-                  strokeWidth="2.2"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="9.5" />
-                  <path d="M12 7.5v5.5M12 16.5v.01" strokeLinecap="round" />
-                </svg>
-                {words}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <FlagList flags={flags} />
     </>
   );
 }
