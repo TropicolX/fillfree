@@ -106,11 +106,15 @@ export default defineConfig({
     description:
       'fillfree finds the jobs, fills the forms and tracks every reply. Free, with no account, on AI you already have.',
     // And in Chrome and Edge, an offscreen page that reads postings for the background, whose
-    // service worker has no HTML parser. Firefox's background is a page, and has one.
+    // service worker has no HTML parser. Firefox's background is a page, and has one. The page's
+    // own menu saves the job it shows, reading that tab for that press only (SPEC 4.11).
     permissions: [
       'storage',
       'notifications',
       'alarms',
+      'contextMenus',
+      'activeTab',
+      'scripting',
       ...(browser === 'firefox' ? [] : ['offscreen']),
     ],
     // Keeping the computer awake while a queue runs (SPEC 4.9), asked for on the click that

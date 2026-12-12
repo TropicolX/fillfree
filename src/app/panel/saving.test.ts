@@ -6,7 +6,7 @@ import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { JobOnPage } from '../../page/posting/job';
 import { AppDb } from '../../storage/db';
 import { RecordsRepository } from '../../tracker/records-repository';
-import { savingIn } from './saving';
+import { saveRead, savingIn } from './saving';
 
 /* Saving a made-up job open beside the panel, as the page's script reads it. */
 
@@ -133,6 +133,19 @@ describe('saving the job beside the panel', () => {
         'Side panel: E164, a job read from its page wasn’t kept',
         [expect.objectContaining({ name: 'DatabaseClosedError' })],
       ],
+    ]);
+  });
+
+  it('logs each way it fails under whoever asked', async () => {
+    const lines = logged();
+    const saved = await saveRead(
+      freshDb(),
+      () => Promise.resolve({ address: ADDRESS }),
+      'Save menu',
+    );
+    expect(saved).toEqual({ is: 'failed', error: ERRORS.jobUnfound });
+    expect(lines.map(([level, message]) => [level, message])).toEqual([
+      ['info', 'Save menu: E309, nothing on the page read as a job'],
     ]);
   });
 
