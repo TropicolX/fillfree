@@ -8,7 +8,8 @@ import '../../ui/base.css';
 import { ProviderError } from '../../ai/errors';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import type { CloserRead } from '../../jobs/fit/closer-read';
-import { OfferChanged, type CloserReads, type ReadHere, type ReadOffer } from './closer-reads';
+import { OfferChanged, type Offer } from '../../ai/offer';
+import type { CloserReads, ReadHere } from './closer-reads';
 import { CloserReadView } from './CloserReadView';
 
 /* An AI's closer read of a made-up job, under its fit, from a stand-in for the reads. */
@@ -21,7 +22,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const OFFER: ReadOffer = {
+const OFFER: Offer = {
   id: 'c1',
   ref: { kind: 'anthropic' },
   account: 'Anthropic',
@@ -49,7 +50,7 @@ function later<T>() {
 
 /** The reads, with `here` before any ask and each ask answered by the next of `answers`. */
 function readsOf(here: ReadHere | undefined, answers: (() => Promise<CloserRead>)[] = []) {
-  const asked: ReadOffer[] = [];
+  const asked: Offer[] = [];
   const reads: CloserReads = {
     of: () => Promise.resolve(here),
     ask: (_, offer) => {
@@ -125,7 +126,7 @@ describe('a job’s closer read', () => {
   });
 
   it('names the profile it reads where more than one is kept, and says when it’s free', async () => {
-    const free: ReadOffer = { id: 'c2', ref: { kind: 'chatgpt' }, account: 'ChatGPT', free: true };
+    const free: Offer = { id: 'c2', ref: { kind: 'chatgpt' }, account: 'ChatGPT', free: true };
     show(readsOf({ offer: free }).reads, 'Pilotage roles');
 
     await expect
@@ -203,7 +204,7 @@ describe('a job’s closer read', () => {
 
     root?.unmount();
     document.body.replaceChildren();
-    const plan: ReadOffer = { id: 'c2', ref: { kind: 'chatgpt' }, account: 'ChatGPT', free: true };
+    const plan: Offer = { id: 'c2', ref: { kind: 'chatgpt' }, account: 'ChatGPT', free: true };
     const used = readsOf({ offer: plan }, [
       () => Promise.reject(new ProviderError('quota', 'Usage limit reached.')),
     ]);
@@ -215,7 +216,7 @@ describe('a job’s closer read', () => {
   });
 
   it('sends nothing where what asking would be changed by the press, and says what it is now', async () => {
-    const now: ReadOffer = {
+    const now: Offer = {
       id: 'c2',
       ref: { kind: 'openai' },
       account: 'OpenAI',
