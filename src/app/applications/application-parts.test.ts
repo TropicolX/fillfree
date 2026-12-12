@@ -69,6 +69,12 @@ describe('what happened to it', () => {
     ).toEqual(['Moved to Applied', 'Saved']);
   });
 
+  it('doesn’t say Saved for one kept as it was sent, as one sent by hand is', () => {
+    expect(historyOf({ createdAt: at(4), sentAt: at(4), sentBy: 'person', moves: [] })).toEqual([
+      { words: 'Applied', at: at(4) },
+    ]);
+  });
+
   it('shows what it knows for a record kept before moves were', () => {
     expect(historyOf({ createdAt: at(12), sentAt: at(9), moves: [] })).toEqual([
       { words: 'Sent by fillfree', at: at(9) },

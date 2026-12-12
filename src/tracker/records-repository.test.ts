@@ -224,6 +224,112 @@ describe('the tracker’s records', () => {
     expect(await records.list()).toHaveLength(1);
   });
 
+  it('keeps one sent by hand at its page’s record, applied, by them, from then, once', async () => {
+    let now = 5;
+    const records = new RecordsRepository(freshDb(), { now: () => now });
+    const answers = [{ question: 'Why Northwind?', answer: 'The routes.' }];
+    await records.keep({ address: PAGE, title: 'Fleet Planner', by: 'panel', answers });
+    now = 40;
+
+    const sent = await records.sentByHand({ address: `${PAGE}#questions`, title: 'Thanks' });
+
+    expect(sent.was).toBe('unsent');
+    expect(sent.record).toMatchObject({
+      title: 'Fleet Planner',
+      stage: 'applied',
+      sentAt: 40,
+      sentBy: 'person',
+      by: 'panel',
+      answers,
+    });
+    // Seen again, it stays as it was.
+    now = 90;
+    const again = await records.sentByHand({ address: PAGE, title: 'Thanks' });
+    expect(again.was).toBe('sent');
+    expect(await records.at(PAGE)).toMatchObject({ sentAt: 40, sentBy: 'person' });
+    expect(await records.list()).toHaveLength(1);
+  });
+
+  it('finds the job saved at its posting where its form has no record', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 40 });
+    const posting = 'https://jobs.lever.co/northwind/5d2e8f40-aa13-4b6e-9c3f-0e7d1b2a4c58';
+    const other = 'https://jobs.lever.co/northwind/71b0c9e2-3f45-4d8a-b6e1-2c9f8a0d7e13';
+    const workday =
+      'https://northwind.wd3.myworkdayjobs.com/en-US/careers/job/Bergen/Fleet-Planner_R-2207';
+    await records.keep({ address: posting, title: 'Fleet Planner', jobId: 'job-1' });
+    await records.keep({ address: other, title: 'Deck Officer' });
+    // The same company and number on Lever's EU instance is another job.
+    await records.keep({ address: posting.replace('jobs.', 'jobs.eu.'), title: 'Fleet Planner' });
+    await records.keep({ address: workday, title: 'Fleet Planner' });
+
+    const sent = await records.sentByHand({ address: `${posting}/apply`, title: 'Thanks' });
+    const onWorkday = await records.sentByHand({
+      address: `${workday}/apply/applyManually`,
+      title: 'Thanks',
+    });
+
+    expect(sent.was).toBe('unsent');
+    expect(sent.record).toMatchObject({ address: posting, jobId: 'job-1', stage: 'applied' });
+    expect(onWorkday.record).toMatchObject({ address: workday, sentBy: 'person' });
+    expect(await records.at(other)).toMatchObject({ stage: 'saved' });
+    expect(await records.list()).toHaveLength(4);
+  });
+
+  it('takes the job’s record not yet sent over one sent from another of its pages', async () => {
+    let now = 5;
+    const records = new RecordsRepository(freshDb(), { now: () => now });
+    const posting = 'https://jobs.ashbyhq.com/northwind/0c7e4a19-8b2d-4f6e-a1c3-9d5b7e2f4a60';
+    await records.keep({ address: posting, title: 'Fleet Planner' });
+    now = 10;
+    await records.keep({
+      address: `${posting}?utm_source=x&step=2`,
+      title: 'Fleet Planner',
+      stage: 'applied',
+      sentAt: 10,
+      sentBy: 'agent',
+    });
+    now = 40;
+
+    const sent = await records.sentByHand({ address: `${posting}/application`, title: 'Thanks' });
+
+    expect(sent.record).toMatchObject({ address: posting, sentAt: 40, sentBy: 'person' });
+  });
+
+  it('makes one at Applied, under the page’s title, where neither is kept', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 40 });
+
+    const sent = await records.sentByHand({
+      address: `${PAGE}?utm_source=board#top`,
+      title: '  Fleet Planner at Northwind  ',
+    });
+
+    expect(sent.was).toBe('none');
+    expect(sent.record).toMatchObject({
+      address: PAGE,
+      title: 'Fleet Planner at Northwind',
+      stage: 'applied',
+      createdAt: 40,
+      sentAt: 40,
+      sentBy: 'person',
+    });
+    expect(sent.record.by).toBeUndefined();
+    expect(await records.at(PAGE)).toEqual(sent.record);
+  });
+
+  it('leaves a stage that says it was sent, and one sent already, as they were', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 40 });
+    const page = (id: number) => `https://jobs.lever.co/northwind/${String(id)}/apply`;
+    await records.keep({ address: page(1), title: 'A', stage: 'withdrawn' });
+    await records.keep({ address: page(2), title: 'B', stage: 'screening' });
+    await records.keep({ address: page(3), title: 'C', sentAt: 9, sentBy: 'agent' });
+
+    for (const id of [1, 2, 3]) await records.sentByHand({ address: page(id), title: '' });
+
+    expect(await records.at(page(1))).toMatchObject({ stage: 'applied', sentAt: 40 });
+    expect(await records.at(page(2))).toMatchObject({ stage: 'screening', sentAt: 40 });
+    expect(await records.at(page(3))).toMatchObject({ stage: 'saved', sentAt: 9, sentBy: 'agent' });
+  });
+
   it('counts only what the agent sent toward its daily cap, as records kept before said', async () => {
     const records = new RecordsRepository(freshDb());
     const sent = async (page: number, said: object) => {

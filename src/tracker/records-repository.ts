@@ -1,3 +1,4 @@
+import { postingAt, type Posting } from '../boards/posting';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
 import {
@@ -95,6 +96,23 @@ export function pageOf(address: string): string {
   return url.toString();
 }
 
+/**
+ * How an application sent by hand was kept: its record, and what it was before. `none`, there
+ * was no record, and one was made; `unsent`, it's now sent; `sent`, it was already, and stays as
+ * it was.
+ */
+export interface SentByHand {
+  record: ApplicationRecord;
+  was: 'none' | 'unsent' | 'sent';
+}
+
+/** Whether two addresses are the same job on one board, whichever of its pages each is. */
+const sameJob = (one: Posting, other: Posting | undefined) =>
+  other?.board === one.board &&
+  other.company === one.company &&
+  other.job === one.job &&
+  other.eu === one.eu;
+
 /** The tracker's records, one an application's page, however often it's filled. */
 export class RecordsRepository extends EntityRepository<ApplicationRecord, RecordInput> {
   constructor(db: AppDb, options?: RepositoryOptions) {
@@ -182,6 +200,53 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
         sentBy: 'person',
       }));
     });
+  }
+
+  /**
+   * The person sent the application at a page themselves, and the page said it went (SPEC 4.11):
+   * it stands as applied, from now, sent by them. The record is the one at that page; else the
+   * one for the same job on its board, saved at its posting, whose address isn't its form's on
+   * Lever, Ashby and Workday; else a new one, under the page's title. A stage that says it was
+   * sent stays. One already sent, by fillfree or by them, stays as it was.
+   */
+  sentByHand({ address, title }: { address: string; title: string }): Promise<SentByHand> {
+    const page = pageOf(address);
+    return this.table.db.transaction('rw', this.table, async () => {
+      const kept =
+        (await this.table.where('address').equals(page).first()) ?? (await this.forPostingAt(page));
+      const at = this.now();
+      if (kept === undefined) {
+        const input = { address: page, title: title.trim().slice(0, 300) };
+        const sent = { stage: 'applied' as const, sentAt: at, sentBy: 'person' as const };
+        return { record: await this.createAt({ ...input, ...sent }, at), was: 'none' };
+      }
+      if (kept.sentAt !== undefined) return { record: kept, was: 'sent' };
+      const record = await this.update(kept.id, (current) => ({
+        ...current,
+        stage: SENT.has(current.stage) ? current.stage : 'applied',
+        sentAt: at,
+        sentBy: 'person',
+      }));
+      return { record, was: 'unsent' };
+    });
+  }
+
+  /**
+   * The application kept for the job a board's page is, at another of its pages: one not sent
+   * first, then the one changed last. None for a page that isn't a job on a board.
+   */
+  private async forPostingAt(page: string): Promise<ApplicationRecord | undefined> {
+    const posting = postingAt(page);
+    if (posting?.job === undefined) return undefined;
+    const found = await this.table
+      .filter(({ address }) => sameJob(posting, postingAt(address)))
+      .toArray();
+    found.sort(
+      (one, other) =>
+        Number(one.sentAt !== undefined) - Number(other.sentAt !== undefined) ||
+        other.updatedAt - one.updatedAt,
+    );
+    return found[0];
   }
 
   /**

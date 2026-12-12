@@ -40,17 +40,19 @@ export interface Happened {
 
 /**
  * What happened to it, the latest first: each move, its sending, and its saving. A move to
- * Applied that marked it sent says so itself, so its sending isn't said again. A record kept
- * before moves were kept has none of them.
+ * Applied that marked it sent says so itself, so its sending isn't said again; one kept as it
+ * was sent was never saved first. A record kept before moves were kept has none of them.
  */
 export function historyOf(
   record: Pick<ApplicationRecord, 'createdAt' | 'moves' | 'sentAt' | 'sentBy'>,
 ): Happened[] {
   const { createdAt, moves, sentAt } = record;
   const saidByAMove = moves.some(({ to, at }) => to === 'applied' && at === sentAt);
+  // Kept as it went, as one sent by hand with no record is: never saved first.
+  const keptAsSent = sentAt === createdAt;
   // In the order they happened, so a sending and the move that made it, at one moment, keep it.
   const happened: Happened[] = [
-    { words: 'Saved', at: createdAt },
+    ...(keptAsSent ? [] : [{ words: 'Saved', at: createdAt }]),
     ...(sentAt === undefined || saidByAMove
       ? []
       : [{ words: byTheAgent(record) ? 'Sent by fillfree' : 'Applied', at: sentAt }]),
