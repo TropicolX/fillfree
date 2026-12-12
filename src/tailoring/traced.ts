@@ -81,6 +81,27 @@ function figures(line: string, said: string): Missing[] {
 /** Whether words are in a text as whole words, case aside. */
 const holds = (text: string, words: string) => within(compared(text), compared(words));
 
+/** How many other words may come between two of a term's words where theirs says it. */
+const APART = 2;
+
+/** Each line of some text (a line each), as its words' keys. */
+const linesOf = (text: string) => text.split('\n').map((one) => keyOf(wordsOf(one)).split(' '));
+
+/** Whether one of their lines, as its words' keys, has `words` in order, `APART` apart at most. */
+function saysApart(lines: readonly string[][], words: readonly string[]): boolean {
+  return lines.some((theirs) =>
+    theirs.some((word, start) => {
+      if (word !== words[0]) return false;
+      let at = start;
+      return words.slice(1).every((next) => {
+        const found = theirs.slice(at + 1, at + 2 + APART).indexOf(next);
+        at += 1 + found;
+        return found >= 0;
+      });
+    }),
+  );
+}
+
 function unsaid(line: string, said: string, terms: readonly Term[]): Missing[] {
   // A hyphen's parts apart, so "Kubernetes-based" names Kubernetes; and a name without the
   // ending a possessive or a contraction gives it, so "Northwind’s" is Northwind and "I’m" is I.
@@ -89,14 +110,18 @@ function unsaid(line: string, said: string, terms: readonly Term[]): Missing[] {
     .map((word) => word.replace(/['’](?:s|m|re|ve|ll|d)$/iu, ''))
     .filter((word) => !/\p{N}/u.test(word) && word !== 'I');
   const key = ` ${keyOf(wordsOf(line))} `;
-  const theirs = ` ${keyOf(wordsOf(said))} `;
+  const lines = linesOf(said);
   const asked = terms
-    .filter((term) => key.includes(` ${term.key} `) && !theirs.includes(` ${term.key} `))
-    .map(({ shown }) => shown);
+    .filter((term) => key.includes(` ${term.key} `) && !saysApart(lines, term.key.split(' ')))
+    .map(({ shown, key: words }) => ({
+      what: shown,
+      in: (fact: string) => saysApart(linesOf(fact), words.split(' ')),
+    }));
   const qualifications = [...line.matchAll(QUALIFICATIONS)].map(([words]) => words);
-  return [...names, ...asked, ...qualifications]
-    .filter((words) => !holds(said, words))
-    .map((what) => ({ kind: 'unsaid', what, in: (fact) => holds(fact, what) }));
+  const plain = (what: string) => ({ what, in: (fact: string) => holds(fact, what) });
+  return [...names.map(plain), ...asked, ...qualifications.map(plain)]
+    .filter(({ what }) => !holds(said, what))
+    .map((missing) => ({ kind: 'unsaid', ...missing }));
 }
 
 function stronger(line: string, said: string): Missing[] {
