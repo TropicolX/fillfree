@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Job, type JobInput } from './job';
+import { Job, SAVED_FROM_PAGE, type JobInput } from './job';
 import {
   currenciesAmong,
   isSet,
@@ -157,6 +157,35 @@ describe('what the Jobs page’s search finds', () => {
       { value: 'Greenhouse', count: 2 },
       { value: 'Hacker News', count: 2 },
       { value: 'Remote OK', count: 1 },
+    ]);
+  });
+
+  it('names a job saved from a page by its site, and finds it by that name', () => {
+    const jobs = [
+      job({ title: 'On Greenhouse' }),
+      job({
+        title: 'Saved',
+        source: SAVED_FROM_PAGE,
+        sourceId: 'https://careers.northwind.example/jobs/12',
+        listing: 'https://careers.northwind.example/jobs/12',
+      }),
+      job({
+        title: 'Saved from LinkedIn too',
+        alsoOn: [
+          {
+            source: SAVED_FROM_PAGE,
+            sourceId: 'https://www.linkedin.com/jobs/view/4100000000/',
+            listing: 'https://www.linkedin.com/jobs/view/4100000000/',
+          },
+        ],
+      }),
+    ];
+    expect(found(jobs, { foundOn: 'careers.northwind.example' })).toEqual(['Saved']);
+    expect(found(jobs, { foundOn: 'linkedin.com' })).toEqual(['Saved from LinkedIn too']);
+    expect(sourcesAmong(jobs)).toEqual([
+      { value: 'Greenhouse', count: 2 },
+      { value: 'careers.northwind.example', count: 1 },
+      { value: 'linkedin.com', count: 1 },
     ]);
   });
 

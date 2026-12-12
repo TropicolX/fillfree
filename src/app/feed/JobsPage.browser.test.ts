@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { Job } from '../../jobs/job';
+import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -879,6 +879,24 @@ describe('a job’s detail', () => {
     await expect.element(title).toHaveFocus();
     expect(location.hash).toBe('#/jobs');
     expect(scrollY).toBe(96 * 1_195);
+  });
+
+  it('names where a job saved from a page was found by that page’s site', async () => {
+    const saved = job(1, 100, {
+      title: 'Harbour Pilot',
+      source: SAVED_FROM_PAGE,
+      sourceId: 'https://careers.northwind.example/jobs/12',
+      listing: 'https://careers.northwind.example/jobs/12',
+    });
+    history.replaceState(null, '', '#/jobs/j1');
+    show(() => Promise.resolve([saved]));
+
+    await expect
+      .element(article())
+      .toMatchTextContent(/^Back to jobsFound on careers\.northwind\.example/);
+    await expect
+      .element(article().getByRole('link', { name: 'See it on careers.northwind.example' }))
+      .toHaveAttribute('href', 'https://careers.northwind.example/jobs/12');
   });
 
   it('keeps the search in its address, and back finds the list searched', async () => {

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState, type Ref } from 'react';
 import type { PostingPart } from '../../boards/description';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import { sourceName } from '../../feed/names';
+import { listedName } from '../../feed/names';
 import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
@@ -139,7 +139,7 @@ export function JobDetail({
         <>
           <header className={styles['detailHeading']}>
             <div className={styles['named']}>
-              <span className={styles['eyebrow']}>Found on {sourceName(job.source)}</span>
+              <span className={styles['eyebrow']}>Found on {listedName(job)}</span>
               <h2 id={named} ref={heading} tabIndex={-1} className={styles['detailTitle']}>
                 {job.title}
               </h2>
@@ -207,7 +207,7 @@ export function JobDetail({
                   rel="noreferrer"
                   className={styles['listing']}
                 >
-                  See it on {sourceName(listed.source)}
+                  See it on {listedName(listed)}
                 </a>
               </li>
             ))}

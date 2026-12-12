@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { sourceName } from '../../feed/names';
+import { listedName } from '../../feed/names';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -133,7 +133,7 @@ export function FeedList({
                     rel="noreferrer"
                     className={styles['source']}
                   >
-                    {sourceName(listed.source)}
+                    {listedName(listed)}
                   </a>
                 ))}
               </p>
