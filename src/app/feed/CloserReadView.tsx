@@ -5,7 +5,8 @@ import { Failure } from '../../errors/Failure';
 import { nothingHeld, type CloserRead } from '../../jobs/fit/closer-read';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { hrefOf } from '../router';
-import { OfferChanged, type CloserReads, type ReadOffer } from './closer-reads';
+import { OfferChanged, type Offer } from '../../ai/offer';
+import type { CloserReads } from './closer-reads';
 import styles from './fit.module.css';
 import { askButton, askWords, plantedWords } from './read-words';
 
@@ -19,13 +20,13 @@ import { askButton, askWords, plantedWords } from './read-words';
 
 type Step =
   /** `changed` where it's said again because what asking would be changed at the press. */
-  | { step: 'ask'; offer: ReadOffer; changed?: boolean }
-  | { step: 'reading'; offer: ReadOffer }
-  | { step: 'read'; read: CloserRead; offer?: ReadOffer }
+  | { step: 'ask'; offer: Offer; changed?: boolean }
+  | { step: 'reading'; offer: Offer }
+  | { step: 'read'; read: CloserRead; offer?: Offer }
   /** `action` is the failure's own way on: another try, settings, or the provider's page. */
   | {
       step: 'failed';
-      offer: ReadOffer;
+      offer: Offer;
       words: string;
       code?: string | undefined;
       action?: ErrorAction | undefined;
@@ -86,7 +87,7 @@ export function CloserReadView({
 
   if (step === undefined) return null;
 
-  const ask = (offer: ReadOffer) => {
+  const ask = (offer: Offer) => {
     pressed.current = true;
     setHere({ jobId, step: 'reading', offer });
     const shown = (next: Step) => {

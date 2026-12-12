@@ -19,7 +19,8 @@ import {
 import type { KeptReads } from '../../jobs/fit/kept-reads';
 import type { KeptPosting } from '../../jobs/postings';
 import { Profile } from '../../profiles/profile';
-import { closerReads, OfferChanged, type ReadOffer } from './closer-reads';
+import { OfferChanged, type Offer } from '../../ai/offer';
+import { closerReads } from './closer-reads';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
 const STAMP = 'a'.repeat(64);
@@ -146,7 +147,7 @@ describe('a job’s closer read, before it’s asked for', () => {
 });
 
 /** What asking would be, as the page was offered it. */
-async function offerOf(here: ReturnType<typeof reads>): Promise<ReadOffer> {
+async function offerOf(here: ReturnType<typeof reads>): Promise<Offer> {
   const found = await here.of('job-1');
   if (found === undefined || !('offer' in found)) throw new Error('No offer was made.');
   return found.offer;

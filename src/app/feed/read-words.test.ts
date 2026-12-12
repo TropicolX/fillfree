@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { ReadOffer } from './closer-reads';
+import type { Offer } from '../../ai/offer';
 import { askButton, askWords, centsOf, payWords, plantedWords } from './read-words';
 
-const ANTHROPIC: ReadOffer = {
+const ANTHROPIC: Offer = {
   id: 'c1',
   ref: { kind: 'anthropic' },
   account: 'Anthropic',
   free: false,
   price: 0.0405,
 };
-const CHATGPT: ReadOffer = { id: 'c2', ref: { kind: 'chatgpt' }, account: 'ChatGPT', free: true };
-const ENDPOINT: ReadOffer = {
+const CHATGPT: Offer = { id: 'c2', ref: { kind: 'chatgpt' }, account: 'ChatGPT', free: true };
+const ENDPOINT: Offer = {
   id: 'c3',
   ref: { kind: 'compatible', host: 'models.example' },
   account: 'your endpoint',

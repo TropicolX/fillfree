@@ -1,4 +1,4 @@
-import type { ReadOffer } from './closer-reads';
+import type { Offer } from '../../ai/offer';
 
 /*
  * The words of an AI's closer read on a job's detail: what asking does and who pays, said before
@@ -13,11 +13,11 @@ export const centsOf = (dollars: number): string =>
  * A button that asks: "Ask, about 4.1¢", or just its word where it's free or its price isn't
  * known. `word` is what it says before the price: "Ask", "Ask again", "Try again".
  */
-export const askButton = ({ free, price }: ReadOffer, word = 'Ask'): string =>
+export const askButton = ({ free, price }: Offer, word = 'Ask'): string =>
   free || price === undefined ? word : `${word}, about ${centsOf(price)}¢`;
 
 /** Who pays: "Your Anthropic account pays for it.", "It’s free with ChatGPT." */
-export function payWords({ account, free }: ReadOffer): string {
+export function payWords({ account, free }: Offer): string {
   if (free) return `It’s free with ${account}.`;
   // An endpoint of their own is named as theirs already ("your endpoint"), and may charge.
   if (account.startsWith('your '))
@@ -26,7 +26,7 @@ export function payWords({ account, free }: ReadOffer): string {
 }
 
 /** What asking does, and who pays, with the profile named where more than one is kept. */
-export const askWords = (offer: ReadOffer, named?: string): string =>
+export const askWords = (offer: Offer, named?: string): string =>
   `Your AI reads the posting and ${named ?? 'your profile'} and says how you fit, in its own ` +
   `words. ${payWords(offer)}`;
 
