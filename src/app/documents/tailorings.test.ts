@@ -75,6 +75,8 @@ interface World {
   unkept?: boolean;
   /** The database, where a case opens the page again as it changes. */
   db?: AppDb;
+  /** The feed's jobs and their postings, where a case has more than the one. */
+  feed?: { jobs: readonly Job[]; postings: readonly KeptPosting[] };
 }
 
 function freshDb() {
@@ -93,6 +95,7 @@ function service({
   job = JOB,
   unkept = false,
   db = freshDb(),
+  feed,
 }: World = {}) {
   const store = new KeptTailorings(db);
   const ai = scriptedProvider(steps, {
@@ -105,6 +108,7 @@ function service({
         of: store.of.bind(store),
         keep: () => Promise.reject(new Error('The database is closed.')),
         choose: () => Promise.reject(new Error('The database is closed.')),
+        ofProfile: store.ofProfile.bind(store),
       }
     : store;
   const theirs = profile ?? undefined;
@@ -113,8 +117,16 @@ function service({
     profile: (id) => Promise.resolve(id === theirs?.id ? theirs : undefined),
     profiles: () => Promise.resolve(theirs === undefined ? [] : [theirs]),
     entries: () => Promise.resolve([FLOOD]),
-    job: () => Promise.resolve(job ?? undefined),
-    posting: () => Promise.resolve(posting ?? undefined),
+    job: (jobId) =>
+      Promise.resolve(
+        feed === undefined ? (job ?? undefined) : feed.jobs.find(({ id }) => id === jobId),
+      ),
+    posting: (jobId) =>
+      Promise.resolve(
+        feed === undefined
+          ? (posting ?? undefined)
+          : feed.postings.find((one) => one.jobId === jobId),
+      ),
     ais: () => Promise.resolve({ connected: noAi ? [] : [ai], spent: {} }),
     models: () => Promise.resolve(new Map([[ai.id, 'claude-opus-5-5']])),
     ask: answer ?? (async (task) => (await task.run(ai)).value),
@@ -317,6 +329,31 @@ describe('a resume tailored to a job, for the Documents page', () => {
       expect(await service(world).made.open('job-1')).toBeUndefined();
       expect(await service(world).made.wayIn('job-1')).toBeUndefined();
     }
+  });
+
+  it('lists the jobs tailored for a profile still in the feed, newest first', async () => {
+    const second = Job.parse({
+      ...JOB,
+      id: 'job-2',
+      sourceId: 'job-2',
+      title: 'Fleet Coordinator',
+    });
+    const { made, store } = service({
+      feed: { jobs: [JOB, second], postings: [POSTING, { ...POSTING, jobId: 'job-2' }] },
+    });
+    const { tailoring: first } = await opened(made);
+    // Tailored later from a posting read before; gone from the feed; another profile's.
+    await store.keep({ ...first, jobId: 'job-2', at: first.at + 1, posting: 'b'.repeat(64) });
+    await store.keep({ ...first, jobId: 'job-3', at: first.at + 2 });
+    await store.keep({ ...first, profileId: 'someone-else', at: first.at + 3 });
+
+    expect(await made.forJobs(PLANNER)).toEqual([
+      { jobId: 'job-2', title: 'Fleet Coordinator', company: 'Practice Studio' },
+      { jobId: 'job-1', title: 'Transport Planner', company: 'Practice Studio', kept: first },
+    ]);
+    // Once the profile changes, none is up to date.
+    const later = await made.forJobs({ ...PLANNER, updatedAt: PLANNER.updatedAt + 1 });
+    expect(later.map(({ kept }) => kept)).toEqual([undefined, undefined]);
   });
 
   it('gives the tailoring where it can’t be kept, as it’s theirs for the visit', async () => {

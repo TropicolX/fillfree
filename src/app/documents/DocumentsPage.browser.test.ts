@@ -20,6 +20,7 @@ import { readZipEntry } from '../../resume/zip';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import type { Tailorings } from './tailorings';
 
 /*
  * The Documents page, as someone about to apply sees their profile as a resume and saves its PDF,
@@ -59,6 +60,15 @@ const deck = Profile.parse({
 
 const namesOf = (...profiles: Profile[]) => profiles.map(({ id, name }) => ({ id, name }));
 
+/** The page's tailorings, with the jobs each profile is tailored to; nothing else is asked here. */
+const tailoredTo = (forJobs: Tailorings['forJobs']): Tailorings => ({
+  open: vi.fn(() => Promise.resolve(undefined)),
+  ask: vi.fn(() => Promise.reject(new Error('Nothing is asked on this page.'))),
+  choose: vi.fn(() => Promise.resolve(true)),
+  wayIn: vi.fn(() => Promise.resolve(undefined)),
+  forJobs,
+});
+
 function show(overrides: Partial<DocumentServices> = {}) {
   const services: DocumentServices = {
     read: vi.fn(() => Promise.resolve(linnea)),
@@ -75,12 +85,7 @@ function show(overrides: Partial<DocumentServices> = {}) {
     addResume: vi.fn(),
     openProfile: vi.fn(),
     job: vi.fn(() => Promise.resolve(undefined)),
-    tailorings: {
-      open: vi.fn(() => Promise.resolve(undefined)),
-      ask: vi.fn(() => Promise.reject(new Error('Nothing is asked on this page.'))),
-      choose: vi.fn(() => Promise.resolve(true)),
-      wayIn: vi.fn(() => Promise.resolve(undefined)),
-    },
+    tailorings: tailoredTo(vi.fn(() => Promise.resolve([]))),
     storyNames: vi.fn(() => Promise.resolve(new Map<string, string>())),
     posting: vi.fn(() => Promise.resolve(undefined)),
     ...overrides,
@@ -249,6 +254,43 @@ describe('the Documents page', () => {
       .toMatchTextContent('Chief officer on passenger ferries');
     await expect.element(page.getByText('Forms get Pilotage roles.')).toBeVisible();
     expect(open).toHaveBeenCalledWith('deck');
+  });
+
+  it('lists the jobs the profile shown is tailored to, above its resume', async () => {
+    const forJobs = vi.fn((profile: Profile) =>
+      Promise.resolve(
+        profile.id === linnea.id
+          ? [{ jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries' }]
+          : [{ jobId: 'job-2', title: 'Chief Officer', company: 'Northwind Freight' }],
+      ),
+    );
+    show({
+      list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))),
+      tailorings: tailoredTo(forJobs),
+    });
+    const list = page.getByRole('region', { name: 'For a job' });
+    await expect
+      .element(list.getByRole('link', { name: 'Harbour Pilot, Harbour Ferries' }))
+      .toBeVisible();
+    const [listed] = list.elements();
+    const [first] = page.getByRole('group', { name: 'Page 1 of 2' }).elements();
+    expect(listed?.compareDocumentPosition(first ?? listed)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
+    await expect
+      .element(list.getByRole('link', { name: 'Chief Officer, Northwind Freight' }))
+      .toBeVisible();
+    expect(list.getByRole('link').elements()).toHaveLength(1);
+    expect(forJobs).toHaveBeenLastCalledWith(deck);
+  });
+
+  it('shows the resume where the jobs it’s tailored to can’t be read', async () => {
+    show({ tailorings: tailoredTo(vi.fn(() => Promise.reject(new Error('Not read')))) });
+    await expect
+      .element(page.getByRole('group', { name: 'Page 1 of 2' }))
+      .toMatchTextContent('Harbour pilot and deck officer');
+    expect(page.getByRole('heading', { name: 'For a job' }).elements()).toHaveLength(0);
   });
 
   it('keeps the profile shown where another can’t be read, and says so', async () => {

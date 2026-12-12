@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { inUseWords } from '../documents/tailoring-words';
 import type { Tailorings, WayIn } from '../documents/tailorings';
 import { hrefOf } from '../router';
 import styles from './fit.module.css';
@@ -18,9 +19,7 @@ import { askButton, payWords } from './read-words';
 export function tailoredWords({ changes, on }: KeptTailoring): string {
   if (changes.length === 0)
     return 'Tailored for this job: it already leads with what this job asks.';
-  const inUse = on.filter(Boolean).length;
-  const named = changes.length === 1 ? 'change' : 'changes';
-  return `Tailored for this job: ${String(inUse)} of ${String(changes.length)} ${named} in use.`;
+  return `Tailored for this job: ${inUseWords({ changes, on })}.`;
 }
 
 export function TailoringWayIn({ jobId, tailorings }: { jobId: string; tailorings: Tailorings }) {
