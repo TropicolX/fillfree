@@ -32,6 +32,7 @@
     "lint:css": "stylelint \"src/**/*.css\" --max-warnings 0",
     "ci:changed": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/changed.ts",
     "ci:e2e-durations": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/e2e-durations.ts",
+    "ci:memory": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/memory.ts",
     "notices": "wxt build && wxt build -b firefox && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/notices/notices.ts"
   },
   "dependencies": {
