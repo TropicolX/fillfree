@@ -57,3 +57,12 @@ export function flagsIn(words: string, held: Held): Flag[] {
     });
   });
 }
+
+/**
+ * A paragraph's flags that still stand in its words as they are now: one goes once what it's
+ * about is out of them, as they've put it right.
+ */
+export const standing = (flags: readonly Flag[], words: string): Flag[] => {
+  const now = compared(words);
+  return flags.filter(({ what }) => now.includes(compared(what)));
+};

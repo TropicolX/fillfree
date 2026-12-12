@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { ProviderError } from '../../ai/errors';
+import type { Provider } from '../../ai/provider';
 import type { Task } from '../../ai/run-task';
 import { scriptedProvider } from '../../ai/scripted-provider';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
@@ -15,7 +16,7 @@ import { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import { KeptLetters } from '../../letters/kept-letters';
 import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
-import type { ModelLetter } from '../../letters/request';
+import { AGAIN_TASK, LETTER_TASK, type ModelLetter } from '../../letters/request';
 import type { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import '../../ui/base.css';
@@ -85,12 +86,14 @@ interface Held {
 interface World {
   theirs?: Theirs;
   held?: Held;
-  /** How their AI answers, where it isn't with `WRITTEN`. */
-  answer?: (task: Task<unknown>) => Promise<unknown>;
+  /** How their AI answers, where it isn't with `WRITTEN`; `ai` is the scripted one. */
+  answer?: (task: Task<unknown>, ai: Provider) => Promise<unknown>;
   /** Where nothing can be kept. */
   unkept?: boolean;
   posting?: KeptPosting;
   db?: AppDb;
+  /** What their AI answers, in turn, where it isn't `WRITTEN` each time. */
+  script?: readonly unknown[];
 }
 
 function freshDb() {
@@ -111,15 +114,19 @@ function show({
   unkept = false,
   posting = POSTING,
   db = freshDb(),
+  script = [WRITTEN, WRITTEN, WRITTEN],
 }: World = {}) {
   const store = new KeptLetters(db);
   const closed = () => Promise.reject(new Error('The database is closed.'));
   // An answer for each time it's written in a test.
-  const ai = scriptedProvider([{ value: WRITTEN }, { value: WRITTEN }, { value: WRITTEN }], {
-    id: 'anthropic',
-    ref: { kind: 'anthropic' },
-    capabilities: DEFAULT_CAPABILITIES.anthropic,
-  });
+  const ai = scriptedProvider(
+    script.map((value) => ({ value })),
+    {
+      id: 'anthropic',
+      ref: { kind: 'anthropic' },
+      capabilities: DEFAULT_CAPABILITIES.anthropic,
+    },
+  );
   const made: Letters = letters({
     inUse: () => Promise.resolve(held.profile),
     profile: (id) => Promise.resolve(id === PLANNER.id ? held.profile : undefined),
@@ -133,7 +140,9 @@ function show({
     ais: () => Promise.resolve({ connected: theirs.connected ? [ai] : [], spent: {} }),
     models: () => Promise.resolve(new Map([[ai.id, theirs.model]])),
     ask: <T>(task: Task<T>) =>
-      (answer === undefined ? task.run(ai).then(({ value }) => value) : answer(task)) as Promise<T>,
+      (answer === undefined
+        ? task.run(ai).then(({ value }) => value)
+        : answer(task, ai)) as Promise<T>,
     takesAtMost: 60_000,
     kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
   });
@@ -453,6 +462,246 @@ describe('their AI writing a job’s cover letter', () => {
     await userEvent.click(writeButton('Write my cover letter'));
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
     await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t keep your letter as it was. It holds until you leave this page. ' +
+            'Code E149.',
+        ),
+      )
+      .toBeVisible();
+  });
+});
+
+/** Their AI's second paragraph written again, with a figure their profile doesn't give. */
+const AGAIN = { words: 'At Northwind Freight I plan the routes of 60 drivers each week.' };
+
+const paragraphAgain = (n: number) =>
+  page.getByRole('button', { name: 'Write this again' }).nth(n - 1);
+const writingAgain = () => page.getByText('Writing it again…');
+
+/** The letter their AI wrote, on the page, before a paragraph of it is written again. */
+async function written(world: World = {}) {
+  const shown = show(world);
+  const opened = await shown.made.open('job-1', PLANNER.id);
+  if (opened?.offer === undefined) throw new Error('It should offer writing it.');
+  await shown.made.write('job-1', PLANNER.id, opened.offer);
+  shown.render();
+  await expect.element(part('Paragraph 3')).toBeVisible();
+  return shown;
+}
+
+describe('their AI writing a paragraph of a job’s cover letter again', () => {
+  it('says once what it costs, and under each of its paragraphs, near, offers it', async () => {
+    const { made } = await written({ script: [WRITTEN, AGAIN] });
+    const now = await made.open('job-1', PLANNER.id);
+    if (now?.again?.price === undefined) throw new Error('It should be priced.');
+    await expect
+      .element(
+        page.getByText(
+          `Writing a paragraph again costs about ${centsOf(now.again.price)}¢ on your ` +
+            'Anthropic account.',
+        ),
+      )
+      .toBeVisible();
+    expect(page.getByRole('button', { name: 'Write this again' }).elements()).toHaveLength(3);
+    // Quiet till its paragraph is near, and there for the keyboard all the same.
+    const quiet = (n: number) => {
+      const wrapper = paragraphAgain(n).element().parentElement;
+      if (wrapper === null) throw new Error('The button should be in its wrapper.');
+      return getComputedStyle(wrapper);
+    };
+    await expect.poll(() => quiet(2).opacity).toBe('0');
+    (part('Paragraph 2').element() as HTMLTextAreaElement).focus();
+    await expect.poll(() => quiet(2).opacity).toBe('1');
+    expect(quiet(1).opacity).toBe('0');
+  });
+
+  it('writes one again in its place, that one still and the rest not till it’s here', async () => {
+    const gate = later();
+    const shown = await written({
+      script: [WRITTEN, AGAIN],
+      answer: async (task, ai) => {
+        if (task.name === AGAIN_TASK) await gate.promise;
+        return (await task.run(ai)).value;
+      },
+    });
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(writingAgain()).toHaveFocus();
+    await expect.element(part('Paragraph 2')).toHaveAttribute('readonly');
+    await expect.element(part('Paragraph 1')).not.toHaveAttribute('readonly');
+    // The whole letter waits till the paragraph's here.
+    await expect.element(writeButton('Write it again')).not.toBeInTheDocument();
+
+    gate.resolve(undefined);
+    await expect.element(part('Paragraph 2')).toHaveValue(AGAIN.words);
+    await expect.element(part('Paragraph 2')).toHaveFocus();
+    await expect.element(part('Paragraph 2')).not.toHaveAttribute('readonly');
+    await expect.element(page.getByText('Paragraph 2 is written again.')).toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect.element(writeButton('Write it again')).toBeVisible();
+    const kept = await shown.store.of('job-1', PLANNER, STAMP);
+    expect(kept?.letter.paragraphs[1]?.words).toBe(AGAIN.words);
+  });
+
+  it('puts it back with Undo, as it was typed just before the press', async () => {
+    const { store } = await written({ script: [WRITTEN, AGAIN] });
+    await typeAtEnd('Paragraph 2', ' Mostly by night.');
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(part('Paragraph 2')).toHaveValue(AGAIN.words);
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    const was = 'At Northwind Freight I plan delivery routes for 40 drivers. Mostly by night.';
+    await expect.element(part('Paragraph 2')).toHaveValue(was);
+    await expect.element(part('Paragraph 2')).toHaveFocus();
+    await expect.element(page.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    await expect
+      .poll(async () => (await store.of('job-1', PLANNER, STAMP))?.letter)
+      .toMatchObject({
+        paragraphs: [{}, { words: was, written: WRITTEN.paragraphs[1]?.words }, {}],
+      });
+  });
+
+  it('takes Undo away once they type in that paragraph, not in another', async () => {
+    await written({ script: [WRITTEN, AGAIN] });
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await typeAtEnd('Paragraph 1', ' Gladly.');
+    await expect.element(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await typeAtEnd('Paragraph 2', ' Mostly by night.');
+    await expect.element(page.getByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
+  it('keeps what’s typed in another paragraph while one is written again', async () => {
+    const gate = later();
+    const shown = await written({
+      script: [WRITTEN, AGAIN],
+      answer: async (task, ai) => {
+        if (task.name === AGAIN_TASK) await gate.promise;
+        return (await task.run(ai)).value;
+      },
+    });
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(writingAgain()).toBeVisible();
+    await typeAtEnd('Paragraph 1', ' Gladly.');
+    // It comes before their words are kept, which mustn't be kept over it.
+    gate.resolve(undefined);
+    await expect.element(part('Paragraph 2')).toHaveValue(AGAIN.words);
+    await new Promise((done) => setTimeout(done, KEEP_AFTER * 2));
+    const kept = await shown.store.of('job-1', PLANNER, STAMP);
+    expect(kept?.letter.paragraphs.map(({ words }) => words)).toEqual([
+      `${WRITTEN.paragraphs[0]?.words ?? ''} Gladly.`,
+      AGAIN.words,
+      WRITTEN.paragraphs[2]?.words,
+    ]);
+  });
+
+  it('leaves what the whole letter’s last press came to, and waits, once one is', async () => {
+    const gate = later();
+    let wholes = 0;
+    await written({
+      script: [WRITTEN, AGAIN],
+      answer: async (task, ai) => {
+        if (task.name === LETTER_TASK) {
+          wholes += 1;
+          if (wholes > 1) throw new ProviderError('overloaded', 'Busy.');
+        }
+        if (task.name === AGAIN_TASK) await gate.promise;
+        return (await task.run(ai)).value;
+      },
+    });
+    await userEvent.click(writeButton('Write it again'));
+    await expect.element(page.getByText(/Code E\d+/u)).toBeVisible();
+    await expect.element(writeButton('Try again')).toBeVisible();
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(writingAgain()).toBeVisible();
+    // Nothing writes the whole letter over the paragraph while it's written.
+    await expect.element(page.getByText(/Code E\d+/u)).not.toBeInTheDocument();
+    await expect.element(writeButton('Try again')).not.toBeInTheDocument();
+    await expect.element(writeButton('Write it again')).not.toBeInTheDocument();
+
+    gate.resolve(undefined);
+    await expect.element(part('Paragraph 2')).toHaveValue(AGAIN.words);
+    await expect.element(writeButton('Write it again')).toBeVisible();
+  });
+
+  it('says under it why it was flagged, till what it’s about is out of its words', async () => {
+    await written({ script: [WRITTEN, AGAIN] });
+    await userEvent.click(paragraphAgain(2));
+    const flag = page.getByText('Says 60, which your profile doesn’t.');
+    await expect.element(flag).toBeVisible();
+    const box = part('Paragraph 2').element() as HTMLTextAreaElement;
+    box.focus();
+    box.select();
+    await userEvent.keyboard('At Northwind Freight I plan the routes of 40 drivers.');
+    await expect.element(flag).not.toBeInTheDocument();
+  });
+
+  it('says under it what failed, with another try at its price, and keeps it', async () => {
+    await written({
+      answer: (task, ai) =>
+        task.name === LETTER_TASK
+          ? task.run(ai).then(({ value }) => value)
+          : Promise.reject(new ProviderError('overloaded', 'Busy.')),
+    });
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(page.getByText(/^Anthropic is busy right now\./u)).toBeVisible();
+    await expect.element(writeButton('Try again')).toHaveFocus();
+    await expect
+      .element(part('Paragraph 2'))
+      .toHaveValue('At Northwind Freight I plan delivery routes for 40 drivers.');
+    await expect.element(part('Paragraph 2')).not.toHaveAttribute('readonly');
+  });
+
+  it('says where nothing is left to write it again from by the press', async () => {
+    const held: Held = { profile: PLANNER, entries: [FLOOD], job: JOB };
+    const { ai } = await written({ held, script: [WRITTEN, AGAIN] });
+    held.profile = { ...PLANNER, experience: [], projects: [] };
+    held.entries = [];
+    await userEvent.click(paragraphAgain(2));
+    await expect
+      .element(
+        page.getByText('Your profile doesn’t say enough about work like this for a letter yet.'),
+      )
+      .toHaveFocus();
+    await expect.element(page.getByRole('link', { name: 'Add a story' })).toBeVisible();
+    expect(ai.requests).toHaveLength(1);
+  });
+
+  it('follows a paragraph written again from before the page opened', async () => {
+    const gate = later();
+    const shown = show({
+      script: [WRITTEN, AGAIN],
+      answer: async (task, ai) => {
+        if (task.name === AGAIN_TASK) await gate.promise;
+        return (await task.run(ai)).value;
+      },
+    });
+    const opened = await shown.made.open('job-1', PLANNER.id);
+    if (opened?.offer === undefined) throw new Error('It should offer writing it.');
+    await shown.made.write('job-1', PLANNER.id, opened.offer);
+    const now = await shown.made.open('job-1', PLANNER.id);
+    if (now?.again === undefined) throw new Error('It should offer writing one again.');
+    void shown.made.again('job-1', PLANNER.id, 1, now.again);
+    shown.render();
+    await expect.element(writingAgain()).toBeVisible();
+    await expect.element(part('Paragraph 2')).toHaveAttribute('readonly');
+    gate.resolve(undefined);
+    await expect.element(part('Paragraph 2')).toHaveValue(AGAIN.words);
+  });
+
+  it('says where Undo can’t keep the paragraph as it was, and shows it all the same', async () => {
+    const db = freshDb();
+    const { made } = show({ db });
+    const opened = await made.open('job-1', PLANNER.id);
+    if (opened?.offer === undefined) throw new Error('It should offer writing it.');
+    await made.write('job-1', PLANNER.id, opened.offer);
+    show({ db, unkept: true, script: [AGAIN] }).render();
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(part('Paragraph 2')).toHaveValue(AGAIN.words);
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect
+      .element(part('Paragraph 2'))
+      .toHaveValue('At Northwind Freight I plan delivery routes for 40 drivers.');
     await expect
       .element(
         page.getByText(

@@ -58,6 +58,8 @@ export interface Asking {
   step: Step;
   /** Whether the letter before the last one written can be put back. */
   undo: boolean;
+  /** Whether a paragraph is being written again, so the whole letter waits till it's here. */
+  waiting: boolean;
   onWrite: (offer: Offer) => void;
   onUndo: () => void;
 }
@@ -93,24 +95,14 @@ export function LetterAsk(asking: Asking) {
           className={ask['problem']}
           step="documents"
         />
-        {action === undefined || action.kind === 'retry' ? (
-          <WriteButton ref={again} offer={step.offer} word="Try again" onWrite={onWrite} />
-        ) : action.kind === 'link' ? (
-          <ButtonLink
-            ref={away}
-            variant="secondary"
-            href={action.href}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {action.label}
-          </ButtonLink>
-        ) : (
-          // A key, a model or a sign-in is put right in settings, and the offer is here after.
-          <ButtonLink ref={away} variant="secondary" href={hrefOf('settings')}>
-            Open settings
-          </ButtonLink>
-        )}
+        <WayOn
+          action={action}
+          offer={step.offer}
+          variant="secondary"
+          onWrite={onWrite}
+          again={again}
+          away={away}
+        />
       </>
     );
   } else if (step.step === 'none can') {
@@ -158,24 +150,62 @@ export function LetterAsk(asking: Asking) {
   return <div className={isUnder(written, changed) ? styles['again'] : ask['ask']}>{shown}</div>;
 }
 
-/** A button that asks their AI to write the letter, with what it costs. */
-function WriteButton({
+/** A failure's way on: another try at its price, the provider's own page, or settings. */
+export function WayOn({
+  action,
+  offer,
+  variant,
+  onWrite,
+  again,
+  away,
+}: {
+  action: ErrorAction | undefined;
+  offer: Offer;
+  variant: 'secondary' | 'link';
+  onWrite: (offer: Offer) => void;
+  again: Ref<HTMLButtonElement>;
+  away: Ref<HTMLAnchorElement>;
+}) {
+  if (action === undefined || action.kind === 'retry') {
+    return (
+      <WriteButton ref={again} offer={offer} word="Try again" variant={variant} onWrite={onWrite} />
+    );
+  }
+  if (action.kind === 'link') {
+    return (
+      <ButtonLink ref={away} variant={variant} href={action.href} target="_blank" rel="noreferrer">
+        {action.label}
+      </ButtonLink>
+    );
+  }
+  // A key, a model or a sign-in is put right in settings, and the offer is here after.
+  return (
+    <ButtonLink ref={away} variant={variant} href={hrefOf('settings')}>
+      Open settings
+    </ButtonLink>
+  );
+}
+
+/** A button that asks their AI to write the letter, or a part of it, with what it costs. */
+export function WriteButton({
   offer,
   word,
   describedBy,
+  variant = 'secondary',
   onWrite,
   ref,
 }: {
   offer: Offer;
   word: string;
   describedBy?: string | undefined;
+  variant?: 'secondary' | 'link';
   onWrite: (offer: Offer) => void;
   ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <Button
       ref={ref}
-      variant="secondary"
+      variant={variant}
       aria-describedby={describedBy}
       onPress={() => {
         onWrite(offer);
@@ -187,7 +217,7 @@ function WriteButton({
 }
 
 /** The way to give their AI something to write a letter from. */
-function AddStory() {
+export function AddStory() {
   return (
     <ButtonLink variant="link" href={hrefOf('stories')}>
       Add a story
@@ -203,6 +233,7 @@ function Settled({
   why,
   nothing,
   undo,
+  waiting,
   onWrite,
   onUndo,
   said,
@@ -253,11 +284,9 @@ function Settled({
   return (
     <>
       {changed && <p className={ask['said']}>{CHANGED_SINCE}</p>}
-      {offer !== undefined ? (
-        <WriteButton offer={offer} word="Write it again" onWrite={onWrite} />
-      ) : (
-        instead
-      )}
+      {offer === undefined
+        ? instead
+        : !waiting && <WriteButton offer={offer} word="Write it again" onWrite={onWrite} />}
       {undo && (
         <Button variant="link" onPress={onUndo}>
           Undo
