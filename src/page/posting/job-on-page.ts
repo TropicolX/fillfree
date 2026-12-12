@@ -1,6 +1,6 @@
-import { partsOf, type PostingPart } from '../boards/description';
-import type { Facts } from '../jobs/facts';
-import { readable, readingOf } from '../page/snapshot/shown';
+import { partsOf } from '../../boards/description';
+import { readable, readingOf } from '../snapshot/shown';
+import type { JobOnPage } from './job';
 import { postingIn, siteNameIn } from './posting-data';
 
 /*
@@ -10,20 +10,6 @@ import { postingIn, siteNameIn } from './posting-data';
  * main part as the description. Words the page doesn't show are left out (SPEC 2.4), and so is
  * what a page holds round a posting: its navigation, header, footer, forms and buttons.
  */
-
-/** A job as the page it's saved from gives it. */
-export interface JobOnPage {
-  title: string;
-  /** None as `''`. */
-  company: string;
-  /** None as `''`. */
-  place: string;
-  facts: Facts;
-  /** Its description, in parts under its headings. */
-  parts: PostingPart[];
-  /** Whether the page's own data gave it, or the page's words. */
-  from: 'data' | 'page';
-}
 
 /** What a page holds round a posting's words, never part of them. */
 const AROUND = [
@@ -70,6 +56,7 @@ function markupOf(description: string): string {
     .join('');
 }
 
+/** Words as a page shows them: runs of spaces made one, none at either end. */
 const wordsOf = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 
 const metaOf = (page: Document, name: string) =>
@@ -84,7 +71,7 @@ const mainOf = (page: Document): Element | null =>
 /** The page's main heading: the first `h1` a person can read, in its main part first. */
 function headingIn(page: Document, main: Element | null): HTMLElement | undefined {
   for (const heading of [...(main?.querySelectorAll('h1') ?? []), ...page.querySelectorAll('h1')]) {
-    if (heading instanceof HTMLElement && readable(heading) && wordsOf(heading.innerText) !== '') {
+    if (shownWords(heading) !== '') {
       return heading;
     }
   }
@@ -94,11 +81,20 @@ function headingIn(page: Document, main: Element | null): HTMLElement | undefine
 /** A page's title without the site's name after it: "Fleet Planner | Northwind" is the first. */
 const titleOf = (title: string) => wordsOf(title.split(/\s+[|–—·-]\s+/)[0]);
 
+/** Whether an element parts the words either side of it, as a line break or a block does. */
+const partsWords = (element: Element) =>
+  element.localName === 'br' || !/^(inline|contents)/.test(getComputedStyle(element).display);
+
 /**
- * The markup of a page's main part as a person sees it: what isn't shown taken out, with what a
- * page holds round a posting, and the heading that's its title.
+ * A copy of an element as a person sees it: what they can't read taken out, and what's `out`.
+ * `spaced`, a space either side of what parts words, so its text reads as words, as `innerText`
+ * has them.
  */
-function shownMarkup(main: Element, title: Element | undefined): string {
+function shownCopy(
+  main: Element,
+  out: (element: Element) => boolean,
+  { spaced = false } = {},
+): Element {
   const copy = main.cloneNode(true) as Element;
   const originals = [...main.querySelectorAll('*')];
   const copies = [...copy.querySelectorAll('*')];
@@ -109,14 +105,17 @@ function shownMarkup(main: Element, title: Element | undefined): string {
       gone.add(original);
       return;
     }
-    const reading =
-      original === title || original.matches(AROUND)
-        ? 'none'
-        : EMPTY.has(original.localName)
-          ? 'all'
-          : readingOf(original);
-    if (reading === 'all') return;
+    const reading = out(original)
+      ? 'none'
+      : EMPTY.has(original.localName)
+        ? 'all'
+        : readingOf(original);
     const copied = copies[at];
+    if (reading !== 'none' && spaced && partsWords(original)) {
+      copied?.before(' ');
+      copied?.after(' ');
+    }
+    if (reading === 'all') return;
     if (reading === 'inner') {
       // Its own words go, and the elements in it are each read for themselves.
       for (const node of [...(copied?.childNodes ?? [])]) {
@@ -127,22 +126,45 @@ function shownMarkup(main: Element, title: Element | undefined): string {
     gone.add(original);
     copied?.remove();
   });
-  return copy.innerHTML;
+  return copy;
+}
+
+/**
+ * The markup of a page's main part as a person sees it: what isn't shown taken out, with what a
+ * page holds round a posting, and the heading that's its title.
+ */
+export function shownMarkup(main: Element, title: Element | undefined): string {
+  return shownCopy(main, (element) => element === title || element.matches(AROUND)).innerHTML;
+}
+
+/**
+ * An element's words as a person reads them: none where they can't read it, and of what's in it
+ * only what they can. Its `innerText` would keep words set in a 1px box or clipped away.
+ */
+export function shownWords(element: Element): string {
+  return readable(element)
+    ? wordsOf(shownCopy(element, () => false, { spaced: true }).textContent)
+    : '';
+}
+
+/** The job a page's own data names, its description in parts; none where its data names none. */
+export function jobInData(page: Document): JobOnPage | undefined {
+  const posting = postingIn(dataOf(page));
+  if (posting === undefined) return undefined;
+  const { description, ...said } = posting;
+  return { ...said, parts: partsOf(markupOf(description)), from: 'data' };
 }
 
 /** The job on a page; none where nothing on it reads as one: no data, no heading, no words. */
 export function jobOnPage(page: Document): JobOnPage | undefined {
+  const inData = jobInData(page);
+  if (inData !== undefined) return inData;
   const data = dataOf(page);
-  const posting = postingIn(data);
-  if (posting !== undefined) {
-    const { description, ...said } = posting;
-    return { ...said, parts: partsOf(markupOf(description)), from: 'data' };
-  }
   const main = mainOf(page);
   const heading = headingIn(page, main);
   const parts = main === null ? [] : partsOf(shownMarkup(main, heading));
   const title =
-    wordsOf(heading?.innerText) ||
+    (heading === undefined ? '' : shownWords(heading)) ||
     metaOf(page, 'og:title') ||
     (parts.length > 0 ? titleOf(page.title) : '');
   if (title === '') return undefined;

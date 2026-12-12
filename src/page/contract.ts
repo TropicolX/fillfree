@@ -4,6 +4,7 @@ import type { Contract } from '../messaging/protocol';
 import type { EmptyResult } from './fill/empty';
 import type { FillResult } from './fill/basics';
 import type { Blocker, Sent } from './fill/handovers';
+import { JobOnPageSchema } from './posting/job';
 import type { Field } from './snapshot/fields';
 
 /**
@@ -278,6 +279,15 @@ export const PageContract = {
   readSent: {
     request: z.object({}),
     response: z.object({ sent: z.enum(['sent', 'not-sent', 'unknown']) satisfies z.ZodType<Sent> }),
+  },
+  /**
+   * The job the page shows and its address, read at the person's press to save it (SPEC 4.11):
+   * on LinkedIn, the job open there, at its own page's address (`postingOn`). No job where nothing
+   * on the page reads as one. Asked of a tab's own page, not the frames in it.
+   */
+  readPosting: {
+    request: z.object({}),
+    response: z.object({ job: JobOnPageSchema.exactOptional(), address: z.string() }),
   },
 } satisfies Contract;
 

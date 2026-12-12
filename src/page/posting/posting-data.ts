@@ -1,4 +1,4 @@
-import { factsOf, momentOf, payOf, type Facts } from '../jobs/facts';
+import { factsOf, momentOf, payOf, type Facts } from '../../jobs/facts';
 
 /*
  * A posting as a page's own data gives it: schema.org's `JobPosting`, which job search engines
