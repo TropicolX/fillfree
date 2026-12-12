@@ -11,6 +11,8 @@ export interface MenuSaveShown {
   back: boolean;
   /** "Done" on the job it saved: the press is forgotten, and the panel is as it was. */
   done: () => void;
+  /** Forgets the press, as another way of saving the job is tried in its place. */
+  forget: () => void;
 }
 
 /** No "Done" since the last look. */
@@ -66,6 +68,11 @@ export function useMenuSave(
     done: () => {
       if (presses === undefined || tabId === undefined) return;
       setState({ tabId, save: undefined, backIn: look });
+      void presses.drop(tabId).catch(() => undefined);
+    },
+    forget: () => {
+      if (presses === undefined || tabId === undefined) return;
+      setState({ tabId, save: undefined, backIn: NOT_BACK });
       void presses.drop(tabId).catch(() => undefined);
     },
   };

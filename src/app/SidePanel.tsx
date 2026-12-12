@@ -97,6 +97,12 @@ export function SidePanel({
   const pressed = useMenuSave(menu, 'tabId' in seen ? seen.tabId : undefined, seen);
   const idle = applying.state.is === 'ready';
   const fromMenu = idle && pressed.save?.is === 'saved' ? pressed.save.job : undefined;
+  // What went wrong with it, while the job isn't found kept another way: then it's no longer
+  // so. The panel's own "Save this job" forgets it as it's pressed.
+  const unsavedByMenu =
+    idle && pressed.save?.is === 'failed' && typeof saved.kept !== 'string'
+      ? pressed.save.error
+      : undefined;
   // "Stop" comes as "Fill it" or "Let fillfree apply" goes, and takes focus, so the keyboard
   // never loses its place.
   const stop = useRef<HTMLButtonElement>(null);
@@ -132,8 +138,8 @@ export function SidePanel({
             Saving this job…
           </p>
         )}
-        {idle && pressed.save?.is === 'failed' && (
-          <Failure error={pressed.save.error} className={savingStyles['unsaved']} step="saving" />
+        {unsavedByMenu !== undefined && (
+          <Failure error={unsavedByMenu} className={savingStyles['unsaved']} step="saving" />
         )}
         {fromMenu !== undefined && (
           <JobSaved
@@ -220,7 +226,22 @@ export function SidePanel({
             <ApplicationView
               seen={seen}
               {...(seen.is === 'application' && saved.offered
-                ? { saveJob: <SaveJobOffer save={saved} surface="panel" site={seen.site} /> }
+                ? {
+                    saveJob: (
+                      <SaveJobOffer
+                        // Pressed, it's tried in the place of the page menu's press.
+                        save={{
+                          ...saved,
+                          save: () => {
+                            pressed.forget();
+                            saved.save();
+                          },
+                        }}
+                        surface="panel"
+                        site={seen.site}
+                      />
+                    ),
+                  }
                 : {})}
               onFill={() => void application.fill()}
               {...(agent !== undefined &&

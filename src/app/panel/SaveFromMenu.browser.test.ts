@@ -192,22 +192,20 @@ describe('a job saved from the page’s menu, beside a page fillfree can’t see
 });
 
 describe('a job saved from the page’s menu, beside a page fillfree reads by itself', () => {
+  const address = 'https://jobs.example/harbourline/deck-officer';
+  const form: Beside = {
+    is: 'application',
+    tabId: 7,
+    frame: 'board',
+    title: TITLE,
+    fields: [field('e1', 'First name')],
+    address,
+  };
+
   it('shows the job saved in the body’s place, and after “Done” says it’s kept', async () => {
-    const address = 'https://jobs.example/harbourline/deck-officer';
     const kept: Record<string, string> = {};
     const { menu } = pressesOf({ 7: { is: 'saved', job: SAVED } });
-    await besideOf(
-      {
-        is: 'application',
-        tabId: 7,
-        frame: 'board',
-        title: TITLE,
-        fields: [field('e1', 'First name')],
-        address,
-      },
-      menu,
-      savingOf(kept),
-    );
+    await besideOf(form, menu, savingOf(kept));
 
     await expect.element(said()).toHaveFocus();
     expect(page.getByRole('heading', { level: 1 }).elements()).toHaveLength(0);
@@ -219,5 +217,40 @@ describe('a job saved from the page’s menu, beside a page fillfree reads by it
     const inThem = page.getByRole('status').filter({ hasText: 'In your applications' });
     await expect.element(inThem).toHaveFocus();
     expect(page.getByRole('button', { name: 'Save this job' }).elements()).toHaveLength(0);
+  });
+
+  it('forgets what went wrong with a press once the panel’s own “Save this job” saves it', async () => {
+    const kept: Record<string, string> = {};
+    const { menu, dropped } = pressesOf({ 7: { is: 'failed', error: ERRORS.jobUnread } });
+    const saving: Saving = {
+      ...savingOf(kept),
+      save: () => {
+        kept[address] = 'a1';
+        return Promise.resolve({ is: 'saved', job: SAVED });
+      },
+    };
+    await besideOf(form, menu, saving);
+    await expect.element(page.getByRole('alert')).toHaveTextContent(ERRORS.jobUnread.words);
+
+    await userEvent.click(page.getByRole('button', { name: 'Save this job' }));
+
+    await expect.element(said()).toHaveFocus();
+    expect(page.getByRole('alert').elements()).toHaveLength(0);
+    expect(dropped).toEqual([7]);
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
+      .toBeVisible();
+    expect(page.getByRole('alert').elements()).toHaveLength(0);
+  });
+
+  it('says nothing of a press that went wrong where the job is found kept', async () => {
+    const { menu } = pressesOf({ 7: { is: 'failed', error: ERRORS.jobUnread } });
+    await besideOf(form, menu, savingOf({ [address]: 'a1' }));
+
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
+      .toBeVisible();
+    expect(page.getByRole('alert').elements()).toHaveLength(0);
   });
 });
