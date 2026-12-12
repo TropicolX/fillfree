@@ -1,7 +1,10 @@
 import { getDocument } from 'pdfjs-dist';
 import { describe, expect, it } from 'vitest';
+import { readDocx } from '../resume/docx';
 import { parseResume, sectionsOf } from '../resume/parse';
 import { readPdf } from '../resume/pdf';
+import type { ResumeLine } from '../resume/text';
+import { docxOf } from './docx';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { pagesOf } from './pages';
 import { pdfOf } from './pdf';
@@ -32,6 +35,17 @@ const textOf = async (bytes: Uint8Array): Promise<string> => {
   }
 };
 
+/** Each section as fillfree's reader names it, in order. */
+const KINDS = [
+  'summary',
+  'experience',
+  'education',
+  'skills',
+  'projects',
+  'certifications',
+  'languages',
+];
+
 const SECTIONS = [
   'Summary',
   'Experience',
@@ -41,6 +55,49 @@ const SECTIONS = [
   'Certificates',
   'Languages',
 ];
+
+/**
+ * Each role, school, certificate and language in `lines` as the profile has them, whichever side
+ * of an entry its dates are on, and no skill left out.
+ */
+function expectReadsBack(lines: readonly ResumeLine[]) {
+  const { profile } = parseResume(lines);
+  expect(profile.headline).toBe(LINNEA.headline);
+  /** A role as it reads: title, company, place and dates. */
+  const role = (each: {
+    title: string;
+    company: string;
+    location?: string;
+    start?: string | null;
+    end?: string | null;
+  }) => [each.title, each.company, each.location ?? '', each.start ?? null, each.end ?? null];
+  expect(profile.experience?.map(role)).toEqual(LINNEA.experience.map(role));
+  /**
+   * A degree as it reads: the degree, the field and school's words together (the reader doesn't
+   * yet tell "Nautical Science" from the school after it), and the dates.
+   */
+  const school = (each: {
+    institution: string;
+    degree?: string;
+    field?: string;
+    start?: string | null;
+    end?: string | null;
+  }) => [
+    each.degree ?? '',
+    [each.field, each.institution].filter((part) => part !== undefined && part !== '').join(', '),
+    each.start ?? null,
+    each.end ?? null,
+  ];
+  expect(profile.education?.map(school)).toEqual(LINNEA.education.map(school));
+  expect(profile.certifications?.map(({ name, date }) => [name, date])).toEqual(
+    LINNEA.certifications.map(({ name, date }) => [name, date]),
+  );
+  expect(profile.languages?.map(({ name }) => name)).toEqual(
+    LINNEA.languages.map(({ name }) => name),
+  );
+  const skills = new Set(profile.skills?.map(({ name }) => name));
+  expect(LINNEA.skills.filter(({ name }) => !skills.has(name))).toEqual([]);
+}
 
 describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
   /** Linnea's resume in the template, as a PDF. */
@@ -72,55 +129,10 @@ describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
     // The reader opens a section on its heading's words, whatever their size or case, and the name
     // is set large enough to read as a heading in every template.
     expect(lines.find(({ heading }) => heading)?.text).toBe('Linnea Haverkamp');
-    expect(sectionsOf(lines).sections.map(({ kind }) => kind)).toEqual([
-      'summary',
-      'experience',
-      'education',
-      'skills',
-      'projects',
-      'certifications',
-      'languages',
-    ]);
+    expect(sectionsOf(lines).sections.map(({ kind }) => kind)).toEqual(KINDS);
     const texts = lines.map(({ text }) => text);
     expect(texts).toContain('\u2022 Trained 12 new deck cadets on radar and electronic charts.');
-    // Each role, school, certificate and language as the profile has it, whichever side of an
-    // entry its dates are on, and no skill left out.
-    const { profile } = parseResume(lines);
-    expect(profile.headline).toBe(LINNEA.headline);
-    /** A role as it reads: title, company, place and dates. */
-    const role = (each: {
-      title: string;
-      company: string;
-      location?: string;
-      start?: string | null;
-      end?: string | null;
-    }) => [each.title, each.company, each.location ?? '', each.start ?? null, each.end ?? null];
-    expect(profile.experience?.map(role)).toEqual(LINNEA.experience.map(role));
-    /**
-     * A degree as it reads: the degree, the field and school's words together (the reader doesn't
-     * yet tell "Nautical Science" from the school after it), and the dates.
-     */
-    const school = (each: {
-      institution: string;
-      degree?: string;
-      field?: string;
-      start?: string | null;
-      end?: string | null;
-    }) => [
-      each.degree ?? '',
-      [each.field, each.institution].filter((part) => part !== undefined && part !== '').join(', '),
-      each.start ?? null,
-      each.end ?? null,
-    ];
-    expect(profile.education?.map(school)).toEqual(LINNEA.education.map(school));
-    expect(profile.certifications?.map(({ name, date }) => [name, date])).toEqual(
-      LINNEA.certifications.map(({ name, date }) => [name, date]),
-    );
-    expect(profile.languages?.map(({ name }) => name)).toEqual(
-      LINNEA.languages.map(({ name }) => name),
-    );
-    const skills = new Set(profile.skills?.map(({ name }) => name));
-    expect(LINNEA.skills.filter(({ name }) => !skills.has(name))).toEqual([]);
+    expectReadsBack(lines);
     // The contact line's links, on as many lines as it takes before the first section.
     const contact = lines.slice(
       lines.findIndex(({ text }) => text.startsWith('linnea.haverkamp@example.com')),
@@ -131,5 +143,21 @@ describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
       'tel:+46701234567',
       'https://www.linkedin.com/in/linnea-haverkamp',
     ]);
+  });
+
+  it('reads back from its Word file, its name and headings marked by their styles', async () => {
+    const lines = await readDocx(await docxOf(template.set(LINNEA, FACES), FACES));
+    const headings = lines.filter(({ heading }) => heading).map(({ text }) => text.toLowerCase());
+    expect(headings).toEqual(['Linnea Haverkamp', ...SECTIONS].map((words) => words.toLowerCase()));
+    expect(sectionsOf(lines).sections.map(({ kind }) => kind)).toEqual(KINDS);
+    const text = lines.map((line) => line.text).join('\n');
+    for (const detail of [
+      'linnea.haverkamp@example.com',
+      '+46 70 123 45 67',
+      'linkedin.com/in/linnea-haverkamp',
+    ]) {
+      expect(text).toContain(detail);
+    }
+    expectReadsBack(lines);
   });
 });
