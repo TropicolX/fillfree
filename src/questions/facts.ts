@@ -116,6 +116,13 @@ const NUMBER = new RegExp(
   'giu',
 );
 
+/** Each number some words say, as said ("30k", "four"), and what it's worth (`numbersIn`). */
+export const figuresIn = (words: string): { said: string; value: string }[] =>
+  [...words.matchAll(NUMBER)].map(([whole, said = '', scale = '', short = '']) => ({
+    said: whole.trim(),
+    value: valueOf(said, scale, short),
+  }));
+
 /**
  * The numbers some words say, each as what it's worth: in digits, read as its language writes it
  * (`numberOf`: a chip's "200.000" is a draft's "200,000"), with its scale multiplied in, and a
@@ -123,11 +130,7 @@ const NUMBER = new RegExp(
  * never the story's "£30".
  */
 export const numbersIn = (words: string): Set<string> =>
-  new Set(
-    [...words.matchAll(NUMBER)].map(([, said = '', scale = '', short = '']) =>
-      valueOf(said, scale, short),
-    ),
-  );
+  new Set(figuresIn(words).map(({ value }) => value));
 
 /** What a number `NUMBER` found is worth, its scale multiplied in, a share kept as one. */
 function valueOf(said: string, scale: string, short: string): string {
