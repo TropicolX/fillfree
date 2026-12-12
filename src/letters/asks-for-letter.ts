@@ -17,15 +17,20 @@ const NOT = String.raw`(?:don't|do not|doesn't|does not|won't|will not)`;
 /** A cover letter, as a posting names it. */
 const LETTER = new RegExp(String.raw`\b${NAMED}\b`, 'iu');
 
-/** How a sentence says an application is turned away: "not be considered", "rejected". */
-const LOOKED_AT = String.raw`(?:considered|reviewed|accepted|read)`;
-const TURNED_AWAY = String.raw`(?:(?:not|n't|never) (?:be )?${LOOKED_AT}|\brejected)\b`;
+/** How a sentence says an application is turned away: "not be considered", "won't accept". */
+const LOOKED_AT = String.raw`(?:consider(?:ed)?|review(?:ed)?|accept(?:ed)?|read)`;
+const TURNED_AWAY = String.raw`(?:(?:not|n't|never) (?:be )?${LOOKED_AT}|\breject(?:ed)?)\b`;
+/** An application without one, as a sentence says it. */
+const WITHOUT = String.raw`\b(?:without|no)${ANY} ${NAMED}\b`;
 
-/** A sentence that says an application without one is turned away: "…won't be considered." */
-const REFUSED = new RegExp(
-  String.raw`\b(?:without|no)${ANY} ${NAMED}\b[^.;!?]*${TURNED_AWAY}`,
-  'iu',
-);
+/**
+ * A sentence that says an application without one is turned away, in either order: "…without a
+ * cover letter won't be considered", "We will not accept applications without a cover letter."
+ */
+const REFUSED = [
+  String.raw`${WITHOUT}[^.;!?]*${TURNED_AWAY}`,
+  String.raw`${TURNED_AWAY}[^.;!?]*${WITHOUT}`,
+].map((pattern) => new RegExp(pattern, 'iu'));
 
 /** A line that names a cover letter to say it isn't needed: "No cover letter needed." */
 const UNASKED = [
@@ -41,7 +46,9 @@ const UNASKED = [
 function asks(line: string): boolean {
   const said = line.replaceAll('’', "'");
   return (
-    LETTER.test(said) && (REFUSED.test(said) || !UNASKED.some((unasked) => unasked.test(said)))
+    LETTER.test(said) &&
+    (REFUSED.some((refused) => refused.test(said)) ||
+      !UNASKED.some((unasked) => unasked.test(said)))
   );
 }
 

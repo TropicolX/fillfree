@@ -22,6 +22,9 @@ describe('whether a posting asks for a cover letter', () => {
       'Applications with no cover letter will not be reviewed.',
       'CVs sent without a covering letter won’t be read.',
       'Applications without a cover letter will be rejected.',
+      'We will not accept applications without a cover letter.',
+      'Applications will not be considered without a covering letter.',
+      'We don’t review applications with no cover letter.',
     ]) {
       expect(asksForLetter(posting([line])), line).toBe(true);
     }
