@@ -121,6 +121,16 @@ export function paragraphsOf(found: ModelLetter, sent: Sent): Kept[] {
   });
 }
 
+/**
+ * The terms the posting asks for or calls a bonus. Its other words, such as who its customers are
+ * or what the work covers, are no skill a sentence claims by saying them. A posting that heads
+ * none of its parts as what it asks for has every term counted, as its fit does.
+ */
+const askedIn = ({ job, parts }: LetterOf): readonly Term[] => {
+  const terms = asksOf(job, parts)?.terms ?? [];
+  return terms.some(({ asked }) => asked) ? terms.filter(({ asked }) => asked) : terms;
+};
+
 /** A paragraph with what in it isn't true where it's from (`heldFor`). */
 export const checked = (
   { words, from }: Kept,
@@ -139,7 +149,7 @@ export async function writeLetter(of: LetterOf, ask: Ask): Promise<Letter | unde
   const request = letterRequest(of);
   if (request === undefined) return undefined;
   const { posting } = request.sent;
-  const terms = asksOf(of.job, of.parts)?.terms ?? [];
+  const terms = askedIn(of);
   const kept = paragraphsOf(await ask(request.task), request.sent);
   const drafted = kept.map(({ words, from }) => {
     const at = sourceOf(from);
@@ -188,6 +198,6 @@ export async function writeAgain(
     request.sent,
     ask,
   );
-  const terms = asksOf(of.job, of.parts)?.terms ?? [];
+  const terms = askedIn(of);
   return checked({ words: kept, from: request.from }, of, request.sent.posting, terms);
 }

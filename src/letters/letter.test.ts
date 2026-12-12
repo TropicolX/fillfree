@@ -76,6 +76,22 @@ describe('a cover letter written by their AI (SPEC 4.6)', () => {
     ).toEqual([]);
   });
 
+  it('flags a term the posting asks for, not words it only uses elsewhere', async () => {
+    expect(
+      await flagged('J1', 'I plan delivery routes and cover for sickness on the van fleet.'),
+    ).toEqual([]);
+    expect(await flagged('J1', 'I plan delivery routes in Python.')).toEqual([
+      { kind: 'unsaid', what: 'Python' },
+    ]);
+    // A posting that heads nothing as what it asks for: every term counts.
+    const plain = [{ headings: [], lines: ['Experience with route optimisation and telematics.'] }];
+    const letter = await written(
+      [{ from: 'J1', words: 'I plan delivery routes with telematics.' }],
+      { ...OF, parts: plain },
+    );
+    expect(letter.paragraphs[0]?.flags).toEqual([{ kind: 'unsaid', what: 'telematics' }]);
+  });
+
   it('holds the opening to all that’s known, and the company to the posting', async () => {
     expect(
       await flagged(
@@ -167,5 +183,14 @@ describe('a cover letter written by their AI (SPEC 4.6)', () => {
     await expect(writeAgain(OF, letter, 0, ask)).rejects.toMatchObject({ kind: 'invalid-output' });
     expect(await writeAgain(OF, letter, 4, ask)).toBe(undefined);
     expect(provider.requests).toHaveLength(1);
+  });
+
+  it('flags a paragraph written again for the terms the posting asks for alone', async () => {
+    const provider = scriptedProvider([
+      { value: { words: 'I plan delivery routes for the van fleet in Python.' } },
+    ]);
+    const letter = [{ words: 'I plan delivery routes.', from: { part: 'job', id: 'x1' } as const }];
+    const again = await writeAgain(OF, letter, 0, async (task) => (await task.run(provider)).value);
+    expect(again?.flags).toEqual([{ kind: 'unsaid', what: 'Python' }]);
   });
 });
