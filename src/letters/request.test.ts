@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scriptedProvider } from '../ai/scripted-provider';
 import { Profile } from '../profiles/profile';
 import { FLOOD, OF, PLANNER, QUIZ, story } from './letter.fixture';
-import { letterRequest, type LetterOf, resumeOf } from './request';
+import { againRequest, letterRequest, type LetterOf, resumeOf } from './request';
 
 /** What a letter's request sends: its instructions, and the rest. */
 async function sent(of: LetterOf) {
@@ -140,5 +140,57 @@ describe('the request that writes a cover letter (SPEC 4.6)', () => {
     );
     // Nor a story told at a job this profile doesn't have.
     expect(letterRequest({ ...OF, profile: empty, profiles: [empty] })).toBe(undefined);
+  });
+
+  it('asks for one paragraph again, with the letter as it is now and what it tells', async () => {
+    const letter = [
+      'I’d like the planner role.',
+      'At Northwind Freight I plan routes, and my manager, Tunde, helped.',
+      'I’d like to talk.',
+    ];
+    const request = againRequest(OF, letter, 1, { part: 'job', id: 'x1' });
+    if (request === undefined) throw new Error('No request.');
+    const provider = scriptedProvider([{ value: { words: 'New words.' } }]);
+    await request.task.run(provider);
+    const [system, user] = provider.requests[0]?.messages ?? [];
+
+    expect(system?.content).toContain('You write one paragraph of a cover letter for a job again');
+    expect(user?.content).toContain(
+      '<page_content source="the letter as it is now">\n1. I’d like the planner role.\n\n' +
+        '2. At Northwind Freight I plan routes, and my manager helped.\n\n3. I’d like to talk.\n',
+    );
+    expect(user?.content).toContain('Write paragraph 2 again, telling [J1] alone.');
+    expect(user?.content).not.toContain('Tunde');
+    expect(request.from).toEqual({ part: 'job', id: 'x1' });
+  });
+
+  it('asks the opening again as one, and sends a paragraph’s story first', async () => {
+    const letter = ['Opening.', 'A story.', 'Closing.'];
+    const ferry = story([['moved every route off a flooded depot in a night', true]]);
+    const opening = againRequest(OF, letter, 0, { part: 'opening' });
+    const told = againRequest({ ...OF, entries: [FLOOD, ferry, QUIZ] }, letter, 1, {
+      part: 'story',
+      entry: QUIZ.id,
+      under: { part: 'job', id: 'x1' },
+    });
+    if (opening === undefined || told === undefined) throw new Error('No request.');
+    const asked = async (task: typeof opening.task) => {
+      const provider = scriptedProvider([{ value: { words: 'New words.' } }]);
+      await task.run(provider);
+      return provider.requests[0]?.messages[1]?.content ?? '';
+    };
+
+    expect(await asked(opening.task)).toContain(
+      'Write paragraph 1 again: the opening, naming the role and what draws them to it',
+    );
+    // The quiz shares none of the posting's words, but it's the paragraph's own story.
+    expect(told.sent.tags.get('T1')).toMatchObject({ part: 'story', entry: QUIZ });
+    expect(await asked(told.task)).toContain('Write paragraph 2 again, telling [T1] alone.');
+  });
+
+  it('writes from the profile as a whole where its story can’t be sent now', () => {
+    const gone = { part: 'story', entry: 'gone', under: { part: 'job', id: 'x1' } } as const;
+    expect(againRequest(OF, ['Opening.', 'A story.'], 1, gone)?.from).toEqual({ part: 'profile' });
+    expect(againRequest(OF, ['Opening.'], 3, { part: 'opening' })).toBe(undefined);
   });
 });

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { Task } from '../ai/run-task';
 import { scriptedProvider } from '../ai/scripted-provider';
 import { Profile } from '../profiles/profile';
 import { FLOOD, OF, PLANNER } from './letter.fixture';
-import { writeLetter } from './letter';
+import { writeAgain, writeLetter } from './letter';
 import type { LetterOf, ModelLetter } from './request';
 
 /** A letter with their AI answering `paragraphs`. */
@@ -137,5 +138,34 @@ describe('a cover letter written by their AI (SPEC 4.6)', () => {
     await expect(writeLetter(OF, () => Promise.reject(new Error('Down.')))).rejects.toThrow(
       'Down.',
     );
+  });
+
+  it('writes one paragraph again, its tell-tales rewritten alone, then checked', async () => {
+    const provider = scriptedProvider([
+      { value: { words: 'I plan delivery routes — and cut fuel costs by 30%.' } },
+      { value: { sentences: ['I plan delivery routes, and I cut fuel costs by 30%.'] } },
+    ]);
+    const letter = [
+      { words: 'I’m passionate about this role — truly.', from: { part: 'opening' } as const },
+      { words: 'I plan delivery routes.', from: { part: 'job', id: 'x1' } as const },
+    ];
+    const again = await writeAgain(OF, letter, 1, async (task) => (await task.run(provider)).value);
+
+    expect(again).toEqual({
+      words: 'I plan delivery routes, and I cut fuel costs by 30%.',
+      from: { part: 'job', id: 'x1' },
+      flags: [{ kind: 'figure', what: '30%' }],
+    });
+    // Only the new paragraph is rewritten: the opening may be their own words.
+    expect(provider.requests[1]?.messages[1]?.content).not.toContain('passionate');
+  });
+
+  it('fails when the paragraph comes back empty, and asks nothing for none', async () => {
+    const provider = scriptedProvider([{ value: { words: '  ' } }]);
+    const letter = [{ words: 'I plan delivery routes.', from: { part: 'job', id: 'x1' } as const }];
+    const ask = async <T>(task: Task<T>) => (await task.run(provider)).value;
+    await expect(writeAgain(OF, letter, 0, ask)).rejects.toMatchObject({ kind: 'invalid-output' });
+    expect(await writeAgain(OF, letter, 4, ask)).toBe(undefined);
+    expect(provider.requests).toHaveLength(1);
   });
 });

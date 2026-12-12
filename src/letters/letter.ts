@@ -1,4 +1,5 @@
 import { compared, flat, within } from '../ai/backed';
+import { ProviderError } from '../ai/errors';
 import { findPlantedInstructions, type PlantedInstruction } from '../ai/planted-instructions';
 import { asksOf, type Term } from '../jobs/fit/asks';
 import type { Profile } from '../profiles/profile';
@@ -8,7 +9,14 @@ import type { Flag } from '../tailoring/traced';
 import { type Place, truthAt, truthOfThem } from '../tailoring/truth';
 import type { Ask } from '../writing/rewrite';
 import { flagsIn, type Held } from './held';
-import { letterRequest, type LetterOf, type ModelLetter, type Sent } from './request';
+import {
+  againRequest,
+  type From,
+  letterRequest,
+  type LetterOf,
+  type ModelLetter,
+  type Sent,
+} from './request';
 import { withoutTellTales } from './tell-tales';
 
 /*
@@ -16,15 +24,6 @@ import { withoutTellTales } from './tell-tales';
  * each kept with what it's from and what in it isn't true there (`flagsIn`). A paragraph is
  * always shown, flagged or not, as the check can be wrong where one thing is said two ways.
  */
-
-/**
- * What a paragraph is from: the opening or the closing; one of the profile's jobs or projects;
- * a story in the bank told at one; or the profile as a whole, where it named nothing sent.
- */
-export type From =
-  | { part: 'opening' | 'closing' | 'profile' }
-  | Item
-  | { part: 'story'; entry: string; under: Item };
 
 /** A paragraph of a letter, its words as one block, with what it's from and its flags. */
 export interface Paragraph {
@@ -108,7 +107,7 @@ function heldFor(from: From, of: LetterOf, posting: string, terms: readonly Term
 }
 
 /** A paragraph with words before it's checked: as one block, with what it's from. */
-type Kept = Omit<Paragraph, 'flags'>;
+export type Kept = Omit<Paragraph, 'flags'>;
 
 /**
  * What of their AI's letter fillfree keeps: each paragraph with words, as one block, in order,
@@ -155,4 +154,40 @@ export async function writeLetter(of: LetterOf, ask: Ask): Promise<Letter | unde
     MOST_PLANTED,
   );
   return { paragraphs, planted };
+}
+
+/**
+ * One paragraph of a letter (`at`) written again by their AI, from what it was from, with the
+ * letter as it is now: its tell-tales rewritten on their own, as the rest of the letter may be
+ * their words, and then checked. Undefined where there's nothing to write from. A request that
+ * fails, or gives no words, fails here: they asked, so they're told.
+ */
+export async function writeAgain(
+  of: LetterOf,
+  letter: readonly Kept[],
+  at: number,
+  ask: Ask,
+): Promise<Paragraph | undefined> {
+  const was = letter[at];
+  const request =
+    was === undefined
+      ? undefined
+      : againRequest(
+          of,
+          letter.map(({ words }) => words),
+          at,
+          was.from,
+        );
+  if (request === undefined) return undefined;
+  const words = flat((await ask(request.task)).words);
+  if (words === '') throw new ProviderError('invalid-output', 'The paragraph came back empty.');
+  const source = sourceOf(request.from);
+  const [kept = words] = await withoutTellTales(
+    [{ words, ...(source === undefined ? {} : { at: source }) }],
+    of.profile,
+    request.sent,
+    ask,
+  );
+  const terms = asksOf(of.job, of.parts)?.terms ?? [];
+  return checked({ words: kept, from: request.from }, of, request.sent.posting, terms);
 }
