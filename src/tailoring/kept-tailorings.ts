@@ -30,9 +30,9 @@ const Flag = z.union([
   z.object({ kind: z.enum(['figure', 'unsaid', 'stronger', 'more']), what: Words }),
   z.object({ kind: z.literal('unconfirmed'), what: Words, fact: Words }),
 ]) satisfies z.ZodType<LineFlag>;
-const Flags = z.array(Flag).max(5_000);
+export const Flags = z.array(Flag).max(5_000);
 
-const Item = z.object({ part: z.enum(['job', 'project']), id: z.string().min(1) });
+export const Item = z.object({ part: z.enum(['job', 'project']), id: z.string().min(1) });
 
 const Change = z.union([
   z.object({

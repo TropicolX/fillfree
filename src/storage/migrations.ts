@@ -164,6 +164,9 @@ export const MIGRATIONS: readonly Migration[] = [
   // A resume tailored to a job, by the job and the profile, listed by the profile: none until one's
   // tailored.
   { version: 20, stores: { tailorings: 'key, profileId' } },
+  // A cover letter for a job, by the job and the profile, listed by the profile: none until one's
+  // written.
+  { version: 21, stores: { letters: 'key, profileId' } },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */
