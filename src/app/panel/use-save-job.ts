@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Why } from '../../tracker/record';
 import type { Saved, Saving } from './saving';
 
 /** A job open beside the panel: its tab, the frame it's read in, and its address. */
@@ -24,6 +25,8 @@ export interface SaveJob {
   save: () => void;
   /** "Done" on the saved job: the panel as it was, with the job kept. */
   done: () => void;
+  /** Keeps what drew them to a job saved, by its application's ID: whether it was kept. */
+  keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
 }
 
 interface State {
@@ -93,5 +96,6 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
           : was,
       );
     },
+    keepWhy: (id, why) => saving?.keepWhy(id, why) ?? Promise.resolve(false),
   };
 }

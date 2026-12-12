@@ -1,12 +1,15 @@
 import { useContext, useEffect, useId, useRef } from 'react';
 import { DashboardAddress } from '../../errors/Failure';
-import { Button, ButtonLink } from '../../ui/components/Button';
+import type { Why } from '../../tracker/record';
+import { ButtonLink } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
+import type { Speech } from '../../ui/components/SayIt';
 import tap from '../../ui/components/tap-card.module.css';
 import { payWords } from '../feed/job-words';
 import { hrefOf } from '../router';
 import type { SavedJob } from './saving';
 import styles from './saving.module.css';
+import { WhyOnSave } from './WhyOnSave';
 
 /** What a saved job's page didn't show, said once: "its location or pay". Nothing if it showed all. */
 export function missingWords({ company, place, pay }: SavedJob): string | undefined {
@@ -39,9 +42,21 @@ export function OpenIt({ id }: { id: string }) {
 /**
  * A job just saved from the page beside the panel, in the place of what was there: the line that
  * says so, which takes focus so it's read out, the job as it was read, what its page didn't show,
- * and the way to its page in the dashboard. "Done" puts the panel back as it was.
+ * the way to its page in the dashboard, and what drew them to it. "Done" puts the panel back as
+ * it was.
  */
-export function JobSaved({ job, onDone }: { job: SavedJob; onDone: () => void }) {
+export function JobSaved({
+  job,
+  keepWhy,
+  speech,
+  onDone,
+}: {
+  job: SavedJob;
+  /** Keeps what drew them to a job on its application, by its ID: whether it did. */
+  keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
+  speech?: Speech | undefined;
+  onDone: () => void;
+}) {
   const said = useRef<HTMLParagraphElement>(null);
   const heading = useId();
   useEffect(() => {
@@ -68,9 +83,7 @@ export function JobSaved({ job, onDone }: { job: SavedJob; onDone: () => void })
       </div>
       {missing !== undefined && <p className={styles['missing']}>{missing}</p>}
       <OpenIt id={job.id} />
-      <Button variant="secondary" onPress={onDone}>
-        Done
-      </Button>
+      <WhyOnSave keep={(why) => keepWhy(job.id, why)} speech={speech} onDone={onDone} />
     </section>
   );
 }

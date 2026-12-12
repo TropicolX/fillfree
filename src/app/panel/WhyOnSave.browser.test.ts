@@ -1,0 +1,222 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { DashboardAddress } from '../../errors/Failure';
+import type { Why } from '../../tracker/record';
+import { SidePanel } from '../SidePanel';
+import type { Application, Seen } from './application';
+import type { Saved, SavedJob, Saving } from './saving';
+
+/* What drew them to a made-up job, asked in the side panel as it's saved on LinkedIn. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const JOB_PAGE = 'https://www.linkedin.com/jobs/view/4100000000/';
+const OTHER_JOB = 'https://www.linkedin.com/jobs/view/4100000001/';
+
+const SAVED: SavedJob = {
+  id: 'a1',
+  title: 'Second Officer',
+  company: 'Brightwater Ports',
+  place: 'Rotterdam, Netherlands',
+};
+
+/** A stand-in for the panel's side of the page, seeing what it's given until told otherwise. */
+function beside(first: Seen) {
+  let seen = first;
+  const listeners = new Set<() => void>();
+  const application = {
+    seen: () => seen,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    start: () => () => undefined,
+    stop: () => undefined,
+    readHere: () => Promise.resolve(),
+  } as unknown as Application;
+  const see = (next: Seen) => {
+    flushSync(() => {
+      seen = next;
+      for (const listener of listeners) listener();
+    });
+  };
+  return { application, see };
+}
+
+/** A stand-in for saving: each save answered with the job, and what drew them, as it's kept. */
+function savingOf(keeps = true) {
+  const whys: [string, Why | undefined][] = [];
+  const saving: Saving = {
+    keptAt: () => Promise.resolve(undefined),
+    save: () => Promise.resolve<Saved>({ is: 'saved', job: SAVED }),
+    keepWhy: (id, why) => {
+      whys.push([id, why]);
+      return Promise.resolve(keeps);
+    },
+  };
+  return { saving, whys };
+}
+
+const draw = (application: Application, saving: Saving) => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(
+        DashboardAddress.Provider,
+        { value: 'chrome-extension://fillfree/dashboard.html' },
+        createElement(SidePanel, { application, saving, onAddResume: () => undefined }),
+      ),
+    );
+  });
+};
+
+/** The panel on LinkedIn with a job just saved. */
+async function saved(saving: Saving) {
+  const { application, see } = beside({ is: 'ask', tabId: 7, page: JOB_PAGE });
+  draw(application, saving);
+  await page.getByRole('button', { name: 'Save this job' }).click();
+  await expect.element(page.getByRole('region', { name: 'Second Officer' })).toBeVisible();
+  return { see };
+}
+
+const chip = (words: string) => page.getByRole('button', { name: words, exact: true });
+const line = () => page.getByRole('textbox', { name: 'In your own words (optional)' });
+const done = () => page.getByRole('button', { name: 'Done' });
+const kept = () => page.getByRole('status').filter({ hasText: 'In your applications' });
+
+describe('what drew them to a job, asked as it’s saved', () => {
+  it('asks it under the job saved, and keeps it as they tap, the pay with it', async () => {
+    const { saving, whys } = savingOf();
+    await saved(saving);
+
+    const drew = page.getByRole('toolbar', { name: 'What drew you to it?' });
+    expect(
+      drew
+        .getByRole('button')
+        .elements()
+        .map((button) => button.textContent),
+    ).toEqual([
+      'The product',
+      'The mission',
+      'The people',
+      'Growth',
+      'The tools',
+      'Remote',
+      'I use it',
+      'The pay',
+    ]);
+    await expect
+      .element(drew)
+      .toHaveAccessibleDescription(
+        'For when the job’s form asks why you want it. The pay stays out of your answer.',
+      );
+
+    await chip('The mission').click();
+    await chip('The pay').click();
+
+    // Kept a moment after the last tap, before "Done".
+    await expect
+      .poll(() => whys.at(-1))
+      .toEqual(['a1', { drew: ['The mission', 'The pay'], line: '' }]);
+    expect(whys).toHaveLength(1);
+    await expect.element(done()).toBeVisible();
+  });
+
+  it('keeps the line written just before “Done”, and puts the panel back', async () => {
+    const { saving, whys } = savingOf();
+    await saved(saving);
+
+    await chip('Remote').click();
+    await line().fill('  I crossed on their night boat every summer. ');
+    await done().click();
+
+    await expect.element(kept()).toBeVisible();
+    expect(whys.at(-1)).toEqual([
+      'a1',
+      { drew: ['Remote'], line: 'I crossed on their night boat every summer.' },
+    ]);
+  });
+
+  it('keeps nothing where they skip it', async () => {
+    const { saving, whys } = savingOf();
+    await saved(saving);
+
+    await done().click();
+
+    await expect.element(kept()).toBeVisible();
+    expect(whys).toEqual([]);
+  });
+
+  it('takes it off where they untap it all, so the question asks it', async () => {
+    const { saving, whys } = savingOf();
+    await saved(saving);
+    await chip('The tools').click();
+    await expect.poll(() => whys.length).toBe(1);
+
+    await chip('The tools').click();
+
+    await expect.poll(() => whys.at(-1)).toEqual(['a1', undefined]);
+  });
+
+  it('keeps what they said where another job opens before “Done”', async () => {
+    const { saving, whys } = savingOf();
+    const { see } = await saved(saving);
+
+    await line().fill('A friend crews there.');
+    see({ is: 'ask', tabId: 7, page: OTHER_JOB });
+
+    await expect.element(page.getByRole('button', { name: 'Save this job' })).toBeVisible();
+    expect(whys).toEqual([['a1', { drew: [], line: 'A friend crews there.' }]]);
+  });
+
+  it('says it wasn’t kept, with its code, and lets “Done” go on without it', async () => {
+    const { saving } = savingOf(false);
+    await saved(saving);
+    await chip('The people').click();
+
+    await done().click();
+
+    const failed = page.getByRole('alert');
+    await expect
+      .element(failed)
+      .toHaveTextContent(
+        'fillfree couldn’t keep what drew you to it. Its form will ask you again.',
+      );
+    await expect.element(page.getByText(/E165/)).toBeVisible();
+    await expect.element(page.getByRole('region', { name: 'Second Officer' })).toBeVisible();
+
+    await done().click();
+
+    await expect.element(kept()).toBeVisible();
+  });
+
+  it('can be answered with the keyboard alone', async () => {
+    const { saving, whys } = savingOf();
+    await saved(saving);
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect.element(chip('The product')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{Enter}');
+    await userEvent.tab();
+    await userEvent.keyboard('The ferries');
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(kept()).toBeVisible();
+    expect(whys.at(-1)).toEqual(['a1', { drew: ['The people'], line: 'The ferries' }]);
+  });
+});

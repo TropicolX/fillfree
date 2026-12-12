@@ -46,6 +46,12 @@
   align-items: flex-start;
 }
 
+/* What drew them to it, under the job and its link: the card's width, as its line's box is. */
+.why {
+  align-self: stretch;
+  margin-top: var(--space-2);
+}
+
 /* The job as it was read: its title, then where and what it pays, close under it. */
 .job {
   display: flex;

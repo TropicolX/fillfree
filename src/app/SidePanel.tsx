@@ -130,6 +130,7 @@ export function SidePanel({
             tabId={seen.tabId}
             page={seen.page}
             saving={saving}
+            speech={speech}
             onRead={() => void application.readHere()}
           />
         )}
@@ -157,7 +158,14 @@ export function SidePanel({
         {/* Saved, the job takes the body's place until "Done". */}
         {applying.state.is === 'ready' &&
           seen.is === 'application' &&
-          saved.pressed.is === 'saved' && <JobSaved job={saved.pressed.job} onDone={saved.done} />}
+          saved.pressed.is === 'saved' && (
+            <JobSaved
+              job={saved.pressed.job}
+              keepWhy={saved.keepWhy}
+              speech={speech}
+              onDone={saved.done}
+            />
+          )}
         {applying.state.is === 'ready' &&
           seen.is !== 'elsewhere' &&
           seen.is !== 'looking' &&

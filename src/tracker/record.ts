@@ -82,6 +82,20 @@ export const Contact = z.object({
 });
 export type Contact = z.infer<typeof Contact>;
 
+/** The most characters kept of the line they wrote of what drew them to a job. */
+export const MOST_WHY_LINE = 1000;
+
+/**
+ * What drew them to a job (SPEC 4.14's why), asked as it's saved: the chips they tapped, by their
+ * words, "The pay" with them where tapped (kept for their own tracking, never written into an
+ * answer), and the line they wrote. Kept for that application alone, as a why is each company's.
+ */
+export const Why = z.object({
+  drew: z.array(z.string().min(1).max(100)).max(20),
+  line: z.string().trim().max(MOST_WHY_LINE),
+});
+export type Why = z.infer<typeof Why>;
+
 /** As much as an application keeps of its own: its note's characters, its steps, its contacts. */
 export const MOST_NOTES = 20_000;
 export const MOST_STEPS = 100;
@@ -132,6 +146,8 @@ export const ApplicationRecord = z.object({
    * with `sentAt` was the agent's, the only one that set it then.
    */
   sentBy: z.enum(['agent', 'person']).optional(),
+  /** What drew them to the job, where they said as they saved it. */
+  why: Why.optional(),
   /** What the person wrote about it on its page: one note, as a notepad is. */
   notes: z.string().max(MOST_NOTES).default(''),
   /** What's left to do on it, and what's done, in the order they were added. */
