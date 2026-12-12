@@ -9,6 +9,8 @@ import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { Step } from '../../tracker/record';
+import type { Taken } from '../../tracker/records-repository';
+import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import type { ApplicationChanges } from './application-changes';
 import { NextSteps } from './NextSteps';
@@ -51,19 +53,28 @@ const step = (id: string, words: string, over: Partial<Step> = {}): Step => ({
 
 type Add = (id: string, list: 'steps', item: Omit<Step, 'id'>) => Promise<Step | undefined>;
 type Replace = (id: string, list: 'steps', item: Step) => Promise<boolean>;
+type Take = (id: string, list: 'steps', itemId: string) => Promise<Taken<'steps'> | undefined>;
+type GiveBack = (taken: Taken<'steps'>) => Promise<boolean>;
+
+/** A way for one of the store's changes to work, given what's kept and how to change it. */
+type Way<F> = (kept: () => Step[], set: (next: Step[]) => void) => F;
 
 /**
  * Its steps, kept as the record would keep them and shown again as they change, as the page's
- * reading does; `add` and `replace` may be given their own ways to fail.
+ * reading does, with the page's toasts; each change may be given its own way to fail.
  */
 function show({
   steps = [],
   add,
   replace,
+  take,
+  giveBack,
 }: {
   steps?: readonly Step[];
-  add?: (kept: () => Step[], set: (next: Step[]) => void) => Add;
-  replace?: (kept: () => Step[], set: (next: Step[]) => void) => Replace;
+  add?: Way<Add>;
+  replace?: Way<Replace>;
+  take?: Way<Take>;
+  giveBack?: Way<GiveBack>;
 } = {}) {
   let kept = [...steps];
   const listeners = new Set<() => void>();
@@ -92,10 +103,29 @@ function show({
         return Promise.resolve(true);
       }),
   );
-  const changes = { add: adding, replace: replacing } as unknown as Pick<
-    ApplicationChanges,
-    'add' | 'replace'
-  >;
+  const taking = vi.fn<Take>(
+    take?.(() => kept, set) ??
+      ((id, list, itemId) => {
+        const index = kept.findIndex((each) => each.id === itemId);
+        const item = kept[index];
+        if (item === undefined) return Promise.resolve(undefined);
+        set(kept.filter((each) => each.id !== itemId));
+        return Promise.resolve({ id, list, item, index });
+      }),
+  );
+  const givingBack = vi.fn<GiveBack>(
+    giveBack?.(() => kept, set) ??
+      (({ item, index }) => {
+        set([...kept.slice(0, index), item, ...kept.slice(index)]);
+        return Promise.resolve(true);
+      }),
+  );
+  const changes = {
+    add: adding,
+    replace: replacing,
+    take: taking,
+    giveBack: givingBack,
+  } as unknown as Pick<ApplicationChanges, 'add' | 'replace' | 'take' | 'giveBack'>;
   function Shown() {
     const now = useSyncExternalStore(subscribe, () => kept);
     return createElement(NextSteps, { id: 'a1', steps: now, changes, now: NOW });
@@ -110,10 +140,11 @@ function show({
         ShownAt.Provider,
         { value: { step: 'applications' } },
         createElement('section', { 'aria-label': 'Next steps' }, createElement(Shown)),
+        createElement(Toasts),
       ),
     );
   });
-  return { add: adding, replace: replacing };
+  return { add: adding, replace: replacing, take: taking, giveBack: givingBack };
 }
 
 const box = (name: string) => page.getByRole('checkbox', { name });
@@ -134,6 +165,13 @@ const named = () =>
       for (const hidden of label.querySelectorAll('[aria-hidden]')) hidden.remove();
       return label.textContent;
     });
+
+/** Picks Edit or Delete from a step's menu, as a person does with the pointer. */
+const pick = async (name: string, action: 'Edit' | 'Delete') => {
+  await page.getByRole('button', { name: `More: ${name}` }).click();
+  await page.getByRole('menuitem', { name: action }).click();
+};
+const editField = () => page.getByRole('textbox', { name: 'Next step' });
 
 describe('an application’s next steps', () => {
   it('lists what’s left by its day, each with its day under it, and what’s done closed', async () => {
@@ -352,5 +390,229 @@ describe('an application’s next steps', () => {
     );
     const marker = shown?.querySelector('[aria-hidden]')?.getBoundingClientRect();
     expect(marker?.top ?? 0).toBeLessThan((shown?.getBoundingClientRect().top ?? 0) + 24);
+  });
+
+  it('names each step’s menu by its words, with Edit and Delete in it', async () => {
+    show({ steps: [step('call', 'Call the recruiter back')] });
+
+    const more = page.getByRole('button', { name: 'More: Call the recruiter back' });
+    await expect.element(more).toHaveAttribute('aria-haspopup', 'true');
+    expect(more.element().getBoundingClientRect().height).toBe(44);
+    await more.click();
+    const items = page.getByRole('menuitem').elements();
+    expect(items.map((each) => each.textContent)).toEqual(['Edit', 'Delete']);
+  });
+
+  it('edits a step in its row’s place, its words and day kept, focus back on its box', async () => {
+    const { replace } = show({
+      steps: [
+        step('call', 'Call the recruiter back'),
+        step('form', 'Send the right-to-work form', { due: '2026-12-18' }),
+      ],
+    });
+
+    await pick('Send the right-to-work form', 'Edit');
+    await expect.element(editField()).toHaveFocus();
+    await expect.element(editField()).toHaveValue('Send the right-to-work form');
+    await expect.element(editField()).toHaveAttribute('maxlength', '500');
+    const dueField = page.getByLabelText('Due (optional)').first();
+    await expect.element(dueField).toHaveValue('2026-12-18');
+    await expect.element(box('Send the right-to-work form')).not.toBeInTheDocument();
+
+    await editField().fill('  Send the signed right-to-work form  ');
+    await dueField.fill('2026-12-21');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(box('Send the signed right-to-work form')).toHaveFocus();
+    await expect
+      .element(box('Send the signed right-to-work form'))
+      .toHaveAccessibleDescription(`Due ${day(21)}`);
+    expect(replace).toHaveBeenCalledWith('a1', 'steps', {
+      id: 'form',
+      words: 'Send the signed right-to-work form',
+      due: '2026-12-21',
+      at: NOW - 10 * HOUR,
+    });
+    await expect.element(editField()).not.toBeInTheDocument();
+  });
+
+  it('takes a step’s day off where it’s cleared, with Save', async () => {
+    const { replace } = show({
+      steps: [step('form', 'Send the right-to-work form', { due: '2026-12-18' })],
+    });
+
+    await pick('Send the right-to-work form', 'Edit');
+    await page.getByLabelText('Due (optional)').first().fill('');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.element(box('Send the right-to-work form')).toHaveFocus();
+    expect(replace.mock.calls[0]?.[2]).not.toHaveProperty('due');
+    await expect.element(page.getByText(`Due ${day(18)}`)).not.toBeInTheDocument();
+  });
+
+  it('leaves a step as it was with Cancel or Escape, or saved unchanged, focus on its box', async () => {
+    const { replace } = show({ steps: [step('call', 'Call the recruiter back')] });
+
+    await pick('Call the recruiter back', 'Edit');
+    await editField().fill('Call them');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    await pick('Call the recruiter back', 'Edit');
+    await editField().fill('Call them');
+    await userEvent.keyboard('{Escape}');
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    await pick('Call the recruiter back', 'Edit');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('says what to do where an edit leaves no words, and keeps nothing', async () => {
+    const { replace } = show({ steps: [step('call', 'Call the recruiter back')] });
+
+    await pick('Call the recruiter back', 'Edit');
+    await editField().fill('   ');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(editField()).toHaveAccessibleDescription('Write the step.');
+    await expect.element(editField()).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(editField()).toHaveFocus();
+    expect(replace).not.toHaveBeenCalled();
+
+    await userEvent.type(editField(), 'Call them');
+    await expect.element(page.getByText('Write the step.')).not.toBeInTheDocument();
+  });
+
+  it('opens an edit that can’t be kept again with what was written, saying so with its code', async () => {
+    show({
+      steps: [step('call', 'Call the recruiter back')],
+      replace: () => () => Promise.reject(new Error('The disk is full.')),
+    });
+
+    await pick('Call the recruiter back', 'Edit');
+    await editField().fill('Call them on Monday');
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save that step. Try again.');
+    await expectReportIt('E158', 'applications');
+    await expect.element(editField()).toHaveValue('Call them on Monday');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Applications: a next step couldn’t be changed',
+      cause: 'The disk is full.',
+    });
+  });
+
+  it('deletes a step with a toast, focus going to the step in its place, and Undo gives it back', async () => {
+    const { take, giveBack } = show({
+      steps: [
+        step('thank', 'Send a thank-you note', { due: '2026-12-14' }),
+        step('form', 'Send the right-to-work form', { due: '2026-12-18' }),
+        step('call', 'Call the recruiter back'),
+      ],
+    });
+
+    await pick('Send the right-to-work form', 'Delete');
+    await expect.element(box('Send the right-to-work form')).not.toBeInTheDocument();
+    expect(take).toHaveBeenCalledWith('a1', 'steps', 'form');
+    await expect.element(page.getByText('Next step deleted.')).toBeVisible();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.element(box('Send the right-to-work form')).toHaveFocus();
+    expect(giveBack).toHaveBeenCalledWith(expect.objectContaining({ index: 1 }));
+    expect(named()).toEqual([
+      'Send a thank-you note',
+      'Send the right-to-work form',
+      'Call the recruiter back',
+    ]);
+  });
+
+  it('sends focus to the add row where the only step done is deleted', async () => {
+    show({
+      steps: [
+        step('call', 'Call the recruiter back'),
+        step('read', 'Read the fleet report', { doneAt: NOW - HOUR }),
+      ],
+    });
+
+    await page.getByRole('button', { name: 'Show done steps (1)' }).click();
+    await pick('Read the fleet report', 'Delete');
+    await expect.element(page.getByRole('button', { name: /done steps/u })).not.toBeInTheDocument();
+    // None takes its place: the add row, which was over it.
+    await expect.element(field()).toHaveFocus();
+  });
+
+  it('gives a done step back under what’s done, opened again so it’s seen', async () => {
+    show({
+      steps: [
+        step('call', 'Call the recruiter back'),
+        step('read', 'Read the fleet report', { doneAt: NOW - HOUR }),
+        step('book', 'Book the train', { doneAt: NOW - 2 * HOUR }),
+      ],
+    });
+
+    await page.getByRole('button', { name: 'Show done steps (2)' }).click();
+    await pick('Read the fleet report', 'Delete');
+    await expect.element(box('Book the train')).toHaveFocus();
+    await page.getByRole('button', { name: 'Hide done steps' }).click();
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.element(box('Read the fleet report')).toHaveFocus();
+    await expect.element(box('Read the fleet report')).toBeChecked();
+    await expect
+      .element(page.getByRole('button', { name: 'Hide done steps' }))
+      .toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says so under the part where a step can’t be deleted, the step staying', async () => {
+    show({
+      steps: [step('call', 'Call the recruiter back')],
+      take: () => () => Promise.reject(new Error('The disk is full.')),
+    });
+
+    await pick('Call the recruiter back', 'Delete');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t delete that step. Try again.');
+    await expectReportIt('E159', 'applications');
+    await expect.element(box('Call the recruiter back')).toBeVisible();
+    await expect.element(page.getByText('Next step deleted.')).not.toBeInTheDocument();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Applications: a next step couldn’t be deleted',
+      cause: 'The disk is full.',
+    });
+  });
+
+  it('says so in a toast where Undo can’t give a step back, its Undo trying again', async () => {
+    let failing = true;
+    show({
+      steps: [step('call', 'Call the recruiter back')],
+      giveBack:
+        (kept, set) =>
+        ({ item }) => {
+          if (failing) return Promise.reject(new Error('The disk is full.'));
+          set([...kept(), item]);
+          return Promise.resolve(true);
+        },
+    });
+
+    await pick('Call the recruiter back', 'Delete');
+    await expect.element(field()).toHaveFocus();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect
+      .element(page.getByText('fillfree couldn’t put that step back. Try again.', { exact: false }))
+      .toBeVisible();
+    await expect.element(page.getByText('E160', { exact: false })).toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Applications: a deleted next step couldn’t be put back',
+      cause: 'The disk is full.',
+    });
+
+    failing = false;
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
   });
 });

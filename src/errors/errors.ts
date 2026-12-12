@@ -325,8 +325,18 @@ export const ERRORS = {
   },
   stepUnsaved: {
     code: 'E158',
-    cause: 'A next step on an application’s page wasn’t added, or wasn’t ticked or unticked.',
+    cause: 'A next step on an application’s page wasn’t added, changed, ticked or unticked.',
     words: 'fillfree couldn’t save that step. Try again.',
+  },
+  stepUndeleted: {
+    code: 'E159',
+    cause: 'A next step on an application’s page wasn’t deleted, so it stays.',
+    words: 'fillfree couldn’t delete that step. Try again.',
+  },
+  stepUnreturned: {
+    code: 'E160',
+    cause: 'Undoing a next step’s deletion, on an application’s page, didn’t put it back.',
+    words: 'fillfree couldn’t put that step back. Try again.',
   },
   signOutUnconfirmed: {
     code: 'E220',

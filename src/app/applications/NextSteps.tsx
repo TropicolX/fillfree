@@ -1,27 +1,59 @@
 import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ERRORS } from '../../errors/errors';
+import { ERRORS, withCode, type ErrorEntry } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { MOST_STEPS, type Step } from '../../tracker/record';
+import type { Taken } from '../../tracker/records-repository';
 import { Button } from '../../ui/components/Button';
-import { Checkbox } from '../../ui/components/Choice';
 import { DateField } from '../../ui/components/DateField';
 import { Field } from '../../ui/components/Field';
+import { showToast } from '../../ui/components/Toast';
 import type { ApplicationChanges } from './application-changes';
-import { dueOf, listOf } from './next-steps';
+import { listOf, WORDS_MOST } from './next-steps';
+import { StepEdit, StepRow, type StepDraft } from './StepRow';
 import styles from './application.module.css';
 
 /*
  * What's left to do on an application, on its page: each step a checkbox with its day under it,
  * what's left first; under them a row to add one, its day optional; and last, ticked ones under a
- * disclosure, closed as the page opens. Each change is kept as it's made, and one that can't be leaves the page
- * as it was and says so under the part, with its code. Focus follows a ticked step to where it
+ * disclosure, closed as the page opens. Each step's menu edits it in its row's place, or deletes
+ * it with a toast and "Undo". Each change is kept as it's made, and one that can't be leaves the
+ * page as it was and says so under the part, with its code. Focus follows a step to where it
  * shows; where it no longer shows, it goes to the step that took its place, else the add row,
  * else what's done's toggle.
  */
 
-/** The most a step's words hold, as the record keeps them. */
-const WORDS_MOST = 500;
+/** A step's change, for focus to follow once the page shows it. */
+interface Follow {
+  id: string;
+  /** Whether the steps shown have the change yet. */
+  shows: (steps: readonly Step[]) => boolean;
+  /** Where focus goes where the step no longer shows: the step that took its place. */
+  instead?: string | undefined;
+}
+
+/** The step that takes a step's place in its list, where it leaves it. */
+const placeOf = (step: Step, from: readonly Step[]) => {
+  const place = from.indexOf(step);
+  return (from[place + 1] ?? from[place - 1])?.id;
+};
+
+const has = (steps: readonly Step[], id: string) => steps.some((each) => each.id === id);
+
+/**
+ * Focuses `target` once it can take focus. A step's menu, open or still closing, makes the rest of
+ * the page inert, and a change picked from it can show before the menu has gone; so it's tried
+ * again each frame, for up to half a second.
+ */
+function focusOnceReachable(target: HTMLElement | null | undefined, frames = 30) {
+  if (!target?.isConnected) return;
+  if (target.closest('[inert]') === null) target.focus();
+  else if (frames > 0) {
+    requestAnimationFrame(() => {
+      focusOnceReachable(target, frames - 1);
+    });
+  }
+}
 
 export function NextSteps({
   id,
@@ -31,21 +63,21 @@ export function NextSteps({
 }: {
   id: string;
   steps: readonly Step[];
-  changes: Pick<ApplicationChanges, 'add' | 'replace'>;
+  changes: Pick<ApplicationChanges, 'add' | 'replace' | 'take' | 'giveBack'>;
   now: number;
 }) {
   const shown = useContext(ShownAt);
   const { todo, done } = listOf(steps);
   const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** What couldn't be kept, said under the part: a change, or a delete. */
+  const [failed, setFailed] = useState<ErrorEntry | undefined>(undefined);
   const [words, setWords] = useState('');
   const [due, setDue] = useState('');
+  /** The step being edited, and what's written in it. */
+  const [editing, setEditing] = useState<(StepDraft & { id: string }) | undefined>(undefined);
   const part = useRef<HTMLDivElement>(null);
   const panel = useId();
-  /** A step ticked or unticked, for focus to follow once the page shows it moved. */
-  const follow = useRef<{ id: string; done: boolean; instead: string | undefined } | undefined>(
-    undefined,
-  );
+  const follow = useRef<Follow | undefined>(undefined);
 
   const boxOf = (step: string) =>
     part.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(step)}"] input`);
@@ -55,16 +87,14 @@ export function NextSteps({
 
   useLayoutEffect(() => {
     const want = follow.current;
-    if (want === undefined) return;
-    const moved = steps.find((step) => step.id === want.id);
-    if (moved !== undefined && (moved.doneAt !== undefined) !== want.done) return;
+    if (want?.shows(steps) !== true) return;
     follow.current = undefined;
-    (
+    focusOnceReachable(
       boxOf(want.id) ??
-      (want.instead === undefined ? undefined : boxOf(want.instead)) ??
-      field() ??
-      doneToggle()
-    )?.focus();
+        (want.instead === undefined ? undefined : boxOf(want.instead)) ??
+        field() ??
+        doneToggle(),
+    );
   });
 
   /**
@@ -80,21 +110,23 @@ export function NextSteps({
       result = await saving;
     } catch (error) {
       log(error);
-      setFailed(true);
+      setFailed(ERRORS.stepUnsaved);
       return false;
     }
     const gone = result === false || result === undefined;
     if (gone) log(new Error('The application is gone from the tracker.'));
-    setFailed(gone);
+    setFailed(gone ? ERRORS.stepUnsaved : undefined);
     return !gone;
   };
 
   const tick = (step: Step, on: boolean, at: number, from: readonly Step[]) => {
-    const place = from.indexOf(step);
     follow.current = {
       id: step.id,
-      done: on,
-      instead: (from[place + 1] ?? from[place - 1])?.id,
+      shows: (list) => {
+        const moved = list.find((each) => each.id === step.id);
+        return moved === undefined || (moved.doneAt !== undefined) === on;
+      },
+      instead: placeOf(step, from),
     };
     const { doneAt: _doneAt, ...rest } = step;
     void kept(changes.replace(id, 'steps', on ? { ...rest, doneAt: at } : rest), (cause) => {
@@ -128,17 +160,122 @@ export function NextSteps({
     });
   };
 
-  const row = (step: Step, from: readonly Step[]) => (
-    <StepRow
-      key={step.id}
-      step={step}
-      now={now}
-      dayId={`${panel}-${step.id}`}
-      onTick={(on, at) => {
-        tick(step, on, at, from);
-      }}
-    />
-  );
+  /** Closes a step's edit, focus going back to its box. */
+  const close = (step: Step) => {
+    follow.current = { id: step.id, shows: () => true };
+    setEditing(undefined);
+  };
+
+  /**
+   * Keeps a step's edit, closed at once; where it can't be kept, it opens again with what was
+   * written. Saved with nothing changed, it only closes.
+   */
+  const save = (step: Step, draft: StepDraft) => {
+    const written = draft.words.trim();
+    if (written === '') {
+      setEditing({ id: step.id, ...draft, error: 'Write the step.' });
+      return;
+    }
+    const day = draft.due;
+    if (written === step.words && day === (step.due ?? '')) {
+      close(step);
+      return;
+    }
+    follow.current = {
+      id: step.id,
+      shows: (list) => {
+        const changed = list.find((each) => each.id === step.id);
+        return changed === undefined || (changed.words === written && (changed.due ?? '') === day);
+      },
+    };
+    setEditing(undefined);
+    const { due: _due, ...rest } = step;
+    void kept(
+      changes.replace(id, 'steps', {
+        ...rest,
+        words: written,
+        ...(day === '' ? {} : { due: day }),
+      }),
+      (cause) => {
+        logger.error('Applications: a next step couldn’t be changed', cause);
+      },
+    ).then((saved) => {
+      if (saved) return;
+      follow.current = undefined;
+      setEditing((open) => open ?? { id: step.id, words: draft.words, due: day });
+    });
+  };
+
+  /**
+   * Takes a step off, with a toast whose "Undo" gives it back where it stood. Where it can't be
+   * given back, the toast says so, and its "Undo" tries again.
+   */
+  const remove = async (step: Step, from: readonly Step[]) => {
+    follow.current = {
+      id: step.id,
+      shows: (list) => !has(list, step.id),
+      instead: placeOf(step, from),
+    };
+    let taken: Taken<'steps'> | undefined;
+    try {
+      taken = await changes.take(id, 'steps', step.id);
+    } catch (error) {
+      logger.error('Applications: a next step couldn’t be deleted', error);
+      follow.current = undefined;
+      setFailed(ERRORS.stepUndeleted);
+      return;
+    }
+    setFailed(undefined);
+    // Gone already, as from another tab: the page reads it gone, with nothing to give back.
+    if (taken === undefined) return;
+    const back = taken;
+    const undo = async () => {
+      follow.current = { id: step.id, shows: (list) => has(list, step.id) };
+      // A done one goes back under what's done, open so it's seen.
+      if (step.doneAt !== undefined) setOpen(true);
+      try {
+        // False where the application is gone, as the page then reads, or has the step again.
+        await changes.giveBack(back);
+      } catch (error) {
+        logger.error('Applications: a deleted next step couldn’t be put back', error);
+        follow.current = undefined;
+        showToast({ text: withCode(ERRORS.stepUnreturned), undo });
+      }
+    };
+    showToast({ text: 'Next step deleted.', undo });
+  };
+
+  const row = (step: Step, from: readonly Step[]) =>
+    editing?.id === step.id ? (
+      <StepEdit
+        key={step.id}
+        id={step.id}
+        draft={editing}
+        onChange={(draft) => {
+          setEditing({ id: step.id, ...draft });
+        }}
+        onSave={() => {
+          save(step, editing);
+        }}
+        onCancel={() => {
+          close(step);
+        }}
+      />
+    ) : (
+      <StepRow
+        key={step.id}
+        step={step}
+        now={now}
+        dayId={`${panel}-${step.id}`}
+        onTick={(on, at) => {
+          tick(step, on, at, from);
+        }}
+        onEdit={() => {
+          setEditing({ id: step.id, words: step.words, due: step.due ?? '' });
+        }}
+        onDelete={() => void remove(step, from)}
+      />
+    );
 
   return (
     <div ref={part} className={styles['steps']}>
@@ -178,7 +315,7 @@ export function NextSteps({
           />
         </form>
       )}
-      {failed && <Failure error={ERRORS.stepUnsaved} className={styles['problem']} {...shown} />}
+      {failed !== undefined && <Failure error={failed} className={styles['problem']} {...shown} />}
       {done.length > 0 && (
         <div className={styles['done']} data-done>
           <Button
@@ -199,49 +336,5 @@ export function NextSteps({
         </div>
       )}
     </div>
-  );
-}
-
-/** A step: its box, labelled by its words, with its day right under them. */
-function StepRow({
-  step,
-  now,
-  dayId,
-  onTick,
-}: {
-  step: Step;
-  now: number;
-  /** The day's id, as it describes the step. */
-  dayId: string;
-  /** Ticked or unticked, and when. */
-  onTick: (on: boolean, at: number) => void;
-}) {
-  const day = dueOf(step, now);
-  const ticked = step.doneAt !== undefined;
-  return (
-    <li data-step={step.id}>
-      <Checkbox
-        long
-        isSelected={ticked}
-        onChange={(on) => {
-          onTick(on, Date.now());
-        }}
-        {...(day === undefined ? {} : { 'aria-describedby': dayId })}
-      >
-        <span className={styles['stepText']}>
-          <span className={ticked ? styles['ticked'] : styles['stepWords']}>{step.words}</span>
-          {day !== undefined && (
-            // Said as what describes the step, not as its name.
-            <span
-              id={dayId}
-              aria-hidden="true"
-              className={day.overdue ? styles['overdue'] : styles['day']}
-            >
-              {day.words}
-            </span>
-          )}
-        </span>
-      </Checkbox>
-    </li>
   );
 }
