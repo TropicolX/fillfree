@@ -1,9 +1,9 @@
 import { memo } from 'react';
-import { drawnText, stretchesOf } from '../../documents/fonts';
+import { drawnText, stretchesOf, type Face } from '../../documents/fonts';
 import type { PlacedText } from '../../documents/flow';
 import type { Colour } from '../../documents/lines';
 import type { Page } from '../../documents/pages';
-import type { Faces } from '../../documents/plain';
+import type { FacesByTypeface } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
 import './document-fonts.css';
 import styles from './preview.module.css';
@@ -14,10 +14,28 @@ const FAMILY: Readonly<Record<Typeface, string | undefined>> = {
   'source-serif': styles['sourceSerif'],
 };
 
+/** How a face is drawn: its typeface's family, and its weight. */
+interface Drawn {
+  readonly family: string | undefined;
+  readonly weight: 400 | 700;
+}
+
+/** Each of `faces`, as it's drawn. */
+const drawnFaces = (faces: FacesByTypeface): ReadonlyMap<Face, Drawn> =>
+  new Map(
+    Object.values(faces).flatMap(({ typeface, regular, bold }): [Face, Drawn][] => [
+      [regular, { family: FAMILY[typeface], weight: 400 }],
+      [bold, { family: FAMILY[typeface], weight: 700 }],
+    ]),
+  );
+
 interface PagePreviewProps {
   readonly page: Page;
-  /** The faces the page is set in, for its typeface and to tell bold from regular. */
-  readonly faces: Faces;
+  /**
+   * Every typeface's faces, for each run to be drawn in its own face's typeface and weight, as a
+   * template may set a page in more than one.
+   */
+  readonly faces: FacesByTypeface;
   /**
    * What a screen reader calls the page, as "Page 1 of 2". Without one the page is a picture of
    * itself, as a template's thumbnail is, and hidden from assistive tech.
@@ -34,16 +52,17 @@ interface PagePreviewProps {
  */
 export const PagePreview = memo(function PagePreview({ page, faces, label }: PagePreviewProps) {
   const { paper, placed } = page;
+  const drawn = drawnFaces(faces);
   return (
     <svg
-      className={[styles['page'], FAMILY[faces.typeface]].join(' ')}
+      className={styles['page']}
       viewBox={`0 0 ${String(paper.width)} ${String(paper.height)}`}
       {...(label === undefined ? { 'aria-hidden': true } : { role: 'group', 'aria-label': label })}
     >
       <rect className={styles['paper']} width={paper.width} height={paper.height} />
       {placed.map((item, at) =>
         item.kind === 'text' ? (
-          <RunPreview key={at} item={item} bold={item.run.face === faces.bold} />
+          <RunPreview key={at} item={item} drawn={drawn.get(item.run.face)} />
         ) : (
           <rect
             key={at}
@@ -69,18 +88,18 @@ const inkOf = (colour: Colour | undefined) => (colour === undefined ? undefined 
  * text after it starts where the PDF sets it. The character stays in the text, unpainted, for a
  * screen reader to read and a copy to keep, and the mark is hidden from assistive tech.
  */
-function RunPreview({ item, bold }: { readonly item: PlacedText; readonly bold: boolean }) {
+function RunPreview({ item, drawn }: { readonly item: PlacedText; readonly drawn?: Drawn }) {
   const { face, size } = item.run;
   const stretches = stretchesOf(face, item.text, size);
   const marks = stretches.flatMap((stretch, at) => ('mark' in stretch ? [{ at, ...stretch }] : []));
   const text = (
     <text
-      className={styles['ink']}
+      className={[styles['ink'], drawn?.family].filter((name) => name !== undefined).join(' ')}
       style={inkOf(item.run.colour)}
       x={item.x}
       y={item.baseline}
       fontSize={size}
-      fontWeight={bold ? 700 : 400}
+      fontWeight={drawn?.weight ?? 400}
       xmlSpace="preserve"
     >
       {marks.length === 0

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { pagesOf, paperFor, type Page } from '../../documents/pages';
 import { pdfOf } from '../../documents/pdf';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
-import { facesFor, TEMPLATES, type FacesByTypeface } from '../../documents/templates';
+import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
@@ -30,7 +30,7 @@ function setsOf(profile: Profile, faces: FacesByTypeface): SetIn {
   return (template) => {
     const known = made.get(template);
     if (known !== undefined) return known;
-    const { layout, flows } = TEMPLATES[template].set(profile, facesFor(faces, template));
+    const { layout, flows } = TEMPLATES[template].set(profile, faces);
     const { pages } = pagesOf(layout, flows);
     const set = { pages, missing: lackingIn(pages) };
     made.set(template, set);
@@ -196,7 +196,7 @@ export function ResumeView({
             <div key={at} className={styles['sheet']}>
               <PagePreview
                 page={page}
-                faces={facesFor(faces, template)}
+                faces={faces}
                 label={`Page ${String(at + 1)} of ${String(pages.length)}`}
               />
             </div>

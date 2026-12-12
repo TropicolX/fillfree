@@ -8,6 +8,7 @@ import { A4, pagesOf, type Page } from '../../documents/pages';
 import { plain, type Faces } from '../../documents/plain';
 import { LINNEA } from '../../documents/resume.fixture';
 import { SOURCE_SERIF_FOR_TESTS } from '../../documents/source-serif.fixture';
+import type { FacesByTypeface } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
 import { Profile } from '../../profiles/profile';
 import '../../ui/tokens.css';
@@ -35,11 +36,11 @@ const FAMILY: Readonly<Record<Typeface, string>> = {
   'source-serif': 'fillfree document serif',
 };
 
-/** `page` drawn 600 pixels wide in `faces`, once the faces its text needs have loaded. */
-async function drawn(
-  page: Page | undefined,
-  faces: Faces = INTER_FOR_TESTS,
-): Promise<SVGSVGElement> {
+/** Each typeface's faces, as the Documents page has them. */
+const FACES: FacesByTypeface = { inter: INTER_FOR_TESTS, 'source-serif': SOURCE_SERIF_FOR_TESTS };
+
+/** `page` drawn 600 pixels wide, once the faces its text needs have loaded. */
+async function drawn(page: Page | undefined): Promise<SVGSVGElement> {
   if (page === undefined) throw new Error('no page');
   const host = document.createElement('div');
   host.style.width = '600px';
@@ -47,14 +48,14 @@ async function drawn(
   const shown = createRoot(host);
   root = shown;
   flushSync(() => {
-    shown.render(createElement(PagePreview, { page, faces, label: 'Page 1' }));
+    shown.render(createElement(PagePreview, { page, faces: FACES, label: 'Page 1' }));
   });
   const text = textsOf(page)
     .map((item) => drawnText(item.run.face, item.text))
     .join('');
   await Promise.all(
-    [400, 700].map((weight) =>
-      document.fonts.load(`${String(weight)} 10px "${FAMILY[faces.typeface]}"`, text),
+    Object.values(FAMILY).flatMap((family) =>
+      [400, 700].map((weight) => document.fonts.load(`${String(weight)} 10px "${family}"`, text)),
     ),
   );
   const svg = host.querySelector('svg');
@@ -73,6 +74,10 @@ const START = 0.01;
  * 1/64. A space lost at a run's end, a weight or a kerning missed, or another font is far more.
  */
 const WIDTH = 0.2;
+
+/** The first family `element` is drawn in, as the browser has it. */
+const familyOf = (element: Element) =>
+  (getComputedStyle(element).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
 
 /** Each run drawn away from where the PDF sets it, or wider or narrower than it is there. */
 function misplaced(svg: SVGSVGElement, page: Page): string[] {
@@ -98,10 +103,10 @@ describe('a page drawn as it prints', () => {
     'draws each run of text in $typeface where the PDF sets it, as wide as it measures it',
     async (faces) => {
       for (const page of pagesFor(LINNEA, faces)) {
-        const svg = await drawn(page, faces);
-        const [family = ''] = getComputedStyle(svg).fontFamily.split(',');
-        expect(family.replace(/["']/g, '').trim()).toBe(FAMILY[faces.typeface]);
-        expect([...svg.querySelectorAll('text')].map((element) => element.textContent)).toEqual(
+        const svg = await drawn(page);
+        const texts = [...svg.querySelectorAll('text')];
+        expect(new Set(texts.map(familyOf))).toEqual(new Set([FAMILY[faces.typeface]]));
+        expect(texts.map((element) => element.textContent)).toEqual(
           textsOf(page).map((item) => item.text),
         );
         expect(misplaced(svg, page)).toEqual([]);
@@ -110,6 +115,23 @@ describe('a page drawn as it prints', () => {
       }
     },
   );
+
+  it('draws each run in its own face’s typeface and weight, on a page set in two', async () => {
+    // Plain, with its bold in Source Serif 4: the name, headings and roles in the serif's bold.
+    const faces = { ...INTER_FOR_TESTS, bold: SOURCE_SERIF_FOR_TESTS.bold };
+    const [page] = pagesFor(LINNEA, faces);
+    if (page === undefined) throw new Error('no page');
+    const svg = await drawn(page);
+    const drawnAs = (element: Element) => [familyOf(element), element.getAttribute('font-weight')];
+    expect([...svg.querySelectorAll('text')].map(drawnAs)).toEqual(
+      textsOf(page).map(({ run }) =>
+        run.face === SOURCE_SERIF_FOR_TESTS.bold
+          ? [FAMILY['source-serif'], '700']
+          : [FAMILY.inter, '400'],
+      ),
+    );
+    expect(misplaced(svg, page)).toEqual([]);
+  });
 
   it('draws runs in other scripts where the PDF sets them too', async () => {
     const [page] = pagesFor(

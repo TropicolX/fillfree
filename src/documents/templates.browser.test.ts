@@ -45,7 +45,7 @@ const SECTIONS = [
 describe.each(NAMED)('a resume in %s, as an ATS reads it', (_, template) => {
   /** Linnea's resume in the template, as a PDF. */
   const pdf = async () => {
-    const { layout, flows } = template.set(LINNEA, FACES[template.typeface]);
+    const { layout, flows } = template.set(LINNEA, FACES);
     return pdfOf(pagesOf(layout, flows).pages);
   };
 
