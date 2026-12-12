@@ -5,6 +5,7 @@ import { pdfOf } from '../../documents/pdf';
 import type { SetResume } from '../../documents/plain';
 import type { FacesByTypeface } from '../../documents/templates';
 import { type ErrorEntry, withCode } from '../../errors/errors';
+import { logger } from '../../lib/logger';
 import { Button } from '../../ui/components/Button';
 import { showToast } from '../../ui/components/Toast';
 import styles from './documents-page.module.css';
@@ -63,7 +64,8 @@ export function Printed({
       const file = fileName(kind);
       save(file, bytes, type);
       showToast({ text: `${called} made: ${file}. Look for it in your browser’s downloads.` });
-    } catch {
+    } catch (error) {
+      logger.error(`Documents: a ${called} couldn’t be made`, error);
       showToast({ text: withCode(failures[kind]) });
     } finally {
       setMaking((was) => new Set([...was].filter((each) => each !== kind)));

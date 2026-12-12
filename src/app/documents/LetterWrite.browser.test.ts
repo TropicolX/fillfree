@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { ProviderError } from '../../ai/errors';
@@ -17,6 +17,7 @@ import type { KeptPosting } from '../../jobs/postings';
 import { KeptLetters } from '../../letters/kept-letters';
 import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
 import { AGAIN_TASK, LETTER_TASK, type ModelLetter } from '../../letters/request';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import '../../ui/base.css';
@@ -32,6 +33,14 @@ import { tailorings } from './tailorings';
  * reads it and puts back what was there: the made-up planner and story, an invented posting, the
  * real service and store over the browser's IndexedDB, and a scripted AI that answers as told.
  */
+
+/** What's logged as each test runs. */
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterEach(() => {
+  logged = [];
+});
+afterAll(restoreLog);
 
 let root: Root | undefined;
 const dbs: AppDb[] = [];
@@ -87,13 +96,17 @@ interface World {
   theirs?: Theirs;
   held?: Held;
   /** How their AI answers, where it isn't with `WRITTEN`; `ai` is the scripted one. */
-  answer?: (task: Task<unknown>, ai: Provider) => Promise<unknown>;
+  answer?: (task: Task<unknown>, ai: Provider, signal: AbortSignal) => Promise<unknown>;
+  /** The longest their AI may take, in milliseconds. */
+  takesAtMost?: number;
   /** Where nothing can be kept. */
   unkept?: boolean;
   posting?: KeptPosting;
   db?: AppDb;
   /** What their AI answers, in turn, where it isn't `WRITTEN` each time. */
   script?: readonly unknown[];
+  /** While `now` is true, the posting can't be read. */
+  unread?: { now: boolean };
 }
 
 function freshDb() {
@@ -115,6 +128,8 @@ function show({
   posting = POSTING,
   db = freshDb(),
   script = [WRITTEN, WRITTEN, WRITTEN],
+  unread = { now: false },
+  takesAtMost = 60_000,
 }: World = {}) {
   const store = new KeptLetters(db);
   const closed = () => Promise.reject(new Error('The database is closed.'));
@@ -133,17 +148,20 @@ function show({
     profiles: () => Promise.resolve([held.profile]),
     entries: () => Promise.resolve(held.entries),
     job: () => Promise.resolve(held.job),
-    posting: () => Promise.resolve(posting),
+    posting: () =>
+      unread.now
+        ? Promise.reject(new Error('The posting can’t be read.'))
+        : Promise.resolve(posting),
     voice: () => Promise.resolve([]),
     changes: () => Promise.resolve([]),
     learn: () => Promise.resolve(),
     ais: () => Promise.resolve({ connected: theirs.connected ? [ai] : [], spent: {} }),
     models: () => Promise.resolve(new Map([[ai.id, theirs.model]])),
-    ask: <T>(task: Task<T>) =>
+    ask: <T>(task: Task<T>, signal: AbortSignal) =>
       (answer === undefined
         ? task.run(ai).then(({ value }) => value)
-        : answer(task, ai)) as Promise<T>,
-    takesAtMost: 60_000,
+        : answer(task, ai, signal)) as Promise<T>,
+    takesAtMost,
     kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
   });
   const services: DocumentServices = {
@@ -312,6 +330,78 @@ describe('their AI writing a job’s cover letter', () => {
     await expect.element(page.getByText(/Code E\d+\./u)).toBeVisible();
     await expect.element(writeButton('Try again')).toHaveFocus();
     await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be written',
+    });
+  });
+
+  it('says what failed where it isn’t their AI, and logs why', async () => {
+    const { render } = show({ answer: () => Promise.reject(new Error('Not read.')) });
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect
+      .element(page.getByText(/^Anthropic couldn't handle that request\./u))
+      .toBeVisible();
+    await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be written',
+    });
+  });
+
+  it('says it took too long, and logs why', async () => {
+    const { render } = show({
+      takesAtMost: 50,
+      answer: (_task, _ai, signal) =>
+        new Promise((_done, fail) => {
+          signal.addEventListener('abort', () => {
+            fail(new Error('Stopped at the time limit.'));
+          });
+        }),
+    });
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(writeButton('Try again')).toHaveFocus();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be written',
+    });
+  });
+
+  it('says it came back empty, and logs why', async () => {
+    const { render } = show({ script: [{ ...WRITTEN, paragraphs: [] }] });
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(page.getByRole('link', { name: 'Report it' })).toBeVisible();
+    await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be written',
+    });
+  });
+
+  it('logs why where the letter can’t be read again once it’s written', async () => {
+    const unread = { now: false };
+    const { render } = show({
+      unread,
+      answer: (task, ai) => {
+        unread.now = true;
+        return task.run(ai).then(({ value }) => value);
+      },
+    });
+    render();
+    await typeAtEnd('Paragraph 1', 'I plan routes.');
+    await userEvent.click(writeButton('Write my cover letter'));
+    await vi.waitFor(() => {
+      expect(logged).toContainEqual({
+        level: 'warn',
+        message: 'Documents: a cover letter couldn’t be read again',
+      });
+    });
   });
 
   it('sends nothing where its price went up by the press, and offers it again', async () => {
@@ -470,6 +560,10 @@ describe('their AI writing a job’s cover letter', () => {
         ),
       )
       .toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be put back as it was',
+    });
   });
 });
 
@@ -665,6 +759,28 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
       .element(part('Paragraph 2'))
       .toHaveValue('At Northwind Freight I plan delivery routes for 40 drivers.');
     await expect.element(part('Paragraph 2')).not.toHaveAttribute('readonly');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a paragraph couldn’t be written again',
+    });
+  });
+
+  it('says under it what failed where it isn’t their AI, and logs why', async () => {
+    await written({
+      answer: (task, ai) =>
+        task.name === LETTER_TASK
+          ? task.run(ai).then(({ value }) => value)
+          : Promise.reject(new Error('Not read.')),
+    });
+    await userEvent.click(paragraphAgain(2));
+    await expect
+      .element(page.getByText(/^Anthropic couldn't handle that request\./u))
+      .toBeVisible();
+    await expect.element(part('Paragraph 2')).not.toHaveAttribute('readonly');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a paragraph couldn’t be written again',
+    });
   });
 
   it('says where nothing is left to write it again from by the press', async () => {
@@ -725,5 +841,9 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
         ),
       )
       .toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: a paragraph couldn’t be kept in its place',
+    });
   });
 });

@@ -31,6 +31,7 @@ import {
   type LetterOf,
 } from '../../letters/request';
 import { letterChange } from '../../letters/letter-change';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import type { NewDraftChange } from '../../writing/draft-change';
 import type { Ask } from '../../writing/rewrite';
@@ -105,6 +106,18 @@ export interface Letters {
   /** Keeps a letter as it was before it was written again, as Undo does; false where it can't. */
   restore: (letter: KeptLetter) => Promise<boolean>;
 }
+
+/** A paragraph that couldn’t be kept in its place, logged; it’s still theirs for this visit. */
+const unplaced = (error: unknown): false => {
+  logger.warn('Documents: a paragraph couldn’t be kept in its place', error);
+  return false;
+};
+
+/** Words that couldn’t be kept over the letter kept, logged; kept as a new one where none is. */
+const unedited = (error: unknown): false => {
+  logger.warn('Documents: a cover letter’s words couldn’t be kept over it', error);
+  return false;
+};
 
 export function letters({
   inUse,
@@ -195,8 +208,14 @@ export function letters({
   /** What's sent of how they write, with the rest, as a request is about to be made. */
   const told = async (of: LetterOf): Promise<LetterOf> => {
     const [lines, letters] = await Promise.all([
-      voice(of.profile, of.entries).catch(() => []),
-      changes(of.profile.id).catch(() => []),
+      voice(of.profile, of.entries).catch((error: unknown) => {
+        logger.warn('Documents: how they write couldn’t be read for a letter', error);
+        return [];
+      }),
+      changes(of.profile.id).catch((error: unknown) => {
+        logger.warn('Documents: the changes made to letters couldn’t be read', error);
+        return [];
+      }),
     ]);
     return { ...of, voice: lines, changes: letters };
   };
@@ -232,9 +251,10 @@ export function letters({
 
   /** Keeps it; where it can't be kept, it's still theirs for this visit. */
   const keeping = (letter: ToKeep): Promise<KeptLetter> =>
-    kept
-      .keep(letter)
-      .catch(() => KeptLetter.parse({ ...letter, key: readKey(letter.jobId, letter.profileId) }));
+    kept.keep(letter).catch((error: unknown) => {
+      logger.warn('Documents: a cover letter couldn’t be kept', error);
+      return KeptLetter.parse({ ...letter, key: readKey(letter.jobId, letter.profileId) });
+    });
 
   /**
    * Their AI asked at a press: the request that was priced (`named`) only while its offer is
@@ -269,8 +289,8 @@ export function letters({
       const found = read && (await kept.of(jobId, read.of.profile, read.stamp));
       if (found === undefined) return;
       await learn(jobId, profileId, letterChange(found.letter));
-    } catch {
-      return;
+    } catch (error) {
+      logger.warn('Documents: what a change to a letter teaches couldn’t be kept', error);
     }
   };
 
@@ -374,7 +394,7 @@ export function letters({
         const placed = keptOf(paragraph);
         // Where it can't be kept, it's still theirs for this visit.
         await inTurn(jobId, profileId, async () => {
-          if (await kept.place(jobId, profileId, at, placed).catch(() => false)) {
+          if (await kept.place(jobId, profileId, at, placed).catch(unplaced)) {
             await learning(jobId, profileId);
           }
         });
@@ -384,7 +404,7 @@ export function letters({
 
     edit: (jobId, profileId, { frame, words }) =>
       inTurn(jobId, profileId, async () => {
-        if (await kept.edit(jobId, profileId, { frame, words }).catch(() => false)) {
+        if (await kept.edit(jobId, profileId, { frame, words }).catch(unedited)) {
           await learning(jobId, profileId);
           return true;
         }
@@ -398,13 +418,16 @@ export function letters({
           .keep({ ...letterFor(jobId, read, [{ ...theirOwn, words: words[0] ?? '' }]), frame })
           .then(
             () => true,
-            () => false,
+            (error: unknown) => {
+              logger.error('Documents: a cover letter of their own couldn’t be kept', error);
+              return false;
+            },
           );
       }),
 
     putBack: (jobId, profileId, at, paragraph) =>
       inTurn(jobId, profileId, async () => {
-        const placed = await kept.place(jobId, profileId, at, paragraph).catch(() => false);
+        const placed = await kept.place(jobId, profileId, at, paragraph).catch(unplaced);
         if (placed) await learning(jobId, profileId);
         return placed;
       }),
@@ -413,7 +436,10 @@ export function letters({
       inTurn(letter.jobId, letter.profileId, async () => {
         const restored = await kept.keep(letter).then(
           () => true,
-          () => false,
+          (error: unknown) => {
+            logger.error('Documents: a cover letter couldn’t be put back as it was', error);
+            return false;
+          },
         );
         if (restored) await learning(letter.jobId, letter.profileId);
         return restored;

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { toProviderError } from '../../ai/errors';
 import { OfferChanged, type Offer } from '../../ai/offer';
@@ -8,12 +8,21 @@ import type { Task } from '../../ai/run-task';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import type { ModelTailoring } from '../../tailoring/tailor';
 import { FLOOD, PARTS, PLANNER } from '../../tailoring/tailor.fixture';
 import { tailorings } from './tailorings';
+
+/** What's logged as each test runs. */
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterEach(() => {
+  logged = [];
+});
+afterAll(restoreLog);
 
 const dbs: AppDb[] = [];
 afterEach(async () => {
@@ -362,6 +371,14 @@ describe('a resume tailored to a job, for the Documents page', () => {
     expect(tailoring.changes).toHaveLength(2);
     expect((await made.ask('job-1', PLANNER.id, offer)).asked).toBe(true);
     expect(await made.choose('job-1', PLANNER.id, [true, true])).toBe(false);
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: a tailored resume couldn’t be kept',
+    });
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: the tailored lines chosen couldn’t be kept',
+    });
   });
 
   it('offers nothing where no AI of theirs can tailor it', async () => {

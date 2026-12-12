@@ -6,6 +6,7 @@ import type { FacesByTypeface } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import { Highlighter } from '../../ui/components/Brand';
 import { Select } from '../../ui/components/Select';
@@ -79,7 +80,10 @@ interface Listed {
 
 /** The jobs a profile is tailored to; none where they can't be read, as the resume is whole. */
 const jobsOf = (tailorings: Tailorings, profile: Profile) =>
-  tailorings.forJobs(profile).catch((): ForAJob[] => []);
+  tailorings.forJobs(profile).catch((error: unknown): ForAJob[] => {
+    logger.warn('Documents: the jobs a resume is tailored to couldn’t be read', error);
+    return [];
+  });
 
 /** The profile in use as a resume, every profile, and the template; null with no profile. */
 async function opening({
@@ -95,8 +99,14 @@ async function opening({
   const [profile, names, set, template, forJobs] = await Promise.all([
     reading,
     list(),
-    everyFaces(faces).catch(() => undefined),
-    chosenTemplate().catch((): TemplateId => 'plain'),
+    everyFaces(faces).catch((error: unknown) => {
+      logger.warn('Documents: the resume’s fonts couldn’t be read', error);
+      return undefined;
+    }),
+    chosenTemplate().catch((error: unknown): TemplateId => {
+      logger.warn('Documents: the chosen template couldn’t be read', error);
+      return 'plain';
+    }),
     reading.then((theirs) => (theirs === null ? [] : jobsOf(tailorings, theirs))),
   ]);
   if (profile === null) return null;
@@ -159,7 +169,8 @@ function ProfileResume({
         setListed(opened?.listed);
         if (opened !== null) setTemplate(opened.template);
       },
-      () => {
+      (error: unknown) => {
+        logger.error('Documents: the resume couldn’t be opened', error);
         if (reading) setShown('unread');
       },
     );
@@ -170,7 +181,10 @@ function ProfileResume({
 
   const choose = async (from: Resume, profileId: string) => {
     chosen.current = profileId;
-    const opened = await open(profileId).catch(() => null);
+    const opened = await open(profileId).catch((error: unknown) => {
+      logger.error('Documents: a profile couldn’t be opened as a resume', error);
+      return null;
+    });
     const forJobs = opened === null ? [] : await jobsOf(tailorings, opened);
     if (chosen.current !== profileId) return;
     if (opened === null) {
@@ -185,7 +199,8 @@ function ProfileResume({
   const pickTemplate = (picked: TemplateId) => {
     const before = template;
     setTemplate(picked);
-    keepTemplate(picked).catch(() => {
+    keepTemplate(picked).catch((error: unknown) => {
+      logger.error('Documents: the chosen template couldn’t be kept', error);
       setTemplate((now) => (now === picked ? before : now));
       showToast({ text: withCode(ERRORS.templateUnkept) });
     });

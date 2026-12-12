@@ -5,6 +5,7 @@ import { OfferChanged, type Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { KeptLetter, KeptParagraph } from '../../letters/kept-letters';
+import { logger } from '../../lib/logger';
 import { showToast } from '../../ui/components/Toast';
 import type { LetterHandle } from './LetterEditor';
 import type { LetterHere, Letters } from './letters';
@@ -130,6 +131,7 @@ export function useAgain({
             });
             return;
           }
+          logger.error('Documents: a paragraph couldn’t be written again', error);
           // Asked before the page opened by an AI that's gone since: there's none to try again on.
           if (offer === undefined) {
             done(undefined);
