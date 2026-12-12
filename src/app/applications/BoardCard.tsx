@@ -1,10 +1,9 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Button as AriaButton, GridListItem } from 'react-aria-components';
-import { STAGES, type Stage } from '../../tracker/record';
-import { Button } from '../../ui/components/Button';
-import { Menu, MenuTrigger } from '../../ui/components/Menu';
-import { type Card, dayWords, STAGE_NAMES } from './board';
+import type { Stage } from '../../tracker/record';
+import { type Card, dayWords } from './board';
 import styles from './board.module.css';
+import { MoveMenu } from './MoveMenu';
 
 /*
  * An application on the tracker's board: its job, the company, the day, and "Move", whose menu
@@ -25,7 +24,6 @@ export function BoardCard({
   focus: boolean;
   onFocused: () => void;
 }) {
-  const others = STAGES.filter((stage) => stage !== card.stage);
   return (
     <GridListItem id={card.id} textValue={card.title} className={styles['card']}>
       <CardFace card={card} now={now}>
@@ -42,24 +40,7 @@ export function BoardCard({
               <circle cx="15" cy="18" r="1.6" />
             </svg>
           </AriaButton>
-          <MenuTrigger>
-            <Button variant="link" aria-label={`Move: ${card.title}`}>
-              Move
-            </Button>
-            <Menu
-              label="Move to"
-              items={[
-                {
-                  title: 'Move to',
-                  items: others.map((stage) => ({ id: stage, label: STAGE_NAMES[stage] })),
-                },
-              ]}
-              onAction={(id) => {
-                const to = others.find((stage) => stage === id);
-                if (to !== undefined) onMove(card.id, to);
-              }}
-            />
-          </MenuTrigger>
+          <MoveMenu id={card.id} title={card.title} stage={card.stage} onMove={onMove} />
         </span>
       </CardFace>
       {focus && <FocusRow onFocused={onFocused} />}
