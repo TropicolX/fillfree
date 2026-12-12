@@ -9,14 +9,23 @@ import {
   type ContactDraft,
   type ContactErrors,
 } from './contact-details';
+import { EditMenu } from './EditMenu';
 import styles from './application.module.css';
 
 /**
  * A contact: their name, what they do under it, then each way to reach them that's kept, a link
  * each: their email, their phone where it can be called (else its words, named), and their page,
- * in a new tab.
+ * in a new tab; and on its right, its menu.
  */
-export function ContactRow({ contact }: { contact: Contact }) {
+export function ContactRow({
+  contact,
+  onEdit,
+  onDelete,
+}: {
+  contact: Contact;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const call = contact.phone === undefined ? undefined : callOf(contact.phone);
   return (
     <li data-contact={contact.id} className={styles['contact']}>
@@ -47,6 +56,7 @@ export function ContactRow({ contact }: { contact: Contact }) {
           </span>
         )}
       </div>
+      <EditMenu named={contact.name} onEdit={onEdit} onDelete={onDelete} />
     </li>
   );
 }
