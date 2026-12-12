@@ -322,6 +322,22 @@ describe('an application’s next steps', () => {
     await expect.element(field()).not.toBeInTheDocument();
   });
 
+  it('at 100 with no add row, sends focus to what’s done once the last step left is ticked', async () => {
+    show({
+      steps: [
+        ...Array.from({ length: 99 }, (_, at) =>
+          step(`s${String(at)}`, `Step ${String(at + 1)}`, { doneAt: NOW - HOUR }),
+        ),
+        step('last', 'Call the recruiter back'),
+      ],
+    });
+
+    box('Call the recruiter back').element().focus();
+    await userEvent.keyboard(' ');
+    await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Show done steps (100)' })).toHaveFocus();
+  });
+
   it('wraps a step’s long words inside the part, its box level with the first line', async () => {
     const long = 'Ask whether the night crossings move to the new terminal, and who plans them. '
       .repeat(6)

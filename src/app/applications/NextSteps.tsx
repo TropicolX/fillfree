@@ -16,7 +16,8 @@ import styles from './application.module.css';
  * what's left first; under them a row to add one, its day optional; and last, ticked ones under a
  * disclosure, closed as the page opens. Each change is kept as it's made, and one that can't be leaves the page
  * as it was and says so under the part, with its code. Focus follows a ticked step to where it
- * shows; where it no longer shows, it goes to the step that took its place.
+ * shows; where it no longer shows, it goes to the step that took its place, else the add row,
+ * else what's done's toggle.
  */
 
 /** The most a step's words hold, as the record keeps them. */
@@ -49,6 +50,8 @@ export function NextSteps({
   const boxOf = (step: string) =>
     part.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(step)}"] input`);
   const field = () => part.current?.querySelector<HTMLElement>('[data-adding] input');
+  /** What's done's toggle, there once a step is ticked: where focus goes with no add row. */
+  const doneToggle = () => part.current?.querySelector<HTMLElement>('[data-done] button');
 
   useLayoutEffect(() => {
     const want = follow.current;
@@ -59,7 +62,8 @@ export function NextSteps({
     (
       boxOf(want.id) ??
       (want.instead === undefined ? undefined : boxOf(want.instead)) ??
-      field()
+      field() ??
+      doneToggle()
     )?.focus();
   });
 
@@ -176,7 +180,7 @@ export function NextSteps({
       )}
       {failed && <Failure error={ERRORS.stepUnsaved} className={styles['problem']} {...shown} />}
       {done.length > 0 && (
-        <div className={styles['done']}>
+        <div className={styles['done']} data-done>
           <Button
             variant="link"
             aria-expanded={open}
