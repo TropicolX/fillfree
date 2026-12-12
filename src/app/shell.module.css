@@ -120,6 +120,10 @@
   gap: var(--space-10);
 }
 
+.sections[hidden] {
+  display: none;
+}
+
 /* A section of a page: a card title, a line on what it's for, then its controls. */
 .section {
   display: flex;

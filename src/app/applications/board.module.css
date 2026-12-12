@@ -130,6 +130,18 @@
   overflow-wrap: anywhere;
 }
 
+/* The title, a link to the application's page: the card's own words until the pointer's on it. */
+.open {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.open:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
 .company,
 .day {
   margin: 0;

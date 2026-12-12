@@ -163,7 +163,9 @@ describe('dragging a card on the board', () => {
     await board();
     const card = cardIn('Saved 1', 'Harbour Pilot');
     card.element().focus();
-    // From the card, Tab goes to its grip, shown as it takes focus.
+    // From the card, Tab goes to its title's link, then its grip, shown as it takes focus.
+    await userEvent.keyboard('{Tab}');
+    await expect.element(card.getByRole('link', { name: 'Harbour Pilot' })).toHaveFocus();
     await userEvent.keyboard('{Tab}');
     const grip = card.getByRole('button', { name: 'Drag Harbour Pilot' });
     await expect.element(grip).toHaveFocus();

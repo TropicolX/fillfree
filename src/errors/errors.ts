@@ -313,6 +313,11 @@ export const ERRORS = {
     cause: 'Undoing a move on the tracker’s board didn’t put the application back.',
     words: 'fillfree couldn’t put it back. Try again.',
   },
+  applicationUnread: {
+    code: 'E156',
+    cause: 'The tracker’s record of one application couldn’t be read, to show its page.',
+    words: 'fillfree couldn’t read this application.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

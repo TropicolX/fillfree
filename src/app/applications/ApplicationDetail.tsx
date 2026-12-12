@@ -1,0 +1,146 @@
+import { type Ref, useContext, useId, useMemo, useSyncExternalStore } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode, ShownAt } from '../../errors/Failure';
+import type { Stage } from '../../tracker/record';
+import { ButtonLink } from '../../ui/components/Button';
+import { Skeleton } from '../../ui/components/Skeleton';
+import { ErrorState } from '../../ui/components/States';
+import { showToast } from '../../ui/components/Toast';
+import type { Live } from '../live';
+import { Back } from '../Back';
+import { hrefOf } from '../router';
+import type { Opened, Reading } from './application-view';
+import { cardOf, dayWords, STAGE_NAMES } from './board';
+import { moveCard, type Moving } from './board-moves';
+import { MoveMenu } from './MoveMenu';
+import styles from './application.module.css';
+
+/*
+ * An application's own page (SPEC 4.11), opened from its card's title at its own address
+ * ("#/applications/<id>") in place of the Applications page: the job it's for, where it stands
+ * with "Move", and the way to the job.
+ */
+
+/** Stages the day says on its own: "Applied 3 Dec" says Applied, and Saved is where it starts. */
+const SAID_BY_THE_DAY = new Set<Stage>(['saved', 'applied']);
+
+export function ApplicationDetail({
+  id,
+  application,
+  heading,
+  now,
+  moving,
+}: {
+  id: string;
+  /** Each application, kept read by its id (`applicationView`). */
+  application: (id: string) => Live<Reading>;
+  /** Its title, which takes focus as it opens from the board. */
+  heading: Ref<HTMLHeadingElement>;
+  now: number;
+  /** Moving it, and putting it back with "Undo", as its card's "Move" does. */
+  moving: Moving;
+}) {
+  const view = useMemo(() => application(id), [application, id]);
+  const reading = useSyncExternalStore(view.subscribe, view.value);
+  const shown = useContext(ShownAt);
+  const named = useId();
+  return (
+    // Named by its heading, which the error state has none of.
+    <article
+      className={styles['detail']}
+      aria-labelledby={reading === 'unread' ? undefined : named}
+    >
+      <Back to={hrefOf('applications')}>Back to your applications</Back>
+      {reading === 'unread' ? (
+        <ErrorState
+          title={ERRORS.applicationUnread.words}
+          code={<ErrorCode error={ERRORS.applicationUnread} {...shown} />}
+        >
+          Reload the page to try again.
+        </ErrorState>
+      ) : (
+        // One heading while it's read and once it is, so focus given it as the page opens stays.
+        <header className={styles['head']}>
+          <h2 id={named} ref={heading} tabIndex={-1} className={styles['title']}>
+            {reading === undefined ? (
+              <>
+                <VisuallyHidden>Loading the application</VisuallyHidden>
+                <Skeleton type="body" width="medium" />
+              </>
+            ) : reading === 'gone' ? (
+              'That application isn’t here'
+            ) : (
+              cardOf(reading.record, reading.job).title
+            )}
+          </h2>
+          {reading === undefined ? (
+            <div className={styles['loading']} aria-hidden="true">
+              <Skeleton type="small" width="long" />
+              <Skeleton type="body" width="short" />
+            </div>
+          ) : reading === 'gone' ? (
+            <p className={styles['none']}>It may have been deleted.</p>
+          ) : (
+            <Head
+              opened={reading}
+              now={now}
+              onMove={(to) => {
+                void moveCard(moving, id, to, { say: showToast, settled: () => undefined });
+              }}
+            />
+          )}
+        </header>
+      )}
+    </article>
+  );
+}
+
+/** Who it's for, where it stands with "Move", and the way to the job. */
+function Head({
+  opened: { record, job },
+  now,
+  onMove,
+}: {
+  opened: Opened;
+  now: number;
+  onMove: (to: Stage) => void;
+}) {
+  const card = cardOf(record, job);
+  const about = [card.company, job?.place.trim()].filter(Boolean).join(' · ');
+  return (
+    <>
+      {about !== '' && <p className={styles['about']}>{about}</p>}
+      <div className={styles['line']}>
+        <p className={styles['where']}>
+          {!SAID_BY_THE_DAY.has(card.stage) && (
+            <>
+              <span className={styles['stage']}>{STAGE_NAMES[card.stage]}</span>
+              {' · '}
+            </>
+          )}
+          {dayWords(card, now)}
+        </p>
+        <MoveMenu
+          id={card.id}
+          title={card.title}
+          stage={card.stage}
+          onMove={(_id, to) => {
+            onMove(to);
+          }}
+        />
+      </div>
+      <div className={styles['ways']}>
+        {job === undefined ? (
+          <ButtonLink variant="link" href={record.address} target="_blank" rel="noreferrer">
+            Open its page
+          </ButtonLink>
+        ) : (
+          <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
+            See the job
+          </ButtonLink>
+        )}
+      </div>
+    </>
+  );
+}

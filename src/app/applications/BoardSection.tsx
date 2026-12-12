@@ -21,11 +21,17 @@ export function BoardSection({
   cards,
   now,
   moving,
+  returning,
+  onReturned,
 }: {
   /** Every application as its card; nothing until they're read, "unread" where they can't be. */
   cards: readonly Card[] | 'unread' | undefined;
   now: number;
   moving: Moving;
+  /** The application whose page was just left, whose card takes focus, where it is now. */
+  returning?: string | undefined;
+  /** Told once the card's focused. */
+  onReturned?: () => void;
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
@@ -49,7 +55,14 @@ export function BoardSection({
     arrived.current?.();
     arrived.current = undefined;
     setSettled(undefined);
-  }, []);
+    onReturned?.();
+  }, [onReturned]);
+  // The card that takes focus: one just moved or put back, else the one whose page was left.
+  const back =
+    returning === undefined || typeof cards !== 'object'
+      ? undefined
+      : cards.find(({ id }) => id === returning);
+  const focusOn = settled ?? (back === undefined ? undefined : { id: back.id, stage: back.stage });
   const onMove = (id: string, to: Stage) => {
     void moveCard(moving, id, to, { say: showToast, settled: settle });
   };
@@ -71,7 +84,7 @@ export function BoardSection({
               column={column}
               now={now}
               onMove={onMove}
-              settled={settled}
+              settled={focusOn}
               onFocused={focused}
             />
           ))}
