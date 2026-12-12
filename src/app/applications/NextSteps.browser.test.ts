@@ -343,7 +343,7 @@ describe('an application’s next steps', () => {
     expect(logged).toContainEqual({
       level: 'error',
       message: 'Applications: a next step couldn’t be ticked',
-      cause: 'The application is gone from the tracker.',
+      cause: 'The step is gone from the application, or the application from the tracker.',
     });
   });
 
@@ -501,6 +501,83 @@ describe('an application’s next steps', () => {
       message: 'Applications: a next step couldn’t be changed',
       cause: 'The disk is full.',
     });
+  });
+
+  it('keeps an edit whose step is deleted elsewhere, last in what’s left, as a new one', async () => {
+    const { add, replace, take } = show({
+      steps: [step('call', 'Call the recruiter back'), step('mail', 'Send the portfolio')],
+    });
+
+    await pick('Call the recruiter back', 'Edit');
+    await editField().fill('Call them on Monday');
+    // Deleted in another tab while the edit is open.
+    await take('a1', 'steps', 'call');
+    await expect.element(editField()).toHaveValue('Call them on Monday');
+
+    await userEvent.keyboard('{Enter}');
+    await expect.element(box('Call them on Monday')).toBeVisible();
+    expect(replace).not.toHaveBeenCalled();
+    expect(add.mock.calls[0]?.[2]).toEqual({
+      words: 'Call them on Monday',
+      at: expect.any(Number) as number,
+    });
+    // The newest first of those with no day, as any step added.
+    expect(named()).toEqual(['Call them on Monday', 'Send the portfolio']);
+    await expect.element(field()).toHaveFocus();
+  });
+
+  it('opens an edit whose step went as it was saved last in what’s left, saying why', async () => {
+    const { add } = show({
+      steps: [step('call', 'Call the recruiter back')],
+      // Deleted in another tab as the edit was saved.
+      replace: (kept, set) => () => {
+        set(kept().filter((each) => each.id !== 'call'));
+        return Promise.resolve(false);
+      },
+    });
+
+    await pick('Call the recruiter back', 'Edit');
+    await editField().fill('Call them on Monday');
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save that step. Try again.');
+    await expect.element(editField()).toHaveValue('Call them on Monday');
+    expect(logged).toEqual([
+      {
+        level: 'error',
+        message: 'Applications: a next step couldn’t be changed',
+        cause: 'The step is gone from the application, or the application from the tracker.',
+      },
+    ]);
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.element(box('Call them on Monday')).toBeVisible();
+    expect(add).toHaveBeenCalledOnce();
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('opens an edit whose step is gone again where it can’t be added, saying so', async () => {
+    const { take } = show({
+      steps: [step('call', 'Call the recruiter back'), step('mail', 'Send the portfolio')],
+      add: () => () => Promise.reject(new Error('The disk is full.')),
+    });
+
+    await pick('Call the recruiter back', 'Edit');
+    await editField().fill('Call them on Monday');
+    await take('a1', 'steps', 'call');
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save that step. Try again.');
+    await expect.element(editField()).toHaveValue('Call them on Monday');
+    expect(logged).toEqual([
+      {
+        level: 'error',
+        message: 'Applications: a next step couldn’t be added',
+        cause: 'The disk is full.',
+      },
+    ]);
   });
 
   it('deletes a step with a toast, focus going to the step in its place, and Undo gives it back', async () => {
