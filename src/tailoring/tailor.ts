@@ -81,7 +81,7 @@ type Tagged = Map<string, Was>;
 type Stories = Map<string, { entry: BankEntry; under: Item }>;
 
 /** A line to send, and what its tag names where it has one. */
-interface ToSend<T> {
+export interface ToSend<T> {
   text: string;
   tagged?: readonly [string, T];
 }
@@ -91,7 +91,7 @@ interface ToSend<T> {
  * line that would be cut isn't sent, nor any after it, so their AI is never asked about a line
  * it saw only part of.
  */
-function fitted<T>(lines: readonly ToSend<T>[], most: number) {
+export function fitted<T>(lines: readonly ToSend<T>[], most: number) {
   const tags = new Map<string, T>();
   const sent: string[] = [];
   let used = 0;
@@ -165,7 +165,7 @@ export function resumeText(profile: Profile, most = MOST_RESUME): { text: string
 const same = (a: string, b: string) => compared(flat(a)) === compared(flat(b));
 
 /** The job (the first by that employer) or project a story happened at, and its tag. */
-function placeOf(profile: Profile, where: Where): { item: Item; tag: string } | undefined {
+export function placeOf(profile: Profile, where: Where): { item: Item; tag: string } | undefined {
   if (where.kind === 'job') {
     const at = profile.experience.findIndex(({ company }) => same(company, where.name));
     const job = profile.experience[at];
