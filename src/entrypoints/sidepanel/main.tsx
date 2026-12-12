@@ -21,6 +21,10 @@ import { agentPanel } from '../../app/panel/agent-panel';
 import { agentPolicy } from '../../app/panel/agent-policy';
 import { agentServices } from '../../app/panel/agent-services';
 import { createApplication } from '../../app/panel/application';
+import { savingIn } from '../../app/panel/saving';
+import { createClient } from '../../messaging/protocol';
+import { tabTransport } from '../../messaging/transports';
+import { PageContract } from '../../page/contract';
 import { siteService } from '../../app/panel/site-service';
 import { tapEntry } from '../../app/panel/tap-facts';
 import { webSearchService } from '../../app/panel/web-search-service';
@@ -409,6 +413,10 @@ async function start() {
       };
     },
   });
+  // The job is read in the page's own frame, where it shows.
+  const saving = savingIn(getDb(), (tabId) =>
+    createClient(PageContract, tabTransport(tabId, 0))('readPosting', {}),
+  );
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
@@ -428,6 +436,7 @@ async function start() {
                   openOnboarding(addressOf('ai'));
                 }}
                 onAllowSite={(url) => access.request(url)}
+                saving={saving}
                 onAllowMicrophone={() => {
                   // Settings, at its "Microphone": the browser can ask there, as it can't here.
                   void browser.tabs.create({

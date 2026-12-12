@@ -15,6 +15,7 @@ export function EmptyState({
   title,
   children,
   action,
+  after,
 }: {
   /** One lowercase line, with exactly one word on a `<Highlighter size="title">`. */
   title: ReactNode;
@@ -22,6 +23,8 @@ export function EmptyState({
   children: ReactNode;
   /** The one thing to do next. */
   action?: Action;
+  /** Under it, a quieter way on where there's one, and what's said about it. */
+  after?: ReactNode;
 }) {
   const heading = useId();
   return (
@@ -35,6 +38,7 @@ export function EmptyState({
           {action.label}
         </Button>
       )}
+      {after}
     </section>
   );
 }

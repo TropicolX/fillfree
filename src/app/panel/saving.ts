@@ -1,0 +1,75 @@
+import { ERRORS, type ErrorEntry } from '../../errors/errors';
+import type { Pay } from '../../jobs/facts';
+import { logger } from '../../lib/logger';
+import type { JobOnPage } from '../../page/posting/job';
+import type { AppDb } from '../../storage/db';
+import { savedFor, saveJob } from '../../tracker/saved-job';
+
+/** A job just saved from the page beside the panel, as the panel shows it. */
+export interface SavedJob {
+  /** Its application's ID, for its page in the dashboard. */
+  id: string;
+  title: string;
+  /** None as `''`. */
+  company: string;
+  /** None as `''`. */
+  place: string;
+  pay?: Pay;
+}
+
+/** How saving the job open beside the panel ended. */
+export type Saved = { is: 'saved'; job: SavedJob } | { is: 'failed'; error: ErrorEntry };
+
+/** Saving the job open beside the panel (SPEC 4.11), and what's kept already. */
+export interface Saving {
+  /** The ID of the application kept for the job at a page's address, known from it alone. */
+  keptAt: (page: string) => Promise<string | undefined>;
+  /** Reads the job open in a tab and keeps it, with its posting and an application at Saved. */
+  save: (tabId: number) => Promise<Saved>;
+}
+
+/** What the page's script reads of the job open on it, as `readPosting` answers. */
+type Read = (tabId: number) => Promise<{ job?: JobOnPage; address: string }>;
+
+/**
+ * Saving into `db`, with `read` asking the page's script. Each way it fails is logged with its
+ * cause and said with its own words.
+ */
+export function savingIn(db: AppDb, read: Read): Saving {
+  return {
+    keptAt: async (page) => (await savedFor(db, page))?.id,
+    save: async (tabId) => {
+      let posting: Awaited<ReturnType<Read>>;
+      try {
+        posting = await read(tabId);
+      } catch (error) {
+        logger.warn(`Side panel: ${ERRORS.jobUnread.code}, the page didn’t read its job`, error);
+        return { is: 'failed', error: ERRORS.jobUnread };
+      }
+      const { job, address } = posting;
+      if (job === undefined) {
+        logger.info(`Side panel: ${ERRORS.jobUnfound.code}, nothing on the page read as a job`);
+        return { is: 'failed', error: ERRORS.jobUnfound };
+      }
+      try {
+        const kept = await saveJob(db, { job, address });
+        return {
+          is: 'saved',
+          job: {
+            id: kept.id,
+            title: kept.title,
+            company: kept.company ?? job.company,
+            place: job.place,
+            ...(job.facts.pay === undefined ? {} : { pay: job.facts.pay }),
+          },
+        };
+      } catch (error) {
+        logger.warn(
+          `Side panel: ${ERRORS.jobUnsaved.code}, a job read from its page wasn’t kept`,
+          error,
+        );
+        return { is: 'failed', error: ERRORS.jobUnsaved };
+      }
+    },
+  };
+}
