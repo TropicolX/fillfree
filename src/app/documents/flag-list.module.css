@@ -1,0 +1,26 @@
+.flags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Why a line was flagged, in the attention colour and never by colour alone: an icon, words. */
+.flag {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: flex-start;
+  color: var(--attention-title);
+  font: var(--type-small);
+}
+
+.icon {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  margin-top: var(--icon-log-first-line);
+  fill: none;
+  stroke: currentcolor;
+}
