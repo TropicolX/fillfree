@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { type Ref, useId, type ReactNode } from 'react';
 import { changedWords, type Run } from '../../tailoring/changed-words';
 import type { Change } from '../../tailoring/changes';
 import type { Flag } from '../../tailoring/traced';
@@ -21,6 +21,7 @@ export function TailoringChanges({
   on,
   stories,
   onChoose,
+  heading,
 }: {
   profile: Profile;
   changes: readonly Change[];
@@ -30,13 +31,15 @@ export function TailoringChanges({
   stories: ReadonlyMap<string, string>;
   /** Every change's switch, with the one pressed changed. */
   onChoose: (on: boolean[]) => void;
+  /** "Changes", for the keyboard to be taken to when lines join them. */
+  heading?: Ref<HTMLHeadingElement>;
 }) {
   const id = useId();
   const inUse = changes.filter((_, at) => on[at] === true).length;
   return (
     <section className={styles['changes']} aria-labelledby={`${id}-title`}>
       <div className={styles['head']}>
-        <h2 id={`${id}-title`} className={styles['title']}>
+        <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className={styles['title']}>
           Changes
         </h2>
         <p className={styles['count']}>

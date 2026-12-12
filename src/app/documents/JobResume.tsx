@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Offer } from '../../ai/offer';
+import type { NoRoute } from '../../ai/router';
 import type { FacesByTypeface } from '../../documents/templates';
 import type { TemplateId } from '../../documents/template-ids';
 import { Failure } from '../../errors/Failure';
@@ -16,6 +18,7 @@ import type { DocumentServices } from './DocumentsPage';
 import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
 import { ResumeView } from './ResumeView';
+import { TailoringAsk } from './TailoringAsk';
 import { TailoringChanges } from './TailoringChanges';
 
 /*
@@ -33,6 +36,12 @@ interface Shown {
   /** Kept; or why there's nothing to tailor to, where their resume as it is is the job's. */
   readonly tailoring: KeptTailoring | Untailored;
   readonly on: readonly boolean[];
+  /** What asking their AI would be, where it hasn't been asked and an AI of theirs can. */
+  readonly offer: Offer | undefined;
+  /** Why none of their AIs can be asked now, where it hasn't been asked. */
+  readonly why: NoRoute | undefined;
+  /** Their AI's tailoring, where it's being asked for as the page opens. */
+  readonly asking: Promise<KeptTailoring> | undefined;
   readonly faces: FacesByTypeface;
   readonly stories: ReadonlyMap<string, string>;
   /** Every profile's id and name, and the one forms get. */
@@ -93,13 +102,16 @@ async function openingFor(jobId: string, reads: Reads, profileId?: string) {
   if (inUse === null) return { here: { job, profile: null }, template };
   const profile = profileId === undefined ? inUse : await reads.open(profileId);
   if (profile === null) throw new Error('That profile couldn’t be read.');
-  const tailoring =
-    (await reads.tailorings.open(jobId, profile.id))?.tailoring ?? (await untailored(jobId, reads));
+  const found = await reads.tailorings.open(jobId, profile.id);
+  const tailoring = found?.tailoring ?? (await untailored(jobId, reads));
   const shown: Shown = {
     job,
     profile,
     tailoring,
     on: typeof tailoring === 'string' ? [] : tailoring.on,
+    offer: found?.offer,
+    why: found?.why,
+    asking: found?.asking,
     faces,
     stories,
     names,
@@ -115,6 +127,15 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   const [template, setTemplate] = useState<TemplateId>('plain');
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
+  const changesHeading = useRef<HTMLHeadingElement>(null);
+  // Their AI's tailoring is the page's once it comes, switches and all, for the profile it's of.
+  const asked = useCallback((kept: KeptTailoring) => {
+    setHere((now) =>
+      typeof now === 'object' && 'tailoring' in now && now.profile.id === kept.profileId
+        ? { ...now, tailoring: kept, on: kept.on, offer: undefined, asking: undefined }
+        : now,
+    );
+  }, []);
   useEffect(() => {
     let reading = true;
     const reads = { read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames };
@@ -254,15 +275,32 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
           />
         </div>
       )}
-      {typeof here.tailoring === 'object' && here.tailoring.changes.length > 0 && (
-        <TailoringChanges
-          profile={here.profile}
-          changes={here.tailoring.changes}
-          on={here.on}
-          stories={here.stories}
-          onChoose={press}
+      {typeof here.tailoring === 'object' && (
+        <TailoringAsk
+          key={here.profile.id}
+          jobId={jobId}
+          tailoring={here.tailoring}
+          offer={here.offer}
+          why={here.why}
+          asking={here.asking}
+          ask={tailorings.ask}
+          onAsked={asked}
+          changes={changesHeading}
         />
       )}
+      {typeof here.tailoring === 'object' &&
+        (here.tailoring.changes.length > 0 ? (
+          <TailoringChanges
+            profile={here.profile}
+            changes={here.tailoring.changes}
+            on={here.on}
+            stories={here.stories}
+            onChoose={press}
+            heading={changesHeading}
+          />
+        ) : (
+          <p className={styles['said']}>Your resume already leads with what this job asks.</p>
+        ))}
       <ThisJobsResume
         shown={here}
         template={template}

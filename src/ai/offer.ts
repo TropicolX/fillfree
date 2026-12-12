@@ -1,6 +1,6 @@
 import { priceOf, requestCost } from './prices';
 import { PROVIDERS, type ProviderRef } from './providers';
-import { route, type Needs } from './router';
+import { route, type Needs, type NoRoute } from './router';
 import { isFree } from './spent';
 import type { YourAis } from './your-ai';
 
@@ -53,16 +53,26 @@ export interface OfferFrom {
 export async function offerFor(
   needs: Needs,
   outputTokens: number,
-  { ais, models }: OfferFrom,
+  from: OfferFrom,
 ): Promise<Offer | undefined> {
+  const found = await offerOrWhy(needs, outputTokens, from);
+  return 'offer' in found ? found.offer : undefined;
+}
+
+/** What asking would be, as `offerFor` says it, or why none of their AIs can do it now. */
+export async function offerOrWhy(
+  needs: Needs,
+  outputTokens: number,
+  { ais, models }: OfferFrom,
+): Promise<{ offer: Offer } | { why: NoRoute }> {
   const { connected, defaultId, spent } = await ais();
   const routed = route(needs, connected, defaultId, spent);
-  if (!routed.ok) return undefined;
+  if (!routed.ok) return { why: routed.reason };
   const { id, ref } = routed.provider;
   const going = { id, ref, account: PROVIDERS[ref.kind].name };
-  if (isFree(routed.provider)) return { ...going, free: true };
+  if (isFree(routed.provider)) return { offer: { ...going, free: true } };
   const model = (await models()).get(id);
   const rates = model === undefined ? undefined : priceOf(ref.kind, model);
   const price = rates && requestCost(rates, needs.inputTokens ?? 0, outputTokens);
-  return { ...going, free: false, ...(price === undefined ? {} : { price }) };
+  return { offer: { ...going, free: false, ...(price === undefined ? {} : { price }) } };
 }

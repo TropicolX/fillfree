@@ -1,12 +1,16 @@
+import type { Offer } from '../../ai/offer';
+import type { NoRoute } from '../../ai/router';
 import type { Profile } from '../../profiles/profile';
 import type { Run } from '../../tailoring/changed-words';
 import { type Change, type LineAt, ordered, weightIn } from '../../tailoring/changes';
 import type { Flag } from '../../tailoring/traced';
+import { payWords } from '../feed/read-words';
 
 /*
  * The words of a tailoring's changes on the Documents page: the groups they're shown in, as the
- * resume runs and names its parts; each line as the person has it; what an order puts first; and
- * why a line was flagged, in one sentence they can judge it by.
+ * resume runs and names its parts; each line as the person has it; what an order puts first;
+ * why a line was flagged, in one sentence they can judge it by; and what's said of asking their AI
+ * for its lines, and of what came.
  */
 
 /** A part of the resume and its changes, each with where it is among all of them. */
@@ -126,5 +130,53 @@ export function flagWords(flag: Flag): string {
       return `Says what your profile doesn’t: ${flag.what}.`;
     case 'unconfirmed':
       return `Uses a fact you haven’t confirmed: “${flag.fact}”.`;
+  }
+}
+
+/** What asking their AI does for a job's resume, and who pays. */
+export const offerWords = (offer: Offer): string =>
+  `Your AI says your lines in this job’s words. ${payWords(offer)}`;
+
+/** Whether any of the changes are their AI's: a line in other words, or one from a story. */
+export const hasLines = (changes: readonly Change[]): boolean =>
+  changes.some(({ kind }) => kind !== 'order');
+
+/**
+ * What their AI's answer brought, for a screen reader as the lines join the changes: "Your AI’s
+ * lines are here: 5 lines and 1 from your stories." None where none held, as that's said aloud.
+ */
+export function landedWords(changes: readonly Change[]): string | undefined {
+  const lines = changes.filter(({ kind }) => kind === 'rewrite').length;
+  const stories = changes.filter(({ kind }) => kind === 'story').length;
+  const said = [
+    lines > 0 && `${String(lines)} ${lines === 1 ? 'line' : 'lines'}`,
+    stories > 0 && `${String(stories)} from your stories`,
+  ].filter((part) => part !== false);
+  return said.length === 0 ? undefined : `Your AI’s lines are here: ${said.join(' and ')}.`;
+}
+
+/** That none of their AI's lines held up, and what changes all the same, where anything does. */
+export const noneHeldWords = (changes: readonly Change[]): string =>
+  changes.length === 0
+    ? 'None of your AI’s lines held up against the posting.'
+    : 'None of your AI’s lines held up against the posting, so only the order changes.';
+
+/** Why their AI can't say their lines for this job, and what would let it, as the panel says it. */
+export function withoutAiWords(why: NoRoute | undefined): string {
+  switch (why) {
+    case undefined:
+    case 'none-connected':
+      return 'With an AI connected, it can say your lines in this job’s words too.';
+    case 'needs-stronger':
+      return 'Your AI is for small tasks. A stronger one could say your lines in this job’s words.';
+    case 'needs-structured':
+    case 'needs-search':
+    case 'too-large':
+      return 'None of your AIs can say your lines in this job’s words. Another one could.';
+    case 'all-spent':
+      return (
+        'Your free AIs have used up today’s allowance. Once one is back, it can say your lines ' +
+        'in this job’s words.'
+      );
   }
 }
