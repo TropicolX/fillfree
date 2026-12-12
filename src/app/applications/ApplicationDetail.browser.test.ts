@@ -14,6 +14,7 @@ import shell from '../shell.module.css';
 import { shortDay } from '../short-day';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { StartAsking } from './BeforeStart';
+import type { ApplicationChanges } from './application-changes';
 import type { Reading } from './application-view';
 import { type Card, cardOf } from './board';
 import type { Moving } from './board-moves';
@@ -132,10 +133,12 @@ function show({
   records = [PLANNER, PILOT],
   application = readingOf(records),
   moving = { move: unused, putBack: unused },
+  changes = { note: unused },
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
   moving?: Moving;
+  changes?: ApplicationChanges;
 } = {}) {
   const cards: readonly Card[] = records.map((each) =>
     cardOf(each, each.jobId === JOB.id ? JOB : undefined),
@@ -155,6 +158,7 @@ function show({
           board: fixed(cards),
           application,
           moving,
+          changes,
           control,
           actions,
           asking,
@@ -171,7 +175,7 @@ const detail = (name: string) => page.getByRole('article', { name });
 const literal = (text: string) => text.replace(/[.*+?^$(){}|[\]\\]/gu, '\\$&');
 
 /** An article's text from its start that's its head, as said, and then its parts. */
-const headed = (head: string) => new RegExp(`^${literal(head)}What you told them`, 'u');
+const headed = (head: string) => new RegExp(`^${literal(head)}Notes`, 'u');
 
 describe('an application’s page', () => {
   it('opens from its card’s title at its own address, and goes back to its card', async () => {
@@ -440,6 +444,8 @@ describe('what an application’s page says under its head', () => {
     location.hash = '#/applications/a1';
     show({ application: () => fixed<Reading>(undefined) });
 
+    await expect.element(part('Notes')).toBeVisible();
+    await expect.element(part('Notes').getByRole('textbox')).not.toBeInTheDocument();
     await expect.element(part('What you told them')).toBeVisible();
     await expect.element(part('History')).toBeVisible();
     expect(part('History').getByRole('listitem').elements()).toHaveLength(0);
@@ -452,6 +458,32 @@ describe('what an application’s page says under its head', () => {
       .element(page.getByRole('heading', { name: 'That application isn’t here' }))
       .toBeVisible();
     await expect.element(part('History')).not.toBeInTheDocument();
+    await expect.element(part('Notes')).not.toBeInTheDocument();
+  });
+
+  it('puts their notes first, and keeps what they type as they go back to the board', async () => {
+    location.hash = '#/applications/a1';
+    const note = vi.fn<ApplicationChanges['note']>(() => Promise.resolve(true));
+    show({
+      records: [record('a1', { notes: 'Ask about the night rota.' }), PILOT],
+      changes: { note },
+    });
+
+    const opened = detail('Fleet Planner');
+    await expect
+      .poll(() =>
+        opened
+          .getByRole('region')
+          .elements()
+          .map((each) => each.querySelector('h3')?.textContent),
+      )
+      .toEqual(['Notes', 'What you told them', 'History']);
+    const box = part('Notes').getByRole('textbox', { name: 'Notes' });
+    await expect.element(box).toHaveValue('Ask about the night rota.');
+    await box.fill('Ask about the night rota. Called back.');
+    await opened.getByRole('link', { name: 'Back to your applications' }).click();
+    expect(location.hash).toBe('#/applications');
+    expect(note.mock.calls).toEqual([['a1', 'Ask about the night rota. Called back.']]);
   });
 
   it('keeps 300 long answers inside the page’s column, the page scrolling', async () => {

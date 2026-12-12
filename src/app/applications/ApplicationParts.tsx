@@ -2,25 +2,38 @@ import { type ReactNode, useId } from 'react';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { shortDay } from '../short-day';
+import type { ApplicationChanges } from './application-changes';
 import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
+import { Notes } from './Notes';
 import styles from './application.module.css';
 
 /*
- * An application's page under its head: what it told them when it was sent, for the person to
- * read before an interview, and what happened to it.
+ * An application's page under its head: what the person wrote about it, what it told them when
+ * it was sent, for the person to read before an interview, and what happened to it.
  */
 
 /** Its parts, or a skeleton row in each while it's read. */
 export function ApplicationParts({
   record,
   now,
+  changes,
 }: {
   record: ApplicationRecord | undefined;
   now: number;
+  changes: ApplicationChanges;
 }) {
   return (
     <div className={styles['parts']}>
+      <Part title="Notes">
+        {(named) =>
+          record === undefined ? (
+            <Held />
+          ) : (
+            <Notes id={record.id} notes={record.notes} changes={changes} labelledBy={named} />
+          )
+        }
+      </Part>
       <Part title="What you told them">
         {record === undefined ? <Held /> : <ToldThem record={record} now={now} />}
       </Part>
@@ -31,15 +44,21 @@ export function ApplicationParts({
   );
 }
 
-/** A part under its small title. */
-function Part({ title, children }: { title: string; children: ReactNode }) {
+/** A part under its small title, which names what's in it where that needs a name. */
+function Part({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode | ((named: string) => ReactNode);
+}) {
   const named = useId();
   return (
     <section className={styles['part']} aria-labelledby={named}>
       <h3 id={named} className={styles['partTitle']}>
         {title}
       </h3>
-      {children}
+      {typeof children === 'function' ? children(named) : children}
     </section>
   );
 }

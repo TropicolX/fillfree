@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { putRecord } from './storage';
+import { putRecord, readStore } from './storage';
 
 /*
  * The tracker's board on the built dashboard's Applications page: the applications kept, each in
@@ -191,6 +191,36 @@ test('a card’s title opens its page, and back on the board focus is on the car
   await opened.getByRole('link', { name: 'See the job' }).click();
   await expect(page).toHaveURL(/#\/jobs\/job-1$/u);
   await expect(page.getByRole('heading', { level: 2, name: 'Fleet Planner' })).toBeVisible();
+});
+
+test('notes typed on an application’s page are kept a second after the last key', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/r3`);
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r3', { title: 'Harbour Pilot', notes: 'Ask about the night rota.' }),
+  );
+  await page.reload();
+  const notes = page
+    .getByRole('article', { name: 'Harbour Pilot' })
+    .getByRole('textbox', { name: 'Notes' });
+  await expect(notes).toHaveValue('Ask about the night rota.');
+
+  await notes.fill('Ask about the night rota. Called back on Monday.');
+  // Kept with the focus still in the box, so by the pause and not by leaving it; read from the
+  // store before the reload, which could cut the write short.
+  await expect
+    .poll(
+      async () => ((await readStore(page, 'fillfree', 'records', 'r3')) as { notes: string }).notes,
+    )
+    .toBe('Ask about the night rota. Called back on Monday.');
+  await expect(notes).toBeFocused();
+  await page.reload();
+  await expect(notes).toHaveValue('Ask about the night rota. Called back on Monday.');
 });
 
 test('a card’s day keeps its line beside the grip and Move', async ({ page, extensionId }) => {

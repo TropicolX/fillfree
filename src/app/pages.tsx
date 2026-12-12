@@ -14,6 +14,7 @@ import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
 import type { Reading } from './applications/application-view';
 import type { Card } from './applications/board';
+import type { ApplicationChanges } from './applications/application-changes';
 import type { Moving } from './applications/board-moves';
 import type { DocumentServices } from './documents/DocumentsPage';
 import { JobsPage, type FeedServices } from './feed/JobsPage';
@@ -122,6 +123,8 @@ export interface PageServices {
   application: (id: string) => Live<Reading>;
   /** Moving an application on the board, and putting it back with "Undo". */
   boardMoves: Moving;
+  /** What's changed on an application's own page (SPEC 4.11). */
+  applicationChanges: ApplicationChanges;
   /** Starting and stopping the queue. */
   queueControl: QueueControl;
   /** The profile in use, read and changed as the Profiles page shows it (SPEC 4.2). */
@@ -153,6 +156,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       board={services.board}
       application={services.application}
       moving={services.boardMoves}
+      changes={services.applicationChanges}
       control={services.queueControl}
       actions={services.queueActions}
       asking={services.queueAsking}

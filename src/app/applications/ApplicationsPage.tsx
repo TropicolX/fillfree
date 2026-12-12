@@ -11,6 +11,7 @@ import type { Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
 import type { Card } from './board';
 import { BoardSection } from './BoardSection';
+import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
 import type { StartAsking } from './BeforeStart';
 import type { QueueActions } from './queue-actions';
@@ -30,6 +31,7 @@ export function ApplicationsPage({
   board,
   application,
   moving,
+  changes,
   control,
   actions,
   asking,
@@ -43,6 +45,8 @@ export function ApplicationsPage({
   application: (id: string) => Live<Reading>;
   /** Moving an application on the board, and putting it back with "Undo". */
   moving: Moving;
+  /** What's changed on an application's own page. */
+  changes: ApplicationChanges;
   /** Starting and stopping the queue. */
   control: QueueControl;
   /** The person's ways on with an application that needs them. */
@@ -132,6 +136,7 @@ export function ApplicationsPage({
           heading={named}
           now={current}
           moving={moving}
+          changes={changes}
         />
       )}
       {loading ? (

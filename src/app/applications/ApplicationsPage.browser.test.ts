@@ -13,6 +13,7 @@ import type { AllowanceToday } from './allowance-words';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { Reading } from './application-view';
 import type { Card } from './board';
+import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
 import type { Standing } from '../../bank/standing';
 import type { StartAsking } from './BeforeStart';
@@ -51,6 +52,9 @@ const queued = (id: string, title: string, over: Partial<QueueItem>): Lined => (
 const unmoved: Moving = {
   move: () => Promise.reject(new Error('Not moved here.')),
   putBack: () => Promise.reject(new Error('Not moved here.')),
+};
+const unchanged: ApplicationChanges = {
+  note: () => Promise.reject(new Error('Not changed here.')),
 };
 
 /** The queue as the page reads it: fixed, or nothing yet. */
@@ -182,6 +186,7 @@ function show(
           board: fixed<readonly Card[]>([]),
           application: () => fixed<Reading>(undefined),
           moving: unmoved,
+          changes: unchanged,
           control,
           actions,
           asking,
@@ -238,6 +243,7 @@ describe('the Applications page', () => {
           board: fixed<readonly Card[]>([]),
           application: () => fixed<Reading>(undefined),
           moving: unmoved,
+          changes: unchanged,
           control: switching({ on: true }).control,
           actions: goingOn().actions,
           asking: askingOf().asking,
@@ -458,6 +464,7 @@ describe('the Applications page', () => {
           board: fixed<readonly Card[]>([]),
           application: () => fixed<Reading>(undefined),
           moving: unmoved,
+          changes: unchanged,
           control: switching({ on: true }).control,
           actions: goingOn().actions,
           asking: askingOf().asking,
