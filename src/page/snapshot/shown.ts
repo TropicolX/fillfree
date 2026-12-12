@@ -128,6 +128,23 @@ export function seen(element: Element): boolean {
 }
 
 /**
+ * Words a person can read, or reach with a "See more": drawn, not see-through, 2px or more each
+ * way, not set off the page, not clipped to nothing, and not taken out of reach. Unlike `seen`, a
+ * box above that hides its overflow doesn't count: a posting folded under "See more" is there to
+ * be read. An element laid out only through its children (`display: contents`) is theirs to say.
+ */
+export function readable(element: Element): boolean {
+  if (outOfReach(element) || !drawn(element)) return false;
+  if (getComputedStyle(element).display === 'contents') return true;
+  if (!element.checkVisibility({ checkOpacity: true, opacityProperty: true })) return false;
+  const box = element.getBoundingClientRect();
+  if (box.width < 2 || box.height < 2) return false;
+  const view = element.ownerDocument.defaultView;
+  if (box.right + (view?.scrollX ?? 0) <= 0 || box.bottom + (view?.scrollY ?? 0) <= 0) return false;
+  return !clippedAway(element);
+}
+
+/**
  * A control a person acts on through something else they see: a checkbox or a radio button styled
  * through its label, a file input opened by the drop zone around it, a combo box's text field
  * inside the box drawn for it.
