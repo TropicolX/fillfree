@@ -63,31 +63,60 @@ const SYSTEM =
   'posting it answers; none where no story fits the posting.';
 const TASK = 'Tailor the resume above to the job in the posting above.';
 
-/** A line their AI may say again, by its tag, and where it is. */
-type Tagged = Map<string, { at: LineAt; was: string }>;
+/** A line their AI may say again: where it is, and its words. */
+interface Was {
+  at: LineAt;
+  was: string;
+}
+/** The lines their AI may say again, by their tags. */
+type Tagged = Map<string, Was>;
 /** A story their AI may make a line of, by its tag: the entry, and where its line goes. */
 type Stories = Map<string, { entry: BankEntry; under: Item }>;
 
+/** A line to send, and what its tag names where it has one. */
+interface ToSend<T> {
+  text: string;
+  tagged?: readonly [string, T];
+}
+
 /**
- * The resume as a tailoring sends it: each line that may change after its tag, the rest (titles,
- * employers, dates, schooling, skills) as they are, for what they say about the lines.
+ * The lines that fit in `most` characters whole, in order, and what the tags among them name. A
+ * line that would be cut isn't sent, nor any after it, so their AI is never asked about a line
+ * it saw only part of.
  */
-export function resumeText(profile: Profile): { text: string; tagged: Tagged } {
-  const tagged: Tagged = new Map();
-  const tag = (name: string, at: LineAt, was: string) => {
-    if (was.trim() === '') return '';
-    tagged.set(name, { at, was });
-    return `[${name}] ${was}`;
-  };
-  const text = [
-    profile.headline,
+function fitted<T>(lines: readonly ToSend<T>[], most: number) {
+  const tags = new Map<string, T>();
+  const sent: string[] = [];
+  let used = 0;
+  for (const { text, tagged } of lines) {
+    if (text.trim() === '') continue;
+    used += text.length + (sent.length === 0 ? 0 : 1);
+    if (used > most) break;
+    sent.push(text);
+    if (tagged !== undefined) tags.set(...tagged);
+  }
+  return { text: sent.join('\n'), tags };
+}
+
+/**
+ * The resume as a tailoring sends it, up to `most` characters in whole lines: each line that may
+ * change after its tag, the rest (titles, employers, dates, schooling, skills) as they are, for
+ * what they say about the lines.
+ */
+export function resumeText(profile: Profile, most = MOST_RESUME): { text: string; tagged: Tagged } {
+  const plain = (text: string): ToSend<Was> => ({ text });
+  // A line with no words isn't sent, so there's nothing for its tag to name.
+  const tag = (name: string, at: LineAt, was: string): ToSend<Was> =>
+    was.trim() === '' ? plain('') : { text: `[${name}] ${was}`, tagged: [name, { at, was }] };
+  const lines = [
+    plain(profile.headline),
     tag('S', { part: 'summary' }, profile.summary),
     ...profile.experience.flatMap((job, n) => {
       const name = `J${String(n + 1)}`;
       const item: Item = { part: 'job', id: job.id };
       return [
-        `Job ${String(n + 1)}: ${joined([job.title, job.company, job.location], ', ')}`,
-        span(job.start, job.end, job.current) ?? '',
+        plain(`Job ${String(n + 1)}: ${joined([job.title, job.company, job.location], ', ')}`),
+        plain(span(job.start, job.end, job.current) ?? ''),
         tag(`${name}.S`, { ...item, line: 'summary' }, job.summary),
         ...job.highlights.map((line, at) =>
           tag(`${name}.${String(at + 1)}`, { ...item, line: at }, line),
@@ -98,8 +127,8 @@ export function resumeText(profile: Profile): { text: string; tagged: Tagged } {
       const name = `P${String(n + 1)}`;
       const item: Item = { part: 'project', id: project.id };
       return [
-        `Project ${String(n + 1)}: ${project.name}`,
-        span(project.start, project.end) ?? '',
+        plain(`Project ${String(n + 1)}: ${project.name}`),
+        plain(span(project.start, project.end) ?? ''),
         tag(`${name}.S`, { ...item, line: 'summary' }, project.summary),
         ...project.highlights.map((line, at) =>
           tag(`${name}.${String(at + 1)}`, { ...item, line: at }, line),
@@ -107,19 +136,22 @@ export function resumeText(profile: Profile): { text: string; tagged: Tagged } {
       ];
     }),
     ...profile.education.map((school) =>
-      joined(
-        [school.degree, school.field, school.institution, span(school.start, school.end)],
-        ', ',
+      plain(
+        joined(
+          [school.degree, school.field, school.institution, span(school.start, school.end)],
+          ', ',
+        ),
       ),
     ),
-    profile.skills.length === 0
-      ? ''
-      : `Skills: ${profile.skills.map(({ name }) => name).join(', ')}`,
-    ...profile.certifications.map(({ name, issuer }) => joined([name, issuer], ', ')),
-  ]
-    .filter((line) => line.trim() !== '')
-    .join('\n');
-  return { text, tagged };
+    plain(
+      profile.skills.length === 0
+        ? ''
+        : `Skills: ${profile.skills.map(({ name }) => name).join(', ')}`,
+    ),
+    ...profile.certifications.map(({ name, issuer }) => plain(joined([name, issuer], ', '))),
+  ];
+  const { text, tags } = fitted(lines, most);
+  return { text, tagged: tags };
 }
 
 /** Whether two names are one: case, spacing, curly quotes and dashes aside. */
@@ -144,16 +176,17 @@ function placeOf(profile: Profile, where: Where): { item: Item; tag: string } | 
 
 /**
  * The stories a tailoring may make a line of, each after its tag with where it happened and its
- * confirmed facts: those on the stories shelf for this profile, not kept private, with a fact
- * confirmed, that happened at one of its jobs (the first by that employer) or projects. Never a
- * story's own words, nor a fact not confirmed (SPEC 4.14).
+ * confirmed facts, up to `most` characters in whole lines: those on the stories shelf for this
+ * profile, not kept private, with a fact confirmed, that happened at one of its jobs (the first by
+ * that employer) or projects. Never a story's own words, nor a fact not confirmed (SPEC 4.14).
  */
 export function storiesText(
   profile: Profile,
   entries: readonly BankEntry[],
+  most = MOST_STORIES_TEXT,
 ): { text: string; stories: Stories } {
-  const stories: Stories = new Map();
-  const lines = entries.flatMap((entry) => {
+  let named = 0;
+  const lines = entries.flatMap((entry): ToSend<{ entry: BankEntry; under: Item }>[] => {
     const facts = entry.facts.filter(({ confirmed }) => confirmed).map(({ text }) => text);
     const { where } = entry;
     if (entry.shelf !== 'stories' || entry.private || facts.length === 0 || where === null) {
@@ -162,11 +195,17 @@ export function storiesText(
     if (entry.profileId !== null && entry.profileId !== profile.id) return [];
     const under = placeOf(profile, where);
     if (under === undefined) return [];
-    const name = `T${String(stories.size + 1)}`;
-    stories.set(name, { entry, under: under.item });
-    return [`[${name}] At ${where.name} (${under.tag}): ${facts.join('; ')}`];
+    named += 1;
+    const name = `T${String(named)}`;
+    return [
+      {
+        text: `[${name}] At ${where.name} (${under.tag}): ${facts.join('; ')}`,
+        tagged: [name, { entry, under: under.item }],
+      },
+    ];
   });
-  return { text: lines.join('\n'), stories };
+  const { text, tags } = fitted(lines, most);
+  return { text, stories: tags };
 }
 
 /** The tokens a tailoring sends, taken high, as a closer read's are. */
@@ -292,9 +331,7 @@ export async function tailor(
   const posting = postingText(of.parts).slice(0, MOST_TEXT);
   const resume = resumeText(of.profile);
   const told = storiesText(of.profile, of.entries);
-  const found = await ask(
-    tailorTask(posting, resume.text.slice(0, MOST_RESUME), told.text.slice(0, MOST_STORIES_TEXT)),
-  );
+  const found = await ask(tailorTask(posting, resume.text, told.text));
   const changes = checkedTailoring(
     found,
     { posting, tagged: resume.tagged, stories: told.stories },

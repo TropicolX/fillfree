@@ -147,6 +147,65 @@ describe('tailoring a resume to a job (SPEC 4.5)', () => {
     expect(system).not.toContain('Practice Studio');
   });
 
+  it('sends whole lines within its limit, and keeps nothing for a line not sent', async () => {
+    const highlights = Array.from({ length: 30 }, (_, n) =>
+      `Route ${String(n + 1)}: ${'kept the vans on time across the north, '.repeat(10)}`.trim(),
+    );
+    const long = Profile.parse({
+      ...PLANNER,
+      experience: [
+        {
+          id: 'x1',
+          company: 'Northwind Freight',
+          title: 'Route Planner',
+          start: '2021-01',
+          current: true,
+          highlights,
+        },
+      ],
+    });
+    const many = Array.from({ length: 30 }, (_, n) =>
+      story([
+        [`moved route ${String(n + 1)} ${'onto the night run, no van late, '.repeat(4)}`, true],
+        [`kept route ${String(n + 1)} ${'on the river run all winter, '.repeat(4)}`, true],
+      ]),
+    );
+    const told = (tag: string) => ({
+      story: tag,
+      words: 'Moved a route onto the night run',
+      answers: 'Keep late deliveries to a minimum.',
+    });
+    // Their AI answers for every line and story, the last first, as if it had seen them all.
+    const { asked, changes } = await tailoring(
+      {
+        lines: highlights
+          .map((_, n) => line(`J1.${String(n + 1)}`, `Kept vans on time on route ${String(n + 1)}`))
+          .reverse(),
+        stories: many.map((_, n) => told(`T${String(n + 1)}`)).reverse(),
+      },
+      many,
+      long,
+    );
+
+    // Each line goes whole or not at all, and the last of each don't go.
+    highlights.forEach((words, n) => {
+      const tag = `[J1.${String(n + 1)}]`;
+      expect(asked.includes(`${tag} ${words}`) || !asked.includes(tag)).toBe(true);
+    });
+    expect(asked).not.toContain('[J1.30]');
+    expect(asked).not.toContain('[T30]');
+    // What's kept answers only lines and stories that were sent.
+    const kept = changes.flatMap((change) =>
+      change.kind === 'rewrite' && change.at.part === 'job'
+        ? [`[J1.${String(Number(change.at.line) + 1)}] `]
+        : change.kind === 'story'
+          ? [`[T${String(many.findIndex(({ id }) => id === change.entry) + 1)}] `]
+          : [],
+    );
+    expect(kept).toHaveLength(10);
+    for (const tag of kept) expect(asked).toContain(tag);
+  });
+
   it('keeps a new line only where it answers the posting’s words, quoted exactly', async () => {
     const { changes } = await tailoring({
       lines: [
