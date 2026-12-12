@@ -167,6 +167,20 @@ export const MIGRATIONS: readonly Migration[] = [
   // A cover letter for a job, by the job and the profile, listed by the profile: none until one's
   // written.
   { version: 21, stores: { letters: 'key, profileId' } },
+  {
+    // Each move the person makes on the tracker's board, kept on its record: none for those kept
+    // before, so every record has its list.
+    version: 22,
+    stores: {},
+    upgrade: async (tx) => {
+      await tx
+        .table('records')
+        .toCollection()
+        .modify((record: { moves?: unknown }) => {
+          record.moves ??= [];
+        });
+    },
+  },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */

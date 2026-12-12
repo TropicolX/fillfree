@@ -1,6 +1,43 @@
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
-import { ApplicationRecord, type Answered, type RecordInput } from './record';
+import {
+  ApplicationRecord,
+  type Answered,
+  MOST_MOVES,
+  type RecordInput,
+  type Stage,
+} from './record';
+
+/** The stages that say an application was sent: all but Saved and Withdrawn. */
+const SENT: ReadonlySet<Stage> = new Set([
+  'applied',
+  'screening',
+  'interviewing',
+  'offer',
+  'rejected',
+]);
+
+/** When an application was sent and by whom, where it was: nothing where it wasn't. */
+type Sent = Pick<ApplicationRecord, 'sentAt' | 'sentBy'>;
+
+const sentOf = ({ sentAt, sentBy }: Sent): Sent => ({
+  ...(sentAt === undefined ? {} : { sentAt }),
+  ...(sentBy === undefined ? {} : { sentBy }),
+});
+
+/** When an application moved to `to` at `at` was sent, as the board says it. */
+function sentOnMove(was: Sent, to: Stage, at: number): Sent {
+  // Moved to a stage that says it went, and it hadn't: they sent it then.
+  if (was.sentAt === undefined) return SENT.has(to) ? { sentAt: at, sentBy: 'person' } : {};
+  // Back to Saved, a day they gave is forgotten; one fillfree saw stays.
+  return to === 'saved' && was.sentBy === 'person' ? {} : sentOf(was);
+}
+
+/** A move on the board: the record as it was, for Undo, and as it is now. */
+export interface Moved {
+  before: ApplicationRecord;
+  after: ApplicationRecord;
+}
 
 /** Query parameters that only say how someone came to a page, not which page it is. */
 const TRACKING = /^(utm_.*|gh_src|lever-source|lever-origin|ref)$/i;
@@ -104,6 +141,52 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
         sentAt: this.now(),
         sentBy: 'person',
       }));
+    });
+  }
+
+  /**
+   * Moves an application to a stage on the board, keeping the move with its day. One moved to a
+   * stage that says it was sent, and not sent yet, was sent then, by them; one moved back to
+   * Saved forgets a day they gave, never one fillfree saw. None where there's no record, and
+   * nothing changes where it's at that stage already.
+   */
+  move(id: string, to: Stage): Promise<Moved | undefined> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const before = await this.get(id);
+      if (before === undefined) return undefined;
+      if (before.stage === to) return { before, after: before };
+      const at = this.now();
+      const after = await this.update(id, (current) => {
+        const { sentAt: _sentAt, sentBy: _sentBy, ...rest } = current;
+        return {
+          ...rest,
+          ...sentOnMove(current, to, at),
+          stage: to,
+          moves: [...current.moves, { to, at }].slice(-MOST_MOVES),
+        };
+      });
+      return { before, after };
+    });
+  }
+
+  /**
+   * Puts an application back where it stood before a move, as Undo does: its stage, when it was
+   * sent and by whom, and its moves, as they were. What else changed since stays. False where
+   * there's no record.
+   */
+  putBack(before: ApplicationRecord): Promise<boolean> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      if ((await this.get(before.id)) === undefined) return false;
+      await this.update(before.id, (current) => {
+        const { sentAt: _sentAt, sentBy: _sentBy, ...rest } = current;
+        return {
+          ...rest,
+          ...sentOf(before),
+          stage: before.stage,
+          moves: before.moves,
+        };
+      });
+      return true;
     });
   }
 
