@@ -260,13 +260,18 @@ export function letters({
 
   /**
    * Keeps what the letter now says of how they write, as it is kept: a change to it, or none.
-   * A change that can't be kept leaves the letter as it is.
+   * Where it can't be read again or the change can't be kept, the letter is kept all the same,
+   * and only its change is missed.
    */
   const learning = async (jobId: string, profileId: string): Promise<void> => {
-    const read = await letterOf(jobId, profileId);
-    const found = read && (await kept.of(jobId, read.of.profile, read.stamp));
-    if (found === undefined) return;
-    await learn(jobId, profileId, letterChange(found.letter)).catch(() => undefined);
+    try {
+      const read = await letterOf(jobId, profileId);
+      const found = read && (await kept.of(jobId, read.of.profile, read.stamp));
+      if (found === undefined) return;
+      await learn(jobId, profileId, letterChange(found.letter));
+    } catch {
+      return;
+    }
   };
 
   /** Runs `asked` once for `key` in `running`, so a press while it runs joins it. */

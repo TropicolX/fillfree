@@ -66,6 +66,8 @@ interface World {
   kept?: (store: KeptLetters) => Pick<KeptLetters, 'of' | 'keep' | 'edit' | 'place'>;
   /** What they made of a letter can't be kept as a change. */
   unlearnt?: boolean;
+  /** While `now` is true, the bank can't be read. */
+  unread?: { now: boolean };
 }
 
 function freshDb() {
@@ -87,6 +89,7 @@ function service({
   unkept = false,
   kept,
   unlearnt = false,
+  unread = { now: false },
 }: World = {}) {
   const store = new KeptLetters(db);
   const learnt = new ChangesRepository(db);
@@ -104,7 +107,8 @@ function service({
     inUse: () => Promise.resolve(profile),
     profile: (id) => Promise.resolve(id === profile.id ? profile : undefined),
     profiles: () => Promise.resolve([profile]),
-    entries: () => Promise.resolve([FLOOD]),
+    entries: () =>
+      unread.now ? Promise.reject(new Error('The bank can’t be read.')) : Promise.resolve([FLOOD]),
     job: (jobId) => Promise.resolve(jobId === JOB.id ? JOB : undefined),
     posting: (jobId) => Promise.resolve(jobId === posting.jobId ? posting : undefined),
     voice: () => Promise.resolve(voice),
@@ -384,6 +388,27 @@ describe('a cover letter for a job, for its page', () => {
     const words = ['Mine.', paragraph(1).words, paragraph(2).words];
     expect(await made.edit('job-1', PLANNER.id, { frame: letter.frame, words })).toBe(true);
     expect((await made.open('job-1'))?.letter.paragraphs[0]?.words).toBe('Mine.');
+  });
+
+  it('keeps their edit and Undo where what’s true of them can’t be read to learn', async () => {
+    const unread = { now: false };
+    const { made, store } = service({
+      steps: [{ value: WRITTEN }, { value: AGAIN }],
+      unread,
+    });
+    const before = await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    const { letter, again } = await opened(made);
+    if (again === undefined) throw new Error('It should offer writing one again.');
+    await made.again('job-1', PLANNER.id, 1, again);
+    const was = before.paragraphs[1];
+    if (was === undefined) throw new Error('No paragraph.');
+    unread.now = true;
+
+    const words = ['Mine.', AGAIN.words, paragraph(2).words];
+    expect(await made.edit('job-1', PLANNER.id, { frame: letter.frame, words })).toBe(true);
+    expect(await made.putBack('job-1', PLANNER.id, 1, was)).toBe(true);
+    expect(await made.restore(before)).toBe(true);
+    expect((await store.of('job-1', PLANNER, STAMP))?.letter).toEqual(before);
   });
 
   it('still shows the letter as they left it once the posting has changed, saying so', async () => {
