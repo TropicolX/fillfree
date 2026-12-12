@@ -413,9 +413,12 @@ async function start() {
       };
     },
   });
-  // The job is read in the page's own frame, where it shows.
-  const saving = savingIn(getDb(), (tabId) =>
-    createClient(PageContract, tabTransport(tabId, 0))('readPosting', {}),
+  // The job is read in the frame its form is in, by that frame's script's name, else in the
+  // page's own frame, where it shows.
+  const saving = savingIn(getDb(), (tabId, frame) =>
+    (frame === undefined
+      ? createClient(PageContract, tabTransport(tabId, 0))
+      : createClient(PageContract, tabTransport(tabId), { to: frame }))('readPosting', {}),
   );
   const root = document.getElementById('root');
   if (root) {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { Speech } from '../../ui/components/SayIt';
 import type { Checked } from '../../writing/checked';
@@ -113,4 +114,9 @@ export interface ApplicationActions {
    * them (SPEC 4.14's talking); left out where it can't.
    */
   speech?: Speech | undefined;
+  /**
+   * "Save this job" under the page's name, or that it's kept (SPEC 4.11); left out where nothing
+   * can be saved.
+   */
+  saveJob?: ReactNode;
 }

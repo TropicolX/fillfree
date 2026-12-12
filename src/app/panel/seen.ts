@@ -358,6 +358,11 @@ export type Seen =
        * where the page's address is known: never the address itself.
        */
       site?: SiteName;
+      /**
+       * The address of the page the form is on (its frame's), where its application is kept and
+       * its job is looked up and saved, where it's known.
+       */
+      address?: string;
       /** The form as it's planned now: as read, then as each fill and the run's end leave it. */
       steps: readonly Step[];
       /**

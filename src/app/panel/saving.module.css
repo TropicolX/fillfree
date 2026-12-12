@@ -8,20 +8,32 @@
   align-items: flex-start;
 }
 
-/* An error's words on the brand ground: white, to stand out from the muted sentence above. */
+/* An error's words under the button, as a field's error reads. */
 .unsaved {
   margin: 0;
-  color: var(--brand-text);
+  color: var(--error-text);
   font: var(--type-body);
 }
 
-/* A job kept already, said muted, in the sentence's own type, with the way to it beside it. */
+/* On the brand ground: white, to stand out from the muted sentence above. */
+[data-surface='brand'] .unsaved {
+  color: var(--brand-text);
+}
+
+/* A job kept already, said in the muted small type with the way to it beside it, as the Jobs
+   page's "In your queue" is. */
 .kept {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-3);
   align-items: center;
   margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* On the brand ground, in the sentence's own type: the small type sat too small beside its link. */
+[data-surface='brand'] .kept {
   color: var(--brand-muted);
   font: var(--type-question);
 }

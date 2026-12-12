@@ -449,7 +449,7 @@ export function createApplication({
         tabId,
         frame,
         title,
-        ...(address === undefined ? {} : { site: siteNamed(address) }),
+        ...(address === undefined ? {} : { site: siteNamed(address), address }),
         steps,
         proposed: proposedOf(steps, read, desk.adds),
         run: startOf(steps, read, desk.adds, (profiles ?? 1) > 1),
