@@ -244,6 +244,21 @@ async function start() {
   // The profile in use, the one forms get.
   const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
   const inUse = () => profileInUse(profileStores);
+  // Each job's resume, tailored to it: one for both pages, so a request a job's detail starts is
+  // the one its Documents page follows.
+  const resumesForJobs = tailorings({
+    inUse,
+    profile: async (profileId) => (await readProfile(profileStores, profileId))?.profile,
+    profiles: () => profileStores.profiles.list(),
+    entries: () => getDb().bank.toArray(),
+    job: (jobId) => getDb().jobs.get(jobId),
+    posting: (jobId) => getDb().postings.get(jobId),
+    ais: aisNow,
+    models: modelsNow,
+    ask: askedOnAPage,
+    takesAtMost: TAILORING_TAKES_AT_MOST,
+    kept: new KeptTailorings(getDb()),
+  });
   // Each typeface resumes are set in, read the first time the Documents page asks for it.
   const typefaceFaces = documentFaces();
   const pages = pagesFor({
@@ -291,19 +306,7 @@ async function start() {
       },
       job: (jobId) => getDb().jobs.get(jobId),
       posting: (jobId) => getDb().postings.get(jobId),
-      tailorings: tailorings({
-        inUse,
-        profile: async (profileId) => (await readProfile(profileStores, profileId))?.profile,
-        profiles: () => profileStores.profiles.list(),
-        entries: () => getDb().bank.toArray(),
-        job: (jobId) => getDb().jobs.get(jobId),
-        posting: (jobId) => getDb().postings.get(jobId),
-        ais: aisNow,
-        models: modelsNow,
-        ask: askedOnAPage,
-        takesAtMost: TAILORING_TAKES_AT_MOST,
-        kept: new KeptTailorings(getDb()),
-      }),
+      tailorings: resumesForJobs,
       storyNames: async () =>
         new Map((await bank.onShelf('stories')).map((story) => [story.id, nameOf(story)])),
     },
@@ -508,6 +511,7 @@ async function start() {
         takesAtMost: READING_TAKES_AT_MOST,
         kept: new KeptReads(getDb()),
       }),
+      tailorings: resumesForJobs,
       searches: {
         saved: live(() => settings.get('savedSearches'), []),
         save: (name, search) => saveSearch(settings, name, search),

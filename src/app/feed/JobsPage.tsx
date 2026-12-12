@@ -21,6 +21,7 @@ import { Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState, NothingFound } from '../../ui/components/States';
 import { Toasts } from '../../ui/components/Toast';
 import type { QueueItem } from '../../queue/item';
+import type { Tailorings } from '../documents/tailorings';
 import type { Live } from '../live';
 import { openOf, useOpen } from '../router';
 import type { NewJobs } from '../new-jobs';
@@ -104,6 +105,8 @@ export interface FeedServices {
   postings: PostingsOf;
   /** An AI's closer read of a job, beside its fit; none where the page doesn't offer it. */
   reads?: CloserReads | undefined;
+  /** Each job's resume, tailored to it; none where the page doesn't offer it. */
+  tailorings?: Tailorings | undefined;
   /** Setup's resume step, for a job's fit where there's no profile to measure against. */
   resumeVisit: string;
   /** The country of the profile in use, for the other boards' searches; none without one. */
@@ -138,6 +141,7 @@ export function JobsPage({
   fitAgainst,
   postings,
   reads,
+  tailorings,
   resumeVisit,
   homeCountry,
 }: FeedServices) {
@@ -294,6 +298,7 @@ export function JobsPage({
       job={shown.jobs.find((each) => each.id === id) ?? 'gone'}
       fit={shown.fit}
       reads={reads}
+      tailorings={tailorings}
       resumeVisit={resumeVisit}
       postings={postings}
       readAt={shown.readAt}

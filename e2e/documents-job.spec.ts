@@ -5,7 +5,8 @@ import { putRecord } from './storage';
 /*
  * The Documents page for a job in the built dashboard, with no AI connected: its address opens it,
  * it leads with code's order of what the posting asks, and a change switched off is kept with the
- * job and the profile, so the page opened again is as it was left.
+ * job and the profile, so the page opened again is as it was left. The job's detail leads to it,
+ * and says so once it's tailored.
  */
 
 const JOB = {
@@ -106,4 +107,28 @@ test('a job’s page leads with what it asks, and keeps a change switched off', 
   await expect(page.getByText('1 of 2 in use')).toBeVisible();
   await expect(resume).toContainText('Radar navigation, Tidal modelling');
   await expect(skills.getByRole('switch', { name: 'Use this' })).not.toBeChecked();
+});
+
+test('a job’s detail leads to its resume, and says how it stands after', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', JOB);
+  await putRecord(page, 'fillfree', 'postings', POSTING);
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs/job-1`);
+  await page.reload();
+
+  const wayIn = page.getByRole('region', { name: 'Your resume for this job' });
+  await expect(wayIn).toContainText('Leads with what this job asks. You choose each change.');
+  await wayIn.getByRole('link', { name: 'Tailor my resume' }).click();
+  await expect(page).toHaveURL(/#\/documents\/job-1$/u);
+  await expect(page.getByRole('heading', { name: 'Harbour Pilot' })).toBeVisible();
+  await expect(page.getByText('2 of 2 in use')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Back to the job' }).click();
+  await expect(wayIn).toContainText('Tailored for this job: 2 of 2 changes in use.');
+  await expect(wayIn.getByRole('link', { name: 'Open your resume for this job' })).toBeVisible();
 });

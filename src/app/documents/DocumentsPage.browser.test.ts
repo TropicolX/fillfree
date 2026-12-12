@@ -79,6 +79,7 @@ function show(overrides: Partial<DocumentServices> = {}) {
       open: vi.fn(() => Promise.resolve(undefined)),
       ask: vi.fn(() => Promise.reject(new Error('Nothing is asked on this page.'))),
       choose: vi.fn(() => Promise.resolve(true)),
+      wayIn: vi.fn(() => Promise.resolve(undefined)),
     },
     storyNames: vi.fn(() => Promise.resolve(new Map<string, string>())),
     posting: vi.fn(() => Promise.resolve(undefined)),
