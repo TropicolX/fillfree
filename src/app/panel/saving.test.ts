@@ -66,14 +66,18 @@ describe('saving the job beside the panel', () => {
     expect(record?.stage).toBe('saved');
   });
 
-  it('asks the page in the tab it was given', async () => {
-    const asked: number[] = [];
-    const saving = savingIn(freshDb(), (tabId) => {
-      asked.push(tabId);
+  it('asks the page in the tab and frame it was given', async () => {
+    const asked: [number, string | undefined][] = [];
+    const saving = savingIn(freshDb(), (tabId, frame) => {
+      asked.push([tabId, frame]);
       return Promise.resolve({ job: JOB, address: ADDRESS });
     });
     await saving.save(7);
-    expect(asked).toEqual([7]);
+    await saving.save(7, 'board');
+    expect(asked).toEqual([
+      [7, undefined],
+      [7, 'board'],
+    ]);
   });
 
   it('says no pay where the page showed none', async () => {

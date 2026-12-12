@@ -5,13 +5,15 @@ import { browser } from 'wxt/browser';
 import { Highlighter, PanelLogo } from '../ui/components/Brand';
 import { Button } from '../ui/components/Button';
 import { EmptyState } from '../ui/components/States';
-import { linkedInJobAddress } from '../page/posting/linkedin-job';
 import type { AgentPanel, AgentShown } from './panel/agent-panel';
 import { AgentView } from './panel/AgentView';
 import type { Application } from './panel/application';
 import { ApplicationView } from './panel/ApplicationView';
 import { AskHere } from './panel/AskHere';
+import { JobSaved } from './panel/JobSaved';
 import type { Saving } from './panel/saving';
+import { SaveJobOffer } from './panel/SaveJobOffer';
+import { useSaveJob } from './panel/use-save-job';
 import styles from './panel.module.css';
 
 /**
@@ -71,6 +73,17 @@ export function SidePanel({
   useEffect(() => application.start(), [application]);
   const filling = seen.is === 'application' && seen.run.state === 'filling';
   const working = applying.state.is === 'starting' || applying.state.is === 'working';
+  // The job on a page fillfree reads by itself, to save, but not while anything fills it: after a
+  // run, whether it's kept is looked up again, as filling keeps its application.
+  const saved = useSaveJob(
+    saving,
+    applying.state.is === 'ready' &&
+      seen.is === 'application' &&
+      !filling &&
+      seen.address !== undefined
+      ? { tabId: seen.tabId, frame: seen.frame, address: seen.address }
+      : undefined,
+  );
   // "Stop" comes as "Fill it" or "Let fillfree apply" goes, and takes focus, so the keyboard
   // never loses its place.
   const stop = useRef<HTMLButtonElement>(null);
@@ -114,8 +127,6 @@ export function SidePanel({
         )}
         {applying.state.is === 'ready' && seen.is === 'ask' && (
           <AskHere
-            // Another job open starts afresh, from whether it's kept.
-            key={`${String(seen.tabId)} ${linkedInJobAddress(seen.page) ?? seen.page}`}
             tabId={seen.tabId}
             page={seen.page}
             saving={saving}
@@ -143,12 +154,20 @@ export function SidePanel({
             }}
           />
         )}
+        {/* Saved, the job takes the body's place until "Done". */}
+        {applying.state.is === 'ready' &&
+          seen.is === 'application' &&
+          saved.pressed.is === 'saved' && <JobSaved job={saved.pressed.job} onDone={saved.done} />}
         {applying.state.is === 'ready' &&
           seen.is !== 'elsewhere' &&
           seen.is !== 'looking' &&
-          seen.is !== 'ask' && (
+          seen.is !== 'ask' &&
+          saved.pressed.is !== 'saved' && (
             <ApplicationView
               seen={seen}
+              {...(seen.is === 'application' && saved.offered
+                ? { saveJob: <SaveJobOffer save={saved} surface="panel" site={seen.site} /> }
+                : {})}
               onFill={() => void application.fill()}
               {...(agent !== undefined &&
               seen.is === 'application' &&

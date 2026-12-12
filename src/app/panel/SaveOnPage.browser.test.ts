@@ -1,0 +1,163 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { ERRORS } from '../../errors/errors';
+import { DashboardAddress } from '../../errors/Failure';
+import { SidePanel } from '../SidePanel';
+import { field, panel, settled, TITLE } from './application-world';
+import type { Saved, SavedJob, Saving } from './saving';
+
+/*
+ * Saving the job on a page fillfree reads by itself, as a job board's: a made-up form at a
+ * made-up address, saved through a stand-in.
+ */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const DASHBOARD = 'chrome-extension://fillfree/dashboard.html';
+const ADDRESS = 'https://jobs.example/harbourline/deck-officer';
+
+const SAVED: SavedJob = {
+  id: 'a1',
+  title: TITLE,
+  company: 'Harbourline',
+  place: 'Harbourtown',
+};
+
+/** A stand-in for saving: what's kept at each address, what was asked, each save answered later. */
+function savingOf(kept: Record<string, string> = {}) {
+  const looked: string[] = [];
+  const asked: [number, string | undefined][] = [];
+  const answers: ((saved: Saved) => void)[] = [];
+  const saving: Saving = {
+    keptAt: (at) => {
+      looked.push(at);
+      return Promise.resolve(kept[at]);
+    },
+    save: (tabId, frame) => {
+      asked.push([tabId, frame]);
+      return new Promise((answer) => {
+        answers.push(answer);
+      });
+    },
+  };
+  const answer = (saved: Saved) => {
+    answers.at(-1)?.(saved);
+  };
+  return { saving, kept, looked, asked, answer };
+}
+
+/** The side panel, 380px wide, beside a made-up form at `ADDRESS`. */
+async function beside(saving: Saving) {
+  const made = panel([field('e1', 'First name')]);
+  made.world.beside = {
+    is: 'application',
+    tabId: 7,
+    frame: 'board',
+    title: TITLE,
+    fields: [field('e1', 'First name')],
+    address: ADDRESS,
+  };
+  const host = document.createElement('div');
+  host.style.width = '380px';
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(
+        DashboardAddress.Provider,
+        { value: DASHBOARD },
+        createElement(SidePanel, { application: made.app, saving, onAddResume: () => undefined }),
+      ),
+    );
+  });
+  await settled();
+  return made;
+}
+
+const heading = () => page.getByRole('heading', { level: 1 });
+const saveButton = () => page.getByRole('button', { name: 'Save this job' });
+
+describe('saving the job on a page fillfree reads by itself', () => {
+  it('offers “Save this job” under the page’s name, and shows the job saved in the body’s place', async () => {
+    const { saving, looked, asked, answer } = savingOf();
+    await beside(saving);
+
+    await expect.element(saveButton()).toBeVisible();
+    // Under the page's name, in its heading.
+    expect(saveButton().element().closest('header')).toBe(heading().element().closest('header'));
+    expect(looked).toEqual([ADDRESS]);
+
+    await saveButton().click();
+    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    // Read in the frame the form is in.
+    expect(asked).toEqual([[7, 'board']]);
+
+    answer({ is: 'saved', job: SAVED });
+    const said = page.getByRole('status').filter({ hasText: 'Saved to your applications.' });
+    await expect.element(said).toHaveFocus();
+    await expect
+      .element(page.getByRole('region', { name: TITLE }))
+      .toMatchTextContent(/Harbourline · Harbourtown/);
+    expect(heading().elements()).toHaveLength(0);
+
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect.element(heading()).toBeVisible();
+    const kept = page.getByRole('status').filter({ hasText: 'In your applications' });
+    await expect.element(kept).toHaveFocus();
+    await expect
+      .element(kept.getByRole('link', { name: 'Open it' }))
+      .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
+    expect(saveButton().elements()).toHaveLength(0);
+  });
+
+  it('says a job kept already is in their applications', async () => {
+    const { saving } = savingOf({ [ADDRESS]: 'a1' });
+    await beside(saving);
+
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
+      .toBeVisible();
+    expect(saveButton().elements()).toHaveLength(0);
+  });
+
+  it('says why it wasn’t saved, with its code and the site’s name, and keeps the button', async () => {
+    const { saving, answer } = savingOf();
+    await beside(saving);
+    await saveButton().click();
+    answer({ is: 'failed', error: ERRORS.jobUnsaved });
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save this job. Try again.');
+    await expect
+      .element(page.getByRole('link', { name: 'Report it' }))
+      .toHaveAttribute('href', `${DASHBOARD}#/report?code=E164&site=another+site&step=saving`);
+    await expect.element(saveButton()).toBeVisible();
+  });
+
+  it('looks again whether the job is kept once a run has filled the form', async () => {
+    const { saving, kept, looked } = savingOf();
+    await beside(saving);
+    await expect.element(saveButton()).toBeVisible();
+
+    // A run keeps the application as it fills.
+    kept[ADDRESS] = 'a1';
+    await userEvent.click(page.getByRole('button', { name: 'Fill it' }));
+
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
+      .toBeVisible();
+    expect(looked).toEqual([ADDRESS, ADDRESS]);
+  });
+});

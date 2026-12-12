@@ -24,12 +24,15 @@ export type Saved = { is: 'saved'; job: SavedJob } | { is: 'failed'; error: Erro
 export interface Saving {
   /** The ID of the application kept for the job at a page's address, known from it alone. */
   keptAt: (page: string) => Promise<string | undefined>;
-  /** Reads the job open in a tab and keeps it, with its posting and an application at Saved. */
-  save: (tabId: number) => Promise<Saved>;
+  /**
+   * Reads the job open in a tab and keeps it, with its posting and an application at Saved: in
+   * the frame named, where the job is in one, else in the tab's own page.
+   */
+  save: (tabId: number, frame?: string) => Promise<Saved>;
 }
 
 /** What the page's script reads of the job open on it, as `readPosting` answers. */
-type Read = (tabId: number) => Promise<{ job?: JobOnPage; address: string }>;
+type Read = (tabId: number, frame?: string) => Promise<{ job?: JobOnPage; address: string }>;
 
 /**
  * Saving into `db`, with `read` asking the page's script. Each way it fails is logged with its
@@ -38,10 +41,10 @@ type Read = (tabId: number) => Promise<{ job?: JobOnPage; address: string }>;
 export function savingIn(db: AppDb, read: Read): Saving {
   return {
     keptAt: async (page) => (await savedFor(db, page))?.id,
-    save: async (tabId) => {
+    save: async (tabId, frame) => {
       let posting: Awaited<ReturnType<Read>>;
       try {
-        posting = await read(tabId);
+        posting = await read(tabId, frame);
       } catch (error) {
         logger.warn(`Side panel: ${ERRORS.jobUnread.code}, the page didn’t read its job`, error);
         return { is: 'failed', error: ERRORS.jobUnread };

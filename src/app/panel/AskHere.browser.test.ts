@@ -145,6 +145,9 @@ describe('saving the job open on LinkedIn', () => {
 
     await userEvent.keyboard('{Enter}');
     await expect.element(state()).toMatchTextContent(/In your applications/);
+    // The line that says so takes the focus "Done" had, so the keyboard keeps its place.
+    await expect.element(state().getByRole('status')).toHaveFocus();
+    await expect.element(state().getByRole('status')).toMatchTextContent(/^In your applications/);
     await expect
       .element(state().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
@@ -189,6 +192,8 @@ describe('saving the job open on LinkedIn', () => {
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(saveButton().elements()).toHaveLength(0);
     expect(looked).toEqual([JOB_PAGE]);
+    // Found on a visit, it leaves the focus where it was.
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('offers nothing to save where no job is open', async () => {
@@ -245,5 +250,25 @@ describe('saving the job open on LinkedIn', () => {
     await expect.element(saveButton()).toBeVisible();
     expect(page.getByRole('status').elements()).toHaveLength(0);
     expect(looked).toEqual([JOB_PAGE, 'https://www.linkedin.com/jobs/view/4100000001/']);
+  });
+
+  it('drops a save that answers after another job opened', async () => {
+    const { application, see } = beside(asking(JOB_PAGE));
+    const { saving, answer } = savingOf();
+    draw(application, saving);
+    await saveButton().click();
+    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+
+    see(asking('https://www.linkedin.com/jobs/search/?currentJobId=4100000001'));
+    await expect.element(saveButton()).toBeVisible();
+    answer({ is: 'saved', job: SAVED });
+
+    // The job saved isn't the one open now: its "Save this job" stays.
+    await expect.element(saveButton()).toBeVisible();
+    await new Promise((done) => {
+      setTimeout(done, 100);
+    });
+    expect(page.getByRole('status').elements()).toHaveLength(0);
+    await expect.element(saveButton()).toBeVisible();
   });
 });

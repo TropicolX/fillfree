@@ -179,6 +179,7 @@ function Run({
   onChooseNoAi,
   onChangeNoAi,
   speech,
+  saveJob,
 }: ApplicationActions & { seen: Extract<Seen, { is: 'application' }> }) {
   const heading = useId();
   const forYou = useId();
@@ -248,6 +249,7 @@ function Run({
           <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
             {title.trim() || 'This application'}
           </h1>
+          {saveJob !== undefined && <div className={styles['save']}>{saveJob}</div>}
         </div>
         {fit !== undefined && <FitScore score={fit} strong={fit >= STRONG_FIT} />}
       </header>

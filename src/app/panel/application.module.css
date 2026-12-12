@@ -27,6 +27,11 @@
   font: var(--type-label);
 }
 
+/* "Save this job" under the page's name, a step further from it than the name's own lines. */
+.save {
+  margin-top: var(--space-2);
+}
+
 /* The page's own title, which can be long: it wraps, at any width. */
 .title {
   margin: 0;
