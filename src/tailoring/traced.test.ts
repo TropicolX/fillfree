@@ -36,6 +36,7 @@ const PLANNING = Profile.parse({
       highlights: ['Moved the depot’s rota onto Kubernetes'],
     },
   ],
+  education: [{ id: 'd1', institution: 'Leeds College', degree: 'Foundation degree' }],
   skills: [{ id: 's1', name: 'Python' }],
   projects: [{ id: 'q1', name: 'Rota Board', highlights: ['Shared the rota with 3 depots'] }],
 });
@@ -140,6 +141,10 @@ describe('the traceability check (SPEC 2.4)', () => {
     ]);
     expect(flagged('Certified planner of delivery routes')).toEqual([
       { kind: 'unsaid', what: 'Certified' },
+    ]);
+    // Each one, though the one before it is theirs.
+    expect(flagged('Route planner with a degree and a diploma', { part: 'summary' })).toEqual([
+      { kind: 'unsaid', what: 'diploma' },
     ]);
   });
 

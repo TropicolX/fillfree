@@ -35,9 +35,9 @@ const SIZES: readonly RegExp[] = [
   /\bstrategic(ally)?\b/i,
 ];
 
-/** A qualification: words they never say about themselves unless they hold one. */
+/** Qualifications: words they never say about themselves unless they hold one. */
 const QUALIFICATIONS =
-  /\b(bachelor|master|doctorate|ph\.?d|mba|degree|diploma|certified|licensed|chartered)\b/i;
+  /\b(bachelor|master|doctorate|ph\.?d|mba|degree|diploma|certified|licensed|chartered)\b/gi;
 
 /** Each sentence of a line, so a capital starting one isn't taken for a name. */
 const sentencesOf = (line: string) => line.split(/(?<=[.!?:;])\s+|\n+/);
@@ -89,8 +89,8 @@ function unsaid(line: string, said: string, terms: readonly Term[]): Missing[] {
   const asked = terms
     .filter((term) => key.includes(` ${term.key} `) && !theirs.includes(` ${term.key} `))
     .map(({ shown }) => shown);
-  const qualification = QUALIFICATIONS.exec(line)?.[0];
-  return [...names, ...asked, ...(qualification === undefined ? [] : [qualification])]
+  const qualifications = [...line.matchAll(QUALIFICATIONS)].map(([words]) => words);
+  return [...names, ...asked, ...qualifications]
     .filter((words) => !holds(said, words))
     .map((what) => ({ kind: 'unsaid', what, in: (fact) => holds(fact, what) }));
 }
