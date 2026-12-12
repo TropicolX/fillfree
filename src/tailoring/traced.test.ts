@@ -82,6 +82,7 @@ const STORY = BankEntry.parse({
   facts: [
     { id: 'f1', text: 'cut late deliveries by 30%', confirmed: true },
     { id: 'f2', text: 'saved 200 hours a year', confirmed: false },
+    { id: 'f3', text: 'rebuilt the night rota by hand', confirmed: false },
   ],
 });
 
@@ -152,7 +153,29 @@ describe('the traceability check (SPEC 2.4)', () => {
     expect(flagged('Trained 6 new planners on delivery routes')).toEqual([]);
     expect(flagged('Planned routes for a night shift of 14 pickers')).toEqual([
       { kind: 'figure', what: '14' },
+      { kind: 'more', what: 'shift, pickers' },
     ]);
+  });
+
+  it('flags a line saying more than what’s true there, in words of its own', () => {
+    expect(flagged('Planned delivery routes for the depot', DISPATCHER)).toEqual([
+      { kind: 'more', what: 'planned, delivery, routes' },
+    ]);
+    // A summary describing them in words they never used is a claim about them, so it's flagged
+    // for them to judge; their own words, reordered, aren't.
+    const summary: Place = { part: 'summary' };
+    expect(flagged('Route planner. Known for calm rotas.', summary)).toEqual([
+      { kind: 'more', what: 'known, calm' },
+    ]);
+    expect(flagged('Reliable, detail-minded route planner', summary)).toEqual([
+      { kind: 'more', what: 'reliable, detail-minded' },
+    ]);
+    expect(flagged('Keeps a fleet on time as a route planner', summary)).toEqual([]);
+    // A word or two of its own is saying the same thing another way.
+    expect(flagged('Mapped delivery routes for 40 drivers across three depots')).toEqual([]);
+    expect(
+      flagged('Mapped and charted delivery routes for 40 drivers across three depots'),
+    ).toEqual([]);
   });
 
   it('holds a line to the profile as given, not an older copy kept with the rest', () => {
@@ -188,18 +211,23 @@ describe('the traceability check (SPEC 2.4)', () => {
     // Under another job, the story's facts aren't what's true there.
     expect(flagged('Cut late deliveries by 30% after the depot flooded', DISPATCHER)).toEqual([
       { kind: 'figure', what: '30%' },
+      { kind: 'more', what: 'cut, late, deliveries, flooded' },
+    ]);
+    // Drawn from an unconfirmed fact with no figure in it: its words alone.
+    expect(flagged('Rebuilt the night rota by hand')).toEqual([
+      { kind: 'unconfirmed', what: 'rebuilt, rota, hand', fact: 'rebuilt the night rota by hand' },
     ]);
   });
 
   it('checks a first word as a name only by an inner capital, and flags each once', () => {
-    expect(flagged('SQL reports for 40 drivers. TideLog rotas too.')).toEqual([
+    expect(flagged('SQL routes for 40 drivers. TideLog routes too.')).toEqual([
       { kind: 'unsaid', what: 'SQL' },
       { kind: 'unsaid', what: 'TideLog' },
     ]);
     expect(flagged('Planned routes on one tool: Kubernetes')).toEqual([
       { kind: 'unsaid', what: 'Kubernetes' },
     ]);
-    expect(flagged('Route planner. Known for calm rotas.', { part: 'summary' })).toEqual([]);
+    expect(flagged('Route planner. Keeps a fleet on time.', { part: 'summary' })).toEqual([]);
     expect(flagged('Planned 45 routes, then 45 more')).toEqual([{ kind: 'figure', what: '45' }]);
     expect(flagged('One of three planners of delivery routes for 40 drivers')).toEqual([]);
     expect(flagged('Planned Northwind’s routes for 40 drivers, as I’m asked')).toEqual([]);
