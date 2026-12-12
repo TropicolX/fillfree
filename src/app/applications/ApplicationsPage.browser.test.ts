@@ -12,6 +12,7 @@ import type { Live } from '../live';
 import type { AllowanceToday } from './allowance-words';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { Card } from './board';
+import type { Moving } from './board-moves';
 import type { Standing } from '../../bank/standing';
 import type { StartAsking } from './BeforeStart';
 import type { QueueActions } from './queue-actions';
@@ -44,6 +45,12 @@ const queued = (id: string, title: string, over: Partial<QueueItem>): Lined => (
   }),
   company: 'Northwind Freight',
 });
+
+/** The board's moves, which nothing here makes. */
+const unmoved: Moving = {
+  move: () => Promise.reject(new Error('Not moved here.')),
+  putBack: () => Promise.reject(new Error('Not moved here.')),
+};
 
 /** The queue as the page reads it: fixed, or nothing yet. */
 const fixed = <T>(value: T): Live<T> => ({
@@ -172,6 +179,7 @@ function show(
         createElement(ApplicationsPage, {
           queue: fixed(lined),
           board: fixed<readonly Card[]>([]),
+          moving: unmoved,
           control,
           actions,
           asking,
@@ -226,6 +234,7 @@ describe('the Applications page', () => {
         createElement(ApplicationsPage, {
           queue: fixed([queued('1', 'Fleet Planner', { state: 'running', notBefore: NOW + 300 })]),
           board: fixed<readonly Card[]>([]),
+          moving: unmoved,
           control: switching({ on: true }).control,
           actions: goingOn().actions,
           asking: askingOf().asking,
@@ -444,6 +453,7 @@ describe('the Applications page', () => {
         createElement(ApplicationsPage, {
           queue,
           board: fixed<readonly Card[]>([]),
+          moving: unmoved,
           control: switching({ on: true }).control,
           actions: goingOn().actions,
           asking: askingOf().asking,

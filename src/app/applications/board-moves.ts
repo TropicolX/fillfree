@@ -1,0 +1,52 @@
+import { ERRORS, withCode } from '../../errors/errors';
+import { logger } from '../../lib/logger';
+import type { Stage } from '../../tracker/record';
+import type { RecordsRepository } from '../../tracker/records-repository';
+import type { ToastMessage } from '../../ui/components/Toast';
+import { STAGE_NAMES } from './board';
+
+/* A card moved on the tracker's board, said in a toast with "Undo". */
+
+/** Moving an application, and putting it back as it was. */
+export type Moving = Pick<RecordsRepository, 'move' | 'putBack'>;
+
+/** Where a card stands once it's moved or put back, for focus to follow it there. */
+export interface Settled {
+  id: string;
+  stage: Stage;
+}
+
+/**
+ * Moves an application to `to` and says so, with "Undo"; where it can't be kept, says that, and
+ * it stays where it was. "Undo" puts it back where and as it was, unless it changed after the
+ * move, as the agent sending it would.
+ */
+export async function moveCard(
+  moving: Moving,
+  id: string,
+  to: Stage,
+  { say, settled }: { say: (message: ToastMessage) => void; settled: (at: Settled) => void },
+): Promise<void> {
+  let moved: Awaited<ReturnType<Moving['move']>>;
+  try {
+    moved = await moving.move(id, to);
+  } catch (error) {
+    logger.error('Applications: a move on the board couldn’t be kept', error);
+    say({ text: withCode(ERRORS.moveUnkept) });
+    return;
+  }
+  // Gone from the tracker since the board was read: the board reads it gone.
+  if (moved === undefined) return;
+  const { before } = moved;
+  settled({ id, stage: to });
+  const undo = async () => {
+    try {
+      if (await moving.putBack(moved)) settled({ id, stage: before.stage });
+      else say({ text: 'It changed after the move, so it stays where it is.' });
+    } catch (error) {
+      logger.error('Applications: a move on the board couldn’t be undone', error);
+      say({ text: withCode(ERRORS.moveUndone), undo });
+    }
+  };
+  say({ text: `Moved to ${STAGE_NAMES[to]}.`, undo });
+}

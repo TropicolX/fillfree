@@ -149,6 +149,15 @@
   outline-color: transparent;
 }
 
+/*
+ * Its ring is React Aria's alone, which knows a pointer was last used. Focus a script moves to a
+ * link after a click can still match the browser's own :focus-visible, which would draw base.css's
+ * ring round the whole target, a circle round a word such as "Move".
+ */
+.link:focus-visible:not([data-focus-visible]) {
+  outline-color: transparent;
+}
+
 /* The words' box, with room under them for the underline inside the ring. */
 .words {
   padding-block: var(--space-0-75);

@@ -2,11 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Highlighter } from '../../ui/components/Brand';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState } from '../../ui/components/States';
+import { Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import shell from '../shell.module.css';
 import type { AllowanceToday } from './allowance-words';
 import type { Card } from './board';
 import { BoardSection } from './BoardSection';
+import type { Moving } from './board-moves';
 import type { StartAsking } from './BeforeStart';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
@@ -22,6 +24,7 @@ import type { Lined } from './queue-view';
 export function ApplicationsPage({
   queue,
   board,
+  moving,
   control,
   actions,
   asking,
@@ -31,6 +34,8 @@ export function ApplicationsPage({
   queue: Live<readonly Lined[] | undefined>;
   /** Every application as its card on the board, read again as they change (`boardView`). */
   board: Live<readonly Card[] | 'unread' | undefined>;
+  /** Moving an application on the board, and putting it back with "Undo". */
+  moving: Moving;
   /** Starting and stopping the queue. */
   control: QueueControl;
   /** The person's ways on with an application that needs them. */
@@ -124,8 +129,9 @@ export function ApplicationsPage({
         />
       )}
       {(typeof cards !== 'object' || cards.length > 0) && (
-        <BoardSection cards={cards} now={current} />
+        <BoardSection cards={cards} now={current} moving={moving} />
       )}
+      <Toasts />
     </div>
   );
 }
