@@ -20,6 +20,7 @@ import { readZipEntry } from '../../resume/zip';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import { NO_LETTERS } from './letters.fixture';
 import type { Tailorings } from './tailorings';
 
 /*
@@ -87,6 +88,7 @@ function show(overrides: Partial<DocumentServices> = {}) {
     job: vi.fn(() => Promise.resolve(undefined)),
     tailorings: tailoredTo(vi.fn(() => Promise.resolve([]))),
     storyNames: vi.fn(() => Promise.resolve(new Map<string, string>())),
+    letters: NO_LETTERS,
     posting: vi.fn(() => Promise.resolve(undefined)),
     ...overrides,
   };

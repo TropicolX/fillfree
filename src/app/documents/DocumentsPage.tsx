@@ -15,12 +15,14 @@ import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { ProfileName } from '../profile/changes';
-import { useOpen } from '../router';
+import { useOpen, usePart } from '../router';
 import type { ForAJob, Tailorings } from './tailorings';
 import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
 import { ForJobs } from './ForJobs';
+import { JobLetter } from './JobLetter';
 import { JobResume } from './JobResume';
+import type { Letters } from './letters';
 import { ResumeView } from './ResumeView';
 import { TemplatePicker } from './TemplatePicker';
 
@@ -50,6 +52,8 @@ export interface DocumentServices {
   posting: (jobId: string) => Promise<KeptPosting | undefined>;
   /** Each job's resume, tailored to it and kept. */
   tailorings: Tailorings;
+  /** Each job's cover letter, kept as they left it. */
+  letters: Letters;
   /** Each story's name, by its entry's id, as the Stories page names it. */
   storyNames: () => Promise<ReadonlyMap<string, string>>;
 }
@@ -106,11 +110,16 @@ async function opening({
 
 const yet = <Highlighter size="title">yet.</Highlighter>;
 
-/** The Documents page: a job's resume where its address names one, else the profile's. */
+/**
+ * The Documents page: where its address names a job, the job's resume, or its cover letter where
+ * it names that; else the profile's resume.
+ */
 export function DocumentsPage(services: DocumentServices) {
   const jobId = useOpen();
-  return jobId === undefined ? (
-    <ProfileResume {...services} />
+  const part = usePart();
+  if (jobId === undefined) return <ProfileResume {...services} />;
+  return part === 'letter' ? (
+    <JobLetter key={jobId} jobId={jobId} {...services} />
   ) : (
     <JobResume key={jobId} jobId={jobId} {...services} />
   );

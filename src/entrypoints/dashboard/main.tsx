@@ -43,6 +43,7 @@ import { runtimeTransport } from '../../messaging/transports';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { newJobs } from '../../app/new-jobs';
+import { letters } from '../../app/documents/letters';
 import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
 import { fitInUse } from '../../app/feed/fit-scores';
@@ -72,6 +73,8 @@ import { questionsOf } from '../../boards/questions';
 import { whereIsJob } from '../../boards/where';
 import { KeptReads } from '../../jobs/fit/kept-reads';
 import { KeptTailorings } from '../../tailoring/kept-tailorings';
+import { KeptLetters } from '../../letters/kept-letters';
+import { lettersIn } from '../../letters/letter-change';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
 import { browserOf } from '../../report/report';
 import { exportData, importData } from '../../storage/backup';
@@ -81,7 +84,7 @@ import { SettingsRepository } from '../../storage/settings';
 import { RecordsRepository } from '../../tracker/records-repository';
 import { ChangesRepository } from '../../writing/changes-repository';
 import { fromOpenEntries } from '../../writing/draft-change';
-import { voiceFor, withChoice } from '../../writing/voice';
+import { voiceFor, voiceLines, withChoice } from '../../writing/voice';
 import { applyTheme, resolveTheme } from '../../ui/theme';
 import '../../ui/fonts.css';
 import '../../ui/tokens.css';
@@ -129,6 +132,12 @@ const READING_TAKES_AT_MOST = 60_000;
  * twice what a read does. Past it, the tailoring says it failed and offers to try again.
  */
 const TAILORING_TAKES_AT_MOST = 120_000;
+
+/**
+ * The longest their AI may take to write a cover letter, retries and all: it writes about what a
+ * tailoring does, and its tell-tales are rewritten after. Past it, the letter says it failed.
+ */
+const LETTER_TAKES_AT_MOST = 120_000;
 
 /** Where the day of a backup just restored waits, across the reload that follows it. */
 const RESTORED = 'fillfree:restored';
@@ -259,6 +268,37 @@ async function start() {
     takesAtMost: TAILORING_TAKES_AT_MOST,
     kept: new KeptTailorings(getDb()),
   });
+  // Each job's cover letter: written with how they write under the profile and their last two
+  // letters, and what they make of each kept to teach the next.
+  const lettersForJobs = letters({
+    inUse,
+    profile: async (profileId) => (await readProfile(profileStores, profileId))?.profile,
+    profiles: () => profileStores.profiles.list(),
+    entries: () => getDb().bank.toArray(),
+    job: (jobId) => getDb().jobs.get(jobId),
+    posting: (jobId) => getDb().postings.get(jobId),
+    voice: async (profile, entries) => {
+      const [under, chosen] = await Promise.all([
+        changed.under(profile.id),
+        settings.get('voiceChosen'),
+      ]);
+      const theirs = fromOpenEntries(under, entries).map(({ filled }) => filled);
+      return voiceLines(voiceFor(profile, entries, theirs), chosen);
+    },
+    changes: async (profileId) => {
+      const [under, entries] = await Promise.all([
+        changed.under(profileId),
+        getDb().bank.toArray(),
+      ]);
+      return lettersIn(fromOpenEntries(under, entries));
+    },
+    learn: (jobId, profileId, change) => changed.keepLetter(jobId, profileId, change),
+    ais: aisNow,
+    models: modelsNow,
+    ask: askedOnAPage,
+    takesAtMost: LETTER_TAKES_AT_MOST,
+    kept: new KeptLetters(getDb()),
+  });
   // Each typeface resumes are set in, read the first time the Documents page asks for it.
   const typefaceFaces = documentFaces();
   const pages = pagesFor({
@@ -307,6 +347,7 @@ async function start() {
       job: (jobId) => getDb().jobs.get(jobId),
       posting: (jobId) => getDb().postings.get(jobId),
       tailorings: resumesForJobs,
+      letters: lettersForJobs,
       storyNames: async () =>
         new Map((await bank.onShelf('stories')).map((story) => [story.id, nameOf(story)])),
     },

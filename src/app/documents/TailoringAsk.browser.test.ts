@@ -20,6 +20,7 @@ import { FLOOD, PARTS, PLANNER } from '../../tailoring/tailor.fixture';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import { NO_LETTERS } from './letters.fixture';
 import { tailorings } from './tailorings';
 
 /*
@@ -146,6 +147,7 @@ function show({
     posting: () => Promise.resolve(posting),
     tailorings: made,
     storyNames: () => Promise.resolve(new Map([[FLOOD.id, 'The flooded depot']])),
+    letters: NO_LETTERS,
   };
   const render = () => {
     location.hash = '#/documents/job-1';

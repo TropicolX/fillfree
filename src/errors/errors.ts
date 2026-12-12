@@ -260,6 +260,23 @@ export const ERRORS = {
       'The Documents page for a job couldn’t read the job, the profile, the typefaces or the tailoring kept for them.',
     words: 'fillfree couldn’t show this job’s resume. Reload the page to try again.',
   },
+  letterUnshown: {
+    code: 'E146',
+    cause:
+      'The cover letter page for a job couldn’t read the job, the profile, its posting or the letter kept for them.',
+    words: 'fillfree couldn’t show this job’s cover letter. Reload the page to try again.',
+  },
+  letterUnkept: {
+    code: 'E147',
+    cause:
+      'Words typed in a cover letter couldn’t be kept, so they hold only until the page is left.',
+    words: 'fillfree couldn’t keep your letter’s last words. They hold until you leave this page.',
+  },
+  letterUnopened: {
+    code: 'E148',
+    cause: 'A profile chosen on a job’s cover letter page, or its letter, couldn’t be read.',
+    words: 'fillfree couldn’t show that profile’s letter. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

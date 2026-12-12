@@ -1,0 +1,100 @@
+import { expect, test } from './fixtures';
+import { putSetting } from './onboarding-steps';
+import { putRecord } from './storage';
+
+/*
+ * A job's cover letter page in the built dashboard, with no AI connected: its address opens it,
+ * the letter is theirs to write, and what they type is kept, so the page opened again has it.
+ */
+
+const JOB = {
+  id: 'job-1',
+  createdAt: 1,
+  updatedAt: 1,
+  source: 'lever',
+  sourceId: 'practice-studio/1',
+  title: 'Harbour Pilot',
+  company: 'Practice Studio',
+  place: 'Ystad, Sweden',
+  listing: 'https://jobs.lever.co/practice-studio/1',
+  application: { state: 'unknown' },
+  alsoOn: [],
+};
+
+const POSTING = {
+  jobId: 'job-1',
+  from: 'lever|practice-studio/1',
+  stamp: '0'.repeat(64),
+  reader: 2,
+  parts: [{ headings: ['What you bring'], lines: ['Tidal modelling for the night crossings'] }],
+};
+
+const PROFILE = {
+  id: 'profile-for-pilotage',
+  createdAt: 1,
+  updatedAt: 1,
+  name: 'Pilotage roles',
+  contact: {
+    fullName: 'Linnea Haverkamp',
+    email: 'linnea@example.com',
+    phone: '',
+    location: { city: 'Ystad', region: '', country: 'Sweden', postalCode: '' },
+  },
+  headline: 'Harbour pilot',
+  summary: '',
+  links: [],
+  experience: [
+    {
+      id: 'role-1',
+      company: 'Harbour Ferries',
+      title: 'Deck Officer',
+      location: '',
+      start: null,
+      end: null,
+      current: false,
+      summary: '',
+      highlights: ['Ran tidal modelling for night sailings'],
+    },
+  ],
+  education: [],
+  skills: [],
+  projects: [],
+  certifications: [],
+  languages: [],
+};
+
+test('a job’s cover letter opens at its address, and keeps what they write', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', JOB);
+  await putRecord(page, 'fillfree', 'postings', POSTING);
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1/letter`);
+  await page.reload();
+
+  await expect(page.getByText('Your cover letter for')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Harbour Pilot' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Connect an AI' })).toBeVisible();
+  const greeting = page.getByRole('textbox', { name: 'Greeting', exact: true });
+  await expect(greeting).toHaveValue('Dear hiring team at Practice Studio,');
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveValue('Linnea Haverkamp');
+
+  const words = 'I run the tidal modelling for our night sailings.';
+  await page.getByRole('textbox', { name: 'Paragraph 1' }).fill(words);
+  await greeting.fill('Dear Practice Studio team,');
+  // Kept as the page is left, before the half second it waits for more keys.
+  await page.getByRole('link', { name: 'Back to the job' }).click();
+  await expect(page).toHaveURL(/#\/jobs\/job-1$/u);
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1/letter`);
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Paragraph 1' })).toHaveValue(words);
+  await expect(greeting).toHaveValue('Dear Practice Studio team,');
+  // A letter of their own: they write it, so nothing says what changing it teaches.
+  await expect(
+    page.getByText('What you write here is kept with this job as you type.'),
+  ).toBeVisible();
+});
