@@ -35,7 +35,8 @@ interface Shown {
   readonly inUse: string;
   /** Whose letter it is: their name and contact details head it as it prints. */
   readonly profile: Profile;
-  readonly faces: FacesByTypeface;
+  /** None where they can't be read: the sheet says so, and the letter is still theirs to write. */
+  readonly faces: FacesByTypeface | undefined;
   /** The template their resume is in, which the letter follows. */
   readonly template: TemplateId;
 }
@@ -60,7 +61,10 @@ async function openingFor(jobId: string, reads: Reads, profileId?: string) {
     reads.job(jobId),
     reads.list(),
     reads.read(),
-    everyFaces(reads.faces),
+    everyFaces(reads.faces).catch((error: unknown) => {
+      logger.warn('Documents: the fonts a letter prints in couldn’t be read', error);
+      return undefined;
+    }),
     // A template that can't be read is Plain, the one each profile starts with.
     reads.chosenTemplate().catch((error: unknown): TemplateId => {
       logger.warn('Documents: the chosen template couldn’t be read', error);

@@ -21,9 +21,10 @@ import { lackingIn, lackingWords, nameOf } from './resume-words';
  * is chosen on the resume; the letter follows it.
  */
 
-/** A letter set in a template: what's set, its pages, and the characters its faces lack. */
+/** A letter set in a template: what's set, its pages, the faces and the characters they lack. */
 interface SetPages {
   readonly letter: SetResume;
+  readonly faces: FacesByTypeface;
   readonly pages: readonly Page[];
   readonly missing: readonly string[];
 }
@@ -56,14 +57,16 @@ export function LetterSheet({
   /** The letter's words as they are on the page. */
   words: Words;
   template: TemplateId;
-  faces: FacesByTypeface;
+  /** None where they can't be read, and it can't be set. */
+  faces: FacesByTypeface | undefined;
   save: (name: string, bytes: Uint8Array, type: string) => void;
 }) {
   const set = useMemo((): SetPages | undefined => {
+    if (faces === undefined) return undefined;
     try {
       const letter = setLetter(template, profile, textOf(words), faces);
       const { pages } = pagesOf(letter.layout, letter.flows);
-      return { letter, pages, missing: lackingIn(pages) };
+      return { letter, pages, faces, missing: lackingIn(pages) };
     } catch (error) {
       logger.error('Documents: a cover letter couldn’t be set to print', error);
       return undefined;
@@ -87,7 +90,7 @@ export function LetterSheet({
           <Printed
             set={set.letter}
             pages={set.pages}
-            faces={faces}
+            faces={set.faces}
             summary={letterSummaryOf(TEMPLATES[template].name, set.pages, wordCountOf(words.words))}
             title={title}
             fileName={(kind) => letterFileNameOf(title, kind)}

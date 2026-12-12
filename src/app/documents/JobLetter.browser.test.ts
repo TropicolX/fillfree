@@ -10,10 +10,10 @@ import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
 import type { Faces } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
 import { Job } from '../../jobs/job';
-import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { KeptPosting } from '../../jobs/postings';
 import { KeptLetters, type ToKeep } from '../../letters/kept-letters';
 import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import '../../ui/base.css';
@@ -117,8 +117,8 @@ interface World {
   db?: AppDb;
   /** The template their resume is in; null where it can't be read. */
   template?: TemplateId | null;
-  /** The faces its template is set in. */
-  faces?: Faces;
+  /** The faces its template is set in; null where they can't be read. */
+  faces?: Faces | null;
   save?: DocumentServices['save'];
 }
 
@@ -168,7 +168,10 @@ async function show({
     read: () => Promise.resolve(inUse ?? null),
     list: () => Promise.resolve(profiles.map(({ id, name }) => ({ id, name }))),
     open: (id) => Promise.resolve(named(id) ?? null),
-    faces: () => Promise.resolve(faces),
+    faces: () =>
+      faces === null
+        ? Promise.reject(new Error('The fonts can’t be read.'))
+        : Promise.resolve(faces),
     chosenTemplate: () =>
       template === null
         ? Promise.reject(new Error('The template can’t be read.'))
@@ -601,5 +604,51 @@ describe('a job’s cover letter as it prints', () => {
     } finally {
       restore();
     }
+  });
+
+  it('says where its fonts can’t be read, logs why, and the letter stays to write', async () => {
+    const lines: { level: LogLevel; message: string }[] = [];
+    const restore = setLogSink((level, message) => lines.push({ level, message }));
+    try {
+      await show({ kept: WRITTEN, faces: null });
+      await expect
+        .element(
+          page.getByText(
+            'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
+          ),
+        )
+        .toBeVisible();
+      expect(sheets().elements()).toHaveLength(0);
+      await expect.element(part('Paragraph 1')).toBeEnabled();
+      expect(lines).toContainEqual({
+        level: 'warn',
+        message: 'Documents: the fonts a letter prints in couldn’t be read',
+      });
+    } finally {
+      restore();
+    }
+  });
+
+  it('says there’s no posting to write to where its fonts can’t be read either', async () => {
+    await show({ posting: null, faces: null });
+    await expect
+      .element(
+        page.getByText(
+          'Its posting hasn’t been read yet, so there’s nothing to write a letter to.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it('says there’s no profile to write from where its fonts can’t be read either', async () => {
+    await show({ profiles: [], faces: null });
+    await expect
+      .element(
+        page.getByText(
+          'Add your resume on the Profiles page, and a cover letter can be written for this ' +
+            'job here.',
+        ),
+      )
+      .toBeVisible();
   });
 });
