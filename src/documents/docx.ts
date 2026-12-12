@@ -2,7 +2,7 @@ import { BLACK } from './colours';
 import { escaped, filesOf, FIRST_LINK, fontsOf, R, W, XML } from './docx-package';
 import { depthOf, type Block, type Ends, type Frame, type Paragraph } from './flow';
 import type { Face } from './fonts';
-import type { Colour, Run } from './lines';
+import { linesOf, type Colour, type Run } from './lines';
 import type { Fill, Layout } from './pages';
 import { addressOf, rgbOf } from './pdf';
 import type { SetResume } from './plain';
@@ -65,6 +65,27 @@ const visible = (runs: readonly Run[] | undefined): boolean =>
   (runs ?? []).some(({ text }) => text.trim() !== '');
 
 /**
+ * A paragraph as Word can set it. A marker its width can't hold on one line, as a long skill
+ * category in Timeline's column, is broken in that width in the PDF, beside its text; a Word
+ * paragraph can't set two things side by side, so the marker goes on its own line above the text,
+ * kept with it.
+ */
+function inWord(block: Paragraph): Paragraph[] {
+  const room = block.markerWidth ?? 0;
+  if (!visible(block.marker) || !(room > 0) || linesOf(block.marker ?? [], room).length < 2) {
+    return [block];
+  }
+  const marker: Paragraph = {
+    kind: 'paragraph',
+    runs: block.marker ?? [],
+    leading: block.leading,
+    keepWithNext: true,
+    inset: block.markerAt ?? 0,
+  };
+  return [marker, { ...block, marker: [] }];
+}
+
+/**
  * A flow's blocks as Word paragraphs, each with the space above it. Space at the flow's top is
  * dropped, as at a frame's, and a paragraph with no words is left out, as a PDF sets none.
  */
@@ -81,13 +102,15 @@ function itemsOf(blocks: readonly Block[], width: number, band: Band | undefined
       if (last !== undefined) last.rule = { thickness: block.thickness, colour, space };
       space = 0;
     } else if (block.kind === 'ends' || visible(block.runs)) {
-      items.push({
-        block,
-        width,
-        before: items.length === 0 ? 0 : space,
-        ...(band === undefined ? {} : { band }),
-      });
-      space = 0;
+      for (const each of block.kind === 'ends' ? [block] : inWord(block)) {
+        items.push({
+          block: each,
+          width,
+          before: items.length === 0 ? 0 : space,
+          ...(band === undefined ? {} : { band }),
+        });
+        space = 0;
+      }
     }
   }
   return items;

@@ -157,7 +157,8 @@ describe('a set resume as a Word file', () => {
       paragraph([run('Trained 12 new deck cadets.')], { inset: 12, marker: [run('•')] }),
       paragraph([run('Deck officer')], {
         inset: 112,
-        marker: [run('May 2019 – May 2024')],
+        // As Timeline sets them, at a size its column holds.
+        marker: [run('May 2019 – May 2024', { size: 9.5 })],
         markerWidth: 100,
       }),
       paragraph([run('Deck officer')], { inset: 112, marker: [], markerWidth: 100 }),
@@ -172,6 +173,26 @@ describe('a set resume as a Word file', () => {
     expect(undated).toContain('<w:ind w:left="2240"/>');
     expect(undated).not.toContain('<w:tabs>');
     expect(undated).not.toContain(TAB);
+  });
+
+  it('sets a marker its column can’t hold on its own line, kept with its text', async () => {
+    const [marker, text] = await paragraphsOf([
+      paragraph([run('Pilotage, Radar navigation')], {
+        inset: 112,
+        marker: [run('Navigation and bridge resource management', { face: bold })],
+        markerWidth: 100,
+      }),
+    ]);
+
+    // The PDF breaks it in the column; Word can't set two things side by side in a paragraph.
+    expect(marker).toContain('<w:keepNext/>');
+    expect(marker).not.toContain('<w:ind');
+    expect(marker).not.toContain(TAB);
+    expect(marker).toContain('Navigation and bridge resource management</w:t></w:r></w:p>');
+    expect(text).toContain('<w:spacing w:before="0"');
+    expect(text).toContain('<w:ind w:left="2240"/>');
+    expect(text).not.toContain(TAB);
+    expect(text).toContain('Pilotage, Radar navigation</w:t></w:r></w:p>');
   });
 
   it('shades a paragraph’s band to the column’s left edge, its pad above and below', async () => {
