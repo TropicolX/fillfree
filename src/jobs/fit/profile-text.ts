@@ -32,7 +32,11 @@ function inWords(date: string | null): string | undefined {
 }
 
 /** When something ran, in words: "March 2019 to now", "2015 to 2018"; nothing where neither's known. */
-function span(start: string | null, end: string | null, current = false): string | undefined {
+export function span(
+  start: string | null,
+  end: string | null,
+  current = false,
+): string | undefined {
   const from = inWords(start);
   const to = current ? 'now' : inWords(end);
   if (from === undefined && to === undefined) return undefined;
@@ -40,7 +44,7 @@ function span(start: string | null, end: string | null, current = false): string
 }
 
 /** A line of parts that are there, apart from those that aren't: "Fleet Planner, Harbour Ferries". */
-const joined = (parts: readonly (string | undefined)[], by: string): string =>
+export const joined = (parts: readonly (string | undefined)[], by: string): string =>
   parts.filter((part): part is string => part !== undefined && part.trim() !== '').join(by);
 
 /** The profile as text, a line each, where `now` is when its years of work are counted to. */
