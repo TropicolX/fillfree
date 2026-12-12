@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { describeError } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
@@ -85,16 +85,25 @@ export function LetterView({
   here,
   letters,
   select,
+  printed,
   onGone,
 }: {
   here: LetterHere;
   letters: Letters;
   /** The select of profiles, under the lead, where there's more than one. */
   select?: ReactNode;
+  /** The letter as it prints, under it, given its words as they are on the page. */
+  printed?: (words: Words) => ReactNode;
   /** Where the job, its posting's words or the profile went while it was open. */
   onGone: () => void;
 }) {
   const [shown, setShown] = useState<Shown>({ letter: here.letter, changed: here.changed });
+  /** The words on the page, for the letter as it prints: set again once typing lets it. */
+  const [words, setWords] = useState<Words>(() => ({
+    frame: here.letter.frame,
+    words: here.letter.paragraphs.map((paragraph) => paragraph.words),
+  }));
+  const printing = useDeferredValue(words);
   /** What writing it would be now, or why it can't be, as it was last read. */
   const [can, setCan] = useState<Can>(() => canOf(here));
   const [step, setStep] = useState<Step>({ step: 'settled' });
@@ -298,8 +307,10 @@ export function LetterView({
           );
         }}
         onType={typed}
+        onWords={setWords}
       />
       {under && ask}
+      {printed?.(printing)}
       <VisuallyHidden>
         <p role="status">{landed}</p>
       </VisuallyHidden>

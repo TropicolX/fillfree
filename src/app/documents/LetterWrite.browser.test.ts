@@ -624,6 +624,21 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
     await expect.element(writeButton('Write it again')).toBeVisible();
   });
 
+  it('prints it as it is: a paragraph written again, put back, or the whole of it', async () => {
+    const [opening, , closing] = WRITTEN.paragraphs;
+    if (opening === undefined || closing === undefined) throw new Error('It has three.');
+    await written({ script: [WRITTEN, AGAIN, { paragraphs: [opening, closing] }] });
+    const counted = (words: number) =>
+      page.getByText(new RegExp(` · ${String(words)} words$`, 'u'));
+    await expect.element(counted(29)).toBeVisible();
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(counted(31)).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(counted(29)).toBeVisible();
+    await userEvent.click(writeButton('Write it again'));
+    await expect.element(counted(19)).toBeVisible();
+  });
+
   it('says under it why it was flagged, till what it’s about is out of its words', async () => {
     await written({ script: [WRITTEN, AGAIN] });
     await userEvent.click(paragraphAgain(2));

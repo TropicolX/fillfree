@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Offer } from '../../ai/offer';
-import { againLandedWords, againPriceWords } from './letter-words';
+import { A4, LETTER, type Page } from '../../documents/pages';
+import {
+  againLandedWords,
+  againPriceWords,
+  letterFileNameOf,
+  letterSummaryOf,
+  letterTitleOf,
+  wordCountOf,
+} from './letter-words';
 
 const ANTHROPIC: Offer = {
   id: 'c1',
@@ -34,5 +42,36 @@ describe('what writing a cover letter’s paragraph again says', () => {
 
   it('names the paragraph that came, for a screen reader', () => {
     expect(againLandedWords(1)).toBe('Paragraph 2 is written again.');
+  });
+});
+
+describe('what a cover letter as it prints says', () => {
+  const on = (paper: Page['paper'], count: number): Page[] =>
+    Array.from({ length: count }, () => ({ paper, placed: [] }));
+
+  it('counts the words of its paragraphs as a person does', () => {
+    expect(wordCountOf(['I plan routes.', '  At  Northwind Freight,\nby night. ', ''])).toBe(8);
+    expect(wordCountOf([])).toBe(0);
+  });
+
+  it('names its template, paper, pages and words, and says where it’s long', () => {
+    expect(letterSummaryOf('Plain', on(A4, 1), 312)).toBe('Plain · A4 · 1 page · 312 words');
+    expect(letterSummaryOf('Banner', on(LETTER, 1), 1)).toBe('Banner · Letter · 1 page · 1 word');
+    expect(letterSummaryOf('Plain', on(A4, 1), 401)).toBe(
+      'Plain · A4 · 1 page · 401 words, longer than most',
+    );
+    expect(letterSummaryOf('Spacious', on(A4, 2), 380)).toBe(
+      'Spacious · A4 · 2 pages · 380 words, longer than most',
+    );
+  });
+
+  it('names its files for them and the employer, without what’s unsaid', () => {
+    const title = letterTitleOf('Linnea Haverkamp', ' Practice Studio ');
+    expect(title).toBe('Linnea Haverkamp, cover letter, Practice Studio');
+    expect(letterFileNameOf(title, 'pdf')).toBe(
+      'Linnea Haverkamp, cover letter, Practice Studio.pdf',
+    );
+    expect(letterTitleOf(undefined, 'Practice Studio')).toBe('Cover letter, Practice Studio');
+    expect(letterTitleOf('Linnea Haverkamp', '')).toBe('Linnea Haverkamp, cover letter');
   });
 });
