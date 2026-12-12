@@ -47,6 +47,8 @@ export type Tagged = Item | { part: 'story'; entry: BankEntry; under: Item };
 export interface Sent {
   posting: string;
   tags: ReadonlyMap<string, Tagged>;
+  /** Their resume and stories as sent, whose words are theirs: a buzzword there is theirs. */
+  theirs: string;
 }
 
 /** The most stories sent: a letter tells one or two. */
@@ -209,21 +211,19 @@ export function letterRequest(of: LetterOf): { task: Task<ModelLetter>; sent: Se
   const voice = (of.voice ?? []).map(saying.theirs);
   const page = (source: string, text: string): PageText[] =>
     text === '' ? [] : [{ source, text }];
+  const told = stories
+    .map(({ entry, placed }, at) => {
+      const facts = confirmedOf(entry).map((fact) => saying.fact(entry, fact));
+      const where = entry.where?.name ?? '';
+      return `[T${String(at + 1)}] At ${where} (${placed}): ${facts.join('; ')}`;
+    })
+    .join('\n');
   const pages: PageText[] = [
     ...page('the job', joined([of.job.title, of.job.company, of.job.place], ', ')),
     ...page('job posting', posting),
     ...page('what the posting says of the company', hooks.join('\n')),
     ...page('the person’s resume', resume.text),
-    ...page(
-      'the person’s stories',
-      stories
-        .map(({ entry, placed }, at) => {
-          const facts = confirmedOf(entry).map((fact) => saying.fact(entry, fact));
-          const where = entry.where?.name ?? '';
-          return `[T${String(at + 1)}] At ${where} (${placed}): ${facts.join('; ')}`;
-        })
-        .join('\n'),
-    ),
+    ...page('the person’s stories', told),
     ...page('how they write, from their own writing and their choices', voice.join('\n')),
     ...changes.flatMap(({ drafted, filled }, at) => [
       ...page(`letter ${String(at + 1)}, as fillfree wrote it`, saying.theirs(drafted)),
@@ -256,6 +256,6 @@ export function letterRequest(of: LetterOf): { task: Task<ModelLetter>; sent: Se
         };
       },
     },
-    sent: { posting, tags },
+    sent: { posting, tags, theirs: [resume.text, told].join('\n') },
   };
 }
