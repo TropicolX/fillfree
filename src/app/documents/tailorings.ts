@@ -175,7 +175,6 @@ export function tailorings({
       const asked = (async () => {
         const read = await tailoringOf(jobId, profileId);
         if (read === undefined) throw new OfferChanged(undefined);
-        const before = await kept.of(jobId, read.of.profile, read.stamp);
         // A stop at the time limit is said as the wait it was, not as a stop of theirs.
         const late = AbortSignal.timeout(takesAtMost);
         const { changes, planted } = await tailor(read.of, async (task) => {
@@ -187,6 +186,8 @@ export function tailorings({
               : error;
           });
         });
+        // The switches as they are now, as they can be pressed while their AI is asked.
+        const before = await kept.of(jobId, read.of.profile, read.stamp);
         const was = before !== undefined && 'kept' in before ? before.kept : undefined;
         return keeping({ ...toKeep(jobId, read, changes, true, was), planted });
       })();

@@ -231,6 +231,25 @@ describe('a resume tailored to a job, for the Documents page', () => {
     expect((await made.open('job-1'))?.asking).toBeUndefined();
   });
 
+  it('keeps a switch pressed while their AI is asked, as it was pressed', async () => {
+    let answer: (found: ModelTailoring) => void = () => undefined;
+    let asked = 0;
+    const { made } = service({
+      answer: () => {
+        asked += 1;
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+    });
+    const { offer } = await opened(made);
+    const running = made.ask('job-1', PLANNER.id, offer);
+    await expect.poll(() => asked).toBe(1);
+    expect(await made.choose('job-1', PLANNER.id, [false, true])).toBe(true);
+    answer(FOUND);
+    expect((await running).on.slice(0, 2)).toEqual([false, true]);
+  });
+
   it('says a wait past its time as a timeout', async () => {
     const { made } = service({
       takesAtMost: 5,
