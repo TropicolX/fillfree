@@ -74,6 +74,14 @@ function show(overrides: Partial<DocumentServices> = {}) {
     save: vi.fn(),
     addResume: vi.fn(),
     openProfile: vi.fn(),
+    job: vi.fn(() => Promise.resolve(undefined)),
+    tailorings: {
+      open: vi.fn(() => Promise.resolve(undefined)),
+      ask: vi.fn(() => Promise.reject(new Error('Nothing is asked on this page.'))),
+      choose: vi.fn(() => Promise.resolve(true)),
+    },
+    storyNames: vi.fn(() => Promise.resolve(new Map<string, string>())),
+    posting: vi.fn(() => Promise.resolve(undefined)),
     ...overrides,
   };
   const host = document.createElement('div');
