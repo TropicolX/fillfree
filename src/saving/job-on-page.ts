@@ -1,6 +1,6 @@
 import { partsOf, type PostingPart } from '../boards/description';
 import type { Facts } from '../jobs/facts';
-import { readable } from '../page/snapshot/shown';
+import { readable, readingOf } from '../page/snapshot/shown';
 import { postingIn, siteNameIn } from './posting-data';
 
 /*
@@ -60,10 +60,11 @@ const escaped = (text: string) =>
  */
 function markupOf(description: string): string {
   if (description.includes('<')) return description;
-  if (/&lt;\/?[a-z]/i.test(description)) {
-    return new DOMParser().parseFromString(description, 'text/html').documentElement.textContent;
-  }
-  return description
+  // Its character references read once, so escaped markup is markup, and "R&amp;D" is "R&D".
+  const text = new DOMParser().parseFromString(description, 'text/html').documentElement
+    .textContent;
+  if (/<\/?[a-z]/i.test(text)) return text;
+  return text
     .split(/\n\s*\n/)
     .map((paragraph) => `<p>${escaped(paragraph.trim()).replaceAll('\n', '<br>')}</p>`)
     .join('');
@@ -80,7 +81,7 @@ const metaOf = (page: Document, name: string) =>
 const mainOf = (page: Document): Element | null =>
   page.querySelector('main, [role="main"]') ?? page.querySelector('article') ?? page.body;
 
-/** The page's main heading as it shows, the first `h1` a person can read, in its main part first. */
+/** The page's main heading: the first `h1` a person can read, in its main part first. */
 function headingIn(page: Document, main: Element | null): HTMLElement | undefined {
   for (const heading of [...(main?.querySelectorAll('h1') ?? []), ...page.querySelectorAll('h1')]) {
     if (heading instanceof HTMLElement && readable(heading) && wordsOf(heading.innerText) !== '') {
@@ -108,13 +109,23 @@ function shownMarkup(main: Element, title: Element | undefined): string {
       gone.add(original);
       return;
     }
-    const out =
-      original === title ||
-      original.matches(AROUND) ||
-      (!EMPTY.has(original.localName) && !readable(original));
-    if (!out) return;
+    const reading =
+      original === title || original.matches(AROUND)
+        ? 'none'
+        : EMPTY.has(original.localName)
+          ? 'all'
+          : readingOf(original);
+    if (reading === 'all') return;
+    const copied = copies[at];
+    if (reading === 'inner') {
+      // Its own words go, and the elements in it are each read for themselves.
+      for (const node of [...(copied?.childNodes ?? [])]) {
+        if (node.nodeType === Node.TEXT_NODE) node.remove();
+      }
+      return;
+    }
     gone.add(original);
-    copies[at]?.remove();
+    copied?.remove();
   });
   return copy.innerHTML;
 }
