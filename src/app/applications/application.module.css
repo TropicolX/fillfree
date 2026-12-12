@@ -152,6 +152,13 @@
   list-style: none;
 }
 
+/* A change that wasn't saved, said under its part. */
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
 /* Each thing that happened, with its day after it. */
 .when {
   color: var(--panel-muted);

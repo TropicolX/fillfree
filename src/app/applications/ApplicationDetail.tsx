@@ -10,6 +10,7 @@ import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { Back } from '../Back';
 import { hrefOf } from '../router';
+import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
 import type { Opened, Reading } from './application-view';
 import { cardOf, dayWords, STAGE_NAMES } from './board';
@@ -20,7 +21,8 @@ import styles from './application.module.css';
 /*
  * An application's own page (SPEC 4.11), opened from its card's title at its own address
  * ("#/applications/<id>") in place of the Applications page: the job it's for, where it stands
- * with "Move", and the way to the job; then what it told them and what happened to it.
+ * with "Move", and the way to the job; then their notes, what it told them, and what happened to
+ * it.
  */
 
 /** Stages the day says on its own: "Applied 3 Dec" says Applied, and Saved is where it starts. */
@@ -32,6 +34,7 @@ export function ApplicationDetail({
   heading,
   now,
   moving,
+  changes,
 }: {
   id: string;
   /** Each application, kept read by its id (`applicationView`). */
@@ -41,6 +44,8 @@ export function ApplicationDetail({
   now: number;
   /** Moving it, and putting it back with "Undo", as its card's "Move" does. */
   moving: Moving;
+  /** What's changed on it here, each part kept on its own. */
+  changes: ApplicationChanges;
 }) {
   const view = useMemo(() => application(id), [application, id]);
   const reading = useSyncExternalStore(view.subscribe, view.value);
@@ -94,7 +99,9 @@ export function ApplicationDetail({
               />
             )}
           </header>
-          {reading !== 'gone' && <ApplicationParts record={reading?.record} now={now} />}
+          {reading !== 'gone' && (
+            <ApplicationParts record={reading?.record} now={now} changes={changes} />
+          )}
         </>
       )}
     </article>

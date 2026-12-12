@@ -15,6 +15,7 @@ import { ApplicationsPage } from './ApplicationsPage';
 import type { StartAsking } from './BeforeStart';
 import type { Reading } from './application-view';
 import type { Card } from './board';
+import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
@@ -58,6 +59,7 @@ const actions: QueueActions = {
 };
 const asking: StartAsking = { asks: unused, save: unused, keep: unused, settle: unused };
 const unmoved: Moving = { move: unused, putBack: unused };
+const unchanged: ApplicationChanges = { note: unused };
 
 /** One the agent sent, done in the queue, so nothing there asks before it starts. */
 const sent: Lined = {
@@ -99,6 +101,7 @@ function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lin
           board: fixed(cards),
           application: () => fixed<Reading>(undefined),
           moving: unmoved,
+          changes: unchanged,
           control,
           actions,
           asking,
