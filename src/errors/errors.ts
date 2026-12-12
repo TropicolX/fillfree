@@ -318,6 +318,11 @@ export const ERRORS = {
     cause: 'The tracker’s record of one application couldn’t be read, to show its page.',
     words: 'fillfree couldn’t read this application.',
   },
+  applicationUnsaved: {
+    code: 'E157',
+    cause: 'What was written in an application’s notes, on its page, wasn’t saved.',
+    words: 'fillfree couldn’t save your notes. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
