@@ -21,6 +21,8 @@ export const KEEP_AFTER = 500;
 /** The most a line of the frame or a paragraph holds, as a letter is kept. */
 const LINE_MOST = 1_000;
 const WORDS_MOST = 10_000;
+/** The most lines who it's to has, as a letter is kept. */
+const TO_LINES = 10;
 
 /** Their words as they are: the frame's and each paragraph's. */
 interface Words {
@@ -93,9 +95,14 @@ export function LetterEditor({ letter, edit }: { letter: KeptLetter; edit: Lette
         name="Who it’s to"
         lines
         value={frame.to.join('\n')}
-        most={LINE_MOST * 10}
+        most={TO_LINES * (LINE_MOST + 1) - 1}
         onChange={(value) => {
-          change({ frame: { ...frame, to: value.split('\n') }, words });
+          // Cut where a letter can't keep more, as a box cuts at its most: else none of it keeps.
+          const to = value
+            .split('\n')
+            .slice(0, TO_LINES)
+            .map((line) => line.slice(0, LINE_MOST));
+          change({ frame: { ...frame, to }, words });
         }}
       />
       <Part

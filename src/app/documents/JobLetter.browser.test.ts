@@ -420,11 +420,31 @@ describe('a job’s cover letter page', () => {
     await expect.element(part('Paragraph 1')).toHaveValue('');
   });
 
+  it('keeps who it’s to to ten lines of 1,000 characters, so the rest still keeps', async () => {
+    const { store } = await show({ kept: WRITTEN });
+    const lines = Array.from({ length: 12 }, (_, at) => `Line ${String(at + 1)}`);
+    await part('Who it’s to').fill(lines.join('\n'));
+    await expect.element(part('Who it’s to')).toHaveValue(lines.slice(0, 10).join('\n'));
+    await part('Paragraph 2').fill('Thank you.');
+    await vi.waitFor(async () => {
+      expect(await keptWords(store)).toEqual([
+        'I’d like to apply for the Transport Planner role in Leeds.',
+        'Thank you.',
+      ]);
+    });
+    expect((await store.of('job-1', PLANNER, STAMP))?.letter.frame.to).toEqual(lines.slice(0, 10));
+
+    await part('Who it’s to').fill('a'.repeat(1_200));
+    await expect.element(part('Who it’s to')).toHaveValue('a'.repeat(1_000));
+  });
+
   it('keeps a line of the frame to one line, typed or pasted', async () => {
     await show({ kept: WRITTEN });
     await typeAtEnd('Sign-off', '{Enter}');
     await expect.element(part('Sign-off')).toHaveValue('Kind regards,');
     await part('Greeting').fill('Dear Practice Studio\nteam,');
     await expect.element(part('Greeting')).toHaveValue('Dear Practice Studio team,');
+    await part('Greeting').fill('a'.repeat(1_200));
+    await expect.element(part('Greeting')).toHaveValue('a'.repeat(1_000));
   });
 });
