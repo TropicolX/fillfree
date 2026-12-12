@@ -345,19 +345,25 @@ export async function tailor(
   const terms = asksOf(of.job, of.parts)?.terms ?? [];
   const order = orderFor(of.profile, terms);
   if (ask === undefined) return { changes: order, planted: [] };
-  const posting = postingText(of.parts).slice(0, MOST_TEXT);
-  const resume = resumeText(of.profile);
-  const told = storiesText(of.profile, of.entries);
-  const found = await ask(tailorTask(posting, resume.text, told.text));
-  const changes = checkedTailoring(
-    found,
-    { posting, tagged: resume.tagged, stories: told.stories },
-    of,
-    terms,
-  );
-  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]).slice(
+  const { task, sent } = tailorRequest(of);
+  const changes = checkedTailoring(await ask(task), sent, of, terms);
+  const planted = findPlantedInstructions([{ source: 'job posting', text: sent.posting }]).slice(
     0,
     MOST_PLANTED,
   );
   return { changes: [...order, ...changes], planted };
+}
+
+/**
+ * The request a tailoring sends their AI, and what was sent in it, for what its answer may name:
+ * the same whether it's offered or asked, so what asking costs is said of what's sent.
+ */
+export function tailorRequest(of: TailorOf) {
+  const posting = postingText(of.parts).slice(0, MOST_TEXT);
+  const resume = resumeText(of.profile);
+  const told = storiesText(of.profile, of.entries);
+  return {
+    task: tailorTask(posting, resume.text, told.text),
+    sent: { posting, tagged: resume.tagged, stories: told.stories },
+  };
 }
