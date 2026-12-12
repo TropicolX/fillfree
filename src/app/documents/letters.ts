@@ -147,6 +147,23 @@ export function letters({
   const writing = new Map<string, Promise<KeptLetter>>();
   /** Paragraphs being written again, by the job and the profile, then by where they are. */
   const rewriting = new Map<string, Map<number, Promise<KeptParagraph>>>();
+  /** The last change to each letter, by the job and the profile, for the next to wait on. */
+  const changing = new Map<string, Promise<unknown>>();
+
+  /**
+   * Runs `change` on a letter once every change to it asked for before has run, so each is kept
+   * in the order it was asked for, however long one takes.
+   */
+  function inTurn<T>(jobId: string, profileId: string, change: () => Promise<T>): Promise<T> {
+    const key = readKey(jobId, profileId);
+    const mine = (changing.get(key) ?? Promise.resolve()).then(change);
+    const settled = mine.catch(() => undefined);
+    changing.set(key, settled);
+    void settled.then(() => {
+      if (changing.get(key) === settled) changing.delete(key);
+    });
+    return mine;
+  }
 
   /** What a job's letter is to and from: the job, a posting with words, and a profile. */
   const letterOf = async (jobId: string, profileId?: string) => {
@@ -302,7 +319,8 @@ export function letters({
           pressed(offered, LETTER_TASK, LETTER_OUTPUT_TOKENS, sameOffer),
         );
         if (written === undefined) throw new OfferChanged(undefined);
-        return keeping(letterFor(jobId, read, written.paragraphs.map(keptOf), written.planted));
+        const letter = letterFor(jobId, read, written.paragraphs.map(keptOf), written.planted);
+        return inTurn(jobId, profileId, () => keeping(letter));
       }),
 
     again: (jobId, profileId, at, offered) => {
@@ -332,32 +350,41 @@ export function letters({
         if (paragraph === undefined) throw new OfferChanged(undefined);
         const placed = keptOf(paragraph);
         // Where it can't be kept, it's still theirs for this visit.
-        await kept.place(jobId, profileId, at, placed).catch(() => false);
+        await inTurn(jobId, profileId, () =>
+          kept.place(jobId, profileId, at, placed).catch(() => false),
+        );
         return placed;
       });
     },
 
-    edit: async (jobId, profileId, { frame, words }) => {
-      if (await kept.edit(jobId, profileId, { frame, words }).catch(() => false)) return true;
-      // None kept yet: their own letter, kept with its first words.
-      const read = await letterOf(jobId, profileId);
-      if (read === undefined || (await kept.of(jobId, read.of.profile, read.stamp))) return false;
-      if (words.length !== 1) return false;
-      return kept
-        .keep({ ...letterFor(jobId, read, [{ ...theirOwn, words: words[0] ?? '' }]), frame })
-        .then(
-          () => true,
-          () => false,
-        );
-    },
+    edit: (jobId, profileId, { frame, words }) =>
+      inTurn(jobId, profileId, async () => {
+        if (await kept.edit(jobId, profileId, { frame, words }).catch(() => false)) return true;
+        // None kept yet: their own letter, kept with its first words.
+        const read = await letterOf(jobId, profileId);
+        if (read === undefined || (await kept.of(jobId, read.of.profile, read.stamp))) {
+          return false;
+        }
+        if (words.length !== 1) return false;
+        return kept
+          .keep({ ...letterFor(jobId, read, [{ ...theirOwn, words: words[0] ?? '' }]), frame })
+          .then(
+            () => true,
+            () => false,
+          );
+      }),
 
     putBack: (jobId, profileId, at, paragraph) =>
-      kept.place(jobId, profileId, at, paragraph).catch(() => false),
+      inTurn(jobId, profileId, () =>
+        kept.place(jobId, profileId, at, paragraph).catch(() => false),
+      ),
 
     restore: ({ key: _key, ...letter }) =>
-      kept.keep(letter).then(
-        () => true,
-        () => false,
+      inTurn(letter.jobId, letter.profileId, () =>
+        kept.keep(letter).then(
+          () => true,
+          () => false,
+        ),
       ),
   };
 }

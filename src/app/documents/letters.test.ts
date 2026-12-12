@@ -61,6 +61,8 @@ interface World {
   changes?: readonly Changed[];
   /** The store fails every keep. */
   unkept?: boolean;
+  /** The store as the service has it, where it isn't the store itself. */
+  kept?: (store: KeptLetters) => Pick<KeptLetters, 'of' | 'keep' | 'edit' | 'place'>;
 }
 
 function freshDb() {
@@ -80,6 +82,7 @@ function service({
   voice = [],
   changes = [],
   unkept = false,
+  kept,
 }: World = {}) {
   const store = new KeptLetters(db);
   const closed = () => Promise.reject(new Error('The database is closed.'));
@@ -105,7 +108,9 @@ function service({
     models: () => Promise.resolve(new Map([[ai.id, 'claude-opus-5-5']])),
     ask: run,
     takesAtMost,
-    kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
+    kept: unkept
+      ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed }
+      : (kept?.(store) ?? store),
     now: () => new Date('2026-12-12T12:00:00Z'),
   });
   return { made, ai, store, db };
@@ -274,6 +279,35 @@ describe('a cover letter for a job, for its page', () => {
     ]);
     expect(await made.edit('job-1', PLANNER.id, { frame, words: ['Mine, again.'] })).toBe(true);
     expect((await made.open('job-1'))?.letter.paragraphs[0]?.words).toBe('Mine, again.');
+  });
+
+  it('keeps their words in the order they typed them, however long a keep takes', async () => {
+    const held = Promise.withResolvers<undefined>();
+    let keeps = 0;
+    const { made, store } = service({
+      kept: (them) => ({
+        of: them.of.bind(them),
+        edit: them.edit.bind(them),
+        place: them.place.bind(them),
+        keep: async (letter) => {
+          keeps += 1;
+          if (keeps === 1) await held.promise;
+          return them.keep(letter);
+        },
+      }),
+    });
+    const { frame } = (await opened(made)).letter;
+    const first = made.edit('job-1', PLANNER.id, { frame, words: ['I'] });
+    const second = made.edit('job-1', PLANNER.id, { frame, words: ['I plan'] });
+    setTimeout(() => {
+      held.resolve(undefined);
+    }, 50);
+    await second;
+    await made.edit('job-1', PLANNER.id, { frame, words: ['I plan routes.'] });
+    await first;
+
+    const found = await store.of('job-1', PLANNER, STAMP);
+    expect(found?.letter.paragraphs.map(({ words }) => words)).toEqual(['I plan routes.']);
   });
 
   it('puts back a paragraph, and the letter as it was, for Undo', async () => {
