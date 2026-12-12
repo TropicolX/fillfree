@@ -21,6 +21,7 @@ import { agentPanel } from '../../app/panel/agent-panel';
 import { agentPolicy } from '../../app/panel/agent-policy';
 import { agentServices } from '../../app/panel/agent-services';
 import { createApplication } from '../../app/panel/application';
+import { besideTabs, sessionMenuSaves } from '../../app/panel/menu-saves';
 import { savingIn } from '../../app/panel/saving';
 import { createClient } from '../../messaging/protocol';
 import { tabTransport } from '../../messaging/transports';
@@ -141,6 +142,9 @@ async function start() {
       ? createClient(PageContract, tabTransport(tabId, 0))
       : createClient(PageContract, tabTransport(tabId), { to: frame }))('readPosting', {}),
   );
+  // The page menu's presses, kept by the background: the tab's address, where the browser says
+  // it, tells whether it still shows the page pressed on.
+  const menu = besideTabs(sessionMenuSaves(), async (tabId) => (await browser.tabs.get(tabId)).url);
   const application = createApplication({
     look: (at, asked) => lookBeside({ at, asked }),
     watch: (changed) => watchBeside(changed),
@@ -442,6 +446,7 @@ async function start() {
                 }}
                 onAllowSite={(url) => access.request(url)}
                 saving={saving}
+                menu={menu}
                 onAllowMicrophone={() => {
                   // Settings, at its "Microphone": the browser can ask there, as it can't here.
                   void browser.tabs.create({

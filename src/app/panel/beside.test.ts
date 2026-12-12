@@ -215,10 +215,10 @@ describe('looking at the tab beside the panel', () => {
   it.each([
     ['a page of a site fillfree can’t see, so with no address', { id: 7 }],
     ['a page that isn’t an application', { id: 7, url: 'https://example.com/careers' }],
-  ])('asks %s twice, and when nothing answers it’s elsewhere', async (_what, tab) => {
+  ])('asks %s twice, and when nothing answers it’s elsewhere, in that tab', async (_what, tab) => {
     const { look, seen } = looking(tab, () => []);
 
-    expect(await look).toEqual({ is: 'elsewhere' });
+    expect(await look).toEqual({ is: 'elsewhere', tabId: 7 });
     expect(seen).toEqual({ asked: [[], []], waited: [150] });
   });
 
