@@ -64,6 +64,23 @@ describe('a resume set in Plain', () => {
     ]);
   });
 
+  it('breaks a contact line too long for one between its details, never inside one', () => {
+    const [first] = pagesFor(
+      Profile.parse({
+        ...LINNEA,
+        contact: { ...LINNEA.contact, email: 'linnea.charlotta.haverkamp@example.com' },
+        links: [
+          ...LINNEA.links,
+          { id: 'g', kind: 'github', url: 'https://github.com/linnea-haverkamp-lindqvist' },
+        ],
+      }),
+    );
+    expect(linesOf(first).slice(2, 4)).toEqual([
+      'linnea.charlotta.haverkamp@example.com \u00B7 +46 70 123 45 67 \u00B7 Ystad, Sweden \u00B7',
+      'linkedin.com/in/linnea-haverkamp \u00B7 github.com/linnea-haverkamp-lindqvist',
+    ]);
+  });
+
   it('sets its sections in order under a heading and a rule, leaving out empty ones', () => {
     const pages = pagesFor(LINNEA);
     expect(headingsOf(pages)).toEqual([
