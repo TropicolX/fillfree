@@ -9,6 +9,7 @@ import {
   type Profile,
 } from '../../profiles/profile';
 import { readDate } from '../../resume/dates';
+import { isEmailAddress, isWebAddress, NOT_A_WEB_ADDRESS, NOT_AN_EMAIL } from '../addresses';
 import { linkKind } from '../../resume/parse';
 
 /*
@@ -96,7 +97,6 @@ const pointsField = (maxItems: number): FixField => ({
   maxItems,
   kind: 'points',
 });
-const WEB_FORMS = 'Write a web address, like example.com/ada.';
 /**
  * What each of these lists' editors holds: all a profile keeps for a project (its name, link, dates,
  * description and points) or a certification (its name, issuer, date, credential ID and link); a
@@ -121,7 +121,7 @@ const NAMED: Partial<Record<string, FixField[]>> = {
     { name: 'name', label: 'Language', max: 100, required: 'Write the language.' },
     { name: 'proficiency', label: 'Level', max: 100 },
   ],
-  links: [{ name: 'url', label: 'Link', max: 2048, long: true, required: WEB_FORMS }],
+  links: [{ name: 'url', label: 'Link', max: 2048, long: true, required: NOT_A_WEB_ADDRESS }],
 };
 
 /**
@@ -274,12 +274,6 @@ export function valuesFor(profile: Profile, field: string): Record<string, strin
   );
 }
 
-/** An email address as a person writes one: something, an at sign, and a domain with a dot. */
-const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** A web address as a person writes one, with or without "https://": no spaces, and a dot. */
-const WEB_ADDRESS = /^\S+\.\S+$/;
-
 /**
  * What's wrong with the values, by field, in the person's words: a date fillfree can't read, an end
  * before its start, an email or a web address that isn't one, or a name left empty that a profile
@@ -307,11 +301,9 @@ export function checkFix(
     }
   }
   const email = (values['email'] ?? '').trim();
-  if (names.has('email') && email !== '' && !EMAIL_ADDRESS.test(email)) {
-    errors['email'] = 'Write an email address, like ada@example.com.';
-  }
+  if (names.has('email') && email !== '' && !isEmailAddress(email)) errors['email'] = NOT_AN_EMAIL;
   const url = (values['url'] ?? '').trim();
-  if (names.has('url') && url !== '' && !WEB_ADDRESS.test(url)) errors['url'] = WEB_FORMS;
+  if (names.has('url') && url !== '' && !isWebAddress(url)) errors['url'] = NOT_A_WEB_ADDRESS;
   const date = (values['date'] ?? '').trim();
   if (names.has('date') && date !== '' && readDate(date) === undefined) errors['date'] = DATE_FORMS;
   for (const { name, required } of fixFieldsFor(field) ?? []) {
