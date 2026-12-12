@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hrefOf, openOf, queryOf, RAIL, routeOf, ROUTES } from './router';
+import { hrefOf, openOf, partOf, queryOf, RAIL, routeOf, ROUTES } from './router';
 
 describe('the dashboard router', () => {
   it('reads the page from the address, and goes back the same way', () => {
@@ -20,6 +20,15 @@ describe('the dashboard router', () => {
     expect(openOf(href)).toBe('a story/with odd%parts');
     expect(routeOf('#/stories/0b6f')).toBe('stories');
     expect(openOf('#/stories/0b6f')).toBe('0b6f');
+  });
+
+  it('reads a part of what’s open from the address, and goes back the same way', () => {
+    const href = hrefOf('documents', 'job/1', 'letter');
+    expect([routeOf(href), openOf(href), partOf(href)]).toEqual(['documents', 'job/1', 'letter']);
+    expect(partOf('#/documents/job-1/letter?from=jobs')).toBe('letter');
+    for (const hash of ['#/documents', '#/documents/job-1', '#/documents//letter', '#/a/b/']) {
+      expect(partOf(hash)).toBeUndefined();
+    }
   });
 
   it('opens the report off the rail, and reads what its address asks after the “?”', () => {
