@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
-import { putRecord } from './storage';
+import { putRecord, readStore } from './storage';
 
 /*
  * A job's cover letter page in the built dashboard, with no AI connected: its address opens it,
@@ -85,9 +85,17 @@ test('a job’s cover letter opens at its address, and keeps what they write', a
   const words = 'I run the tidal modelling for our night sailings.';
   await page.getByRole('textbox', { name: 'Paragraph 1' }).fill(words);
   await greeting.fill('Dear Practice Studio team,');
-  // Kept as the page is left, before the half second it waits for more keys.
+  // Kept as the page is left, before the half second it waits for more keys. The write is
+  // waited for before the reload, which would cut one still on its way.
   await page.getByRole('link', { name: 'Back to the job' }).click();
   await expect(page).toHaveURL(/#\/jobs\/job-1$/u);
+  await expect
+    .poll(async () => {
+      const kept = (await readStore(page, 'fillfree', 'letters', `job-1\u0000${PROFILE.id}`)) as
+        { frame: { greeting: string }; paragraphs: { words: string }[] } | undefined;
+      return [kept?.paragraphs[0]?.words, kept?.frame.greeting];
+    })
+    .toEqual([words, 'Dear Practice Studio team,']);
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1/letter`);
   await page.reload();
