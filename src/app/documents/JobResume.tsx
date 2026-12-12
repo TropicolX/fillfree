@@ -6,6 +6,7 @@ import type { TemplateId } from '../../documents/template-ids';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Job } from '../../jobs/job';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import { tailored } from '../../tailoring/changes';
 import type { KeptTailoring } from '../../tailoring/kept-tailorings';
@@ -95,7 +96,10 @@ async function openingFor(jobId: string, reads: Reads, profileId?: string) {
     reads.read(),
     everyFaces(reads.faces),
     // A template that can't be read is Plain, the one each profile starts with.
-    reads.chosenTemplate().catch((): TemplateId => 'plain'),
+    reads.chosenTemplate().catch((error: unknown): TemplateId => {
+      logger.warn('Documents: the chosen template couldn’t be read', error);
+      return 'plain';
+    }),
     reads.storyNames(),
   ]);
   if (job === undefined) return { here: 'gone' as const, template };
@@ -145,7 +149,8 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
         setHere(opened.here);
         setTemplate(opened.template);
       },
-      () => {
+      (error: unknown) => {
+        logger.error('Documents: a job’s resume couldn’t be opened', error);
         if (reading) setHere('unread');
       },
     );
@@ -196,7 +201,10 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   const choose = async (profileId: string) => {
     chosen.current = profileId;
     const reads = { read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames };
-    const opened = await openingFor(jobId, reads, profileId).catch(() => undefined);
+    const opened = await openingFor(jobId, reads, profileId).catch((error: unknown) => {
+      logger.error('Documents: a job’s resume couldn’t be opened for another profile', error);
+      return undefined;
+    });
     if (chosen.current !== profileId) return;
     if (opened === undefined || typeof opened.here !== 'object' || opened.here.profile === null) {
       chosen.current = here.profile.id;
@@ -218,7 +226,8 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   const pickTemplate = (picked: TemplateId) => {
     const before = template;
     setTemplate(picked);
-    services.keepTemplate(picked).catch(() => {
+    services.keepTemplate(picked).catch((error: unknown) => {
+      logger.error('Documents: the chosen template couldn’t be kept', error);
       setTemplate((now) => (now === picked ? before : now));
       showToast({ text: withCode(ERRORS.templateUnkept) });
     });

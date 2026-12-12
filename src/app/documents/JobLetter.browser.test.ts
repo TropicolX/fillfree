@@ -3,7 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { FontFile } from '../../documents/fonts';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
@@ -28,6 +28,14 @@ import { tailorings } from './tailorings';
  * job and posting, the made-up planner's profile and story, the real service and store over the
  * browser's IndexedDB, and no AI connected, so what's shown is what's kept.
  */
+
+/** What's logged as each test runs. */
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterEach(() => {
+  logged = [];
+});
+afterAll(restoreLog);
 
 let root: Root | undefined;
 const dbs: AppDb[] = [];
@@ -114,6 +122,8 @@ interface World {
   unread?: boolean;
   /** Where their words can't be kept. */
   unkept?: boolean;
+  /** Where keeping their words fails as it's asked. */
+  unedited?: boolean;
   db?: AppDb;
   /** The template their resume is in; null where it can't be read. */
   template?: TemplateId | null;
@@ -136,6 +146,7 @@ async function show({
   kept,
   unread = false,
   unkept = false,
+  unedited = false,
   db = freshDb(),
   template = 'plain',
   faces = INTER_FOR_TESTS,
@@ -163,7 +174,9 @@ async function show({
     takesAtMost: 60_000,
     kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
   });
-  const edit = vi.fn<Letters['edit']>((...args) => made.edit(...args));
+  const edit = vi.fn<Letters['edit']>((...args) =>
+    unedited ? Promise.reject(new Error('Not kept.')) : made.edit(...args),
+  );
   const services: DocumentServices = {
     read: () => Promise.resolve(inUse ?? null),
     list: () => Promise.resolve(profiles.map(({ id, name }) => ({ id, name }))),
@@ -318,6 +331,27 @@ describe('a job’s cover letter page', () => {
     await new Promise((done) => setTimeout(done, KEEP_AFTER));
     await expect.element(said).not.toBeInTheDocument();
     await expect.element(part('Paragraph 2')).toHaveValue('Thank you for reading.');
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: a cover letter’s words couldn’t be kept over it',
+    });
+  });
+
+  it('says where keeping their words fails as it’s asked, and logs why', async () => {
+    await show({ kept: WRITTEN, unedited: true });
+    await part('Paragraph 2').fill('Thank you.');
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t keep your letter’s last words. They hold until you leave this ' +
+            'page. Code E147.',
+        ),
+      )
+      .toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter’s words couldn’t be kept',
+    });
   });
 
   it('lets them write their own where no AI is connected, and keeps it', async () => {
@@ -412,6 +446,10 @@ describe('a job’s cover letter page', () => {
         ),
       )
       .toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a job’s cover letter couldn’t be opened',
+    });
   });
 
   it('shows each profile’s own letter, and keeps the one shown where one can’t be read', async () => {
@@ -436,6 +474,10 @@ describe('a job’s cover letter page', () => {
       )
       .toBeVisible();
     await expect.element(part('Paragraph 1')).toHaveValue('');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be opened for another profile',
+    });
   });
 
   it('keeps who it’s to to ten lines of 1,000 characters, so the rest still keeps', async () => {
@@ -514,18 +556,12 @@ describe('a job’s cover letter as it prints', () => {
   });
 
   it('is set in Plain where their resume’s template can’t be read, and logs why', async () => {
-    const lines: { level: LogLevel; message: string }[] = [];
-    const restore = setLogSink((level, message) => lines.push({ level, message }));
-    try {
-      await show({ kept: WRITTEN, template: null });
-      await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
-      expect(lines).toContainEqual({
-        level: 'warn',
-        message: 'Documents: the chosen template couldn’t be read',
-      });
-    } finally {
-      restore();
-    }
+    await show({ kept: WRITTEN, template: null });
+    await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: the chosen template couldn’t be read',
+    });
   });
 
   it('shows what they type as it prints, a moment after', async () => {
@@ -582,51 +618,39 @@ describe('a job’s cover letter as it prints', () => {
   });
 
   it('says where it can’t be set, and logs why, while the letter stays to write', async () => {
-    const lines: { level: LogLevel; message: string }[] = [];
-    const restore = setLogSink((level, message) => lines.push({ level, message }));
-    try {
-      // A face whose font can't be read throws as a word is measured in it.
-      const unread = { files: [{ font: {} as FontFile['font'], bytes: new Uint8Array() }] };
-      await show({ kept: WRITTEN, faces: { ...INTER_FOR_TESTS, regular: unread } });
-      await expect
-        .element(
-          page.getByText(
-            'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
-          ),
-        )
-        .toBeVisible();
-      expect(sheets().elements()).toHaveLength(0);
-      await expect.element(part('Paragraph 1')).toBeEnabled();
-      expect(lines).toContainEqual({
-        level: 'error',
-        message: 'Documents: a cover letter couldn’t be set to print',
-      });
-    } finally {
-      restore();
-    }
+    // A face whose font can't be read throws as a word is measured in it.
+    const unread = { files: [{ font: {} as FontFile['font'], bytes: new Uint8Array() }] };
+    await show({ kept: WRITTEN, faces: { ...INTER_FOR_TESTS, regular: unread } });
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
+        ),
+      )
+      .toBeVisible();
+    expect(sheets().elements()).toHaveLength(0);
+    await expect.element(part('Paragraph 1')).toBeEnabled();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter couldn’t be set to print',
+    });
   });
 
   it('says where its fonts can’t be read, logs why, and the letter stays to write', async () => {
-    const lines: { level: LogLevel; message: string }[] = [];
-    const restore = setLogSink((level, message) => lines.push({ level, message }));
-    try {
-      await show({ kept: WRITTEN, faces: null });
-      await expect
-        .element(
-          page.getByText(
-            'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
-          ),
-        )
-        .toBeVisible();
-      expect(sheets().elements()).toHaveLength(0);
-      await expect.element(part('Paragraph 1')).toBeEnabled();
-      expect(lines).toContainEqual({
-        level: 'warn',
-        message: 'Documents: the fonts a letter prints in couldn’t be read',
-      });
-    } finally {
-      restore();
-    }
+    await show({ kept: WRITTEN, faces: null });
+    await expect
+      .element(
+        page.getByText(
+          'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
+        ),
+      )
+      .toBeVisible();
+    expect(sheets().elements()).toHaveLength(0);
+    await expect.element(part('Paragraph 1')).toBeEnabled();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: the fonts a letter prints in couldn’t be read',
+    });
   });
 
   it('says there’s no posting to write to where its fonts can’t be read either', async () => {

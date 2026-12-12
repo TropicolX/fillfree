@@ -13,6 +13,7 @@ import type { BankEntry } from '../../bank/entry';
 import { readKey } from '../../jobs/fit/kept-reads';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import { type Change, startsOn } from '../../tailoring/changes';
 import { KeptTailoring, type KeptTailorings, type ToKeep } from '../../tailoring/kept-tailorings';
@@ -182,11 +183,13 @@ export function tailorings({
 
   /** Keeps it; where it can't be kept, it's still theirs for this visit. */
   const keeping = (tailoring: ToKeep): Promise<KeptTailoring> =>
-    kept
-      .keep(tailoring)
-      .catch(() =>
-        KeptTailoring.parse({ ...tailoring, key: readKey(tailoring.jobId, tailoring.profileId) }),
-      );
+    kept.keep(tailoring).catch((error: unknown) => {
+      logger.warn('Documents: a tailored resume couldn’t be kept', error);
+      return KeptTailoring.parse({
+        ...tailoring,
+        key: readKey(tailoring.jobId, tailoring.profileId),
+      });
+    });
 
   const offerOf = (of: TailorOf) =>
     offerOrWhy(tailorRequest(of).task.needs, TAILOR_OUTPUT_TOKENS, { ais, models });
@@ -242,7 +245,11 @@ export function tailorings({
       return asked;
     },
 
-    choose: (jobId, profileId, on) => kept.choose(jobId, profileId, on).catch(() => false),
+    choose: (jobId, profileId, on) =>
+      kept.choose(jobId, profileId, on).catch((error: unknown) => {
+        logger.error('Documents: the tailored lines chosen couldn’t be kept', error);
+        return false;
+      }),
 
     wayIn: async (jobId) => {
       const read = await tailoringOf(jobId);

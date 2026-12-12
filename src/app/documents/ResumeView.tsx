@@ -5,6 +5,7 @@ import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
 import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import { Failure } from '../../errors/Failure';
 import { ERRORS } from '../../errors/errors';
+import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import { Highlighter } from '../../ui/components/Brand';
 import { Notice } from '../../ui/components/OneForYou';
@@ -44,7 +45,8 @@ function setsOf(profile: Profile, faces: FacesByTypeface): SetIn {
 function setOrNot(setIn: SetIn, template: TemplateId): SetPages | undefined {
   try {
     return setIn(template);
-  } catch {
+  } catch (error) {
+    logger.error(`Documents: a resume couldn’t be set in ${template}`, error);
     return undefined;
   }
 }

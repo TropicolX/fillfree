@@ -4,7 +4,7 @@ import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
 import { pdfOf } from '../../documents/pdf';
@@ -14,6 +14,7 @@ import type { TemplateId } from '../../documents/template-ids';
 import { TEMPLATES } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import { Profile } from '../../profiles/profile';
 import { readDocx } from '../../resume/docx';
 import { readZipEntry } from '../../resume/zip';
@@ -27,6 +28,14 @@ import type { Tailorings } from './tailorings';
  * The Documents page, as someone about to apply sees their profile as a resume and saves its PDF,
  * with the profile and the faces in memory.
  */
+
+/** What's logged as each test runs. */
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterEach(() => {
+  logged = [];
+});
+afterAll(restoreLog);
 
 GlobalWorkerOptions.workerSrc = worker;
 
@@ -293,6 +302,10 @@ describe('the Documents page', () => {
       .element(page.getByRole('group', { name: 'Page 1 of 2' }))
       .toMatchTextContent('Harbour pilot and deck officer');
     expect(page.getByRole('heading', { name: 'For a job' }).elements()).toHaveLength(0);
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: the jobs a resume is tailored to couldn’t be read',
+    });
   });
 
   it('keeps the profile shown where another can’t be read, and says so', async () => {
@@ -311,6 +324,10 @@ describe('the Documents page', () => {
     await expect
       .element(page.getByRole('group', { name: 'Page 1 of 2' }))
       .toMatchTextContent('Harbour pilot and deck officer');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a profile couldn’t be opened as a resume',
+    });
   });
 
   it('names the characters the typeface lacks, leads to the profile, and still saves', async () => {
@@ -335,18 +352,28 @@ describe('the Documents page', () => {
   });
 
   it('says when the profile or a typeface can’t be read, with the code to report', async () => {
-    for (const unread of [
-      { read: vi.fn(() => Promise.reject(new Error('Not read'))) },
-      { faces: vi.fn(() => Promise.reject(new Error('Not read'))) },
+    const fontsUnread = {
+      level: 'warn',
+      message: 'Documents: the resume’s fonts couldn’t be read',
+    };
+    for (const [unread, cause] of [
+      [
+        { read: vi.fn(() => Promise.reject(new Error('Not read'))) },
+        { level: 'error', message: 'Documents: the resume couldn’t be opened' },
+      ],
+      [{ faces: vi.fn(() => Promise.reject(new Error('Not read'))) }, fontsUnread],
       // Any typeface: every template is offered, each in its own.
-      {
-        faces: vi.fn((typeface: Typeface) =>
-          typeface === 'inter'
-            ? Promise.resolve(INTER_FOR_TESTS)
-            : Promise.reject(new Error('Not read')),
-        ),
-      },
-    ]) {
+      [
+        {
+          faces: vi.fn((typeface: Typeface) =>
+            typeface === 'inter'
+              ? Promise.resolve(INTER_FOR_TESTS)
+              : Promise.reject(new Error('Not read')),
+          ),
+        },
+        fontsUnread,
+      ],
+    ] as const) {
       show(unread);
       await expect
         .element(
@@ -356,6 +383,8 @@ describe('the Documents page', () => {
       await expectReportIt('E139', 'documents');
       expect(page.getByRole('button', { name: 'Download PDF' }).query()).toBeNull();
       expect(downloadWord().query()).toBeNull();
+      expect(logged).toContainEqual(cause);
+      logged = [];
       root?.unmount();
       document.body.replaceChildren();
     }
@@ -426,6 +455,10 @@ describe('the Documents page', () => {
       .toBeVisible();
     expect(page.getByRole('group').elements()).toHaveLength(2);
     await expect.element(downloadWord()).toBeEnabled();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a Word file couldn’t be made',
+    });
   });
 
   it('says when the PDF can’t be saved, and the pages stay', async () => {
@@ -440,6 +473,7 @@ describe('the Documents page', () => {
       .toBeVisible();
     expect(page.getByRole('group').elements()).toHaveLength(2);
     await expect.element(download()).toBeEnabled();
+    expect(logged).toContainEqual({ level: 'error', message: 'Documents: a PDF couldn’t be made' });
   });
 
   it('holds the resume’s place while it loads', async () => {
@@ -596,6 +630,10 @@ describe('the template picker', () => {
     await expect.element(card('Plain')).toBeChecked();
     await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
     expect(banded()).toBe(false);
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: the chosen template couldn’t be kept',
+    });
   });
 
   it('says when the template chosen can’t set the resume, and another can still be chosen', async () => {
@@ -609,6 +647,10 @@ describe('the template picker', () => {
       .toBeVisible();
     await expectReportIt('E139', 'documents');
     expect(download().query()).toBeNull();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a resume couldn’t be set in banner',
+    });
     await userEvent.click(cardName('Plain'));
     await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
   });
@@ -617,5 +659,9 @@ describe('the template picker', () => {
     show({ chosenTemplate: vi.fn(() => Promise.reject(new Error('Not read'))) });
     await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
     await expect.element(card('Plain')).toBeChecked();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: the chosen template couldn’t be read',
+    });
   });
 });

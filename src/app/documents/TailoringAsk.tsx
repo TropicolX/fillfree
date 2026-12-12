@@ -1,10 +1,11 @@
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { describeError, type ErrorAction } from '../../ai/error-messages';
-import { toProviderError } from '../../ai/errors';
+import { ProviderError, toProviderError } from '../../ai/errors';
 import { OfferChanged, type Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import { Failure } from '../../errors/Failure';
+import { logger } from '../../lib/logger';
 import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { askButton, plantedWords } from '../feed/read-words';
@@ -104,6 +105,10 @@ export function TailoringAsk({
               : { step: 'offer', offer: error.offer, changed: true },
           );
           return;
+        }
+        // Their AI logs its own failures; anything else is logged with its cause here.
+        if (!(error instanceof ProviderError)) {
+          logger.error('Documents: a resume couldn’t be tailored', error);
         }
         // Asked before the page opened by an AI that's gone since: there's none to try again on.
         if (running.offer === undefined) {

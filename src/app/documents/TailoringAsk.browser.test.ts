@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { ProviderError } from '../../ai/errors';
@@ -13,6 +13,7 @@ import { SOURCE_SERIF_FOR_TESTS } from '../../documents/source-serif.fixture';
 import type { TemplateId } from '../../documents/template-ids';
 import { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import { AppDb } from '../../storage/db';
 import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import type { ModelTailoring } from '../../tailoring/tailor';
@@ -28,6 +29,14 @@ import { tailorings } from './tailorings';
  * resume say their lines in the job's words: the made-up transport planner, an invented posting,
  * the real service and store over the browser's IndexedDB, and a scripted AI that answers as told.
  */
+
+/** What's logged as each test runs. */
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterEach(() => {
+  logged = [];
+});
+afterAll(restoreLog);
 
 let root: Root | undefined;
 const dbs: AppDb[] = [];
@@ -258,6 +267,23 @@ describe('their AI’s part in a job’s resume', () => {
 
     await userEvent.click(again);
     await expect.element(page.getByText('3 of 5 in use')).toBeVisible();
+    // Their AI logs its own failures.
+    expect(logged).not.toContainEqual({
+      level: 'error',
+      message: 'Documents: a resume couldn’t be tailored',
+    });
+  });
+
+  it('says why it didn’t come where it isn’t their AI, and logs why', async () => {
+    const { render } = show({ answer: () => Promise.reject(new Error('Not read.')) });
+    render();
+    await userEvent.click(page.getByRole('button', { name: ASK }));
+    await expect.element(page.getByRole('link', { name: 'Report it' })).toBeVisible();
+    await expect.element(page.getByText('2 of 2 in use')).toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a resume couldn’t be tailored',
+    });
   });
 
   it('says where none of its lines held up, and the order stays', async () => {

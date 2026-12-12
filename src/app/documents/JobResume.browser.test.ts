@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
 import { LINNEA } from '../../documents/resume.fixture';
@@ -10,6 +10,7 @@ import { SOURCE_SERIF_FOR_TESTS } from '../../documents/source-serif.fixture';
 import type { TemplateId } from '../../documents/template-ids';
 import { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import { KeptTailorings } from '../../tailoring/kept-tailorings';
@@ -24,6 +25,14 @@ import { tailorings } from './tailorings';
  * job asks: an invented job and posting, the made-up deck officer's profile, the real service and
  * store over the browser's IndexedDB, and no AI connected, so code's order is all there is.
  */
+
+/** What's logged as each test runs. */
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterEach(() => {
+  logged = [];
+});
+afterAll(restoreLog);
 
 let root: Root | undefined;
 const dbs: AppDb[] = [];
@@ -76,6 +85,9 @@ interface World {
   /** Where choosing can't be kept. */
   unkept?: boolean;
   faces?: DocumentServices['faces'];
+  open?: DocumentServices['open'];
+  chosenTemplate?: DocumentServices['chosenTemplate'];
+  keepTemplate?: DocumentServices['keepTemplate'];
 }
 
 function freshDb() {
@@ -92,6 +104,9 @@ function show({
   unkept = false,
   faces = (typeface) =>
     Promise.resolve(typeface === 'inter' ? INTER_FOR_TESTS : SOURCE_SERIF_FOR_TESTS),
+  open,
+  chosenTemplate = () => Promise.resolve<TemplateId>('plain'),
+  keepTemplate = () => Promise.resolve(),
 }: World = {}) {
   const store = new KeptTailorings(db);
   const kept = unkept
@@ -108,10 +123,10 @@ function show({
   const services: DocumentServices = {
     read: () => Promise.resolve(inUse ?? null),
     list: () => Promise.resolve(profiles.map(({ id, name }) => ({ id, name }))),
-    open: (id) => Promise.resolve(named(id) ?? null),
+    open: open ?? ((id) => Promise.resolve(named(id) ?? null)),
     faces,
-    chosenTemplate: () => Promise.resolve<TemplateId>('plain'),
-    keepTemplate: () => Promise.resolve(),
+    chosenTemplate,
+    keepTemplate,
     save: vi.fn(),
     addResume: vi.fn(),
     openProfile: vi.fn(),
@@ -217,6 +232,55 @@ describe('the Documents page for a job', () => {
       )
       .toBeVisible();
     await expect.element(page.getByText('1 of 2 in use')).toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: the tailored lines chosen couldn’t be kept',
+    });
+  });
+
+  it('keeps the profile shown where another can’t be read, and says so', async () => {
+    show({
+      profiles: [linnea, deck],
+      open: () => Promise.reject(new Error('Not read')),
+    });
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: /\bProfile\b/u }));
+    await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
+    await expect
+      .element(
+        page.getByText('fillfree couldn’t show that profile’s resume. Try again. Code E141.'),
+      )
+      .toBeVisible();
+    await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a job’s resume couldn’t be opened for another profile',
+    });
+  });
+
+  it('sets it in Plain where the template kept can’t be read', async () => {
+    show({ chosenTemplate: () => Promise.reject(new Error('Not read')) });
+    await expect.element(page.getByRole('radio', { name: 'Plain' })).toBeChecked();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: the chosen template couldn’t be read',
+    });
+  });
+
+  it('puts the template before back where the one chosen can’t be kept, and says so', async () => {
+    show({ keepTemplate: () => Promise.reject(new Error('Not kept')) });
+    await expect.element(page.getByRole('radio', { name: 'Plain' })).toBeChecked();
+    await userEvent.click(
+      page.getByRole('radiogroup', { name: 'Template' }).getByText('Banner', { exact: true }),
+    );
+    await expect
+      .element(page.getByText('fillfree couldn’t change your template. Try again. Code E142.'))
+      .toBeVisible();
+    await expect.element(page.getByRole('radio', { name: 'Plain' })).toBeChecked();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: the chosen template couldn’t be kept',
+    });
   });
 
   it('shows another profile’s resume for the job, and says which forms get', async () => {
@@ -286,5 +350,9 @@ describe('the Documents page for a job', () => {
     await expect
       .element(page.getByRole('link', { name: 'Report it' }))
       .toHaveAttribute('href', '#/report?code=E145&step=documents');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a job’s resume couldn’t be opened',
+    });
   });
 });

@@ -1,11 +1,12 @@
 import { type ReactNode, useCallback, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { describeError } from '../../ai/error-messages';
-import { toProviderError } from '../../ai/errors';
+import { ProviderError, toProviderError } from '../../ai/errors';
 import { OfferChanged, type Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { KeptLetter, KeptParagraph } from '../../letters/kept-letters';
+import { logger } from '../../lib/logger';
 import { showToast } from '../../ui/components/Toast';
 import styles from './documents-page.module.css';
 import { isUnder, LetterAsk, type Step } from './LetterAsk';
@@ -131,7 +132,10 @@ export function LetterView({
   }, []);
   /** What writing it would be now; none where the job, its posting's words or profile is gone. */
   const reread = useCallback(async () => {
-    const now = await letters.open(jobId, profileId).catch(() => undefined);
+    const now = await letters.open(jobId, profileId).catch((error: unknown) => {
+      logger.warn('Documents: a cover letter couldn’t be read again', error);
+      return undefined;
+    });
     if (!open.current) return undefined;
     if (now === undefined) {
       onGone();
@@ -175,6 +179,10 @@ export function LetterView({
           return;
         }
         setRunning(undefined);
+        // Their AI logs its own failures; anything else is logged with its cause here.
+        if (!(error instanceof ProviderError)) {
+          logger.error('Documents: a cover letter couldn’t be written', error);
+        }
         // Asked before the page opened by an AI that's gone since: there's none to try again on.
         if (running.offer === undefined) return;
         const said = describeError(toProviderError(error), running.offer.ref);

@@ -11,6 +11,7 @@ import {
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Frame } from '../../letters/frame';
 import type { KeptLetter } from '../../letters/kept-letters';
+import { logger } from '../../lib/logger';
 import { showToast } from '../../ui/components/Toast';
 import { useGrow } from '../../ui/grow';
 import { paragraphName } from './letter-words';
@@ -96,7 +97,10 @@ export function LetterEditor({
     clearTimeout(now.timer);
     waiting.current = undefined;
     void edit(jobId, profileId, now.words)
-      .catch(() => false)
+      .catch((error: unknown) => {
+        logger.error('Documents: a cover letter’s words couldn’t be kept', error);
+        return false;
+      })
       .then((kept) => {
         if (kept) {
           told.current = false;

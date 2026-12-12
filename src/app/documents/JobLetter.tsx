@@ -113,7 +113,8 @@ export function JobLetter({
       (opened) => {
         if (reading) setPage(opened);
       },
-      () => {
+      (error: unknown) => {
+        logger.error('Documents: a job’s cover letter couldn’t be opened', error);
         if (reading) setPage('unread');
       },
     );
@@ -164,7 +165,10 @@ export function JobLetter({
   const choose = async (profileId: string) => {
     chosen.current = profileId;
     const reads = { read, list, open, faces, chosenTemplate, job, posting, letters };
-    const opened = await openingFor(jobId, reads, profileId).catch(() => undefined);
+    const opened = await openingFor(jobId, reads, profileId).catch((error: unknown) => {
+      logger.error('Documents: a cover letter couldn’t be opened for another profile', error);
+      return undefined;
+    });
     if (chosen.current !== profileId) return;
     if (typeof opened !== 'object' || !('here' in opened)) {
       chosen.current = letter.profileId;

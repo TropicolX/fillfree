@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { toProviderError } from '../../ai/errors';
 import { OfferChanged, type Offer } from '../../ai/offer';
@@ -11,11 +11,20 @@ import type { KeptPosting } from '../../jobs/postings';
 import { KeptLetters } from '../../letters/kept-letters';
 import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
 import type { ModelLetter } from '../../letters/request';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import { ChangesRepository } from '../../writing/changes-repository';
 import type { Changed } from '../../writing/write';
 import { letters } from './letters';
+
+/** What's logged as each test runs. */
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterEach(() => {
+  logged = [];
+});
+afterAll(restoreLog);
 
 const dbs: AppDb[] = [];
 afterEach(async () => {
@@ -68,6 +77,8 @@ interface World {
   unlearnt?: boolean;
   /** While `now` is true, the bank can't be read. */
   unread?: { now: boolean };
+  /** How they write and their last letters can't be read. */
+  unvoiced?: boolean;
 }
 
 function freshDb() {
@@ -90,6 +101,7 @@ function service({
   kept,
   unlearnt = false,
   unread = { now: false },
+  unvoiced = false,
 }: World = {}) {
   const store = new KeptLetters(db);
   const learnt = new ChangesRepository(db);
@@ -111,8 +123,8 @@ function service({
       unread.now ? Promise.reject(new Error('The bank can’t be read.')) : Promise.resolve([FLOOD]),
     job: (jobId) => Promise.resolve(jobId === JOB.id ? JOB : undefined),
     posting: (jobId) => Promise.resolve(jobId === posting.jobId ? posting : undefined),
-    voice: () => Promise.resolve(voice),
-    changes: () => Promise.resolve(changes),
+    voice: () => (unvoiced ? closed() : Promise.resolve(voice)),
+    changes: () => (unvoiced ? closed() : Promise.resolve(changes)),
     learn: unlearnt ? closed : (jobId, id, change) => learnt.keepLetter(jobId, id, change),
     ais: () => Promise.resolve({ connected: noAi ? [] : [ai], spent: {} }),
     models: () => Promise.resolve(new Map([[ai.id, 'claude-opus-5-5']])),
@@ -179,6 +191,21 @@ describe('a cover letter for a job, for its page', () => {
     const sent = ai.requests[0]?.messages.map(({ content }) => content).join('\n') ?? '';
     expect(sent).toContain('Short sentences, like “I plan routes.”');
     expect(sent).toContain('I’d like to apply.');
+  });
+
+  it('writes it where how they write can’t be read, and logs why', async () => {
+    const { made } = service({ unvoiced: true });
+    expect(
+      (await made.write('job-1', PLANNER.id, (await opened(made)).offer)).paragraphs,
+    ).toHaveLength(3);
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: how they write couldn’t be read for a letter',
+    });
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: the changes made to letters couldn’t be read',
+    });
   });
 
   it('sends nothing where what writing costs has changed since it was offered', async () => {
@@ -397,6 +424,10 @@ describe('a cover letter for a job, for its page', () => {
     const words = ['Mine.', paragraph(1).words, paragraph(2).words];
     expect(await made.edit('job-1', PLANNER.id, { frame: letter.frame, words })).toBe(true);
     expect((await made.open('job-1'))?.letter.paragraphs[0]?.words).toBe('Mine.');
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: what a change to a letter teaches couldn’t be kept',
+    });
   });
 
   it('keeps their edit and Undo where what’s true of them can’t be read to learn', async () => {
@@ -436,6 +467,18 @@ describe('a cover letter for a job, for its page', () => {
     expect(await made.edit('job-1', PLANNER.id, { frame: letter.frame, words: ['Mine.'] })).toBe(
       false,
     );
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: a cover letter couldn’t be kept',
+    });
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: a cover letter’s words couldn’t be kept over it',
+    });
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Documents: a cover letter of their own couldn’t be kept',
+    });
   });
 
   it('says why where no AI of theirs can write it, or there’s nothing to write from', async () => {
