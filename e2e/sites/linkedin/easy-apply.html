@@ -11,8 +11,11 @@
       of steps ("Contact info", "Resume", "Additional questions", "Review"), each put where the last
       was by "Next", with "Back", a bar that says how far along it is, and "Submit application" only
       on the last; the account's name and email come filled in; a list starts at "Select an option".
-      The site's own attribute and class names aren't here, since none was read. The employer, the
-      job and every question are made up. Tests serve it under the real hostname; nothing reaches
+      The job's details: a link to the company's page, the title, a line of the place, when it was
+      posted and how many applied, set apart by "·", the pay, and the description under "About the
+      job". The site's own attribute and class names aren't here, since none was read, but for
+      `job-details` on the description, which public descriptions of the page name. The employer,
+      the job and every question are made up. Tests serve it under the real hostname; nothing reaches
       the real site.
     -->
     <style>
@@ -103,10 +106,21 @@
   </head>
   <body>
     <main>
-      <p>Practice Studio · Bergen, Norway</p>
-      <h1>Harbour Pilot</h1>
-      <p>Bring ships into Bergen's harbour safely, in every weather.</p>
-      <button type="button" class="open" id="open">Easy Apply</button>
+      <div>
+        <a href="https://www.linkedin.com/company/practice-studio/life/">Practice Studio</a>
+        <h1>Harbour Pilot</h1>
+        <p>Bergen, Norway · 2 weeks ago · 40 applicants</p>
+        <ul>
+          <li>€60K/yr - €70K/yr</li>
+          <li>On-site</li>
+          <li>Full-time</li>
+        </ul>
+        <button type="button" class="open" id="open">Easy Apply</button>
+      </div>
+      <div id="job-details">
+        <h2>About the job</h2>
+        <p>Bring ships into Bergen's harbour safely, in every weather.</p>
+      </div>
     </main>
 
     <template id="contact">

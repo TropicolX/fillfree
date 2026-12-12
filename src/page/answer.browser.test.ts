@@ -458,4 +458,23 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
     ];
     expect(chosen.map(({ label }) => label)).toEqual(['Days', 'Nights']);
   });
+
+  it('reads the job the page shows when asked to save it, at its address without its “#”', async () => {
+    const was = location.href;
+    history.replaceState(null, '', '#apply');
+    try {
+      document.body.innerHTML = '<main><h1>Fleet Planner</h1><p>Plan the routes.</p></main>';
+      const handlers = pageHandlers(document, new ElementIds(), 'this-frame');
+
+      const read = await handlers.readPosting({}, {});
+
+      expect(read.job).toMatchObject({ title: 'Fleet Planner', from: 'page' });
+      expect(read.address).toBe(was.split('#')[0]);
+
+      document.body.innerHTML = '<main></main>';
+      expect(await handlers.readPosting({}, {})).toEqual({ address: was.split('#')[0] });
+    } finally {
+      history.replaceState(null, '', was);
+    }
+  });
 });
