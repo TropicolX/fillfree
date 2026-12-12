@@ -123,10 +123,13 @@ export function paragraphsOf(found: ModelLetter, sent: Sent): Kept[] {
 
 /**
  * The terms the posting asks for or calls a bonus. Its other words, such as who its customers are
- * or what the work covers, are no skill a sentence claims by saying them.
+ * or what the work covers, are no skill a sentence claims by saying them. A posting that heads
+ * none of its parts as what it asks for has every term counted, as its fit does.
  */
-const askedIn = ({ job, parts }: LetterOf): Term[] =>
-  (asksOf(job, parts)?.terms ?? []).filter(({ asked }) => asked);
+const askedIn = ({ job, parts }: LetterOf): readonly Term[] => {
+  const terms = asksOf(job, parts)?.terms ?? [];
+  return terms.some(({ asked }) => asked) ? terms.filter(({ asked }) => asked) : terms;
+};
 
 /** A paragraph with what in it isn't true where it's from (`heldFor`). */
 export const checked = (

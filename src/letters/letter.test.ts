@@ -83,6 +83,13 @@ describe('a cover letter written by their AI (SPEC 4.6)', () => {
     expect(await flagged('J1', 'I plan delivery routes in Python.')).toEqual([
       { kind: 'unsaid', what: 'Python' },
     ]);
+    // A posting that heads nothing as what it asks for: every term counts.
+    const plain = [{ headings: [], lines: ['Experience with route optimisation and telematics.'] }];
+    const letter = await written(
+      [{ from: 'J1', words: 'I plan delivery routes with telematics.' }],
+      { ...OF, parts: plain },
+    );
+    expect(letter.paragraphs[0]?.flags).toEqual([{ kind: 'unsaid', what: 'telematics' }]);
   });
 
   it('holds the opening to all that’s known, and the company to the posting', async () => {
