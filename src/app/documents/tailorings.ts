@@ -65,6 +65,8 @@ export interface ForAJob {
   /** The job's title and company, as the feed has them now. */
   title: string;
   company: string;
+  /** When it was tailored, in milliseconds. */
+  at: number;
   /** The tailoring kept for it, where it's up to date; none where it has changed since. */
   kept?: KeptTailoring;
 }
@@ -278,6 +280,7 @@ export function tailorings({
               jobId: each.jobId,
               title: found.title,
               company: found.company,
+              at: each.at,
               ...(current ? { kept: each } : {}),
             },
           ];

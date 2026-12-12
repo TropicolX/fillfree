@@ -124,6 +124,24 @@ describe('a kept cover letter', () => {
     expect(await letters.place('job-1', 'p1', 0, { ...theirs, written: 'Words.' })).toBe(false);
   });
 
+  it('lists a profile’s, newest first, leaving out what can’t be read', async () => {
+    const { db, letters } = kept();
+    await letters.keep(letter({ jobId: 'job-1', at: 100 }));
+    await letters.keep(letter({ jobId: 'job-2', at: 300 }));
+    await letters.keep(letter({ jobId: 'job-3', at: 200 }));
+    await letters.keep(letter({ jobId: 'job-4', profileId: 'p2' }));
+    // One kept before a change to its shape, say, that can't be read now.
+    await db.letters.put({
+      ...letter({ jobId: 'job-5' }),
+      key: readKey('job-5', 'p1'),
+      paragraphs: [],
+    });
+
+    const listed = await letters.ofProfile('p1');
+    expect(listed.map(({ jobId }) => jobId)).toEqual(['job-2', 'job-3', 'job-1']);
+    expect(await letters.of('job-5', PROFILE, STAMP)).toBeUndefined();
+  });
+
   it('keeps as many paragraphs as a letter’s request can give', async () => {
     const { letters } = kept();
     // Each paragraph of their AI's answer takes ten tokens or so at the least.

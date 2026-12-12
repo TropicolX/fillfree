@@ -72,7 +72,7 @@ interface World {
   /** The store fails every keep. */
   unkept?: boolean;
   /** The store as the service has it, where it isn't the store itself. */
-  kept?: (store: KeptLetters) => Pick<KeptLetters, 'of' | 'keep' | 'edit' | 'place'>;
+  kept?: (store: KeptLetters) => Pick<KeptLetters, 'of' | 'ofProfile' | 'keep' | 'edit' | 'place'>;
   /** What they made of a letter can't be kept as a change. */
   unlearnt?: boolean;
   /** While `now` is true, the bank can't be read. */
@@ -131,7 +131,13 @@ function service({
     ask: run,
     takesAtMost,
     kept: unkept
-      ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed }
+      ? {
+          of: store.of.bind(store),
+          ofProfile: store.ofProfile.bind(store),
+          keep: closed,
+          edit: closed,
+          place: closed,
+        }
       : (kept?.(store) ?? store),
     now: () => new Date('2026-12-12T12:00:00Z'),
   });
@@ -333,6 +339,7 @@ describe('a cover letter for a job, for its page', () => {
     const { made, store } = service({
       kept: (them) => ({
         of: them.of.bind(them),
+        ofProfile: them.ofProfile.bind(them),
         edit: them.edit.bind(them),
         place: them.place.bind(them),
         keep: async (letter) => {
@@ -552,6 +559,34 @@ describe('a cover letter for a job, as its detail leads to it', () => {
     expect(await service({ posting: { ...POSTING, parts: [] } }).made.wayIn('job-1')).toBe(
       undefined,
     );
+  });
+});
+
+describe('the jobs with a cover letter, as the Documents page lists them', () => {
+  it('lists each job with a letter of theirs that’s still in the feed, as the feed names it', async () => {
+    const { made, store } = service();
+    const letter = await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    // One for a job gone from the feed has no page to go to.
+    await store.keep({ ...letter, jobId: 'job-9', at: letter.at + 1 });
+    expect(await made.forJobs(PLANNER)).toEqual([
+      { jobId: 'job-1', title: JOB.title, company: JOB.company, at: letter.at },
+    ]);
+  });
+
+  it('leaves out a letter with none of their words yet', async () => {
+    const { made } = service();
+    const { letter } = await opened(made);
+    await made.edit('job-1', PLANNER.id, { frame: letter.frame, words: ['Mine.'] });
+    await made.edit('job-1', PLANNER.id, { frame: letter.frame, words: [' '] });
+    expect(await made.forJobs(PLANNER)).toEqual([]);
+  });
+
+  it('waits for words being kept, so a letter just begun is there', async () => {
+    const { made } = service();
+    const { letter } = await opened(made);
+    const keeping = made.edit('job-1', PLANNER.id, { frame: letter.frame, words: ['Mine.'] });
+    expect((await made.forJobs(PLANNER)).map(({ jobId }) => jobId)).toEqual(['job-1']);
+    expect(await keeping).toBe(true);
   });
 });
 

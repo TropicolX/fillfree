@@ -97,6 +97,10 @@ export const againLandedWords = (at: number): string => `${paragraphName(at)} is
 export const wordCountOf = (paragraphs: readonly string[]): number =>
   paragraphs.reduce((count, words) => count + (words.match(/\S+/gu)?.length ?? 0), 0);
 
+/** Whether a letter has words of theirs: one without is still to write. */
+export const hasWords = ({ paragraphs }: KeptLetter): boolean =>
+  wordCountOf(paragraphs.map(({ words }) => words)) > 0;
+
 /** More words than this, or a second page, is longer than most letters are. */
 const LONGEST = 400;
 

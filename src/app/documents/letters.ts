@@ -37,7 +37,7 @@ import type { Profile } from '../../profiles/profile';
 import type { NewDraftChange } from '../../writing/draft-change';
 import type { Ask } from '../../writing/rewrite';
 import type { Changed } from '../../writing/write';
-import { wordCountOf } from './letter-words';
+import { hasWords } from './letter-words';
 
 /*
  * A cover letter for a job, for its page: as they left it, or its frame from code and a paragraph
@@ -78,6 +78,16 @@ export interface LetterWayIn {
   offer?: Offer;
   /** Whether its posting asks for a cover letter. */
   asked: boolean;
+}
+
+/** A job with a letter written for it, as the Documents page lists it. */
+export interface LetterForAJob {
+  jobId: string;
+  /** The job's title and company, as the feed has them now. */
+  title: string;
+  company: string;
+  /** When the letter was written, in milliseconds. */
+  at: number;
 }
 
 export interface Letters {
@@ -123,6 +133,11 @@ export interface Letters {
    * none where there's nothing to write to.
    */
   wayIn: (jobId: string) => Promise<LetterWayIn | undefined>;
+  /**
+   * Every job with a letter of theirs for this profile that's still in the feed, newest first: one
+   * with none of their words yet is still to write.
+   */
+  forJobs: (profile: Profile) => Promise<LetterForAJob[]>;
 }
 
 /** A paragraph that couldn’t be kept in its place, logged; it’s still theirs for this visit. */
@@ -176,7 +191,7 @@ export function letters({
   ask: <T>(task: Task<T>, signal: AbortSignal) => Promise<T>;
   /** The longest their AI may take, retries and all, in milliseconds. */
   takesAtMost: number;
-  kept: Pick<KeptLetters, 'of' | 'keep' | 'edit' | 'place'>;
+  kept: Pick<KeptLetters, 'of' | 'ofProfile' | 'keep' | 'edit' | 'place'>;
   now?: () => Date;
 }): Letters {
   /** Letters being written, by the job and the profile. */
@@ -470,8 +485,7 @@ export function letters({
       await changing.get(readKey(jobId, read.of.profile.id));
       const found = await kept.of(jobId, read.of.profile, read.stamp);
       // A letter with none of their words yet is still to write, as the detail says it.
-      const written =
-        found !== undefined && wordCountOf(found.letter.paragraphs.map(({ words }) => words)) > 0;
+      const written = found !== undefined && hasWords(found.letter);
       // Priced as the letter's page prices it; why there's no offer is said there.
       const request = written ? undefined : letterRequest(await told(read.of));
       const routed =
@@ -484,6 +498,20 @@ export function letters({
         ...(routed !== undefined && 'offer' in routed ? { offer: routed.offer } : {}),
         asked: asksForLetter(read.of.parts),
       };
+    },
+
+    forJobs: async (theirs) => {
+      // What they typed is kept as they leave a letter's page, so it's waited for here.
+      await Promise.all(changing.values());
+      const listed = await Promise.all(
+        (await kept.ofProfile(theirs.id)).filter(hasWords).map(async (each) => {
+          const found = await job(each.jobId);
+          // A job gone from the feed has no page to go to.
+          if (found === undefined) return [];
+          return [{ jobId: each.jobId, title: found.title, company: found.company, at: each.at }];
+        }),
+      );
+      return listed.flat();
     },
   };
 }

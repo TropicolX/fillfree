@@ -357,8 +357,14 @@ describe('a resume tailored to a job, for the Documents page', () => {
     await store.keep({ ...first, profileId: 'someone-else', at: first.at + 3 });
 
     expect(await made.forJobs(PLANNER)).toEqual([
-      { jobId: 'job-2', title: 'Fleet Coordinator', company: 'Practice Studio' },
-      { jobId: 'job-1', title: 'Transport Planner', company: 'Practice Studio', kept: first },
+      { jobId: 'job-2', title: 'Fleet Coordinator', company: 'Practice Studio', at: first.at + 1 },
+      {
+        jobId: 'job-1',
+        title: 'Transport Planner',
+        company: 'Practice Studio',
+        at: first.at,
+        kept: first,
+      },
     ]);
     // Once the profile changes, none is up to date.
     const later = await made.forJobs({ ...PLANNER, updatedAt: PLANNER.updatedAt + 1 });

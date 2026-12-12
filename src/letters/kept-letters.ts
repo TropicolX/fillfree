@@ -101,6 +101,17 @@ export class KeptLetters {
     };
   }
 
+  /** Every letter kept for a profile that can be read, newest first. */
+  async ofProfile(profileId: string): Promise<KeptLetter[]> {
+    const rows = await this.db.letters.where('profileId').equals(profileId).toArray();
+    return rows
+      .flatMap((row) => {
+        const read = KeptLetter.safeParse(row);
+        return read.success ? [read.data] : [];
+      })
+      .sort((one, other) => other.at - one.at);
+  }
+
   /** Keeps a letter for a job and a profile, in place of any before. */
   async keep(letter: ToKeep): Promise<KeptLetter> {
     const row = KeptLetter.parse({ ...letter, key: readKey(letter.jobId, letter.profileId) });

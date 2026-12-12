@@ -162,7 +162,15 @@ function show({
         ? task.run(ai).then(({ value }) => value)
         : answer(task, ai, signal)) as Promise<T>,
     takesAtMost,
-    kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
+    kept: unkept
+      ? {
+          of: store.of.bind(store),
+          ofProfile: store.ofProfile.bind(store),
+          keep: closed,
+          edit: closed,
+          place: closed,
+        }
+      : store,
   });
   const services: DocumentServices = {
     read: () => Promise.resolve(PLANNER),

@@ -102,7 +102,7 @@
   font: var(--type-card-title);
 }
 
-/* "For a job": each job this profile's resume is tailored to, a row as the Jobs list's are. */
+/* "For a job": each job with a resume or a letter made for it, a row as the Jobs list's are. */
 .forJobs {
   display: flex;
   flex-direction: column;
@@ -152,4 +152,25 @@
   color: var(--panel-muted);
   font: var(--type-small);
   font-variant-numeric: tabular-nums;
+}
+
+/* The job's letter, in the line under its name: over the row's own link, so a press on it opens
+   the letter, and grown past its words to the 24px the smallest target may be. */
+.letter {
+  position: relative;
+  z-index: 1;
+  padding-block: var(--space-1);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.letter:hover {
+  color: var(--panel-text);
+  text-decoration-thickness: var(--link-underline-active);
+}
+
+/* Its ring as every text link's is, clear of the name above it. */
+.letter:focus-visible {
+  padding-block: var(--space-0-75);
 }

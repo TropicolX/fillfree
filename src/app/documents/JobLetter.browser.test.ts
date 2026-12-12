@@ -172,7 +172,15 @@ async function show({
     models: () => Promise.resolve(new Map()),
     ask: () => Promise.reject(new Error('No AI is connected here.')),
     takesAtMost: 60_000,
-    kept: unkept ? { of: store.of.bind(store), keep: closed, edit: closed, place: closed } : store,
+    kept: unkept
+      ? {
+          of: store.of.bind(store),
+          ofProfile: store.ofProfile.bind(store),
+          keep: closed,
+          edit: closed,
+          place: closed,
+        }
+      : store,
   });
   const edit = vi.fn<Letters['edit']>((...args) =>
     unedited ? Promise.reject(new Error('Not kept.')) : made.edit(...args),

@@ -271,8 +271,8 @@ describe('the Documents page', () => {
     const forJobs = vi.fn((profile: Profile) =>
       Promise.resolve(
         profile.id === linnea.id
-          ? [{ jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries' }]
-          : [{ jobId: 'job-2', title: 'Chief Officer', company: 'Northwind Freight' }],
+          ? [{ jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries', at: 1 }]
+          : [{ jobId: 'job-2', title: 'Chief Officer', company: 'Northwind Freight', at: 1 }],
       ),
     );
     show({
@@ -294,6 +294,64 @@ describe('the Documents page', () => {
       .toBeVisible();
     expect(list.getByRole('link').elements()).toHaveLength(1);
     expect(forJobs).toHaveBeenLastCalledWith(deck);
+  });
+
+  it('lists the jobs with a letter among those tailored to, the newest first', async () => {
+    const written = vi.fn((profile: Profile) =>
+      Promise.resolve(
+        profile.id === linnea.id
+          ? [
+              { jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries', at: 50 },
+              { jobId: 'job-3', title: 'Pilot Trainee', company: 'Harbour Ferries', at: 200 },
+            ]
+          : [],
+      ),
+    );
+    show({
+      list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))),
+      tailorings: tailoredTo(
+        vi.fn(() =>
+          Promise.resolve([
+            { jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries', at: 100 },
+          ]),
+        ),
+      ),
+      letters: { ...NO_LETTERS, forJobs: written },
+    });
+    const rows = page.getByRole('region', { name: 'For a job' }).getByRole('listitem');
+    await expect
+      .element(rows.nth(0).getByRole('link', { name: 'Pilot Trainee, Harbour Ferries' }))
+      .toHaveAttribute('href', '#/documents/job-3/letter');
+    await expect
+      .element(rows.nth(1).getByRole('link', { name: 'Harbour Pilot, Harbour Ferries' }))
+      .toHaveAttribute('href', '#/documents/job-1');
+    await expect.element(rows.nth(1)).toMatchTextContent(/· Cover letter$/u);
+
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
+    await expect.element(rows.nth(0)).toMatchTextContent(/^Harbour Pilot/u);
+    expect(rows.elements()).toHaveLength(1);
+    expect(written).toHaveBeenLastCalledWith(deck);
+  });
+
+  it('lists the jobs tailored to where those with a letter can’t be read', async () => {
+    show({
+      tailorings: tailoredTo(
+        vi.fn(() =>
+          Promise.resolve([
+            { jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries', at: 100 },
+          ]),
+        ),
+      ),
+      letters: { ...NO_LETTERS, forJobs: vi.fn(() => Promise.reject(new Error('Not read'))) },
+    });
+    await expect
+      .element(page.getByRole('link', { name: 'Harbour Pilot, Harbour Ferries' }))
+      .toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: the jobs a cover letter is written for couldn’t be read',
+    });
   });
 
   it('shows the resume where the jobs it’s tailored to can’t be read', async () => {

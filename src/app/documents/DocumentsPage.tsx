@@ -23,7 +23,8 @@ import { everyFaces } from './every-faces';
 import { ForJobs } from './ForJobs';
 import { JobLetter } from './JobLetter';
 import { JobResume } from './JobResume';
-import type { Letters } from './letters';
+import { type JobRow, rowsOf } from './job-rows';
+import type { LetterForAJob, Letters } from './letters';
 import { ResumeView } from './ResumeView';
 import { TemplatePicker } from './TemplatePicker';
 
@@ -61,12 +62,12 @@ export interface DocumentServices {
 
 /**
  * A profile to show as a resume, every typeface's faces, each template's in its own, and the jobs
- * it's tailored to.
+ * it has a resume tailored to or a letter written for.
  */
 interface Resume {
   readonly profile: Profile;
   readonly faces: FacesByTypeface;
-  readonly forJobs: readonly ForAJob[];
+  readonly forJobs: readonly JobRow[];
 }
 
 /** Undefined while it's read; null with no profile; "unread" where it can't be read or set. */
@@ -78,12 +79,26 @@ interface Listed {
   readonly inUse: string;
 }
 
-/** The jobs a profile is tailored to; none where they can't be read, as the resume is whole. */
-const jobsOf = (tailorings: Tailorings, profile: Profile) =>
-  tailorings.forJobs(profile).catch((error: unknown): ForAJob[] => {
-    logger.warn('Documents: the jobs a resume is tailored to couldn’t be read', error);
-    return [];
-  });
+/**
+ * The jobs a profile has a tailored resume or a letter for; none of either where they can't be
+ * read, as the resume is whole.
+ */
+async function jobsOf(
+  { tailorings, letters }: Pick<DocumentServices, 'tailorings' | 'letters'>,
+  profile: Profile,
+): Promise<JobRow[]> {
+  const [resumes, written] = await Promise.all([
+    tailorings.forJobs(profile).catch((error: unknown): ForAJob[] => {
+      logger.warn('Documents: the jobs a resume is tailored to couldn’t be read', error);
+      return [];
+    }),
+    letters.forJobs(profile).catch((error: unknown): LetterForAJob[] => {
+      logger.warn('Documents: the jobs a cover letter is written for couldn’t be read', error);
+      return [];
+    }),
+  ]);
+  return rowsOf(resumes, written);
+}
 
 /** The profile in use as a resume, every profile, and the template; null with no profile. */
 async function opening({
@@ -92,7 +107,11 @@ async function opening({
   faces,
   chosenTemplate,
   tailorings,
-}: Pick<DocumentServices, 'read' | 'list' | 'faces' | 'chosenTemplate' | 'tailorings'>) {
+  letters,
+}: Pick<
+  DocumentServices,
+  'read' | 'list' | 'faces' | 'chosenTemplate' | 'tailorings' | 'letters'
+>) {
   // Without a profile the faces aren't needed, and one that can't be read changes nothing. A
   // template that can't be read is Plain, the one each profile starts with.
   const reading = read();
@@ -107,7 +126,7 @@ async function opening({
       logger.warn('Documents: the chosen template couldn’t be read', error);
       return 'plain';
     }),
-    reading.then((theirs) => (theirs === null ? [] : jobsOf(tailorings, theirs))),
+    reading.then((theirs) => (theirs === null ? [] : jobsOf({ tailorings, letters }, theirs))),
   ]);
   if (profile === null) return null;
   if (set === undefined) throw new Error('The faces a resume is set in couldn’t be read.');
@@ -153,6 +172,7 @@ function ProfileResume({
   addResume,
   openProfile,
   tailorings,
+  letters,
 }: DocumentServices) {
   const [shown, setShown] = useState<Shown>();
   const [listed, setListed] = useState<Listed>();
@@ -161,7 +181,7 @@ function ProfileResume({
   const chosen = useRef<string>(undefined);
   useEffect(() => {
     let reading = true;
-    opening({ read, list, faces, chosenTemplate, tailorings }).then(
+    opening({ read, list, faces, chosenTemplate, tailorings, letters }).then(
       (opened) => {
         if (!reading) return;
         chosen.current = opened?.resume.profile.id;
@@ -177,7 +197,7 @@ function ProfileResume({
     return () => {
       reading = false;
     };
-  }, [read, list, faces, chosenTemplate, tailorings]);
+  }, [read, list, faces, chosenTemplate, tailorings, letters]);
 
   const choose = async (from: Resume, profileId: string) => {
     chosen.current = profileId;
@@ -185,7 +205,7 @@ function ProfileResume({
       logger.error('Documents: a profile couldn’t be opened as a resume', error);
       return null;
     });
-    const forJobs = opened === null ? [] : await jobsOf(tailorings, opened);
+    const forJobs = opened === null ? [] : await jobsOf({ tailorings, letters }, opened);
     if (chosen.current !== profileId) return;
     if (opened === null) {
       chosen.current = from.profile.id;
