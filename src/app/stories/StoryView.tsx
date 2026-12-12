@@ -11,7 +11,8 @@ import { StoryFigures } from './StoryFigures';
 import { StoryPeople } from './StoryPeople';
 import { StoryPrivate } from './StoryPrivate';
 import { StoryThemes } from './StoryThemes';
-import { usedIn, usedOn, type Applications, type UsedIn } from './used-in';
+import { shortDay } from '../short-day';
+import { usedIn, type Applications, type UsedIn } from './used-in';
 import styles from './stories.module.css';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
@@ -270,7 +271,7 @@ function Uses({ uses, applications }: { uses: BankEntry['uses']; applications: A
     usedIn(uses, applications).then(
       (found) => {
         const now = Date.now();
-        if (open) setRead(found.map((use) => ({ ...use, day: usedOn(use.at, now) })));
+        if (open) setRead(found.map((use) => ({ ...use, day: shortDay(use.at, now) })));
       },
       () => {
         if (open) setRead('failed');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Job } from '../../jobs/job';
 import { ApplicationRecord } from '../../tracker/record';
-import { usedIn, usedOn, type Applications } from './used-in';
+import { usedIn, type Applications } from './used-in';
 
 /* Where a made-up deck officer's story was used, from the tracker's records of their applications. */
 
@@ -80,11 +80,5 @@ describe('where a story was used', () => {
       ),
     ).toEqual([{ id: 'a1', name: 'Deck officer', at: 2 }]);
     expect(await usedIn([], read)).toEqual([]);
-  });
-
-  it('says when, with the year only where it isn’t this one', () => {
-    const now = new Date(2026, 11, 4, 12).getTime();
-    expect(usedOn(new Date(2026, 2, 9, 8).getTime(), now, 'en-GB')).toBe('9 Mar');
-    expect(usedOn(new Date(2025, 11, 30, 8).getTime(), now, 'en-GB')).toBe('30 Dec 2025');
   });
 });

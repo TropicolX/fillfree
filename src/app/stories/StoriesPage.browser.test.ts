@@ -13,7 +13,8 @@ import type { Stocking } from './AddStory';
 import { StoriesPage } from './StoriesPage';
 import type { StoryChanges } from './changes';
 import { edited, FACTS_MOST, type StoryEdit } from './edited';
-import { usedOn, type Applications } from './used-in';
+import { shortDay } from '../short-day';
+import type { Applications } from './used-in';
 import { Profile } from '../../profiles/profile';
 import { expectReportIt } from '../../errors/report-it.fixture';
 
@@ -852,8 +853,8 @@ describe('a story seen whole', () => {
       await expect
         .element(used.getByRole('list'))
         .toHaveTextContent(
-          `Second officer, Island Lines${usedOn(later, Date.now())}` +
-            `Deck officer at Harbour Ferries${usedOn(earlier, Date.now())}`,
+          `Second officer, Island Lines${shortDay(later, Date.now())}` +
+            `Deck officer at Harbour Ferries${shortDay(earlier, Date.now())}`,
         );
       expect(used.getByRole('listitem').all()).toHaveLength(2);
     });
