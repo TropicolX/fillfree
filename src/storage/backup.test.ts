@@ -239,6 +239,31 @@ describe('export and import', () => {
     expect(await target.tailorings.count()).toBe(0);
   });
 
+  it('keeps the posting of a job saved from a page, as nothing fetches it again', async () => {
+    const source = freshDb();
+    await seed(source);
+    const fromFeed = {
+      jobId: 'job-1',
+      from: 'lever|harbour-ferries/7c1',
+      stamp: '0'.repeat(64),
+      parts: [{ headings: [], lines: ['Tidal modelling'] }],
+    };
+    const saved = {
+      jobId: 'job-2',
+      from: 'page|https://careers.northwind.example/jobs/fleet-planner',
+      stamp: '1'.repeat(64),
+      parts: [{ headings: [], lines: ['Plan the routes.'] }],
+    };
+    await source.postings.bulkPut([fromFeed, saved]);
+
+    const exported = await exportData(source);
+    expect(exported.tables['postings']).toEqual([saved]);
+
+    const target = freshDb();
+    await importData(target, asFile(exported));
+    expect(await target.postings.toArray()).toEqual([saved]);
+  });
+
   it('replaces what was there before', async () => {
     const source = freshDb();
     await seed(source);
