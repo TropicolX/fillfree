@@ -188,6 +188,15 @@ describe('the request that writes a cover letter (SPEC 4.6)', () => {
     expect(await asked(told.task)).toContain('Write paragraph 2 again, telling [T1] alone.');
   });
 
+  it('tells a paragraph’s story under the job it’s at now, where it has moved', () => {
+    const moved = story([['moved every route off a flooded depot in a night', true]], {
+      where: { kind: 'job', name: 'Harbour Ferries' },
+    });
+    const was = { part: 'story', entry: moved.id, under: { part: 'job', id: 'x1' } } as const;
+    const again = againRequest({ ...OF, entries: [moved] }, ['Opening.', 'A story.'], 1, was);
+    expect(again?.from).toEqual({ ...was, under: { part: 'job', id: 'x2' } });
+  });
+
   it('writes from the profile as a whole where its story can’t be sent now', () => {
     const gone = { part: 'story', entry: 'gone', under: { part: 'job', id: 'x1' } } as const;
     expect(againRequest(OF, ['Opening.', 'A story.'], 1, gone)?.from).toEqual({ part: 'profile' });

@@ -390,7 +390,13 @@ export function againRequest(
   const tag = tagOf(from, matter.sent.tags);
   const lost =
     (from.part === 'story' || from.part === 'job' || from.part === 'project') && tag === undefined;
-  const writing: From = lost ? { part: 'profile' } : from;
+  // A story is told under the job it's at now, which may not be the one it was under.
+  const tagged = tag === undefined ? undefined : matter.sent.tags.get(tag);
+  const writing: From = lost
+    ? { part: 'profile' }
+    : tagged?.part === 'story'
+      ? { part: 'story', entry: tagged.entry.id, under: tagged.under }
+      : from;
   const numbered = letter.map((words, n) => `${String(n + 1)}. ${matter.theirs(words)}`);
   const task = taskWords(
     matter,
