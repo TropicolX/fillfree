@@ -67,3 +67,66 @@
   gap: var(--space-3) var(--space-4);
   align-items: center;
 }
+
+/* A paragraph, and under it its flags and what their AI can do with it. */
+.paragraph {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Dimmed while their AI writes it again, as it can't be changed till it's here. */
+.paragraph > .part:read-only {
+  color: var(--panel-muted);
+}
+
+/* Under a paragraph their AI wrote: write it again, and Undo after, or what a press came to,
+   nearer its paragraph than the next. */
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  margin-block: var(--space-1) var(--space-2);
+  font: var(--type-small);
+}
+
+/* Its buttons are a line of the letter's rhythm, their targets reaching into the space round. */
+.under > :is(button, a),
+.write > button {
+  margin-block: calc(-1 * var(--target-line-inset));
+}
+
+.underSaid {
+  margin: 0;
+  color: var(--panel-text);
+}
+
+/* What failed takes the row, in the row's size, its way on under it. */
+.under > :has(.underProblem) {
+  flex-basis: 100%;
+}
+
+.underProblem {
+  margin: 0;
+  color: var(--error-text);
+}
+
+.write {
+  display: flex;
+}
+
+/* Quiet till its paragraph is hovered or has the keyboard, and always there for the keyboard. */
+.quiet {
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.paragraph:not(:hover, :focus-within) .quiet {
+  opacity: 0;
+}
+
+/* Over the letter, once: what writing one of its paragraphs again costs. */
+.price {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

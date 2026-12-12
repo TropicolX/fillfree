@@ -1,7 +1,7 @@
 import type { Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import type { KeptLetter } from '../../letters/kept-letters';
-import { payWords } from '../feed/read-words';
+import { centsOf, payWords } from '../feed/read-words';
 
 /* The words of a job's cover letter page, as the person reads them. */
 
@@ -73,3 +73,20 @@ export const NOTHING_SENT =
   'Nothing was sent, as your AI or its price changed since this was shown.';
 
 export const NONE_CAN = 'None of your AIs can do it now, so nothing was sent.';
+
+/** Over the letter, once: what writing one of its paragraphs again costs, and who pays. */
+export function againPriceWords({ account, free, price }: Offer): string {
+  if (free) return `Writing a paragraph again is free with ${account}.`;
+  // An endpoint of their own is named as theirs already ("your endpoint"), and may charge.
+  if (account.startsWith('your ')) {
+    return `Your ${account.slice('your '.length)} may charge for writing a paragraph again.`;
+  }
+  if (price === undefined) return `Your ${account} account pays for writing a paragraph again.`;
+  return `Writing a paragraph again costs about ${centsOf(price)}¢ on your ${account} account.`;
+}
+
+/** Under a paragraph their AI is writing again. */
+export const WRITING_AGAIN = 'Writing it again…';
+
+/** For a screen reader, as a paragraph written again takes the old one's place. */
+export const againLandedWords = (at: number): string => `${paragraphName(at)} is written again.`;

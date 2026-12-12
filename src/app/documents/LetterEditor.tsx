@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
   type Ref,
 } from 'react';
 import { ERRORS, withCode } from '../../errors/errors';
@@ -21,7 +22,8 @@ import styles from './letter-editor.module.css';
  * paragraph, the sign-off and their name, each a box that grows with its words. What they type is
  * kept half a second after they stop, and at once as they leave the page or it's hidden; where it
  * can't be, they're told once, and their words stay for the visit. While their AI writes it, it
- * can't be changed, and a line says so in the paragraphs' place.
+ * can't be changed, and a line says so in the paragraphs' place; a paragraph it writes again
+ * can't be changed while it does, and the rest can.
  */
 
 /** How long after the last key their words are kept, in milliseconds. */
@@ -43,14 +45,21 @@ export interface Words {
 export interface LetterHandle {
   /** Keeps what's typed at once, before a request replaces it, and gives the words as they are. */
   keepNow: () => Words;
-  /** Puts the keyboard in the letter: on its line while it's written, else its first paragraph. */
-  focus: () => void;
+  /** Puts a paragraph's words in its place, as their AI wrote it again or Undo put it back. */
+  place: (at: number, words: string) => void;
+  /**
+   * Puts the keyboard in the letter: in the paragraph at `at`; else on its line while it's
+   * written, or in its first paragraph.
+   */
+  focus: (at?: number) => void;
 }
 
 export function LetterEditor({
   letter,
   edit,
   writing = false,
+  rewriting,
+  under,
   onType,
   ref,
 }: {
@@ -58,8 +67,12 @@ export function LetterEditor({
   edit: Letters['edit'];
   /** Whether their AI is writing it now. */
   writing?: boolean;
-  /** Called as they type, each time. */
-  onType?: () => void;
+  /** The paragraphs their AI is writing again now, by where they are. */
+  rewriting?: ReadonlySet<number>;
+  /** What's under a paragraph, given its words as they are. */
+  under?: (at: number, words: string) => ReactNode;
+  /** Called as they type, each time, with the paragraph's place where it's in one. */
+  onType?: (at?: number) => void;
   ref?: Ref<LetterHandle>;
 }) {
   const { jobId, profileId } = letter;
@@ -67,6 +80,8 @@ export function LetterEditor({
     frame: letter.frame,
     words: letter.paragraphs.map(({ words }) => words),
   }));
+  /** Their words as they are now, ahead of what's drawn, for the page to keep or replace. */
+  const now = useRef(shown);
   /** What's typed and not yet kept, waiting for the keys to stop. */
   const waiting = useRef<{ words: Words; timer: number } | undefined>(undefined);
   /** Whether they've been told their words couldn't be kept, until some are again. */
@@ -104,23 +119,38 @@ export function LetterEditor({
 
   const sheet = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
+  const show = useCallback((next: Words) => {
+    now.current = next;
+    setShown(next);
+  }, []);
   useImperativeHandle(
     ref,
     () => ({
       keepNow: () => {
         keep();
-        return shown;
+        return now.current;
       },
-      focus: () => {
-        (status.current ?? sheet.current?.querySelector('textarea[data-paragraph]'))?.focus();
+      place: (at, words) => {
+        const next = { ...now.current, words: now.current.words.with(at, words) };
+        show(next);
+        // Kept at once with the rest as typed, so words typed before it came aren't kept over it.
+        if (waiting.current !== undefined) clearTimeout(waiting.current.timer);
+        waiting.current = { words: next, timer: 0 };
+        keep();
+      },
+      focus: (at) => {
+        const paragraphs = sheet.current?.querySelectorAll<HTMLTextAreaElement>(
+          'textarea[data-paragraph]',
+        );
+        (at === undefined ? (status.current ?? paragraphs?.[0]) : paragraphs?.[at])?.focus();
       },
     }),
-    [keep, shown],
+    [keep, show],
   );
 
-  const change = (next: Words) => {
-    onType?.();
-    setShown(next);
+  const change = (next: Words, at?: number) => {
+    onType?.(at);
+    show(next);
     if (waiting.current !== undefined) clearTimeout(waiting.current.timer);
     waiting.current = { words: next, timer: window.setTimeout(keep, KEEP_AFTER) };
   };
@@ -170,20 +200,23 @@ export function LetterEditor({
       ) : (
         <div className={styles['paragraphs']}>
           {words.map((paragraph, at) => (
-            <Part
-              // A paragraph stays where it is: none is added or taken away here.
-              key={at}
-              name={paragraphName(at)}
-              paragraph
-              lines
-              rows={own && words.length === 1 ? 8 : 1}
-              placeholder={own ? 'Write your letter here.' : undefined}
-              most={WORDS_MOST}
-              value={paragraph}
-              onChange={(value) => {
-                change({ frame, words: words.map((was, here) => (here === at ? value : was)) });
-              }}
-            />
+            // A paragraph stays where it is: none is added or taken away here.
+            <div key={at} className={styles['paragraph']}>
+              <Part
+                name={paragraphName(at)}
+                paragraph
+                still={rewriting?.has(at) === true}
+                lines
+                rows={own && words.length === 1 ? 8 : 1}
+                placeholder={own ? 'Write your letter here.' : undefined}
+                most={WORDS_MOST}
+                value={paragraph}
+                onChange={(value) => {
+                  change({ frame, words: words.with(at, value) }, at);
+                }}
+              />
+              {under?.(at, paragraph)}
+            </div>
           ))}
         </div>
       )}

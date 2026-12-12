@@ -5,13 +5,22 @@ import { toProviderError } from '../../ai/errors';
 import { OfferChanged, type Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import { ERRORS, withCode } from '../../errors/errors';
-import type { KeptLetter } from '../../letters/kept-letters';
+import type { KeptLetter, KeptParagraph } from '../../letters/kept-letters';
 import { showToast } from '../../ui/components/Toast';
 import styles from './documents-page.module.css';
 import { isUnder, LetterAsk, type Step } from './LetterAsk';
 import { type LetterHandle, LetterEditor, type Words } from './LetterEditor';
-import { isWritten, landedWords, leadWords } from './letter-words';
+import editorStyles from './letter-editor.module.css';
+import {
+  againLandedWords,
+  againPriceWords,
+  isWritten,
+  landedWords,
+  leadWords,
+} from './letter-words';
 import type { LetterHere, Letters } from './letters';
+import { ParagraphAgain } from './ParagraphAgain';
+import { useAgain } from './useAgain';
 
 /*
  * A job's letter for a profile, as its page shows it: the lead, their AI's part, and the letter,
@@ -39,12 +48,15 @@ interface Can {
   readonly offer: Offer | undefined;
   readonly why: NoRoute | undefined;
   readonly nothing: boolean;
+  /** What writing one of its paragraphs again would be. */
+  readonly again: Offer | undefined;
 }
 
-const canOf = ({ offer, why, nothing }: LetterHere): Can => ({
+const canOf = ({ offer, why, nothing, again }: LetterHere): Can => ({
   offer,
   why,
   nothing: nothing === true,
+  again,
 });
 
 /** What a press that sent nothing comes to, as it's read again after. */
@@ -149,7 +161,7 @@ export function LetterView({
             return;
           }
           setRunning(undefined);
-          setCan({ offer: changedTo, why: undefined, nothing: false });
+          setCan((was) => ({ ...was, offer: changedTo, why: undefined, nothing: false }));
           setStep({ step: 'offer changed', offer: changedTo });
           return;
         }
@@ -182,6 +194,27 @@ export function LetterView({
     editor.current?.focus();
   }, [running, step, drawn]);
 
+  /** A paragraph in its place, as it's kept: written again, or put back. */
+  const placed = useCallback((at: number, paragraph: KeptParagraph, again: boolean) => {
+    setShown((was) => ({
+      ...was,
+      letter: { ...was.letter, paragraphs: was.letter.paragraphs.with(at, paragraph) },
+    }));
+    if (again) setLanded(againLandedWords(at));
+  }, []);
+  const dropUndo = useCallback(() => {
+    setUndo(undefined);
+  }, []);
+  const paragraphs = useAgain({
+    letters,
+    letter,
+    started: here.rewriting,
+    editor,
+    reread,
+    onPress: dropUndo,
+    onPlaced: placed,
+  });
+
   const write = (offered: Offer) => {
     // What they've typed is kept first, so it's what Undo puts back and the new letter isn't
     // kept over with it.
@@ -190,6 +223,7 @@ export function LetterView({
     pressed.current = true;
     setShown(before);
     setUndo(undefined);
+    paragraphs.clear();
     setStep({ step: 'settled' });
     setRunning({
       asked: letters.write(jobId, profileId, offered),
@@ -203,15 +237,17 @@ export function LetterView({
     pressed.current = true;
     setShown(undo);
     setUndo(undefined);
+    paragraphs.clear();
     setDrawn((count) => count + 1);
     void letters.restore(undo.letter).then((restored) => {
       if (!restored) showToast({ text: withCode(ERRORS.letterUnrestored) });
     });
   };
 
-  const typed = useCallback(() => {
+  const typed = (at?: number) => {
     setUndo(undefined);
-  }, []);
+    if (at !== undefined) paragraphs.typed(at);
+  };
 
   const written = isWritten(letter);
   const under = isUnder(written, changed);
@@ -221,21 +257,43 @@ export function LetterView({
     ...can,
     step,
     undo: undo !== undefined,
+    waiting: paragraphs.rewriting.size > 0,
     onWrite: write,
     onUndo: putBack,
   };
   const ask = running === undefined && <LetterAsk {...asking} />;
+  const anyAgain = letter.paragraphs.some(({ from }) => from !== undefined);
   return (
     <>
       <p className={styles['lead']}>{leadWords(letter)}</p>
       {select}
       {!under && ask}
+      {running === undefined && anyAgain && can.again !== undefined && (
+        <p className={editorStyles['price']}>{againPriceWords(can.again)}</p>
+      )}
       <LetterEditor
         key={drawn}
         ref={editor}
         letter={letter}
         edit={letters.edit}
         writing={running !== undefined}
+        rewriting={paragraphs.rewriting}
+        under={(at, words) => {
+          const paragraph = letter.paragraphs[at];
+          return (
+            paragraph !== undefined && (
+              <ParagraphAgain
+                at={at}
+                paragraph={paragraph}
+                words={words}
+                again={paragraphs.agains.get(at)}
+                offer={can.again}
+                onAgain={paragraphs.press}
+                onUndo={paragraphs.undo}
+              />
+            )
+          );
+        }}
         onType={typed}
       />
       {under && ask}

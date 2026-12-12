@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asksOf } from '../jobs/fit/asks';
-import { flagsIn, type Held, ofThemselves } from './held';
+import { flagsIn, type Held, ofThemselves, standing } from './held';
 
 const HELD: Held = {
   ofThem: () => ({ said: ['Planned routes for 40 drivers'], unconfirmed: [] }),
@@ -53,5 +53,16 @@ describe('a cover letter’s sentences held to what’s true (SPEC 2.4)', () => 
     expect(
       flagsIn('I planned routes for 40 drivers and calmed every worried customer.', HELD),
     ).toEqual([]);
+  });
+
+  it('keeps a flag while what it’s about is in the words, curly or not', () => {
+    const flags = [
+      { kind: 'figure' as const, what: '40%' },
+      { kind: 'unconfirmed' as const, what: 'cut costs', fact: 'Cut fuel costs by 12%' },
+      { kind: 'stronger' as const, what: 'led the team’s' },
+    ];
+    expect(standing(flags, "I Cut Costs by 40%, and led the team's routes.")).toEqual(flags);
+    expect(standing(flags, 'I cut costs by a third.')).toEqual([flags[1]]);
+    expect(standing(flags, '')).toEqual([]);
   });
 });
