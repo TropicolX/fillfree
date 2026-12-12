@@ -135,6 +135,25 @@ describe('the traceability check (SPEC 2.4)', () => {
     ]);
   });
 
+  it('takes a term as said where its words are in order, a word or two apart', () => {
+    const terms = asksOf({ title: 'Route Planner', company: 'Practice Studio', place: 'Leeds' }, [
+      { headings: ['What you’ll bring'], lines: ['Plan routes and Excel'] },
+    ])?.terms;
+    const line = 'Plan routes for 40 drivers';
+    const theirs = (said: string[], unconfirmed: string[] = []) => ({ said, unconfirmed });
+    expect(flagsOf(line, theirs(['Plan delivery routes for 40 drivers']), terms)).toEqual([]);
+    // Too far apart, or across two of their lines, isn't saying it.
+    const apart = ['Plan the rota for 40 drivers, then the routes'];
+    for (const said of [apart, ['Rotas to plan', 'Routes for 40 drivers']]) {
+      expect(flagsOf(line, theirs(said), terms)).toEqual([{ kind: 'unsaid', what: 'Plan routes' }]);
+    }
+    // Said that way only in a fact they haven't confirmed: named with it.
+    const fact = 'plan delivery routes at night';
+    expect(flagsOf(line, theirs(['Routes for 40 drivers'], [fact]), terms)).toEqual([
+      { kind: 'unconfirmed', what: 'Plan routes', fact },
+    ]);
+  });
+
   it('flags a claim stronger than theirs, a verb or a size, and a qualification', () => {
     expect(flagged('Led a cut of 12% in fuel costs for an enterprise fleet')).toEqual([
       { kind: 'stronger', what: 'Led' },
