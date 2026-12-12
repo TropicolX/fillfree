@@ -1,14 +1,15 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Button as AriaButton, GridListItem } from 'react-aria-components';
-import { STAGES, type Stage } from '../../tracker/record';
-import { Button } from '../../ui/components/Button';
-import { Menu, MenuTrigger } from '../../ui/components/Menu';
-import { type Card, dayWords, STAGE_NAMES } from './board';
+import type { Stage } from '../../tracker/record';
+import { hrefOf } from '../router';
+import { type Card, dayWords } from './board';
 import styles from './board.module.css';
+import { MoveMenu } from './MoveMenu';
 
 /*
- * An application on the tracker's board: its job, the company, the day, and "Move", whose menu
- * lists the other six stages. The card itself can be dragged to another column.
+ * An application on the tracker's board: its job, whose title opens its page, the company, the
+ * day, and "Move", whose menu lists the other six stages. The card itself can be dragged to
+ * another column.
  */
 
 export function BoardCard({
@@ -25,10 +26,9 @@ export function BoardCard({
   focus: boolean;
   onFocused: () => void;
 }) {
-  const others = STAGES.filter((stage) => stage !== card.stage);
   return (
     <GridListItem id={card.id} textValue={card.title} className={styles['card']}>
-      <CardFace card={card} now={now}>
+      <CardFace card={card} now={now} linked>
         <span className={styles['move']}>
           {/* Where a keyboard picks the card up, as React Aria's drag and drop has it; a pointer
               picks up the card itself, so this takes no pointer. */}
@@ -42,24 +42,7 @@ export function BoardCard({
               <circle cx="15" cy="18" r="1.6" />
             </svg>
           </AriaButton>
-          <MenuTrigger>
-            <Button variant="link" aria-label={`Move: ${card.title}`}>
-              Move
-            </Button>
-            <Menu
-              label="Move to"
-              items={[
-                {
-                  title: 'Move to',
-                  items: others.map((stage) => ({ id: stage, label: STAGE_NAMES[stage] })),
-                },
-              ]}
-              onAction={(id) => {
-                const to = others.find((stage) => stage === id);
-                if (to !== undefined) onMove(card.id, to);
-              }}
-            />
-          </MenuTrigger>
+          <MoveMenu id={card.id} title={card.title} stage={card.stage} onMove={onMove} />
         </span>
       </CardFace>
       {focus && <FocusRow onFocused={onFocused} />}
@@ -71,16 +54,28 @@ export function BoardCard({
 export function CardFace({
   card,
   now,
+  linked = false,
   children,
 }: {
   card: Card;
   now: number;
+  /** Whether its title opens its page: on the board, not as it's carried. */
+  linked?: boolean;
   /** What the day's line holds on its right. */
   children?: ReactNode;
 }) {
   return (
     <div className={styles['face']}>
-      <p className={styles['cardTitle']}>{card.title}</p>
+      <p className={styles['cardTitle']}>
+        {linked ? (
+          // Not dragged itself, as a link is by default: a drag from it carries the card.
+          <a className={styles['open']} href={hrefOf('applications', card.id)} draggable={false}>
+            {card.title}
+          </a>
+        ) : (
+          card.title
+        )}
+      </p>
       {card.company !== undefined && <p className={styles['company']}>{card.company}</p>}
       <div className={styles['dayLine']}>
         <p className={styles['day']}>{dayWords(card, now)}</p>

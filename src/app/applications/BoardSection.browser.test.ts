@@ -13,6 +13,7 @@ import shell from '../shell.module.css';
 import { shortDay } from '../short-day';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { StartAsking } from './BeforeStart';
+import type { Reading } from './application-view';
 import type { Card } from './board';
 import type { Moving } from './board-moves';
 import type { QueueActions } from './queue-actions';
@@ -96,6 +97,7 @@ function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lin
         createElement(ApplicationsPage, {
           queue: fixed(lined),
           board: fixed(cards),
+          application: () => fixed<Reading>(undefined),
           moving: unmoved,
           control,
           actions,
@@ -176,8 +178,8 @@ describe('the tracker’s board', () => {
     const screening = page.getByRole('grid', { name: 'Screening 1' }).getByRole('row');
     await expect.element(screening).toBeVisible();
     screening.element().focus();
-    // Past the card's grip and its Move, to the column after.
-    await userEvent.keyboard('{Tab}{Tab}{Tab}');
+    // Past the card's title, its grip and its Move, to the column after.
+    await userEvent.keyboard('{Tab}{Tab}{Tab}{Tab}');
 
     const empty = page.getByRole('grid', { name: 'Interviewing 0' });
     await expect.element(empty).toHaveFocus();

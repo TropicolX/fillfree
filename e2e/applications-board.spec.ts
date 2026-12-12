@@ -123,6 +123,76 @@ test('a card dragged by pointer goes to the top of the column it’s let go over
   await expect(page.getByText('Moved to Interviewing.')).toBeVisible();
 });
 
+test('a card dragged by its title is carried from the card, not its link', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'records', record('r2', { title: 'Harbour Pilot' }));
+  await page.reload();
+  const board = page.getByRole('region', { name: /^Your applications/ });
+  const title = board.getByRole('grid', { name: 'Saved 1' }).getByRole('link');
+  const started = page.evaluate(
+    () =>
+      new Promise<string | null>((resolve) => {
+        document.addEventListener(
+          'dragstart',
+          (event) => {
+            resolve(event.target instanceof Element ? event.target.getAttribute('role') : null);
+          },
+          { once: true, capture: true },
+        );
+      }),
+  );
+
+  await title.dragTo(board.getByRole('grid', { name: 'Interviewing 0' }));
+
+  // The card is what's dragged, as from anywhere else on it.
+  expect(await started).toBe('row');
+  await expect(board.getByRole('grid', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await expect(page).toHaveURL(/#\/applications$/u);
+});
+
+test('a card’s title opens its page, and back on the board focus is on the card', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'jobs', JOB);
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r1', {
+      title: 'Job Application for Fleet Planner at Northwind Freight',
+      jobId: JOB.id,
+      stage: 'screening',
+      sentAt: Date.now() - 4 * DAY,
+      sentBy: 'agent',
+    }),
+  );
+  await page.reload();
+  const board = page.getByRole('region', { name: /^Your applications/ });
+
+  await board.getByRole('link', { name: 'Fleet Planner' }).click();
+
+  await expect(page).toHaveURL(/#\/applications\/r1$/u);
+  const opened = page.getByRole('article', { name: 'Fleet Planner' });
+  await expect(opened.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(opened).toContainText('Northwind Freight · Ystad, Sweden');
+  await expect(board).toBeHidden();
+
+  await page.goBack();
+  await expect(board.getByRole('grid', { name: 'Screening 1' }).getByRole('row')).toBeFocused();
+
+  await page.goForward();
+  await opened.getByRole('link', { name: 'See the job' }).click();
+  await expect(page).toHaveURL(/#\/jobs\/job-1$/u);
+  await expect(page.getByRole('heading', { level: 2, name: 'Fleet Planner' })).toBeVisible();
+});
+
 test('a card’s day keeps its line beside the grip and Move', async ({ page, extensionId }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
@@ -210,7 +280,8 @@ test('Tab to an empty column past the board’s edge brings it into sight', asyn
   expect(await inSight(page, 'Interviewing 0')).toBe(false);
 
   await page.getByRole('grid', { name: 'Screening 1' }).getByRole('row').focus();
-  // Past the card's grip and its Move, to the column after.
+  // Past the card's title, its grip and its Move, to the column after.
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
@@ -230,6 +301,8 @@ test('a card carried from the keyboard brings each column it would drop in into 
   const board = page.getByRole('region', { name: /^Your applications/ });
 
   await board.getByRole('grid', { name: 'Saved 1' }).getByRole('row').focus();
+  // Past its title, to its grip.
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(board.getByRole('grid', { name: 'Applied 0' })).toHaveAttribute('data-drop-target');

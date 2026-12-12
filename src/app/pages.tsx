@@ -12,6 +12,7 @@ import type { StartAsking } from './applications/BeforeStart';
 import type { QueueActions } from './applications/queue-actions';
 import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
+import type { Reading } from './applications/application-view';
 import type { Card } from './applications/board';
 import type { Moving } from './applications/board-moves';
 import type { DocumentServices } from './documents/DocumentsPage';
@@ -117,6 +118,8 @@ export interface PageServices {
   queue: Live<readonly Lined[] | undefined>;
   /** Every application on the tracker's board, read again as they change (SPEC 4.11). */
   board: Live<readonly Card[] | 'unread' | undefined>;
+  /** Each application on its own page, kept read by its id (SPEC 4.11). */
+  application: (id: string) => Live<Reading>;
   /** Moving an application on the board, and putting it back with "Undo". */
   boardMoves: Moving;
   /** Starting and stopping the queue. */
@@ -148,6 +151,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
     <ApplicationsPage
       queue={services.queue}
       board={services.board}
+      application={services.application}
       moving={services.boardMoves}
       control={services.queueControl}
       actions={services.queueActions}

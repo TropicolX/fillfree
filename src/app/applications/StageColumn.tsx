@@ -85,6 +85,8 @@ export function StageColumn({
       <GridList
         aria-labelledby={heading}
         items={cards}
+        // React Aria keeps each card as it rendered it until these change: the card to focus.
+        dependencies={[settled?.id, settled?.stage]}
         dragAndDropHooks={dragAndDropHooks}
         keyboardNavigationBehavior="tab"
         className={styles['cards']}
