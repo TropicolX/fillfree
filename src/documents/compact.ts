@@ -1,5 +1,5 @@
 import type { Profile } from '../profiles/profile';
-import { PLAIN, plain, type Faces, type Look, type SetResume } from './plain';
+import { PLAIN, plain, type Content, type Faces, type Look, type SetResume } from './plain';
 
 /*
  * Compact, the fifth resume template: Plain's parts and order, smaller and closer together inside
@@ -23,6 +23,6 @@ export const COMPACT: Look = {
 };
 
 /** `profile` set as Compact sets it, in `faces`. */
-export function compact(profile: Profile, faces: Faces): SetResume {
-  return plain(profile, faces, COMPACT, { sides: 44, ends: 40 });
+export function compact(profile: Profile, faces: Faces, content?: Content): SetResume {
+  return plain(profile, faces, COMPACT, { sides: 44, ends: 40 }, content);
 }

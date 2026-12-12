@@ -14,5 +14,11 @@ export const EDITORIAL: Look = {
 };
 
 /** A profile set as Editorial sets it: in Inter, its name and headings in Source Serif 4 bold. */
-export const editorial: SetTemplate = (profile, faces) =>
-  plain(profile, { ...faces.inter, display: faces['source-serif'].bold }, EDITORIAL);
+export const editorial: SetTemplate = (profile, faces, content) =>
+  plain(
+    profile,
+    { ...faces.inter, display: faces['source-serif'].bold },
+    EDITORIAL,
+    undefined,
+    content,
+  );

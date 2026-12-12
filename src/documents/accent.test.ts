@@ -3,12 +3,16 @@ import { accent } from './accent';
 import type { PlacedRule, PlacedText } from './flow';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { pagesOf, type Page } from './pages';
-import { plain } from './plain';
+import type { Profile } from '../profiles/profile';
+import { plain, type Faces, type SetResume } from './plain';
 import { LINNEA } from './resume.fixture';
+
+/** A template, or Plain, as it sets a profile in one typeface's faces. */
+type Sets = (profile: Profile, faces: Faces) => SetResume;
 
 const WINE = '#7a1f2e';
 
-const pagesIn = (template: typeof accent): readonly Page[] => {
+const pagesIn = (template: Sets): readonly Page[] => {
   const { layout, flows } = template(LINNEA, INTER_FOR_TESTS);
   const { pages, overflow } = pagesOf(layout, flows);
   expect(overflow).toEqual([]);

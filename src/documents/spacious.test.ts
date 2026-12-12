@@ -3,11 +3,14 @@ import { Profile } from '../profiles/profile';
 import type { Block, PlacedRule, PlacedText } from './flow';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { A4, pagesOf, type Page } from './pages';
-import { partsOf, plain } from './plain';
+import { partsOf, plain, type Faces, type SetResume } from './plain';
 import { LINNEA } from './resume.fixture';
 import { SPACIOUS, spacious } from './spacious';
 
-const pagesIn = (template: typeof spacious, profile: Profile = LINNEA): readonly Page[] => {
+/** A template, or Plain, as it sets a profile in one typeface's faces. */
+type Sets = (profile: Profile, faces: Faces) => SetResume;
+
+const pagesIn = (template: Sets, profile: Profile = LINNEA): readonly Page[] => {
   const { layout, flows } = template(profile, INTER_FOR_TESTS);
   const { pages, overflow } = pagesOf(layout, flows);
   expect(overflow).toEqual([]);

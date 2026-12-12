@@ -1,6 +1,6 @@
 import type { Profile } from '../profiles/profile';
 import { GREY } from './colours';
-import { PLAIN, plain, type Faces, type Look, type SetResume } from './plain';
+import { PLAIN, plain, type Content, type Faces, type Look, type SetResume } from './plain';
 
 /*
  * Shaded, the tenth resume template: Plain, with each section's heading in bold on a band of light
@@ -20,6 +20,6 @@ export const SHADED: Look = {
 };
 
 /** `profile` set as Shaded sets it, in `faces`. */
-export function shaded(profile: Profile, faces: Faces): SetResume {
-  return plain(profile, faces, SHADED);
+export function shaded(profile: Profile, faces: Faces, content?: Content): SetResume {
+  return plain(profile, faces, SHADED, undefined, content);
 }

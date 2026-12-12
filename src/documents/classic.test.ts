@@ -4,15 +4,14 @@ import { classic } from './classic';
 import type { PlacedText } from './flow';
 import { INTER_FOR_TESTS } from './inter.fixture';
 import { A4, pagesOf, type Page } from './pages';
-import { plain, type Faces } from './plain';
+import { plain, type Faces, type SetResume } from './plain';
 import { LINNEA } from './resume.fixture';
 import { SOURCE_SERIF_FOR_TESTS } from './source-serif.fixture';
 
-const pagesIn = (
-  template: typeof classic,
-  faces: Faces,
-  profile: Profile = LINNEA,
-): readonly Page[] => {
+/** A template, or Plain, as it sets a profile in one typeface's faces. */
+type Sets = (profile: Profile, faces: Faces) => SetResume;
+
+const pagesIn = (template: Sets, faces: Faces, profile: Profile = LINNEA): readonly Page[] => {
   const { layout, flows } = template(profile, faces);
   const { pages, overflow } = pagesOf(layout, flows);
   expect(overflow).toEqual([]);

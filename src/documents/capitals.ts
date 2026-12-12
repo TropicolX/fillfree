@@ -1,5 +1,5 @@
 import type { Profile } from '../profiles/profile';
-import { PLAIN, plain, type Faces, type Look, type SetResume } from './plain';
+import { PLAIN, plain, type Content, type Faces, type Look, type SetResume } from './plain';
 
 /*
  * Capitals, the eighth resume template: Plain, with each section's heading in bold capitals and
@@ -18,6 +18,6 @@ export const CAPITALS: Look = {
 };
 
 /** `profile` set as Capitals sets it, in `faces`. */
-export function capitals(profile: Profile, faces: Faces): SetResume {
-  return plain(profile, faces, CAPITALS);
+export function capitals(profile: Profile, faces: Faces, content?: Content): SetResume {
+  return plain(profile, faces, CAPITALS, undefined, content);
 }
