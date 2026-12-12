@@ -1,6 +1,6 @@
-import { partsOf, type PostingPart } from '../../boards/description';
-import type { Facts } from '../../jobs/facts';
+import { partsOf } from '../../boards/description';
 import { readable, readingOf } from '../snapshot/shown';
+import type { JobOnPage } from './job';
 import { postingIn, siteNameIn } from './posting-data';
 
 /*
@@ -10,20 +10,6 @@ import { postingIn, siteNameIn } from './posting-data';
  * main part as the description. Words the page doesn't show are left out (SPEC 2.4), and so is
  * what a page holds round a posting: its navigation, header, footer, forms and buttons.
  */
-
-/** A job as the page it's saved from gives it. */
-export interface JobOnPage {
-  title: string;
-  /** None as `''`. */
-  company: string;
-  /** None as `''`. */
-  place: string;
-  facts: Facts;
-  /** Its description, in parts under its headings. */
-  parts: PostingPart[];
-  /** Whether the page's own data gave it, or the page's words. */
-  from: 'data' | 'page';
-}
 
 /** What a page holds round a posting's words, never part of them. */
 const AROUND = [
@@ -70,7 +56,9 @@ function markupOf(description: string): string {
     .join('');
 }
 
-const wordsOf = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
+/** Words as a page shows them: runs of spaces made one, none at either end. */
+export const wordsOf = (text: string | null | undefined) =>
+  (text ?? '').replace(/\s+/g, ' ').trim();
 
 const metaOf = (page: Document, name: string) =>
   wordsOf(
@@ -98,7 +86,7 @@ const titleOf = (title: string) => wordsOf(title.split(/\s+[|–—·-]\s+/)[0])
  * The markup of a page's main part as a person sees it: what isn't shown taken out, with what a
  * page holds round a posting, and the heading that's its title.
  */
-function shownMarkup(main: Element, title: Element | undefined): string {
+export function shownMarkup(main: Element, title: Element | undefined): string {
   const copy = main.cloneNode(true) as Element;
   const originals = [...main.querySelectorAll('*')];
   const copies = [...copy.querySelectorAll('*')];
@@ -130,14 +118,19 @@ function shownMarkup(main: Element, title: Element | undefined): string {
   return copy.innerHTML;
 }
 
+/** The job a page's own data names, its description in parts; none where its data names none. */
+export function jobInData(page: Document): JobOnPage | undefined {
+  const posting = postingIn(dataOf(page));
+  if (posting === undefined) return undefined;
+  const { description, ...said } = posting;
+  return { ...said, parts: partsOf(markupOf(description)), from: 'data' };
+}
+
 /** The job on a page; none where nothing on it reads as one: no data, no heading, no words. */
 export function jobOnPage(page: Document): JobOnPage | undefined {
+  const inData = jobInData(page);
+  if (inData !== undefined) return inData;
   const data = dataOf(page);
-  const posting = postingIn(data);
-  if (posting !== undefined) {
-    const { description, ...said } = posting;
-    return { ...said, parts: partsOf(markupOf(description)), from: 'data' };
-  }
   const main = mainOf(page);
   const heading = headingIn(page, main);
   const parts = main === null ? [] : partsOf(shownMarkup(main, heading));
