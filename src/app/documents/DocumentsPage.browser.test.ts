@@ -98,6 +98,13 @@ const banded = () =>
       .querySelectorAll('rect'),
   ].some((rect) => rect.style.fill === 'rgb(31, 59, 87)');
 
+/**
+ * How long every card's page may take to be drawn: one template a task after the pages, about
+ * 480 ms for nine in Firefox on a laptop and two to three times that on CI's runners. Less than
+ * a test's own 5 seconds, for this to be what says so.
+ */
+const CARDS_DRAWN = { timeout: 3_000 };
+
 /** The pages drawn on the picker's cards so far. */
 const cardPages = () =>
   [...picker().element().querySelectorAll('svg')].filter((svg) => svg.querySelector('text'));
@@ -319,7 +326,7 @@ describe('the template picker', () => {
     // Drawn after the pages, each a picture hidden from assistive tech: the pages say the same.
     await vi.waitFor(() => {
       expect(cardPages()).toHaveLength(9);
-    });
+    }, CARDS_DRAWN);
     for (const drawn of cardPages()) {
       expect(drawn.getAttribute('aria-hidden')).toBe('true');
       expect(drawn.textContent).toContain('Linnea Haverkamp');
@@ -361,7 +368,7 @@ describe('the template picker', () => {
     expect(familyOf(first.querySelector('svg') ?? first)).toBe('fillfree document serif');
     await vi.waitFor(() => {
       expect(cardPages()).toHaveLength(9);
-    });
+    }, CARDS_DRAWN);
     expect(cardPages().map(familyOf)).toEqual([
       'fillfree document',
       'fillfree document',
