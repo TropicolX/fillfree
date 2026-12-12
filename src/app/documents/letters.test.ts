@@ -190,6 +190,15 @@ describe('a cover letter for a job, for its page', () => {
     expect(ai.requests).toHaveLength(0);
   });
 
+  it('writes it at a price said no higher than shown, as their edits move it', async () => {
+    const { made, ai } = service();
+    const { offer } = await opened(made);
+    // What they made of their letters goes with it, so its price moves a little as they edit.
+    const shown: Offer = { ...offer, price: (offer.price ?? 0) + 0.000_01 };
+    await made.write('job-1', PLANNER.id, shown);
+    expect(ai.requests).toHaveLength(1);
+  });
+
   it('joins a request still running, and shows it running when the page opens again', async () => {
     let answer: (found: unknown) => void = () => undefined;
     let asked = 0;

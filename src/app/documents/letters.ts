@@ -4,7 +4,6 @@ import {
   offerFor,
   OfferChanged,
   offerOrWhy,
-  sameOffer,
   type Offer,
   type OfferFrom,
 } from '../../ai/offer';
@@ -76,8 +75,9 @@ export interface Letters {
   /**
    * Asks their AI to write the letter as `offered`, and keeps it in place of what was there, its
    * frame from code again; joins a request already running for the job and profile. A request
-   * that fails, fails here, one past its time as a timeout, and an offer that has changed since,
-   * or nothing left to write from, fails as `OfferChanged`, with nothing sent.
+   * that fails, fails here, one past its time as a timeout, and an offer that has changed since
+   * (another AI, or a price said higher), or nothing left to write from, fails as `OfferChanged`,
+   * with nothing sent.
    */
   write: (jobId: string, profileId: string, offered: Offer) => Promise<KeptLetter>;
   /**
@@ -337,7 +337,9 @@ export function letters({
         const of = await told(read.of);
         const written = await writeLetter(
           of,
-          pressed(offered, LETTER_TASK, LETTER_OUTPUT_TOKENS, sameOffer),
+          // It sends what they made of their letters, this one's too, so its price moves as they
+          // edit it.
+          pressed(offered, LETTER_TASK, LETTER_OUTPUT_TOKENS, noDearer),
         );
         if (written === undefined) throw new OfferChanged(undefined);
         const letter = letterFor(jobId, read, written.paragraphs.map(keptOf), written.planted);
