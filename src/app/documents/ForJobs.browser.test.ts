@@ -7,11 +7,11 @@ import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { ForJobs, NEWEST } from './ForJobs';
-import type { ForAJob } from './tailorings';
+import type { JobRow } from './job-rows';
 
 /*
- * The Documents page's list of the jobs a resume is tailored to, as someone coming back to the
- * page sees it, with made-up jobs.
+ * The Documents page's list of the jobs a resume is tailored to or a letter written for, as
+ * someone coming back to the page sees it, with made-up jobs.
  */
 
 let root: Root | undefined;
@@ -20,13 +20,29 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  location.hash = '';
 });
 
 /** A tailoring kept with these switches: the list reads only how many there are and are on. */
 const kept = (...on: boolean[]) =>
   ({ changes: on.map(() => ({ kind: 'order' })), on }) as unknown as KeptTailoring;
 
-function show(jobs: readonly ForAJob[]) {
+/** A job's row, tailored as `resume` says, with a letter where `letter` is true. */
+const row = (
+  jobId: string,
+  title: string,
+  company: string,
+  { resume, letter = false }: { resume?: JobRow['resume']; letter?: boolean } = {},
+): JobRow => ({
+  jobId,
+  title,
+  company,
+  at: 0,
+  ...(resume === undefined ? {} : { resume }),
+  letter,
+});
+
+function show(jobs: readonly JobRow[]) {
   const host = document.createElement('div');
   host.style.width = '640px';
   document.body.append(host);
@@ -41,26 +57,22 @@ const list = () => page.getByRole('region', { name: 'For a job' });
 const rows = () => list().getByRole('listitem');
 
 /** As many jobs as asked, each tailored with its one change in use. */
-const planners = (count: number): ForAJob[] =>
-  Array.from({ length: count }, (_, at) => ({
-    jobId: `job-${String(at + 1)}`,
-    title: `Planner ${String(at + 1)}`,
-    company: 'Practice Studio',
-    kept: kept(true),
-  }));
+const planners = (count: number): JobRow[] =>
+  Array.from({ length: count }, (_, at) =>
+    row(`job-${String(at + 1)}`, `Planner ${String(at + 1)}`, 'Practice Studio', {
+      resume: { kept: kept(true) },
+    }),
+  );
 
 describe('the jobs a resume is tailored to', () => {
   it('leads to each job’s own resume, saying how it stands', async () => {
     show([
-      {
-        jobId: 'job-2',
-        title: 'Fleet Coordinator',
-        company: 'Northwind Freight',
-        kept: kept(true, false, true),
-      },
-      { jobId: 'job-1', title: 'Transport Planner', company: 'Practice Studio', kept: kept() },
-      { jobId: 'job-3', title: 'Harbour Pilot', company: 'Harbour Ferries' },
-      { jobId: 'job-4', title: 'Relief Skipper', company: '' },
+      row('job-2', 'Fleet Coordinator', 'Northwind Freight', {
+        resume: { kept: kept(true, false, true) },
+      }),
+      row('job-1', 'Transport Planner', 'Practice Studio', { resume: { kept: kept() } }),
+      row('job-3', 'Harbour Pilot', 'Harbour Ferries', { resume: {} }),
+      row('job-4', 'Relief Skipper', '', { resume: {} }),
     ]);
     await expect
       .element(list().getByRole('link', { name: 'Fleet Coordinator, Northwind Freight' }))
@@ -76,6 +88,40 @@ describe('the jobs a resume is tailored to', () => {
       .element(list().getByRole('link', { name: 'Relief Skipper', exact: true }))
       .toHaveAttribute('href', '#/documents/job-4');
     expect(rows().elements()).toHaveLength(4);
+  });
+
+  it('says “Cover letter” after its resume’s line, a way to the letter', async () => {
+    show([
+      row('job-2', 'Fleet Coordinator', 'Northwind Freight', {
+        resume: { kept: kept(true, false, true) },
+        letter: true,
+      }),
+      row('job-3', 'Harbour Pilot', 'Harbour Ferries', { resume: {}, letter: true }),
+    ]);
+    await expect.element(rows().nth(0)).toMatchTextContent('2 of 3 changes in use · Cover letter');
+    await expect
+      .element(rows().nth(1))
+      .toMatchTextContent('Changed since you tailored it · Cover letter');
+    await expect
+      .element(
+        list().getByRole('link', { name: 'Cover letter for Harbour Pilot, Harbour Ferries' }),
+      )
+      .toHaveAttribute('href', '#/documents/job-3/letter');
+
+    // Over the row's own way to the resume, so a press on it opens the letter.
+    await userEvent.click(
+      list().getByRole('link', { name: 'Cover letter for Fleet Coordinator, Northwind Freight' }),
+    );
+    expect(location.hash).toBe('#/documents/job-2/letter');
+  });
+
+  it('opens the letter of a job with only that', async () => {
+    show([row('job-5', 'Pilot Trainee', 'Harbour Ferries', { letter: true })]);
+    await expect
+      .element(list().getByRole('link', { name: 'Pilot Trainee, Harbour Ferries' }))
+      .toHaveAttribute('href', '#/documents/job-5/letter');
+    await expect.element(rows().nth(0)).toMatchTextContent(/Harbour Ferries\s*Cover letter$/u);
+    expect(list().getByRole('link').elements()).toHaveLength(1);
   });
 
   it('isn’t there where no job is tailored to', () => {

@@ -12,4 +12,5 @@ export const NO_LETTERS: Letters = {
   putBack: () => Promise.resolve(false),
   restore: () => Promise.resolve(false),
   wayIn: () => Promise.resolve(undefined),
+  forJobs: () => Promise.resolve([]),
 };

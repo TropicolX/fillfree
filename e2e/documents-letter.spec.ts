@@ -183,3 +183,27 @@ test('a job’s detail leads to its cover letter, and says how long it is once w
     'I run the tidal modelling for our night sailings.',
   );
 });
+
+test('the Documents page lists a job with a cover letter, and leads back to it', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', JOB);
+  await putRecord(page, 'fillfree', 'postings', POSTING);
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1/letter`);
+  await page.reload();
+  const words = 'I run the tidal modelling for our night sailings.';
+  await page.getByRole('textbox', { name: 'Paragraph 1' }).fill(words);
+
+  // Straight to the Documents page: what they typed is kept as they leave, and the list waits.
+  await page.getByRole('link', { name: 'Documents' }).click();
+  const forJobs = page.getByRole('region', { name: 'For a job' });
+  const job = forJobs.getByRole('listitem');
+  await expect(job).toContainText('Cover letter');
+  await forJobs.getByRole('link', { name: 'Harbour Pilot, Practice Studio' }).click();
+  await expect(page).toHaveURL(/#\/documents\/job-1\/letter$/u);
+  await expect(page.getByRole('textbox', { name: 'Paragraph 1' })).toHaveValue(words);
+});
