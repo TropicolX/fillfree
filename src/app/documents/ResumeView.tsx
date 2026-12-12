@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { docxOf } from '../../documents/docx';
 import { pagesOf, paperFor, type Page } from '../../documents/pages';
 import { pdfOf } from '../../documents/pdf';
+import type { SetResume } from '../../documents/plain';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
 import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import { Failure } from '../../errors/Failure';
@@ -13,11 +15,22 @@ import { EmptyState } from '../../ui/components/States';
 import { showToast } from '../../ui/components/Toast';
 import styles from './documents-page.module.css';
 import { PagePreview } from './PagePreview';
-import { fileNameOf, lackingIn, lackingWords, nameOf, summaryOf } from './resume-words';
+import {
+  fileNameOf,
+  lackingIn,
+  lackingWords,
+  nameOf,
+  summaryOf,
+  type FileKind,
+} from './resume-words';
 import { TemplatePicker } from './TemplatePicker';
 
-/** A profile set in a template, page by page, with the characters its faces lack. */
+/**
+ * A profile set in a template: its blocks, for a Word file, its pages, and the characters its
+ * faces lack.
+ */
 interface SetPages {
+  readonly resume: SetResume;
   readonly pages: readonly Page[];
   readonly missing: readonly string[];
 }
@@ -30,9 +43,9 @@ function setsOf(profile: Profile, faces: FacesByTypeface): SetIn {
   return (template) => {
     const known = made.get(template);
     if (known !== undefined) return known;
-    const { layout, flows } = TEMPLATES[template].set(profile, faces);
-    const { pages } = pagesOf(layout, flows);
-    const set = { pages, missing: lackingIn(pages) };
+    const resume = TEMPLATES[template].set(profile, faces);
+    const { pages } = pagesOf(resume.layout, resume.flows);
+    const set = { resume, pages, missing: lackingIn(pages) };
     made.set(template, set);
     return set;
   };
@@ -86,6 +99,16 @@ function useFirsts(setIn: SetIn): Partial<Record<TemplateId, Page>> {
 
 const yet = <Highlighter size="title">yet.</Highlighter>;
 
+/** Each file a resume downloads as: its type, what the toast calls it, and why it can fail. */
+const FILES = {
+  pdf: { type: 'application/pdf', called: 'PDF', failure: ERRORS.resumeUnsaved },
+  docx: {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    called: 'Word file',
+    failure: ERRORS.resumeWordUnsaved,
+  },
+} as const;
+
 /** Whether nothing's set on a page. */
 const isBlank = (page: Page) => page.placed.length === 0;
 
@@ -102,8 +125,8 @@ interface ResumeViewProps {
 
 /**
  * A profile as a resume in the template chosen: the picker, the characters its faces lack, a line
- * naming it with "Download PDF" beside it, and its pages. With nothing to set, a way to the
- * profile instead.
+ * naming it with "Download PDF" and "Download Word" beside it, and its pages. With nothing to set,
+ * a way to the profile instead.
  */
 export function ResumeView({
   profile,
@@ -115,7 +138,8 @@ export function ResumeView({
 }: ResumeViewProps) {
   const setIn = useMemo(() => setsOf(profile, faces), [profile, faces]);
   const firsts = useFirsts(setIn);
-  const [making, setMaking] = useState(false);
+  // Each file being made, so either button stays pending until its own file is.
+  const [making, setMaking] = useState<ReadonlySet<FileKind>>(new Set());
   const set = setOrNot(setIn, template);
   const picker = (first?: Page) => (
     <TemplatePicker
@@ -135,20 +159,22 @@ export function ResumeView({
       </>
     );
   }
-  const { pages, missing } = set;
+  const { resume, pages, missing } = set;
 
-  const download = async () => {
-    setMaking(true);
+  const download = async (kind: FileKind) => {
+    setMaking((was) => new Set([...was, kind]));
+    const { type, called, failure } = FILES[kind];
     try {
       const name = nameOf(profile);
-      const bytes = await pdfOf(pages, name === undefined ? {} : { title: name });
-      const file = fileNameOf(profile);
-      save(file, bytes, 'application/pdf');
-      showToast({ text: `PDF made: ${file}. Look for it in your browser’s downloads.` });
+      const title = name === undefined ? {} : { title: name };
+      const bytes = kind === 'pdf' ? await pdfOf(pages, title) : await docxOf(resume, faces, title);
+      const file = fileNameOf(profile, kind);
+      save(file, bytes, type);
+      showToast({ text: `${called} made: ${file}. Look for it in your browser’s downloads.` });
     } catch {
-      showToast({ text: withCode(ERRORS.resumeUnsaved) });
+      showToast({ text: withCode(failure) });
     } finally {
-      setMaking(false);
+      setMaking((was) => new Set([...was].filter((each) => each !== kind)));
     }
   };
 
@@ -187,9 +213,22 @@ export function ResumeView({
       <div className={styles['resume']}>
         <div className={styles['bar']}>
           <p className={styles['summary']}>{summaryOf(TEMPLATES[template].name, pages)}</p>
-          <Button variant="primary" isPending={making} onPress={() => void download()}>
-            Download PDF
-          </Button>
+          <div className={styles['downloads']}>
+            <Button
+              variant="primary"
+              isPending={making.has('pdf')}
+              onPress={() => void download('pdf')}
+            >
+              Download PDF
+            </Button>
+            <Button
+              variant="secondary"
+              isPending={making.has('docx')}
+              onPress={() => void download('docx')}
+            >
+              Download Word
+            </Button>
+          </div>
         </div>
         <div className={styles['sheets']}>
           {pages.map((page, at) => (

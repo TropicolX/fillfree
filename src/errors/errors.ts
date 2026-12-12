@@ -237,6 +237,12 @@ export const ERRORS = {
     cause: 'A profile chosen on the Documents page couldn’t be read.',
     words: 'fillfree couldn’t show that profile’s resume. Try again.',
   },
+  resumeWordUnsaved: {
+    code: 'E143',
+    cause:
+      'A resume’s Word file, from "Download Word" on the Documents page, couldn’t be made or saved.',
+    words: 'fillfree couldn’t make the Word file. Try again.',
+  },
   templateUnkept: {
     code: 'E142',
     cause: 'A template chosen on the Documents page couldn’t be kept, so the one before it stays.',
