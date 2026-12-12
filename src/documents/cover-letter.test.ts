@@ -162,6 +162,25 @@ describe('a cover letter’s parts', () => {
     expect(blocksOf(sparse)[0]).toEqual({ kind: 'space', height: 33 });
   });
 
+  it('set each paragraph typed in one with a blank line between them as its own', () => {
+    const typed = { ...LETTER, paragraphs: ['First.\n\nSecond.\n \n\nThird.\nStill third.'] };
+    // Each part's words, and the space above it, as their AI's paragraphs are apart.
+    const parts = blocksOf(typed).flatMap((block, at, all) => {
+      const before = all[at - 1];
+      const space = before?.kind === 'space' ? before.height : 0;
+      return block.kind === 'paragraph'
+        ? [[block.runs.map(({ text }) => text).join(''), space] as const]
+        : [];
+    });
+    expect(parts.slice(-5)).toEqual([
+      ['First.', 9],
+      ['Second.', 9],
+      ['Third.\nStill third.', 9],
+      [LETTER.signOff, 9],
+      [LETTER.name, 15],
+    ]);
+  });
+
   it('keep the date, who it’s to and the greeting with what follows, and the sign-off', () => {
     const kept = blocksOf(LETTER).flatMap((block) =>
       block.kind === 'paragraph' && block.keepWithNext === true
