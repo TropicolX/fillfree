@@ -3,16 +3,19 @@ import { asksOf } from '../../jobs/fit/asks';
 import { Profile } from '../../profiles/profile';
 import type { Run } from '../../tailoring/changed-words';
 import { type Change, orderFor } from '../../tailoring/changes';
+import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import type { Offer } from '../../ai/offer';
 import {
   flagWords,
   groupsOf,
   hasLines,
+  inUseWords,
   landedWords,
   lineOf,
   noneHeldWords,
   offerWords,
   orderWords,
+  standingWords,
   withoutAiWords,
 } from './tailoring-words';
 
@@ -230,5 +233,17 @@ describe('the words of a tailoring’s changes', () => {
       'Your free AIs have used up today’s allowance. Once one is back, it can say your lines in ' +
         'this job’s words.',
     );
+  });
+
+  it('counts the changes in use, one as one, and says how a job’s tailoring stands', () => {
+    const kept = (...on: boolean[]) =>
+      ({ changes: on.map(() => ({ kind: 'order' })), on }) as unknown as KeptTailoring;
+    expect(inUseWords(kept(true, true, false, true, true, true, false))).toBe(
+      '5 of 7 changes in use',
+    );
+    expect(inUseWords(kept(true))).toBe('1 of 1 change in use');
+    expect(standingWords(kept(false, true))).toBe('1 of 2 changes in use');
+    expect(standingWords(kept())).toBe('Already leads with what it asks');
+    expect(standingWords(undefined)).toBe('Changed since you tailored it');
   });
 });

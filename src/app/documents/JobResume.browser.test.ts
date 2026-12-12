@@ -98,6 +98,7 @@ function show({
         of: store.of.bind(store),
         keep: store.keep.bind(store),
         choose: () => Promise.reject(new Error('The database is closed.')),
+        ofProfile: store.ofProfile.bind(store),
       }
     : store;
   const [inUse] = profiles;

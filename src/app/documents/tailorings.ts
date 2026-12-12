@@ -58,6 +58,16 @@ export interface WayIn {
   offer?: Offer;
 }
 
+/** A job tailored for a profile, as the Documents page lists it. */
+export interface ForAJob {
+  jobId: string;
+  /** The job's title and company, as the feed has them now. */
+  title: string;
+  company: string;
+  /** The tailoring kept for it, where it's up to date; none where it has changed since. */
+  kept?: KeptTailoring;
+}
+
 export interface Tailorings {
   /**
    * A job's tailoring for a profile, the one in use unless another is named: kept, or code's
@@ -78,6 +88,11 @@ export interface Tailorings {
    * none where there's nothing to tailor to.
    */
   wayIn: (jobId: string) => Promise<WayIn | undefined>;
+  /**
+   * Every job tailored for this profile that's still in the feed, newest first, each up to date or
+   * changed since.
+   */
+  forJobs: (profile: Profile) => Promise<ForAJob[]>;
 }
 
 export function tailorings({
@@ -110,7 +125,7 @@ export function tailorings({
   ask: (task: Task<ModelTailoring>, signal: AbortSignal) => Promise<ModelTailoring>;
   /** The longest their AI may take, retries and all, in milliseconds. */
   takesAtMost: number;
-  kept: Pick<KeptTailorings, 'of' | 'keep' | 'choose'>;
+  kept: Pick<KeptTailorings, 'of' | 'keep' | 'choose' | 'ofProfile'>;
   now?: () => Date;
 }): Tailorings {
   /** Requests running, by the job and the profile. */
@@ -242,6 +257,26 @@ export function tailorings({
         changed: found !== undefined && 'changed' in found,
         ...(routed !== undefined && 'offer' in routed ? { offer: routed.offer } : {}),
       };
+    },
+
+    forJobs: async (theirs) => {
+      const listed = await Promise.all(
+        (await kept.ofProfile(theirs.id)).map(async (each) => {
+          const [found, read] = await Promise.all([job(each.jobId), posting(each.jobId)]);
+          // A job gone from the feed has no page to go to.
+          if (found === undefined) return [];
+          const current = read?.stamp === each.posting && theirs.updatedAt === each.profile;
+          return [
+            {
+              jobId: each.jobId,
+              title: found.title,
+              company: found.company,
+              ...(current ? { kept: each } : {}),
+            },
+          ];
+        }),
+      );
+      return listed.flat();
     },
   };
 }

@@ -1,5 +1,5 @@
-/* The Documents page: its lead, then the resume, a line naming it with "Download PDF" beside it
-   over its pages, one under another. */
+/* The Documents page: its lead, the jobs its resume is tailored to, then the resume, a line
+   naming it with "Download PDF" beside it over its pages, one under another. */
 
 .page {
   display: flex;
@@ -100,4 +100,56 @@
 .heading {
   margin: 0;
   font: var(--type-card-title);
+}
+
+/* "For a job": each job this profile's resume is tailored to, a row as the Jobs list's are. */
+.forJobs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.jobs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The job's name over how it stands, and the name opens its page from anywhere on the row: two
+   lines, past the 44px a target needs. */
+.job {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+  overflow-wrap: anywhere;
+}
+
+/* In its line, so its focus ring hugs its words as every link's does. */
+.name {
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.open {
+  color: var(--panel-text);
+  text-decoration: none;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.open:hover {
+  text-decoration: underline;
+}
+
+.standing {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
 }

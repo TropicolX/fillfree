@@ -109,7 +109,7 @@ test('a job’s page leads with what it asks, and keeps a change switched off', 
   await expect(skills.getByRole('switch', { name: 'Use this' })).not.toBeChecked();
 });
 
-test('a job’s detail leads to its resume, and says how it stands after', async ({
+test('a job’s detail leads to its resume, and the Documents page lists it after', async ({
   page,
   extensionId,
 }) => {
@@ -131,4 +131,11 @@ test('a job’s detail leads to its resume, and says how it stands after', async
   await page.getByRole('link', { name: 'Back to the job' }).click();
   await expect(wayIn).toContainText('Tailored for this job: 2 of 2 changes in use.');
   await expect(wayIn.getByRole('link', { name: 'Open your resume for this job' })).toBeVisible();
+
+  // The Documents page lists it, as someone coming back to their resume finds it.
+  await page.getByRole('link', { name: 'Documents' }).click();
+  const forJobs = page.getByRole('region', { name: 'For a job' });
+  await expect(forJobs).toContainText('2 of 2 changes in use');
+  await forJobs.getByRole('link', { name: 'Harbour Pilot, Practice Studio' }).click();
+  await expect(page).toHaveURL(/#\/documents\/job-1$/u);
 });

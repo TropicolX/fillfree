@@ -16,9 +16,10 @@ import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { ProfileName } from '../profile/changes';
 import { useOpen } from '../router';
-import type { Tailorings } from './tailorings';
+import type { ForAJob, Tailorings } from './tailorings';
 import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
+import { ForJobs } from './ForJobs';
 import { JobResume } from './JobResume';
 import { ResumeView } from './ResumeView';
 import { TemplatePicker } from './TemplatePicker';
@@ -53,10 +54,14 @@ export interface DocumentServices {
   storyNames: () => Promise<ReadonlyMap<string, string>>;
 }
 
-/** A profile to show as a resume, and every typeface's faces, each template's in its own. */
+/**
+ * A profile to show as a resume, every typeface's faces, each template's in its own, and the jobs
+ * it's tailored to.
+ */
 interface Resume {
   readonly profile: Profile;
   readonly faces: FacesByTypeface;
+  readonly forJobs: readonly ForAJob[];
 }
 
 /** Undefined while it's read; null with no profile; "unread" where it can't be read or set. */
@@ -68,24 +73,35 @@ interface Listed {
   readonly inUse: string;
 }
 
+/** The jobs a profile is tailored to; none where they can't be read, as the resume is whole. */
+const jobsOf = (tailorings: Tailorings, profile: Profile) =>
+  tailorings.forJobs(profile).catch((): ForAJob[] => []);
+
 /** The profile in use as a resume, every profile, and the template; null with no profile. */
 async function opening({
   read,
   list,
   faces,
   chosenTemplate,
-}: Pick<DocumentServices, 'read' | 'list' | 'faces' | 'chosenTemplate'>) {
+  tailorings,
+}: Pick<DocumentServices, 'read' | 'list' | 'faces' | 'chosenTemplate' | 'tailorings'>) {
   // Without a profile the faces aren't needed, and one that can't be read changes nothing. A
   // template that can't be read is Plain, the one each profile starts with.
-  const [profile, names, set, template] = await Promise.all([
-    read(),
+  const reading = read();
+  const [profile, names, set, template, forJobs] = await Promise.all([
+    reading,
     list(),
     everyFaces(faces).catch(() => undefined),
     chosenTemplate().catch((): TemplateId => 'plain'),
+    reading.then((theirs) => (theirs === null ? [] : jobsOf(tailorings, theirs))),
   ]);
   if (profile === null) return null;
   if (set === undefined) throw new Error('The faces a resume is set in couldn’t be read.');
-  return { resume: { profile, faces: set }, listed: { names, inUse: profile.id }, template };
+  return {
+    resume: { profile, faces: set, forJobs },
+    listed: { names, inUse: profile.id },
+    template,
+  };
 }
 
 const yet = <Highlighter size="title">yet.</Highlighter>;
@@ -105,6 +121,7 @@ export function DocumentsPage(services: DocumentServices) {
  * template chosen, and its PDF to download. It's read and set each time the page opens, so a
  * change made on the Profiles page shows here. With more than one profile, a select shows another,
  * which changes nothing about the one forms get. The template chosen is kept for every profile.
+ * Under its lead, the jobs the profile shown is tailored to, each a way to its own page.
  */
 function ProfileResume({
   read,
@@ -116,6 +133,7 @@ function ProfileResume({
   save,
   addResume,
   openProfile,
+  tailorings,
 }: DocumentServices) {
   const [shown, setShown] = useState<Shown>();
   const [listed, setListed] = useState<Listed>();
@@ -124,7 +142,7 @@ function ProfileResume({
   const chosen = useRef<string>(undefined);
   useEffect(() => {
     let reading = true;
-    opening({ read, list, faces, chosenTemplate }).then(
+    opening({ read, list, faces, chosenTemplate, tailorings }).then(
       (opened) => {
         if (!reading) return;
         chosen.current = opened?.resume.profile.id;
@@ -139,18 +157,19 @@ function ProfileResume({
     return () => {
       reading = false;
     };
-  }, [read, list, faces, chosenTemplate]);
+  }, [read, list, faces, chosenTemplate, tailorings]);
 
   const choose = async (from: Resume, profileId: string) => {
     chosen.current = profileId;
     const opened = await open(profileId).catch(() => null);
+    const forJobs = opened === null ? [] : await jobsOf(tailorings, opened);
     if (chosen.current !== profileId) return;
     if (opened === null) {
       chosen.current = from.profile.id;
       showToast({ text: withCode(ERRORS.resumeUnopened) });
       return;
     }
-    setShown({ profile: opened, faces: from.faces });
+    setShown({ profile: opened, faces: from.faces, forJobs });
   };
 
   // Shown at once; where it can't be kept, the one before it comes back, to be chosen again.
@@ -232,6 +251,7 @@ function ProfileResume({
     <div className={styles['page']}>
       {lead}
       {select}
+      <ForJobs key={profile.id} jobs={shown.forJobs} />
       <ResumeView
         profile={profile}
         faces={shown.faces}

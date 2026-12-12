@@ -3,6 +3,7 @@ import type { NoRoute } from '../../ai/router';
 import type { Profile } from '../../profiles/profile';
 import type { Run } from '../../tailoring/changed-words';
 import { type Change, type LineAt, ordered, weightIn } from '../../tailoring/changes';
+import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import type { Flag } from '../../tailoring/traced';
 import { payWords } from '../feed/read-words';
 
@@ -179,4 +180,17 @@ export function withoutAiWords(why: NoRoute | undefined): string {
         'in this job’s words.'
       );
   }
+}
+
+/** How many of a tailoring's changes are in use: "5 of 7 changes in use". */
+export function inUseWords({ changes, on }: Pick<KeptTailoring, 'changes' | 'on'>): string {
+  const inUse = on.filter(Boolean).length;
+  const named = changes.length === 1 ? 'change' : 'changes';
+  return `${String(inUse)} of ${String(changes.length)} ${named} in use`;
+}
+
+/** How a job's tailoring stands, under its name in the Documents page's list of them. */
+export function standingWords(kept: KeptTailoring | undefined): string {
+  if (kept === undefined) return 'Changed since you tailored it';
+  return kept.changes.length === 0 ? 'Already leads with what it asks' : inUseWords(kept);
 }
