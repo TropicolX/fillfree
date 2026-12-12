@@ -40,50 +40,60 @@ export interface Saving {
   keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
 }
 
-/** What the page's script reads of the job open on it, as `readPosting` answers. */
-type Read = (tabId: number, frame?: string) => Promise<{ job?: JobOnPage; address: string }>;
+/** The job a page shows and its address, as `readPosting` answers. */
+export interface Posting {
+  job?: JobOnPage;
+  address: string;
+}
+
+/** What the page's script reads of the job open on it. */
+type Read = (tabId: number, frame?: string) => Promise<Posting>;
 
 /**
- * Saving into `db`, with `read` asking the page's script. Each way it fails is logged with its
- * cause and said with its own words.
+ * Reads a job with `read` and keeps it, with its posting and an application at Saved. Each way it
+ * fails is logged with its cause, under `who` asked, and said with its own words.
  */
+export async function saveRead(
+  db: AppDb,
+  read: () => Promise<Posting>,
+  who: string,
+): Promise<Saved> {
+  let posting: Posting;
+  try {
+    posting = await read();
+  } catch (error) {
+    logger.warn(`${who}: ${ERRORS.jobUnread.code}, the page didn’t read its job`, error);
+    return { is: 'failed', error: ERRORS.jobUnread };
+  }
+  const { job, address } = posting;
+  if (job === undefined) {
+    logger.info(`${who}: ${ERRORS.jobUnfound.code}, nothing on the page read as a job`);
+    return { is: 'failed', error: ERRORS.jobUnfound };
+  }
+  try {
+    const kept = await saveJob(db, { job, address });
+    return {
+      is: 'saved',
+      job: {
+        id: kept.id,
+        title: kept.title,
+        company: kept.company ?? job.company,
+        place: job.place,
+        ...(job.facts.pay === undefined ? {} : { pay: job.facts.pay }),
+      },
+    };
+  } catch (error) {
+    logger.warn(`${who}: ${ERRORS.jobUnsaved.code}, a job read from its page wasn’t kept`, error);
+    return { is: 'failed', error: ERRORS.jobUnsaved };
+  }
+}
+
+/** Saving into `db`, with `read` asking the page's script. */
 export function savingIn(db: AppDb, read: Read): Saving {
   return {
     keptAt: async (page) => (await savedFor(db, page))?.id,
     whyAt: async (page) => (await savedFor(db, page))?.why,
-    save: async (tabId, frame) => {
-      let posting: Awaited<ReturnType<Read>>;
-      try {
-        posting = await read(tabId, frame);
-      } catch (error) {
-        logger.warn(`Side panel: ${ERRORS.jobUnread.code}, the page didn’t read its job`, error);
-        return { is: 'failed', error: ERRORS.jobUnread };
-      }
-      const { job, address } = posting;
-      if (job === undefined) {
-        logger.info(`Side panel: ${ERRORS.jobUnfound.code}, nothing on the page read as a job`);
-        return { is: 'failed', error: ERRORS.jobUnfound };
-      }
-      try {
-        const kept = await saveJob(db, { job, address });
-        return {
-          is: 'saved',
-          job: {
-            id: kept.id,
-            title: kept.title,
-            company: kept.company ?? job.company,
-            place: job.place,
-            ...(job.facts.pay === undefined ? {} : { pay: job.facts.pay }),
-          },
-        };
-      } catch (error) {
-        logger.warn(
-          `Side panel: ${ERRORS.jobUnsaved.code}, a job read from its page wasn’t kept`,
-          error,
-        );
-        return { is: 'failed', error: ERRORS.jobUnsaved };
-      }
-    },
+    save: (tabId, frame) => saveRead(db, () => read(tabId, frame), 'Side panel'),
     keepWhy: async (id, why) => {
       // A line past what an application holds is cut, never refused.
       const fits = why && { drew: why.drew, line: why.line.trim().slice(0, MOST_WHY_LINE) };

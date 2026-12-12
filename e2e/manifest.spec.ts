@@ -15,6 +15,12 @@ const INSTALL_PERMISSIONS: Readonly<Record<string, string>> = {
     'The feed refreshes every 20 minutes in the background, though fillfree’s service worker sleeps between (SPEC 4.3), and the agent’s queue carries on within a minute of the browser putting it to sleep (SPEC 4.9).',
   sidePanel:
     'The side panel holds fillfree on job pages; on LinkedIn it holds all of it (SPEC 2.6). Chrome and Edge only.',
+  contextMenus:
+    'Every web page’s own menu has “Save this job to fillfree”, so a job on a site fillfree may not use can be saved (SPEC 4.11).',
+  activeTab:
+    'That menu’s press lets fillfree read the tab it was pressed in, for that press only, so no site is added to the ones it may use and nothing is asked (SPEC 2.7, 4.11).',
+  scripting:
+    'At that press, the script that reads the job is put in the page, gives the job back and stays nowhere (SPEC 4.11).',
   offscreen:
     'The queue reads a posting’s words from its board, as the side panel does, for its rule on AI (SPEC 2.4). That takes an HTML parser, and the background’s service worker has none. Chrome and Edge only: Firefox’s background has one.',
 };

@@ -1,9 +1,11 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { startOfDay } from '../app/panel/agent-policy';
+import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
 import { startFeed } from '../background/feed';
 import { openOnboardingOnInstall } from '../background/first-run';
+import { addSaveMenu, readPressed, saveFromMenu } from '../background/save-menu';
 import { QueueNews, queueAlarm, queueSession, queueWindows } from '../background/queue';
 import { allowanceBack, queueHold, resumeAlarm } from '../background/queue-allowance';
 import { notifyQueue, openQueueOnClick, sumUp } from '../background/queue-notices';
@@ -13,6 +15,7 @@ import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { postingKeeper } from '../jobs/postings';
+import { logger } from '../lib/logger';
 import { listen } from '../messaging/transports';
 import { backgroundMarkupReader } from '../offscreen/postings';
 import { createSiteAccess } from '../permissions/access';
@@ -29,8 +32,11 @@ import { SettingsRepository } from '../storage/settings';
  * each browser's API is described here as it may or may not be.
  */
 const panels = browser as unknown as {
-  sidePanel?: { setPanelBehavior(options: { openPanelOnActionClick: boolean }): Promise<void> };
-  sidebarAction?: { toggle(): Promise<void> };
+  sidePanel?: {
+    setPanelBehavior(options: { openPanelOnActionClick: boolean }): Promise<void>;
+    open(options: { tabId: number }): Promise<void>;
+  };
+  sidebarAction?: { toggle(): Promise<void>; open(): Promise<void> };
 };
 
 export default defineBackground(() => {
@@ -47,6 +53,29 @@ export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(
     openOnboardingOnInstall(() => {
       void browser.tabs.create({ url: browser.runtime.getURL('/onboarding.html') });
+    }),
+  );
+  // "Save this job to fillfree" in every web page's own menu (SPEC 4.11): it opens the panel and
+  // saves the job the page shows, read for that press only.
+  const addMenu = () => {
+    addSaveMenu(browser.contextMenus).catch((error: unknown) => {
+      logger.warn('Save menu: the page menu’s item wasn’t added', error);
+    });
+  };
+  browser.runtime.onInstalled.addListener(addMenu);
+  browser.runtime.onStartup.addListener(addMenu);
+  const readTab = readPressed(browser.scripting);
+  browser.contextMenus.onClicked.addListener(
+    saveFromMenu({
+      open: (tabId) => {
+        const opened = panels.sidePanel
+          ? panels.sidePanel.open({ tabId })
+          : panels.sidebarAction?.open();
+        opened?.catch((error: unknown) => {
+          logger.warn('Save menu: the side panel didn’t open', error);
+        });
+      },
+      save: (tabId, frameId) => saveRead(getDb(), () => readTab(tabId, frameId), 'Save menu'),
     }),
   );
   // The feed, refreshed every 20 minutes (SPEC 4.3).
