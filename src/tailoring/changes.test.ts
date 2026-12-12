@@ -103,6 +103,7 @@ describe('the changes tailoring makes (SPEC 4.5)', () => {
         words: 'Cut late deliveries by 30%',
         answers: '',
         flags: [],
+        by: TERMS,
       },
     ]);
 
@@ -126,21 +127,55 @@ describe('the changes tailoring makes (SPEC 4.5)', () => {
     expect(PLANNER).toEqual(before);
   });
 
+  it('places a story’s line by the posting’s terms, with no order chosen', () => {
+    const story = (words: string, id = 'x2'): Change => ({
+      kind: 'story',
+      entry: 'e1',
+      under: { part: 'job', id },
+      words,
+      answers: '',
+      flags: [],
+      by: TERMS,
+    });
+    const lines = (change: Change, at = 1) =>
+      tailored(PLANNER, [change]).experience[at]?.highlights;
+
+    // The dispatcher's lines already lead with the posting's terms, so no order is offered.
+    const offered = orderFor(PLANNER, TERMS).map((change) => change.kind === 'order' && change.of);
+    expect(offered).not.toContainEqual({ part: 'job', id: 'x2' });
+    expect(lines(story('Moved the night rota into SQL reports'))).toEqual([
+      'Ran route planning for the night ferries',
+      'Moved the night rota into SQL reports',
+      'Answered the depot phone',
+    ]);
+    expect(lines(story('Kept the depot open through the flood'))?.at(-1)).toBe(
+      'Kept the depot open through the flood',
+    );
+    expect(lines(story('Rebuilt route planning after the flood', 'x1'), 0)?.[0]).toBe(
+      'Rebuilt route planning after the flood',
+    );
+  });
+
   it('says lines in other words where they were, then adds stories, then orders', () => {
+    const words = 'Kept the depot open through the flood';
     const story: Change = {
       kind: 'story',
       entry: 'e1',
       under: { part: 'job', id: 'x1' },
-      words: 'Rebuilt route planning after the depot flooded',
+      words,
       answers: '',
       flags: [],
+      by: TERMS,
     };
     const order = orderFor(PLANNER, TERMS).filter(
       (change) => change.kind === 'order' && change.of.part === 'job',
     );
 
     expect(tailored(PLANNER, [story]).experience[0]?.highlights.at(-1)).toBe(story.words);
-    expect(tailored(PLANNER, [...order, story]).experience[0]?.highlights[0]).toBe(story.words);
+    expect(tailored(PLANNER, [...order, story]).experience[0]?.highlights.at(-1)).toBe(story.words);
+    expect(tailored(PLANNER, [...order, story]).experience[0]?.highlights[0]).toBe(
+      'Moved the rota into SQL reports',
+    );
     const rewrite: Change = {
       kind: 'rewrite',
       at: { part: 'job', id: 'x1', line: 2 },

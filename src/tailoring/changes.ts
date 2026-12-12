@@ -25,11 +25,22 @@ export type Change =
    * The skills, or a job's or project's lines, those holding most of the posting's terms (`by`)
    * first, with the ones its lines hold, as the posting writes them (`leads`).
    */
-  | { kind: 'order'; of: Listed; by: Term[]; leads: string[] }
+  | { kind: 'order'; of: Listed; by: readonly Term[]; leads: string[] }
   /** A line in other words, answering a passage of the posting, with what the check found. */
   | { kind: 'rewrite'; at: LineAt; words: string; answers: string; flags: Flag[] }
-  /** A new line from a story in the bank, under the job or project it happened at. */
-  | { kind: 'story'; entry: string; under: Item; words: string; answers: string; flags: Flag[] };
+  /**
+   * A new line from a story in the bank, under the job or project it happened at, placed among
+   * its lines by the posting's terms (`by`).
+   */
+  | {
+      kind: 'story';
+      entry: string;
+      under: Item;
+      words: string;
+      answers: string;
+      flags: Flag[];
+      by: readonly Term[];
+    };
 
 /** How much some words hold of the terms: the weight of each one they say. */
 export function weightIn(words: string, terms: readonly Term[]): number {
@@ -89,8 +100,9 @@ export function orderFor(profile: Profile, terms: readonly Term[]): Change[] {
 
 /**
  * The resume the chosen changes make of a profile: lines in other words first, by where they
- * were; then the stories' lines, after the lines of the job or project each goes under; then
- * each order, over the lines as they now are. Everything else stays as it is.
+ * were; then the stories' lines, each among the lines of the job or project it goes under by
+ * the posting's terms; then each order, over the lines as they now are. Everything else stays
+ * as it is.
  */
 export function tailored(profile: Profile, chosen: readonly Change[]): Profile {
   let { summary, experience, projects, skills } = profile;
@@ -117,7 +129,14 @@ export function tailored(profile: Profile, chosen: readonly Change[]): Profile {
   }
   for (const change of chosen) {
     if (change.kind !== 'story') continue;
-    on(change.under, ({ highlights }) => ({ highlights: [...highlights, change.words] }));
+    const { under, words, by } = change;
+    // After the last line holding as much of the posting as it, so a story's line that answers
+    // the posting rises without an order being chosen, and one that doesn't goes last.
+    const weight = weightIn(words, by);
+    on(under, ({ highlights }) => {
+      const at = highlights.findLastIndex((line) => weightIn(line, by) >= weight) + 1;
+      return { highlights: highlights.toSpliced(at, 0, words) };
+    });
   }
   for (const change of chosen) {
     if (change.kind !== 'order') continue;
