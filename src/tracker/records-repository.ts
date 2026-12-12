@@ -3,11 +3,11 @@ import { EntityRepository, type RepositoryOptions } from '../storage/entity-repo
 import {
   ApplicationRecord,
   type Answered,
-  type Contact,
+  Contact,
   MOST_MOVES,
   type RecordInput,
   type Stage,
-  type Step,
+  Step,
 } from './record';
 
 /** The lists an application keeps of its own on its page, by what each holds. */
@@ -16,6 +16,12 @@ interface Lists {
   contacts: Contact;
 }
 export type List = keyof Lists;
+
+/** What each list's items are read as, so an item added is as it's kept. */
+const ITEMS: { [K in List]: { parse: (item: unknown) => Lists[K] } } = {
+  steps: Step,
+  contacts: Contact,
+};
 
 /** An item taken off an application's list, and where it stood, for Undo to give back. */
 export interface Taken<K extends List> {
@@ -232,15 +238,15 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   }
 
   /** Adds an item to the end of one of an application's lists, with its own id. */
-  add<K extends List>(
+  async add<K extends List>(
     id: string,
     list: K,
     item: Omit<Lists[K], 'id'>,
   ): Promise<Lists[K] | undefined> {
-    const added = { ...item, id: this.newId() } as Lists[K];
-    return this.changeList(id, list, (items) => [...items, added]).then((done) =>
-      done ? added : undefined,
-    );
+    // Read as the record will keep it, trimmed and with nothing it doesn't keep, so what this gives
+    // back is what's kept.
+    const added = ITEMS[list].parse({ ...item, id: this.newId() });
+    return (await this.changeList(id, list, (items) => [...items, added])) ? added : undefined;
   }
 
   /**

@@ -480,6 +480,16 @@ describe('what the person keeps on an application’s page', () => {
     expect((await records.get(record.id))?.contacts).toEqual([ada, ben]);
   });
 
+  it('gives back an item added as it was kept: trimmed, and with nothing it doesn’t keep', async () => {
+    const { records, record } = await kept();
+
+    const given = { name: '  Ada Okafor ', role: ' Recruiter', team: 'Fleet' };
+    const added = await records.add(record.id, 'contacts', given);
+
+    expect(added).toEqual({ id: added?.id, name: 'Ada Okafor', role: 'Recruiter' });
+    expect((await records.get(record.id))?.contacts).toEqual([added]);
+  });
+
   it('keeps no contact whose email or page isn’t one', async () => {
     const { records, record } = await kept();
 
