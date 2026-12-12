@@ -1,0 +1,363 @@
+import { ProviderError } from '../../ai/errors';
+import {
+  noDearer,
+  offerFor,
+  OfferChanged,
+  offerOrWhy,
+  sameOffer,
+  type Offer,
+  type OfferFrom,
+} from '../../ai/offer';
+import type { NoRoute } from '../../ai/router';
+import type { Task } from '../../ai/run-task';
+import type { BankEntry } from '../../bank/entry';
+import { readKey } from '../../jobs/fit/kept-reads';
+import type { Job } from '../../jobs/job';
+import type { KeptPosting } from '../../jobs/postings';
+import { type Frame, frameOf } from '../../letters/frame';
+import {
+  KeptLetter,
+  type KeptLetters,
+  type KeptParagraph,
+  type ToKeep,
+} from '../../letters/kept-letters';
+import { type Paragraph, writeAgain, writeLetter } from '../../letters/letter';
+import {
+  AGAIN_OUTPUT_TOKENS,
+  AGAIN_TASK,
+  againRequest,
+  LETTER_OUTPUT_TOKENS,
+  LETTER_TASK,
+  letterRequest,
+  type LetterOf,
+} from '../../letters/request';
+import type { Profile } from '../../profiles/profile';
+import type { Ask } from '../../writing/rewrite';
+import type { Changed } from '../../writing/write';
+
+/*
+ * A cover letter for a job, for its page: as they left it, or its frame from code and a paragraph
+ * of their own to write in; what asking their AI to write it would be, said before anything is
+ * sent; and at their press, the letter their AI writes, or one paragraph written again, checked
+ * and kept. A request carries on when they leave the page, and one asked again while it runs is
+ * the same request. What was there before is the page's to put back.
+ */
+
+/** A job's letter for a profile, as its page shows it. */
+export interface LetterHere {
+  /** The letter as kept; or, where none is, its frame and an empty paragraph of their own. */
+  letter: KeptLetter;
+  /** Whether it's kept: a letter of their own is kept once they type in it. */
+  kept: boolean;
+  /** Whether the posting or the profile has changed since it was written. */
+  changed: boolean;
+  /** What asking their AI to write it would be, where an AI of theirs can. */
+  offer?: Offer;
+  /** What writing one of its paragraphs again would be, where one is their AI's. */
+  again?: Offer;
+  /** Why none of their AIs can write it now. */
+  why?: NoRoute;
+  /** Where the profile says nothing a letter could be written from. */
+  nothing?: true;
+  /** The letter their AI is writing now, where it's being asked for. */
+  writing?: Promise<KeptLetter>;
+  /** The paragraphs being written again now, by where they are. */
+  rewriting: ReadonlyMap<number, Promise<KeptParagraph>>;
+}
+
+export interface Letters {
+  /**
+   * A job's letter for a profile, the one in use unless another is named. None where there's
+   * nothing to write to: the job, its posting's words or the profile gone.
+   */
+  open: (jobId: string, profileId?: string) => Promise<LetterHere | undefined>;
+  /**
+   * Asks their AI to write the letter as `offered`, and keeps it in place of what was there, its
+   * frame from code again; joins a request already running for the job and profile. A request
+   * that fails, fails here, one past its time as a timeout, and an offer that has changed since,
+   * or nothing left to write from, fails as `OfferChanged`, with nothing sent.
+   */
+  write: (jobId: string, profileId: string, offered: Offer) => Promise<KeptLetter>;
+  /**
+   * Asks their AI to write the paragraph at `at` again as `offered`, from the letter as it's kept
+   * now, and keeps it in its place; joins a request already running for it. Fails as `write`
+   * does, and as `OfferChanged` where there's no paragraph of their AI's there now.
+   */
+  again: (jobId: string, profileId: string, at: number, offered: Offer) => Promise<KeptParagraph>;
+  /**
+   * Keeps their words as they type, the frame's and each paragraph's: a letter of their own is
+   * kept now. False where they can't be kept.
+   */
+  edit: (
+    jobId: string,
+    profileId: string,
+    words: { frame: Frame; words: readonly string[] },
+  ) => Promise<boolean>;
+  /** Puts a paragraph back where it was, as Undo does; false where it can't be. */
+  putBack: (
+    jobId: string,
+    profileId: string,
+    at: number,
+    paragraph: KeptParagraph,
+  ) => Promise<boolean>;
+  /** Keeps a letter as it was before it was written again, as Undo does; false where it can't. */
+  restore: (letter: KeptLetter) => Promise<boolean>;
+}
+
+export function letters({
+  inUse,
+  profile,
+  profiles,
+  entries,
+  job,
+  posting,
+  voice,
+  changes,
+  ais,
+  models,
+  ask,
+  takesAtMost,
+  kept,
+  now = () => new Date(),
+}: OfferFrom & {
+  /** The profile in use. */
+  inUse: () => Promise<Profile | undefined>;
+  /** A profile by its id; none where it's gone. */
+  profile: (profileId: string) => Promise<Profile | undefined>;
+  /** Every profile, as what's true of the person is all of them. */
+  profiles: () => Promise<readonly Profile[]>;
+  /** Every entry in the bank. */
+  entries: () => Promise<readonly BankEntry[]>;
+  /** A job in the feed. */
+  job: (jobId: string) => Promise<Job | undefined>;
+  /** A job's posting as the feed keeps it. */
+  posting: (jobId: string) => Promise<KeptPosting | undefined>;
+  /** How they write under a profile, as a request says it (`voiceLines`). */
+  voice: (profile: Profile, entries: readonly BankEntry[]) => Promise<readonly string[]>;
+  /** Their last letters under a profile, as fillfree wrote them and as they left them. */
+  changes: (profileId: string) => Promise<readonly Changed[]>;
+  /** Runs a request on their AI (`runOnYourAi`), stopped by `signal`. */
+  ask: <T>(task: Task<T>, signal: AbortSignal) => Promise<T>;
+  /** The longest their AI may take, retries and all, in milliseconds. */
+  takesAtMost: number;
+  kept: Pick<KeptLetters, 'of' | 'keep' | 'edit' | 'place'>;
+  now?: () => Date;
+}): Letters {
+  /** Letters being written, by the job and the profile. */
+  const writing = new Map<string, Promise<KeptLetter>>();
+  /** Paragraphs being written again, by the job and the profile, then by where they are. */
+  const rewriting = new Map<string, Map<number, Promise<KeptParagraph>>>();
+
+  /** What a job's letter is to and from: the job, a posting with words, and a profile. */
+  const letterOf = async (jobId: string, profileId?: string) => {
+    const [theirs, found, read, all, bank] = await Promise.all([
+      profileId === undefined ? inUse() : profile(profileId),
+      job(jobId),
+      posting(jobId),
+      profiles(),
+      entries(),
+    ]);
+    if (theirs === undefined || found === undefined || read === undefined) return undefined;
+    if (read.parts.length === 0) return undefined;
+    const of: LetterOf = {
+      job: { title: found.title, company: found.company, place: found.place },
+      parts: read.parts,
+      profile: theirs,
+      profiles: all,
+      entries: bank,
+      now: now(),
+    };
+    return { of, stamp: read.stamp };
+  };
+
+  /** What's sent of how they write, with the rest, as a request is about to be made. */
+  const told = async (of: LetterOf): Promise<LetterOf> => {
+    const [lines, letters] = await Promise.all([
+      voice(of.profile, of.entries).catch(() => []),
+      changes(of.profile.id).catch(() => []),
+    ]);
+    return { ...of, voice: lines, changes: letters };
+  };
+
+  /** A letter of this job for this profile, with its frame from code and `paragraphs`. */
+  const letterFor = (
+    jobId: string,
+    { of, stamp }: { of: LetterOf; stamp: string },
+    paragraphs: readonly KeptParagraph[],
+    planted: ToKeep['planted'] = [],
+  ): ToKeep => ({
+    jobId,
+    profileId: of.profile.id,
+    posting: stamp,
+    profile: of.profile.updatedAt,
+    at: of.now.getTime(),
+    job: of.job,
+    frame: frameOf(of.job, of.profile, of.now),
+    paragraphs: [...paragraphs],
+    planted,
+  });
+
+  /** A paragraph of their own to write in, as a letter starts where their AI doesn't write it. */
+  const theirOwn: KeptParagraph = { words: '', flags: [] };
+
+  /** A paragraph their AI wrote, as it's kept: its words as written beside the words they keep. */
+  const keptOf = ({ words, from, flags }: Paragraph): KeptParagraph => ({
+    words,
+    from,
+    flags,
+    written: words,
+  });
+
+  /** Keeps it; where it can't be kept, it's still theirs for this visit. */
+  const keeping = (letter: ToKeep): Promise<KeptLetter> =>
+    kept
+      .keep(letter)
+      .catch(() => KeptLetter.parse({ ...letter, key: readKey(letter.jobId, letter.profileId) }));
+
+  /**
+   * Their AI asked at a press: the request that was priced (`named`) only while its offer is
+   * still the one shown (`still`), and each request past the time limit said as the wait it was.
+   */
+  const pressed = (
+    offered: Offer,
+    named: string,
+    outputTokens: number,
+    still: (now: Offer, shown: Offer) => boolean,
+  ): Ask => {
+    const late = AbortSignal.timeout(takesAtMost);
+    return async (task) => {
+      if (task.name === named) {
+        const offer = await offerFor(task.needs, outputTokens, { ais, models });
+        if (offer === undefined || !still(offer, offered)) throw new OfferChanged(offer);
+      }
+      return ask(task, late).catch((error: unknown) => {
+        throw late.aborted ? new ProviderError('timeout', 'The letter took too long.') : error;
+      });
+    };
+  };
+
+  /** Runs `asked` once for `key` in `running`, so a press while it runs joins it. */
+  function once<K, T>(running: Map<K, Promise<T>>, key: K, asked: () => Promise<T>): Promise<T> {
+    const already = running.get(key);
+    if (already !== undefined) return already;
+    const made = asked();
+    running.set(key, made);
+    const done = () => {
+      running.delete(key);
+    };
+    made.then(done, done);
+    return made;
+  }
+
+  return {
+    open: async (jobId, profileId) => {
+      const read = await letterOf(jobId, profileId);
+      if (read === undefined) return undefined;
+      const key = readKey(jobId, read.of.profile.id);
+      const found = await kept.of(jobId, read.of.profile, read.stamp);
+      const letter =
+        found?.letter ?? KeptLetter.parse({ ...letterFor(jobId, read, [theirOwn]), key });
+      // Priced as it would be sent: with how they write and their last letters.
+      const of = await told(read.of);
+      const request = letterRequest(of);
+      const whole =
+        request === undefined
+          ? { nothing: true as const }
+          : await offerOrWhy(request.task.needs, LETTER_OUTPUT_TOKENS, { ais, models });
+      // Writing a paragraph again costs about the same for any of them: priced on the first.
+      const first = letter.paragraphs.findIndex(({ from }) => from !== undefined);
+      const from = letter.paragraphs[first]?.from;
+      const one =
+        from === undefined
+          ? undefined
+          : againRequest(
+              of,
+              letter.paragraphs.map(({ words }) => words),
+              first,
+              from,
+            );
+      const again =
+        one === undefined
+          ? undefined
+          : await offerFor(one.task.needs, AGAIN_OUTPUT_TOKENS, { ais, models });
+      const asking = writing.get(key);
+      return {
+        letter,
+        kept: found !== undefined,
+        changed: found?.changed ?? false,
+        ...whole,
+        ...(again === undefined ? {} : { again }),
+        ...(asking === undefined ? {} : { writing: asking }),
+        rewriting: new Map(rewriting.get(key)),
+      };
+    },
+
+    write: (jobId, profileId, offered) =>
+      once(writing, readKey(jobId, profileId), async () => {
+        const read = await letterOf(jobId, profileId);
+        if (read === undefined) throw new OfferChanged(undefined);
+        const of = await told(read.of);
+        const written = await writeLetter(
+          of,
+          pressed(offered, LETTER_TASK, LETTER_OUTPUT_TOKENS, sameOffer),
+        );
+        if (written === undefined) throw new OfferChanged(undefined);
+        return keeping(letterFor(jobId, read, written.paragraphs.map(keptOf), written.planted));
+      }),
+
+    again: (jobId, profileId, at, offered) => {
+      const key = readKey(jobId, profileId);
+      const running = rewriting.get(key) ?? new Map<number, Promise<KeptParagraph>>();
+      rewriting.set(key, running);
+      return once(running, at, async () => {
+        const read = await letterOf(jobId, profileId);
+        const found = read && (await kept.of(jobId, read.of.profile, read.stamp));
+        const was = found?.letter.paragraphs[at];
+        if (read === undefined || found === undefined || was?.from === undefined) {
+          throw new OfferChanged(undefined);
+        }
+        const of = await told(read.of);
+        const letter = found.letter.paragraphs.map(({ words, from }) => ({
+          words,
+          // A paragraph of their own is in the letter as it is now, and isn't written from.
+          from: from ?? { part: 'profile' as const },
+        }));
+        const paragraph = await writeAgain(
+          of,
+          letter,
+          at,
+          // It sends the letter as they're typing it, so its price moves as they type.
+          pressed(offered, AGAIN_TASK, AGAIN_OUTPUT_TOKENS, noDearer),
+        );
+        if (paragraph === undefined) throw new OfferChanged(undefined);
+        const placed = keptOf(paragraph);
+        // Where it can't be kept, it's still theirs for this visit.
+        await kept.place(jobId, profileId, at, placed).catch(() => false);
+        return placed;
+      });
+    },
+
+    edit: async (jobId, profileId, { frame, words }) => {
+      if (await kept.edit(jobId, profileId, { frame, words }).catch(() => false)) return true;
+      // None kept yet: their own letter, kept with its first words.
+      const read = await letterOf(jobId, profileId);
+      if (read === undefined || (await kept.of(jobId, read.of.profile, read.stamp))) return false;
+      if (words.length !== 1) return false;
+      return kept
+        .keep({ ...letterFor(jobId, read, [{ ...theirOwn, words: words[0] ?? '' }]), frame })
+        .then(
+          () => true,
+          () => false,
+        );
+    },
+
+    putBack: (jobId, profileId, at, paragraph) =>
+      kept.place(jobId, profileId, at, paragraph).catch(() => false),
+
+    restore: ({ key: _key, ...letter }) =>
+      kept.keep(letter).then(
+        () => true,
+        () => false,
+      ),
+  };
+}

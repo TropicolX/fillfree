@@ -38,6 +38,21 @@ export class OfferChanged extends Error {
 export const sameOffer = (one: Offer, other: Offer): boolean =>
   one.id === other.id && one.free === other.free && one.price === other.price;
 
+/** A price as it's said, in tenths of a US cent, rounded up so it's never said under. */
+export const saidPrice = (dollars: number): number => Math.max(1, Math.ceil(dollars * 1000 - 1e-9));
+
+/**
+ * Whether asking now goes where `shown` said, free as it said, at a price said no higher. A
+ * request that sends what they're typing is priced again as they type, so its price moves a
+ * little under the one they saw.
+ */
+export const noDearer = (now: Offer, shown: Offer): boolean =>
+  now.id === shown.id &&
+  now.free === shown.free &&
+  (now.price === undefined || shown.price === undefined
+    ? now.price === shown.price
+    : saidPrice(now.price) <= saidPrice(shown.price));
+
 /** Their AIs, as a request is routed among them, and each connection's model. */
 export interface OfferFrom {
   /** Their AIs, as a task is routed among them (`yourAis`). */
