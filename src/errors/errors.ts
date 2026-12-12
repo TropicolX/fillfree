@@ -340,8 +340,18 @@ export const ERRORS = {
   },
   contactUnsaved: {
     code: 'E161',
-    cause: 'A contact on an application’s page wasn’t added.',
+    cause: 'A contact on an application’s page wasn’t added or changed.',
     words: 'fillfree couldn’t save that contact. Try again.',
+  },
+  contactUndeleted: {
+    code: 'E162',
+    cause: 'A contact on an application’s page wasn’t deleted, so it stays.',
+    words: 'fillfree couldn’t delete that contact. Try again.',
+  },
+  contactUnreturned: {
+    code: 'E163',
+    cause: 'Undoing a contact’s deletion, on an application’s page, didn’t put it back.',
+    words: 'fillfree couldn’t put that contact back. Try again.',
   },
   signOutUnconfirmed: {
     code: 'E220',

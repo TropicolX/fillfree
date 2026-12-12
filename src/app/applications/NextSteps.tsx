@@ -8,6 +8,7 @@ import { Button } from '../../ui/components/Button';
 import { DateField } from '../../ui/components/DateField';
 import { Field } from '../../ui/components/Field';
 import { showToast } from '../../ui/components/Toast';
+import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import type { ApplicationChanges } from './application-changes';
 import { listOf, WORDS_MOST } from './next-steps';
 import { StepEdit, StepRow, type StepDraft } from './StepRow';
@@ -39,21 +40,6 @@ const placeOf = (step: Step, from: readonly Step[]) => {
 };
 
 const has = (steps: readonly Step[], id: string) => steps.some((each) => each.id === id);
-
-/**
- * Focuses `target` once it can take focus. A step's menu, open or still closing, makes the rest of
- * the page inert, and a change picked from it can show before the menu has gone; so it's tried
- * again each frame, for up to half a second.
- */
-function focusOnceReachable(target: HTMLElement | null | undefined, frames = 30) {
-  if (!target?.isConnected) return;
-  if (target.closest('[inert]') === null) target.focus();
-  else if (frames > 0) {
-    requestAnimationFrame(() => {
-      focusOnceReachable(target, frames - 1);
-    });
-  }
-}
 
 export function NextSteps({
   id,

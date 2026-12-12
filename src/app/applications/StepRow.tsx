@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { Button as AriaButton } from 'react-aria-components';
 import type { Step } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import { Checkbox } from '../../ui/components/Choice';
 import { DateField } from '../../ui/components/DateField';
 import { Field } from '../../ui/components/Field';
-import { Menu, MenuTrigger } from '../../ui/components/Menu';
+import { EditMenu } from './EditMenu';
 import { dueOf, WORDS_MOST } from './next-steps';
 import styles from './application.module.css';
 
@@ -62,26 +61,7 @@ export function StepRow({
           )}
         </span>
       </Checkbox>
-      <MenuTrigger>
-        <AriaButton className={styles['more']} aria-label={`More: ${step.words}`}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="5.5" cy="12" r="1.75" />
-            <circle cx="12" cy="12" r="1.75" />
-            <circle cx="18.5" cy="12" r="1.75" />
-          </svg>
-        </AriaButton>
-        <Menu
-          label={`More: ${step.words}`}
-          items={[
-            { id: 'edit', label: 'Edit' },
-            { id: 'delete', label: 'Delete' },
-          ]}
-          onAction={(picked) => {
-            if (picked === 'edit') onEdit();
-            else onDelete();
-          }}
-        />
-      </MenuTrigger>
+      <EditMenu named={step.words} onEdit={onEdit} onDelete={onDelete} />
     </li>
   );
 }

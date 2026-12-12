@@ -337,6 +337,56 @@ test('a contact added on an application’s page is kept', async ({ page, extens
   await expect(contacts.getByText('Ada Okafor')).toBeVisible();
 });
 
+test('a contact edited, deleted and put back on an application’s page is kept', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/r4`);
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r4', {
+      title: 'Harbour Pilot',
+      contacts: [
+        { id: 'c1', name: 'Ada Okafor', role: 'Recruiter' },
+        { id: 'c2', name: 'Ben Hale' },
+      ],
+    }),
+  );
+  await page.reload();
+  const contacts = page
+    .getByRole('article', { name: 'Harbour Pilot' })
+    .getByRole('region', { name: 'Contacts' });
+  const kept = async () => {
+    const shown = (await readStore(page, 'fillfree', 'records', 'r4')) as {
+      contacts: { id: string; name: string; role?: string }[];
+    };
+    return shown.contacts.map(({ id, name, role }) => [id, name, role]);
+  };
+
+  await contacts.getByRole('button', { name: 'More: Ada Okafor' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await contacts.getByRole('textbox', { name: 'Role', exact: true }).fill('Head of talent');
+  await page.keyboard.press('Enter');
+  await expect(contacts.getByRole('button', { name: 'More: Ada Okafor' })).toBeFocused();
+
+  await contacts.getByRole('button', { name: 'More: Ben Hale' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(contacts.getByText('Ben Hale')).not.toBeAttached();
+  await expect.poll(kept).toEqual([['c1', 'Ada Okafor', 'Head of talent']]);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(contacts.getByRole('button', { name: 'More: Ben Hale' })).toBeFocused();
+  // Read from the store before the reload, which could cut the write short.
+  await expect.poll(kept).toEqual([
+    ['c1', 'Ada Okafor', 'Head of talent'],
+    ['c2', 'Ben Hale', undefined],
+  ]);
+  await page.reload();
+  await expect(contacts.getByText('Ben Hale')).toBeVisible();
+});
+
 test('a card’s day keeps its line beside the grip and Move', async ({ page, extensionId }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
