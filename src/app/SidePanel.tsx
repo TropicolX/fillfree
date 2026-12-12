@@ -5,16 +5,20 @@ import { browser } from 'wxt/browser';
 import { Highlighter, PanelLogo } from '../ui/components/Brand';
 import { Button } from '../ui/components/Button';
 import { EmptyState } from '../ui/components/States';
+import { Failure } from '../errors/Failure';
 import type { AgentPanel, AgentShown } from './panel/agent-panel';
 import { AgentView } from './panel/AgentView';
 import type { Application } from './panel/application';
 import { ApplicationView } from './panel/ApplicationView';
 import { AskHere } from './panel/AskHere';
 import { JobSaved } from './panel/JobSaved';
+import type { MenuSavesBeside } from './panel/menu-saves';
 import type { Saving } from './panel/saving';
 import { SaveJobOffer } from './panel/SaveJobOffer';
+import { useMenuSave } from './panel/use-menu-save';
 import { useSaveJob } from './panel/use-save-job';
 import styles from './panel.module.css';
+import savingStyles from './panel/saving.module.css';
 
 /**
  * The side panel (DESIGN.md section 7): the reference panel's header, with the logo and its one
@@ -35,6 +39,7 @@ export function SidePanel({
   onAllowSite = () => Promise.resolve(false),
   onAllowMicrophone,
   saving,
+  menu,
 }: {
   notice?: ReactNode;
   /** The panel's side of the page beside it. */
@@ -57,6 +62,8 @@ export function SidePanel({
   onAllowMicrophone?: () => void;
   /** Saving the job open beside the panel where fillfree reads only when asked (SPEC 4.11). */
   saving?: Saving;
+  /** The page menu's presses of "Save this job to fillfree", as the panel shows them (SPEC 4.11). */
+  menu?: MenuSavesBeside;
 }) {
   const seen = useSyncExternalStore(application.subscribe, application.seen);
   // Where this browser would hear the person, for the capture cards' "Say it", and their yes to
@@ -84,6 +91,12 @@ export function SidePanel({
       ? { tabId: seen.tabId, frame: seen.frame, address: seen.address }
       : undefined,
   );
+  // A job saved from the page's menu in the tab beside the panel, shown while the tab shows the
+  // page it was pressed on and the agent isn't at work; saved, it takes the body's place until
+  // "Done", as a job saved from the panel does.
+  const pressed = useMenuSave(menu, 'tabId' in seen ? seen.tabId : undefined, seen);
+  const idle = applying.state.is === 'ready';
+  const fromMenu = idle && pressed.save?.is === 'saved' ? pressed.save.job : undefined;
   // "Stop" comes as "Fill it" or "Let fillfree apply" goes, and takes focus, so the keyboard
   // never loses its place.
   const stop = useRef<HTMLButtonElement>(null);
@@ -114,18 +127,49 @@ export function SidePanel({
         {/* While the agent's run shows, it's all the body holds: the page it drives moves on,
             and what the panel then sees beside it never shows over the run, nor starts a read
             of its own. */}
-        {applying.state.is === 'ready' && seen.is === 'elsewhere' && (
-          <EmptyState
-            title={
-              <>
-                open a job to <Highlighter size="title">start.</Highlighter>
-              </>
-            }
-          >
-            on a job page, fillfree reads the form when you ask, and fills it in with you.
-          </EmptyState>
+        {idle && pressed.save?.is === 'saving' && (
+          <p role="status" className={savingStyles['pressing']}>
+            Saving this job…
+          </p>
         )}
-        {applying.state.is === 'ready' && seen.is === 'ask' && (
+        {idle && pressed.save?.is === 'failed' && (
+          <Failure error={pressed.save.error} className={savingStyles['unsaved']} step="saving" />
+        )}
+        {fromMenu !== undefined && (
+          <JobSaved
+            job={fromMenu}
+            keepWhy={saved.keepWhy}
+            speech={speech}
+            onDone={() => {
+              pressed.done();
+              saved.lookAgain();
+            }}
+          />
+        )}
+        {/* While a press of the page's menu saves, the line alone: "open a job" would say
+            otherwise. */}
+        {idle &&
+          fromMenu === undefined &&
+          pressed.save?.is !== 'saving' &&
+          seen.is === 'elsewhere' && (
+            <EmptyState
+              title={
+                <>
+                  open a job to <Highlighter size="title">start.</Highlighter>
+                </>
+              }
+              focus={pressed.back}
+              after={
+                <p className={savingStyles['menuTip']}>
+                  to save a job from any site, right-click its page and choose{' '}
+                  <span className={savingStyles['menuItem']}>“Save this job to fillfree”</span>.
+                </p>
+              }
+            >
+              on a job page, fillfree reads the form when you ask, and fills it in with you.
+            </EmptyState>
+          )}
+        {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'ask' && (
           <AskHere
             tabId={seen.tabId}
             page={seen.page}
@@ -157,6 +201,7 @@ export function SidePanel({
         )}
         {/* Saved, the job takes the body's place until "Done". */}
         {applying.state.is === 'ready' &&
+          fromMenu === undefined &&
           seen.is === 'application' &&
           saved.pressed.is === 'saved' && (
             <JobSaved
@@ -167,6 +212,7 @@ export function SidePanel({
             />
           )}
         {applying.state.is === 'ready' &&
+          fromMenu === undefined &&
           seen.is !== 'elsewhere' &&
           seen.is !== 'looking' &&
           seen.is !== 'ask' &&

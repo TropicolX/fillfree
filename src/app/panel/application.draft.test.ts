@@ -377,7 +377,7 @@ describe('the draft on a question the bank covers', () => {
     const writing = made.app.writeDraft('e5');
 
     // A tab away, to another application asking the same question.
-    made.world.beside = { ...here, tabId: 9 } as typeof here;
+    made.world.beside = { ...here, tabId: 9 };
     made.world.changed();
     await settled();
     expect(draftOf(made)?.state).toBe('waiting');

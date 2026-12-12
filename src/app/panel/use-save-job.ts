@@ -25,6 +25,11 @@ export interface SaveJob {
   save: () => void;
   /** "Done" on the saved job: the panel as it was, with the job kept. */
   done: () => void;
+  /**
+   * Back from a job saved another way (the page's menu): whether it's kept is looked up again,
+   * and what says it's kept takes the focus "Done" had.
+   */
+  lookAgain: () => void;
   /** Keeps what drew them to a job saved, by its application's ID: whether it was kept. */
   keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
 }
@@ -34,6 +39,8 @@ interface State {
   kept: string | null | undefined;
   pressed: Pressed;
   back: boolean;
+  /** How many times it's been looked up again. */
+  looks: number;
 }
 
 const READY: Pressed = { is: 'ready' };
@@ -42,6 +49,7 @@ const fresh = (key: string | undefined): State => ({
   kept: undefined,
   pressed: READY,
   back: false,
+  looks: 0,
 });
 
 /**
@@ -58,6 +66,7 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
   const shown = state.key === key ? state : fresh(key);
   if (state.key !== key) setState(shown);
   const address = job?.address;
+  const looks = shown.looks;
   useEffect(() => {
     if (key === undefined || saving === undefined || address === undefined) return undefined;
     let current = true;
@@ -76,7 +85,7 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
     return () => {
       current = false;
     };
-  }, [key, saving, address]);
+  }, [key, saving, address, looks]);
   return {
     offered: key !== undefined,
     kept: shown.kept,
@@ -95,6 +104,9 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
           ? { ...was, kept: was.pressed.job.id, pressed: READY, back: true }
           : was,
       );
+    },
+    lookAgain: () => {
+      setState((was) => ({ ...was, kept: undefined, back: true, looks: was.looks + 1 }));
     },
     keepWhy: (id, why) => saving?.keepWhy(id, why) ?? Promise.resolve(false),
   };

@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { startOfDay } from '../app/panel/agent-policy';
+import { sessionMenuSaves } from '../app/panel/menu-saves';
 import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
 import { startFeed } from '../background/feed';
@@ -76,6 +77,7 @@ export default defineBackground(() => {
         });
       },
       save: (tabId, frameId) => saveRead(getDb(), () => readTab(tabId, frameId), 'Save menu'),
+      presses: sessionMenuSaves(),
     }),
   );
   // The feed, refreshed every 20 minutes (SPEC 4.3).

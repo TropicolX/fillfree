@@ -1,0 +1,223 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { ERRORS } from '../../errors/errors';
+import { DashboardAddress } from '../../errors/Failure';
+import { SidePanel } from '../SidePanel';
+import type { AgentPanel, AgentShown } from './agent-panel';
+import type { Beside } from './beside';
+import { field, panel, settled, TITLE } from './application-world';
+import type { MenuSave, MenuSavesBeside } from './menu-saves';
+import type { SavedJob, Saving } from './saving';
+
+/*
+ * A job saved from the page's own menu, "Save this job to fillfree", as the side panel beside its
+ * tab shows it: the presses through a stand-in for what the background keeps.
+ */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const DASHBOARD = 'chrome-extension://fillfree/dashboard.html';
+
+const SAVED: SavedJob = {
+  id: 'a1',
+  title: 'Deck Officer',
+  company: 'Harbourline',
+  place: 'Harbourtown',
+};
+
+/** A stand-in for the presses kept: each tab's, changed by `press`, and the tabs dropped. */
+function pressesOf(first: Record<number, MenuSave> = {}) {
+  const kept = new Map(Object.entries(first).map(([tab, save]) => [Number(tab), save]));
+  const watchers = new Map<number, Set<() => void>>();
+  const dropped: number[] = [];
+  const menu: MenuSavesBeside = {
+    shown: (tabId) => Promise.resolve(kept.get(tabId)),
+    drop: (tabId) => {
+      dropped.push(tabId);
+      kept.delete(tabId);
+      return Promise.resolve();
+    },
+    watch: (tabId, heard) => {
+      const all = watchers.get(tabId) ?? new Set();
+      all.add(heard);
+      watchers.set(tabId, all);
+      return () => all.delete(heard);
+    },
+  };
+  const press = (tabId: number, save: MenuSave) => {
+    kept.set(tabId, save);
+    for (const heard of watchers.get(tabId) ?? []) heard();
+  };
+  return { menu, press, dropped };
+}
+
+/** A stand-in for saving: only what's kept at each address, and what drew them, always kept. */
+const savingOf = (kept: Record<string, string> = {}): Saving => ({
+  keptAt: (at) => Promise.resolve(kept[at]),
+  keepWhy: () => Promise.resolve(true),
+  whyAt: () => Promise.resolve(undefined),
+  save: () => Promise.reject(new Error('Not pressed in these tests.')),
+});
+
+/** The side panel, 380px wide, beside what it's given, with the agent's run where there's one. */
+async function besideOf(
+  seen: Beside,
+  menu: MenuSavesBeside,
+  saving: Saving = savingOf(),
+  agent?: AgentPanel,
+) {
+  const made = panel([field('e1', 'First name')]);
+  made.world.beside = seen;
+  const host = document.createElement('div');
+  host.style.width = '380px';
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(
+        DashboardAddress.Provider,
+        { value: DASHBOARD },
+        createElement(SidePanel, {
+          application: made.app,
+          saving,
+          menu,
+          ...(agent === undefined ? {} : { agent }),
+          onAddResume: () => undefined,
+        }),
+      ),
+    );
+  });
+  await settled();
+  return made;
+}
+
+const ELSEWHERE: Beside = { is: 'elsewhere', tabId: 7 };
+const said = () => page.getByRole('status').filter({ hasText: 'Saved to your applications.' });
+const empty = () => page.getByRole('heading', { name: 'open a job to start.' });
+
+describe('a job saved from the page’s menu, beside a page fillfree can’t see', () => {
+  it('shows the job saved in the body’s place, and after “Done” the panel as it was', async () => {
+    const { menu, dropped } = pressesOf({ 7: { is: 'saved', job: SAVED } });
+    await besideOf(ELSEWHERE, menu);
+
+    await expect.element(said()).toHaveFocus();
+    await expect
+      .element(page.getByRole('region', { name: 'Deck Officer' }))
+      .toMatchTextContent(/Harbourline · Harbourtown/);
+    await expect
+      .element(page.getByRole('link', { name: 'Open it' }))
+      .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
+    expect(empty().elements()).toHaveLength(0);
+
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    // Back in the place of what had the focus, the empty state's line takes it.
+    await expect.element(empty()).toHaveFocus();
+    expect(said().elements()).toHaveLength(0);
+    expect(dropped).toEqual([7]);
+  });
+
+  it('says it’s saving while the page is read, in the empty state’s place, then shows the job saved', async () => {
+    const { menu, press } = pressesOf({ 7: { is: 'saving' } });
+    await besideOf(ELSEWHERE, menu);
+
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'Saving this job…' }))
+      .toBeVisible();
+    expect(empty().elements()).toHaveLength(0);
+
+    press(7, { is: 'saved', job: SAVED });
+    await expect.element(said()).toHaveFocus();
+    expect(page.getByText('Saving this job…').elements()).toHaveLength(0);
+  });
+
+  it('says what went wrong, with its code, above the empty state', async () => {
+    const { menu } = pressesOf({ 7: { is: 'failed', error: ERRORS.jobUnfound } });
+    await besideOf(ELSEWHERE, menu);
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent(ERRORS.jobUnfound.words);
+    await expect
+      .element(page.getByRole('link', { name: 'Report it' }))
+      .toHaveAttribute('href', `${DASHBOARD}#/report?code=E309&step=saving`);
+    await expect.element(empty()).toBeVisible();
+  });
+
+  it('shows nothing of it over the agent’s run', async () => {
+    const { menu } = pressesOf({ 7: { is: 'saved', job: SAVED } });
+    const working: AgentShown = { title: 'Harbour Pilot', state: { is: 'working', lines: [] } };
+    const agent = {
+      shown: () => working,
+      subscribe: () => () => undefined,
+      apply: () => undefined,
+      again: () => undefined,
+      carryOn: () => undefined,
+      stop: () => undefined,
+      back: () => undefined,
+      asked: () => undefined,
+      show: () => Promise.resolve(false),
+    } satisfies AgentPanel;
+    await besideOf(ELSEWHERE, menu, savingOf(), agent);
+
+    await expect.element(page.getByRole('heading', { name: 'Harbour Pilot' })).toBeVisible();
+    expect(said().elements()).toHaveLength(0);
+  });
+
+  it('shows nothing of a press in another tab', async () => {
+    const { menu } = pressesOf({ 8: { is: 'saved', job: SAVED } });
+    await besideOf(ELSEWHERE, menu);
+
+    await expect.element(empty()).toBeVisible();
+    expect(said().elements()).toHaveLength(0);
+  });
+
+  it('says in the empty state how to save a job from any site', async () => {
+    await besideOf(ELSEWHERE, pressesOf().menu);
+    await expect.element(empty()).toBeVisible();
+    await expect
+      .poll(() => document.body.textContent)
+      .toContain(
+        'to save a job from any site, right-click its page and choose “Save this job to fillfree”.',
+      );
+  });
+});
+
+describe('a job saved from the page’s menu, beside a page fillfree reads by itself', () => {
+  it('shows the job saved in the body’s place, and after “Done” says it’s kept', async () => {
+    const address = 'https://jobs.example/harbourline/deck-officer';
+    const kept: Record<string, string> = {};
+    const { menu } = pressesOf({ 7: { is: 'saved', job: SAVED } });
+    await besideOf(
+      {
+        is: 'application',
+        tabId: 7,
+        frame: 'board',
+        title: TITLE,
+        fields: [field('e1', 'First name')],
+        address,
+      },
+      menu,
+      savingOf(kept),
+    );
+
+    await expect.element(said()).toHaveFocus();
+    expect(page.getByRole('heading', { level: 1 }).elements()).toHaveLength(0);
+
+    // Kept by the background meanwhile, found again once they're done.
+    kept[address] = 'a1';
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const inThem = page.getByRole('status').filter({ hasText: 'In your applications' });
+    await expect.element(inThem).toHaveFocus();
+    expect(page.getByRole('button', { name: 'Save this job' }).elements()).toHaveLength(0);
+  });
+});

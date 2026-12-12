@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './Button';
 import styles from './states.module.css';
 
@@ -16,6 +16,7 @@ export function EmptyState({
   children,
   action,
   after,
+  focus = false,
 }: {
   /** One lowercase line, with exactly one word on a `<Highlighter size="title">`. */
   title: ReactNode;
@@ -25,11 +26,25 @@ export function EmptyState({
   action?: Action;
   /** Under it, a quieter way on where there's one, and what's said about it. */
   after?: ReactNode;
+  /**
+   * Its line takes the focus, as it comes back in the place of what had it (the panel's job
+   * saved, after "Done"), so the keyboard keeps its place and it's read out.
+   */
+  focus?: boolean;
 }) {
   const heading = useId();
+  const line = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focus) line.current?.focus();
+  }, [focus]);
   return (
     <section className={styles['empty']} data-surface="brand" aria-labelledby={heading}>
-      <h2 id={heading} className={styles['emptyTitle']}>
+      <h2
+        id={heading}
+        ref={line}
+        className={styles['emptyTitle']}
+        {...(focus ? { tabIndex: -1 } : {})}
+      >
         {title}
       </h2>
       <p className={styles['emptyText']}>{children}</p>

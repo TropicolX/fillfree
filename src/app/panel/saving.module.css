@@ -8,6 +8,28 @@
   align-items: flex-start;
 }
 
+/* A press of the page's menu while its job is read and kept, a second or so, in the muted small
+   type at the top of the panel's body. */
+.pressing {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* Under the empty state's sentence, how to save a job from a site the panel can't see: the
+   sentence's colour in the small type, the quieter way on. */
+.menuTip {
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-small);
+}
+
+/* The menu item's name, as the menu shows it: never broken across lines. */
+.menuItem {
+  white-space: nowrap;
+}
+
 /* An error's words under the button, as a field's error reads. */
 .unsaved {
   margin: 0;

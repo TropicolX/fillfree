@@ -346,7 +346,8 @@ export interface ToldHere {
 export type Seen =
   /** Not looked yet: the panel has only just opened. */
   | { is: 'looking' }
-  | { is: 'elsewhere' }
+  /** No application beside it: in the tab named, where there's one showing. */
+  | { is: 'elsewhere'; tabId?: number }
   | { is: 'unread'; tabId: number }
   /** A page fillfree reads only when the person asks, not asked yet. */
   | { is: 'ask'; tabId: number; page: string }

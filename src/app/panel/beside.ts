@@ -16,8 +16,11 @@ import type { RingLine } from './rings';
 
 /** What the panel is beside. */
 export type Beside =
-  /** A page with no application on it that fillfree reads, in the page itself or in a frame. */
-  | { is: 'elsewhere' }
+  /**
+   * A page with no application on it that fillfree reads, in the page itself or in a frame: in
+   * the tab named, where there's one showing.
+   */
+  | { is: 'elsewhere'; tabId?: number }
   /**
    * An application page with none of fillfree's script on it to answer: one that was open before
    * fillfree was installed or updated. Loading it again puts the script there.
@@ -240,7 +243,9 @@ export async function lookBeside({
         ...(buttons.length === 0 ? {} : { adds: buttons }),
       };
     }
-    if (attempt >= asks) return itsOwnPage ? { is: 'unread', tabId: tab.id } : { is: 'elsewhere' };
+    if (attempt >= asks) {
+      return itsOwnPage ? { is: 'unread', tabId: tab.id } : { is: 'elsewhere', tabId: tab.id };
+    }
     await wait(BETWEEN_TRIES);
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { GREENHOUSE, openStandIn } from './sites';
+import { GREENHOUSE, openStandIn, panelBeside } from './sites';
 
 /*
  * The reader the page menu's "Save this job to fillfree" puts in a page, as the built extension
@@ -45,4 +45,44 @@ test('the page menu’s reader gives back the job on the page it’s put in, and
     address: GREENHOUSE.address,
   });
   expect(await page.content()).toBe(before);
+});
+
+test('the side panel shows the job the page’s menu saved in its tab, at the tab’s own address', async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  const { panel } = await panelBeside(context, extensionId, GREENHOUSE);
+  await expect(panel.getByRole('heading', { level: 1 })).toBeVisible();
+  // As the background keeps a press, in the browser's session storage.
+  const press = (address: string) =>
+    serviceWorker.evaluate(
+      async ({ pattern, address }) => {
+        const [tab] = await chrome.tabs.query({ url: pattern });
+        if (tab?.id === undefined) throw new Error(`No tab is open at ${pattern}.`);
+        const job = {
+          id: 'a1',
+          title: 'Deck Officer',
+          company: 'Island Lines',
+          place: 'Portsmouth',
+        };
+        await chrome.storage.session.set({
+          [`menuSave ${String(tab.id)}`]: { address, save: { is: 'saved', job } },
+        });
+        return `menuSave ${String(tab.id)}`;
+      },
+      { pattern: `${GREENHOUSE.origin}/*`, address },
+    );
+
+  const key = await press(GREENHOUSE.address);
+  await expect(panel.getByText('Saved to your applications.')).toBeFocused();
+  await expect(panel.getByRole('region', { name: 'Deck Officer' })).toContainText(
+    'Island Lines · Portsmouth',
+  );
+
+  await panel.getByRole('button', { name: 'Done' }).click();
+  await expect(panel.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect
+    .poll(() => serviceWorker.evaluate(async (key) => chrome.storage.session.get(key), key))
+    .toEqual({});
 });

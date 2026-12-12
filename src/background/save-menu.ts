@@ -1,4 +1,6 @@
+import type { MenuSaves } from '../app/panel/menu-saves';
 import type { Posting, Saved } from '../app/panel/saving';
+import { logger } from '../lib/logger';
 import { PageContract } from '../page/contract';
 import { isAskFirstPage } from '../permissions/hosts';
 
@@ -86,22 +88,34 @@ export function readPressed(scripting: ScriptingApi) {
 
 /**
  * The listener for a press of the menu item: opens the side panel beside the tab, then saves the
- * job it shows. On LinkedIn it only opens the panel, as saving there lives in the panel (SPEC
- * 2.6). `save` never throws: each way it fails is logged where it's kept.
+ * job it shows, keeping how it gets on for the panel to show (`menu-saves.ts`). On LinkedIn it
+ * only opens the panel, as saving there lives in the panel (SPEC 2.6). `save` never throws: each
+ * way it fails is logged where it's kept.
  */
 export function saveFromMenu({
   open,
   save,
+  presses,
 }: {
   /** Opens the side panel beside the tab: called straight from the press, as it must be. */
   open: (tabId: number) => void;
   save: (tabId: number, frameId: number) => Promise<Saved>;
+  presses: Pick<MenuSaves, 'set'>;
 }) {
+  // Not kept, the panel shows the page as it is; the job is saved all the same.
+  const unkept = (error: unknown) => {
+    logger.warn('Save menu: how a press got on wasn’t kept for the side panel', error);
+  };
   return (clicked: Clicked, tab?: MenuTab): void => {
     if (clicked.menuItemId !== SAVE_MENU || tab?.id === undefined) return;
+    const { id: tabId, url: address } = tab;
     // Before anything waits: a browser opens its side panel only in answer to a press.
-    open(tab.id);
-    if (tab.url !== undefined && isAskFirstPage(tab.url)) return;
-    void save(tab.id, clicked.frameId ?? 0);
+    open(tabId);
+    if (address !== undefined && isAskFirstPage(address)) return;
+    void (async () => {
+      await presses.set(tabId, address, { is: 'saving' }).catch(unkept);
+      const saved = await save(tabId, clicked.frameId ?? 0);
+      await presses.set(tabId, address, saved).catch(unkept);
+    })();
   };
 }
