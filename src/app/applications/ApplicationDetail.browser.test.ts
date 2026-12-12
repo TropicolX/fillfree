@@ -167,6 +167,12 @@ function show({
 
 const detail = (name: string) => page.getByRole('article', { name });
 
+/** Text as a pattern matches it, each character as itself. */
+const literal = (text: string) => text.replace(/[.*+?^$(){}|[\]\\]/gu, '\\$&');
+
+/** An article's text from its start that's its head, as said, and then its parts. */
+const headed = (head: string) => new RegExp(`^${literal(head)}What you told them`, 'u');
+
 describe('an application’s page', () => {
   it('opens from its card’s title at its own address, and goes back to its card', async () => {
     show();
@@ -197,16 +203,18 @@ describe('an application’s page', () => {
 
     const opened = detail('Fleet Planner');
     await expect
-      .element(opened)
-      .toHaveTextContent(
-        [
-          'Back to your applications',
-          'Fleet Planner',
-          'Northwind Freight · Ystad, Sweden',
-          `Screening · Applied ${shortDay(SENT, NOW)}`,
-          'Move',
-          'See the job',
-        ].join(''),
+      .poll(() => opened.element().textContent)
+      .toMatch(
+        headed(
+          [
+            'Back to your applications',
+            'Fleet Planner',
+            'Northwind Freight · Ystad, Sweden',
+            `Screening · Applied ${shortDay(SENT, NOW)}`,
+            'Move',
+            'See the job',
+          ].join(''),
+        ),
       );
     await expect
       .element(opened.getByRole('link', { name: 'See the job' }))
@@ -220,9 +228,11 @@ describe('an application’s page', () => {
 
     const opened = detail('Harbour Pilot');
     await expect
-      .element(opened)
-      .toHaveTextContent(
-        `Back to your applicationsHarbour PilotBrightwater PortsSaved ${shortDay(PILOT.createdAt, NOW)}MoveOpen its page`,
+      .poll(() => opened.element().textContent)
+      .toMatch(
+        headed(
+          `Back to your applicationsHarbour PilotBrightwater PortsSaved ${shortDay(PILOT.createdAt, NOW)}MoveOpen its page`,
+        ),
       );
     const own = opened.getByRole('link', { name: 'Open its page' });
     await expect.element(own).toHaveAttribute('href', 'https://careers.brightwater.example/jobs/9');
@@ -237,9 +247,11 @@ describe('an application’s page', () => {
     });
 
     await expect
-      .element(detail('Harbour Pilot'))
-      .toHaveTextContent(
-        `Back to your applicationsHarbour PilotScreening · Applied ${shortDay(SENT, NOW)}MoveOpen its page`,
+      .poll(() => detail('Harbour Pilot').element().textContent)
+      .toMatch(
+        headed(
+          `Back to your applicationsHarbour PilotScreening · Applied ${shortDay(SENT, NOW)}MoveOpen its page`,
+        ),
       );
   });
 
@@ -334,5 +346,127 @@ describe('a card’s title on the board', () => {
     await expect
       .element(row.getByRole('link', { name: 'Fleet Planner' }))
       .toHaveAttribute('href', '#/applications/a1');
+  });
+});
+
+describe('what an application’s page says under its head', () => {
+  const part = (name: string) => page.getByRole('region', { name });
+
+  it('says who sent it, what went with it, and each answer as it was sent, its breaks kept', async () => {
+    location.hash = '#/applications/a1';
+    show({
+      records: [
+        record('a1', {
+          documents: [
+            { kind: 'resume', name: 'Ada Okafor resume.pdf' },
+            { kind: 'cover-letter', name: 'Ada Okafor letter.pdf' },
+          ],
+          answers: [
+            { question: 'Why Northwind?', answer: 'I plan routes.\n\nI like ships.' },
+            { question: 'Notice period', answer: 'Four weeks' },
+          ],
+        }),
+      ],
+    });
+
+    const told = part('What you told them');
+    await expect
+      .element(told)
+      .toHaveTextContent(
+        [
+          'What you told them',
+          `fillfree sent it on ${shortDay(SENT, NOW)}.`,
+          'Resume: Ada Okafor resume.pdf',
+          'Cover letter: Ada Okafor letter.pdf',
+          'Why Northwind?',
+          'I plan routes.',
+          'I like ships.',
+          'Notice period',
+          'Four weeks',
+        ].join(''),
+      );
+    // Each question over its answer, the form's order kept, 16px from the next.
+    const answers = told.element().querySelector('dl');
+    expect([...(answers?.querySelectorAll('dt') ?? [])].map((each) => each.textContent)).toEqual([
+      'Why Northwind?',
+      'Notice period',
+    ]);
+    expect(answers?.querySelector('dd')?.querySelectorAll('p')).toHaveLength(2);
+    expect(answers === null ? '' : getComputedStyle(answers).rowGap).toBe('16px');
+    const question = answers?.querySelector('dt');
+    // In the muted type, so it isn't read as a part's title, which is strong.
+    expect(
+      question === null || question === undefined ? '' : getComputedStyle(question).fontWeight,
+    ).toBe('400');
+  });
+
+  it('says they sent it, and where fillfree saw no answers', async () => {
+    location.hash = '#/applications/a1';
+    show({ records: [record('a1', { sentBy: 'person' })] });
+
+    await expect
+      .element(part('What you told them'))
+      .toHaveTextContent(
+        `What you told themYou sent it on ${shortDay(SENT, NOW)}.No answers were kept with it.`,
+      );
+  });
+
+  it('says what it will show once one not sent yet is', async () => {
+    location.hash = '#/applications/a2';
+    show();
+
+    await expect
+      .element(part('What you told them'))
+      .toHaveTextContent(
+        'What you told themNot sent yet. Once it is, what it told them shows here.',
+      );
+  });
+
+  it('lists what happened to it, the latest first, each with its day', async () => {
+    location.hash = '#/applications/a1';
+    const moved = NOW - 3 * DAY;
+    show({ records: [record('a1', { moves: [{ to: 'screening', at: moved }] })] });
+
+    const happened = part('History').getByRole('listitem');
+    await expect.element(happened.first()).toBeVisible();
+    expect(happened.elements().map((each) => each.textContent)).toEqual([
+      `Moved to Screening ${shortDay(moved, NOW)}`,
+      `Sent by fillfree ${shortDay(SENT, NOW)}`,
+      `Saved ${shortDay(NOW - 12 * DAY, NOW)}`,
+    ]);
+  });
+
+  it('holds each part’s place while it’s read, and has none where there’s no application', async () => {
+    location.hash = '#/applications/a1';
+    show({ application: () => fixed<Reading>(undefined) });
+
+    await expect.element(part('What you told them')).toBeVisible();
+    await expect.element(part('History')).toBeVisible();
+    expect(part('History').getByRole('listitem').elements()).toHaveLength(0);
+
+    root?.unmount();
+    document.body.replaceChildren();
+    location.hash = '#/applications/gone';
+    show();
+    await expect
+      .element(page.getByRole('heading', { name: 'That application isn’t here' }))
+      .toBeVisible();
+    await expect.element(part('History')).not.toBeInTheDocument();
+  });
+
+  it('keeps 300 long answers inside the page’s column, the page scrolling', async () => {
+    location.hash = '#/applications/a1';
+    const answers = Array.from({ length: 300 }, (_, index) => ({
+      question: `Question ${String(index + 1)}: tell us about a route you planned under pressure`,
+      answer: 'Rerouted the night ferries round the storm, and kept every sailing. '.repeat(6),
+    }));
+    show({ records: [record('a1', { answers })] });
+
+    const told = part('What you told them');
+    await expect.element(told.getByText('Question 300', { exact: false })).toBeInTheDocument();
+    const article = told.element().closest('article')?.getBoundingClientRect();
+    expect(told.element().getBoundingClientRect().right).toBeLessThanOrEqual(article?.right ?? 0);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+    expect(document.documentElement.scrollHeight).toBeGreaterThan(innerHeight);
   });
 });

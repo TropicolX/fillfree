@@ -10,6 +10,7 @@ import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { Back } from '../Back';
 import { hrefOf } from '../router';
+import { ApplicationParts } from './ApplicationParts';
 import type { Opened, Reading } from './application-view';
 import { cardOf, dayWords, STAGE_NAMES } from './board';
 import { moveCard, type Moving } from './board-moves';
@@ -19,7 +20,7 @@ import styles from './application.module.css';
 /*
  * An application's own page (SPEC 4.11), opened from its card's title at its own address
  * ("#/applications/<id>") in place of the Applications page: the job it's for, where it stands
- * with "Move", and the way to the job.
+ * with "Move", and the way to the job; then what it told them and what happened to it.
  */
 
 /** Stages the day says on its own: "Applied 3 Dec" says Applied, and Saved is where it starts. */
@@ -60,37 +61,41 @@ export function ApplicationDetail({
           Reload the page to try again.
         </ErrorState>
       ) : (
-        // One heading while it's read and once it is, so focus given it as the page opens stays.
-        <header className={styles['head']}>
-          <h2 id={named} ref={heading} tabIndex={-1} className={styles['title']}>
+        <>
+          {/* One heading while it's read and once it is, so focus given it as the page opens
+              stays. */}
+          <header className={styles['head']}>
+            <h2 id={named} ref={heading} tabIndex={-1} className={styles['title']}>
+              {reading === undefined ? (
+                <>
+                  <VisuallyHidden>Loading the application</VisuallyHidden>
+                  <Skeleton type="body" width="medium" />
+                </>
+              ) : reading === 'gone' ? (
+                'That application isn’t here'
+              ) : (
+                cardOf(reading.record, reading.job).title
+              )}
+            </h2>
             {reading === undefined ? (
-              <>
-                <VisuallyHidden>Loading the application</VisuallyHidden>
-                <Skeleton type="body" width="medium" />
-              </>
+              <div className={styles['loading']} aria-hidden="true">
+                <Skeleton type="small" width="long" />
+                <Skeleton type="body" width="short" />
+              </div>
             ) : reading === 'gone' ? (
-              'That application isn’t here'
+              <p className={styles['none']}>It may have been deleted.</p>
             ) : (
-              cardOf(reading.record, reading.job).title
+              <Head
+                opened={reading}
+                now={now}
+                onMove={(to) => {
+                  void moveCard(moving, id, to, { say: showToast, settled: () => undefined });
+                }}
+              />
             )}
-          </h2>
-          {reading === undefined ? (
-            <div className={styles['loading']} aria-hidden="true">
-              <Skeleton type="small" width="long" />
-              <Skeleton type="body" width="short" />
-            </div>
-          ) : reading === 'gone' ? (
-            <p className={styles['none']}>It may have been deleted.</p>
-          ) : (
-            <Head
-              opened={reading}
-              now={now}
-              onMove={(to) => {
-                void moveCard(moving, id, to, { say: showToast, settled: () => undefined });
-              }}
-            />
-          )}
-        </header>
+          </header>
+          {reading !== 'gone' && <ApplicationParts record={reading?.record} now={now} />}
+        </>
       )}
     </article>
   );
