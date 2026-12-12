@@ -19,7 +19,7 @@ async function sent(of: LetterOf) {
 }
 
 describe('the request that writes a cover letter (SPEC 4.6)', () => {
-  it('sends the job, its posting and the resume by job and project, each after its tag', async () => {
+  it('sends the job, its posting, and the resume by job and project after tags', async () => {
     const { asked, system, request } = await sent(OF);
 
     expect(asked).toContain(
@@ -44,7 +44,7 @@ describe('the request that writes a cover letter (SPEC 4.6)', () => {
     expect(system).not.toContain('Transport Planner');
   });
 
-  it('sends the two stories that fit the posting best, by their confirmed facts alone', async () => {
+  it('sends the two stories that fit best, by their confirmed facts alone', async () => {
     const ferry = story([['kept late ferries’ loads moving', true]], {
       where: { kind: 'job', name: 'Harbour Ferries' },
     });
@@ -128,7 +128,7 @@ describe('the request that writes a cover letter (SPEC 4.6)', () => {
     expect((await sent(OF)).asked).not.toContain('Letters fillfree wrote');
   });
 
-  it('sends each job whole or not at all, and nothing when there’s nothing to write from', () => {
+  it('sends each job whole or not at all, and nothing with nothing to write from', () => {
     const { text, tags } = resumeOf(PLANNER, 250);
     expect([...tags.keys()]).toEqual(['J1']);
     expect(text).not.toContain('Harbour Ferries');

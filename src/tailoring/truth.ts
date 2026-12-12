@@ -1,6 +1,7 @@
 import { compared, flat } from '../ai/backed';
 import type { BankEntry } from '../bank/entry';
 import { monthsWith } from '../engine/years';
+import { span } from '../jobs/fit/profile-text';
 import type { Profile } from '../profiles/profile';
 
 /*
@@ -120,11 +121,10 @@ function truthOf(part: 'job' | 'project', id: string, known: Known): Truth {
   };
 }
 
-/** Everything a profile says, each part as written. */
-const profileLines = (profile: Profile): string[] => [
+/** What a profile says of them besides its jobs' and projects' own lines, each part as written. */
+const wideLines = (profile: Profile): string[] => [
   profile.headline,
   profile.summary,
-  ...profile.experience.flatMap(jobLines),
   ...profile.education.flatMap((school) => [
     school.institution,
     school.degree,
@@ -134,9 +134,47 @@ const profileLines = (profile: Profile): string[] => [
     ...yearsOf(school.start, school.end),
   ]),
   ...profile.skills.flatMap(({ name, category }) => [name, category]),
-  ...profile.projects.flatMap(projectLines),
   ...profile.certifications.flatMap(({ name, issuer, date }) => [name, issuer, ...yearsOf(date)]),
   ...profile.languages.flatMap(({ name, proficiency }) => [name, proficiency]),
+];
+
+/** Everything a profile says, each part as written. */
+const profileLines = (profile: Profile): string[] => [
+  ...wideLines(profile),
+  ...profile.experience.flatMap(jobLines),
+  ...profile.projects.flatMap(projectLines),
+];
+
+/** The whole years they've worked, all their jobs together and with each skill they name. */
+function yearsOfThem(known: Known): string[] {
+  const { profile, now } = known;
+  const profiles = everyProfile(known);
+  const jobs = profiles.flatMap(({ experience }) => experience);
+  const skills = profiles.flatMap(({ skills: theirs }) => theirs.map(({ name }) => name));
+  return [
+    ...yearsRun(profile, jobs, now),
+    ...skills.flatMap((skill) => yearsRun(profile, jobs, now, skill)),
+  ];
+}
+
+/**
+ * What's true of them wherever they speak of one job or project: what every profile says besides
+ * its jobs' and projects' own lines; where and when each job and project was, its dates in words
+ * ("April 2021 to now"), so a letter can say when they joined; and the years they've worked in
+ * all and with each skill (`yearsOfThem`), so "8 years of planning" holds under any job.
+ */
+export const truthOfThem = (known: Known): string[] => [
+  ...everyProfile(known).flatMap((profile) => [
+    ...wideLines(profile),
+    ...profile.experience.flatMap(({ title, company, location, start, end, current }) => [
+      title,
+      company,
+      location,
+      span(start, end, current) ?? '',
+    ]),
+    ...profile.projects.flatMap(({ name, start, end }) => [name, span(start, end) ?? '']),
+  ]),
+  ...yearsOfThem(known),
 ];
 
 /**
@@ -147,14 +185,12 @@ function truthOfAll(known: Known): Truth {
   const { profile, entries, now } = known;
   const profiles = everyProfile(known);
   const jobs = profiles.flatMap(({ experience }) => experience);
-  const skills = profiles.flatMap(({ skills: theirs }) => theirs.map(({ name }) => name));
   return {
     said: [
       ...profiles.flatMap(profileLines),
       ...entries.flatMap(toldBy),
-      ...yearsRun(profile, jobs, now),
       ...jobs.flatMap((job) => yearsRun(profile, [job], now)),
-      ...skills.flatMap((skill) => yearsRun(profile, jobs, now, skill)),
+      ...yearsOfThem(known),
     ],
     unconfirmed: entries.flatMap(doubted),
   };
