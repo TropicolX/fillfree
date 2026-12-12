@@ -595,6 +595,35 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
     ]);
   });
 
+  it('leaves what the whole letter’s last press came to, and waits, once one is', async () => {
+    const gate = later();
+    let wholes = 0;
+    await written({
+      script: [WRITTEN, AGAIN],
+      answer: async (task, ai) => {
+        if (task.name === LETTER_TASK) {
+          wholes += 1;
+          if (wholes > 1) throw new ProviderError('overloaded', 'Busy.');
+        }
+        if (task.name === AGAIN_TASK) await gate.promise;
+        return (await task.run(ai)).value;
+      },
+    });
+    await userEvent.click(writeButton('Write it again'));
+    await expect.element(page.getByText(/Code E\d+/u)).toBeVisible();
+    await expect.element(writeButton('Try again')).toBeVisible();
+    await userEvent.click(paragraphAgain(2));
+    await expect.element(writingAgain()).toBeVisible();
+    // Nothing writes the whole letter over the paragraph while it's written.
+    await expect.element(page.getByText(/Code E\d+/u)).not.toBeInTheDocument();
+    await expect.element(writeButton('Try again')).not.toBeInTheDocument();
+    await expect.element(writeButton('Write it again')).not.toBeInTheDocument();
+
+    gate.resolve(undefined);
+    await expect.element(part('Paragraph 2')).toHaveValue(AGAIN.words);
+    await expect.element(writeButton('Write it again')).toBeVisible();
+  });
+
   it('says under it why it was flagged, till what it’s about is out of its words', async () => {
     await written({ script: [WRITTEN, AGAIN] });
     await userEvent.click(paragraphAgain(2));

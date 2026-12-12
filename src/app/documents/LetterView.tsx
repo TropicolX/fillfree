@@ -202,8 +202,11 @@ export function LetterView({
     }));
     if (again) setLanded(againLandedWords(at));
   }, []);
-  const dropUndo = useCallback(() => {
+  // A paragraph's press leaves what the whole letter's last press came to, so nothing writes the
+  // whole letter over it while it's written.
+  const leaveWhole = useCallback(() => {
     setUndo(undefined);
+    setStep({ step: 'settled' });
   }, []);
   const paragraphs = useAgain({
     letters,
@@ -211,7 +214,7 @@ export function LetterView({
     started: here.rewriting,
     editor,
     reread,
-    onPress: dropUndo,
+    onPress: leaveWhole,
     onPlaced: placed,
   });
 
