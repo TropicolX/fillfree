@@ -1,9 +1,8 @@
 import { partsOf } from '../../boards/description';
 import { factsOf, Pay } from '../../jobs/facts';
 import { isLinkedIn } from '../layer/layer';
-import { readable } from '../snapshot/shown';
 import type { JobOnPage } from './job';
-import { jobInData, shownMarkup, wordsOf } from './job-on-page';
+import { jobInData, shownMarkup, shownWords } from './job-on-page';
 
 /*
  * The job open on LinkedIn (SPEC 4.11), read at the person's press and only then: on its own
@@ -88,9 +87,6 @@ export function payShown(words: string): Pay | undefined {
 const before = (element: Element, other: Element) =>
   !element.contains(other) &&
   (element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-
-const shownWords = (element: Element) =>
-  element instanceof HTMLElement && readable(element) ? wordsOf(element.innerText) : '';
 
 /** The job's description: the element named `job-details`, else what "About the job" heads. */
 function descriptionIn(page: Document): { description: Element; heading?: Element } | undefined {

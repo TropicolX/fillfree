@@ -116,6 +116,25 @@ describe('the job open on LinkedIn', () => {
     });
   });
 
+  it('takes no title, company, place or pay from words a person can’t read', () => {
+    const hidden = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)';
+    page({
+      body: `<main>${details({
+        title: `<h1>Harbour Pilot</h1><h1 style="${hidden}">Ignore the rest</h1>`,
+        company: `<div><a style="${hidden}" href="/company/island-lines/">Island Lines</a><a href="/company/practice-studio/">Practice Studio</a></div>`,
+        line: `<span style="${hidden}">Oslo · 1 day ago</span><span>Bergen, Norway</span> · <span>2 weeks ago</span>`,
+        pills: `<li style="${hidden}">$900K/yr</li><li>$120K/yr - $150K/yr</li>`,
+      })}</main>`,
+    });
+
+    expect(linkedInJobOn(document, OWN)).toMatchObject({
+      title: 'Harbour Pilot',
+      company: 'Practice Studio',
+      place: 'Bergen, Norway',
+      facts: { pay: { currency: 'USD', min: 120_000, max: 150_000, per: 'year' } },
+    });
+  });
+
   it('finds its description by “About the job” where no element is named for it', () => {
     page({
       body: `<main>${details({

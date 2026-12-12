@@ -57,8 +57,7 @@ function markupOf(description: string): string {
 }
 
 /** Words as a page shows them: runs of spaces made one, none at either end. */
-export const wordsOf = (text: string | null | undefined) =>
-  (text ?? '').replace(/\s+/g, ' ').trim();
+const wordsOf = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 
 const metaOf = (page: Document, name: string) =>
   wordsOf(
@@ -72,7 +71,7 @@ const mainOf = (page: Document): Element | null =>
 /** The page's main heading: the first `h1` a person can read, in its main part first. */
 function headingIn(page: Document, main: Element | null): HTMLElement | undefined {
   for (const heading of [...(main?.querySelectorAll('h1') ?? []), ...page.querySelectorAll('h1')]) {
-    if (heading instanceof HTMLElement && readable(heading) && wordsOf(heading.innerText) !== '') {
+    if (shownWords(heading) !== '') {
       return heading;
     }
   }
@@ -82,11 +81,8 @@ function headingIn(page: Document, main: Element | null): HTMLElement | undefine
 /** A page's title without the site's name after it: "Fleet Planner | Northwind" is the first. */
 const titleOf = (title: string) => wordsOf(title.split(/\s+[|–—·-]\s+/)[0]);
 
-/**
- * The markup of a page's main part as a person sees it: what isn't shown taken out, with what a
- * page holds round a posting, and the heading that's its title.
- */
-export function shownMarkup(main: Element, title: Element | undefined): string {
+/** A copy of an element as a person sees it: what they can't read taken out, and what's `out`. */
+function shownCopy(main: Element, out: (element: Element) => boolean): Element {
   const copy = main.cloneNode(true) as Element;
   const originals = [...main.querySelectorAll('*')];
   const copies = [...copy.querySelectorAll('*')];
@@ -97,12 +93,11 @@ export function shownMarkup(main: Element, title: Element | undefined): string {
       gone.add(original);
       return;
     }
-    const reading =
-      original === title || original.matches(AROUND)
-        ? 'none'
-        : EMPTY.has(original.localName)
-          ? 'all'
-          : readingOf(original);
+    const reading = out(original)
+      ? 'none'
+      : EMPTY.has(original.localName)
+        ? 'all'
+        : readingOf(original);
     if (reading === 'all') return;
     const copied = copies[at];
     if (reading === 'inner') {
@@ -115,7 +110,23 @@ export function shownMarkup(main: Element, title: Element | undefined): string {
     gone.add(original);
     copied?.remove();
   });
-  return copy.innerHTML;
+  return copy;
+}
+
+/**
+ * The markup of a page's main part as a person sees it: what isn't shown taken out, with what a
+ * page holds round a posting, and the heading that's its title.
+ */
+export function shownMarkup(main: Element, title: Element | undefined): string {
+  return shownCopy(main, (element) => element === title || element.matches(AROUND)).innerHTML;
+}
+
+/**
+ * An element's words as a person reads them: none where they can't read it, and of what's in it
+ * only what they can. Its `innerText` would keep words set in a 1px box or clipped away.
+ */
+export function shownWords(element: Element): string {
+  return readable(element) ? wordsOf(shownCopy(element, () => false).textContent) : '';
 }
 
 /** The job a page's own data names, its description in parts; none where its data names none. */
@@ -135,7 +146,7 @@ export function jobOnPage(page: Document): JobOnPage | undefined {
   const heading = headingIn(page, main);
   const parts = main === null ? [] : partsOf(shownMarkup(main, heading));
   const title =
-    wordsOf(heading?.innerText) ||
+    (heading === undefined ? '' : shownWords(heading)) ||
     metaOf(page, 'og:title') ||
     (parts.length > 0 ? titleOf(page.title) : '');
   if (title === '') return undefined;
