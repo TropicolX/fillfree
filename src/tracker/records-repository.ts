@@ -124,7 +124,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * 4.11: "applications made through the extension are added automatically"): a new record,
    * filled by the panel, where its page has none; else the one kept, with this answer in place of
    * one to the same question, or after the rest. Nothing else on it changes. Who filled it stays,
-   * so an application the agent sent still counts toward its daily cap.
+   * so an application the agent sent still counts toward its daily cap; one saved before anything
+   * was filled is now the panel's.
    */
   keepAnswered(
     { address, title }: { address: string; title: string },
@@ -140,6 +141,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
         const same = ({ question }: Answered) => question === answered.question;
         return {
           ...current,
+          by: current.by ?? 'panel',
           answers: current.answers.some(same)
             ? current.answers.map((each) => (same(each) ? answered : each))
             : [...current.answers, answered],

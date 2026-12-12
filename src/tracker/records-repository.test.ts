@@ -188,6 +188,18 @@ describe('the tracker’s records', () => {
     expect(await records.sentByAgentSince(0)).toBe(1);
   });
 
+  it('makes a record saved with nothing filled the panel’s, as the panel adds an answer', async () => {
+    const records = new RecordsRepository(freshDb());
+    await records.keep({ address: PAGE, title: 'Fleet Planner' });
+
+    await records.keepAnswered(
+      { address: PAGE, title: 'Fleet Planner' },
+      { question: 'Why Northwind?', answer: 'The routes.' },
+    );
+
+    expect((await records.at(PAGE))?.by).toBe('panel');
+  });
+
   it('marks one the person sent themselves as sent by them, from then, with what it held', async () => {
     let now = 5;
     const records = new RecordsRepository(freshDb(), { now: () => now });
