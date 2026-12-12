@@ -65,6 +65,7 @@ function savingOf(kept: Readonly<Record<string, string>> = {}) {
       looked.push(at);
       return Promise.resolve(kept[at]);
     },
+    keepWhy: () => Promise.resolve(true),
     save: () =>
       new Promise((answer) => {
         answers.push(answer);
@@ -137,9 +138,16 @@ describe('saving the job open on LinkedIn', () => {
     await expect.element(open).toHaveAttribute('target', '_blank');
     expect(page.getByRole('button', { name: 'Read this form' }).elements()).toHaveLength(0);
 
-    // The keyboard goes from the line that took focus to "Open it", then "Done".
+    // The keyboard goes from the line that took focus to "Open it", then what drew them: its
+    // chips, its line, and "Done".
     await userEvent.tab();
     await expect.element(open).toHaveFocus();
+    await userEvent.tab();
+    await expect.element(page.getByRole('button', { name: 'The product' })).toHaveFocus();
+    await userEvent.tab();
+    await expect
+      .element(page.getByRole('textbox', { name: 'In your own words (optional)' }))
+      .toHaveFocus();
     await userEvent.tab();
     await expect.element(page.getByRole('button', { name: 'Done' })).toHaveFocus();
 

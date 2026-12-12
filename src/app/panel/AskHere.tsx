@@ -2,6 +2,7 @@ import { linkedInJobAddress } from '../../page/posting/linkedin-job';
 import { siteNamed } from '../../report/report';
 import { Highlighter } from '../../ui/components/Brand';
 import { EmptyState } from '../../ui/components/States';
+import type { Speech } from '../../ui/components/SayIt';
 import { JobSaved } from './JobSaved';
 import type { Saving } from './saving';
 import { SaveJobOffer } from './SaveJobOffer';
@@ -23,6 +24,7 @@ export function AskHere({
   tabId,
   page,
   saving,
+  speech,
   onRead,
 }: {
   tabId: number;
@@ -30,11 +32,17 @@ export function AskHere({
   page: string;
   /** Left out where nothing can be saved. */
   saving: Saving | undefined;
+  /** The browser's recognition, where it would hear, for a saved job's line. */
+  speech?: Speech | undefined;
   onRead: () => void;
 }) {
   const job = linkedInJobAddress(page);
   const save = useSaveJob(saving, job === undefined ? undefined : { tabId, address: job });
-  if (save.pressed.is === 'saved') return <JobSaved job={save.pressed.job} onDone={save.done} />;
+  if (save.pressed.is === 'saved') {
+    return (
+      <JobSaved job={save.pressed.job} keepWhy={save.keepWhy} speech={speech} onDone={save.done} />
+    );
+  }
   // Offered from the start, as most jobs aren't kept: "In your applications" comes in its place
   // once the job is found kept.
   const offered = save.offered && typeof save.kept !== 'string';

@@ -3,6 +3,8 @@ import type { Pay } from '../../jobs/facts';
 import { logger } from '../../lib/logger';
 import type { JobOnPage } from '../../page/posting/job';
 import type { AppDb } from '../../storage/db';
+import { MOST_WHY_LINE, type Why } from '../../tracker/record';
+import { RecordsRepository } from '../../tracker/records-repository';
 import { savedFor, saveJob } from '../../tracker/saved-job';
 
 /** A job just saved from the page beside the panel, as the panel shows it. */
@@ -29,6 +31,11 @@ export interface Saving {
    * the frame named, where the job is in one, else in the tab's own page.
    */
   save: (tabId: number, frame?: string) => Promise<Saved>;
+  /**
+   * Keeps what drew them to a job just saved on its application, or with none takes it off.
+   * Whether it was kept.
+   */
+  keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
 }
 
 /** What the page's script reads of the job open on it, as `readPosting` answers. */
@@ -72,6 +79,25 @@ export function savingIn(db: AppDb, read: Read): Saving {
           error,
         );
         return { is: 'failed', error: ERRORS.jobUnsaved };
+      }
+    },
+    keepWhy: async (id, why) => {
+      // A line past what an application holds is cut, never refused.
+      const fits = why && { drew: why.drew, line: why.line.trim().slice(0, MOST_WHY_LINE) };
+      try {
+        const kept = await new RecordsRepository(db).why(id, fits);
+        if (!kept) {
+          logger.info(
+            `Side panel: ${ERRORS.whyUnkept.code}, the application for what drew them was gone`,
+          );
+        }
+        return kept;
+      } catch (error) {
+        logger.warn(
+          `Side panel: ${ERRORS.whyUnkept.code}, what drew them to a job wasn’t kept`,
+          error,
+        );
+        return false;
       }
     },
   };

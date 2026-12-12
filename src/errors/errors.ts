@@ -359,6 +359,12 @@ export const ERRORS = {
       '“Save this job” was pressed in the side panel, and the job the page’s script read wasn’t kept on this device.',
     words: 'fillfree couldn’t save this job. Try again.',
   },
+  whyUnkept: {
+    code: 'E165',
+    cause:
+      'What drew them to a job, tapped or written in the side panel as it was saved, wasn’t kept on its application: the database refused it, or the application was gone.',
+    words: 'fillfree couldn’t keep what drew you to it. Its form will ask you again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

@@ -436,6 +436,36 @@ describe('what the person keeps on an application’s page', () => {
     });
   });
 
+  it('keeps what drew them to the job, and nothing else on the record changes', async () => {
+    const { records, record } = await kept();
+
+    expect(
+      await records.why(record.id, {
+        drew: ['The mission', 'The pay'],
+        line: '  I crossed on their night boat every summer.  ',
+      }),
+    ).toBe(true);
+
+    expect(await records.get(record.id)).toEqual({
+      ...record,
+      why: {
+        drew: ['The mission', 'The pay'],
+        line: 'I crossed on their night boat every summer.',
+      },
+    });
+  });
+
+  it('takes what drew them off where they untapped it all, so the question asks it', async () => {
+    const { records, record } = await kept();
+    await records.why(record.id, { drew: ['Remote'], line: '' });
+
+    expect(await records.why(record.id, undefined)).toBe(true);
+
+    const after = await records.get(record.id);
+    expect(after).toEqual(record);
+    expect(after !== undefined && 'why' in after).toBe(false);
+  });
+
   it('keeps steps in the order they’re added, each with its own id, and one changed in its place', async () => {
     const { records, record } = await kept();
     const first = await records.add(record.id, 'steps', step('Send the references', '2026-12-18'));
@@ -514,11 +544,12 @@ describe('what the person keeps on an application’s page', () => {
     expect((await records.get(record.id))?.contacts).toEqual([]);
   });
 
-  it('keeps its note, steps and contacts as the agent keeps the record again', async () => {
+  it('keeps its note, steps, contacts and why as the agent keeps the record again', async () => {
     const { records, record } = await kept();
     await records.note(record.id, 'Call back on Tuesday.');
     await records.add(record.id, 'steps', step('Send the references'));
     await records.add(record.id, 'contacts', { name: 'Ada Okafor' });
+    await records.why(record.id, { drew: ['The tools'], line: '' });
 
     await records.keep({
       address: PAGE,
@@ -531,6 +562,7 @@ describe('what the person keeps on an application’s page', () => {
       notes: 'Call back on Tuesday.',
       steps: [{ words: 'Send the references' }],
       contacts: [{ name: 'Ada Okafor' }],
+      why: { drew: ['The tools'], line: '' },
       answers: [{ question: 'Why Northwind?', answer: 'The routes and the crews.' }],
     });
   });
@@ -539,6 +571,7 @@ describe('what the person keeps on an application’s page', () => {
     const { records, record } = await kept();
 
     expect(await records.note('gone', 'Call back on Tuesday.')).toBe(false);
+    expect(await records.why('gone', { drew: ['Remote'], line: '' })).toBe(false);
     expect(await records.add('gone', 'steps', step('Send the references'))).toBeUndefined();
     expect(await records.take(record.id, 'steps', 'gone')).toBeUndefined();
     expect(await records.replace(record.id, 'contacts', { id: 'gone', name: 'Ada Okafor' })).toBe(

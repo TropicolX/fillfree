@@ -148,3 +148,65 @@ describe('saving the job beside the panel', () => {
     expect(await saving.keptAt('https://www.linkedin.com/jobs/view/4100000001/')).toBeUndefined();
   });
 });
+
+describe('keeping what drew them to a job just saved', () => {
+  /** A job saved into a fresh database, and the saving that kept it. */
+  async function saved() {
+    const db = freshDb();
+    const saving = savingIn(db, () => Promise.resolve({ job: JOB, address: ADDRESS }));
+    const done = await saving.save(7);
+    if (done.is !== 'saved') throw new Error('The job wasn’t saved.');
+    return { db, saving, id: done.job.id };
+  }
+
+  it('keeps it on the job’s application, and takes it off with none', async () => {
+    const { db, saving, id } = await saved();
+    const records = new RecordsRepository(db);
+
+    expect(
+      await saving.keepWhy(id, { drew: ['The people', 'The pay'], line: 'A friend crews there.' }),
+    ).toBe(true);
+    expect((await records.get(id))?.why).toEqual({
+      drew: ['The people', 'The pay'],
+      line: 'A friend crews there.',
+    });
+
+    expect(await saving.keepWhy(id, undefined)).toBe(true);
+    expect((await records.get(id))?.why).toBeUndefined();
+  });
+
+  it('keeps as much of a long line as an application holds', async () => {
+    const { db, saving, id } = await saved();
+
+    expect(await saving.keepWhy(id, { drew: [], line: `  ${'harbour'.repeat(200)}` })).toBe(true);
+
+    const line = (await new RecordsRepository(db).get(id))?.why?.line ?? '';
+    expect(line.length).toBe(1000);
+    expect(line.startsWith('harbourharbour')).toBe(true);
+  });
+
+  it('says it wasn’t kept where the application is gone, and logs it', async () => {
+    const { saving } = await saved();
+    const lines = logged();
+
+    expect(await saving.keepWhy('gone', { drew: ['Remote'], line: '' })).toBe(false);
+    expect(lines).toEqual([
+      ['info', 'Side panel: E165, the application for what drew them was gone', []],
+    ]);
+  });
+
+  it('says it wasn’t kept where the database refused it, and logs why', async () => {
+    const { db, saving, id } = await saved();
+    const lines = logged();
+    db.close();
+
+    expect(await saving.keepWhy(id, { drew: ['Remote'], line: '' })).toBe(false);
+    expect(lines).toEqual([
+      [
+        'warn',
+        'Side panel: E165, what drew them to a job wasn’t kept',
+        [expect.objectContaining({ name: 'DatabaseClosedError' })],
+      ],
+    ]);
+  });
+});

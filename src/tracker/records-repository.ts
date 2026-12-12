@@ -8,6 +8,7 @@ import {
   type RecordInput,
   type Stage,
   Step,
+  type Why,
 } from './record';
 
 /** The lists an application keeps of its own on its page, by what each holds. */
@@ -237,6 +238,16 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    */
   note(id: string, notes: string): Promise<boolean> {
     return this.change(id, (current) => ({ ...current, notes }));
+  }
+
+  /**
+   * Keeps what drew them to the job (`Why`), or with none, takes it off, so they're asked at the
+   * question. Nothing else on it changes. False where there's no record.
+   */
+  why(id: string, why: Why | undefined): Promise<boolean> {
+    return this.change(id, ({ why: _was, ...current }) =>
+      why === undefined ? current : { ...current, why },
+    );
   }
 
   /** Adds an item to the end of one of an application's lists, with its own id. */
