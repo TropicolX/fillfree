@@ -1,5 +1,5 @@
 import { plain } from '../engine/fit';
-import { sourceName } from '../feed/names';
+import { listedName } from '../feed/names';
 import { Workplace, type Pay } from './facts';
 import type { Job } from './job';
 
@@ -132,7 +132,7 @@ export function finder(search: JobSearch, now: number): (job: Job) => boolean {
     }
     if (
       foundOn !== undefined &&
-      ![job, ...job.alsoOn].some(({ source }) => sourceName(source) === foundOn)
+      ![job, ...job.alsoOn].some((listed) => listedName(listed) === foundOn)
     ) {
       return false;
     }
@@ -233,11 +233,7 @@ function commonest(values: readonly string[]): { value: string; count: number }[
 
 /** The sources the jobs were found on, by name, with how many jobs each has, the commonest first. */
 export const sourcesAmong = (jobs: readonly Job[]) =>
-  commonest(
-    jobs.flatMap((job) => [
-      ...new Set([job, ...job.alsoOn].map(({ source }) => sourceName(source))),
-    ]),
-  );
+  commonest(jobs.flatMap((job) => [...new Set([job, ...job.alsoOn].map(listedName))]));
 
 /** The currencies the jobs that show pay are paid in, the commonest first. */
 export const currenciesAmong = (jobs: readonly Job[]): string[] =>

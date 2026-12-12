@@ -114,8 +114,11 @@ export const ApplicationRecord = z.object({
    * record kept before has none.
    */
   moves: z.array(Move).max(MOST_MOVES).default([]),
-  /** Who filled it last: fillfree's agent, or the person with fillfree's panel. */
-  by: z.enum(['agent', 'panel']),
+  /**
+   * Who filled it last: fillfree's agent, or the person with fillfree's panel. None for a job
+   * saved before anything was filled.
+   */
+  by: z.enum(['agent', 'panel']).optional(),
   documents: z.array(Document).max(10).default([]),
   /**
    * Each question that held an answer, as the form held them when last read: what it said, for

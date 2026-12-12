@@ -72,6 +72,9 @@ const Listed = z.object({
 /** The most other sources a job is kept as listed on. */
 export const MOST_LISTINGS = 20;
 
+/** The source a job saved from the page it was on is kept under (`src/tracker/saved-job.ts`). */
+export const SAVED_FROM_PAGE = 'page';
+
 /** A listing's name in the jobs table's index of every listing: its source's, then its own. */
 export const listedKey = ({ source, sourceId }: { source: string; sourceId: string }) =>
   `${source}|${sourceId}`;
