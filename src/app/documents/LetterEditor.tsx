@@ -61,6 +61,7 @@ export function LetterEditor({
   rewriting,
   under,
   onType,
+  onWords,
   ref,
 }: {
   letter: KeptLetter;
@@ -73,6 +74,8 @@ export function LetterEditor({
   under?: (at: number, words: string) => ReactNode;
   /** Called as they type, each time, with the paragraph's place where it's in one. */
   onType?: (at?: number) => void;
+  /** Called with the words as they're shown: as it starts, and each time they change. */
+  onWords?: (words: Words) => void;
   ref?: Ref<LetterHandle>;
 }) {
   const { jobId, profileId } = letter;
@@ -123,6 +126,9 @@ export function LetterEditor({
     now.current = next;
     setShown(next);
   }, []);
+  useEffect(() => {
+    onWords?.(shown);
+  }, [shown, onWords]);
   useImperativeHandle(
     ref,
     () => ({

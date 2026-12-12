@@ -1,7 +1,9 @@
 import type { Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
+import type { Page } from '../../documents/pages';
 import type { KeptLetter } from '../../letters/kept-letters';
 import { centsOf, payWords } from '../feed/read-words';
+import { summaryOf, type FileKind } from './resume-words';
 
 /* The words of a job's cover letter page, as the person reads them. */
 
@@ -90,3 +92,34 @@ export const WRITING_AGAIN = 'Writing it again…';
 
 /** For a screen reader, as a paragraph written again takes the old one's place. */
 export const againLandedWords = (at: number): string => `${paragraphName(at)} is written again.`;
+
+/** How many words a letter's paragraphs come to, as a person counts them. */
+export const wordCountOf = (paragraphs: readonly string[]): number =>
+  paragraphs.reduce((count, words) => count + (words.match(/\S+/gu)?.length ?? 0), 0);
+
+/** More words than this, or a second page, is longer than most letters are. */
+const LONGEST = 400;
+
+/**
+ * The line over a letter as it prints: "Plain · A4 · 1 page · 312 words"; and over about 400
+ * words or a page, "longer than most", as a long one is said, not cut. It's short, so the line
+ * keeps its place beside the downloads.
+ */
+export function letterSummaryOf(template: string, pages: readonly Page[], words: number): string {
+  const count = words === 1 ? '1 word' : `${words.toLocaleString()} words`;
+  const line = `${summaryOf(template, pages)} · ${count}`;
+  return words > LONGEST || pages.length > 1 ? `${line}, longer than most` : line;
+}
+
+/**
+ * A letter's title, for its files and their names: "Linnea Haverkamp, cover letter, Practice
+ * Studio", without their name or the employer where it's unsaid.
+ */
+export function letterTitleOf(name: string | undefined, employer: string): string {
+  const company = employer.trim();
+  const head = name === undefined ? 'Cover letter' : `${name}, cover letter`;
+  return company === '' ? head : `${head}, ${company}`;
+}
+
+/** What a letter's file is saved as: its title, and ".pdf" or ".docx". */
+export const letterFileNameOf = (title: string, kind: FileKind): string => `${title}.${kind}`;

@@ -1,12 +1,16 @@
 import { Dexie } from 'dexie';
+import { PDFDocument } from 'pdf-lib';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import type { FontFile } from '../../documents/fonts';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
+import type { Faces } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
 import { Job } from '../../jobs/job';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { KeptPosting } from '../../jobs/postings';
 import { KeptLetters, type ToKeep } from '../../letters/kept-letters';
 import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
@@ -111,6 +115,11 @@ interface World {
   /** Where their words can't be kept. */
   unkept?: boolean;
   db?: AppDb;
+  /** The template their resume is in; null where it can't be read. */
+  template?: TemplateId | null;
+  /** The faces its template is set in. */
+  faces?: Faces;
+  save?: DocumentServices['save'];
 }
 
 function freshDb() {
@@ -128,6 +137,9 @@ async function show({
   unread = false,
   unkept = false,
   db = freshDb(),
+  template = 'plain',
+  faces = INTER_FOR_TESTS,
+  save = vi.fn(),
 }: World = {}) {
   const store = new KeptLetters(db);
   if (kept !== undefined) await store.keep(kept);
@@ -156,10 +168,13 @@ async function show({
     read: () => Promise.resolve(inUse ?? null),
     list: () => Promise.resolve(profiles.map(({ id, name }) => ({ id, name }))),
     open: (id) => Promise.resolve(named(id) ?? null),
-    faces: () => Promise.resolve(INTER_FOR_TESTS),
-    chosenTemplate: () => Promise.resolve<TemplateId>('plain'),
+    faces: () => Promise.resolve(faces),
+    chosenTemplate: () =>
+      template === null
+        ? Promise.reject(new Error('The template can’t be read.'))
+        : Promise.resolve(template),
     keepTemplate: () => Promise.resolve(),
-    save: vi.fn(),
+    save,
     addResume: vi.fn(),
     openProfile: vi.fn(),
     job: () => (unread ? closed() : Promise.resolve(job)),
@@ -189,7 +204,7 @@ async function show({
   flushSync(() => {
     shown.render(createElement(DocumentsPage, services));
   });
-  return { store, edit };
+  return { store, edit, save };
 }
 
 const part = (name: string) => page.getByRole('textbox', { name, exact: true });
@@ -446,5 +461,145 @@ describe('a job’s cover letter page', () => {
     await expect.element(part('Greeting')).toHaveValue('Dear Practice Studio team,');
     await part('Greeting').fill('a'.repeat(1_200));
     await expect.element(part('Greeting')).toHaveValue('a'.repeat(1_000));
+  });
+});
+
+const downloadPdf = () => page.getByRole('button', { name: 'Download PDF' });
+const downloadWord = () => page.getByRole('button', { name: 'Download Word' });
+const line = (words: string) => page.getByText(words, { exact: true });
+const sheets = () => page.getByRole('group', { name: 'Page 1 of 1' });
+/** What the letter's files are named and titled for: the person, then the employer. */
+const TITLE = 'Ines Marlow, cover letter, Practice Studio';
+
+describe('a job’s cover letter as it prints', () => {
+  it('sets it in their resume’s template under its line, and saves its PDF for them', async () => {
+    const { save } = await show({ kept: WRITTEN });
+    await expect
+      .element(page.getByRole('heading', { name: 'This job’s cover letter' }))
+      .toBeVisible();
+    await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+    expect(sheets().elements()).toHaveLength(1);
+
+    await userEvent.click(downloadPdf());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
+    await expect
+      .element(page.getByText(`PDF made: ${TITLE}.pdf. Look for it in your browser’s downloads.`))
+      .toBeVisible();
+    const [name, bytes, type] = vi.mocked(save).mock.calls[0] ?? [];
+    expect([name, type]).toEqual([`${TITLE}.pdf`, 'application/pdf']);
+    if (bytes === undefined) throw new Error('Nothing was saved.');
+    const saved = await PDFDocument.load(bytes, { updateMetadata: false });
+    expect([saved.getPageCount(), saved.getTitle()]).toEqual([1, TITLE]);
+  });
+
+  it('follows the template their resume is in, and saves its Word file', async () => {
+    const { save } = await show({ kept: WRITTEN, template: 'banner' });
+    await expect.element(line('Banner · A4 · 1 page · 19 words')).toBeVisible();
+    await userEvent.click(downloadWord());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
+    const [name, bytes, type] = vi.mocked(save).mock.calls[0] ?? [];
+    expect([name, type]).toEqual([
+      `${TITLE}.docx`,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ]);
+    // A Word file is a zip, "PK" first.
+    expect([...(bytes ?? []).slice(0, 2)]).toEqual([0x50, 0x4b]);
+  });
+
+  it('is set in Plain where their resume’s template can’t be read, and logs why', async () => {
+    const lines: { level: LogLevel; message: string }[] = [];
+    const restore = setLogSink((level, message) => lines.push({ level, message }));
+    try {
+      await show({ kept: WRITTEN, template: null });
+      await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+      expect(lines).toContainEqual({
+        level: 'warn',
+        message: 'Documents: the chosen template couldn’t be read',
+      });
+    } finally {
+      restore();
+    }
+  });
+
+  it('shows what they type as it prints, a moment after', async () => {
+    await show({ kept: WRITTEN });
+    await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+    await typeAtEnd('Paragraph 2', ' Gladly, any day.');
+    await expect.element(line('Plain · A4 · 1 page · 22 words')).toBeVisible();
+  });
+
+  it('says where it’s longer than most letters, and doesn’t cut it', async () => {
+    const long = 'Planned routes for the night fleet. '.repeat(70).trim();
+    await show({ kept: { ...WRITTEN, paragraphs: [paragraph(long, 'opening')] } });
+    await expect.element(line('Plain · A4 · 1 page · 420 words, longer than most')).toBeVisible();
+    await expect.element(part('Paragraph 1')).toHaveValue(long);
+  });
+
+  it('says where a file can’t be made, and the letter stays as it prints', async () => {
+    await show({
+      kept: WRITTEN,
+      save: vi.fn(() => {
+        throw new Error('Not saved.');
+      }),
+    });
+    await userEvent.click(downloadPdf());
+    await expect
+      .element(page.getByText('fillfree couldn’t make your letter’s PDF. Try again. Code E150.'))
+      .toBeVisible();
+    await userEvent.click(downloadWord());
+    await expect
+      .element(
+        page.getByText('fillfree couldn’t make your letter’s Word file. Try again. Code E151.'),
+      )
+      .toBeVisible();
+    expect(sheets().elements()).toHaveLength(1);
+  });
+
+  it('says which characters its font doesn’t have, as they’re typed', async () => {
+    await show({ kept: WRITTEN });
+    await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+    expect(
+      page.getByRole('heading', { name: 'Some characters print as black bars' }).query(),
+    ).toBeNull();
+    await typeAtEnd('Paragraph 1', ' 一二');
+    await expect
+      .element(page.getByRole('heading', { name: 'Some characters print as black bars' }))
+      .toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          'This letter’s font doesn’t have 一 二. Change them in your letter or your profile.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it('says where it can’t be set, and logs why, while the letter stays to write', async () => {
+    const lines: { level: LogLevel; message: string }[] = [];
+    const restore = setLogSink((level, message) => lines.push({ level, message }));
+    try {
+      // A face whose font can't be read throws as a word is measured in it.
+      const unread = { files: [{ font: {} as FontFile['font'], bytes: new Uint8Array() }] };
+      await show({ kept: WRITTEN, faces: { ...INTER_FOR_TESTS, regular: unread } });
+      await expect
+        .element(
+          page.getByText(
+            'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
+          ),
+        )
+        .toBeVisible();
+      expect(sheets().elements()).toHaveLength(0);
+      await expect.element(part('Paragraph 1')).toBeEnabled();
+      expect(lines).toContainEqual({
+        level: 'error',
+        message: 'Documents: a cover letter couldn’t be set to print',
+      });
+    } finally {
+      restore();
+    }
   });
 });

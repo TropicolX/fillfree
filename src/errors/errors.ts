@@ -282,6 +282,22 @@ export const ERRORS = {
     cause: 'Undo couldn’t keep a cover letter as it was before it was written again.',
     words: 'fillfree couldn’t keep your letter as it was. It holds until you leave this page.',
   },
+  letterUnsaved: {
+    code: 'E150',
+    cause: 'A cover letter’s PDF, from "Download PDF" on its page, couldn’t be made or saved.',
+    words: 'fillfree couldn’t make your letter’s PDF. Try again.',
+  },
+  letterWordUnsaved: {
+    code: 'E151',
+    cause:
+      'A cover letter’s Word file, from "Download Word" on its page, couldn’t be made or saved.',
+    words: 'fillfree couldn’t make your letter’s Word file. Try again.',
+  },
+  letterUnset: {
+    code: 'E152',
+    cause: 'A cover letter couldn’t be set in the template chosen, to show it as it prints.',
+    words: 'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

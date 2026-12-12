@@ -42,18 +42,24 @@ export function lackingIn(pages: readonly Page[]): string[] {
   return [...missing];
 }
 
+/** Where a document's words are changed: a letter's own, and its letterhead's in the profile. */
+const CHANGED_IN = { resume: 'in your profile', letter: 'in your letter or your profile' } as const;
+
 /**
  * What the notice says of characters the typeface lacks, each of which the PDF prints as Inter's
  * mark for a missing glyph: "Some characters print as black bars", and "This resume’s font
- * doesn’t have ★ ✓. Change them in your profile."
+ * doesn’t have ★ ✓. Change them in your profile."; a letter's, in the letter or the profile.
  */
-export function lackingWords(missing: readonly string[]): { title: string; text: string } {
+export function lackingWords(
+  missing: readonly string[],
+  of: keyof typeof CHANGED_IN = 'resume',
+): { title: string; text: string } {
   const named = missing.slice(0, NAMED_AT_MOST).join(' ');
   const more = missing.length - NAMED_AT_MOST;
   const listed = more > 0 ? `${named} and ${more.toLocaleString()} more` : named;
   const one = missing.length === 1;
   return {
     title: one ? 'A character prints as a black bar' : 'Some characters print as black bars',
-    text: `This resume’s font doesn’t have ${listed}. Change ${one ? 'it' : 'them'} in your profile.`,
+    text: `This ${of}’s font doesn’t have ${listed}. Change ${one ? 'it' : 'them'} ${CHANGED_IN[of]}.`,
   };
 }

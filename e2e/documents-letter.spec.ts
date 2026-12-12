@@ -1,10 +1,12 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
 import { putRecord, readStore } from './storage';
 
 /*
  * A job's cover letter page in the built dashboard, with no AI connected: its address opens it,
- * the letter is theirs to write, and what they type is kept, so the page opened again has it.
+ * the letter is theirs to write, and what they type is kept, so the page opened again has it;
+ * and the letter as it prints, in their resume's template, saved as a PDF and a Word file.
  */
 
 const JOB = {
@@ -105,4 +107,40 @@ test('a job’s cover letter opens at its address, and keeps what they write', a
   await expect(
     page.getByText('What you write here is kept with this job as you type.'),
   ).toBeVisible();
+});
+
+test('a job’s cover letter prints in their resume’s template, and saves as PDF and Word', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', JOB);
+  await putRecord(page, 'fillfree', 'postings', POSTING);
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await putSetting(page, 'resumeTemplate', 'banner');
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1/letter`);
+  await page.reload();
+
+  await page
+    .getByRole('textbox', { name: 'Paragraph 1' })
+    .fill('I run the tidal modelling for our night sailings.');
+  await expect(page.getByText(/^Banner · (A4|Letter) · 1 page · 9 words$/u)).toBeVisible();
+  const sheet = page.getByRole('group', { name: 'Page 1 of 1' });
+  await expect(sheet).toContainText('Linnea Haverkamp');
+  await expect(sheet).toContainText('I run the tidal modelling');
+
+  const named = 'Linnea Haverkamp, cover letter, Practice Studio';
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  const pdf = await downloading;
+  expect(pdf.suggestedFilename()).toBe(`${named}.pdf`);
+  const pdfBytes = await readFile(await pdf.path());
+  expect(pdfBytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  const downloadingWord = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download Word' }).click();
+  const word = await downloadingWord;
+  expect(word.suggestedFilename()).toBe(`${named}.docx`);
+  const wordBytes = await readFile(await word.path());
+  expect(wordBytes.subarray(0, 2).toString('latin1')).toBe('PK');
 });

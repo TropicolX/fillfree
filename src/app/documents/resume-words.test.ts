@@ -69,5 +69,8 @@ describe('the words around a resume', () => {
     expect(lackingWords(numerals).text).toBe(
       'This resume’s font doesn’t have 一 二 三 四 五 六 七 八 and 2 more. Change them in your profile.',
     );
+    expect(lackingWords(['😀', '★'], 'letter').text).toBe(
+      'This letter’s font doesn’t have 😀 ★. Change them in your letter or your profile.',
+    );
   });
 });
