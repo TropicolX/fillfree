@@ -147,6 +147,7 @@ describe('export and import', () => {
       changes: 1,
       postings: 0,
       reads: 0,
+      tailorings: 0,
     });
     expect(await exportData(target, new Date('2026-11-27T12:00:00Z'))).toEqual(exported);
     // The kept resume comes back byte for byte, with its name and type.
@@ -170,7 +171,7 @@ describe('export and import', () => {
     await secrets.deleteAll();
   });
 
-  it("leaves each job's posting and its closer reads out, and a restore empties them", async () => {
+  it('leaves out what comes with each job’s posting, and a restore empties it', async () => {
     const source = freshDb();
     await seed(source);
     const posting = {
@@ -187,18 +188,35 @@ describe('export and import', () => {
       profile: 1,
       read: { sentences: ['Your tidal modelling fits.'], fits: [], needs: [], planted: [] },
     };
+    const tailoring = {
+      key: 'job-1 p1',
+      jobId: 'job-1',
+      profileId: 'p1',
+      posting: '0'.repeat(64),
+      profile: 1,
+      at: 1,
+      job: { title: 'Tidal Modeller', company: 'Harbour Ferries' },
+      asked: false,
+      changes: [],
+      on: [],
+      planted: [],
+    };
     await source.postings.put(posting);
     await source.reads.put(read);
+    await source.tailorings.put(tailoring);
     const exported = await exportData(source);
-    expect(Object.keys(exported.tables)).not.toContain('postings');
-    expect(Object.keys(exported.tables)).not.toContain('reads');
+    for (const left of ['postings', 'reads', 'tailorings']) {
+      expect(Object.keys(exported.tables)).not.toContain(left);
+    }
 
     const target = freshDb();
     await target.postings.put(posting);
     await target.reads.put(read);
+    await target.tailorings.put(tailoring);
     await importData(target, asFile(exported));
     expect(await target.postings.count()).toBe(0);
     expect(await target.reads.count()).toBe(0);
+    expect(await target.tailorings.count()).toBe(0);
   });
 
   it('replaces what was there before', async () => {
@@ -242,6 +260,7 @@ describe('export and import', () => {
       changes: 0,
       postings: 0,
       reads: 0,
+      tailorings: 0,
     });
   });
 

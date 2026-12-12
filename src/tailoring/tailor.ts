@@ -7,7 +7,12 @@ import type { BankEntry, Where } from '../bank/entry';
 import type { PostingPart } from '../boards/description';
 import { asksOf, type Term } from '../jobs/fit/asks';
 import { joined, span } from '../jobs/fit/profile-text';
-import type { Profile } from '../profiles/profile';
+import {
+  LONGEST_ITEM_SUMMARY,
+  LONGEST_LINE,
+  LONGEST_SUMMARY,
+  type Profile,
+} from '../profiles/profile';
 import { MOST_TEXT, postingText } from '../research/ai-hooks';
 import { type Change, type Item, type LineAt, orderFor } from './changes';
 import { flagsOf } from './traced';
@@ -31,6 +36,8 @@ export type ModelTailoring = z.infer<typeof ModelTailoring>;
 /** The most lines said in other words, the summary aside, and the most lines from stories. */
 const MOST_LINES = 8;
 const MOST_STORIES = 2;
+/** The most lines of the posting written for an AI that are shown, as the closer read shows. */
+const MOST_PLANTED = 3;
 /** The most characters of the resume and of the stories sent: longer is cut there. */
 const MOST_RESUME = 12_000;
 const MOST_STORIES_TEXT = 4_000;
@@ -256,9 +263,16 @@ export interface Tailoring {
 
 /**
  * What of their AI's answer fillfree keeps: a line or story it was sent, each once, in new words
- * that answer a passage of the posting word for word (kept as the posting has it), up to the
- * most of each; each with what the traceability check finds in it where it sits.
+ * no longer than the profile holds where they go, that answer a passage of the posting word for
+ * word (kept as the posting has it), up to the most of each; each with what the traceability
+ * check finds in it where it sits.
  */
+/** The longest a line may be where it goes: as long as the profile holds there. */
+const longestAt = (at: LineAt): number => {
+  if (at.part === 'summary') return LONGEST_SUMMARY;
+  return at.line === 'summary' ? LONGEST_ITEM_SUMMARY : LONGEST_LINE;
+};
+
 export function checkedTailoring(
   found: ModelTailoring,
   sent: { posting: string; tagged: Tagged; stories: Stories },
@@ -278,6 +292,7 @@ export function checkedTailoring(
     const sentLine = sent.tagged.get(tag);
     const kept = sentLine === undefined ? undefined : fresh(tag, words, answers);
     if (sentLine === undefined || kept === undefined || same(kept.said, sentLine.was)) return [];
+    if (kept.said.length > longestAt(sentLine.at)) return [];
     const { at } = sentLine;
     const place = at.part === 'summary' ? at : { part: at.part, id: at.id };
     return [
@@ -299,7 +314,9 @@ export function checkedTailoring(
       const tag = story.replace(/^\[|\]$/g, '').trim();
       const sentStory = sent.stories.get(tag);
       const kept = sentStory === undefined ? undefined : fresh(tag, words, answers);
-      if (sentStory === undefined || kept === undefined) return [];
+      if (sentStory === undefined || kept === undefined || kept.said.length > LONGEST_LINE) {
+        return [];
+      }
       return [
         {
           kind: 'story',
@@ -338,6 +355,9 @@ export async function tailor(
     of,
     terms,
   );
-  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]);
+  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]).slice(
+    0,
+    MOST_PLANTED,
+  );
   return { changes: [...order, ...changes], planted };
 }
