@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Job } from '../../jobs/job';
@@ -57,6 +57,12 @@ export function JobLetter({ jobId, read, list, job, posting, letters }: Reads & 
   const [page, setPage] = useState<Page>();
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
+  /** Counted up to read the page again, as it's read when it opens. */
+  const [round, setRound] = useState(0);
+  const readAgain = useCallback(() => {
+    setRound((count) => count + 1);
+  }, []);
+  // Read as it opens, and again each round.
   useEffect(() => {
     let reading = true;
     openingFor(jobId, { read, list, job, posting, letters }).then(
@@ -70,7 +76,7 @@ export function JobLetter({ jobId, read, list, job, posting, letters }: Reads & 
     return () => {
       reading = false;
     };
-  }, [jobId, read, list, job, posting, letters]);
+  }, [jobId, read, list, job, posting, letters, round]);
 
   if (page === 'gone') return <JobGone />;
   const toJob = <Back to={hrefOf('jobs', jobId)}>Back to the job</Back>;
@@ -133,6 +139,7 @@ export function JobLetter({ jobId, read, list, job, posting, letters }: Reads & 
         key={letter.profileId}
         here={here}
         letters={letters}
+        onGone={readAgain}
         select={
           names.length > 1 && (
             <div className={styles['choose']}>

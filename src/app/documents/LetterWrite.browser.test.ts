@@ -10,14 +10,17 @@ import type { Task } from '../../ai/run-task';
 import { scriptedProvider } from '../../ai/scripted-provider';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
 import type { TemplateId } from '../../documents/template-ids';
+import type { BankEntry } from '../../bank/entry';
 import { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import { KeptLetters } from '../../letters/kept-letters';
 import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
 import type { ModelLetter } from '../../letters/request';
+import type { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
+import { centsOf } from '../feed/read-words';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
 import { KEEP_AFTER } from './LetterEditor';
 import { letters, type Letters } from './letters';
@@ -72,8 +75,16 @@ interface Theirs {
   model: string;
 }
 
+/** What the letter is written from and to, as it can change while the page is open. */
+interface Held {
+  profile: Profile;
+  entries: readonly BankEntry[];
+  job: Job | undefined;
+}
+
 interface World {
   theirs?: Theirs;
+  held?: Held;
   /** How their AI answers, where it isn't with `WRITTEN`. */
   answer?: (task: Task<unknown>) => Promise<unknown>;
   /** Where nothing can be kept. */
@@ -95,6 +106,7 @@ function later() {
 
 function show({
   theirs = { connected: true, model: 'claude-opus-5-5' },
+  held = { profile: PLANNER, entries: [FLOOD], job: JOB },
   answer,
   unkept = false,
   posting = POSTING,
@@ -109,11 +121,11 @@ function show({
     capabilities: DEFAULT_CAPABILITIES.anthropic,
   });
   const made: Letters = letters({
-    inUse: () => Promise.resolve(PLANNER),
-    profile: (id) => Promise.resolve(id === PLANNER.id ? PLANNER : undefined),
-    profiles: () => Promise.resolve([PLANNER]),
-    entries: () => Promise.resolve([FLOOD]),
-    job: () => Promise.resolve(JOB),
+    inUse: () => Promise.resolve(held.profile),
+    profile: (id) => Promise.resolve(id === PLANNER.id ? held.profile : undefined),
+    profiles: () => Promise.resolve([held.profile]),
+    entries: () => Promise.resolve(held.entries),
+    job: () => Promise.resolve(held.job),
     posting: () => Promise.resolve(posting),
     voice: () => Promise.resolve([]),
     changes: () => Promise.resolve([]),
@@ -135,7 +147,7 @@ function show({
     save: vi.fn(),
     addResume: vi.fn(),
     openProfile: vi.fn(),
-    job: () => Promise.resolve(JOB),
+    job: () => Promise.resolve(held.job),
     posting: () => Promise.resolve(posting),
     tailorings: tailorings({
       inUse: () => Promise.resolve(PLANNER),
@@ -319,7 +331,63 @@ describe('their AI writing a job’s cover letter', () => {
     await expect
       .element(page.getByText('None of your AIs can do it now, so nothing was sent.'))
       .toHaveFocus();
+    await expect.element(page.getByRole('link', { name: 'Connect an AI' })).toBeVisible();
     expect(ai.requests).toHaveLength(0);
+  });
+
+  it('says where nothing is left to write from by the press, with a story to add', async () => {
+    const held: Held = { profile: PLANNER, entries: [FLOOD], job: JOB };
+    const { render, ai } = show({ held });
+    render();
+    await expect.element(writeButton('Write my cover letter')).toBeVisible();
+    held.profile = { ...PLANNER, experience: [], projects: [] };
+    held.entries = [];
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect
+      .element(
+        page.getByText('Your profile doesn’t say enough about work like this for a letter yet.'),
+      )
+      .toHaveFocus();
+    await expect.element(page.getByRole('link', { name: 'Add a story' })).toBeVisible();
+    await expect.element(page.getByText('None of your AIs can do it now')).not.toBeInTheDocument();
+    expect(ai.requests).toHaveLength(0);
+  });
+
+  it('reads the page again where the job is gone by the press', async () => {
+    const held: Held = { profile: PLANNER, entries: [FLOOD], job: JOB };
+    const { render, ai } = show({ held });
+    render();
+    await expect.element(writeButton('Write my cover letter')).toBeVisible();
+    held.job = undefined;
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(page.getByRole('heading', { name: 'That job isn’t here' })).toBeVisible();
+    expect(ai.requests).toHaveLength(0);
+  });
+
+  it('prices writing it again as it is once the letter is here', async () => {
+    const gate = later();
+    const theirs = { connected: true, model: 'claude-sonnet-5-5' };
+    const { render, made, ai } = show({
+      theirs,
+      answer: async (task) => {
+        await gate.promise;
+        return (await task.run(ai)).value;
+      },
+    });
+    const first = await made.open('job-1', PLANNER.id);
+    render();
+    await userEvent.click(writeButton('Write my cover letter'));
+    await expect.element(writing()).toBeVisible();
+    // Another model chosen in settings while it's written: writing it again costs what it does.
+    theirs.model = 'claude-opus-5-5';
+    gate.resolve(undefined);
+    await expect.element(part('Paragraph 3')).toBeVisible();
+    const now = await made.open('job-1', PLANNER.id);
+    if (now?.offer?.price === undefined) throw new Error('It should be priced.');
+    expect(now.offer.price).not.toBe(first?.offer?.price);
+    await expect
+      .element(writeButton('Write it again'))
+      .toHaveTextContent(`Write it again, about ${centsOf(now.offer.price)}¢`);
   });
 
   it('says the posting has changed since, with writing it again over the letter', async () => {
@@ -336,6 +404,29 @@ describe('their AI writing a job’s cover letter', () => {
     // Over the letter, as it's said before it's read.
     const over = said.element().compareDocumentPosition(part('Paragraph 1').element());
     expect(over & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says where a letter changed since has nothing left to write it again from', async () => {
+    const db = freshDb();
+    const { made } = show({ db });
+    const opened = await made.open('job-1', PLANNER.id);
+    if (opened?.offer === undefined) throw new Error('It should offer writing it.');
+    await made.write('job-1', PLANNER.id, opened.offer);
+    const held: Held = {
+      profile: { ...PLANNER, experience: [], projects: [] },
+      entries: [],
+      job: JOB,
+    };
+    show({ db, held, posting: { ...POSTING, stamp: 'b'.repeat(64) } }).render();
+    await expect
+      .element(page.getByText('Your profile or this posting has changed since this was written.'))
+      .toBeVisible();
+    await expect
+      .element(
+        page.getByText('Your profile doesn’t say enough about work like this for a letter yet.'),
+      )
+      .toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Add a story' })).toBeVisible();
   });
 
   it('follows a request started before the page opened', async () => {

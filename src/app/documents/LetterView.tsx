@@ -3,6 +3,7 @@ import { VisuallyHidden } from 'react-aria-components';
 import { describeError } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
 import { OfferChanged, type Offer } from '../../ai/offer';
+import type { NoRoute } from '../../ai/router';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { KeptLetter } from '../../letters/kept-letters';
 import { showToast } from '../../ui/components/Toast';
@@ -33,6 +34,27 @@ interface Shown {
   readonly changed: boolean;
 }
 
+/** What writing it would be, or why it can't be: nothing to write from, or no AI that can. */
+interface Can {
+  readonly offer: Offer | undefined;
+  readonly why: NoRoute | undefined;
+  readonly nothing: boolean;
+}
+
+const canOf = ({ offer, why, nothing }: LetterHere): Can => ({
+  offer,
+  why,
+  nothing: nothing === true,
+});
+
+/** What a press that sent nothing comes to, as it's read again after. */
+function stepOf({ offer, why, nothing }: Can): Step {
+  if (nothing) return { step: 'nothing' };
+  if (offer !== undefined) return { step: 'offer changed', offer };
+  if (why !== undefined) return { step: 'none can', why };
+  return { step: 'settled' };
+}
+
 /** A letter with the words they've typed in it, as Undo would put it back. */
 const withWords = (letter: KeptLetter, { frame, words }: Words): KeptLetter => ({
   ...letter,
@@ -51,14 +73,18 @@ export function LetterView({
   here,
   letters,
   select,
+  onGone,
 }: {
   here: LetterHere;
   letters: Letters;
   /** The select of profiles, under the lead, where there's more than one. */
   select?: ReactNode;
+  /** Where the job, its posting's words or the profile went while it was open. */
+  onGone: () => void;
 }) {
   const [shown, setShown] = useState<Shown>({ letter: here.letter, changed: here.changed });
-  const [offer, setOffer] = useState(here.offer);
+  /** What writing it would be now, or why it can't be, as it was last read. */
+  const [can, setCan] = useState<Can>(() => canOf(here));
   const [step, setStep] = useState<Step>({ step: 'settled' });
   const [running, setRunning] = useState<Running | undefined>(() =>
     here.writing === undefined
@@ -74,6 +100,26 @@ export function LetterView({
   const { letter, changed } = shown;
   const { jobId, profileId } = letter;
 
+  // What's read after a request is for the page as long as it's open, past the request's own end.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  /** What writing it would be now; none where the job, its posting's words or profile is gone. */
+  const reread = useCallback(async () => {
+    const now = await letters.open(jobId, profileId).catch(() => undefined);
+    if (!open.current) return undefined;
+    if (now === undefined) {
+      onGone();
+      return undefined;
+    }
+    setCan(canOf(now));
+    return now;
+  }, [letters, jobId, profileId, onGone]);
+
   useEffect(() => {
     if (running === undefined) return;
     let still = true;
@@ -86,25 +132,28 @@ export function LetterView({
         setDrawn((count) => count + 1);
         setLanded(landedWords(kept));
         // Writing it again costs what it does now, with what they made of the one before.
-        void letters.open(jobId, profileId).then(
-          (now) => {
-            if (still && now !== undefined) setOffer(now.offer);
-          },
-          () => undefined,
-        );
+        void reread();
       },
       (error: unknown) => {
         if (!still) return;
-        setRunning(undefined);
         if (error instanceof OfferChanged) {
-          setOffer(error.offer);
-          setStep(
-            error.offer === undefined
-              ? { step: 'gone' }
-              : { step: 'offer changed', offer: error.offer },
-          );
+          const { offer: changedTo } = error;
+          if (changedTo === undefined) {
+            // Nothing could be sent, for one of several reasons: which is read again, and said
+            // as the request ends, so the keyboard goes to it.
+            void reread().then((now) => {
+              if (!still) return;
+              setRunning(undefined);
+              if (now !== undefined) setStep(stepOf(canOf(now)));
+            });
+            return;
+          }
+          setRunning(undefined);
+          setCan({ offer: changedTo, why: undefined, nothing: false });
+          setStep({ step: 'offer changed', offer: changedTo });
           return;
         }
+        setRunning(undefined);
         // Asked before the page opened by an AI that's gone since: there's none to try again on.
         if (running.offer === undefined) return;
         const said = describeError(toProviderError(error), running.offer.ref);
@@ -120,7 +169,7 @@ export function LetterView({
     return () => {
       still = false;
     };
-  }, [running, letters, jobId, profileId]);
+  }, [running, reread]);
 
   // Where a press left the keyboard with nothing, as its button went: on the line while it's
   // written, then in the letter. A failure's way on takes it in the ask.
@@ -169,9 +218,7 @@ export function LetterView({
   const asking = {
     written,
     changed,
-    offer,
-    why: here.why,
-    nothing: here.nothing === true,
+    ...can,
     step,
     undo: undo !== undefined,
     onWrite: write,

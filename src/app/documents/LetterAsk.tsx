@@ -39,8 +39,10 @@ export type Step =
       code?: string | undefined;
       action?: ErrorAction | undefined;
     }
-  /** No AI of theirs could do it by the press. */
-  | { step: 'gone' };
+  /** No AI of theirs could do it by the press, so nothing was sent. */
+  | { step: 'none can'; why: NoRoute }
+  /** Nothing was left to write from by the press: no story, no line of a job that fits. */
+  | { step: 'nothing' };
 
 export interface Asking {
   /** Whether their AI wrote the letter shown. */
@@ -111,11 +113,25 @@ export function LetterAsk(asking: Asking) {
         )}
       </>
     );
-  } else if (step.step === 'gone') {
+  } else if (step.step === 'none can') {
     shown = (
-      <p ref={note} role="status" tabIndex={-1} className={ask['said']}>
-        {NONE_CAN}
-      </p>
+      <>
+        <p ref={note} role="status" tabIndex={-1} className={ask['said']}>
+          {NONE_CAN}
+        </p>
+        <ButtonLink variant="link" href={hrefOf('settings')}>
+          {connectWords(step.why)}
+        </ButtonLink>
+      </>
+    );
+  } else if (step.step === 'nothing') {
+    shown = (
+      <>
+        <p ref={note} role="status" tabIndex={-1} className={ask['said']}>
+          {NOTHING_TO_WRITE_FROM}
+        </p>
+        <AddStory />
+      </>
     );
   } else if (step.step === 'offer changed') {
     shown = (
@@ -170,6 +186,15 @@ function WriteButton({
   );
 }
 
+/** The way to give their AI something to write a letter from. */
+function AddStory() {
+  return (
+    <ButtonLink variant="link" href={hrefOf('stories')}>
+      Add a story
+    </ButtonLink>
+  );
+}
+
 /** What's said as the letter is, with no press to answer. */
 function Settled({
   written,
@@ -195,9 +220,7 @@ function Settled({
       return (
         <>
           <p className={ask['said']}>{NOTHING_TO_WRITE_FROM}</p>
-          <ButtonLink variant="link" href={hrefOf('stories')}>
-            Add a story
-          </ButtonLink>
+          <AddStory />
         </>
       );
     }
@@ -218,13 +241,22 @@ function Settled({
     }
     return why === undefined ? null : connect(why);
   }
+  // Changed since, it says what writing it again would be, or why it can't be.
+  const instead = !changed ? null : nothing ? (
+    <>
+      <p className={ask['said']}>{NOTHING_TO_WRITE_FROM}</p>
+      <AddStory />
+    </>
+  ) : (
+    why !== undefined && connect(why)
+  );
   return (
     <>
       {changed && <p className={ask['said']}>{CHANGED_SINCE}</p>}
       {offer !== undefined ? (
         <WriteButton offer={offer} word="Write it again" onWrite={onWrite} />
       ) : (
-        changed && why !== undefined && connect(why)
+        instead
       )}
       {undo && (
         <Button variant="link" onPress={onUndo}>
