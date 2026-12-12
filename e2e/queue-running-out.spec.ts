@@ -109,5 +109,7 @@ test('with every free allowance used up, the queue rests with one notification, 
     .toEqual(['paused ready-to-submit', 'paused ready-to-submit']);
   expect(openRouter.seen.agentRequests).toHaveLength(3);
   // Told once of the hold, then, by the background woken, once the queue was done.
-  expect((await noticesFrom(woken)).map(({ title }) => title)).toEqual(['Your queue is done']);
+  await expect
+    .poll(async () => (await noticesFrom(woken)).map(({ title }) => title))
+    .toEqual(['Your queue is done']);
 });
