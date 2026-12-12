@@ -238,6 +238,8 @@ describe('an application’s contacts', () => {
       message: 'Applications: a contact couldn’t be added',
       cause: 'The disk is full.',
     });
+    // Logged once, with what was thrown.
+    expect(logged).toHaveLength(1);
 
     failing = false;
     await page.getByRole('button', { name: 'Save contact' }).click();

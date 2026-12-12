@@ -57,17 +57,20 @@ export function Contacts({
     }
     close();
     void (async () => {
-      let added: unknown;
+      let cause: unknown;
       try {
-        added = await changes.add(id, 'contacts', checked.contact);
+        const added = await changes.add(id, 'contacts', checked.contact);
+        if (added !== undefined) {
+          setFailed(false);
+          return;
+        }
+        cause = new Error('The application is gone from the tracker, or holds 50 already.');
       } catch (error) {
-        logger.error('Applications: a contact couldn’t be added', error);
+        cause = error;
       }
-      if (added === undefined) {
-        logger.warn('Applications: a contact wasn’t added, as the application is gone or full');
-      }
-      setFailed(added === undefined);
-      if (added !== undefined) return;
+      // Logged once, with why: what was thrown, or that there's nowhere to keep it.
+      logger.error('Applications: a contact couldn’t be added', cause);
+      setFailed(true);
       // Opened again with what was written, unless it's open for another.
       setAdding((open) => open ?? { draft, errors: {} });
     })();
