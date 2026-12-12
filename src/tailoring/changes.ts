@@ -71,6 +71,13 @@ const moves = (lines: readonly string[], by: readonly Term[]) =>
   ordered(lines, (line) => line, by).some((line, at) => line !== lines[at]);
 
 /**
+ * Whether a change starts in use: an order, and a line in other words that nothing in it was
+ * flagged; a flagged line and a line from a story wait for the person to choose them.
+ */
+export const startsOn = (change: Change): boolean =>
+  change.kind === 'order' || (change.kind === 'rewrite' && change.flags.length === 0);
+
+/**
  * Code's own order for a job (SPEC 2.3, nothing asked of an AI): the skills, and each job's and
  * project's lines, where the posting's terms would move any, each with the terms it leads with.
  */
