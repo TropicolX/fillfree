@@ -105,6 +105,11 @@ describe('the words of a tailoring’s changes', () => {
     );
     expect(lineOf(PLANNER, { part: 'job', id: 'x1', line: 3 })).toBeUndefined();
     expect(lineOf(PLANNER, { part: 'job', id: 'x9', line: 0 })).toBeUndefined();
+    // A blank summary is none, as it's none to the request.
+    expect(
+      lineOf(Profile.parse({ ...PLANNER, summary: ' ' }), { part: 'summary' }),
+    ).toBeUndefined();
+    expect(lineOf(PLANNER, { part: 'job', id: 'x2', line: 'summary' })).toBeUndefined();
   });
 
   it('says what an order puts first, skills by name and lines by the words they say', () => {

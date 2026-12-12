@@ -55,15 +55,24 @@ export function groupsOf(profile: Profile, changes: readonly Change[]): Group[] 
   });
 }
 
-/** A line as the person has it, where a new one would go; none where it isn't there. */
+/**
+ * A line as the person has it, where a new one would go; none where it isn't there or is blank,
+ * as a blank line is none to the request to their AI.
+ */
 export function lineOf(profile: Profile, at: LineAt): string | undefined {
-  if (at.part === 'summary') return profile.summary;
   const item =
-    at.part === 'job'
-      ? profile.experience.find(({ id }) => id === at.id)
-      : profile.projects.find(({ id }) => id === at.id);
-  if (item === undefined) return undefined;
-  return at.line === 'summary' ? item.summary : item.highlights[at.line];
+    at.part === 'summary'
+      ? undefined
+      : at.part === 'job'
+        ? profile.experience.find(({ id }) => id === at.id)
+        : profile.projects.find(({ id }) => id === at.id);
+  const line =
+    at.part === 'summary'
+      ? profile.summary
+      : at.line === 'summary'
+        ? item?.summary
+        : item?.highlights[at.line];
+  return line?.trim() === '' ? undefined : line;
 }
 
 /** The most names an order's sentence gives; the rest are counted. */
