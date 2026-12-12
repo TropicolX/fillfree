@@ -22,7 +22,8 @@ export interface Frame {
  * a name in a column to the left of the text. A marker is one line however wide, or with
  * `markerWidth`, broken in that width, its lines level with the text's, the rows as many as the
  * longer has. With `align` `'centre'`, each line is centred in the width right of the inset, as a
- * header's name and contact line are; a marker stays where it's set.
+ * header's name and contact line are; a marker stays where it's set. With a `shade`, a band of its
+ * colour lies behind the paragraph across the frame.
  */
 export interface Paragraph {
   readonly kind: 'paragraph';
@@ -34,6 +35,17 @@ export interface Paragraph {
   readonly markerAt?: number;
   readonly markerWidth?: number;
   readonly align?: 'centre';
+  readonly shade?: Shade;
+}
+
+/**
+ * A band of `colour` behind a paragraph, across its frame, from `pad` points above its first line
+ * to `pad` below its last, the paragraph that much taller. Broken across frames, each part has its
+ * own band.
+ */
+export interface Shade {
+  readonly colour: Colour;
+  readonly pad: number;
 }
 
 /**
@@ -99,6 +111,9 @@ type Row =
       readonly kind: 'line';
       readonly parts: readonly Omit<PlacedText, 'baseline'>[];
       readonly height: number;
+      /** Points of the height above the line and below it, as a shade's pad. */
+      readonly above?: number;
+      readonly below?: number;
     }
   | { readonly kind: 'rule'; readonly height: number; readonly colour?: Colour };
 
@@ -136,16 +151,21 @@ function rowsOf(block: Exclude<Block, Space>, width: number): Row[] {
       // A line wider than its room, a single grapheme, starts at the inset either way.
       const startOf = (line: Line) =>
         block.align === 'centre' ? inset + Math.max(0, (width - inset - line.width) / 2) : inset;
-      return Array.from({ length: Math.max(lines.length, markers.length) }, (_, at): Row => {
+      const count = Math.max(lines.length, markers.length);
+      const pad = pointsIn(block.shade?.pad);
+      return Array.from({ length: count }, (_, at): Row => {
         const marker = markers[at];
         const line = lines[at];
+        const above = at === 0 ? pad : 0;
+        const below = at === count - 1 ? pad : 0;
         return {
           kind: 'line',
           parts: [
             ...(marker === undefined ? [] : partsOf(marker, markerAt)),
             ...(line === undefined ? [] : partsOf(line, startOf(line))),
           ],
-          height: block.leading,
+          height: above + block.leading + below,
+          ...(pad === 0 ? {} : { above, below }),
         };
       });
     }
@@ -237,7 +257,8 @@ export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame
   };
   const place = (row: Row) => {
     if (row.kind === 'line') {
-      const baseline = y + baselineIn(row.parts, row.height);
+      const above = row.above ?? 0;
+      const baseline = y + above + baselineIn(row.parts, row.height - above - (row.below ?? 0));
       for (const part of row.parts) placed.push({ ...part, x: frame.x + part.x, baseline });
     } else {
       const { height: thickness, colour } = row;
@@ -245,6 +266,15 @@ export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame
       placed.push(colour === undefined ? rule : { ...rule, colour });
     }
     y += row.height;
+  };
+  /** Rows of `block` placed in the frame, behind a band of its shade where it has one. */
+  const placeAll = (block: Exclude<Block, Space>, rows: readonly Row[]) => {
+    if (block.kind === 'paragraph' && block.shade !== undefined) {
+      const thickness = heightOf(rows);
+      const { colour } = block.shade;
+      placed.push({ kind: 'rule', x: frame.x, y, width: frame.width, thickness, colour });
+    }
+    rows.forEach(place);
   };
 
   // Each block's rows, set once a width: where a block may start depends on every block kept with
@@ -281,7 +311,7 @@ export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame
       let fit = 0;
       while (fit < rows.length && heightOf(rows.slice(0, fit + 1)) <= room() + ROUNDING) fit += 1;
       if (fit === rows.length) {
-        rows.forEach(place);
+        placeAll(block, rows);
         return;
       }
       // Two lines or more on each side of a break, or the block waits for the next frame.
@@ -292,7 +322,7 @@ export function flow(blocks: readonly Block[], frameAt: (index: number) => Frame
       }
       // At a frame's top, waiting gains nothing: whatever fits goes, a row at least.
       if (here < 2) here = Math.max(1, fit);
-      rows.slice(0, here).forEach(place);
+      placeAll(block, rows.slice(0, here));
       rows = rows.slice(here);
       nextFrame();
     }

@@ -163,6 +163,45 @@ describe('blocks laid down a column', () => {
     ]);
   });
 
+  it('shades a paragraph across the frame, its pad above its first line and below its last', () => {
+    const shade = { colour: '#ebebeb', pad: 3 } as const;
+    const [placed = []] = flow([lines(2, { shade, inset: 6 }), lines(1)], frames(10));
+    const [plain = []] = flow([lines(2, { inset: 6 }), lines(1)], frames(10));
+    // One band behind both lines, placed before them so their text is drawn over it.
+    expect(placed[0]).toEqual({
+      kind: 'rule',
+      x: 56,
+      y: 40,
+      width: 300,
+      thickness: 3 + 2 * LEADING + 3,
+      colour: '#ebebeb',
+    });
+    // The text the pad lower, still in from the frame's left; what follows twice the pad lower.
+    const [first = 0, second = 0, after = 0] = baselinesIn(plain);
+    expect(
+      placed.slice(1).map((item) => (item.kind === 'text' ? [item.x, item.baseline] : [])),
+    ).toEqual([
+      [62, first + 3],
+      [62, second + 3],
+      [56, after + 6],
+    ]);
+  });
+
+  it('shades each part of a paragraph broken across frames behind that part', () => {
+    const shade = { colour: '#ebebeb', pad: 3 } as const;
+    // Room for four lines: one, then two of the four with the pad above them; then the other two
+    // with the pad below them.
+    const [first = [], second = []] = flow([lines(1), lines(4, { shade })], frames(4));
+    const bands = (placed: readonly Placed[]) =>
+      placed.flatMap((item) => (item.kind === 'rule' ? [[item.y, item.thickness]] : []));
+    expect(bands(first)).toEqual([[40 + LEADING, 3 + 2 * LEADING]]);
+    expect(bands(second)).toEqual([[40, 2 * LEADING + 3]]);
+    expect([first, second].map(textsIn)).toEqual([
+      ['1 of 1', 'rule 300', '1 of 4', '2 of 4'],
+      ['rule 300', '3 of 4', '4 of 4'],
+    ]);
+  });
+
   it('measures how far blocks reach laid whole, as a frame that just holds them', () => {
     const blocks: Block[] = [
       { kind: 'space', height: 30 },
@@ -178,6 +217,8 @@ describe('blocks laid down a column', () => {
     expect(flow(blocks, frameOf(depth))).toHaveLength(1);
     expect(flow(blocks, frameOf(depth - 0.5))).toHaveLength(2);
     expect(depthOf([], 300)).toBe(0);
+    // A shade's pad counts too, above and below.
+    expect(depthOf([lines(1, { shade: { colour: '#ebebeb', pad: 3 } })], 300)).toBe(LEADING + 6);
   });
 
   it('sets a line’s end flush right on its first line, and its start in the width left', () => {
