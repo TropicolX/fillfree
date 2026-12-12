@@ -243,7 +243,15 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
           space(4),
           headerLine(
             pieces.flatMap(({ text, link }, at) => [
-              ...(at === 0 ? [] : [run(' \u00B7 ', regular, type.contact, undefined, ink)]),
+              ...(at === 0
+                ? []
+                : [
+                    {
+                      ...run(' \u00B7 ', regular, type.contact, undefined, ink),
+                      whole: true,
+                      separator: true,
+                    },
+                  ]),
               // Each detail on one line, the line breaking between them, not in an address.
               { ...run(text, regular, type.contact, link, ink), whole: true },
             ]),
