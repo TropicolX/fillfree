@@ -92,20 +92,29 @@ describe('the board as the page reads it', () => {
     stop();
   });
 
-  it('is unread where the records can’t be read, and logs why', async () => {
+  it('is unread while the records can’t be read, logged once, and comes back once they can', async () => {
+    let failures = 3;
     const view = boardView(
-      { list: () => Promise.reject(new Error('The database is closed.')) },
+      {
+        list: () => {
+          failures -= 1;
+          return failures >= 0
+            ? Promise.reject(new Error('The database is closed.'))
+            : Promise.resolve([]);
+        },
+      },
       { get: () => Promise.resolve(undefined) },
+      10,
     );
-    const stop = view.subscribe(() => undefined);
+    const shown: unknown[] = [];
+    const stop = view.subscribe(() => shown.push(view.value()));
 
     await vi.waitFor(() => {
-      expect(view.value()).toBe('unread');
+      expect(shown).toEqual(['unread', []]);
     });
-    expect(logged).toContainEqual({
-      level: 'error',
-      message: 'Applications: the tracker’s records couldn’t be read',
-    });
+    expect(logged).toEqual([
+      { level: 'error', message: 'Applications: the tracker’s records couldn’t be read' },
+    ]);
     stop();
   });
 });

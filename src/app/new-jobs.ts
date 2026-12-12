@@ -28,7 +28,7 @@ export function newJobs(
   /** How long after a failed count it's counted again, in milliseconds. */
   retry = 1_000,
 ): NewJobs {
-  const counted = live(async () => jobs.newSince(await settings.get('feedSeenAt')), 0, retry);
+  const counted = live(async () => jobs.newSince(await settings.get('feedSeenAt')), 0, { retry });
   return {
     subscribe: counted.subscribe,
     count: counted.value,
