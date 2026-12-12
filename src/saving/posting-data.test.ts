@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { postingIn, siteNameIn } from './posting-data';
+
+const script = (data: unknown) => JSON.stringify(data);
+
+const POSTING = {
+  '@context': 'https://schema.org',
+  '@type': 'JobPosting',
+  title: 'Second Officer, Coastal Fleet',
+  hiringOrganization: { '@type': 'Organization', name: 'Harbour Ferries' },
+  jobLocation: {
+    '@type': 'Place',
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Rotterdam',
+      addressRegion: 'South Holland',
+      addressCountry: 'NL',
+    },
+  },
+  baseSalary: {
+    '@type': 'MonetaryAmount',
+    currency: 'EUR',
+    value: { '@type': 'QuantitativeValue', minValue: 60000, maxValue: 70000, unitText: 'YEAR' },
+  },
+  datePosted: '2026-12-01',
+  description: '<p>Keep the night watch.</p><ul><li>Two weeks on, two off</li></ul>',
+};
+
+describe('a posting in a page’s data', () => {
+  it('gives its title, company, place, pay, day and description', () => {
+    expect(postingIn([script(POSTING)])).toEqual({
+      title: 'Second Officer, Coastal Fleet',
+      company: 'Harbour Ferries',
+      place: 'Rotterdam, South Holland, Netherlands',
+      facts: {
+        postedAt: Date.parse('2026-12-01'),
+        pay: { currency: 'EUR', min: 60000, max: 70000, per: 'year' },
+      },
+      description: '<p>Keep the night watch.</p><ul><li>Two weeks on, two off</li></ul>',
+    });
+  });
+
+  it('finds it in a graph, by a type’s full address, its company named by its id', () => {
+    const data = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'Organization', '@id': '#employer', name: 'Northwind Freight' },
+        {
+          '@type': ['https://schema.org/JobPosting'],
+          title: 'Fleet Planner',
+          hiringOrganization: { '@id': '#employer' },
+        },
+      ],
+    };
+
+    expect(postingIn([script(data)])).toMatchObject({
+      title: 'Fleet Planner',
+      company: 'Northwind Freight',
+      place: '',
+      description: '',
+    });
+  });
+
+  it('finds it as a page’s main entity', () => {
+    const data = { '@type': 'WebPage', mainEntity: { ...POSTING, title: 'Deck Cadet' } };
+
+    expect(postingIn([script(data)])?.title).toBe('Deck Cadet');
+  });
+
+  it('says where a remote one may be worked from, and that it’s remote', () => {
+    const { jobLocation: _place, ...rest } = POSTING;
+    const data = {
+      ...rest,
+      jobLocationType: 'TELECOMMUTE',
+      applicantLocationRequirements: [
+        { '@type': 'Country', name: 'United Kingdom' },
+        { '@type': 'Country', name: 'IE' },
+      ],
+    };
+
+    const posting = postingIn([script(data)]);
+    expect(posting?.place).toBe('Remote (United Kingdom, Ireland)');
+    expect(posting?.facts.workplace).toBe('remote');
+  });
+
+  it('names five places at most, counting the rest', () => {
+    const towns = ['Rotterdam', 'Antwerp', 'Hamburg', 'Gdańsk', 'Bilbao', 'Genoa', 'Piraeus'];
+    const data = {
+      ...POSTING,
+      jobLocation: towns.map((town) => ({ '@type': 'Place', address: { addressLocality: town } })),
+    };
+
+    expect(postingIn([script(data)])?.place).toBe(
+      'Rotterdam; Antwerp; Hamburg; Gdańsk; Bilbao; and 2 more',
+    );
+  });
+
+  it('reads pay written as text, one amount, or its currency on the posting', () => {
+    const pay = (baseSalary: unknown, more: object = {}) =>
+      postingIn([script({ ...POSTING, baseSalary, ...more })])?.facts.pay;
+
+    expect(
+      pay({
+        currency: 'GBP',
+        value: { minValue: '42,000', maxValue: '48,500.50', unitText: 'YEAR' },
+      }),
+    ).toEqual({ currency: 'GBP', min: 42000, max: 48500.5, per: 'year' });
+    expect(pay({ currency: 'USD', value: { value: 31, unitText: 'HOUR' } })).toEqual({
+      currency: 'USD',
+      min: 31,
+      max: 31,
+      per: 'hour',
+    });
+    expect(pay({ value: { value: 5200, unitText: 'MONTH' } }, { salaryCurrency: 'eur' })).toEqual({
+      currency: 'EUR',
+      min: 5200,
+      max: 5200,
+      per: 'month',
+    });
+  });
+
+  it('leaves out pay it can’t be sure of, and keeps the posting', () => {
+    const pay = (baseSalary: unknown) => postingIn([script({ ...POSTING, baseSalary })])?.facts.pay;
+
+    // No span: a year's or an hour's?
+    expect(pay({ currency: 'EUR', value: { minValue: 60000, maxValue: 70000 } })).toBeUndefined();
+    expect(
+      pay({ currency: 'EUR', value: { minValue: 70000, maxValue: 60000, unitText: 'YEAR' } }),
+    ).toBeUndefined();
+    expect(pay({ currency: 'euros', value: { value: 60000, unitText: 'YEAR' } })).toBeUndefined();
+    expect(pay('60k')).toBeUndefined();
+    expect(postingIn([script({ ...POSTING, baseSalary: '60k' })])?.title).toBe(
+      'Second Officer, Coastal Fleet',
+    );
+  });
+
+  it('reads character references, and makes runs of spaces one', () => {
+    const data = {
+      ...POSTING,
+      title: '  Deck &amp; Engine\n Rating &#8211; Night&#x2019;s  watch ',
+    };
+
+    expect(postingIn([script(data)])?.title).toBe('Deck & Engine Rating – Night’s watch');
+  });
+
+  it('skips data that isn’t JSON, and a posting with no title, for the next one', () => {
+    expect(
+      postingIn([
+        '{ not json',
+        script({ ...POSTING, title: ' ' }),
+        script({ ...POSTING, title: 'Bosun' }),
+      ])?.title,
+    ).toBe('Bosun');
+  });
+
+  it('is none where the data names no posting', () => {
+    expect(postingIn([])).toBeUndefined();
+    expect(
+      postingIn([script({ '@type': 'Organization', name: 'Harbour Ferries' })]),
+    ).toBeUndefined();
+    expect(postingIn([script(null), script(['text'])])).toBeUndefined();
+  });
+});
+
+describe('a site’s name in its data', () => {
+  it('is its organization’s, before its web site’s', () => {
+    const data = [
+      { '@type': 'WebSite', name: 'Harbour Ferries Careers' },
+      { '@type': 'Organization', name: 'Harbour Ferries' },
+    ];
+
+    expect(siteNameIn([script(data)])).toBe('Harbour Ferries');
+    expect(siteNameIn([script(data[0])])).toBe('Harbour Ferries Careers');
+  });
+
+  it('is none where the data names neither', () => {
+    expect(siteNameIn([script(POSTING), '{ not json'])).toBe('');
+  });
+});

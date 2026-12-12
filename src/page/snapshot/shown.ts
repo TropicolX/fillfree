@@ -128,6 +128,33 @@ export function seen(element: Element): boolean {
 }
 
 /**
+ * What a person can read of an element's words, or reach with a "See more": all of them where
+ * it's drawn, not see-through, 2px or more each way, not set off the page, not clipped to nothing,
+ * and not taken out of reach. Unlike `seen`, a box above that hides its overflow doesn't count: a
+ * posting folded under "See more" is there to be read. An element laid out only through its
+ * children (`display: contents`) is theirs to say. A box under 2px that lets its overflow show
+ * (a wrapper of floats, or one set to no height) holds no words a person reads itself, but the
+ * elements in it are theirs to say; one that hides its overflow hides them all.
+ */
+export function readingOf(element: Element): 'all' | 'inner' | 'none' {
+  if (outOfReach(element) || !drawn(element)) return 'none';
+  const style = getComputedStyle(element);
+  if (style.display === 'contents') return 'all';
+  if (!element.checkVisibility({ checkOpacity: true, opacityProperty: true })) return 'none';
+  const box = element.getBoundingClientRect();
+  const view = element.ownerDocument.defaultView;
+  if (box.right + (view?.scrollX ?? 0) <= 0 || box.bottom + (view?.scrollY ?? 0) <= 0) {
+    return 'none';
+  }
+  if (clippedAway(element)) return 'none';
+  if (box.width >= 2 && box.height >= 2) return 'all';
+  return style.overflowX === 'visible' && style.overflowY === 'visible' ? 'inner' : 'none';
+}
+
+/** Whether a person can read all of an element's words (`readingOf`). */
+export const readable = (element: Element): boolean => readingOf(element) === 'all';
+
+/**
  * A control a person acts on through something else they see: a checkbox or a radio button styled
  * through its label, a file input opened by the drop zone around it, a combo box's text field
  * inside the box drawn for it.
