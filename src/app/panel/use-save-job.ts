@@ -19,6 +19,8 @@ export interface SaveJob {
   /** Its application's ID where it's kept, `null` where it isn't, unknown until looked up. */
   kept: string | null | undefined;
   pressed: Pressed;
+  /** Set by "Done", so what says it's kept can take the focus "Done" had. */
+  back: boolean;
   save: () => void;
   /** "Done" on the saved job: the panel as it was, with the job kept. */
   done: () => void;
@@ -28,6 +30,7 @@ interface State {
   key: string | undefined;
   kept: string | null | undefined;
   pressed: Pressed;
+  back: boolean;
 }
 
 const READY: Pressed = { is: 'ready' };
@@ -35,6 +38,7 @@ const fresh = (key: string | undefined): State => ({
   key,
   kept: undefined,
   pressed: READY,
+  back: false,
 });
 
 /**
@@ -74,16 +78,19 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
     offered: key !== undefined,
     kept: shown.kept,
     pressed: shown.pressed,
+    back: shown.back,
     save: () => {
       if (saving === undefined || job === undefined) return;
-      setState((was) => ({ ...was, pressed: { is: 'saving' } }));
+      setState((was) => ({ ...was, pressed: { is: 'saving' }, back: false }));
       void saving.save(job.tabId, job.frame).then((pressed) => {
         setState((was) => (was.key === key ? { ...was, pressed } : was));
       });
     },
     done: () => {
       setState((was) =>
-        was.pressed.is === 'saved' ? { ...was, kept: was.pressed.job.id, pressed: READY } : was,
+        was.pressed.is === 'saved'
+          ? { ...was, kept: was.pressed.job.id, pressed: READY, back: true }
+          : was,
       );
     },
   };

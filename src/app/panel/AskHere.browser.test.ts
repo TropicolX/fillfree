@@ -145,6 +145,9 @@ describe('saving the job open on LinkedIn', () => {
 
     await userEvent.keyboard('{Enter}');
     await expect.element(state()).toMatchTextContent(/In your applications/);
+    // The line that says so takes the focus "Done" had, so the keyboard keeps its place.
+    await expect.element(state().getByRole('status')).toHaveFocus();
+    await expect.element(state().getByRole('status')).toMatchTextContent(/^In your applications/);
     await expect
       .element(state().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
@@ -189,6 +192,8 @@ describe('saving the job open on LinkedIn', () => {
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(saveButton().elements()).toHaveLength(0);
     expect(looked).toEqual([JOB_PAGE]);
+    // Found on a visit, it leaves the focus where it was.
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('offers nothing to save where no job is open', async () => {

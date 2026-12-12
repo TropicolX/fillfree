@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Failure } from '../../errors/Failure';
 import type { SiteName } from '../../report/report';
 import { Button } from '../../ui/components/Button';
@@ -22,7 +23,7 @@ export function SaveJobOffer({
   site?: SiteName | undefined;
 }) {
   if (!save.offered) return null;
-  if (typeof save.kept === 'string') return <Kept id={save.kept} />;
+  if (typeof save.kept === 'string') return <Kept id={save.kept} focus={save.back} />;
   const pending = save.pressed.is === 'saving';
   return (
     <div className={styles['offer']}>
@@ -46,10 +47,17 @@ export function SaveJobOffer({
   );
 }
 
-/** A job kept already. */
-function Kept({ id }: { id: string }) {
+/**
+ * A job kept already. Back from the job just saved, it takes the focus "Done" had, so the
+ * keyboard keeps its place and it's read out.
+ */
+function Kept({ id, focus }: { id: string; focus: boolean }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (focus) line.current?.focus();
+  }, [focus]);
   return (
-    <p className={styles['kept']}>
+    <p role="status" ref={line} tabIndex={-1} className={styles['kept']}>
       In your applications
       <OpenIt id={id} />
     </p>
