@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 import { BankRepository } from '../bank/repository';
 import { FilesRepository } from '../files/files-repository';
+import { KeptLetters } from '../letters/kept-letters';
 import { AppDb } from '../storage/db';
 import { RecordNotFoundError } from '../storage/entity-repository';
 import { SettingsRepository } from '../storage/settings';
@@ -158,7 +159,24 @@ describe('taking a profile out, and putting it back', () => {
       drafted: 'I led the crossing through thick fog.',
       filled: 'I took us across in thick fog.',
     });
-    return { profile, own, file, change };
+    const letter = await new KeptLetters(db).keep({
+      jobId: 'job-ferry',
+      profileId: profile.id,
+      posting: 'a'.repeat(64),
+      profile: profile.updatedAt,
+      at: 1,
+      job: { title: 'Deck Officer', company: 'Harbour Ferries', place: 'Leith' },
+      frame: {
+        date: '12 December 2026',
+        to: ['Harbour Ferries'],
+        greeting: 'Dear hiring team at Harbour Ferries,',
+        signOff: 'Kind regards,',
+        name: 'Ines Marlow',
+      },
+      paragraphs: [{ words: `Because of ${name}.`, flags: [] }],
+      planted: [],
+    });
+    return { profile, own, file, change, letter };
   }
   const shared = () =>
     new BankRepository(db).create({
@@ -170,7 +188,7 @@ describe('taking a profile out, and putting it back', () => {
     });
   const settings = () => new SettingsRepository(db);
 
-  it('takes out its details, file, own answers and changed drafts, and puts them back', async () => {
+  it('takes out its details, file, own answers, drafts and letters, and puts them back', async () => {
     const everyone = await shared();
     const pilot = await kept('Pilotage roles');
     clock += 1;
@@ -183,12 +201,14 @@ describe('taking a profile out, and putting it back', () => {
       entries: [pilot.own],
       files: [pilot.file],
       changes: [pilot.change],
+      letters: [pilot.letter],
     });
     expect(await profiles.get(pilot.profile.id)).toBeUndefined();
     expect(await db.bank.toArray()).toEqual(expect.arrayContaining([everyone, deck.own]));
     expect(await db.bank.count()).toBe(2);
     expect(await db.files.toArray()).toEqual([deck.file]);
     expect(await db.changes.toArray()).toEqual([deck.change]);
+    expect(await db.letters.toArray()).toEqual([deck.letter]);
     expect(await settings().get('profileInUse')).toBe(deck.profile.id);
 
     if (taken === undefined) throw new Error('Nothing was taken out');
@@ -197,6 +217,7 @@ describe('taking a profile out, and putting it back', () => {
     expect(await db.bank.count()).toBe(3);
     expect(await db.files.count()).toBe(2);
     expect(await db.changes.count()).toBe(2);
+    expect(await db.letters.count()).toBe(2);
     expect(await settings().get('profileInUse')).toBe(deck.profile.id);
   });
 
