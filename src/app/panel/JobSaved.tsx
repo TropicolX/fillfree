@@ -1,0 +1,76 @@
+import { useContext, useEffect, useId, useRef } from 'react';
+import { DashboardAddress } from '../../errors/Failure';
+import { Button, ButtonLink } from '../../ui/components/Button';
+import moment from '../../ui/components/moment.module.css';
+import tap from '../../ui/components/tap-card.module.css';
+import { payWords } from '../feed/job-words';
+import { hrefOf } from '../router';
+import type { SavedJob } from './saving';
+import styles from './saving.module.css';
+
+/** What a saved job's page didn't show, said once: "its location or pay". Nothing if it showed all. */
+export function missingWords({ company, place, pay }: SavedJob): string | undefined {
+  const missing = [
+    ...(company === '' ? ['company'] : []),
+    ...(place === '' ? ['location'] : []),
+    ...(pay === undefined ? ['pay'] : []),
+  ];
+  const last = missing.pop();
+  if (last === undefined) return undefined;
+  const all = missing.length === 0 ? last : `${missing.join(', ')} or ${last}`;
+  return `fillfree couldn’t find its ${all} on the page.`;
+}
+
+/** The way to an application's page in the dashboard, in a tab of its own. */
+export function OpenIt({ id }: { id: string }) {
+  const dashboard = useContext(DashboardAddress);
+  return (
+    <ButtonLink
+      variant="link"
+      href={`${dashboard}${hrefOf('applications', id)}`}
+      target="_blank"
+      rel="noreferrer"
+    >
+      Open it
+    </ButtonLink>
+  );
+}
+
+/**
+ * A job just saved from the page beside the panel, in the place of what was there: the line that
+ * says so, which takes focus so it's read out, the job as it was read, what its page didn't show,
+ * and the way to its page in the dashboard. "Done" puts the panel back as it was.
+ */
+export function JobSaved({ job, onDone }: { job: SavedJob; onDone: () => void }) {
+  const said = useRef<HTMLParagraphElement>(null);
+  const heading = useId();
+  useEffect(() => {
+    said.current?.focus();
+  }, []);
+  const at = [job.company, job.place].filter((part) => part !== '').join(' · ');
+  const missing = missingWords(job);
+  return (
+    <section className={styles['saved']} aria-labelledby={heading}>
+      <p role="status" ref={said} tabIndex={-1} className={tap['saved']}>
+        <span className={`${tap['savedMark'] ?? ''} ${moment['pop'] ?? ''}`}>
+          <svg className={tap['check']} viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        </span>
+        Saved to your applications.
+      </p>
+      <div className={styles['job']}>
+        <h2 id={heading} className={styles['title']}>
+          {job.title}
+        </h2>
+        {at !== '' && <p className={styles['meta']}>{at}</p>}
+        {job.pay !== undefined && <p className={styles['meta']}>{payWords(job.pay)}</p>}
+      </div>
+      {missing !== undefined && <p className={styles['missing']}>{missing}</p>}
+      <OpenIt id={job.id} />
+      <Button variant="secondary" onPress={onDone}>
+        Done
+      </Button>
+    </section>
+  );
+}

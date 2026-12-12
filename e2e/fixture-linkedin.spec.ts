@@ -93,3 +93,36 @@ test.describe('fillfree on the LinkedIn stand-in', () => {
     expect((await siteSaw(job)).submissions).toBe(0);
   });
 });
+
+test.describe('saving the job open on the LinkedIn stand-in', () => {
+  test('saves it from the side panel, shows it saved, and finds it kept after', async ({
+    context,
+    extensionId,
+  }) => {
+    const { panel } = await panelBeside(context, extensionId, LINKEDIN);
+
+    await panel.getByRole('button', { name: 'Save this job' }).click();
+
+    await expect(panel.getByText('Saved to your applications.')).toBeFocused();
+    const saved = panel.getByRole('region', { name: 'Harbour Pilot' });
+    await expect(saved).toContainText('Practice Studio · Bergen, Norway');
+    await expect(saved).toContainText('€60,000 to €70,000 a year');
+    const open = saved.getByRole('link', { name: 'Open it' });
+    await expect(open).toHaveAttribute(
+      'href',
+      new RegExp(`^chrome-extension://${extensionId}/dashboard\\.html#/applications/.+`, 'u'),
+    );
+    const address = await open.getAttribute('href');
+
+    await panel.getByRole('button', { name: 'Done' }).click();
+    await expect(panel.getByText('In your applications')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Save this job' })).toHaveCount(0);
+    // Opened again, the panel knows from the address alone.
+    await panel.reload();
+    await expect(panel.getByText('In your applications')).toBeVisible();
+
+    const dashboard = await context.newPage();
+    await dashboard.goto(address ?? '');
+    await expect(dashboard.getByRole('heading', { name: 'Harbour Pilot' })).toBeVisible();
+  });
+});

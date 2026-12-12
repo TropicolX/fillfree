@@ -1,0 +1,63 @@
+/* Saving the job open beside the panel (DESIGN.md, "Saving the job on screen"). */
+
+/* "Save this job" under the state's pill, a quieter way on, with what went wrong close under it. */
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+}
+
+/* An error's words on the brand ground: white, to stand out from the muted sentence above. */
+.unsaved {
+  margin: 0;
+  color: var(--brand-text);
+  font: var(--type-body);
+}
+
+/* A job kept already, said muted, in the sentence's own type, with the way to it beside it. */
+.kept {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: center;
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-question);
+}
+
+/* A job just saved, in the state's place: the line that says so, the job, and the ways on. */
+.saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+/* The job as it was read: its title, then where and what it pays, close under it. */
+.job {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+
+/* A title can be long: it wraps, at any width. */
+.title {
+  margin: 0;
+  font: var(--type-card-title);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.missing {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}

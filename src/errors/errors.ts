@@ -353,6 +353,12 @@ export const ERRORS = {
     cause: 'Undoing a contact’s deletion, on an application’s page, didn’t put it back.',
     words: 'fillfree couldn’t put that contact back. Try again.',
   },
+  jobUnsaved: {
+    code: 'E164',
+    cause:
+      '“Save this job” was pressed in the side panel, and the job the page’s script read wasn’t kept on this device.',
+    words: 'fillfree couldn’t save this job. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
@@ -411,6 +417,18 @@ export const ERRORS = {
     cause:
       'The agent’s run failed on an error that wasn’t its AI’s: a tab gone, storage, the page’s script, or fillfree’s own code.',
     words: 'fillfree couldn’t carry on here, so it stopped. Try again.',
+  },
+  jobUnfound: {
+    code: 'E309',
+    cause:
+      '“Save this job” was pressed in the side panel, and nothing on the page beside it read as a job: no posting data, no heading and no main text. Nothing was kept.',
+    words: 'fillfree couldn’t find a job on this page.',
+  },
+  jobUnread: {
+    code: 'E310',
+    cause:
+      '“Save this job” was pressed in the side panel, and the page’s script didn’t answer, or answered with an error or with something it couldn’t use. Nothing was kept.',
+    words: 'fillfree couldn’t read this page. Reload it and try again.',
   },
   backupRead: {
     code: 'E401',

@@ -5,10 +5,13 @@ import { browser } from 'wxt/browser';
 import { Highlighter, PanelLogo } from '../ui/components/Brand';
 import { Button } from '../ui/components/Button';
 import { EmptyState } from '../ui/components/States';
+import { linkedInJobAddress } from '../page/posting/linkedin-job';
 import type { AgentPanel, AgentShown } from './panel/agent-panel';
 import { AgentView } from './panel/AgentView';
 import type { Application } from './panel/application';
 import { ApplicationView } from './panel/ApplicationView';
+import { AskHere } from './panel/AskHere';
+import type { Saving } from './panel/saving';
 import styles from './panel.module.css';
 
 /**
@@ -29,6 +32,7 @@ export function SidePanel({
   onConnectAi = () => undefined,
   onAllowSite = () => Promise.resolve(false),
   onAllowMicrophone,
+  saving,
 }: {
   notice?: ReactNode;
   /** The panel's side of the page beside it. */
@@ -49,6 +53,8 @@ export function SidePanel({
    * browser can't ask in the side panel. Left out where there's nowhere to send them.
    */
   onAllowMicrophone?: () => void;
+  /** Saving the job open beside the panel where fillfree reads only when asked (SPEC 4.11). */
+  saving?: Saving;
 }) {
   const seen = useSyncExternalStore(application.subscribe, application.seen);
   // Where this browser would hear the person, for the capture cards' "Say it", and their yes to
@@ -107,17 +113,14 @@ export function SidePanel({
           </EmptyState>
         )}
         {applying.state.is === 'ready' && seen.is === 'ask' && (
-          <EmptyState
-            title={
-              <>
-                on LinkedIn, you <Highlighter size="title">start</Highlighter> it.
-              </>
-            }
-            action={{ label: 'Read this form', onPress: () => void application.readHere() }}
-          >
-            {/* The name held together: "Easy" never ends a line without "Apply". */}
-            fillfree reads a form here only when you ask, so open Easy{'\u00a0'}Apply first.
-          </EmptyState>
+          <AskHere
+            // Another job open starts afresh, from whether it's kept.
+            key={`${String(seen.tabId)} ${linkedInJobAddress(seen.page) ?? seen.page}`}
+            tabId={seen.tabId}
+            page={seen.page}
+            saving={saving}
+            onRead={() => void application.readHere()}
+          />
         )}
         {agent !== undefined && applying.state.is !== 'ready' && (
           <AgentView

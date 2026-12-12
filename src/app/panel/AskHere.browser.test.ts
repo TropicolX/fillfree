@@ -1,0 +1,249 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { ERRORS } from '../../errors/errors';
+import { DashboardAddress } from '../../errors/Failure';
+import { SidePanel } from '../SidePanel';
+import type { Application, Seen } from './application';
+import { missingWords } from './JobSaved';
+import type { Saved, SavedJob, Saving } from './saving';
+
+/* Saving a made-up job from the side panel on LinkedIn, where fillfree reads only when asked. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const DASHBOARD = 'chrome-extension://fillfree/dashboard.html';
+const JOB_PAGE = 'https://www.linkedin.com/jobs/view/4100000000/';
+
+const SAVED: SavedJob = {
+  id: 'a1',
+  title: 'Second Officer',
+  company: 'Brightwater Ports',
+  place: 'Rotterdam, Netherlands',
+  pay: { currency: 'EUR', min: 60_000, max: 70_000, per: 'year' },
+};
+
+/** A stand-in for the panel's side of the page, seeing what it's given until told otherwise. */
+function beside(first: Seen) {
+  let seen = first;
+  const listeners = new Set<() => void>();
+  const application = {
+    seen: () => seen,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    start: () => () => undefined,
+    stop: () => undefined,
+    readHere: () => Promise.resolve(),
+  } as unknown as Application;
+  const see = (next: Seen) => {
+    flushSync(() => {
+      seen = next;
+      for (const listener of listeners) listener();
+    });
+  };
+  return { application, see };
+}
+
+/** A stand-in for saving: what's kept, and each save answered when the test says. */
+function savingOf(kept: Readonly<Record<string, string>> = {}) {
+  const looked: string[] = [];
+  const answers: ((saved: Saved) => void)[] = [];
+  const saving: Saving = {
+    keptAt: (at) => {
+      looked.push(at);
+      return Promise.resolve(kept[at]);
+    },
+    save: () =>
+      new Promise((answer) => {
+        answers.push(answer);
+      }),
+  };
+  /** Answers the latest save. */
+  const answer = (saved: Saved) => {
+    answers.at(-1)?.(saved);
+  };
+  return { saving, looked, answers, answer };
+}
+
+const draw = (application: Application, saving: Saving) => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(
+        DashboardAddress.Provider,
+        { value: DASHBOARD },
+        createElement(SidePanel, { application, saving, onAddResume: () => undefined }),
+      ),
+    );
+  });
+};
+
+const asking = (at: string): Seen => ({ is: 'ask', tabId: 7, page: at });
+const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
+const saveButton = () => page.getByRole('button', { name: 'Save this job' });
+
+describe('saving the job open on LinkedIn', () => {
+  it('offers “Save this job” under “Read this form”, and shows the job saved in its place', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const { saving, answers, answer } = savingOf();
+    draw(application, saving);
+
+    await expect.element(saveButton()).toBeVisible();
+    await expect
+      .element(state())
+      .toMatchTextContent(
+        /fillfree reads a page here only when you ask: open Easy.Apply to fill it in, or save the job for later\./,
+      );
+    // The name held together, so "Easy" never ends a line without "Apply".
+    expect(state().element().textContent).toContain('Easy\u00a0Apply');
+    const buttons = state().getByRole('button').elements();
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Read this form',
+      'Save this job',
+    ]);
+
+    await saveButton().click();
+    const pending = page.getByRole('button', { name: 'Saving…' });
+    await expect.element(pending).toBeVisible();
+    // A second press while it saves starts nothing.
+    await pending.click({ force: true });
+    expect(answers).toHaveLength(1);
+
+    answer({ is: 'saved', job: SAVED });
+    const said = page.getByRole('status');
+    await expect.element(said).toMatchTextContent('Saved to your applications.');
+    await expect.element(said).toHaveFocus();
+    const saved = page.getByRole('region', { name: 'Second Officer' });
+    await expect.element(saved.getByRole('heading', { name: 'Second Officer' })).toBeVisible();
+    await expect.element(saved).toMatchTextContent(/Brightwater Ports · Rotterdam, Netherlands/);
+    await expect.element(saved).toMatchTextContent(/€60,000 to €70,000 a year/);
+    await expect.element(saved).not.toMatchTextContent(/couldn’t find/);
+    const open = saved.getByRole('link', { name: 'Open it' });
+    await expect.element(open).toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
+    await expect.element(open).toHaveAttribute('target', '_blank');
+    expect(page.getByRole('button', { name: 'Read this form' }).elements()).toHaveLength(0);
+
+    // The keyboard goes from the line that took focus to "Open it", then "Done".
+    await userEvent.tab();
+    await expect.element(open).toHaveFocus();
+    await userEvent.tab();
+    await expect.element(page.getByRole('button', { name: 'Done' })).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    await expect.element(state()).toMatchTextContent(/In your applications/);
+    await expect
+      .element(state().getByRole('link', { name: 'Open it' }))
+      .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
+    expect(saveButton().elements()).toHaveLength(0);
+    await expect
+      .element(state())
+      .toMatchTextContent(
+        /fillfree reads a form here only when you ask, so open Easy.Apply first\./,
+      );
+  });
+
+  it('names what the job’s page didn’t show, in one line', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const { saving, answer } = savingOf();
+    draw(application, saving);
+    await saveButton().click();
+    answer({ is: 'saved', job: { id: 'a1', title: 'Second Officer', company: '', place: '' } });
+
+    const saved = page.getByRole('region', { name: 'Second Officer' });
+    await expect
+      .element(saved)
+      .toMatchTextContent(/fillfree couldn’t find its company, location or pay on the page\./);
+    expect(missingWords({ ...SAVED, place: '' })).toBe(
+      'fillfree couldn’t find its location on the page.',
+    );
+    const { pay: _, ...unpaid } = SAVED;
+    expect(missingWords({ ...unpaid, company: '' })).toBe(
+      'fillfree couldn’t find its company or pay on the page.',
+    );
+    expect(missingWords(SAVED)).toBeUndefined();
+  });
+
+  it('says a job is in their applications already, from any list it’s open in', async () => {
+    const list = 'https://www.linkedin.com/jobs/search/?currentJobId=4100000000&keywords=officer';
+    const { application } = beside(asking(list));
+    const { saving, looked } = savingOf({ [JOB_PAGE]: 'a1' });
+    draw(application, saving);
+
+    await expect.element(state()).toMatchTextContent(/In your applications/);
+    await expect
+      .element(state().getByRole('link', { name: 'Open it' }))
+      .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
+    expect(saveButton().elements()).toHaveLength(0);
+    expect(looked).toEqual([JOB_PAGE]);
+  });
+
+  it('offers nothing to save where no job is open', async () => {
+    const { application } = beside(asking('https://www.linkedin.com/feed/'));
+    const { saving, looked } = savingOf();
+    draw(application, saving);
+
+    await expect
+      .element(state())
+      .toMatchTextContent(
+        /fillfree reads a form here only when you ask, so open Easy.Apply first\./,
+      );
+    expect(saveButton().elements()).toHaveLength(0);
+    expect(looked).toEqual([]);
+  });
+
+  it('says why nothing was saved, with its code, and saves when tried again', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const { saving, answers, answer } = savingOf();
+    draw(application, saving);
+    await saveButton().click();
+    answer({ is: 'failed', error: ERRORS.jobUnfound });
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toMatchTextContent('fillfree couldn’t find a job on this page.');
+    const report = state().getByRole('link', { name: 'report it' });
+    await expect.element(state()).toMatchTextContent(/code E309 · report it/);
+    await expect
+      .element(report)
+      .toHaveAttribute('href', `${DASHBOARD}#/report?code=E309&site=LinkedIn&step=saving`);
+
+    await saveButton().click();
+    expect(answers).toHaveLength(2);
+    // The words go while it tries again.
+    expect(page.getByRole('alert').elements()).toHaveLength(0);
+    answer({ is: 'saved', job: SAVED });
+    await expect
+      .element(page.getByRole('status'))
+      .toMatchTextContent('Saved to your applications.');
+  });
+
+  it('starts afresh when another job opens, from whether that one is kept', async () => {
+    const { application, see } = beside(asking(JOB_PAGE));
+    const { saving, looked, answer } = savingOf();
+    draw(application, saving);
+    await saveButton().click();
+    answer({ is: 'saved', job: SAVED });
+    await expect.element(page.getByRole('status')).toBeVisible();
+
+    const other = 'https://www.linkedin.com/jobs/search/?currentJobId=4100000001';
+    see(asking(other));
+
+    await expect.element(saveButton()).toBeVisible();
+    expect(page.getByRole('status').elements()).toHaveLength(0);
+    expect(looked).toEqual([JOB_PAGE, 'https://www.linkedin.com/jobs/view/4100000001/']);
+  });
+});

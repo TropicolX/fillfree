@@ -28,6 +28,7 @@ export type SiteName = (typeof SITE_NAMES)[number];
 /** Where in fillfree it went wrong, in fillfree's words, by the key an error's link carries. */
 export const STEPS = {
   form: 'filling the form',
+  saving: 'saving a job',
   queue: 'the queue’s run',
   resume: 'reading your resume',
   ai: 'connecting your AI',
