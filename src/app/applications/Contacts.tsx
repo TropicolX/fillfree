@@ -154,7 +154,7 @@ export function Contacts({
           was === undefined,
           new Error(
             was === undefined
-              ? 'The application is gone from the tracker, or holds 50 already.'
+              ? 'The application is gone from the tracker.'
               : 'The contact is gone from the application, or the application from the tracker.',
           ),
         );

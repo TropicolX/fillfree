@@ -18,11 +18,15 @@ import styles from './application.module.css';
  * What's left to do on an application, on its page: each step a checkbox with its day under it,
  * what's left first; under them a row to add one, its day optional; and last, ticked ones under a
  * disclosure, closed as the page opens. Each step's menu edits it in its row's place, or deletes
- * it with a toast and "Undo". Each change is kept as it's made, and one that can't be leaves the
- * page as it was and says so under the part, with its code. Focus follows a step to where it
+ * it with a toast and "Undo"; an edit whose step goes, as in another tab, shows last in what's
+ * left and is kept as a new one. Each change is kept as it's made, and one that can't be leaves
+ * the page as it was and says so under the part, with its code. Focus follows a step to where it
  * shows; where it no longer shows, it goes to the step that took its place, else the add row,
  * else what's done's toggle.
  */
+
+/** The step being edited, and what's written in it. */
+type Editing = StepDraft & { id: string };
 
 /** A step's change, for focus to follow once the page shows it. */
 interface Follow {
@@ -40,6 +44,11 @@ const placeOf = (step: Step, from: readonly Step[]) => {
 };
 
 const has = (steps: readonly Step[], id: string) => steps.some((each) => each.id === id);
+
+/** What the store keeping nothing means: a step changed that it no longer has, or no record. */
+const STEP_GONE = 'The step is gone from the application, or the application from the tracker.';
+/** What the store adding nothing means: a full list throws, so only the record can be gone. */
+const APPLICATION_GONE = 'The application is gone from the tracker.';
 
 export function NextSteps({
   id,
@@ -60,7 +69,7 @@ export function NextSteps({
   const [words, setWords] = useState('');
   const [due, setDue] = useState('');
   /** The step being edited, and what's written in it. */
-  const [editing, setEditing] = useState<(StepDraft & { id: string }) | undefined>(undefined);
+  const [editing, setEditing] = useState<Editing | undefined>(undefined);
   const part = useRef<HTMLDivElement>(null);
   const panel = useId();
   const follow = useRef<Follow | undefined>(undefined);
@@ -85,11 +94,12 @@ export function NextSteps({
 
   /**
    * Whether a change was kept, said under the part where it wasn't, and logged with why: what was
-   * thrown, or that there's no application to keep it on.
+   * thrown, or what the store keeping nothing means for it, `gone`.
    */
   const kept = async (
     saving: Promise<unknown>,
     log: (cause: unknown) => void,
+    gone: string,
   ): Promise<boolean> => {
     let result: unknown;
     try {
@@ -99,10 +109,10 @@ export function NextSteps({
       setFailed(ERRORS.stepUnsaved);
       return false;
     }
-    const gone = result === false || result === undefined;
-    if (gone) log(new Error('The application is gone from the tracker.'));
-    setFailed(gone ? ERRORS.stepUnsaved : undefined);
-    return !gone;
+    const none = result === false || result === undefined;
+    if (none) log(new Error(gone));
+    setFailed(none ? ERRORS.stepUnsaved : undefined);
+    return !none;
   };
 
   const tick = (step: Step, on: boolean, at: number, from: readonly Step[]) => {
@@ -115,10 +125,14 @@ export function NextSteps({
       instead: placeOf(step, from),
     };
     const { doneAt: _doneAt, ...rest } = step;
-    void kept(changes.replace(id, 'steps', on ? { ...rest, doneAt: at } : rest), (cause) => {
-      if (on) logger.error('Applications: a next step couldn’t be ticked', cause);
-      else logger.error('Applications: a next step couldn’t be unticked', cause);
-    }).then((saved) => {
+    void kept(
+      changes.replace(id, 'steps', on ? { ...rest, doneAt: at } : rest),
+      (cause) => {
+        if (on) logger.error('Applications: a next step couldn’t be ticked', cause);
+        else logger.error('Applications: a next step couldn’t be unticked', cause);
+      },
+      STEP_GONE,
+    ).then((saved) => {
       if (!saved) follow.current = undefined;
     });
   };
@@ -139,6 +153,7 @@ export function NextSteps({
       (cause) => {
         logger.error('Applications: a next step couldn’t be added', cause);
       },
+      APPLICATION_GONE,
     ).then((saved) => {
       if (saved) return;
       setWords((typed) => (typed === '' ? written : typed));
@@ -146,25 +161,29 @@ export function NextSteps({
     });
   };
 
-  /** Closes a step's edit, focus going back to its box. */
-  const close = (step: Step) => {
-    follow.current = { id: step.id, shows: () => true };
+  /** Closes a step's edit, focus going back to its box, or the add row where it's gone. */
+  const close = (step: string) => {
+    follow.current = { id: step, shows: () => true };
     setEditing(undefined);
   };
 
   /**
    * Keeps a step's edit, closed at once; where it can't be kept, it opens again with what was
-   * written. Saved with nothing changed, it only closes.
+   * written. Saved with nothing changed, it only closes; with its step gone, it's added.
    */
-  const save = (step: Step, draft: StepDraft) => {
+  const save = (step: Step | undefined, draft: Editing) => {
     const written = draft.words.trim();
     if (written === '') {
-      setEditing({ id: step.id, ...draft, error: 'Write the step.' });
+      setEditing({ ...draft, error: 'Write the step.' });
       return;
     }
     const day = draft.due;
+    if (step === undefined) {
+      addInstead(draft, written);
+      return;
+    }
     if (written === step.words && day === (step.due ?? '')) {
-      close(step);
+      close(step.id);
       return;
     }
     follow.current = {
@@ -185,10 +204,32 @@ export function NextSteps({
       (cause) => {
         logger.error('Applications: a next step couldn’t be changed', cause);
       },
+      STEP_GONE,
     ).then((saved) => {
       if (saved) return;
       follow.current = undefined;
       setEditing((open) => open ?? { id: step.id, words: draft.words, due: day });
+    });
+  };
+
+  /** Keeps an edit whose step is gone as a new step, focus going to the add row. */
+  const addInstead = (draft: Editing, written: string) => {
+    const day = draft.due;
+    close(draft.id);
+    void kept(
+      changes.add(id, 'steps', {
+        words: written,
+        ...(day === '' ? {} : { due: day }),
+        at: Date.now(),
+      }),
+      (cause) => {
+        logger.error('Applications: a next step couldn’t be added', cause);
+      },
+      APPLICATION_GONE,
+    ).then((saved) => {
+      if (saved) return;
+      follow.current = undefined;
+      setEditing((open) => open ?? { id: draft.id, words: draft.words, due: day });
     });
   };
 
@@ -231,22 +272,30 @@ export function NextSteps({
     showToast({ text: 'Next step deleted.', undo });
   };
 
+  // One edit is open at a time: in its step's place, or last in what's left where its step is
+  // gone, as in another tab, so it has no row to show in.
+  const edited = editing === undefined ? undefined : steps.find((each) => each.id === editing.id);
+  const edit = editing !== undefined && (
+    <StepEdit
+      key={editing.id}
+      id={editing.id}
+      draft={editing}
+      onChange={(next) => {
+        setEditing({ id: editing.id, ...next });
+      }}
+      onSave={() => {
+        save(edited, editing);
+      }}
+      onCancel={() => {
+        close(editing.id);
+      }}
+    />
+  );
+  const lost = editing !== undefined && edited === undefined;
+
   const row = (step: Step, from: readonly Step[]) =>
     editing?.id === step.id ? (
-      <StepEdit
-        key={step.id}
-        id={step.id}
-        draft={editing}
-        onChange={(draft) => {
-          setEditing({ id: step.id, ...draft });
-        }}
-        onSave={() => {
-          save(step, editing);
-        }}
-        onCancel={() => {
-          close(step);
-        }}
-      />
+      edit
     ) : (
       <StepRow
         key={step.id}
@@ -265,10 +314,13 @@ export function NextSteps({
 
   return (
     <div ref={part} className={styles['steps']}>
-      {todo.length === 0 ? (
+      {todo.length === 0 && !lost ? (
         <p className={styles['none']}>Nothing next yet.</p>
       ) : (
-        <ul className={styles['stepList']}>{todo.map((step) => row(step, todo))}</ul>
+        <ul className={styles['stepList']}>
+          {todo.map((step) => row(step, todo))}
+          {lost && edit}
+        </ul>
       )}
       {steps.length >= MOST_STEPS ? (
         <p className={styles['none']}>An application keeps up to 100 next steps.</p>

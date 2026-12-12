@@ -304,6 +304,22 @@ describe('an application’s contacts', () => {
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('logs a contact the store has no application to add to as the application gone', async () => {
+    show({ add: () => () => Promise.resolve(undefined) });
+
+    await opener().click();
+    await named('Name').fill('Ada Okafor');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(named('Name')).toHaveValue('Ada Okafor');
+    expect(logged).toEqual([
+      {
+        level: 'error',
+        message: 'Applications: a contact couldn’t be added',
+        cause: 'The application is gone from the tracker.',
+      },
+    ]);
+  });
+
   it('says it keeps up to 50 in place of "Add a contact", once it has 50', async () => {
     show({
       contacts: Array.from({ length: 50 }, (_, at) => ({
