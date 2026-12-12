@@ -29,12 +29,25 @@ import { sayingOf, theirWords, type Answering } from './write';
 export const Rewrites = z.object({ sentences: z.array(z.string()) });
 export type Rewrites = z.infer<typeof Rewrites>;
 
-export const REWRITE_SYSTEM = [
-  'You rewrite single sentences from an answer to a question on a job application, written in the applicant’s voice. Each sentence reads as if a machine wrote it, opens as another of their answers did, says they did more than they told fillfree, or tells a job they’ve left as if they’re still there, for the reason given beside it.',
-  'Rewrite each sentence so it no longer does that, and change nothing else: the same meaning, the same facts, numbers and names, the same claim, never a stronger one (if they helped, they helped), and the same person speaking, saying no more of their gender than the sentence does. Keep their words where you can, in plain everyday words as they would say them, in the language the answer is written in.',
-  'Each rewrite is one sentence about as long as the one it replaces. No buzzwords (passionate, leverage, fast-paced, thrive, synergy), no exclamation marks, no dashes, and no lists of three.',
-  'The whole answer is given so you can see where each sentence sits, and where a sentence says they did more, what they told fillfree of what they did. Reply with one rewrite for each numbered sentence, in order.',
-].join(' ');
+/** What a rewrite's sentences are from, as its request names the whole and the part. */
+const OF_WORDS = {
+  answer: { whole: 'an answer to a question on a job application', it: 'answer' },
+  letter: { whole: 'a cover letter for a job', it: 'letter' },
+} as const;
+export type RewriteOf = keyof typeof OF_WORDS;
+
+/** What the request that rewrites tell-tale sentences asks, of an answer's or a letter's. */
+export function rewriteSystem(of: RewriteOf): string {
+  const { whole, it } = OF_WORDS[of];
+  return [
+    `You rewrite single sentences from ${whole}, written in the applicant’s voice. Each sentence reads as if a machine wrote it, opens as another of their answers did, says they did more than they told fillfree, or tells a job they’ve left as if they’re still there, for the reason given beside it.`,
+    `Rewrite each sentence so it no longer does that, and change nothing else: the same meaning, the same facts, numbers and names, the same claim, never a stronger one (if they helped, they helped), and the same person speaking, saying no more of their gender than the sentence does. Keep their words where you can, in plain everyday words as they would say them, in the language the ${it} is written in.`,
+    'Each rewrite is one sentence about as long as the one it replaces. No buzzwords (passionate, leverage, fast-paced, thrive, synergy), no exclamation marks, no dashes, and no lists of three.',
+    `The whole ${it} is given so you can see where each sentence sits, and where a sentence says they did more, what they told fillfree of what they did. Reply with one rewrite for each numbered sentence, in order.`,
+  ].join(' ');
+}
+
+export const REWRITE_SYSTEM = rewriteSystem('answer');
 
 /** What each reason asks of the rewrite, as the request says it. */
 const WHY_WORDS: Readonly<Record<TellTale, string>> = {
@@ -71,12 +84,13 @@ function whyWords(why: TellTale, words: string, theirs: string): string {
 /**
  * The one light request that rewrites a draft's tripped sentences. `theirs` is what they gave the
  * request that wrote it, sent again only where a sentence claims more than it, so the rewrite can
- * say what they did as they said it.
+ * say what they did as they said it. `of` is what the draft is: an answer, or a cover letter.
  */
 export function rewriteTask(
   draft: string,
   tripped: readonly Tripped[],
   theirs = '',
+  of: RewriteOf = 'answer',
 ): Task<Rewrites> {
   const listed = tripped
     .map(
@@ -92,7 +106,7 @@ export function rewriteTask(
   ].join('\n');
   const claims = theirs !== '' && tripped.some(({ why }) => why.includes('a stronger claim'));
   const pages = [
-    { source: 'the whole answer, as written', text: draft },
+    { source: `the whole ${OF_WORDS[of].it}, as written`, text: draft },
     ...(claims ? [{ source: 'what they told fillfree, of what they did', text: theirs }] : []),
   ];
   const size = pages.reduce((sum, { text }) => sum + text.length, listed.length);
@@ -101,7 +115,7 @@ export function rewriteTask(
     needs: { structured: true, inputTokens: 400 + Math.ceil(size / 3) },
     async run(provider, signal) {
       const answer = await provider.structured({
-        messages: buildMessages({ system: REWRITE_SYSTEM, task, pages }),
+        messages: buildMessages({ system: rewriteSystem(of), task, pages }),
         name: 'rewrites',
         schema: Rewrites,
         ...(signal === undefined ? {} : { signal }),

@@ -106,10 +106,31 @@ describe('a cover letter written by their AI (SPEC 4.6)', () => {
     let asked = false;
     const none = await writeLetter({ ...OF, profile: empty, profiles: [empty] }, () => {
       asked = true;
-      return Promise.resolve({ paragraphs: [] });
+      return Promise.reject(new Error('Never asked.'));
     });
     expect(none).toBe(undefined);
     expect(asked).toBe(false);
+  });
+
+  it('rewrites its tell-tales first, and checks the words it keeps', async () => {
+    const provider = scriptedProvider([
+      {
+        value: {
+          paragraphs: [
+            { from: 'J1', words: 'I plan delivery routes — and cut fuel costs by 30%.' },
+          ],
+        },
+      },
+      { value: { sentences: ['I plan delivery routes, and I cut fuel costs by 30%.'] } },
+    ]);
+    const letter = await writeLetter(OF, async (task) => (await task.run(provider)).value);
+    expect(letter?.paragraphs).toEqual([
+      {
+        words: 'I plan delivery routes, and I cut fuel costs by 30%.',
+        from: { part: 'job', id: 'x1' },
+        flags: [{ kind: 'figure', what: '30%' }],
+      },
+    ]);
   });
 
   it('fails as its request does, as they asked for it', async () => {

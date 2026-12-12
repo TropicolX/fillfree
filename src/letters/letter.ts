@@ -1,14 +1,15 @@
 import { compared, flat, within } from '../ai/backed';
 import { findPlantedInstructions, type PlantedInstruction } from '../ai/planted-instructions';
-import type { Task } from '../ai/run-task';
 import { asksOf, type Term } from '../jobs/fit/asks';
 import type { Profile } from '../profiles/profile';
 import type { Item } from '../tailoring/changes';
 import { MOST_PLANTED } from '../tailoring/tailor';
 import type { Flag } from '../tailoring/traced';
 import { type Place, truthAt, truthOfThem } from '../tailoring/truth';
+import type { Ask } from '../writing/rewrite';
 import { flagsIn, type Held } from './held';
 import { letterRequest, type LetterOf, type ModelLetter, type Sent } from './request';
+import { withoutTellTales } from './tell-tales';
 
 /*
  * A cover letter's paragraphs (SPEC 4.6): written by their AI in one request (`letterRequest`),
@@ -62,7 +63,7 @@ const namedIn = (sentence: string, { experience, projects }: Profile): Place[] =
 };
 
 /** Where a paragraph from one job, project or story sits: none for the others. */
-function sourceOf(from: From): Place | undefined {
+function sourceOf(from: From): Item | undefined {
   switch (from.part) {
     case 'story':
       return from.under;
@@ -106,40 +107,52 @@ function heldFor(from: From, of: LetterOf, posting: string, terms: readonly Term
   };
 }
 
+/** A paragraph with words before it's checked: as one block, with what it's from. */
+type Kept = Omit<Paragraph, 'flags'>;
+
 /**
  * What of their AI's letter fillfree keeps: each paragraph with words, as one block, in order,
- * with what it's from and its flags. A paragraph that names nothing sent is held to all that's
- * known; none is cut, nor the letter, which says its length where it's shown.
+ * with what it's from. A paragraph that names nothing sent is from the profile as a whole; none
+ * is cut, nor the letter, which says its length where it's shown.
  */
-export function checkedLetter(
-  found: ModelLetter,
-  sent: Sent,
-  of: LetterOf,
-  terms: readonly Term[],
-): Paragraph[] {
-  return found.paragraphs.flatMap(({ from: said, words }) => {
+export function paragraphsOf(found: ModelLetter, sent: Sent): Kept[] {
+  return found.paragraphs.flatMap(({ from, words }) => {
     const kept = flat(words);
-    if (kept === '') return [];
-    const from = fromOf(said, sent);
-    return [{ words: kept, from, flags: flagsIn(kept, heldFor(from, of, sent.posting, terms)) }];
+    return kept === '' ? [] : [{ words: kept, from: fromOf(from, sent) }];
   });
 }
 
+/** A paragraph with what in it isn't true where it's from (`heldFor`). */
+export const checked = (
+  { words, from }: Kept,
+  of: LetterOf,
+  posting: string,
+  terms: readonly Term[],
+): Paragraph => ({ words, from, flags: flagsIn(words, heldFor(from, of, posting, terms)) });
+
 /**
- * A letter written by their AI (`ask`, run where they chose to) and checked (`checkedLetter`).
- * Undefined where there's nothing of theirs to write from, and nothing is asked. A request that
+ * A letter written by their AI (`ask`, run where they chose to), its tell-tales rewritten in a
+ * light request (`withoutTellTales`) and each paragraph then checked (`checked`). Undefined where
+ * there's nothing of theirs to write from, and nothing is asked. A request to write it that
  * fails, fails here: they asked, so they're told.
  */
-export async function writeLetter(
-  of: LetterOf,
-  ask: (task: Task<ModelLetter>) => Promise<ModelLetter>,
-): Promise<Letter | undefined> {
+export async function writeLetter(of: LetterOf, ask: Ask): Promise<Letter | undefined> {
   const request = letterRequest(of);
   if (request === undefined) return undefined;
+  const { posting } = request.sent;
   const terms = asksOf(of.job, of.parts)?.terms ?? [];
-  const paragraphs = checkedLetter(await ask(request.task), request.sent, of, terms);
-  const planted = findPlantedInstructions([
-    { source: 'job posting', text: request.sent.posting },
-  ]).slice(0, MOST_PLANTED);
+  const kept = paragraphsOf(await ask(request.task), request.sent);
+  const drafted = kept.map(({ words, from }) => {
+    const at = sourceOf(from);
+    return { words, ...(at === undefined ? {} : { at }) };
+  });
+  const words = await withoutTellTales(drafted, of.profile, request.sent, ask);
+  const paragraphs = kept.map((paragraph, at) =>
+    checked({ ...paragraph, words: words[at] ?? paragraph.words }, of, posting, terms),
+  );
+  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]).slice(
+    0,
+    MOST_PLANTED,
+  );
   return { paragraphs, planted };
 }
