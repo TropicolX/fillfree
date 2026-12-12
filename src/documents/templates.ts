@@ -10,31 +10,32 @@ import type { TemplateId } from './template-ids';
 import { timeline } from './timeline';
 import type { Typeface } from './typefaces';
 
-/**
- * A resume template: its name, as the Documents page shows it, the typeface it's set in, and how
- * it sets a profile in that typeface's faces.
- */
+/** How a template sets a profile, in the faces of each typeface it uses. */
+export type SetTemplate = (profile: Profile, faces: FacesByTypeface) => SetResume;
+
+/** A resume template: its name, as the Documents page shows it, and how it sets a profile. */
 export interface Template {
   readonly name: string;
-  readonly typeface: Typeface;
-  readonly set: (profile: Profile, faces: Faces) => SetResume;
+  readonly set: SetTemplate;
 }
+
+/** Each typeface's faces, for a template to set a profile in those it uses. */
+export type FacesByTypeface = Readonly<Record<Typeface, Faces>>;
+
+/** A template set in one typeface's faces. */
+const setIn =
+  (typeface: Typeface, set: (profile: Profile, faces: Faces) => SetResume): SetTemplate =>
+  (profile, faces) =>
+    set(profile, faces[typeface]);
 
 /** Every template, by its id. */
 export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
-  plain: { name: 'Plain', typeface: 'inter', set: plain },
-  banner: { name: 'Banner', typeface: 'inter', set: banner },
-  timeline: { name: 'Timeline', typeface: 'inter', set: timeline },
-  classic: { name: 'Classic', typeface: 'source-serif', set: classic },
-  compact: { name: 'Compact', typeface: 'inter', set: compact },
-  spacious: { name: 'Spacious', typeface: 'inter', set: spacious },
-  accent: { name: 'Accent', typeface: 'inter', set: accent },
-  capitals: { name: 'Capitals', typeface: 'inter', set: capitals },
+  plain: { name: 'Plain', set: setIn('inter', plain) },
+  banner: { name: 'Banner', set: setIn('inter', banner) },
+  timeline: { name: 'Timeline', set: setIn('inter', timeline) },
+  classic: { name: 'Classic', set: setIn('source-serif', classic) },
+  compact: { name: 'Compact', set: setIn('inter', compact) },
+  spacious: { name: 'Spacious', set: setIn('inter', spacious) },
+  accent: { name: 'Accent', set: setIn('inter', accent) },
+  capitals: { name: 'Capitals', set: setIn('inter', capitals) },
 };
-
-/** Each typeface's faces, for every template to be set in its own. */
-export type FacesByTypeface = Readonly<Record<Typeface, Faces>>;
-
-/** The faces `template` is set in. */
-export const facesFor = (faces: FacesByTypeface, template: TemplateId): Faces =>
-  faces[TEMPLATES[template].typeface];

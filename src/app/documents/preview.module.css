@@ -10,7 +10,7 @@
   text-rendering: geometricprecision;
 }
 
-/* The page's typeface, as its faces say (`document-fonts.css`). */
+/* A run's typeface, as its face's (`document-fonts.css`). */
 .inter {
   font-family: 'fillfree document', sans-serif;
 }

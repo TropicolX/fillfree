@@ -1,7 +1,7 @@
 import { Label, RadioButton, RadioField, RadioGroup } from 'react-aria-components';
 import type { Page, Paper } from '../../documents/pages';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
-import { facesFor, TEMPLATES, type FacesByTypeface } from '../../documents/templates';
+import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import { PagePreview } from './PagePreview';
 import styles from './template-picker.module.css';
 
@@ -10,7 +10,7 @@ interface TemplatePickerProps {
   readonly chosen: TemplateId | null;
   /** Each template's first page of the resume, once it's set; a blank sheet until then. */
   readonly firsts: Readonly<Partial<Record<TemplateId, Page>>>;
-  /** Every typeface's faces, each template's page drawn in its own; none while the page loads. */
+  /** Every typeface's faces, for each template's page to be drawn in; none while the page loads. */
   readonly faces?: FacesByTypeface;
   /** The paper a blank sheet stands for. */
   readonly paper: Paper;
@@ -47,7 +47,7 @@ export function TemplatePicker({ chosen, firsts, faces, paper, onChoose }: Templ
                   {first === undefined || faces === undefined ? (
                     <Blank paper={paper} />
                   ) : (
-                    <PagePreview page={first} faces={facesFor(faces, id)} />
+                    <PagePreview page={first} faces={faces} />
                   )}
                   <span className={styles['badge']} aria-hidden="true">
                     <svg viewBox="0 0 24 24">

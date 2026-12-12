@@ -113,9 +113,11 @@ async function coloured(bytes: Uint8Array): Promise<boolean> {
     await task.destroy();
   }
 }
-/** The first family `svg` is drawn in, as the browser has it. */
+/** The first family the name on page `svg` is drawn in, as the browser has it. */
 const familyOf = (svg: Element) =>
-  (getComputedStyle(svg).fontFamily.split(',')[0] ?? '').replace(/["']/g, '').trim();
+  (getComputedStyle(svg.querySelector('text') ?? svg).fontFamily.split(',')[0] ?? '')
+    .replace(/["']/g, '')
+    .trim();
 
 /** The fonts a PDF embeds, by name, without the prefix of a subset's name. */
 async function fontsOf(bytes: Uint8Array): Promise<string[]> {
