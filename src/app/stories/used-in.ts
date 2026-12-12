@@ -44,14 +44,3 @@ export async function usedIn(
   );
   return named.flat().sort((a, b) => b.at - a.at);
 }
-
-/** When a story was used: "4 Dec", with the year where it isn't this one ("4 Dec 2025"). */
-export function usedOn(at: number, now: number, locale?: string): string {
-  const then = new Date(at);
-  const thisYear = then.getFullYear() === new Date(now).getFullYear();
-  return then.toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'short',
-    ...(thisYear ? {} : { year: 'numeric' }),
-  });
-}

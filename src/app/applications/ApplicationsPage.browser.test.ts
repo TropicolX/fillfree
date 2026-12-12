@@ -11,6 +11,7 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import type { Live } from '../live';
 import type { AllowanceToday } from './allowance-words';
 import { ApplicationsPage } from './ApplicationsPage';
+import type { Card } from './board';
 import type { Standing } from '../../bank/standing';
 import type { StartAsking } from './BeforeStart';
 import type { QueueActions } from './queue-actions';
@@ -170,6 +171,7 @@ function show(
         { value: { step: 'applications' } },
         createElement(ApplicationsPage, {
           queue: fixed(lined),
+          board: fixed<readonly Card[]>([]),
           control,
           actions,
           asking,
@@ -223,6 +225,7 @@ describe('the Applications page', () => {
       root?.render(
         createElement(ApplicationsPage, {
           queue: fixed([queued('1', 'Fleet Planner', { state: 'running', notBefore: NOW + 300 })]),
+          board: fixed<readonly Card[]>([]),
           control: switching({ on: true }).control,
           actions: goingOn().actions,
           asking: askingOf().asking,
@@ -440,6 +443,7 @@ describe('the Applications page', () => {
       root?.render(
         createElement(ApplicationsPage, {
           queue,
+          board: fixed<readonly Card[]>([]),
           control: switching({ on: true }).control,
           actions: goingOn().actions,
           asking: askingOf().asking,

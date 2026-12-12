@@ -16,14 +16,23 @@ export interface Live<T> {
  * Reads `query` while anyone's showing it, and again as what it read changes. A live query that
  * fails is over for good (the database closed under the page, as an update does), so it's
  * started again a moment later while anyone still is, rather than left showing its last value.
+ * Until a read first succeeds, a failed one shows `failed` where there's one, not `initial`.
  */
 export function live<T>(
   query: () => Promise<T>,
   initial: T,
-  /** How long after a failed read it's read again, in milliseconds. */
-  retry = 1_000,
+  {
+    retry = 1_000,
+    failed,
+  }: {
+    /** How long after a failed read it's read again, in milliseconds. */
+    retry?: number;
+    /** What's shown while the reads fail, before one has succeeded. */
+    failed?: { value: T };
+  } = {},
 ): Live<T> {
   let value = initial;
+  let readOnce = false;
   const listeners = new Set<() => void>();
   const read = liveQuery(query);
   let watching: { unsubscribe: () => void } | undefined;
@@ -31,10 +40,15 @@ export function live<T>(
     watching = read.subscribe({
       next: (next) => {
         value = next;
+        readOnce = true;
         for (const each of listeners) each();
       },
       error: () => {
         watching = undefined;
+        if (failed !== undefined && !readOnce && value !== failed.value) {
+          value = failed.value;
+          for (const each of listeners) each();
+        }
         setTimeout(() => {
           if (listeners.size > 0 && watching === undefined) watch();
         }, retry);

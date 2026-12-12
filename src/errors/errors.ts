@@ -298,6 +298,11 @@ export const ERRORS = {
     cause: 'A cover letter couldn’t be set in the template chosen, to show it as it prints.',
     words: 'fillfree couldn’t show your letter as it prints. Reload the page to try again.',
   },
+  applicationsUnread: {
+    code: 'E153',
+    cause: 'The tracker’s records of their applications couldn’t be read, to show its board.',
+    words: 'fillfree couldn’t read your applications. Reload the page to try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

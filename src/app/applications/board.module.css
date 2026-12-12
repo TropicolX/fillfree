@@ -1,0 +1,86 @@
+/*
+ * The tracker's board on the Applications page: a well of the canvas for each stage, set into the
+ * page's panel, each a column of cards on the panel's colour.
+ */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+/* A count after a heading, as "Applied 4" says it. */
+.count {
+  color: var(--panel-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wider than the page, it scrolls sideways inside its section, the column at the edge cut. */
+.board {
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* As tall as the tallest, so one with nothing in it still has room for a card. */
+.column {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: var(--board-column-width);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+}
+
+.columnTitle {
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-hairline) solid var(--panel-divider);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.cardTitle {
+  margin: 0;
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+.company,
+.day {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+/* The day stands apart from who it's for. */
+.day {
+  margin-top: var(--space-1);
+}
