@@ -6,7 +6,8 @@ import { putRecord, readStore } from './storage';
 /*
  * A job's cover letter page in the built dashboard, with no AI connected: its address opens it,
  * the letter is theirs to write, and what they type is kept, so the page opened again has it;
- * and the letter as it prints, in their resume's template, saved as a PDF and a Word file.
+ * the letter as it prints, in their resume's template, saved as a PDF and a Word file; and the
+ * way to it from the job's detail, and back.
  */
 
 const JOB = {
@@ -143,4 +144,42 @@ test('a job’s cover letter prints in their resume’s template, and saves as P
   expect(word.suggestedFilename()).toBe(`${named}.docx`);
   const wordBytes = await readFile(await word.path());
   expect(wordBytes.subarray(0, 2).toString('latin1')).toBe('PK');
+});
+
+test('a job’s detail leads to its cover letter, and says how long it is once written', async ({
+  page,
+  extensionId,
+}) => {
+  const asking = {
+    ...POSTING,
+    parts: [
+      ...POSTING.parts,
+      { headings: ['How to apply'], lines: ['Send a CV and a cover letter.'] },
+    ],
+  };
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', JOB);
+  await putRecord(page, 'fillfree', 'postings', asking);
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs/job-1`);
+  await page.reload();
+
+  const wayIn = page.getByRole('region', { name: 'Your cover letter for this job' });
+  await expect(wayIn).toContainText('Its posting asks for one.');
+  await expect(wayIn).toContainText('Write it yourself, set as your resume is.');
+  await wayIn.getByRole('link', { name: 'Write my cover letter' }).click();
+  await expect(page).toHaveURL(/#\/documents\/job-1\/letter$/u);
+  await page
+    .getByRole('textbox', { name: 'Paragraph 1' })
+    .fill('I run the tidal modelling for our night sailings.');
+
+  // Back at once: what they typed is kept as they leave, and the detail waits for it.
+  await page.getByRole('link', { name: 'Back to the job' }).click();
+  await expect(wayIn).toContainText('Written for this job, 9 words.');
+  await wayIn.getByRole('link', { name: 'Open your cover letter' }).click();
+  await expect(page).toHaveURL(/#\/documents\/job-1\/letter$/u);
+  await expect(page.getByRole('textbox', { name: 'Paragraph 1' })).toHaveValue(
+    'I run the tidal modelling for our night sailings.',
+  );
 });

@@ -13,6 +13,7 @@ import type { BankEntry } from '../../bank/entry';
 import { readKey } from '../../jobs/fit/kept-reads';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
+import { asksForLetter } from '../../letters/asks-for-letter';
 import { type Frame, frameOf } from '../../letters/frame';
 import {
   KeptLetter,
@@ -36,6 +37,7 @@ import type { Profile } from '../../profiles/profile';
 import type { NewDraftChange } from '../../writing/draft-change';
 import type { Ask } from '../../writing/rewrite';
 import type { Changed } from '../../writing/write';
+import { wordCountOf } from './letter-words';
 
 /*
  * A cover letter for a job, for its page: as they left it, or its frame from code and a paragraph
@@ -65,6 +67,17 @@ export interface LetterHere {
   writing?: Promise<KeptLetter>;
   /** The paragraphs being written again now, by where they are. */
   rewriting: ReadonlyMap<number, Promise<KeptParagraph>>;
+}
+
+/** What a job's detail says of its letter, for the profile in use. */
+export interface LetterWayIn {
+  profileId: string;
+  /** The letter kept for the job, where one is. */
+  kept?: KeptLetter;
+  /** What asking their AI to write it would be, where none is kept and an AI of theirs can. */
+  offer?: Offer;
+  /** Whether its posting asks for a cover letter. */
+  asked: boolean;
 }
 
 export interface Letters {
@@ -105,6 +118,11 @@ export interface Letters {
   ) => Promise<boolean>;
   /** Keeps a letter as it was before it was written again, as Undo does; false where it can't. */
   restore: (letter: KeptLetter) => Promise<boolean>;
+  /**
+   * What a job's detail says of its letter, for the profile in use, without keeping anything:
+   * none where there's nothing to write to.
+   */
+  wayIn: (jobId: string) => Promise<LetterWayIn | undefined>;
 }
 
 /** A paragraph that couldn’t be kept in its place, logged; it’s still theirs for this visit. */
@@ -444,5 +462,28 @@ export function letters({
         if (restored) await learning(letter.jobId, letter.profileId);
         return restored;
       }),
+
+    wayIn: async (jobId) => {
+      const read = await letterOf(jobId);
+      if (read === undefined) return undefined;
+      // What they typed is kept as they leave the letter's page, so it's waited for here.
+      await changing.get(readKey(jobId, read.of.profile.id));
+      const found = await kept.of(jobId, read.of.profile, read.stamp);
+      // A letter with none of their words yet is still to write, as the detail says it.
+      const written =
+        found !== undefined && wordCountOf(found.letter.paragraphs.map(({ words }) => words)) > 0;
+      // Priced as the letter's page prices it; why there's no offer is said there.
+      const request = written ? undefined : letterRequest(await told(read.of));
+      const routed =
+        request === undefined
+          ? undefined
+          : await offerOrWhy(request.task.needs, LETTER_OUTPUT_TOKENS, { ais, models });
+      return {
+        profileId: read.of.profile.id,
+        ...(found === undefined ? {} : { kept: found.letter }),
+        ...(routed !== undefined && 'offer' in routed ? { offer: routed.offer } : {}),
+        asked: asksForLetter(read.of.parts),
+      };
+    },
   };
 }
