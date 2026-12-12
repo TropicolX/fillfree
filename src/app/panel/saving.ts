@@ -1,5 +1,8 @@
+import { NoRouteError, type Task } from '../../ai/run-task';
 import { ERRORS, type ErrorEntry } from '../../errors/errors';
 import type { Pay } from '../../jobs/facts';
+import type { Job } from '../../jobs/job';
+import { withPlaceAndPay, type ModelPlaceAndPay } from '../../jobs/place-and-pay';
 import { logger } from '../../lib/logger';
 import type { JobOnPage } from '../../page/posting/job';
 import type { AppDb } from '../../storage/db';
@@ -49,14 +52,59 @@ export interface Posting {
 /** What the page's script reads of the job open on it. */
 type Read = (tabId: number, frame?: string) => Promise<Posting>;
 
+/** Runs the request for a job's place and pay on their AI (`runOnYourAi`). */
+export type AskPlaceAndPay = (task: Task<ModelPlaceAndPay>) => Promise<ModelPlaceAndPay>;
+
 /**
- * Reads a job with `read` and keeps it, with its posting and an application at Saved. Each way it
- * fails is logged with its cause, under `who` asked, and said with its own words.
+ * The job with the place or pay their AI read where the page gave none (`withPlaceAndPay`); as it
+ * was with no AI of theirs, or where theirs failed, which is logged with its cause.
+ */
+async function filledIn(job: JobOnPage, ask: AskPlaceAndPay, who: string): Promise<JobOnPage> {
+  try {
+    return await withPlaceAndPay(job, ask);
+  } catch (error) {
+    if (error instanceof NoRouteError) {
+      logger.info(`${who}: no AI of theirs read its place and pay (${error.reason})`);
+    } else {
+      logger.warn(`${who}: their AI didn’t read its place and pay, kept without them`, error);
+    }
+    return job;
+  }
+}
+
+/**
+ * The job with the place and pay kept for it already, where the page gave none now: saved again, a
+ * job keeps what an earlier save found, as their AI may not answer this time. Where what's kept
+ * can't be read, it's as the page gave it, and keeping it says why it fails.
+ */
+async function withKept(db: AppDb, job: JobOnPage, address: string): Promise<JobOnPage> {
+  if (job.place !== '' && job.facts.pay !== undefined) return job;
+  let kept: Job | undefined;
+  try {
+    const jobId = (await savedFor(db, address))?.jobId;
+    kept = jobId === undefined ? undefined : await db.jobs.get(jobId);
+  } catch {
+    return job;
+  }
+  if (kept === undefined) return job;
+  const pay = job.facts.pay ?? kept.pay;
+  return {
+    ...job,
+    place: job.place === '' ? kept.place : job.place,
+    facts: { ...job.facts, ...(pay === undefined ? {} : { pay }) },
+  };
+}
+
+/**
+ * Reads a job with `read` and keeps it, with its posting and an application at Saved, and the place
+ * and pay their AI read where neither the page nor an earlier save gave them (`ask`). Each way it fails is logged with its
+ * cause, under `who` asked, and said with its own words.
  */
 export async function saveRead(
   db: AppDb,
   read: () => Promise<Posting>,
   who: string,
+  ask?: AskPlaceAndPay,
 ): Promise<Saved> {
   let posting: Posting;
   try {
@@ -65,11 +113,13 @@ export async function saveRead(
     logger.warn(`${who}: ${ERRORS.jobUnread.code}, the page didn’t read its job`, error);
     return { is: 'failed', error: ERRORS.jobUnread };
   }
-  const { job, address } = posting;
-  if (job === undefined) {
+  const { address } = posting;
+  if (posting.job === undefined) {
     logger.info(`${who}: ${ERRORS.jobUnfound.code}, nothing on the page read as a job`);
     return { is: 'failed', error: ERRORS.jobUnfound };
   }
+  const known = await withKept(db, posting.job, address);
+  const job = ask === undefined ? known : await filledIn(known, ask, who);
   try {
     const kept = await saveJob(db, { job, address });
     return {
@@ -88,12 +138,12 @@ export async function saveRead(
   }
 }
 
-/** Saving into `db`, with `read` asking the page's script. */
-export function savingIn(db: AppDb, read: Read): Saving {
+/** Saving into `db`, with `read` asking the page's script and `ask` their AI. */
+export function savingIn(db: AppDb, read: Read, ask?: AskPlaceAndPay): Saving {
   return {
     keptAt: async (page) => (await savedFor(db, page))?.id,
     whyAt: async (page) => (await savedFor(db, page))?.why,
-    save: (tabId, frame) => saveRead(db, () => read(tabId, frame), 'Side panel'),
+    save: (tabId, frame) => saveRead(db, () => read(tabId, frame), 'Side panel', ask),
     keepWhy: async (id, why) => {
       // A line past what an application holds is cut, never refused.
       const fits = why && { drew: why.drew, line: why.line.trim().slice(0, MOST_WHY_LINE) };

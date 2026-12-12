@@ -16,16 +16,21 @@ const FEWEST_PASSAGE_WORDS = 3;
 
 /**
  * The text's own words for a passage copied from it, where it's there word for word (spacing,
- * case, curly quotes and dashes aside) and long enough to prove it; else none.
+ * case, curly quotes and dashes aside) and long enough to prove it, `fewest` words; else none.
+ * A check that holds what's said to the passage itself may take a shorter one.
  */
-export function foundIn(passage: string, text: string): string | undefined {
+export function foundIn(
+  passage: string,
+  text: string,
+  { fewest = FEWEST_PASSAGE_WORDS } = {},
+): string | undefined {
   const whole = flat(text);
   const from = compared(flat(passage));
   const at = compared(whole).indexOf(from);
   const theirs = whole.slice(at, at + from.length);
   // Not there, or there but where a change of case changed its length.
-  if (at < 0 || compared(theirs) !== from) return undefined;
-  return from.split(' ').length < FEWEST_PASSAGE_WORDS ? undefined : theirs;
+  if (from === '' || at < 0 || compared(theirs) !== from) return undefined;
+  return from.split(' ').length < fewest ? undefined : theirs;
 }
 
 /**

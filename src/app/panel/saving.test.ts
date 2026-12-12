@@ -1,7 +1,10 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ProviderError } from '../../ai/errors';
+import { NoRouteError } from '../../ai/run-task';
 import { ERRORS } from '../../errors/errors';
+import type { ModelPlaceAndPay } from '../../jobs/place-and-pay';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { JobOnPage } from '../../page/posting/job';
 import { AppDb } from '../../storage/db';
@@ -147,6 +150,139 @@ describe('saving the job beside the panel', () => {
     expect(lines.map(([level, message]) => [level, message])).toEqual([
       ['info', 'Save menu: E309, nothing on the page read as a job'],
     ]);
+  });
+
+  describe('with the place and pay their AI reads where the page gave none', () => {
+    const UNPLACED: JobOnPage = {
+      ...JOB,
+      place: '',
+      facts: {},
+      parts: [
+        {
+          headings: ['About the job'],
+          lines: ['Keep the night watch from Rotterdam.', 'Pay: €60.000 – €70.000 per year.'],
+        },
+      ],
+    };
+    const READ: ModelPlaceAndPay = {
+      places: [{ place: 'Rotterdam', passage: 'the night watch from Rotterdam' }],
+      pays: [
+        {
+          currency: 'EUR',
+          lowest: 60_000,
+          highest: 70_000,
+          per: 'year',
+          passage: 'Pay: €60.000 – €70.000 per year',
+        },
+      ],
+    };
+
+    it('keeps the job with them, and says them', async () => {
+      const db = freshDb();
+      const saving = savingIn(
+        db,
+        () => Promise.resolve({ job: UNPLACED, address: ADDRESS }),
+        () => Promise.resolve(READ),
+      );
+
+      const saved = await saving.save(7);
+
+      if (saved.is !== 'saved') throw new Error('Not saved');
+      const pay = { currency: 'EUR', min: 60_000, max: 70_000, per: 'year' };
+      expect(saved.job).toMatchObject({ place: 'Rotterdam', pay });
+      expect(await db.jobs.toArray()).toEqual([
+        expect.objectContaining({ place: 'Rotterdam', pay }),
+      ]);
+    });
+
+    it('keeps what an earlier save found as it’s saved again, asking only for the rest', async () => {
+      const db = freshDb();
+      const read = () => Promise.resolve({ job: UNPLACED, address: ADDRESS });
+      const pay = { currency: 'EUR', min: 60_000, max: 70_000, per: 'year' as const };
+      let asked = 0;
+      const down = () => {
+        asked += 1;
+        return Promise.reject(new ProviderError('unavailable', 'The model was removed.'));
+      };
+
+      await savingIn(db, read, () => Promise.resolve({ ...READ, pays: [] })).save(7);
+      const again = await savingIn(db, read, down).save(7);
+
+      expect(asked).toBe(1);
+      expect(again).toMatchObject({ is: 'saved', job: { place: 'Rotterdam' } });
+      await savingIn(db, read, () => Promise.resolve(READ)).save(7);
+      const later = await savingIn(db, read, down).save(7);
+
+      expect(asked).toBe(1);
+      expect(later).toMatchObject({ is: 'saved', job: { place: 'Rotterdam', pay } });
+      expect(await db.jobs.toArray()).toEqual([
+        expect.objectContaining({ place: 'Rotterdam', pay }),
+      ]);
+      // What the page shows now goes before what was kept, which fills only what it doesn't.
+      const shown = { ...pay, min: 65_000 };
+      const showing = (job: JobOnPage) =>
+        savingIn(db, () => Promise.resolve({ job, address: ADDRESS }), down).save(7);
+      expect(await showing({ ...UNPLACED, place: 'Port of Rotterdam' })).toMatchObject({
+        job: { place: 'Port of Rotterdam', pay },
+      });
+      expect(await showing({ ...UNPLACED, facts: { pay: shown } })).toMatchObject({
+        job: { place: 'Port of Rotterdam', pay: shown },
+      });
+      expect(asked).toBe(1);
+    });
+
+    it('says the job wasn’t saved where what’s kept can’t be read, as without their AI', async () => {
+      const db = freshDb();
+      const lines = logged();
+      const saving = savingIn(
+        db,
+        () => Promise.resolve({ job: UNPLACED, address: ADDRESS }),
+        () => Promise.resolve(READ),
+      );
+      db.close();
+
+      expect(await saving.save(7)).toEqual({ is: 'failed', error: ERRORS.jobUnsaved });
+      expect(lines.map(([level, message]) => [level, message])).toEqual([
+        ['warn', 'Side panel: E164, a job read from its page wasn’t kept'],
+      ]);
+    });
+
+    it('keeps the job without them where no AI of theirs can read it, and logs why', async () => {
+      const lines = logged();
+      const saved = await saveRead(
+        freshDb(),
+        () => Promise.resolve({ job: UNPLACED, address: ADDRESS }),
+        'Save menu',
+        () => Promise.reject(new NoRouteError('none-connected')),
+      );
+
+      expect(saved).toMatchObject({ is: 'saved', job: { place: '' } });
+      expect(lines.map(([level, message]) => [level, message])).toEqual([
+        ['info', 'Save menu: no AI of theirs read its place and pay (none-connected)'],
+      ]);
+    });
+
+    it('keeps the job without them where their AI failed, and logs why', async () => {
+      const lines = logged();
+      const why = new ProviderError('unavailable', 'The model was removed.');
+      const saving = savingIn(
+        freshDb(),
+        () => Promise.resolve({ job: UNPLACED, address: ADDRESS }),
+        () => Promise.reject(why),
+      );
+
+      const saved = await saving.save(7);
+
+      expect(saved).toMatchObject({ is: 'saved', job: { place: '' } });
+      expect(saved.is === 'saved' && 'pay' in saved.job).toBe(false);
+      expect(lines).toEqual([
+        [
+          'warn',
+          'Side panel: their AI didn’t read its place and pay, kept without them',
+          [expect.objectContaining({ message: why.message })],
+        ],
+      ]);
+    });
   });
 
   it('finds the job kept from the address alone, from any list it’s open in', async () => {
