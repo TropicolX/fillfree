@@ -157,10 +157,20 @@ describe('the traceability check (SPEC 2.4)', () => {
     ]);
   });
 
-  it('flags a line saying more than its job’s lines, in words of its own', () => {
+  it('flags a line saying more than what’s true there, in words of its own', () => {
     expect(flagged('Planned delivery routes for the depot', DISPATCHER)).toEqual([
       { kind: 'more', what: 'planned, delivery, routes' },
     ]);
+    // A summary describing them in words they never used is a claim about them, so it's flagged
+    // for them to judge; their own words, reordered, aren't.
+    const summary: Place = { part: 'summary' };
+    expect(flagged('Route planner. Known for calm rotas.', summary)).toEqual([
+      { kind: 'more', what: 'known, calm' },
+    ]);
+    expect(flagged('Reliable, detail-minded route planner', summary)).toEqual([
+      { kind: 'more', what: 'reliable, detail-minded' },
+    ]);
+    expect(flagged('Keeps a fleet on time as a route planner', summary)).toEqual([]);
     // A word or two of its own is saying the same thing another way.
     expect(flagged('Mapped delivery routes for 40 drivers across three depots')).toEqual([]);
     expect(
