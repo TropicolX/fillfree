@@ -6,6 +6,9 @@ import { shortDay } from '../short-day';
  * then those with none, newest first; then what's done, the latest done first.
  */
 
+/** The most a step's words hold, as the record keeps them. */
+export const WORDS_MOST = 500;
+
 /** Its steps in the order they're shown: what's left, and what's done. */
 export interface Listed {
   todo: Step[];

@@ -133,7 +133,7 @@ function show({
   records = [PLANNER, PILOT],
   application = readingOf(records),
   moving = { move: unused, putBack: unused },
-  changes = { note: unused, add: unused, replace: unused },
+  changes = { note: unused, add: unused, replace: unused, take: unused, giveBack: unused },
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
@@ -469,7 +469,7 @@ describe('what an application’s page says under its head', () => {
     const note = vi.fn<ApplicationChanges['note']>(() => Promise.resolve(true));
     show({
       records: [record('a1', { notes: 'Ask about the night rota.' }), PILOT],
-      changes: { note, add: unused, replace: unused },
+      changes: { note, add: unused, replace: unused, take: unused, giveBack: unused },
     });
 
     const opened = detail('Fleet Planner');

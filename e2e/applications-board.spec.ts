@@ -258,6 +258,57 @@ test('a next step added and ticked on an application’s page is kept', async ({
   await expect(steps.getByRole('button', { name: 'Show done steps (1)' })).toBeVisible();
 });
 
+test('a next step edited, deleted and put back on an application’s page is kept', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/r4`);
+  const at = Date.now() - DAY;
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r4', {
+      title: 'Harbour Pilot',
+      steps: [
+        { id: 's1', words: 'Call the recruiter back', at },
+        { id: 's2', words: 'Send the right-to-work form', due: '2026-12-18', at },
+      ],
+    }),
+  );
+  await page.reload();
+  const steps = page
+    .getByRole('article', { name: 'Harbour Pilot' })
+    .getByRole('region', { name: 'Next steps' });
+  const kept = async () => {
+    const shown = (await readStore(page, 'fillfree', 'records', 'r4')) as {
+      steps: { id: string; words: string; due?: string }[];
+    };
+    return shown.steps.map(({ id, words, due }) => [id, words, due]);
+  };
+
+  await steps.getByRole('button', { name: 'More: Send the right-to-work form' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await steps.getByRole('textbox', { name: 'Next step', exact: true }).fill('Send the signed form');
+  await page.keyboard.press('Enter');
+  await expect(steps.getByRole('checkbox', { name: 'Send the signed form' })).toBeFocused();
+
+  await steps.getByRole('button', { name: 'More: Call the recruiter back' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(steps.getByRole('checkbox', { name: 'Call the recruiter back' })).not.toBeAttached();
+  await expect.poll(kept).toEqual([['s2', 'Send the signed form', '2026-12-18']]);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(steps.getByRole('checkbox', { name: 'Call the recruiter back' })).toBeFocused();
+  // Read from the store before the reload, which could cut the write short.
+  await expect.poll(kept).toEqual([
+    ['s1', 'Call the recruiter back', undefined],
+    ['s2', 'Send the signed form', '2026-12-18'],
+  ]);
+  await page.reload();
+  await expect(steps.getByRole('checkbox', { name: 'Call the recruiter back' })).toBeAttached();
+});
+
 test('a card’s day keeps its line beside the grip and Move', async ({ page, extensionId }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);

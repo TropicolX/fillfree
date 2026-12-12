@@ -57,6 +57,8 @@ const unchanged: ApplicationChanges = {
   note: () => Promise.reject(new Error('Not changed here.')),
   add: () => Promise.reject(new Error('Not changed here.')),
   replace: () => Promise.reject(new Error('Not changed here.')),
+  take: () => Promise.reject(new Error('Not changed here.')),
+  giveBack: () => Promise.reject(new Error('Not changed here.')),
 };
 
 /** The queue as the page reads it: fixed, or nothing yet. */

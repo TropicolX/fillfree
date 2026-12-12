@@ -59,7 +59,13 @@ const actions: QueueActions = {
 };
 const asking: StartAsking = { asks: unused, save: unused, keep: unused, settle: unused };
 const unmoved: Moving = { move: unused, putBack: unused };
-const unchanged: ApplicationChanges = { note: unused, add: unused, replace: unused };
+const unchanged: ApplicationChanges = {
+  note: unused,
+  add: unused,
+  replace: unused,
+  take: unused,
+  giveBack: unused,
+};
 
 /** One the agent sent, done in the queue, so nothing there asks before it starts. */
 const sent: Lined = {
