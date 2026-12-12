@@ -318,7 +318,7 @@ describe('the template picker', () => {
     expect(banded()).toBe(true);
     // Drawn after the pages, each a picture hidden from assistive tech: the pages say the same.
     await vi.waitFor(() => {
-      expect(cardPages()).toHaveLength(8);
+      expect(cardPages()).toHaveLength(9);
     });
     for (const drawn of cardPages()) {
       expect(drawn.getAttribute('aria-hidden')).toBe('true');
@@ -360,7 +360,7 @@ describe('the template picker', () => {
     const first = page.getByRole('group', { name: /^Page 1 of / }).element();
     expect(familyOf(first.querySelector('svg') ?? first)).toBe('fillfree document serif');
     await vi.waitFor(() => {
-      expect(cardPages()).toHaveLength(8);
+      expect(cardPages()).toHaveLength(9);
     });
     expect(cardPages().map(familyOf)).toEqual([
       'fillfree document',
@@ -371,6 +371,7 @@ describe('the template picker', () => {
       'fillfree document',
       'fillfree document',
       'fillfree document',
+      'fillfree document serif',
     ]);
     await userEvent.click(download());
     await vi.waitFor(() => {
@@ -381,6 +382,30 @@ describe('the template picker', () => {
     const fonts = await fontsOf(bytes);
     expect(fonts.length).toBeGreaterThan(0);
     expect(fonts.filter((name) => !name.startsWith('SourceSerif4'))).toEqual([]);
+  });
+
+  it('sets Editorial’s name and headings in Source Serif 4, and the rest in Inter', async () => {
+    const { save } = show({
+      chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('editorial')),
+    });
+    await expect.element(page.getByText(/^Editorial · A4 · /u)).toBeVisible();
+    const first = page.getByRole('group', { name: /^Page 1 of / }).element();
+    const familyNamed = (text: string) => {
+      const run = [...first.querySelectorAll('text')].find((each) => each.textContent === text);
+      return run === undefined ? '' : familyOf(run);
+    };
+    expect(
+      ['Linnea Haverkamp', 'Harbour pilot and deck officer', 'Summary'].map(familyNamed),
+    ).toEqual(['fillfree document serif', 'fillfree document', 'fillfree document serif']);
+    await userEvent.click(download());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
+    const bytes = vi.mocked(save).mock.calls[0]?.[1];
+    if (bytes === undefined) throw new Error('nothing saved');
+    // Each embedded face's name, without the number pdf-lib gives it.
+    const faces = (await fontsOf(bytes)).map((name) => name.replace(/-\d+$/u, ''));
+    expect(new Set(faces)).toEqual(new Set(['Inter-Regular', 'Inter-Bold', 'SourceSerif4-Bold']));
   });
 
   it('moves between the templates with the arrow keys', async () => {

@@ -4,6 +4,7 @@ import { banner } from './banner';
 import { capitals } from './capitals';
 import { classic } from './classic';
 import { compact } from './compact';
+import { editorial } from './editorial';
 import { plain, type Faces, type SetResume } from './plain';
 import { spacious } from './spacious';
 import type { TemplateId } from './template-ids';
@@ -38,4 +39,5 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
   spacious: { name: 'Spacious', set: setIn('inter', spacious) },
   accent: { name: 'Accent', set: setIn('inter', accent) },
   capitals: { name: 'Capitals', set: setIn('inter', capitals) },
+  editorial: { name: 'Editorial', set: editorial },
 };
