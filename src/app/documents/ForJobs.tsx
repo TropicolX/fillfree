@@ -39,7 +39,7 @@ export function ForJobs({ jobs }: { jobs: readonly ForAJob[] }) {
                 className={styles['open']}
                 ref={at === NEWEST ? next : null}
               >
-                {title}, {company}
+                {company === '' ? title : `${title}, ${company}`}
               </a>
             </p>
             <span className={styles['standing']}>{standingWords(kept)}</span>

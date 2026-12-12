@@ -60,6 +60,7 @@ describe('the jobs a resume is tailored to', () => {
       },
       { jobId: 'job-1', title: 'Transport Planner', company: 'Practice Studio', kept: kept() },
       { jobId: 'job-3', title: 'Harbour Pilot', company: 'Harbour Ferries' },
+      { jobId: 'job-4', title: 'Relief Skipper', company: '' },
     ]);
     await expect
       .element(list().getByRole('link', { name: 'Fleet Coordinator, Northwind Freight' }))
@@ -70,7 +71,11 @@ describe('the jobs a resume is tailored to', () => {
       .toHaveAttribute('href', '#/documents/job-1');
     await expect.element(rows().nth(1)).toMatchTextContent('Already leads with what it asks');
     await expect.element(rows().nth(2)).toMatchTextContent('Changed since you tailored it');
-    expect(rows().elements()).toHaveLength(3);
+    // A board that gave no company names the job alone.
+    await expect
+      .element(list().getByRole('link', { name: 'Relief Skipper', exact: true }))
+      .toHaveAttribute('href', '#/documents/job-4');
+    expect(rows().elements()).toHaveLength(4);
   });
 
   it('isn’t there where no job is tailored to', () => {
