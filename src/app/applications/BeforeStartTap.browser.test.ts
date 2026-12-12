@@ -8,6 +8,7 @@ import { Profile } from '../../profiles/profile';
 import type { Hook } from '../../research/hooks';
 import { QueueItem } from '../../queue/item';
 import type { QuestionKind } from '../../questions/kind-names';
+import type { Why } from '../../tracker/record';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { KeptTapKind } from '../panel/seen';
@@ -61,16 +62,20 @@ const DECK_OFFICER = Profile.parse({
   ],
 });
 
-/** A tap card's capture, with its questions as the step's read gives them. */
+/**
+ * A tap card's capture, with its questions as the step's read gives them, and what drew them to
+ * its job where they said as they saved it.
+ */
 const capture = (
   question: string,
   kind: 'how-you-work' | 'opinion' | 'why',
   from: string[],
+  why?: Why,
 ): CaptureAsked => ({
   question,
   kind,
   topic: 'question',
-  tap: tapFacts(question, kind, { profile: DECK_OFFICER, entries: [], today: new Date() }),
+  tap: tapFacts(question, kind, { profile: DECK_OFFICER, entries: [], today: new Date(), why }),
   from,
 });
 
@@ -315,6 +320,32 @@ describe('the tap cards asked before a queue starts', () => {
 
     await expect.element(step).not.toBeInTheDocument();
     expect(answered).toHaveLength(1);
+  });
+
+  it('opens a why card with what drew them as they saved its job', async () => {
+    const saved = { drew: ['The people', 'The pay'], line: 'A friend crews on the night boat.' };
+    const { answered, step } = show([capture(WHY, 'why', ['2'], saved)], { blind: true });
+
+    await expect.element(step.getByRole('heading', { level: 4 })).toHaveTextContent(WHY);
+    const chip = (name: string) => page.getByRole('button', { name, exact: true });
+    await expect.element(chip('The people')).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(chip('The pay')).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(chip('Remote')).toHaveAttribute('aria-pressed', 'false');
+    await expect
+      .element(page.getByRole('toolbar', { name: 'What drew you to it?' }))
+      .toHaveAccessibleDescription(
+        'Tapped as you saved the job. The pay stays out of your answer.',
+      );
+    await expect
+      .element(page.getByLabelText('In your own words (optional)'))
+      .toHaveValue('A friend crews on the night boat.');
+    await button('Write it').click();
+    const words = 'What draws me here is the people. A friend crews on the night boat.';
+    await expect.element(page.getByLabelText('The answer')).toHaveValue(words);
+    await button('Use this').click();
+
+    await expect.element(step).not.toBeInTheDocument();
+    expect(answered).toEqual([{ id: '2', question: WHY, words }]);
   });
 
   it('goes on to the next with “Skip this question”, keeping nothing', async () => {

@@ -436,6 +436,19 @@ describe('what the person keeps on an application’s page', () => {
     });
   });
 
+  it('finds the record linked to a job, and none for a job with none', async () => {
+    const records = new RecordsRepository(freshDb());
+    await records.keep({ address: 'https://jobs.example/northwind/1', title: 'Deckhand' });
+    const linked = await records.keep({
+      address: 'https://jobs.example/northwind/2',
+      title: 'Fleet Planner',
+      jobId: 'job-2',
+    });
+
+    expect(await records.forJob('job-2')).toEqual(linked);
+    expect(await records.forJob('job-3')).toBeUndefined();
+  });
+
   it('keeps what drew them to the job, and nothing else on the record changes', async () => {
     const { records, record } = await kept();
 

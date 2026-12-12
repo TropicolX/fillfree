@@ -9,6 +9,7 @@ import { withOwn } from '../answers';
 import type { QueueItem } from '../../queue/item';
 import type { Profile } from '../../profiles/profile';
 import type { Heard } from '../../questions/heard';
+import type { Why } from '../../tracker/record';
 import type { QuestionKind } from '../../questions/kind-names';
 import { kindFromWording } from '../../questions/kinds';
 import type { Missing } from '../../questions/missing';
@@ -241,6 +242,11 @@ export function toldAsksOf(
   profile: Profile | undefined,
   /** The day it's read, for the months a skill check gives the resume's span of a skill. */
   today: Date = new Date(),
+  /**
+   * What drew them to each application's job, by its ID, where they said as they saved it: its
+   * why card opens with it, as the side panel's does.
+   */
+  whys: ReadonlyMap<string, Why> = new Map(),
 ): Pick<StartAsks, 'pieces' | 'captures'> {
   const profileId = profile?.id ?? null;
   const jobs = new Map(waiting.map(({ id, jobId }) => [id, jobId]));
@@ -282,6 +288,7 @@ export function toldAsksOf(
             entries,
             wants: wantsOf(entries, profile),
             today,
+            why: whys.get(id),
           });
     // A skill check that names no skill has no card, as on the side panel (`tapFacts`).
     if (kind === 'skill-check' && tap === undefined) continue;
@@ -337,6 +344,7 @@ export function startQuestions({
   saved,
   heardOf,
   told,
+  whyOf,
 }: {
   /** A job's form, read from its board where the board gives it (`questionsOf`). */
   formOf: QuestionSources['formOf'];
@@ -356,8 +364,23 @@ export function startQuestions({
    * can't be read, no open question is asked before the start.
    */
   told?: () => Promise<Told>;
+  /**
+   * What drew them to a queued application's job, where they said as they saved it (SPEC
+   * 4.14's why). Left out, failing or none, its why card asks it afresh.
+   */
+  whyOf?: (item: QueueItem) => Promise<Why | undefined>;
 }) {
   const formOnce = keptByAddress(formOf, true);
+  /** What drew them to each waiting application's job, by its ID, where it's known. */
+  const whysOf = async (waiting: readonly QueueItem[]): Promise<ReadonlyMap<string, Why>> => {
+    const found = await Promise.all(
+      waiting.map(async (item) => {
+        const why = await whyOf?.(item).catch(() => undefined);
+        return why === undefined ? [] : [[item.id, why] as const];
+      }),
+    );
+    return new Map(found.flat());
+  };
   const placeOnce = keptByAddress(whereIs, false);
   return async (waiting: readonly QueueItem[]): Promise<StartAsks> => {
     const known = answers();
@@ -374,7 +397,7 @@ export function startQuestions({
         ...(heard === undefined ? {} : { heard }),
       };
     };
-    const [{ asked, planned }, topics, theirs, read] = await Promise.all([
+    const [{ asked, planned }, topics, theirs, read, whys] = await Promise.all([
       beforeStarting(waiting, { formOf: formOnce, answersFor }),
       saved().then(
         (each) => each.map(({ topic }) => topic),
@@ -382,13 +405,14 @@ export function startQuestions({
       ),
       told?.().catch(() => undefined),
       known.catch(() => undefined),
+      whysOf(waiting),
     ]);
     const profile = read?.profile;
     return {
       ...asksOf(asked, waiting, topics),
       ...(theirs === undefined
         ? { pieces: [], captures: [] }
-        : toldAsksOf(planned, waiting, theirs, profile, read?.today)),
+        : toldAsksOf(planned, waiting, theirs, profile, read?.today, whys)),
       ...(profile === undefined ? {} : { profile }),
       ...(theirs?.canHear === true ? { canHear: true as const } : {}),
     };
