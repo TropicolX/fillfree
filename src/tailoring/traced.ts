@@ -65,9 +65,11 @@ function figures(line: string, said: string): Missing[] {
 const holds = (text: string, words: string) => within(compared(text), compared(words));
 
 function unsaid(line: string, said: string, terms: readonly Term[]): Missing[] {
-  // A hyphen's parts apart, so "Kubernetes-based" names Kubernetes.
+  // A hyphen's parts apart, so "Kubernetes-based" names Kubernetes; and a name without the
+  // ending a possessive or a contraction gives it, so "Northwind’s" is Northwind and "I’m" is I.
   const names = sentencesOf(line.replace(/(?<=\p{L})[-‐‑](?=\p{L})/gu, ' '))
     .flatMap((sentence) => claims(sentence))
+    .map((word) => word.replace(/['’](?:s|m|re|ve|ll|d)$/iu, ''))
     .filter((word) => !/\p{N}/u.test(word) && word !== 'I');
   const key = ` ${keyOf(wordsOf(line))} `;
   const theirs = ` ${keyOf(wordsOf(said))} `;
