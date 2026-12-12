@@ -520,6 +520,16 @@ describe('a cover letter for a job, as its detail leads to it', () => {
     });
   });
 
+  it('offers their AI writing a letter kept with none of their words yet', async () => {
+    const { made } = service();
+    const { letter, offer } = await opened(made);
+    await made.edit('job-1', PLANNER.id, { frame: letter.frame, words: ['Mine.'] });
+    await made.edit('job-1', PLANNER.id, { frame: letter.frame, words: [' '] });
+    const way = await made.wayIn('job-1');
+    expect(way?.kept?.paragraphs.map(({ words }) => words)).toEqual([' ']);
+    expect(way?.offer).toEqual(offer);
+  });
+
   it('waits for words being kept, so the letter it gives is the one just typed', async () => {
     const { made } = service();
     const { letter } = await opened(made);

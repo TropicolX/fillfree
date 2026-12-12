@@ -2,8 +2,9 @@ import type { PostingPart } from '../boards/description';
 
 /*
  * Whether a posting asks for a cover letter, as a job's detail says it ("Its posting asks for
- * one."): a heading or a line that names one, unless that line says it isn't needed. Read in code,
- * from the posting's own words, so it's said with no AI.
+ * one."): a heading or a line that names one, unless that line says it isn't needed (and not that
+ * an application without one is turned away). Read in code, from the posting's own words, so
+ * it's said with no AI.
  */
 
 /** A cover letter, or a covering letter, as a pattern names it. */
@@ -15,6 +16,16 @@ const NOT = String.raw`(?:don't|do not|doesn't|does not|won't|will not)`;
 
 /** A cover letter, as a posting names it. */
 const LETTER = new RegExp(String.raw`\b${NAMED}\b`, 'iu');
+
+/** How a sentence says an application is turned away: "not be considered", "rejected". */
+const LOOKED_AT = String.raw`(?:considered|reviewed|accepted|read)`;
+const TURNED_AWAY = String.raw`(?:(?:not|n't|never) (?:be )?${LOOKED_AT}|\brejected)\b`;
+
+/** A sentence that says an application without one is turned away: "…won't be considered." */
+const REFUSED = new RegExp(
+  String.raw`\b(?:without|no)${ANY} ${NAMED}\b[^.;!?]*${TURNED_AWAY}`,
+  'iu',
+);
 
 /** A line that names a cover letter to say it isn't needed: "No cover letter needed." */
 const UNASKED = [
@@ -29,7 +40,9 @@ const UNASKED = [
 /** Whether a line or heading asks for a cover letter. */
 function asks(line: string): boolean {
   const said = line.replaceAll('’', "'");
-  return LETTER.test(said) && !UNASKED.some((unasked) => unasked.test(said));
+  return (
+    LETTER.test(said) && (REFUSED.test(said) || !UNASKED.some((unasked) => unasked.test(said)))
+  );
 }
 
 /** Whether a posting asks for a cover letter, in any of its headings or lines. */

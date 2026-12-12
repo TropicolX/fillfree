@@ -37,6 +37,7 @@ import type { Profile } from '../../profiles/profile';
 import type { NewDraftChange } from '../../writing/draft-change';
 import type { Ask } from '../../writing/rewrite';
 import type { Changed } from '../../writing/write';
+import { wordCountOf } from './letter-words';
 
 /*
  * A cover letter for a job, for its page: as they left it, or its frame from code and a paragraph
@@ -468,8 +469,11 @@ export function letters({
       // What they typed is kept as they leave the letter's page, so it's waited for here.
       await changing.get(readKey(jobId, read.of.profile.id));
       const found = await kept.of(jobId, read.of.profile, read.stamp);
+      // A letter with none of their words yet is still to write, as the detail says it.
+      const written =
+        found !== undefined && wordCountOf(found.letter.paragraphs.map(({ words }) => words)) > 0;
       // Priced as the letter's page prices it; why there's no offer is said there.
-      const request = found === undefined ? letterRequest(await told(read.of)) : undefined;
+      const request = written ? undefined : letterRequest(await told(read.of));
       const routed =
         request === undefined
           ? undefined

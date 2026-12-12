@@ -16,6 +16,17 @@ describe('whether a posting asks for a cover letter', () => {
     expect(asksForLetter(posting(['Tell us why in a short letter.'], ['Cover letter']))).toBe(true);
   });
 
+  it('asks where a line says an application without one goes no further', () => {
+    for (const line of [
+      'Applications without a cover letter will not be considered.',
+      'Applications with no cover letter will not be reviewed.',
+      'CVs sent without a covering letter won’t be read.',
+      'Applications without a cover letter will be rejected.',
+    ]) {
+      expect(asksForLetter(posting([line])), line).toBe(true);
+    }
+  });
+
   it('asks where a line that names one says something else isn’t', () => {
     expect(
       asksForLetter(
@@ -34,6 +45,7 @@ describe('whether a posting asks for a cover letter', () => {
       'CV and cover letter (optional)',
       'You don’t need to send a cover letter.',
       'We do not read cover letters.',
+      'No cover letter needed. Incomplete applications will be rejected.',
     ]) {
       expect(asksForLetter(posting([line])), line).toBe(false);
     }
