@@ -290,6 +290,94 @@
   min-width: 0;
 }
 
+/* The people on it, a row each, with "Add a contact" or its form under them. */
+.contacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.contactList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contact {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.contactText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.contactName {
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+/* Each way to reach them, a link each with its 44px target, wrapping where they don't fit. */
+.reach {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+/* A long address is cut short with an ellipsis inside the part; its link keeps all of it. */
+.reach a {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reach a > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A phone with no digits to call, as written, on the links' line. */
+.phone {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+.opens {
+  align-self: flex-start;
+}
+
+/* Two fields a row, the link across both, then "Save contact" and "Cancel". */
+.contactForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.contactWide,
+.contactActions {
+  grid-column: 1 / -1;
+}
+
+.contactActions {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
 /* A change that wasn't saved, said under its part. */
 .problem {
   margin: 0;
