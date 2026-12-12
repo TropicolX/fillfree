@@ -3,10 +3,27 @@ import { EntityRepository, type RepositoryOptions } from '../storage/entity-repo
 import {
   ApplicationRecord,
   type Answered,
+  type Contact,
   MOST_MOVES,
   type RecordInput,
   type Stage,
+  type Step,
 } from './record';
+
+/** The lists an application keeps of its own on its page, by what each holds. */
+interface Lists {
+  steps: Step;
+  contacts: Contact;
+}
+export type List = keyof Lists;
+
+/** An item taken off an application's list, and where it stood, for Undo to give back. */
+export interface Taken<K extends List> {
+  id: string;
+  list: K;
+  item: Lists[K];
+  index: number;
+}
 
 /** The stages that say an application was sent: all but Saved and Withdrawn. */
 const SENT: ReadonlySet<Stage> = new Set([
@@ -202,6 +219,95 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
           moves: before.moves,
         };
       });
+      return true;
+    });
+  }
+
+  /**
+   * Keeps what the person wrote about an application, and nothing else on it changes, so what the
+   * agent writes to it meanwhile stays. False where there's no record.
+   */
+  note(id: string, notes: string): Promise<boolean> {
+    return this.change(id, (current) => ({ ...current, notes }));
+  }
+
+  /** Adds an item to the end of one of an application's lists, with its own id. */
+  add<K extends List>(
+    id: string,
+    list: K,
+    item: Omit<Lists[K], 'id'>,
+  ): Promise<Lists[K] | undefined> {
+    const added = { ...item, id: this.newId() } as Lists[K];
+    return this.changeList(id, list, (items) => [...items, added]).then((done) =>
+      done ? added : undefined,
+    );
+  }
+
+  /**
+   * Puts an item in place of the one with its id on an application's list. False where either is
+   * gone.
+   */
+  replace<K extends List>(id: string, list: K, item: Lists[K]): Promise<boolean> {
+    return this.changeList(id, list, (items) =>
+      items.some((each) => each.id === item.id)
+        ? items.map((each) => (each.id === item.id ? item : each))
+        : undefined,
+    );
+  }
+
+  /**
+   * Takes an item off an application's list, saying where it stood, for Undo. None where it's
+   * gone.
+   */
+  async take<K extends List>(id: string, list: K, itemId: string): Promise<Taken<K> | undefined> {
+    let taken: Taken<K> | undefined;
+    await this.changeList(id, list, (items) => {
+      const index = items.findIndex((each) => each.id === itemId);
+      const item = items[index];
+      if (item === undefined) return undefined;
+      taken = { id, list, item, index };
+      return items.filter((each) => each.id !== itemId);
+    });
+    return taken;
+  }
+
+  /**
+   * Gives an item taken off a list back where it stood, as Undo does, or last where the list is
+   * shorter now. False where the record is gone, or the list has it again.
+   */
+  giveBack<K extends List>({ id, list, item, index }: Taken<K>): Promise<boolean> {
+    return this.changeList(id, list, (items) =>
+      items.some((each) => each.id === item.id)
+        ? undefined
+        : [...items.slice(0, index), item, ...items.slice(index)],
+    );
+  }
+
+  /** Changes one of an application's lists, and nothing else on it. False where nothing changed. */
+  private changeList<K extends List>(
+    id: string,
+    list: K,
+    change: (items: readonly Lists[K][]) => Lists[K][] | undefined,
+  ): Promise<boolean> {
+    return this.change(id, (current) => {
+      const next = change(current[list] as Lists[K][]);
+      return next === undefined ? undefined : { ...current, [list]: next };
+    });
+  }
+
+  /**
+   * Changes an application's record as `change` says. False where there's none, or where it says
+   * nothing.
+   */
+  private change(
+    id: string,
+    change: (current: ApplicationRecord) => ApplicationRecord | undefined,
+  ): Promise<boolean> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const current = await this.get(id);
+      const next = current === undefined ? undefined : change(current);
+      if (next === undefined) return false;
+      await this.update(id, () => next);
       return true;
     });
   }

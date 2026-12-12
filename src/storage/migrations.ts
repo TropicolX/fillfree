@@ -181,6 +181,22 @@ export const MIGRATIONS: readonly Migration[] = [
         });
     },
   },
+  {
+    // What the person keeps on an application's page: its note, next steps and contacts. None for
+    // those kept before, so every record has them.
+    version: 23,
+    stores: {},
+    upgrade: async (tx) => {
+      await tx
+        .table('records')
+        .toCollection()
+        .modify((record: { notes?: unknown; steps?: unknown; contacts?: unknown }) => {
+          record.notes ??= '';
+          record.steps ??= [];
+          record.contacts ??= [];
+        });
+    },
+  },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */

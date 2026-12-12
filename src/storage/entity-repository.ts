@@ -38,7 +38,7 @@ export interface RepositoryOptions {
  */
 export class EntityRepository<T extends Entity, C = NewEntity<T>> {
   protected readonly now: () => number;
-  private readonly newId: () => string;
+  protected readonly newId: () => string;
 
   constructor(
     protected readonly table: Table<T, string>,
