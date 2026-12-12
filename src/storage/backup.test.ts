@@ -6,6 +6,7 @@ import { BankRepository } from '../bank/repository';
 import { asFile as keptAsFile } from '../files/kept-file';
 import { FilesRepository } from '../files/files-repository';
 import { JobsRepository } from '../jobs/jobs-repository';
+import { KeptLetters } from '../letters/kept-letters';
 import { ProfilesRepository } from '../profiles/profiles-repository';
 import { QueueRepository } from '../queue/queue-repository';
 import { RecordsRepository } from '../tracker/records-repository';
@@ -113,6 +114,24 @@ async function seed(db: AppDb) {
     drafted: 'I led the crossing through thick fog.',
     filled: 'I took us across in thick fog.',
   });
+  // Their cover letter for the job, with their words in it.
+  await new KeptLetters(db).keep({
+    jobId: job.id,
+    profileId: profile.id,
+    posting: '0'.repeat(64),
+    profile: profile.updatedAt,
+    at: 1,
+    job: { title: 'Senior Designer', company: 'Fernway', place: 'Remote' },
+    frame: {
+      date: '27 November 2026',
+      to: ['Fernway', 'Remote'],
+      greeting: 'Dear hiring team at Fernway,',
+      signOff: 'Kind regards,',
+      name: 'Alex Rivera',
+    },
+    paragraphs: [{ words: 'I rebuilt our design system, and I’d like to do it again.', flags: [] }],
+    planted: [],
+  });
   return profile;
 }
 
@@ -145,6 +164,7 @@ describe('export and import', () => {
       queue: 1,
       usage: 1,
       changes: 1,
+      letters: 1,
       postings: 0,
       reads: 0,
       tailorings: 0,
@@ -235,7 +255,7 @@ describe('export and import', () => {
     await seed(source);
     const file = asFile(await exportData(source)) as { schemaVersion: number; tables: object };
     // Version 2 had neither saved answers nor the usage log, and kept no files, jobs, records,
-    // queue or changed drafts.
+    // queue, changed drafts or letters.
     const {
       bank: _bank,
       usage: _usage,
@@ -244,6 +264,7 @@ describe('export and import', () => {
       records: _records,
       queue: _queue,
       changes: _changes,
+      letters: _letters,
       ...tables
     } = file.tables as Record<string, unknown>;
     const older = { ...file, schemaVersion: 2, tables };
@@ -258,6 +279,7 @@ describe('export and import', () => {
       queue: 0,
       usage: 0,
       changes: 0,
+      letters: 0,
       postings: 0,
       reads: 0,
       tailorings: 0,
@@ -275,10 +297,11 @@ describe('export and import', () => {
       records: _records,
       queue: _queue,
       changes: _changes,
+      letters: _letters,
       ...tables
     } = file.tables as Record<string, unknown>;
-    // Version 4 kept saved answers in a table of their own, and no files, jobs, records, queue or
-    // changed drafts.
+    // Version 4 kept saved answers in a table of their own, and no files, jobs, records, queue,
+    // changed drafts or letters.
     const answers = [
       {
         id: 'a1',

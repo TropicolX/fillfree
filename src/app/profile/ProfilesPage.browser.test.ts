@@ -89,6 +89,7 @@ function services(
         entries: [],
         files: [],
         changes: [],
+        letters: [],
         inUseNow: null,
       };
       kept = null;
@@ -161,7 +162,7 @@ function many(start: readonly Profile[], overrides: Partial<ProfileServices> = {
       const profile = kept.get(id);
       if (profile === undefined) return Promise.resolve(undefined);
       kept.delete(id);
-      const taken: TakenOut = { profile, entries: [], files: [], changes: [] };
+      const taken: TakenOut = { profile, entries: [], files: [], changes: [], letters: [] };
       if (inUse !== id) return Promise.resolve(taken);
       const latest = [...kept.values()].sort((one, other) => other.createdAt - one.createdAt)[0];
       inUse = latest?.id ?? '';

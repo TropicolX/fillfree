@@ -170,6 +170,7 @@ describe('AppDb', () => {
       'changes',
       'files',
       'jobs',
+      'letters',
       'postings',
       'profiles',
       'queue',
@@ -238,6 +239,21 @@ describe('AppDb', () => {
 
     expect(upgraded.verno).toBe(LATEST);
     expect(await upgraded.tailorings.count()).toBe(0);
+    expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
+  });
+
+  it('gains the table of cover letters on upgrade, with everything else as it was', async () => {
+    const name = crypto.randomUUID();
+    const v20 = new AppDb(name, MIGRATIONS.slice(0, 20));
+    await v20.table('settings').put({ key: 'theme', value: 'dark' });
+    expect(v20.tables.map((table) => table.name)).not.toContain('letters');
+    v20.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(upgraded.verno).toBe(LATEST);
+    expect(await upgraded.letters.count()).toBe(0);
     expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
   });
 
