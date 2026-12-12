@@ -1,0 +1,215 @@
+/* A tailoring's changes: "Changes" and how many are in use, a line on which start off, then the
+   changes by the part of the resume they're in, each row theirs, then this job's, then its switch.
+   Where there's room the two sit side by side under their names, on one grid through every group;
+   where there isn't they stack, and each row names its own two. */
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  container-type: inline-size;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font: var(--type-card-title);
+}
+
+.count {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.help {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  text-wrap: pretty;
+}
+
+/* Theirs, this job's, and the switch: the two lines share the room, the switch takes its own. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+  gap: 0 var(--space-5);
+  margin-top: var(--space-3);
+}
+
+.columns,
+.group,
+.rows,
+.row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.columns {
+  padding-bottom: var(--space-2);
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.group {
+  margin-top: var(--space-4);
+}
+
+.groupName {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-bottom: var(--space-2);
+  font: var(--type-field-label);
+  overflow-wrap: anywhere;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A hairline over each, so each pair reads as one. */
+.row {
+  align-items: start;
+  padding: var(--space-4) 0;
+  border-top: var(--border-hairline) solid var(--card-edge);
+}
+
+.yours,
+.forThisJob {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Theirs as they wrote it, quieter than what it would be for this job. */
+.yours {
+  color: var(--panel-muted);
+}
+
+.forThisJob {
+  color: var(--panel-text);
+}
+
+.line {
+  margin: 0;
+  font: var(--type-small-wrap);
+  overflow-wrap: anywhere;
+}
+
+/* Where the columns are named once over them, each row's names are for a screen reader only. */
+.name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/* The story's name, a link to it on Stories, as wide as its words: its whole target, drawn up to
+   sit under the line before it as a line of text would. */
+.story {
+  display: flex;
+  align-self: flex-start;
+  margin-block: var(--log-link-overhang);
+  font: var(--type-button);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * New words on the highlighter, as a ready application's new answers have them, line by line as
+ * a marker pen leaves them; among words they had, only a little proud of them, so the spaces on
+ * either side still show. Forced colours leave out the yellow; the `mark` still says they're new.
+ */
+.newWords {
+  padding: var(--space-0-5) var(--space-0-5);
+  border-radius: var(--radius-mark);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  box-decoration-break: clone;
+}
+
+.passage {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.flags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Why a line was flagged, in the attention colour and never by colour alone: an icon, words. */
+.flag {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: flex-start;
+  color: var(--attention-title);
+  font: var(--type-small);
+}
+
+.flagIcon {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  margin-top: var(--icon-log-first-line);
+  fill: none;
+  stroke: currentcolor;
+}
+
+/* The switch's whole target, drawn up so the switch is level with the row's first line. */
+.use {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: var(--log-link-overhang);
+  font: var(--type-small-wrap);
+}
+
+@container (width < 560px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .columns {
+    display: none;
+  }
+
+  .row {
+    row-gap: var(--space-3);
+  }
+
+  .name {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    color: var(--panel-muted);
+    font: var(--type-label);
+    white-space: normal;
+    clip-path: none;
+  }
+
+  .use {
+    justify-content: flex-start;
+    margin-block-start: 0;
+  }
+}
