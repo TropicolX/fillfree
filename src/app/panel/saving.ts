@@ -26,6 +26,8 @@ export type Saved = { is: 'saved'; job: SavedJob } | { is: 'failed'; error: Erro
 export interface Saving {
   /** The ID of the application kept for the job at a page's address, known from it alone. */
   keptAt: (page: string) => Promise<string | undefined>;
+  /** What drew them to the job at a page's address, where they said as they saved it. */
+  whyAt: (page: string) => Promise<Why | undefined>;
   /**
    * Reads the job open in a tab and keeps it, with its posting and an application at Saved: in
    * the frame named, where the job is in one, else in the tab's own page.
@@ -48,6 +50,7 @@ type Read = (tabId: number, frame?: string) => Promise<{ job?: JobOnPage; addres
 export function savingIn(db: AppDb, read: Read): Saving {
   return {
     keptAt: async (page) => (await savedFor(db, page))?.id,
+    whyAt: async (page) => (await savedFor(db, page))?.why,
     save: async (tabId, frame) => {
       let posting: Awaited<ReturnType<Read>>;
       try {

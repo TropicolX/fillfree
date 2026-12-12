@@ -45,6 +45,7 @@ function savingOf(kept: Record<string, string> = {}) {
       return Promise.resolve(kept[at]);
     },
     keepWhy: () => Promise.resolve(true),
+    whyAt: () => Promise.resolve(undefined),
     save: (tabId, frame) => {
       asked.push([tabId, frame]);
       return new Promise((answer) => {

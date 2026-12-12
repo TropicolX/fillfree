@@ -4,6 +4,7 @@ import type { Answers, Step } from '../../engine/plan';
 import type { QuestionKind } from '../../questions/kind-names';
 import { kindFromWording } from '../../questions/kinds';
 import type { Sorted } from '../../questions/sort';
+import type { Why } from '../../tracker/record';
 import { capturable, captureFor, type Capture, type CaptureKind } from './capture';
 import { cardsFor, type Card } from './cards';
 import { applicationAt } from './drafts';
@@ -11,6 +12,17 @@ import type { Applying, PanelServices } from './seen';
 import { wantsOf } from './tap-facts';
 import type { tapping } from './tapping';
 import type { telling } from './telling';
+
+/**
+ * The application a capture card is for: its tab and title, where its posting is read from, and
+ * what drew them to the job, where they said as they saved it.
+ */
+interface Where {
+  tabId: number;
+  title: string;
+  address?: string | undefined;
+  why?: Why | undefined;
+}
 
 /**
  * The capture card a look shows, story or tap, on the application's one capture question (SPEC
@@ -38,7 +50,7 @@ export function capturing(
   const looked = new Map<
     string,
     {
-      where: { tabId: number; title: string; address?: string | undefined };
+      where: Where;
       steps: readonly Step[];
       read: Answers;
       asking: Awaited<ReturnType<typeof story.asking>>;
@@ -82,7 +94,7 @@ export function capturing(
 
   /** The card a capture shows: the story card, or a tap card, with what it offers. */
   function cardOf(
-    where: { tabId: number; title: string; address?: string | undefined },
+    where: Where,
     card: Card | undefined,
     chosen: Capture | undefined,
     read: Answers,
@@ -112,7 +124,7 @@ export function capturing(
   }
 
   function capturesOf(
-    where: { tabId: number; title: string; address?: string | undefined },
+    where: Where,
     steps: readonly Step[],
     read: Answers,
     asking: Awaited<ReturnType<typeof story.asking>>,

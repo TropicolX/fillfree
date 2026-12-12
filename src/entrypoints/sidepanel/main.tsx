@@ -134,6 +134,13 @@ async function start() {
     chosenAt: (company: string) => noAiChoiceAt(settings, company),
     keep: (company: string, choice: NoAiChoice) => keepNoAiChoice(settings, company, choice),
   };
+  // The job is read in the frame its form is in, by that frame's script's name, else in the
+  // page's own frame, where it shows.
+  const saving = savingIn(getDb(), (tabId, frame) =>
+    (frame === undefined
+      ? createClient(PageContract, tabTransport(tabId, 0))
+      : createClient(PageContract, tabTransport(tabId), { to: frame }))('readPosting', {}),
+  );
   const application = createApplication({
     look: (at, asked) => lookBeside({ at, asked }),
     watch: (changed) => watchBeside(changed),
@@ -335,6 +342,8 @@ async function start() {
       keptAt: (jobId) => getDb().postings.get(jobId),
       postingFor,
     }),
+    // What drew them to a job they saved, for the why card at its question (SPEC 4.14).
+    whyAt: (address) => saving.whyAt(address),
     // What they told the company before, from the tracker's records (SPEC 2.4).
     told: async (company, address) => toldTo(await records.list(), company, address),
     pace: fillPace,
@@ -413,13 +422,6 @@ async function start() {
       };
     },
   });
-  // The job is read in the frame its form is in, by that frame's script's name, else in the
-  // page's own frame, where it shows.
-  const saving = savingIn(getDb(), (tabId, frame) =>
-    (frame === undefined
-      ? createClient(PageContract, tabTransport(tabId, 0))
-      : createClient(PageContract, tabTransport(tabId), { to: frame }))('readPosting', {}),
-  );
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(

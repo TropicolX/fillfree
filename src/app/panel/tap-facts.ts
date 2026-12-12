@@ -1,5 +1,6 @@
 import { defaultScope, type BankEntry, type BankEntryInput } from '../../bank/entry';
 import type { Profile } from '../../profiles/profile';
+import type { Why } from '../../tracker/record';
 import { aboutAsks, aboutFacts, type AboutFacts } from './about-you';
 import { howAsks, toolsAsked, type HowAsks } from './how-you-work';
 import { opinionAsks } from './opinion';
@@ -37,6 +38,8 @@ export interface TapFacts extends HowAsks {
    * (DESIGN 6, "A part what drew them can't answer").
    */
   parts?: WhyParts;
+  /** Why: the line they wrote as they saved the job, in its box as the card opens. */
+  line?: string;
 }
 
 /**
@@ -55,6 +58,7 @@ export function tapFacts(
     today,
     views,
     taps,
+    why,
   }: {
     profile: Profile | undefined;
     /** The answer bank's entries: a skill check offers the stories among them that show it. */
@@ -66,6 +70,8 @@ export function tapFacts(
     views?: readonly string[] | undefined;
     /** Their AI's taps for the question, where it sorted it: a tool's uses. */
     taps?: readonly string[] | undefined;
+    /** What drew them to the job, where they said as they saved it: a why card opens with it. */
+    why?: Why | undefined;
   },
 ): TapFacts | undefined {
   const about = aboutFacts(profile, wants);
@@ -77,7 +83,7 @@ export function tapFacts(
       : kind === 'opinion'
         ? opinionAsks(question, views)
         : kind === 'why'
-          ? whyAsks()
+          ? whyAsks(why?.drew)
           : skill !== undefined
             ? skillAsks(skill)
             : howAsks(
@@ -93,6 +99,7 @@ export function tapFacts(
     about,
     ...(skill === undefined ? {} : { skill }),
     ...(kind === 'why' ? { parts: whyParts(question) } : {}),
+    ...(kind === 'why' && why !== undefined && why.line !== '' ? { line: why.line } : {}),
   };
 }
 

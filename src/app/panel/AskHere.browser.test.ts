@@ -66,6 +66,7 @@ function savingOf(kept: Readonly<Record<string, string>> = {}) {
       return Promise.resolve(kept[at]);
     },
     keepWhy: () => Promise.resolve(true),
+    whyAt: () => Promise.resolve(undefined),
     save: () =>
       new Promise((answer) => {
         answers.push(answer);

@@ -58,6 +58,7 @@ export function TapCard({
   question,
   asks,
   lineLabel = 'In your own words (optional)',
+  startLine = '',
   longLine = false,
   emptyWords = 'Tap one, or write a line.',
   write,
@@ -81,6 +82,8 @@ export function TapCard({
   asks: readonly TapQuestion[];
   /** What the line asks for, where the kind wants something other than their own words. */
   lineLabel?: string;
+  /** The line as the card opens, where they wrote it already: a why's, as they saved the job. */
+  startLine?: string;
   /** Whether the line is the answer's heart, in a box of two lines that grows, not one. */
   longLine?: boolean;
   /** What "Write it" says with nothing to write from. */
@@ -167,7 +170,7 @@ export function TapCard({
   );
   // The hooks they ticked, by their key (`hookKey`), kept as they go to the draft and back.
   const [ticks, setTicks] = useState<ReadonlySet<string>>(new Set());
-  const [line, setLine] = useState('');
+  const [line, setLine] = useState(startLine);
   // What they said in each part's box, by its part.
   const [said, setSaid] = useState<PartWords>({});
   const lineBox = useRef<HTMLInputElement & HTMLTextAreaElement>(null);

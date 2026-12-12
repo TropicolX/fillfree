@@ -240,6 +240,37 @@ describe('the tap card in the side panel', () => {
     await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(DRAFT);
   });
 
+  it('opens with what drew them as they saved the job, and still never writes the pay', async () => {
+    const WHY = 'Why do you want to work at Practice Studio?';
+    const PAGE = 'https://jobs.example/practice-studio/12';
+    const { fields } = await besideAForm(WHY, PERSON, (world) => {
+      if (world.beside.is === 'application') world.beside = { ...world.beside, address: PAGE };
+      world.whys[PAGE] = {
+        drew: ['The mission', 'The pay'],
+        line: 'I crossed on their night boat every summer.',
+      };
+    });
+
+    const pressed = (name: string) => page.getByRole('button', { name, exact: true });
+    await expect.element(pressed('The mission')).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(pressed('The pay')).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(pressed('The product')).toHaveAttribute('aria-pressed', 'false');
+    await expect
+      .element(page.getByRole('toolbar', { name: 'What drew you to it?' }))
+      .toHaveAccessibleDescription(
+        'Tapped as you saved the job. The pay stays out of your answer.',
+      );
+    await expect
+      .element(page.getByLabelText('In your own words (optional)'))
+      .toHaveValue('I crossed on their night boat every summer.');
+    await userEvent.click(page.getByRole('button', { name: 'Write it' }));
+    const DRAFT = 'What draws me here is the mission. I crossed on their night boat every summer.';
+    await expect.element(page.getByLabelText('The answer')).toHaveValue(DRAFT);
+    await userEvent.click(page.getByRole('button', { name: 'Use this' }));
+
+    await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(DRAFT);
+  });
+
   it('writes no opinion they didn’t give, and asks whether they’ve used the product first', async () => {
     const PRODUCT = 'If you could change one thing about our app, what would it be?';
     const { fields } = await besideAForm(PRODUCT);
