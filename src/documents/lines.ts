@@ -4,7 +4,8 @@ import { setAs, widthOf, type Face } from './fonts';
  * A paragraph broken into lines within a width, ragged right, as documents set it: at a space,
  * after a hyphen or dash inside a word, and inside a word only when the word alone is wider than
  * the line. A run set whole, as an address, is broken like one word. A line is measured as the PDF
- * sets it: each run's stretch on it as one, kerned, and the spaces it ends on left out.
+ * sets it: each run's stretch on it as one, kerned, and the spaces and separator it ends on left
+ * out.
  */
 
 /** A colour as six hex digits, "#1F3B57". */
@@ -26,6 +27,11 @@ export interface Run {
    * it only where it's wider than the line on its own, as inside a word.
    */
   readonly whole?: boolean;
+  /**
+   * Whether the run only separates what's either side of it, as the " · " between contact details
+   * does: a line ending after it leaves it out, as it leaves out the spaces it ends on.
+   */
+  readonly separator?: boolean;
 }
 
 /** A run's part of a line: its text as set, where it starts and how wide it is, in points. */
@@ -104,8 +110,8 @@ function breakAfter(
 }
 
 /**
- * Graphemes `from` to `to` as a line, each run's part placed, with the spaces and the break it ends
- * on left out.
+ * Graphemes `from` to `to` as a line, each run's part placed, with the spaces, separator and break
+ * it ends on left out.
  */
 function lineOf(
   runs: readonly Run[],
@@ -114,7 +120,10 @@ function lineOf(
   to: number,
 ): Line {
   let end = to;
-  while (end > from && /^[ \n]$/.test(graphemes[end - 1]?.text ?? '')) end -= 1;
+  const trailing = (grapheme: Grapheme | undefined) =>
+    grapheme !== undefined &&
+    (/^[ \n]$/.test(grapheme.text) || runs[grapheme.run]?.separator === true);
+  while (end > from && trailing(graphemes[end - 1])) end -= 1;
   const parts: Placed[] = [];
   let x = 0;
   let at = from;

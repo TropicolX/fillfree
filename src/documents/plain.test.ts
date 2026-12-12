@@ -64,7 +64,7 @@ describe('a resume set in Plain', () => {
     ]);
   });
 
-  it('breaks a contact line too long for one between its details, never inside one', () => {
+  it('breaks a contact line too long for one between its details, the line ending on a detail', () => {
     const [first] = pagesFor(
       Profile.parse({
         ...LINNEA,
@@ -76,7 +76,7 @@ describe('a resume set in Plain', () => {
       }),
     );
     expect(linesOf(first).slice(2, 4)).toEqual([
-      'linnea.charlotta.haverkamp@example.com \u00B7 +46 70 123 45 67 \u00B7 Ystad, Sweden \u00B7',
+      'linnea.charlotta.haverkamp@example.com \u00B7 +46 70 123 45 67 \u00B7 Ystad, Sweden',
       'linkedin.com/in/linnea-haverkamp \u00B7 github.com/linnea-haverkamp-lindqvist',
     ]);
   });

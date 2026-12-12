@@ -99,6 +99,23 @@ describe('a paragraph broken into lines', () => {
     expect(textsOf(linesOf([whole('+46 70\n123 45 67')], 400))).toEqual(['+46 70', '123 45 67']);
   });
 
+  it('leaves out a separator a line ends after, and never starts a line with one', () => {
+    const whole = (text: string): Run => ({ ...run(text), whole: true });
+    const runs = [
+      whole('Ystad, Sweden'),
+      { ...whole(' \u00B7 '), separator: true },
+      whole('linkedin.com/in/linnea-haverkamp'),
+    ];
+    const both = 'Ystad, Sweden \u00B7 linkedin.com/in/linnea-haverkamp';
+    expect(textsOf(linesOf(runs, w(both)))).toEqual([both]);
+    // Room for the address alone, and for the place and the separator, but not for all three.
+    const width = Math.max(w('Ystad, Sweden \u00B7 '), w('linkedin.com/in/linnea-haverkamp'));
+    expect(w(both)).toBeGreaterThan(width);
+    const lines = linesOf(runs, width);
+    expect(textsOf(lines)).toEqual(['Ystad, Sweden', 'linkedin.com/in/linnea-haverkamp']);
+    expect(lines[0]?.width).toBeCloseTo(w('Ystad, Sweden'), 9);
+  });
+
   it('cuts a run set whole that’s wider than the line on its own, as it cuts a word', () => {
     const lines = linesOf(
       [{ ...run('linkedin.com/in/linnea-haverkamp'), whole: true }],
