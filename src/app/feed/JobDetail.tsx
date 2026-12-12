@@ -9,6 +9,7 @@ import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { ButtonLink } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
+import type { Letters } from '../documents/letters';
 import type { Tailorings } from '../documents/tailorings';
 import { ApplyAction } from './ApplyAction';
 import type { CloserReads } from './closer-reads';
@@ -19,6 +20,7 @@ import styles from './feed.module.css';
 import { payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
 import { QueueAction } from './QueueAction';
+import { LetterWayIn } from './LetterWayIn';
 import { TailoringWayIn } from './TailoringWayIn';
 
 /*
@@ -46,6 +48,7 @@ export function JobDetail({
   fit,
   reads,
   tailorings,
+  letters,
   resumeVisit,
   postings,
   readAt,
@@ -64,6 +67,8 @@ export function JobDetail({
   reads?: CloserReads | undefined;
   /** The way to its resume, tailored to it, under the fit. */
   tailorings?: Tailorings | undefined;
+  /** The way to its cover letter, under the way to its resume. */
+  letters?: Letters | undefined;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
   /** Each job's posting as kept, by its id. */
@@ -174,6 +179,10 @@ export function JobDetail({
             fit !== undefined &&
             parts !== undefined &&
             parts.length > 0 && <TailoringWayIn jobId={job.id} tailorings={tailorings} />}
+          {letters !== undefined &&
+            fit !== undefined &&
+            parts !== undefined &&
+            parts.length > 0 && <LetterWayIn jobId={job.id} letters={letters} />}
           {posting !== undefined &&
             ('failed' in posting ? (
               <Failure

@@ -553,6 +553,7 @@ async function start() {
         kept: new KeptReads(getDb()),
       }),
       tailorings: resumesForJobs,
+      letters: lettersForJobs,
       searches: {
         saved: live(() => settings.get('savedSearches'), []),
         save: (name, search) => saveSearch(settings, name, search),

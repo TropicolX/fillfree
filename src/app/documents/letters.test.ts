@@ -491,6 +491,60 @@ describe('a cover letter for a job, for its page', () => {
   });
 });
 
+describe('a cover letter for a job, as its detail leads to it', () => {
+  it('offers their AI writing it at the price its page says, keeping nothing', async () => {
+    const { made, store } = service();
+    const way = await made.wayIn('job-1');
+    expect(way).toEqual({
+      profileId: PLANNER.id,
+      offer: (await opened(made)).offer,
+      asked: false,
+    });
+    expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
+  });
+
+  it('offers nothing to press where no AI of theirs can write it', async () => {
+    expect(await service({ noAi: true }).made.wayIn('job-1')).toEqual({
+      profileId: PLANNER.id,
+      asked: false,
+    });
+  });
+
+  it('gives the letter kept for it, with nothing to pay for', async () => {
+    const { made } = service();
+    const letter = await made.write('job-1', PLANNER.id, (await opened(made)).offer);
+    expect(await made.wayIn('job-1')).toEqual({
+      profileId: PLANNER.id,
+      kept: letter,
+      asked: false,
+    });
+  });
+
+  it('waits for words being kept, so the letter it gives is the one just typed', async () => {
+    const { made } = service();
+    const { letter } = await opened(made);
+    const keeping = made.edit('job-1', PLANNER.id, { frame: letter.frame, words: ['Mine.'] });
+    expect((await made.wayIn('job-1'))?.kept?.paragraphs.map(({ words }) => words)).toEqual([
+      'Mine.',
+    ]);
+    expect(await keeping).toBe(true);
+  });
+
+  it('says where its posting asks for a cover letter', async () => {
+    const asking: KeptPosting = {
+      ...POSTING,
+      parts: [...PARTS, { headings: ['How to apply'], lines: ['Send a CV and a cover letter.'] }],
+    };
+    expect((await service({ posting: asking }).made.wayIn('job-1'))?.asked).toBe(true);
+  });
+
+  it('is none where there’s nothing to write to', async () => {
+    expect(await service({ posting: { ...POSTING, parts: [] } }).made.wayIn('job-1')).toBe(
+      undefined,
+    );
+  });
+});
+
 /** Paragraph `at` of their AI's letter, as it's kept: `words` as written and as theirs. */
 function paragraph(at: number, words = WRITTEN.paragraphs[at]?.words ?? '') {
   return { words, flags: [], written: words };
