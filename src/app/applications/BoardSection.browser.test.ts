@@ -13,6 +13,7 @@ import { shortDay } from '../short-day';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { StartAsking } from './BeforeStart';
 import type { Card } from './board';
+import type { Moving } from './board-moves';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
 import type { Lined } from './queue-view';
@@ -54,6 +55,7 @@ const actions: QueueActions = {
   chooseNoAi: unused,
 };
 const asking: StartAsking = { asks: unused, save: unused, keep: unused, settle: unused };
+const unmoved: Moving = { move: unused, putBack: unused };
 
 /** One the agent sent, done in the queue, so nothing there asks before it starts. */
 const sent: Lined = {
@@ -91,6 +93,7 @@ function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lin
         createElement(ApplicationsPage, {
           queue: fixed(lined),
           board: fixed(cards),
+          moving: unmoved,
           control,
           actions,
           asking,
@@ -146,17 +149,19 @@ describe('the tracker’s board', () => {
         .elements()
         .map((each) => each.textContent),
     ).toEqual([
-      `Dock SchedulerNorthwind FreightApplied ${shortDay(NOW - DAY, NOW)}`,
-      `Fleet PlannerNorthwind FreightApplied ${shortDay(NOW - 3 * DAY, NOW)}`,
+      `Dock SchedulerNorthwind FreightApplied ${shortDay(NOW - DAY, NOW)}Move`,
+      `Fleet PlannerNorthwind FreightApplied ${shortDay(NOW - 3 * DAY, NOW)}Move`,
     ]);
     await expect
       .element(board.getByRole('list', { name: 'Saved 1' }))
-      .toHaveTextContent(`Harbour PilotBrightwater PortsSaved ${shortDay(NOW - 11 * DAY, NOW)}`);
+      .toHaveTextContent(
+        `Harbour PilotBrightwater PortsSaved ${shortDay(NOW - 11 * DAY, NOW)}Move`,
+      );
     // A day of another year says its year.
     expect(shortDay(LAST_YEAR, NOW)).toContain('2025');
     await expect
       .element(board.getByRole('list', { name: 'Screening 1' }))
-      .toHaveTextContent(`Route AnalystNorthwind FreightApplied ${shortDay(LAST_YEAR, NOW)}`);
+      .toHaveTextContent(`Route AnalystNorthwind FreightApplied ${shortDay(LAST_YEAR, NOW)}Move`);
     // A stage with nothing at it is its well and its "0", and no list.
     expect(board.getByRole('list').elements()).toHaveLength(3);
   });

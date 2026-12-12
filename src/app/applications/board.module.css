@@ -80,7 +80,25 @@
   overflow-wrap: anywhere;
 }
 
-/* The day stands apart from who it's for. */
-.day {
+/* The day, apart from who it's for, with "Move" on the right of its line. */
+.dayLine {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
   margin-top: var(--space-1);
+}
+
+/* In the line's small type, its 44px target overhanging the line into the card's padding. */
+.move {
+  display: flex;
+  flex: none;
+  margin-block: var(--log-link-overhang);
+  font: var(--type-small);
+}
+
+.move button {
+  justify-content: flex-end;
+  min-width: var(--target);
+  font: inherit;
 }

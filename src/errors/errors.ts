@@ -303,6 +303,16 @@ export const ERRORS = {
     cause: 'The tracker’s records of their applications couldn’t be read, to show its board.',
     words: 'fillfree couldn’t read your applications. Reload the page to try again.',
   },
+  moveUnkept: {
+    code: 'E154',
+    cause: 'A move on the tracker’s board couldn’t be kept, so the application stays where it was.',
+    words: 'fillfree couldn’t move it. Try again.',
+  },
+  moveUndone: {
+    code: 'E155',
+    cause: 'Undoing a move on the tracker’s board didn’t put the application back.',
+    words: 'fillfree couldn’t put it back. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

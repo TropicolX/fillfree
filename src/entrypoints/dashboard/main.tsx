@@ -305,6 +305,7 @@ async function start() {
   const pages = pagesFor({
     queue: queueView(queue, jobs, new RecordsRepository(getDb())),
     board: boardView(new RecordsRepository(getDb()), jobs),
+    boardMoves: new RecordsRepository(getDb()),
     // The stories kept, newest first, read again as more are kept (in the side panel too).
     stories: live(() => bank.onShelf('stories'), undefined),
     // The profile in use, changed as setup's "check your profile" changes it.

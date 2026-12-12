@@ -80,3 +80,27 @@ test('the board shows each application in its stage, by its job where the feed h
     ),
   ).toBe(true);
 });
+
+test('a card moved from its menu stays moved, and Undo puts it back', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'records', record('r2', { title: 'Harbour Pilot' }));
+  await page.reload();
+  const board = page.getByRole('region', { name: /^Your applications/ });
+
+  await board.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
+  await page.getByRole('menuitem', { name: 'Interviewing' }).click();
+  await expect(board.getByRole('list', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await expect(page.getByText('Moved to Interviewing.')).toBeVisible();
+
+  // Kept: the page opened again has it there.
+  await page.reload();
+  await expect(board.getByRole('list', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await board.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
+  await page.getByRole('menuitem', { name: 'Offer' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(board.getByRole('list', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await expect(board.getByRole('heading', { name: 'Offer 0' })).toBeVisible();
+});
