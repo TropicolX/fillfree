@@ -237,6 +237,28 @@ describe('what a queue asks before it starts', () => {
 
     expect(await read([waiting('1')])).toEqual({ cards: [], asked: [], pieces: [], captures: [] });
   });
+  it('asks what drew them to each waiting job, and goes on without one it can’t read', async () => {
+    const asked: string[] = [];
+    const read = startQuestions({
+      formOf: () => Promise.resolve([field('Why do you want to work here?', { kind: 'longText' })]),
+      answers: () => Promise.resolve(NOTHING_SAID),
+      whereIs: () => Promise.resolve(undefined),
+      saved: () => Promise.resolve([]),
+      told: () => Promise.resolve({ entries: [], notAsked: [] }),
+      whyOf: ({ id }) => {
+        asked.push(id);
+        return id === '1'
+          ? Promise.resolve({ drew: ['Remote'], line: '' })
+          : Promise.reject(new Error('The store can’t be read.'));
+      },
+    });
+
+    const { captures } = await read(['1', '2'].map(waiting));
+
+    expect(asked).toEqual(['1', '2']);
+    expect(captures.map(({ tap }) => tap?.asks[0]?.picked)).toEqual([['Remote'], undefined]);
+  });
+
   it('asks no one how they heard of a job fillfree found, as its run says so itself', async () => {
     const heard = heardOn('greenhouse');
     const read = (heardOf?: (item: QueueItem) => Promise<Heard | undefined>) =>
@@ -360,6 +382,29 @@ describe('what a queue’s open questions ask before it starts', () => {
     // Each a why card, with the question's parts as the side panel's has them.
     expect(asks.captures.map(({ tap }) => tap?.asks)).toEqual([whyAsks().asks, whyAsks().asks]);
     expect(asks.captures[0]?.tap?.parts).toEqual(whyParts(WHY));
+  });
+
+  it('opens a why card with what drew them as they saved its job, and only its own', () => {
+    const WHY = 'Why do you want to work here?';
+    const saved = { drew: ['The mission', 'The pay'], line: 'I crossed on their night boat.' };
+
+    const asks = toldAsksOf(
+      [
+        { id: '1', steps: [open(WHY)] },
+        { id: '2', steps: [open(WHY)] },
+      ],
+      ['1', '2'].map(waiting),
+      { entries: [], notAsked: [] },
+      undefined,
+      new Date(),
+      new Map([['2', saved]]),
+    );
+
+    const [first, second] = asks.captures.map(({ tap }) => tap);
+    expect(first?.asks).toEqual(whyAsks().asks);
+    expect(first).not.toHaveProperty('line');
+    expect(second?.asks).toEqual(whyAsks(saved.drew).asks);
+    expect(second?.line).toBe('I crossed on their night boat.');
   });
 
   it('gives each capture its question’s topic, and a tap card the side panel’s questions for it', () => {

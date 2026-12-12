@@ -84,6 +84,7 @@ import { deleteAllData, standardWipeSteps } from '../../storage/delete-all';
 import { getDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import { RecordsRepository } from '../../tracker/records-repository';
+import { savedFor } from '../../tracker/saved-job';
 import { ChangesRepository } from '../../writing/changes-repository';
 import { fromOpenEntries } from '../../writing/draft-change';
 import { voiceFor, voiceLines, withChoice } from '../../writing/voice';
@@ -214,6 +215,13 @@ async function start() {
       notAsked: await settings.get('notAskedKinds'),
       canHear: (await connections.list()).length > 0,
     }),
+    // What drew them to a job they saved (SPEC 4.14's why): by the job it was queued from, as
+    // the queue's address is where it's applied, which may not be the page it was saved from.
+    whyOf: async ({ jobId, address }) => {
+      const records = new RecordsRepository(getDb());
+      const linked = jobId === undefined ? undefined : await records.forJob(jobId);
+      return (linked ?? (await savedFor(getDb(), address)))?.why;
+    },
   });
   const control = queueControl(settings, {
     permissions: browser.permissions,

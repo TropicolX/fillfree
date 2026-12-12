@@ -331,6 +331,11 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     });
   }
 
+  /** The record of an application for a job, where one is linked to it. */
+  forJob(jobId: string): Promise<ApplicationRecord | undefined> {
+    return this.table.filter((record) => record.jobId === jobId).first();
+  }
+
   /** The record of the application at a page, however the page was reached, if there is one. */
   at(address: string): Promise<ApplicationRecord | undefined> {
     return this.table.where('address').equals(pageOf(address)).first();
