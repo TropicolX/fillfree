@@ -17,6 +17,8 @@ export interface Faces {
   readonly typeface: Typeface;
   readonly regular: Face;
   readonly bold: Face;
+  /** The face the name and each section's heading are set in, where it isn't the bold. */
+  readonly display?: Face;
 }
 
 /** A resume as a template sets it: its pages' layout, and the blocks of each of its flows. */
@@ -123,7 +125,11 @@ export interface Parts {
 }
 
 /** `profile`'s parts as Plain sets them, in `faces`, in `look`. */
-export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look = PLAIN): Parts {
+export function partsOf(
+  profile: Profile,
+  { regular, bold, display = bold }: Faces,
+  look: Look = PLAIN,
+): Parts {
   const run = (text: string, face: Face, { size }: Type, link?: string, colour?: Colour): Run => ({
     text,
     face,
@@ -180,7 +186,7 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
             [
               run(
                 look.capitals === true ? name.toUpperCase() : name,
-                bold,
+                display,
                 type.heading,
                 undefined,
                 look.headings,
@@ -253,7 +259,7 @@ export function partsOf(profile: Profile, { regular, bold }: Faces, look: Look =
       ? []
       : [
           headerLine(
-            [run(contact.fullName, bold, type.name, undefined, look.name ?? ink)],
+            [run(contact.fullName, display, type.name, undefined, look.name ?? ink)],
             type.name,
           ),
         ]),
