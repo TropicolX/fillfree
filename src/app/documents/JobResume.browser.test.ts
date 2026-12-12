@@ -68,7 +68,8 @@ const POSTING: KeptPosting = {
 interface World {
   /** Where the job has gone from the feed. */
   gone?: boolean;
-  posting?: KeptPosting;
+  /** Its posting as kept: null where none is. */
+  posting?: KeptPosting | null;
   profiles?: readonly Profile[];
   db?: AppDb;
   /** Where choosing can't be kept. */
@@ -113,13 +114,14 @@ function show({
     addResume: vi.fn(),
     openProfile: vi.fn(),
     job: () => Promise.resolve(job),
+    posting: () => Promise.resolve(posting ?? undefined),
     tailorings: tailorings({
       inUse: () => Promise.resolve(inUse),
       profile: (id) => Promise.resolve(named(id)),
       profiles: () => Promise.resolve(profiles),
       entries: () => Promise.resolve([]),
       job: () => Promise.resolve(job),
-      posting: () => Promise.resolve(posting),
+      posting: () => Promise.resolve(posting ?? undefined),
       ais: () => Promise.resolve({ connected: [], spent: {} }),
       models: () => Promise.resolve(new Map()),
       ask: () => Promise.reject(new Error('No AI is connected here.')),
@@ -242,6 +244,20 @@ describe('the Documents page for a job', () => {
       .toBeVisible();
     expect(page.getByRole('switch').elements()).toHaveLength(0);
     // Their own order, as nothing changes it.
+    expect(await leads('Pilotage', 'Electronic charts')).toBe(true);
+  });
+
+  it('says where its posting hasn’t been read, with their resume as it is', async () => {
+    show({ posting: null });
+    await expect.element(page.getByRole('heading', { name: 'Second Officer' })).toBeVisible();
+    await expect
+      .element(
+        page.getByText('Its posting hasn’t been read yet, so there’s nothing to tailor it to.'),
+      )
+      .toBeVisible();
+    expect(
+      page.getByText('Its board gave only the title', { exact: false }).elements(),
+    ).toHaveLength(0);
     expect(await leads('Pilotage', 'Electronic charts')).toBe(true);
   });
 

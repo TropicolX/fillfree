@@ -81,6 +81,7 @@ function show(overrides: Partial<DocumentServices> = {}) {
       choose: vi.fn(() => Promise.resolve(true)),
     },
     storyNames: vi.fn(() => Promise.resolve(new Map<string, string>())),
+    posting: vi.fn(() => Promise.resolve(undefined)),
     ...overrides,
   };
   const host = document.createElement('div');

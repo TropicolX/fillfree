@@ -290,6 +290,7 @@ async function start() {
         location.assign(browser.runtime.getURL(profilesShowing(profileId)));
       },
       job: (jobId) => getDb().jobs.get(jobId),
+      posting: (jobId) => getDb().postings.get(jobId),
       tailorings: tailorings({
         inUse,
         profile: async (profileId) => (await readProfile(profileStores, profileId))?.profile,

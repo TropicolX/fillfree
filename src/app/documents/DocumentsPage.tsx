@@ -13,6 +13,7 @@ import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Job } from '../../jobs/job';
+import type { KeptPosting } from '../../jobs/postings';
 import type { ProfileName } from '../profile/changes';
 import { useOpen } from '../router';
 import type { Tailorings } from './tailorings';
@@ -44,6 +45,8 @@ export interface DocumentServices {
   openProfile: (profileId: string) => void;
   /** A job in the feed, for its page here; none where it's gone. */
   job: (jobId: string) => Promise<Job | undefined>;
+  /** A job's posting as the feed keeps it; none where it hasn't been read. */
+  posting: (jobId: string) => Promise<KeptPosting | undefined>;
   /** Each job's resume, tailored to it and kept. */
   tailorings: Tailorings;
   /** Each story's name, by its entry's id, as the Stories page names it. */

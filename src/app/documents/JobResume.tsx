@@ -30,8 +30,8 @@ import { TailoringChanges } from './TailoringChanges';
 interface Shown {
   readonly job: Job;
   readonly profile: Profile;
-  /** Undefined where its posting has no words to tailor to: their resume is the job's. */
-  readonly tailoring: KeptTailoring | undefined;
+  /** Kept; or why there's nothing to tailor to, where their resume as it is is the job's. */
+  readonly tailoring: KeptTailoring | Untailored;
   readonly on: readonly boolean[];
   readonly faces: FacesByTypeface;
   readonly stories: ReadonlyMap<string, string>;
@@ -39,6 +39,14 @@ interface Shown {
   readonly names: readonly { id: string; name: string }[];
   readonly inUse: string;
 }
+
+/** Why a job has nothing to tailor to: its board gave only the title, or it isn't read. */
+type Untailored = 'title only' | 'posting unread';
+
+const UNTAILORED: Record<Untailored, string> = {
+  'title only': 'Its board gave only the title, so there’s nothing to tailor it to.',
+  'posting unread': 'Its posting hasn’t been read yet, so there’s nothing to tailor it to.',
+};
 
 /** A job with no profile to tailor to it. */
 interface Unprofiled {
@@ -51,8 +59,24 @@ type Here = Shown | Unprofiled | 'gone' | 'unread' | undefined;
 
 type Reads = Pick<
   DocumentServices,
-  'read' | 'list' | 'open' | 'faces' | 'chosenTemplate' | 'job' | 'tailorings' | 'storyNames'
+  | 'read'
+  | 'list'
+  | 'open'
+  | 'faces'
+  | 'chosenTemplate'
+  | 'job'
+  | 'posting'
+  | 'tailorings'
+  | 'storyNames'
 >;
+
+/** Why a job's tailoring didn't open: a posting with words opens one, so it's said as unread. */
+async function untailored(jobId: string, reads: Reads): Promise<Untailored> {
+  const posting = await reads.posting(jobId);
+  if (posting === undefined) return 'posting unread';
+  if (posting.parts.length === 0) return 'title only';
+  throw new Error('That job’s tailoring couldn’t be opened.');
+}
 
 /** What the page for a job shows, for the profile named or else the one in use. */
 async function openingFor(jobId: string, reads: Reads, profileId?: string) {
@@ -69,12 +93,13 @@ async function openingFor(jobId: string, reads: Reads, profileId?: string) {
   if (inUse === null) return { here: { job, profile: null }, template };
   const profile = profileId === undefined ? inUse : await reads.open(profileId);
   if (profile === null) throw new Error('That profile couldn’t be read.');
-  const tailoring = (await reads.tailorings.open(jobId, profile.id))?.tailoring;
+  const tailoring =
+    (await reads.tailorings.open(jobId, profile.id))?.tailoring ?? (await untailored(jobId, reads));
   const shown: Shown = {
     job,
     profile,
     tailoring,
-    on: tailoring?.on ?? [],
+    on: typeof tailoring === 'string' ? [] : tailoring.on,
     faces,
     stories,
     names,
@@ -84,14 +109,15 @@ async function openingFor(jobId: string, reads: Reads, profileId?: string) {
 }
 
 export function JobResume({ jobId, ...services }: DocumentServices & { jobId: string }) {
-  const { read, list, open, faces, chosenTemplate, job, tailorings, storyNames } = services;
+  const { read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames } =
+    services;
   const [here, setHere] = useState<Here>();
   const [template, setTemplate] = useState<TemplateId>('plain');
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
   useEffect(() => {
     let reading = true;
-    const reads = { read, list, open, faces, chosenTemplate, job, tailorings, storyNames };
+    const reads = { read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames };
     openingFor(jobId, reads).then(
       (opened) => {
         if (!reading) return;
@@ -105,7 +131,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
     return () => {
       reading = false;
     };
-  }, [jobId, read, list, open, faces, chosenTemplate, job, tailorings, storyNames]);
+  }, [jobId, read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames]);
 
   const back = (to: string, words: string) => (
     <a className={feed['back']} href={to}>
@@ -175,7 +201,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
 
   const choose = async (profileId: string) => {
     chosen.current = profileId;
-    const reads = { read, list, open, faces, chosenTemplate, job, tailorings, storyNames };
+    const reads = { read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames };
     const opened = await openingFor(jobId, reads, profileId).catch(() => undefined);
     if (chosen.current !== profileId) return;
     if (opened === undefined || typeof opened.here !== 'object' || opened.here.profile === null) {
@@ -208,10 +234,8 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
     <div className={styles['page']}>
       {toJob}
       {named}
-      {here.tailoring === undefined ? (
-        <p className={styles['said']}>
-          Its board gave only the title, so there’s nothing to tailor it to.
-        </p>
+      {typeof here.tailoring === 'string' ? (
+        <p className={styles['said']}>{UNTAILORED[here.tailoring]}</p>
       ) : (
         <p className={styles['lead']}>
           What you choose here makes this job’s resume. Your profile stays as it is.
@@ -230,7 +254,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
           />
         </div>
       )}
-      {here.tailoring !== undefined && here.tailoring.changes.length > 0 && (
+      {typeof here.tailoring === 'object' && here.tailoring.changes.length > 0 && (
         <TailoringChanges
           profile={here.profile}
           changes={here.tailoring.changes}
@@ -277,7 +301,7 @@ function ThisJobsResume({
     () =>
       tailored(
         profile,
-        (tailoring?.changes ?? []).filter((_, at) => on[at] === true),
+        (typeof tailoring === 'string' ? [] : tailoring.changes).filter((_, at) => on[at] === true),
       ),
     [profile, tailoring, on],
   );
