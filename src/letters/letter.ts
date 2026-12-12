@@ -139,14 +139,14 @@ export const checked = (
 export async function writeLetter(of: LetterOf, ask: Ask): Promise<Letter | undefined> {
   const request = letterRequest(of);
   if (request === undefined) return undefined;
-  const { posting, theirs } = request.sent;
+  const { posting } = request.sent;
   const terms = asksOf(of.job, of.parts)?.terms ?? [];
   const kept = paragraphsOf(await ask(request.task), request.sent);
   const drafted = kept.map(({ words, from }) => {
     const at = sourceOf(from);
     return { words, ...(at === undefined ? {} : { at }) };
   });
-  const words = await withoutTellTales(drafted, of.profile, theirs, ask);
+  const words = await withoutTellTales(drafted, of.profile, request.sent, ask);
   const paragraphs = kept.map((paragraph, at) =>
     checked({ ...paragraph, words: words[at] ?? paragraph.words }, of, posting, terms),
   );

@@ -3,6 +3,7 @@ import type { Item } from '../tailoring/changes';
 import { type Ask, rewriteTask, withRewrites } from '../writing/rewrite';
 import { doesNow } from '../writing/still-there';
 import { alsoTripped, sentencesOf, tellTalesIn } from '../writing/tell-tales';
+import type { Sent } from './request';
 
 /*
  * A cover letter's tell-tale sentences rewritten (SPEC 4.14), as an answer's are: one light
@@ -30,12 +31,14 @@ function leftIn(profile: Profile, at: Item | undefined): boolean {
 /**
  * A letter's paragraphs without their tell-tales, in order: where none trips, as they were and
  * with nothing sent; where the request fails, mended by code. `theirs` is their resume and
- * stories as sent, so a buzzword they wrote themselves stays.
+ * stories as sent, so a buzzword they wrote themselves stays; `posting` is the posting as sent,
+ * so a word of the employer's that fillfree's cards use too stays, as the question's does in an
+ * answer.
  */
 export async function withoutTellTales(
   paragraphs: readonly Drafted[],
   profile: Profile,
-  theirs: string,
+  { theirs, posting }: Pick<Sent, 'theirs' | 'posting'>,
   ask: Ask,
 ): Promise<string[]> {
   const text = paragraphs.map(({ words }) => words).join(BETWEEN);
@@ -51,10 +54,11 @@ export async function withoutTellTales(
     return leftIn(profile, paragraphs[n]?.at);
   };
   const now = sentencesOf(text).filter(({ start, words }) => inLeft(start) && doesNow(words));
-  const tripped = alsoTripped(tellTalesIn(text, theirs), now, 'a job left, told as now');
+  const tripped = alsoTripped(tellTalesIn(text, theirs, posting), now, 'a job left, told as now');
   const words = paragraphs.map(({ words: each }) => each);
   if (tripped.length === 0) return words;
   const rewrites = await ask(rewriteTask(text, tripped, theirs, 'letter')).catch(() => undefined);
-  const result = withRewrites(text, tripped, rewrites?.sentences, theirs).split(BETWEEN);
-  return result.length === paragraphs.length ? result : words;
+  const result = withRewrites(text, tripped, rewrites?.sentences, theirs, [], posting);
+  const kept = result.split(BETWEEN);
+  return kept.length === paragraphs.length ? kept : words;
 }
