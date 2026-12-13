@@ -60,6 +60,7 @@ import { theirsIn } from '../../companies/applying';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { PLACE_AND_PAY_TAKE_AT_MOST } from '../../jobs/place-and-pay';
 import { QueueRepository } from '../../queue/queue-repository';
+import { CountedIn } from '../../totals/shown';
 import { Totals } from '../../totals/totals';
 import { hooksFor } from '../../research/ai-hooks';
 import { whereIsJob } from '../../boards/where';
@@ -463,28 +464,30 @@ async function start() {
           <ThemeProvider initial={theme} settings={settings}>
             {/* "Report it" opens the report on the dashboard: the panel's own page has none. */}
             <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
-              <SidePanel
-                notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
-                application={application}
-                agent={agent}
-                onAddResume={() => {
-                  openOnboarding(addressOf('resume'));
-                }}
-                onConnectAi={() => {
-                  openOnboarding(addressOf('ai'));
-                }}
-                onAllowSite={(url) => access.request(url)}
-                saving={saving}
-                people={people}
-                menu={menu}
-                handSent={handSent}
-                onAllowMicrophone={() => {
-                  // Settings, at its "Microphone": the browser can ask there, as it can't here.
-                  void browser.tabs.create({
-                    url: browser.runtime.getURL('/dashboard.html?focus=microphone#/settings'),
-                  });
-                }}
-              />
+              <CountedIn.Provider value={totals}>
+                <SidePanel
+                  notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
+                  application={application}
+                  agent={agent}
+                  onAddResume={() => {
+                    openOnboarding(addressOf('resume'));
+                  }}
+                  onConnectAi={() => {
+                    openOnboarding(addressOf('ai'));
+                  }}
+                  onAllowSite={(url) => access.request(url)}
+                  saving={saving}
+                  people={people}
+                  menu={menu}
+                  handSent={handSent}
+                  onAllowMicrophone={() => {
+                    // Settings, at its "Microphone": the browser can ask there, as it can't here.
+                    void browser.tabs.create({
+                      url: browser.runtime.getURL('/dashboard.html?focus=microphone#/settings'),
+                    });
+                  }}
+                />
+              </CountedIn.Provider>
             </DashboardAddress.Provider>
           </ThemeProvider>
         </InUiLanguage>

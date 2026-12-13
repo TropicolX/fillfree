@@ -1,23 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
-import { readStore } from './storage';
+import { countsToday as today, readStore } from './storage';
 
 /*
  * Setup in the day's totals (SPEC 2.9): each step reached and finished, how the resume went and
  * the kind of AI connected, each counted once however often it happens, and nothing on a visit.
  */
-
-/** Today's totals, as fillfree's database holds them: a row a day, and this is the first. */
-async function today(page: Page): Promise<Record<string, number>> {
-  const days = (await readStore(page, 'fillfree', 'totals')) as string[] | undefined;
-  const [day] = days ?? [];
-  if (day === undefined) return {};
-  const row = (await readStore(page, 'fillfree', 'totals', day)) as {
-    counts: Record<string, number>;
-  };
-  return row.counts;
-}
 
 /** Chrome's built-in AI, ready on this computer, so the AI step can connect it. */
 const chromeAiReady = (page: Page) =>
@@ -99,8 +88,12 @@ test('setup counts a resume it couldn’t read and the step skipped, and an AI c
   await page
     .locator('input[type=file]')
     .first()
-    .setInputFiles({ name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('Alex') });
-  await expect(page.getByRole('button', { name: 'Choose a different file' })).toBeVisible();
+    .setInputFiles({
+      name: 'resume.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7 and nothing else'),
+    });
+  await expect(page.getByText('Code E403 · Report it')).toBeVisible();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page).toHaveURL(/#\/ai$/);
 
@@ -108,6 +101,8 @@ test('setup counts a resume it couldn’t read and the step skipped, and an AI c
     'setup reached: welcome': 1,
     'setup reached: resume': 1,
     'resume not read': 1,
+    // Its code, shown under what went wrong, and with no site.
+    'error E403': 1,
     'resume skipped': 1,
     'setup reached: ai': 1,
   };

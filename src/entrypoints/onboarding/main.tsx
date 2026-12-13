@@ -23,6 +23,7 @@ import { SecretStore } from '../../secrets/secret-store';
 import { logger } from '../../lib/logger';
 import { getDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
+import { CountedIn } from '../../totals/shown';
 import { Totals } from '../../totals/totals';
 import { applyTheme, resolveTheme } from '../../ui/theme';
 import '../../ui/fonts.css';
@@ -54,55 +55,60 @@ async function start() {
         <InUiLanguage>
           <ThemeProvider initial={theme} settings={settings}>
             <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
-              <ShownAt.Provider value={{ step: 'onboarding' }}>
-                <Onboarding
-                  connections={connections}
-                  settings={settings}
-                  restore={(file) => restoreBackup(db, file)}
-                  importResume={(file, into) =>
-                    importResume(file, {
-                      profiles,
-                      settings,
-                      files,
-                      ...(into !== undefined && { into }),
-                    })
-                  }
-                  profiles={profiles}
-                  bank={bank}
-                  toolbar={browser.action}
-                  browserName={whichBrowser()}
-                  totals={totals}
-                  draftWhy={(request, signal) =>
-                    runOnYourAi(whyDraftTask(request), {
-                      connections,
-                      build: (connection) => providerFor(connection, working),
-                      onDevice: () => readyOnDevice(deps.languageModel),
-                      log,
-                      signal,
-                    }).then(checkedDraft, (error: unknown) => {
-                      // No AI connected, or the card stopped waiting, is no failure: the card writes the
-                      // draft itself.
-                      if (!(error instanceof NoRouteError) && !signal.aborted) {
-                        logger.warn('Onboarding: the AI could not write the why card draft', error);
-                      }
-                      return undefined;
-                    })
-                  }
-                  fillResume={(onSending) =>
-                    fillWithAi({
-                      profiles,
-                      settings,
-                      run: (task) =>
-                        runOnYourAi(task, {
-                          connections,
-                          build: (connection) => providerFor(connection, working),
-                          log,
-                          onSending,
-                        }),
-                    })
-                  }
-                />
-              </ShownAt.Provider>
+              <CountedIn.Provider value={totals}>
+                <ShownAt.Provider value={{ step: 'onboarding' }}>
+                  <Onboarding
+                    connections={connections}
+                    settings={settings}
+                    restore={(file) => restoreBackup(db, file)}
+                    importResume={(file, into) =>
+                      importResume(file, {
+                        profiles,
+                        settings,
+                        files,
+                        ...(into !== undefined && { into }),
+                      })
+                    }
+                    profiles={profiles}
+                    bank={bank}
+                    toolbar={browser.action}
+                    browserName={whichBrowser()}
+                    totals={totals}
+                    draftWhy={(request, signal) =>
+                      runOnYourAi(whyDraftTask(request), {
+                        connections,
+                        build: (connection) => providerFor(connection, working),
+                        onDevice: () => readyOnDevice(deps.languageModel),
+                        log,
+                        signal,
+                      }).then(checkedDraft, (error: unknown) => {
+                        // No AI connected, or the card stopped waiting, is no failure: the card
+                        // writes the draft itself.
+                        if (!(error instanceof NoRouteError) && !signal.aborted) {
+                          logger.warn(
+                            'Onboarding: the AI could not write the why card draft',
+                            error,
+                          );
+                        }
+                        return undefined;
+                      })
+                    }
+                    fillResume={(onSending) =>
+                      fillWithAi({
+                        profiles,
+                        settings,
+                        run: (task) =>
+                          runOnYourAi(task, {
+                            connections,
+                            build: (connection) => providerFor(connection, working),
+                            log,
+                            onSending,
+                          }),
+                      })
+                    }
+                  />
+                </ShownAt.Provider>
+              </CountedIn.Provider>
             </DashboardAddress.Provider>
           </ThemeProvider>
         </InUiLanguage>

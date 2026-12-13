@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
+import { CountedIn } from '../../totals/shown';
+import { Totals } from '../../totals/totals';
 import { browser } from 'wxt/browser';
 import { browserLanguageModel, readyOnDevice } from '../../ai/adapters/chrome-ai';
 import { changeKey } from '../../ai/change-key';
@@ -731,13 +733,17 @@ async function start() {
       setAtOnce: (atOnce) => settings.set('queueAtOnce', atOnce),
     },
   });
+  // The errors shown here, in the day's totals (SPEC 2.9).
+  const totals = new Totals(getDb());
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
       <StrictMode>
         <InUiLanguage>
           <ThemeProvider initial={theme} settings={settings}>
-            <Shell pages={pages} notice={<FinishSetup settings={settings} />} fresh={fresh} />
+            <CountedIn.Provider value={totals}>
+              <Shell pages={pages} notice={<FinishSetup settings={settings} />} fresh={fresh} />
+            </CountedIn.Provider>
           </ThemeProvider>
         </InUiLanguage>
       </StrictMode>,

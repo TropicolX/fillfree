@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { reportAddress, type SiteName, type Step } from '../report/report';
+import { useErrorShown } from '../totals/shown';
 import type { ErrorEntry } from './errors';
 import styles from './failure.module.css';
 
@@ -37,6 +38,8 @@ export function ErrorCode({
   /** On a brand surface, whose words are all in lower case: "code E401 · report it". */
   lowercase?: boolean;
 }) {
+  // Shown, it's counted in the day's totals (SPEC 2.9), by its code and the site.
+  useErrorShown(error.code, site);
   const href = reportAddress(useContext(DashboardAddress), {
     code: error.code,
     step,

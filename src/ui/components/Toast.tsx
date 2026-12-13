@@ -7,6 +7,8 @@ import {
   UNSTABLE_ToastQueue as ToastQueue,
   UNSTABLE_ToastRegion as ToastRegion,
 } from 'react-aria-components';
+import { codeIn } from '../../errors/errors';
+import { useErrorShown } from '../../totals/shown';
 import { Button } from './Button';
 import styles from './toast.module.css';
 
@@ -36,6 +38,12 @@ export function showToast(message: ToastMessage): void {
   queue.add(message, { timeout: message.undo ? 10_000 : 5_000 });
 }
 
+/** A toast's words. One that says an error is counted by its code as it's shown (SPEC 2.9). */
+function ToastWords({ text }: { text: string }) {
+  useErrorShown(codeIn(text));
+  return <Text slot="title">{text}</Text>;
+}
+
 /**
  * Where toasts appear, bottom centre. Rendered once, at the root of a page, and a toast goes with
  * it: a step the person has left takes its toast along, so coming back to it brings no old "Undo",
@@ -53,7 +61,7 @@ export function Toasts() {
       {({ toast }) => (
         <AriaToast toast={toast} className={styles['toast']} data-surface="inverse">
           <ToastContent className={styles['content']}>
-            <Text slot="title">{toast.content.text}</Text>
+            <ToastWords text={toast.content.text} />
           </ToastContent>
           {toast.content.undo !== undefined && (
             <Button
