@@ -365,6 +365,11 @@ export const ERRORS = {
       'What drew them to a job, tapped or written in the side panel as it was saved, wasn’t kept on its application: the database refused it, or the application was gone.',
     words: 'fillfree couldn’t keep what drew you to it. Its form will ask you again.',
   },
+  goalUnsaved: {
+    code: 'E166',
+    cause: 'The weekly goal on the Applications page wasn’t set, changed or removed.',
+    words: 'fillfree couldn’t save your goal. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

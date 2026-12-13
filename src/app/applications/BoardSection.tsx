@@ -8,10 +8,12 @@ import { type Card, columnsOf, STAGE_NAMES } from './board';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
 import { StageColumn } from './StageColumn';
+import { type GoalServices, WeeklyGoal } from './WeeklyGoal';
 
 /*
- * "Your applications" on the Applications page (SPEC 4.11): the tracker's board, a column for
- * each of SPEC's seven stages, each application a card in the one it stands at.
+ * "Your applications" on the Applications page (SPEC 4.11): the weekly goal under its heading,
+ * then the tracker's board, a column for each of SPEC's seven stages, each application a card in
+ * the one it stands at.
  */
 
 /** How long Undo waits for its card to show back in place, in milliseconds. */
@@ -23,6 +25,7 @@ export function BoardSection({
   moving,
   returning,
   onReturned,
+  goal,
 }: {
   /** Every application as its card; nothing until they're read, "unread" where they can't be. */
   cards: readonly Card[] | 'unread' | undefined;
@@ -32,6 +35,8 @@ export function BoardSection({
   returning?: string | undefined;
   /** Told once the card's focused. */
   onReturned?: () => void;
+  /** The weekly goal, kept as it's set. */
+  goal?: GoalServices;
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
@@ -76,6 +81,9 @@ export function BoardSection({
       </h2>
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
+      {typeof cards === 'object' && goal !== undefined && (
+        <WeeklyGoal cards={cards} now={now} {...goal} />
+      )}
       {typeof cards === 'object' && (
         <div className={styles['board']}>
           {columnsOf(cards).map((column) => (
@@ -97,10 +105,16 @@ export function BoardSection({
 /** The stages whose wells hold a card's shape while the board is read. */
 const FILLED_WHILE_LOADING = new Set<Stage>(['saved', 'applied']);
 
-/** The seven wells with their names, and two cards' shapes in each of the first two. */
+/**
+ * A line's shape for the weekly goal, then the seven wells with their names, and two cards' shapes
+ * in each of the first two.
+ */
 function BoardLoading() {
   return (
     <Loading label="Loading your applications">
+      <div className={styles['goalLoading']}>
+        <Skeleton type="body" width="medium" />
+      </div>
       <div className={styles['board']}>
         {STAGES.map((stage) => (
           <div key={stage} className={styles['column']}>

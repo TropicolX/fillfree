@@ -410,6 +410,10 @@ async function start() {
         bank.merge(keptId, otherId, (kept, other) => mergeInto(kept, other, answers)),
       restore: (...stories) => bank.restore(...stories),
     },
+    weeklyGoal: {
+      read: () => settings.get('weeklyGoal'),
+      keep: (goal) => settings.set('weeklyGoal', goal),
+    },
     // What's left of today's free allowance beside the queue's Start: OpenRouter's own record of
     // its free requests, asked with the free connection's key, and fillfree's count for the rest.
     queueAllowance: () =>

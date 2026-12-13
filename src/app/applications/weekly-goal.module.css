@@ -1,0 +1,96 @@
+/*
+ * The weekly goal at the head of "Your applications": its line with a thin bar under it, as long
+ * as the line and filled to the share sent, and "Change" beside them; or the form in their place.
+ */
+
+/*
+ * Close under the heading it belongs to, nearer it than the board. "Change" wraps under the line
+ * where the page is narrow.
+ */
+.goal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5) var(--space-3);
+  align-items: baseline;
+  max-width: var(--measure);
+  margin-block-start: calc(-1 * var(--space-2));
+}
+
+/* Its button is a line of words, its target reaching into the space round it. */
+.goal > button {
+  margin-block: calc(-1 * var(--target-line-inset));
+}
+
+/* The line and its bar: as wide as the line, so the bar is too. */
+.week {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.line {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  margin: 0;
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The done tick, as a finished step's marker draws it, at the line's height. */
+.tick {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--goal-tick);
+  height: var(--goal-tick);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.check {
+  width: var(--icon-check);
+  height: var(--icon-check);
+  fill: none;
+  stroke: currentcolor;
+}
+
+.bar {
+  height: var(--goal-bar-height);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--measure);
+}
+
+/* A short box for a number, as Settings' daily limit has, not stretched by the buttons beside it. */
+.form .number input {
+  flex: none;
+  width: var(--field-short-width);
+}
+
+/* Two links side by side, far enough apart to read as two. */
+.links {
+  display: inline-flex;
+  gap: var(--space-4);
+  margin-inline-start: var(--space-2);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

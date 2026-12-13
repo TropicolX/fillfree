@@ -11,6 +11,7 @@ import type { Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
 import type { Card } from './board';
 import { BoardSection } from './BoardSection';
+import type { GoalServices } from './WeeklyGoal';
 import { DueSteps } from './DueSteps';
 import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
@@ -39,6 +40,7 @@ export function ApplicationsPage({
   asking,
   allowance: readAllowance,
   stepsOpened = false,
+  goal,
   now = Date.now,
 }: {
   queue: Live<readonly Lined[] | undefined>;
@@ -60,6 +62,8 @@ export function ApplicationsPage({
   allowance?: () => Promise<AllowanceToday>;
   /** The page was opened for "Next steps" (a reminder of several steps due). */
   stepsOpened?: boolean;
+  /** The weekly goal at the head of the board, kept as it's set. */
+  goal?: GoalServices;
   now?: () => number;
 }) {
   const lined = useSyncExternalStore(queue.subscribe, queue.value);
@@ -190,6 +194,7 @@ export function ApplicationsPage({
               moving={moving}
               returning={returning}
               onReturned={returned}
+              {...(goal === undefined ? {} : { goal })}
             />
           )}
         </div>
