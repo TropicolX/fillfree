@@ -352,12 +352,13 @@ async function start() {
     board: boardView(new RecordsRepository(getDb()), jobs, { kept: new KeptInterviews(getDb()) }),
     application: applicationView(new RecordsRepository(getDb()), jobs),
     interviews: interviewsView(new KeptInterviews(getDb())),
-    allInterviews: interviewsRead({
-      kept: new KeptInterviews(getDb()),
-      records: new RecordsRepository(getDb()),
-      jobs,
-      calendars: () => settings.get('calendars'),
-    }),
+    allInterviews: () =>
+      interviewsRead({
+        kept: new KeptInterviews(getDb()),
+        records: new RecordsRepository(getDb()),
+        jobs,
+        calendars: () => settings.get('calendars'),
+      }),
     readCalendars: readAsItOpens(calendarsHere),
     interviewChanges: new KeptInterviews(getDb()),
     boardMoves: new RecordsRepository(getDb()),
