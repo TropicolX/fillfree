@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FileTrigger } from 'react-aria-components';
-import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
@@ -35,6 +35,7 @@ import type { Site } from '../../research/site';
 import styles from './applications.module.css';
 import { QueueSection } from './QueueSection';
 import type { Lined } from './queue-view';
+import type { Checklist } from './Interviews';
 
 /*
  * The Applications page (SPEC 4.9 and 4.11): the agent's queue as it works through it, while it
@@ -48,7 +49,7 @@ export function ApplicationsPage({
   board,
   application,
   interviews,
-  ticks,
+  checklist,
   moving,
   changes,
   control,
@@ -75,8 +76,8 @@ export function ApplicationsPage({
   application: (id: string) => Live<Reading>;
   /** Each application's interviews on its page, kept read by its id (`interviewsView`). */
   interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
-  /** Ticks a step of an interview's "Get ready" on an application's page. */
-  ticks?: Pick<KeptInterviews, 'tick'> | undefined;
+  /** What changes an interview's "Get ready" on an application's page. */
+  checklist?: Checklist | undefined;
   /** Moving an application on the board, and putting it back with "Undo". */
   moving: Moving;
   /** What's changed on an application's own page. */
@@ -249,7 +250,7 @@ export function ApplicationsPage({
           id={open}
           application={application}
           interviews={interviews}
-          ticks={ticks}
+          checklist={checklist}
           heading={named}
           now={current}
           moving={moving}

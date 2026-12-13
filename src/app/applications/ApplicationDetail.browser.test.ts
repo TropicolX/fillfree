@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
+import type { Checklist } from './Interviews';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
@@ -143,12 +144,12 @@ function show({
   people,
   look,
   interviews,
-  ticks,
+  checklist,
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
   interviews?: (id: string) => Live<readonly KeptInterview[]>;
-  ticks?: Pick<KeptInterviews, 'tick'>;
+  checklist?: Checklist;
   moving?: Moving;
   changes?: ApplicationChanges;
   people?: (opened: Opened) => Promise<PostingPeople>;
@@ -180,7 +181,7 @@ function show({
           ...(people !== undefined && { people }),
           ...(look !== undefined && { look }),
           ...(interviews !== undefined && { interviews }),
-          ...(ticks !== undefined && { ticks }),
+          ...(checklist !== undefined && { checklist }),
         }),
       ),
     );
@@ -1102,7 +1103,7 @@ describe('an application’s interviews on its page', () => {
     show({
       records: [record('a1', { contacts: [AMA], answers }), PILOT],
       interviews: () => found.live,
-      ticks: { tick },
+      checklist: { tick, addStep: unused },
     });
 
     const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
@@ -1128,6 +1129,28 @@ describe('an application’s interviews on its page', () => {
     await expect
       .element(card.getByRole('button', { name: /^Get ready/ }))
       .toHaveTextContent('Get ready, 1 of 6 done');
+  });
+
+  it('adds a step of their own to “Get ready” on its page, as it’s kept', async () => {
+    location.hash = '#/applications/a1';
+    const found = changing<readonly KeptInterview[]>([TOMORROW]);
+    const addStep = vi.fn<KeptInterviews['addStep']>((uid, words) => {
+      found.set(
+        found.live
+          .value()
+          .map((each) => (each.uid === uid ? { ...each, own: [{ id: 'own-1', words }] } : each)),
+      );
+      return Promise.resolve('own-1');
+    });
+    show({ records: withAma, interviews: () => found.live, checklist: { tick: unused, addStep } });
+
+    const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
+    await card.getByRole('button', { name: 'Get ready' }).click();
+    await userEvent.fill(card.getByRole('textbox', { name: 'Add a step' }), 'Print the portfolio');
+    await userEvent.keyboard('{Enter}');
+
+    expect(addStep).toHaveBeenCalledWith('tomorrow', 'Print the portfolio');
+    await expect.element(card.getByRole('checkbox', { name: 'Print the portfolio' })).toBeVisible();
   });
 
   it('opened at “What you told them”, brings that part in with focus on its heading once it’s read, and only then', async () => {

@@ -10,6 +10,19 @@ import type { AppDb } from '../storage/db';
 
 const Moment = z.number().int().nonnegative();
 
+/** The most steps of their own an interview's "Get ready" keeps. */
+export const OWN_STEPS_MOST = 20;
+/** The most a step of their own's words hold, as next steps' do. */
+export const OWN_WORDS_MOST = 500;
+
+/** A step of their own in an interview's "Get ready", after the steps it gives. */
+export const OwnStep = z.object({
+  /** "own-" and a random id, never one of the steps it gives. */
+  id: z.string().min(1).max(100),
+  words: z.string().trim().min(1).max(OWN_WORDS_MOST),
+});
+export type OwnStep = z.infer<typeof OwnStep>;
+
 /*
  * Each is kept by the event's own id (RFC 5545's UID), which is its own the world over and stays
  * the same as it's read again, so an event in two of their calendars, or in a calendar removed and
@@ -45,6 +58,8 @@ export const KeptInterview = z.object({
   dismissed: z.literal(true).optional(),
   /** The steps of its "Get ready" ticked, by their ids. */
   ready: z.array(z.string().min(1).max(100)).max(50).optional(),
+  /** Their own steps in its "Get ready", in the order they were added. */
+  own: z.array(OwnStep).max(OWN_STEPS_MOST).optional(),
 });
 export type KeptInterview = z.infer<typeof KeptInterview>;
 
@@ -103,6 +118,22 @@ export class KeptInterviews {
   }
 
   /**
+   * Adds a step of their own to its "Get ready", last: its id, or none where the interview is gone
+   * or keeps as many as it can.
+   */
+  addStep(uid: string, words: string): Promise<string | undefined> {
+    const { interviews } = this.db;
+    return this.db.transaction('rw', interviews, async () => {
+      const row = await interviews.get(uid);
+      const own = row?.own ?? [];
+      if (row === undefined || own.length >= OWN_STEPS_MOST) return undefined;
+      const step = OwnStep.parse({ id: `own-${crypto.randomUUID()}`, words });
+      await interviews.update(uid, { own: [...own, step] });
+      return step.id;
+    });
+  }
+
+  /**
    * "Get ready": ticks a step, or unticks it. False where it's gone meanwhile, as a read took it
    * off.
    */
@@ -119,10 +150,11 @@ export class KeptInterviews {
 
   /**
    * Keeps what a read of a calendar found between `from` and `to`, each from when it was first
-   * found, by that calendar or another, dismissed where it was, its "Get ready" as it was ticked,
-   * and on the application they chose where that's still on the board. One it found before in that stretch and not now is gone:
-   * moved out of it, cancelled or deleted. One from before the stretch stays as it was. Says how
-   * many it kept that aren't dismissed.
+   * found, by that calendar or another, dismissed where it was, its "Get ready" as it was (ticked,
+   * and with their own steps), and on the application they chose where that's still on the board.
+   * One it found before in that stretch and not now is gone: moved out of it, cancelled or
+   * deleted. One from before the stretch stays as it was. Says how many it kept that aren't
+   * dismissed.
    */
   keep(
     calendarId: string,
@@ -160,6 +192,7 @@ export class KeptInterviews {
           foundAt: before?.foundAt ?? now,
           ...(before?.dismissed === true && { dismissed: true }),
           ...(before?.ready !== undefined && { ready: before.ready }),
+          ...(before?.own !== undefined && { own: before.own }),
         });
       });
       await interviews.bulkDelete(gone);

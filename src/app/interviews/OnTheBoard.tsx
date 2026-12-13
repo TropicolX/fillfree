@@ -27,6 +27,7 @@ export function OnTheBoard({
   onMove,
   onClose,
   onTick,
+  onAdd,
 }: {
   title: string;
   /** In the order they're shown. */
@@ -44,6 +45,8 @@ export function OnTheBoard({
   onClose: () => void;
   /** A step of a card's "Get ready" ticked or unticked; rejected where that isn't kept. */
   onTick: (uid: string, step: string, on: boolean) => Promise<unknown>;
+  /** A step of their own added to a card's "Get ready": its id, or none where it isn't kept. */
+  onAdd: (uid: string, words: string) => Promise<string | undefined>;
 }) {
   const named = useId();
   return (
@@ -69,8 +72,10 @@ export function OnTheBoard({
               application={application}
               ready={{
                 ticked: interview.ready ?? [],
+                own: interview.own ?? [],
                 told: `${hrefOf('applications', application.id)}?focus=told`,
                 onTick: (step, on) => onTick(interview.uid, step, on),
+                onAdd: (words) => onAdd(interview.uid, words),
               }}
               choice={
                 changing === interview.uid && (

@@ -450,6 +450,12 @@ export const ERRORS = {
       'A step of an interview’s “Get ready” was ticked or unticked and that wasn’t kept, so its box stays as it was.',
     words: 'fillfree couldn’t save your checklist. Try again.',
   },
+  interviewStepUnadded: {
+    code: 'E181',
+    cause:
+      'A step of their own added to an interview’s “Get ready” wasn’t kept, so its words were put back in “Add a step”.',
+    words: 'fillfree couldn’t add your step. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
