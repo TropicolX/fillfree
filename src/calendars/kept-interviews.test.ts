@@ -471,6 +471,42 @@ describe('“What to remember”', () => {
   });
 });
 
+describe('the day’s totals', () => {
+  const today = async (db: AppDb) => (await db.totals.toArray())[0]?.counts ?? {};
+  const offBoard = (uid: string) =>
+    (({ recordId: _none, ...rest }) => rest)(interview('calendar-1', uid, NOW));
+
+  it('count each the first time it’s on an application, found or chosen, not as it’s read again', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const on = interview('calendar-1', 'on', NOW);
+    const read = (...more: Omit<KeptInterview, 'foundAt'>[]) =>
+      kept.keep('calendar-1', [on, offBoard('off'), offBoard('later'), ...more], 0, Infinity, NOW);
+
+    await read();
+    await read();
+    expect(await today(db)).toEqual({ interviews: 1 });
+
+    expect(await kept.choose('off', 'record-2')).toBe(true);
+    expect(await kept.choose('off', 'record-3')).toBe(true);
+    expect(await kept.choose('gone', 'record-2')).toBe(false);
+    expect(await today(db)).toEqual({ interviews: 2 });
+
+    // "Not an interview" keeps one off the totals, put on an application by the finder or not.
+    await kept.dismiss('later');
+    await kept.keep(
+      'calendar-1',
+      [on, offBoard('off'), { ...offBoard('later'), recordId: 'record-1' }],
+      0,
+      Infinity,
+      NOW,
+    );
+    expect(await today(db)).toEqual({ interviews: 2 });
+    await read(interview('calendar-1', 'next', NOW + HOUR));
+    expect(await today(db)).toEqual({ interviews: 3 });
+  });
+});
+
 describe('finding a calendar’s interviews', () => {
   it('matches its events to the applications on the board, leaving the person out of who’s in them', async () => {
     const db = fresh();

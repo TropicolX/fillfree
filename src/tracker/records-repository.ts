@@ -2,6 +2,7 @@ import { postingAt, type Posting } from '../boards/posting';
 import { matchOf } from '../jobs/match';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
+import { Totals } from '../totals/totals';
 import type { Held } from './held';
 import {
   ApplicationRecord,
@@ -44,6 +45,16 @@ const SENT: ReadonlySet<Stage> = new Set([
   'offer',
   'rejected',
 ]);
+
+/** Whether an application was sent: a day it went, or a stage that says it did. */
+const isSent = ({ sentAt, stage }: ApplicationRecord) => sentAt !== undefined || SENT.has(stage);
+
+/** Whether an application stood at Offer before: moved there, or added or imported at it. */
+const atOfferBefore = ({ stage, moves, byHand, imported }: ApplicationRecord) =>
+  stage === 'offer' ||
+  byHand?.stage === 'offer' ||
+  imported?.stage === 'offer' ||
+  moves.some(({ to }) => to === 'offer');
 
 /** When an application was sent and by whom, where it was: nothing where it wasn't. */
 type Sent = Pick<ApplicationRecord, 'sentAt' | 'sentBy'>;
@@ -237,8 +248,11 @@ const sameJob = (one: Posting, other: Posting | undefined) =>
 
 /** The tracker's records, one an application's page, however often it's filled. */
 export class RecordsRepository extends EntityRepository<ApplicationRecord, RecordInput> {
+  private readonly totals: Totals;
+
   constructor(db: AppDb, options?: RepositoryOptions) {
     super(db.records, ApplicationRecord, options);
+    this.totals = new Totals(db, options);
   }
 
   /**
@@ -246,18 +260,24 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * that page, with what's known now in place of what was. Where it stands and when it was sent
    * stay as they were unless they're said.
    */
-  keep(input: RecordAtPage): Promise<ApplicationRecord> {
+  async keep(input: RecordAtPage): Promise<ApplicationRecord> {
     // A key passed as nothing says nothing: it never puts a kept value back to its default.
     const said = Object.fromEntries(
       Object.entries(input as Record<string, unknown>).filter(([, value]) => value !== undefined),
     ) as RecordAtPage;
     const address = pageOf(said.address);
-    return this.table.db.transaction('rw', this.table, async () => {
+    const { before, after } = await this.table.db.transaction('rw', this.table, async () => {
       const kept = await this.table.where('address').equals(address).first();
-      return kept === undefined
-        ? this.create({ ...said, address })
-        : this.update(kept.id, (current) => ({ ...current, ...said, address }));
+      return {
+        before: kept,
+        after:
+          kept === undefined
+            ? await this.create({ ...said, address })
+            : await this.update(kept.id, (current) => ({ ...current, ...said, address })),
+      };
     });
+    await this.counted(before, after);
+    return after;
   }
 
   /**
@@ -310,18 +330,23 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * 2.4). One already sent stays as it was, and a page with no record keeps none, as fillfree
    * saw nothing of what it told them.
    */
-  sentByThem(address: string): Promise<ApplicationRecord | undefined> {
+  async sentByThem(address: string): Promise<ApplicationRecord | undefined> {
     const page = pageOf(address);
-    return this.table.db.transaction('rw', this.table, async () => {
+    const { before, after } = await this.table.db.transaction('rw', this.table, async () => {
       const kept = await this.table.where('address').equals(page).first();
-      if (kept === undefined || kept.sentAt !== undefined) return kept;
-      return this.update(kept.id, (current) => ({
-        ...current,
-        stage: current.stage === 'saved' ? 'applied' : current.stage,
-        sentAt: this.now(),
-        sentBy: 'person',
-      }));
+      if (kept === undefined || kept.sentAt !== undefined) return { before: kept, after: kept };
+      return {
+        before: kept,
+        after: await this.update(kept.id, (current) => ({
+          ...current,
+          stage: current.stage === 'saved' ? 'applied' : current.stage,
+          sentAt: this.now(),
+          sentBy: 'person',
+        })),
+      };
     });
+    await this.counted(before, after);
+    return after;
   }
 
   /**
@@ -332,23 +357,27 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * sent stays. It keeps what the form held at the send (SPEC 2.4: "what you told them"), over
    * what was kept. One already sent, by fillfree or by them, stays as it was.
    */
-  sentByHand({
+  async sentByHand({
     address,
     title,
     documents = [],
     answers = [],
   }: { address: string; title: string } & Partial<Held>): Promise<SentByHand> {
     const page = pageOf(address);
-    return this.table.db.transaction('rw', this.table, async () => {
+    const done = await this.table.db.transaction('rw', this.table, async () => {
       const kept =
         (await this.table.where('address').equals(page).first()) ?? (await this.forPostingAt(page));
       const at = this.now();
       if (kept === undefined) {
         const input = { address: page, title: title.trim().slice(0, 300), documents, answers };
         const sent = { stage: 'applied' as const, sentAt: at, sentBy: 'person' as const };
-        return { record: await this.createAt({ ...input, ...sent }, at), was: 'none' };
+        return {
+          sent: { record: await this.createAt({ ...input, ...sent }, at), was: 'none' as const },
+        };
       }
-      if (kept.sentAt !== undefined) return { record: kept, was: 'sent' };
+      if (kept.sentAt !== undefined) {
+        return { before: kept, sent: { record: kept, was: 'sent' as const } };
+      }
       const record = await this.update(kept.id, (current) => ({
         ...current,
         ...heldOver(current, { documents, answers }),
@@ -356,8 +385,10 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
         sentAt: at,
         sentBy: 'person',
       }));
-      return { record, was: 'unsent' };
+      return { before: kept, sent: { record, was: 'unsent' as const } };
     });
+    await this.counted(done.before, done.sent.record);
+    return done.sent;
   }
 
   /**
@@ -365,9 +396,9 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * record a job: where a record is kept for its link's page, or for the same job on its board at
    * another of its pages, nothing is added and that one's given back.
    */
-  addByHand({ title, company, address, stage, sentAt }: ByHand): Promise<AddedByHand> {
+  async addByHand({ title, company, address, stage, sentAt }: ByHand): Promise<AddedByHand> {
     const page = address === undefined ? undefined : pageOf(address);
-    return this.table.db.transaction('rw', this.table, async () => {
+    const result = await this.table.db.transaction('rw', this.table, async () => {
       if (page !== undefined) {
         const kept =
           (await this.table.where('address').equals(page).first()) ??
@@ -384,6 +415,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
       });
       return { added };
     });
+    if ('added' in result) await this.counted(undefined, result.added);
+    return result;
   }
 
   /** What tells a job already kept, read once for an import to check its rows against. */
@@ -431,6 +464,23 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     return this.table.bulkDelete([...ids]);
   }
 
+  /**
+   * Counts what a change did to an application, for the day's totals (SPEC 2.9): sent, where it
+   * wasn't; and an offer, the first time it's at Offer.
+   */
+  private async counted(
+    before: ApplicationRecord | undefined,
+    after: ApplicationRecord | undefined,
+  ) {
+    if (after === undefined) return;
+    if ((before === undefined || !isSent(before)) && isSent(after)) {
+      await this.totals.count('applications sent');
+    }
+    if (after.stage === 'offer' && (before === undefined || !atOfferBefore(before))) {
+      await this.totals.count('offers');
+    }
+  }
+
   /** Each application's title and company as one job's, where it has both. */
   private async matches(): Promise<string[]> {
     const matches: string[] = [];
@@ -471,8 +521,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * Saved forgets a day they gave, never one fillfree saw. None where there's no record, and
    * nothing changes where it's at that stage already.
    */
-  move(id: string, to: Stage): Promise<Moved | undefined> {
-    return this.table.db.transaction('rw', this.table, async () => {
+  async move(id: string, to: Stage): Promise<Moved | undefined> {
+    const moved = await this.table.db.transaction('rw', this.table, async () => {
       const before = await this.get(id);
       if (before === undefined) return undefined;
       if (before.stage === to) return { before, after: before };
@@ -488,6 +538,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
       });
       return { before, after };
     });
+    if (moved !== undefined) await this.counted(moved.before, moved.after);
+    return moved;
   }
 
   /**

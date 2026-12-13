@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["node", "chrome"]
   },
-  "include": ["./**/*"],
+  "include": ["./**/*", "../.wxt/types/globals.d.ts"],
   "exclude": []
 }

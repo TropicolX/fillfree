@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
+import { Totals } from '../totals/totals';
 
 /*
  * The interviews found in the person's calendars, each kept with the application it's for (SPEC
@@ -96,7 +97,10 @@ function shown(rows: readonly unknown[]): KeptInterview[] {
 }
 
 export class KeptInterviews {
-  constructor(private readonly db: AppDb) {}
+  constructor(
+    private readonly db: AppDb,
+    private readonly totals = new Totals(db),
+  ) {}
 
   /**
    * The interviews kept for an application, but those dismissed; one that can't be read is left
@@ -123,10 +127,18 @@ export class KeptInterviews {
 
   /**
    * "Which application?" or "Change application": puts it on the one chosen. False where it's
-   * gone meanwhile.
+   * gone meanwhile. One on no application till now is counted in the day's totals (SPEC 2.9).
    */
   async choose(uid: string, recordId: string): Promise<boolean> {
-    return (await this.db.interviews.update(uid, { recordId, chosen: true })) === 1;
+    const { interviews } = this.db;
+    const was = await this.db.transaction('rw', interviews, async () => {
+      const row = await interviews.get(uid);
+      if (row !== undefined) await interviews.update(uid, { recordId, chosen: true });
+      return row;
+    });
+    if (was === undefined) return false;
+    if (was.recordId === undefined) await this.totals.count('interviews');
+    return true;
   }
 
   /**
@@ -248,9 +260,10 @@ export class KeptInterviews {
    * application they chose where that's still on the board.
    * One it found before in that stretch and not now is gone: moved out of it, cancelled or
    * deleted. One from before the stretch stays as it was. Says how many it kept that aren't
-   * dismissed.
+   * dismissed. Each on an application for the first time is counted in the day's totals (SPEC
+   * 2.9).
    */
-  keep(
+  async keep(
     calendarId: string,
     found: readonly Omit<KeptInterview, 'foundAt'>[],
     from: number,
@@ -258,7 +271,7 @@ export class KeptInterviews {
     now: number,
   ): Promise<number> {
     const { interviews, records } = this.db;
-    return this.db.transaction('rw', interviews, records, async () => {
+    const read = await this.db.transaction('rw', interviews, records, async () => {
       const before = await interviews.where('calendarId').equals(calendarId).toArray();
       const still = new Set(found.map(({ uid }) => uid));
       const gone = before
@@ -293,7 +306,15 @@ export class KeptInterviews {
       });
       await interviews.bulkDelete(gone);
       await interviews.bulkPut(kept);
-      return kept.filter(({ dismissed }) => dismissed !== true).length;
+      const showing = kept.filter(({ dismissed }) => dismissed !== true);
+      return {
+        shown: showing.length,
+        onApplication: showing.filter(
+          ({ uid, recordId }) => recordId !== undefined && already.get(uid)?.recordId === undefined,
+        ).length,
+      };
     });
+    await this.totals.count('interviews', read.onApplication);
+    return read.shown;
   }
 }

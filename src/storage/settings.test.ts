@@ -42,6 +42,7 @@ describe('SettingsRepository', () => {
     expect(await settings.get('theme')).toBe('dark');
     expect(await settings.getAll()).toEqual({
       theme: 'dark',
+      totalsOn: true,
       onboardingCompletedAt: 1_764_268_800_000,
       onboardingStep: null,
       onboardingDone: [],

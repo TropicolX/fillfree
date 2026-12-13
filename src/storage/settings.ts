@@ -11,6 +11,7 @@ import { TEMPLATE_IDS, type TemplateId } from '../documents/template-ids';
 import { SavedSearches } from '../jobs/saved-searches';
 import { QUESTION_KINDS, type QuestionKind } from '../questions/kind-names';
 import { RESUME_TEXT_LIMIT, ResumeSummary } from '../resume/summary';
+import { onFromInstall } from '../totals/on';
 import { POLISHES, VoiceChoice } from '../writing/voice';
 import type { AppDb } from './db';
 
@@ -20,6 +21,11 @@ import type { AppDb } from './db';
  */
 const SETTINGS = {
   theme: { schema: z.enum(['system', 'light', 'dark']), fallback: 'system' },
+  /**
+   * Whether the anonymous daily totals are counted (SPEC 2.9): on from install in Chrome and Edge,
+   * off in Firefox until the person allows them there.
+   */
+  totalsOn: { schema: z.boolean(), fallback: onFromInstall() },
   onboardingCompletedAt: { schema: z.number().int().nonnegative().nullable(), fallback: null },
   /** The onboarding step on screen, so leaving and coming back picks up there (SPEC 4.1). */
   onboardingStep: { schema: z.string().nullable(), fallback: null },

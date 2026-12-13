@@ -1,0 +1,112 @@
+import 'fake-indexeddb/auto';
+import { Dexie } from 'dexie';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type LogLevel, setLogSink } from '../lib/logger';
+import { AppDb } from '../storage/db';
+import { SettingsRepository } from '../storage/settings';
+import { onFromInstall } from './on';
+import { type Counted, Totals } from './totals';
+
+/* The day's totals, counted over a database of their own. */
+
+const opened: AppDb[] = [];
+afterEach(async () => {
+  for (const db of opened.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
+});
+
+const fresh = () => {
+  const db = new AppDb(crypto.randomUUID());
+  opened.push(db);
+  return db;
+};
+
+// Late on a day and early the next, in the device's own time.
+const LATE = new Date(2026, 11, 13, 23, 30).getTime();
+const EARLY = new Date(2026, 11, 14, 0, 30).getTime();
+
+describe('the day’s totals', () => {
+  it('keeps each count under its day in the device’s own time, adding to what’s there', async () => {
+    const db = fresh();
+    let now = LATE;
+    const totals = new Totals(db, { now: () => now });
+
+    await totals.count('offers');
+    await totals.count('offers');
+    await totals.count('interviews', 3);
+    now = EARLY;
+    await totals.count('offers');
+
+    expect(await db.totals.toArray()).toEqual([
+      { day: '2026-12-13', counts: { offers: 2, interviews: 3 } },
+      { day: '2026-12-14', counts: { offers: 1 } },
+    ]);
+  });
+
+  it('counts nothing while they’re off, and nothing for none', async () => {
+    const db = fresh();
+    const totals = new Totals(db, { now: () => LATE });
+    const logged: string[] = [];
+    const restore = setLogSink((_level, message) => logged.push(message));
+    try {
+      await totals.count('interviews', 0);
+    } finally {
+      restore();
+    }
+    expect(await db.totals.count()).toBe(0);
+    expect(logged).toEqual([]);
+
+    await new SettingsRepository(db).set('totalsOn', false);
+    await totals.count('applications sent');
+    expect(await db.totals.count()).toBe(0);
+  });
+
+  it('are on from install in Chrome and Edge, and off in Firefox', () => {
+    expect(onFromInstall('chrome')).toBe(true);
+    expect(onFromInstall('edge')).toBe(true);
+    expect(onFromInstall('firefox')).toBe(false);
+  });
+
+  it('keeps nothing but what’s on its list, logging what it refused', async () => {
+    const db = fresh();
+    const logged: { level: LogLevel; message: string }[] = [];
+    const restore = setLogSink((level, message) => logged.push({ level, message }));
+    try {
+      await new Totals(db, { now: () => LATE }).count('Harbour Ferries' as Counted);
+    } finally {
+      restore();
+    }
+
+    expect(await db.totals.count()).toBe(0);
+    expect(logged).toEqual([{ level: 'error', message: 'Totals: a count couldn’t be kept' }]);
+  });
+
+  it('made in a wider change, counts once it’s kept, and not where it isn’t', async () => {
+    const db = fresh();
+    const totals = new Totals(db, { now: () => LATE });
+
+    await db.transaction('rw', db.records, async () => {
+      await totals.count('offers');
+    });
+    await vi.waitFor(async () => {
+      expect(await db.totals.get('2026-12-13')).toEqual({
+        day: '2026-12-13',
+        counts: { offers: 1 },
+      });
+    });
+
+    await expect(
+      db.transaction('rw', db.records, async () => {
+        await totals.count('offers');
+        throw new Error('Taken back');
+      }),
+    ).rejects.toThrow('Taken back');
+    await totals.count('interviews');
+    expect(await db.totals.get('2026-12-13')).toEqual({
+      day: '2026-12-13',
+      counts: { offers: 1, interviews: 1 },
+    });
+  });
+});
