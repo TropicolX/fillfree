@@ -14,6 +14,8 @@ import { actingOf, lineOf, type RunLine } from '../../agent/words';
 import type { Answers } from '../../engine/plan';
 import type { LogEntry } from '../../ui/components/ActivityLog';
 import type { ProviderRef } from '../../ai/providers';
+import type { SiteName } from '../../report/report';
+import type { Totals } from '../../totals/totals';
 import { failedSaid, movedLine, type Said } from './agent-words';
 
 /*
@@ -50,6 +52,14 @@ export interface AgentServices {
    * said and its company, for the run to stop before its model is asked (SPEC 2.4; `runAgent`).
    */
   heldBy?: (address: string, said: string | undefined) => Promise<NoAiHold | undefined>;
+  /**
+   * The day's totals (SPEC 2.9), where each run that works on the page is counted as a fill on
+   * `site`: started, the fields it filled, finished where it reached the submit, and the fields it
+   * left for the person where it asks them. Left out, nothing is counted.
+   */
+  totals?: Pick<Totals, 'count'>;
+  /** The site the application is on, as a report names it: another site where it isn't known. */
+  site?: SiteName;
   now?: () => Date;
 }
 
@@ -84,6 +94,17 @@ export type AgentState =
 export const goalFor = (title: string) =>
   `Fill the application titled "${title}" up to its submit button, and stop there.`;
 
+/**
+ * Whether a run got to the end of its form: sent, or stopped before the submit, for the person
+ * to press it, at the day's limit, or after a press it can't tell went.
+ */
+export const reachedTheEnd = (ending: Ending): boolean =>
+  ending.why === 'sent' ||
+  (ending.why === 'paused' &&
+    (ending.pause.why === 'ready-to-submit' ||
+      ending.pause.why === 'daily-cap' ||
+      ending.pause.why === 'submit-unclear'));
+
 /** How much one application may take: turns of the model, and time. */
 const BUDGET = { turns: 60, ms: 15 * 60_000 };
 
@@ -103,6 +124,12 @@ export function agentRun(
   let lines: LogEntry[] = [];
   let made = 0;
   let stopping: AbortController | undefined;
+  // The fields this run has filled, for the day's totals: code's, as it counts them, and its own
+  // that took, each once however often it's filled again, by the page it's on and its ID there.
+  let filled = 0;
+  const filledHere = new Set<string>();
+  let at = '';
+  const tally = () => filled + filledHere.size;
   let state: AgentState = { is: 'ready' };
   const set = (next: AgentState) => {
     state = next;
@@ -117,6 +144,11 @@ export function agentRun(
 
   /** A thing the run did, into the log and onto the page. */
   const heard = (event: RunEvent) => {
+    if (event.is === 'code' || event.is === 'drafted' || event.is === 'picked') {
+      filled += event.filled;
+    } else if (event.is === 'done' && event.action.action === 'fill' && event.outcome.done) {
+      filledHere.add(`${at} ${event.action.id}`);
+    }
     services.acting?.(actingOf(event));
     const line = lineOf(event);
     // What was under way is done, or didn't take: its "Now" line goes either way.
@@ -141,6 +173,9 @@ export function agentRun(
     start: async (approved?: Action) => {
       if (state.is === 'starting' || state.is === 'working') return;
       lines = [];
+      filled = 0;
+      filledHere.clear();
+      const site = services.site ?? 'another site';
       // The stop is there from the first moment: a press while the run is still starting
       // starts nothing.
       const stop = new AbortController();
@@ -167,8 +202,19 @@ export function agentRun(
         const answers = await services.answers();
         const policy = (await services.policy?.()) ?? DEFAULT_POLICY;
         if (stopped()) return;
-        const page = services.page(answers);
+        const driven = services.page(answers);
+        // The page each read is of, as a page's IDs are its own: another page's "e2" is another field.
+        const page: AgentPage = {
+          ...driven,
+          read: async () => {
+            const read = await driven.read();
+            at = read.address;
+            return read;
+          },
+        };
         worked = true;
+        // One that goes on from a step the person approved in review is the same fill.
+        if (approved === undefined) void services.totals?.count(`fills started: ${site}`);
         set({ is: 'working', lines });
         const { ending } = await runAgent({
           goal,
@@ -184,10 +230,17 @@ export function agentRun(
           ...(services.heldBy === undefined ? {} : { heldBy: services.heldBy }),
         });
         lines = lines.filter(({ time }) => time !== 'Now');
+        void services.totals?.count(`fields filled: ${site}`, tally());
+        if (reachedTheEnd(ending)) void services.totals?.count(`fills finished: ${site}`);
+        if (ending.why === 'asked' && 'fields' in ending.ask) {
+          void services.totals?.count(`fields left: ${site}`, ending.ask.fields.length);
+        }
         set({ is: 'ended', ending, lines });
         await services.finished?.(ending).catch(() => undefined);
       } catch (error) {
         lines = lines.filter(({ time }) => time !== 'Now');
+        // What a run that worked on the page filled before the AI failed is counted.
+        if (worked) void services.totals?.count(`fields filled: ${site}`, tally());
         set({
           is: 'failed',
           kind: error instanceof ProviderError ? error.kind : 'unknown',

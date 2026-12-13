@@ -169,6 +169,8 @@ async function start() {
     sessionHandSents(),
     async (tabId) => (await browser.tabs.get(tabId)).url,
   );
+  // The day's totals (SPEC 2.9), where the panel's fills are counted.
+  const totals = new Totals(getDb());
   const application = createApplication({
     look: (at, asked) => lookBeside({ at, asked }),
     watch: (changed) => watchBeside(changed),
@@ -374,7 +376,7 @@ async function start() {
     whyAt: (address) => saving.whyAt(address),
     // What they told the company before, from the tracker's records (SPEC 2.4).
     told: async (company, address) => toldTo(await records.list(), company, address),
-    totals: new Totals(getDb()),
+    totals,
     pace: fillPace,
   });
   // The fields a run left for the person, ringed on the page while the panel is open.
@@ -383,10 +385,12 @@ async function start() {
   // while its card shows.
   let ring: AgentRing | undefined;
   const ringListeners = new Set<() => void>();
-  const agent = agentPanel((tabId, title) =>
+  const agent = agentPanel((tabId, title, site) =>
     agentServices({
       tabId,
       title,
+      ...(site === undefined ? {} : { site }),
+      totals,
       keepRecord: (input) => records.keep(input),
       companyAt,
       answeredAt: async (address) => (await records.at(address))?.answers,

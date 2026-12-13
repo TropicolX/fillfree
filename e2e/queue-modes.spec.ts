@@ -3,6 +3,7 @@ import { expect } from './fixtures';
 import { API, chooseMode, IN_OSLO, setUp } from './agent-setup';
 import { lineUp, queueTabs, rowsOf, settled, test } from './queue-steps';
 import { answerBoards, siteSaw } from './sites';
+import { readStore } from './storage';
 
 /*
  * SPEC 4.9: "In "review before submit" mode, finished applications wait in a "ready to submit"
@@ -13,6 +14,18 @@ import { answerBoards, siteSaw } from './sites';
 
 /** The model's turn on each page: the submit, found by its words in that page's view. */
 const SUBMIT = { action: 'click', on: 'Submit application' };
+
+/** Today's counts of fills started and finished, as fillfree's database holds them. */
+async function fillsToday(page: Page): Promise<Record<string, number>> {
+  const [day] = ((await readStore(page, 'fillfree', 'totals')) as string[] | undefined) ?? [];
+  if (day === undefined) return {};
+  const { counts } = (await readStore(page, 'fillfree', 'totals', day)) as {
+    counts: Record<string, number>;
+  };
+  return Object.fromEntries(
+    Object.entries(counts).filter(([name]) => /^fills (started|finished):/u.test(name)),
+  );
+}
 
 /** Each row's state and why, as the queue keeps them, in no particular order. */
 const outcomes = async (page: Page) =>
@@ -77,4 +90,9 @@ test('a “Submit for me” queue sends until the day’s limit, then leaves the
   await expect(page.getByRole('region', { name: /^Ready to submit/ })).toContainText(
     'That’s today’s limit of applications fillfree sends for you.',
   );
+  // In the day's totals (SPEC 2.9), each run a fill on Greenhouse, and each one finished: the one
+  // sent, and the one that reached its submit at the limit.
+  await expect
+    .poll(() => fillsToday(page))
+    .toEqual({ 'fills started: Greenhouse': 2, 'fills finished: Greenhouse': 2 });
 });
