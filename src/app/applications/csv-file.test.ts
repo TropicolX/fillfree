@@ -46,6 +46,21 @@ describe('the CSV in a file picked to import', () => {
     expect(await csvIn(deeper)).toBe('not-csv');
   });
 
+  it('passes over a zip inside it that can’t be read, logging why, for a CSV beside it', async () => {
+    const logged: [LogLevel, string][] = [];
+    restore = setLogSink((level, message) => logged.push([level, message]));
+    const inner = await zipOf([{ name: 'Applications_all.csv', bytes: bytes('Title\nPurser\n') }]);
+    const outer = await zipOf([
+      { name: 'Export-Part-2.zip', bytes: inner.subarray(0, inner.length - 30) },
+      { name: 'applications.csv', bytes: bytes('Title\nSteward\n') },
+    ]);
+
+    expect(text(await csvIn(outer))).toBe('Title\nSteward\n');
+    expect(logged).toEqual([
+      ['warn', 'Applications: a zip inside a zip chosen to import wasn’t read'],
+    ]);
+  });
+
   it('passes over the Mac’s own files and hidden ones, in whatever folder', async () => {
     const zip = await zipOf([
       { name: '__MACOSX/exports/._applications.csv', bytes: bytes('x'.repeat(500)) },

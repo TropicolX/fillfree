@@ -34,11 +34,21 @@ async function csvsIn(zip: Uint8Array, deep: boolean): Promise<Found[]> {
     if (/\.csv$/iu.test(name)) {
       found.push({ name, size, read: () => readZipEntry(zip, path) });
     } else if (deep && /\.zip$/iu.test(name) && size <= MOST_INNER_ZIP) {
-      const inner = await readZipEntry(zip, path);
-      if (inner !== undefined && isZip(inner)) found.push(...(await csvsIn(inner, false)));
+      found.push(...(await csvsInside(zip, path)));
     }
   }
   return found;
+}
+
+/** The CSVs in the zip at `path` in a zip; none where it can't be read, so one beside it still is. */
+async function csvsInside(zip: Uint8Array, path: string): Promise<Found[]> {
+  try {
+    const inner = await readZipEntry(zip, path);
+    return inner !== undefined && isZip(inner) ? await csvsIn(inner, false) : [];
+  } catch (error) {
+    logger.warn('Applications: a zip inside a zip chosen to import wasn’t read', error);
+    return [];
+  }
 }
 
 /** Notion's every-row file ("…_all.csv") first, then the largest. */
