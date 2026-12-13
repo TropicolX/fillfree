@@ -137,6 +137,7 @@ describe('adding a calendar', () => {
     });
     expect(deps.fetch).not.toHaveBeenCalled();
     expect(await settings.get('calendars')).toEqual([]);
+    expect(deps.permissions.remove).not.toHaveBeenCalled();
   });
 
   it('says a calendar is added already, without reading it again', async () => {
@@ -156,13 +157,17 @@ describe('adding a calendar', () => {
         () => Promise.reject(new TypeError(`Failed to fetch ${GOOGLE}`)),
         () => Promise.resolve(new Response('Not found', { status: 404 })),
       ]) {
-        const { settings, secrets, service } = setUp(answer);
+        const { deps, settings, secrets, service } = setUp(answer);
         expect(await service.add(at(GOOGLE))).toEqual({
           problem: 'unreached',
           site: 'calendar.google.com',
         });
         expect(await settings.get('calendars')).toEqual([]);
         expect(await secrets.names()).toEqual([]);
+        // Asked for to read it, and given back, as no calendar is on it.
+        expect(deps.permissions.remove).toHaveBeenCalledWith({
+          origins: ['https://calendar.google.com/*'],
+        });
       }
     } finally {
       restore();
@@ -174,26 +179,46 @@ describe('adding a calendar', () => {
     expect(logged).not.toContain('private-k3y');
   });
 
+  it('keeps a site’s access where a calendar it couldn’t add shares its site with one kept', async () => {
+    let reached = true;
+    const { deps, service } = setUp(() =>
+      reached
+        ? Promise.resolve(new Response(CALENDAR))
+        : Promise.reject(new TypeError('Failed to fetch')),
+    );
+    await service.add(at(GOOGLE));
+    reached = false;
+
+    expect(await service.add(at(GOOGLE_TOO))).toHaveProperty('problem', 'unreached');
+    expect(deps.permissions.remove).not.toHaveBeenCalled();
+  });
+
   it('says an address isn’t a calendar when it gives a web page', async () => {
     const page = '<!doctype html><title>Sign in</title><form action="/login"></form>';
-    const { settings, service } = setUp(() => Promise.resolve(new Response(page)));
+    const { deps, settings, service } = setUp(() => Promise.resolve(new Response(page)));
 
     expect(await service.add(at(OUTLOOK))).toEqual({
       problem: 'notCalendar',
       site: 'outlook.office365.com',
     });
     expect(await settings.get('calendars')).toEqual([]);
+    expect(deps.permissions.remove).toHaveBeenCalledWith({
+      origins: ['https://outlook.office365.com/*'],
+    });
   });
 
   it('says a calendar shares only when they’re busy, when that’s all its events say', async () => {
     const busy = calendarOf(['Busy', 'Busy', 'Tentative']);
-    const { settings, service } = setUp(() => Promise.resolve(new Response(busy)));
+    const { deps, settings, service } = setUp(() => Promise.resolve(new Response(busy)));
 
     expect(await service.add(at(OUTLOOK))).toEqual({
       problem: 'busyOnly',
       site: 'outlook.office365.com',
     });
     expect(await settings.get('calendars')).toEqual([]);
+    expect(deps.permissions.remove).toHaveBeenCalledWith({
+      origins: ['https://outlook.office365.com/*'],
+    });
   });
 
   it('adds an empty calendar, as one with no interviews in it yet, by its own name', async () => {
@@ -301,6 +326,9 @@ describe('five calendars at most', () => {
     answer();
 
     expect(await adding).toEqual({ full: true });
+    expect(deps.permissions.remove).toHaveBeenCalledWith({
+      origins: ['https://calendar.google.com/*'],
+    });
     expect(await settings.get('calendars')).toHaveLength(5);
     expect(await secrets.names()).toHaveLength(4);
   });
@@ -317,16 +345,23 @@ describe('five calendars at most', () => {
 
     await expect(service.add(at(GOOGLE))).rejects.toThrow('IndexedDB closed');
     expect(await secrets.names()).toEqual([]);
+    expect(deps.permissions.remove).toHaveBeenCalledWith({
+      origins: ['https://calendar.google.com/*'],
+    });
   });
 
   it('leaves one removed out where Undo comes after a fifth was added', async () => {
-    const { secrets, service } = setUp();
+    const { deps, secrets, service } = setUp();
     await service.add(at(GOOGLE));
     const removed = await service.remove('calendar-1');
     if (removed === undefined) throw new Error('not removed');
     await addFive(service);
+    deps.permissions.remove.mockClear();
 
     expect(await service.restore(removed)).toBe('full');
+    expect(deps.permissions.remove).toHaveBeenCalledWith({
+      origins: ['https://calendar.google.com/*'],
+    });
     expect(await secrets.get('calendar:calendar-1')).toBeUndefined();
     expect(await service.list()).toHaveLength(5);
   });

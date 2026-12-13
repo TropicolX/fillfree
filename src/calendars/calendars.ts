@@ -149,6 +149,38 @@ export function calendars(deps: CalendarDeps): Calendars {
     }
   }
 
+  /**
+   * Gives back a site's access, asked for to add or put back a calendar, where no calendar kept is
+   * on it: one removed, or one asked for and then not kept.
+   */
+  async function giveBack(site: string): Promise<void> {
+    const kept = await settings.get('calendars');
+    if (kept.some((each) => each.site === site)) return;
+    await permissions.remove({ origins: [`https://${site}/*`] }).catch((error: unknown) => {
+      logger.warn('Calendars: a site no calendar is on was kept', site, error);
+    });
+  }
+
+  /** What adding a calendar its site allowed comes to. */
+  async function addAllowed(address: URL, site: string): Promise<Added> {
+    const kept = await settings.get('calendars');
+    const addresses = await Promise.all(kept.map(({ id }) => secrets.get(secretName(id))));
+    if (addresses.includes(address.href)) return { already: true };
+    if (kept.length >= MOST_CALENDARS) return { full: true };
+    const read = await readAt(address);
+    if (typeof read === 'string') return { problem: read, site };
+    const now = deps.now();
+    const calendar: CalendarSetting = {
+      id: deps.newId(),
+      site,
+      shown: shownOf(address, read.name),
+      addedAt: now,
+      readAt: now,
+    };
+    if (!(await keep(calendar, address.href))) return { full: true };
+    return { added: { ...calendar, missing: false } };
+  }
+
   return {
     async list() {
       const kept = await settings.get('calendars');
@@ -164,40 +196,27 @@ export function calendars(deps: CalendarDeps): Calendars {
       const asked = permissions.request({ origins: [sitePattern(address.href)] });
       return (async (): Promise<Added> => {
         if (!(await asked)) return { problem: 'refused', site };
-        const kept = await settings.get('calendars');
-        const addresses = await Promise.all(kept.map(({ id }) => secrets.get(secretName(id))));
-        if (addresses.includes(address.href)) return { already: true };
-        if (kept.length >= MOST_CALENDARS) return { full: true };
-        const read = await readAt(address);
-        if (typeof read === 'string') return { problem: read, site };
-        const now = deps.now();
-        const calendar: CalendarSetting = {
-          id: deps.newId(),
-          site,
-          shown: shownOf(address, read.name),
-          addedAt: now,
-          readAt: now,
-        };
-        if (!(await keep(calendar, address.href))) return { full: true };
-        return { added: { ...calendar, missing: false } };
+        try {
+          const added = await addAllowed(address, site);
+          if (!('added' in added)) await giveBack(site);
+          return added;
+        } catch (error) {
+          await giveBack(site);
+          throw error;
+        }
       })();
     },
 
     async remove(id) {
       const address = await secrets.get(secretName(id));
       let calendar: CalendarSetting | undefined;
-      const left = await settings.update('calendars', (list) => {
+      await settings.update('calendars', (list) => {
         calendar = list.find((each) => each.id === id);
         return list.filter((each) => each.id !== id);
       });
       await secrets.delete(secretName(id));
       if (calendar === undefined) return undefined;
-      const { site } = calendar;
-      if (!left.some((each) => each.site === site)) {
-        await permissions.remove({ origins: [`https://${site}/*`] }).catch((error: unknown) => {
-          logger.warn('Calendars: a removed calendar’s site was kept', site, error);
-        });
-      }
+      await giveBack(calendar.site);
       return { calendar, address };
     },
 
@@ -208,7 +227,9 @@ export function calendars(deps: CalendarDeps): Calendars {
           : permissions.request({ origins: [`https://${calendar.site}/*`] });
       return (async (): Promise<Restored> => {
         if (!(await asked)) return 'refused';
-        return (await keep(calendar, address)) ? 'back' : 'full';
+        if (await keep(calendar, address)) return 'back';
+        if (address !== undefined) await giveBack(calendar.site);
+        return 'full';
       })();
     },
   };
