@@ -10,13 +10,22 @@
   min-width: 0;
 }
 
-/* The heading, and at the end of its line "Add application", wrapping under it where it must. */
+/*
+ * The heading, and at the end of its line "Download CSV" and "Add application", wrapping under it
+ * where they must.
+ */
 .head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
+}
+
+.ways {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .title {

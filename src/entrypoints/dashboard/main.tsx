@@ -41,6 +41,7 @@ import { QueueNews, queueSession } from '../../background/queue';
 import { createClient } from '../../messaging/protocol';
 import { runtimeTransport } from '../../messaging/transports';
 import { applicationView } from '../../app/applications/application-view';
+import { applicationsCsv } from '../../app/applications/applications-csv';
 import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
@@ -418,6 +419,7 @@ async function start() {
       add: (byHand) => new RecordsRepository(getDb()).addByHand(byHand),
       undo: (id) => new RecordsRepository(getDb()).delete(id),
     },
+    applicationsCsv: () => applicationsCsv(new RecordsRepository(getDb()), jobs),
     // What's left of today's free allowance beside the queue's Start: OpenRouter's own record of
     // its free requests, asked with the free connection's key, and fillfree's count for the rest.
     queueAllowance: () =>

@@ -12,8 +12,8 @@ import { StageColumn } from './StageColumn';
 import { type GoalServices, WeeklyGoal } from './WeeklyGoal';
 
 /*
- * "Your applications" on the Applications page (SPEC 4.11): "Add application" at the end of its
- * heading's line, the weekly goal under it, then the tracker's board, a column for each of SPEC's
+ * "Your applications" on the Applications page (SPEC 4.11): "Download CSV" and "Add application"
+ * at the end of its heading's line, the weekly goal under it, then the tracker's board, a column for each of SPEC's
  * seven stages, each application a card in the one it stands at.
  */
 
@@ -29,6 +29,7 @@ export function BoardSection({
   goal,
   onAdd,
   addButton,
+  onDownload,
 }: {
   /** Every application as its card; nothing until they're read, "unread" where they can't be. */
   cards: readonly Card[] | 'unread' | undefined;
@@ -47,6 +48,8 @@ export function BoardSection({
   onAdd?: () => void;
   /** "Add application", for focus to go back to once one added is taken off again. */
   addButton?: Ref<HTMLButtonElement>;
+  /** Makes the CSV of every application and hands it to the browser. */
+  onDownload?: () => void;
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
@@ -90,15 +93,22 @@ export function BoardSection({
             <span className={styles['count']}>{cards.length.toLocaleString()}</span>
           )}
         </h2>
-        {onAdd !== undefined && (
-          <Button
-            variant="secondary"
-            onPress={onAdd}
-            {...(addButton === undefined ? {} : { ref: addButton })}
-          >
-            Add application
-          </Button>
-        )}
+        <span className={styles['ways']}>
+          {onDownload !== undefined && (
+            <Button variant="link" onPress={onDownload}>
+              Download CSV
+            </Button>
+          )}
+          {onAdd !== undefined && (
+            <Button
+              variant="secondary"
+              onPress={onAdd}
+              {...(addButton === undefined ? {} : { ref: addButton })}
+            >
+              Add application
+            </Button>
+          )}
+        </span>
       </div>
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}

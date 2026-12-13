@@ -493,6 +493,11 @@ export const ERRORS = {
     cause: 'A backup couldn’t be made, or handed to the browser to download.',
     words: 'fillfree couldn’t make the backup. Try again.',
   },
+  csvMade: {
+    code: 'E409',
+    cause: 'The CSV of applications couldn’t be made, or handed to the browser to download.',
+    words: 'fillfree couldn’t make the CSV. Try again.',
+  },
   sitesRead: {
     code: 'E504',
     cause: 'Which sites fillfree may use couldn’t be read from the browser.',

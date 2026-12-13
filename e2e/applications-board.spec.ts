@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { storedSetting } from './onboarding-steps';
@@ -398,6 +399,54 @@ test('an application added by hand from the empty page is on the board, kept, an
   const history = page.getByRole('region', { name: 'History' });
   await expect(history.getByRole('listitem')).toHaveText([/^Added to Screening/u]);
   await expect(page.getByRole('link', { name: 'Open its page' })).toHaveCount(0);
+});
+
+test('“Download CSV” gives a file of every application, a row each, as a spreadsheet reads it', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r7', {
+      title: '=Deck Officer',
+      company: 'Island Lines, North',
+      stage: 'applied',
+      sentAt: Date.now(),
+      sentBy: 'person',
+      notes: 'Asked about the "night" routes.\nCall back.',
+    }),
+  );
+  await page.reload();
+
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download CSV' }).click();
+  const file = await downloading;
+  const day = await page.evaluate(() => {
+    const now = new Date();
+    const two = (part: number) => String(part).padStart(2, '0');
+    return `${String(now.getFullYear())}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  });
+  expect(file.suggestedFilename()).toBe(`fillfree-applications-${day}.csv`);
+  const text = (await readFile(await file.path())).toString('utf8');
+  const added = await page.evaluate(
+    (at) => {
+      const then = new Date(at);
+      const two = (part: number) => String(part).padStart(2, '0');
+      return `${String(then.getFullYear())}-${two(then.getMonth() + 1)}-${two(then.getDate())}`;
+    },
+    Date.now() - 9 * DAY,
+  );
+  expect(text).toBe(
+    '\uFEFFTitle,Company,Stage,Added on,Applied on,Link,Next step,Next step due,Notes,Contacts\r\n' +
+      `'=Deck Officer,"Island Lines, North",Applied,${added},${day},https://jobs.lever.co/northwind/r7/apply,,,` +
+      '"Asked about the ""night"" routes.\nCall back.",\r\n',
+  );
+  await expect(
+    page.getByText(`CSV made: fillfree-applications-${day}.csv.`, { exact: false }),
+  ).toBeVisible();
 });
 
 test('a next step edited, deleted and put back on an application’s page is kept', async ({

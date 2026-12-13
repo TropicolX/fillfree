@@ -155,6 +155,8 @@ export interface PageServices {
   weeklyGoal: GoalServices;
   /** Adding an application by hand on the Applications page, and Undo (SPEC 4.11). */
   adding: Adding;
+  /** The CSV of every application, for "Download CSV" (SPEC 4.11). */
+  applicationsCsv: () => Promise<string>;
 }
 
 /** What each page shows. */
@@ -174,6 +176,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       stepsOpened={services.opensAt === 'next-steps'}
       goal={services.weeklyGoal}
       adding={services.adding}
+      csv={services.applicationsCsv}
     />
   ),
   interviews: (

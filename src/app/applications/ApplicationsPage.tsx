@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
+import { saveFile } from '../../lib/save-file';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Highlighter } from '../../ui/components/Brand';
 import { Skeleton } from '../../ui/components/Skeleton';
@@ -13,6 +14,7 @@ import { ApplicationDetail } from './ApplicationDetail';
 import type { Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
 import { AddApplication, type Adding } from './AddApplication';
+import { csvName } from './applications-csv';
 import { type Card, STAGE_NAMES } from './board';
 import { BoardSection } from './BoardSection';
 import type { GoalServices } from './WeeklyGoal';
@@ -46,6 +48,10 @@ export function ApplicationsPage({
   stepsOpened = false,
   goal,
   adding,
+  csv,
+  save = (name, text) => {
+    saveFile(name, text, 'text/csv');
+  },
   now = Date.now,
 }: {
   queue: Live<readonly Lined[] | undefined>;
@@ -71,6 +77,10 @@ export function ApplicationsPage({
   goal?: GoalServices;
   /** Adding an application by hand, and taking it off again with "Undo". */
   adding?: Adding;
+  /** The CSV of every application (`applicationsCsv`), for "Download CSV". */
+  csv?: () => Promise<string>;
+  /** Hands the browser a file to save. */
+  save?: (name: string, text: string) => void;
   now?: () => number;
 }) {
   const lined = useSyncExternalStore(queue.subscribe, queue.value);
@@ -166,6 +176,22 @@ export function ApplicationsPage({
     };
     showToast({ text: `Added to ${STAGE_NAMES[record.stage]}.`, undo });
   };
+  // One CSV at a time: a second press while it's made does nothing.
+  const making = useRef(false);
+  const download = async (made: () => Promise<string>) => {
+    if (making.current) return;
+    making.current = true;
+    try {
+      const name = csvName(now());
+      save(name, await made());
+      showToast({ text: `CSV made: ${name}. Look for it in your browser’s downloads.` });
+    } catch (error) {
+      logger.error('Applications: the CSV of applications wasn’t made', error);
+      showToast({ text: withCode(ERRORS.csvMade) });
+    } finally {
+      making.current = false;
+    }
+  };
   const opened = open !== undefined;
   // With nothing queued, whether the page is empty waits on the board.
   const loading = lined === undefined || (lined.length === 0 && cards === undefined);
@@ -235,6 +261,13 @@ export function ApplicationsPage({
               onReturned={returned}
               {...(goal === undefined ? {} : { goal })}
               {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}
+              {...(csv === undefined
+                ? {}
+                : {
+                    onDownload: () => {
+                      void download(csv);
+                    },
+                  })}
             />
           )}
         </div>
