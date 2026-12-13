@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { AgentPage } from '../../agent/loop';
+import type { SiteName } from '../../report/report';
 import { agentPanel } from './agent-panel';
 import type { AgentServices } from './agent-run';
 
@@ -20,10 +21,11 @@ const blank = (): AgentPage => ({
 });
 
 /** Services whose model plays these steps, with each tab a run was made for kept. */
-function servicesFor(steps: ScriptStep[], tabs: number[]) {
+function servicesFor(steps: ScriptStep[], tabs: number[], sites: (SiteName | undefined)[] = []) {
   const model = scriptedProvider(steps);
-  return (tabId: number): AgentServices => {
+  return (tabId: number, _title: string, site?: SiteName): AgentServices => {
     tabs.push(tabId);
+    sites.push(site);
     return {
       route: () => Promise.resolve({ ok: true, provider: model }),
       answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
@@ -49,12 +51,14 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.shown()).toEqual({ state: { is: 'ready' }, title: '' });
   });
 
-  it('keeps the site it was pressed on for a report, through a run and the next press of again', async () => {
+  it('keeps the site it was pressed on for a report and its runs’ counts, through a run and the next press of again', async () => {
     const tabs: number[] = [];
+    const sites: (SiteName | undefined)[] = [];
     const panel = agentPanel(
       servicesFor(
         [step({ action: 'stop', reason: 'Done.' }), step({ action: 'stop', reason: 'Done.' })],
         tabs,
+        sites,
       ),
     );
 
@@ -64,6 +68,8 @@ describe('the agent’s run in the side panel', () => {
     panel.again();
     await expect.poll(() => tabs).toEqual([7, 7]);
     expect(panel.shown().site).toBe('Lever');
+    // Each run's services are on the site, so the day's totals count it there.
+    expect(sites).toEqual(['Lever', 'Lever']);
   });
 
   it('runs one at a time: a press while one works, or back, does nothing; again runs the same one', async () => {

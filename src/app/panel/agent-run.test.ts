@@ -4,8 +4,8 @@ import { movingOn } from '../../ai/moving';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { AgentElement } from '../../agent/action';
-import type { AgentPage, Outcome } from '../../agent/loop';
-import { agentRun, type AgentServices, type AgentState } from './agent-run';
+import type { AgentPage, Ending, Outcome } from '../../agent/loop';
+import { agentRun, reachedTheEnd, type AgentServices, type AgentState } from './agent-run';
 
 /* The agent's run on the application beside the panel, on a made-up page and a scripted model. */
 
@@ -337,5 +337,147 @@ describe('the agent’s run in the panel', () => {
     await going;
 
     expect(told).toEqual([{ why: 'stopped', reason: 'Done.' }, undefined]);
+  });
+});
+
+describe('the agent’s runs in the day’s totals', () => {
+  const SUBMIT = { action: 'click', id: 'e5' } as const;
+  /** The services, with what's counted kept, on Greenhouse. */
+  function counting(model: ReturnType<typeof scriptedProvider>, page = application()) {
+    const made = services(model, page);
+    const counted: [string, number][] = [];
+    const given: AgentServices = {
+      ...made.given,
+      site: 'Greenhouse',
+      totals: {
+        count: (name, by) => {
+          counted.push([name, by ?? 1]);
+          return Promise.resolve();
+        },
+      },
+    };
+    return { ...made, given, counted };
+  }
+
+  /** The made-up page, with its submit button. */
+  function withSubmit(): AgentPage {
+    const page = application();
+    return {
+      ...page,
+      read: async () => {
+        const read = await page.read();
+        const submit = { id: 'e5', role: 'button', label: 'Submit application', submits: true };
+        return { ...read, elements: [...read.elements, submit] };
+      },
+    };
+  }
+
+  it('counts a run as a fill on its site: started, what it filled, and finished at the submit', async () => {
+    const model = scriptedProvider([
+      step({ action: 'fill', id: 'e2', value: 'The routes.' }),
+      step({ action: 'click', id: 'e5' }),
+    ]);
+    const { given, counted, changed, states } = counting(model, withSubmit());
+
+    await agentRun(given, GOAL, changed).start();
+
+    expect(states.at(-1)).toMatchObject({ ending: { pause: { why: 'ready-to-submit' } } });
+    // Code's one field and the model's own.
+    expect(counted).toEqual([
+      ['fills started: Greenhouse', 1],
+      ['fields filled: Greenhouse', 2],
+      ['fills finished: Greenhouse', 1],
+    ]);
+  });
+
+  it('counts the fields it asks the person for as left, the run not as finished, and the next run alone', async () => {
+    const model = scriptedProvider([
+      step({ action: 'ask_user', ids: ['e2'], question: 'What draws you to Northwind?' }),
+      step({ action: 'stop', reason: 'Up to the submit button.' }),
+    ]);
+    const { given, counted, changed } = counting(model);
+    const run = agentRun(given, GOAL, changed);
+
+    await run.start();
+    expect(counted).toEqual([
+      ['fills started: Greenhouse', 1],
+      ['fields filled: Greenhouse', 1],
+      ['fields left: Greenhouse', 1],
+    ]);
+
+    // Carried on once they've answered: a run of its own, which filled nothing, as code had.
+    counted.length = 0;
+    await run.start();
+    expect(counted).toEqual([
+      ['fills started: Greenhouse', 1],
+      ['fields filled: Greenhouse', 0],
+    ]);
+  });
+
+  it('counts no new fill for a run going on from a step the person approved in review', async () => {
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Up to the submit button.' })]);
+    const { given, counted, changed } = counting(model);
+
+    await agentRun(given, GOAL, changed).start({ action: 'fill', id: 'e2', value: 'The routes.' });
+
+    expect(counted.map(([name]) => name)).toEqual(['fields filled: Greenhouse']);
+  });
+
+  it('counts a field of its own as filled only where the fill took', async () => {
+    const model = scriptedProvider([
+      step({ action: 'fill', id: 'e2', value: 'The routes.' }),
+      step({ action: 'stop', reason: 'Up to the submit button.' }),
+    ]);
+    const page = application(() => Promise.resolve({ done: false, why: 'The field went.' }));
+    const { given, counted, changed } = counting(model, page);
+
+    await agentRun(given, GOAL, changed).start();
+
+    // Code's one field alone.
+    expect(counted).toContainEqual(['fields filled: Greenhouse', 1]);
+  });
+
+  it.each<[Ending, boolean]>([
+    [{ why: 'sent' }, true],
+    [{ why: 'paused', pause: { why: 'ready-to-submit', action: SUBMIT } }, true],
+    [{ why: 'paused', pause: { why: 'daily-cap', action: SUBMIT } }, true],
+    [{ why: 'paused', pause: { why: 'submit-unclear' } }, true],
+    [{ why: 'paused', pause: { why: 'review', action: SUBMIT } }, false],
+    [{ why: 'asked', ask: { said: 'Which office?' } }, false],
+    [{ why: 'stopped', reason: 'Up to the submit button.' }, false],
+    [{ why: 'stuck', reason: 'The page has not changed in five turns.' }, false],
+    [{ why: 'budget' }, false],
+    [{ why: 'cancelled' }, false],
+  ])('counts as finished only a run at the submit or past it: %o', (ending, finished) => {
+    expect(reachedTheEnd(ending)).toBe(finished);
+  });
+
+  it('counts what a run filled before its AI failed, and nothing more', async () => {
+    const model = scriptedProvider([
+      step({ action: 'fill', id: 'e2', value: 'The routes.' }),
+      { error: new ProviderError('rate-limit', 'Slow down.') },
+    ]);
+    const { given, counted, changed, states } = counting(model);
+
+    await agentRun(given, GOAL, changed).start();
+
+    expect(states.at(-1)).toMatchObject({ is: 'failed' });
+    expect(counted).toEqual([
+      ['fills started: Greenhouse', 1],
+      ['fields filled: Greenhouse', 2],
+    ]);
+  });
+
+  it('counts a run on a site it isn’t told as on another site', async () => {
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Up to the submit button.' })]);
+    const { given, counted, changed } = counting(model);
+    const { site: _site, ...untold } = given;
+
+    await agentRun(untold, GOAL, changed).start();
+
+    expect(counted.map(([name]) => name)).toEqual([
+      'fills started: another site',
+      'fields filled: another site',
+    ]);
   });
 });

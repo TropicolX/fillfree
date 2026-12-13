@@ -60,7 +60,7 @@ const READY: AgentShown = { state: { is: 'ready' }, title: '' };
 
 /** The agent's run for the side panel, with the services for a run in a tab. */
 export function agentPanel(
-  servicesFor: (tabId: number, title: string) => PanelServices,
+  servicesFor: (tabId: number, title: string, site?: SiteName) => PanelServices,
 ): AgentPanel {
   let shown = READY;
   let run: ReturnType<typeof agentRun> | undefined;
@@ -85,7 +85,7 @@ export function agentPanel(
     last = { tabId, title, site };
     const memory = remembered.get(tabId) ?? { newWords: false };
     remembered.set(tabId, memory);
-    services = servicesFor(tabId, title);
+    services = servicesFor(tabId, title, site);
     run = agentRun(
       services,
       goalFor(title),

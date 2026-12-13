@@ -709,3 +709,17 @@ describe('the agent’s run where an employer asks for no AI (SPEC 2.4)', () => 
     expect(agentServices(servicesFor([connection('strong', true)]).deps).heldBy).toBeUndefined();
   });
 });
+
+describe('the day’s totals the run counts in', () => {
+  it('are handed on with the site the application is on, and are none where none are given', () => {
+    const { deps } = servicesFor([]);
+    const totals = { count: () => Promise.resolve() };
+
+    const counting = agentServices({ ...deps, totals, site: 'Lever' });
+    expect(counting.totals).toBe(totals);
+    expect(counting.site).toBe('Lever');
+
+    const plain = agentServices(deps);
+    expect('totals' in plain || 'site' in plain).toBe(false);
+  });
+});

@@ -24,9 +24,11 @@ import { createSiteAccess } from '../permissions/access';
 import { ProfilesRepository } from '../profiles/profiles-repository';
 import type { QueueItem } from '../queue/item';
 import { QueueRepository } from '../queue/queue-repository';
+import { siteNamed } from '../report/report';
 import { SecretStore } from '../secrets/secret-store';
 import { getDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
+import { Totals } from '../totals/totals';
 import { RecordsRepository } from '../tracker/records-repository';
 import { ChangesRepository } from '../writing/changes-repository';
 import { writeAnswer } from '../writing/checked';
@@ -54,6 +56,8 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
   const access = createSiteAccess();
   const records = new RecordsRepository(db);
   const usage = new UsageLog(db);
+  // The day's totals (SPEC 2.9), where each queued run is counted as a fill on its site.
+  const totals = new Totals(db);
   const sources = {
     settings,
     profiles: new ProfilesRepository(db),
@@ -151,6 +155,8 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
     return agentServices({
       tabId,
       title: item.title,
+      site: siteNamed(item.address),
+      totals,
       ...(item.jobId === undefined ? {} : { jobId: item.jobId }),
       connections,
       build: (connection) => providerFor(connection, working),
