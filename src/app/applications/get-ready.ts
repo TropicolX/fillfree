@@ -24,8 +24,8 @@ const STEPS: readonly ReadyStep[] = [
 export const readySteps = (call: boolean): readonly ReadyStep[] =>
   call ? STEPS : STEPS.filter(({ id }) => id !== 'call');
 
-/** "Get ready", or with one ticked, "Get ready, 2 of 5 done", counting only the steps it gives. */
-export function readyWords(steps: readonly ReadyStep[], ticked: readonly string[]): string {
+/** "Get ready", or with one ticked, "Get ready, 2 of 5 done", counting only the steps given. */
+export function readyWords(steps: readonly { id: string }[], ticked: readonly string[]): string {
   const done = steps.filter(({ id }) => ticked.includes(id)).length;
   return done === 0 ? 'Get ready' : `Get ready, ${done} of ${steps.length} done`;
 }

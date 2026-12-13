@@ -146,6 +146,7 @@ const UNUSED: InterviewChanges = {
   dismiss: () => Promise.resolve(true),
   undismiss: () => Promise.resolve(),
   tick: () => Promise.resolve(true),
+  addStep: () => Promise.resolve('own-unused'),
 };
 
 function show(
@@ -414,6 +415,7 @@ function offTheBoard(
         gone.delete(uid);
       }),
     tick: UNUSED.tick,
+    addStep: UNUSED.addStep,
   };
   /** A read that takes one off, as one cancelled in their calendar. */
   const cancel = (uid: string) => {
@@ -957,16 +959,37 @@ describe('“Change application”', () => {
 });
 
 /**
- * The page's interviews as a store keeps them, each tick kept and shown again as the store's read
- * would; `fail` says how many ticks fail first. Each tick kept is noted in `done`.
+ * The page's interviews as a store keeps them, each tick and step of their own kept and shown
+ * again as the store's read would. `fail` says how many changes fail first, and `refuse` how many
+ * adds after them keep nothing; an add waits for `held` where it's given. Each change kept is
+ * noted in `done`.
  */
-function readying(listed: readonly Listed[], unplaced: readonly KeptInterview[] = [], fail = 0) {
+function readying(
+  listed: readonly Listed[],
+  {
+    unplaced = [],
+    fail = 0,
+    refuse = 0,
+    held,
+  }: {
+    unplaced?: readonly KeptInterview[];
+    fail?: number;
+    refuse?: number;
+    held?: Promise<unknown>;
+  } = {},
+) {
   let failing = fail;
-  const ticked = new Map<string, string[]>();
+  let refusing = refuse;
+  const ticked = new Map(listed.map(({ interview }) => [interview.uid, interview.ready ?? []]));
+  const owned = new Map(listed.map(({ interview }) => [interview.uid, interview.own ?? []]));
   const read = (): InterviewsRead => ({
     listed: listed.map((each) => ({
       ...each,
-      interview: { ...each.interview, ready: ticked.get(each.interview.uid) ?? [] },
+      interview: {
+        ...each.interview,
+        ready: ticked.get(each.interview.uid) ?? [],
+        own: owned.get(each.interview.uid) ?? [],
+      },
     })),
     unplaced: [...unplaced],
     applications: [],
@@ -985,7 +1008,24 @@ function readying(listed: readonly Listed[], unplaced: readonly KeptInterview[] 
     found.set(read());
     return Promise.resolve(true);
   };
-  return { live: found.live, changes: { ...UNUSED, tick }, done };
+  const addStep: InterviewChanges['addStep'] = async (uid, words) => {
+    await held;
+    if (failing > 0) {
+      failing -= 1;
+      throw new Error('The database closed (add).');
+    }
+    if (refusing > 0) {
+      refusing -= 1;
+      return undefined;
+    }
+    const own = owned.get(uid) ?? [];
+    const id = `own-${String(own.length + 1)}`;
+    owned.set(uid, [...own, { id, words }]);
+    done.push(`add ${uid} ${words}`);
+    found.set(read());
+    return id;
+  };
+  return { live: found.live, changes: { ...UNUSED, tick, addStep }, done };
 }
 
 /** A card on the board, by its event's title. */
@@ -996,7 +1036,7 @@ const readyOf = (name: string, title: string) =>
 
 describe('“Get ready”', () => {
   it('is on a card coming up on an application, opening its steps under it and closing them, and not on one past or off the board', async () => {
-    const store = readying([TOMORROW, LATER, YESTERDAY], [SCREEN]);
+    const store = readying([TOMORROW, LATER, YESTERDAY], { unplaced: [SCREEN] });
     show(store.live, { changes: store.changes });
 
     const tomorrow = onCard('Coming up', 'Fleet Planner interview');
@@ -1078,7 +1118,7 @@ describe('“Get ready”', () => {
   });
 
   it('says so under the steps where a tick isn’t kept, the box as it was, and logs why', async () => {
-    const store = readying([TOMORROW], [], 1);
+    const store = readying([TOMORROW], { fail: 1 });
     show(store.live, { changes: store.changes });
     await readyOf('Coming up', 'Fleet Planner interview').click();
     const posting = page.getByRole('checkbox', { name: 'Read the posting again' });
@@ -1099,5 +1139,112 @@ describe('“Get ready”', () => {
     await page.getByText('Read the posting again').click();
     await expect.element(posting).toBeChecked();
     expect(tomorrow.getByRole('alert').elements()).toHaveLength(0);
+  });
+
+  it('adds a step of their own after the steps it gives, Enter keeping focus in the field, counted and ticked as the others', async () => {
+    const store = readying([TOMORROW]);
+    show(store.live, { changes: store.changes });
+    await readyOf('Coming up', 'Fleet Planner interview').click();
+    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const field = tomorrow.getByRole('textbox', { name: 'Add a step' });
+
+    // Nothing written, nothing added.
+    await userEvent.fill(field, '   ');
+    await tomorrow.getByRole('button', { name: 'Add' }).click();
+    expect(store.done).toEqual([]);
+
+    await userEvent.fill(field, '  Print the portfolio ');
+    await userEvent.keyboard('{Enter}');
+    expect(store.done).toEqual(['add tomorrow Print the portfolio']);
+    await expect.element(field).toHaveValue('');
+    await expect.element(field).toHaveFocus();
+    await userEvent.fill(field, 'Iron a shirt');
+    await tomorrow.getByRole('button', { name: 'Add' }).click();
+
+    await expect
+      .poll(() =>
+        tomorrow
+          .getByRole('checkbox')
+          .elements()
+          .map((each) => each.closest('label')?.textContent),
+      )
+      .toEqual([
+        'Read the posting again',
+        'Reread what you sent them',
+        'Look up who you’re meeting',
+        'Pick two stories that fit',
+        'Write two questions to ask them',
+        'Test the call link',
+        'Print the portfolio',
+        'Iron a shirt',
+      ]);
+    await expect
+      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .toHaveTextContent('Get ready');
+    await tomorrow.getByText('Iron a shirt').click();
+    expect(store.done).toContain('tick tomorrow own-2');
+    await expect
+      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .toHaveTextContent('Get ready, 1 of 8 done');
+  });
+
+  it('keeps 20 of their own, saying so in the field’s place, focus going to the step that filled it', async () => {
+    const own = Array.from({ length: 19 }, (_, at) => ({
+      id: `own-${String(at + 1)}`,
+      words: `Step ${String(at + 1)}`,
+    }));
+    const store = readying([{ ...TOMORROW, interview: { ...TOMORROW.interview, own } }]);
+    show(store.live, { changes: store.changes });
+    await readyOf('Coming up', 'Fleet Planner interview').click();
+    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+
+    await userEvent.fill(tomorrow.getByRole('textbox', { name: 'Add a step' }), 'Step 20');
+    await userEvent.keyboard('{Enter}');
+
+    await expect
+      .element(tomorrow.getByText('An interview keeps up to 20 steps of your own.'))
+      .toBeVisible();
+    expect(tomorrow.getByRole('textbox').elements()).toHaveLength(0);
+    await expect.element(tomorrow.getByRole('checkbox', { name: 'Step 20' })).toHaveFocus();
+  });
+
+  it('says so under the steps where an add isn’t kept, its words put back but for what’s been typed since, and logs why', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const store = readying([TOMORROW], { fail: 1, refuse: 1, held: held.promise });
+    show(store.live, { changes: store.changes });
+    await readyOf('Coming up', 'Fleet Planner interview').click();
+    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const field = tomorrow.getByRole('textbox', { name: 'Add a step' });
+
+    await userEvent.fill(field, 'Print the portfolio');
+    await userEvent.keyboard('{Enter}');
+    // Typed while it's added, what's typed stays.
+    await expect.element(field).toHaveValue('');
+    await userEvent.fill(field, 'Iron a shirt');
+    held.resolve(undefined);
+    await expect
+      .element(tomorrow.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t add your step. Try again.');
+    await expectReportIt('E181', 'interviews');
+    await expect.element(field).toHaveValue('Iron a shirt');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: a step of their own couldn’t be added to “Get ready”',
+      cause: 'The database closed (add).',
+    });
+
+    // Kept nothing, as where it's gone: its words come back, and it's logged.
+    await userEvent.keyboard('{Enter}');
+    await expect.element(field).toHaveValue('Iron a shirt');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: a step of their own couldn’t be added to “Get ready”',
+      cause: 'The interview is gone, or keeps as many steps of its own as it can.',
+    });
+
+    await userEvent.keyboard('{Enter}');
+    await expect.element(tomorrow.getByRole('checkbox', { name: 'Iron a shirt' })).toBeVisible();
+    expect(tomorrow.getByRole('alert').elements()).toHaveLength(0);
+    expect(store.done).toEqual(['add tomorrow Iron a shirt']);
   });
 });

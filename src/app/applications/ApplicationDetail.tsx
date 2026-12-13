@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
-import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
@@ -22,6 +22,7 @@ import { Back } from '../Back';
 import { hrefOf, useQuery } from '../router';
 import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
+import type { Checklist } from './Interviews';
 import type { Opened, Reading } from './application-view';
 import { cardOf, dayWords, STAGE_NAMES } from './board';
 import { moveCard, type Moving } from './board-moves';
@@ -52,7 +53,7 @@ export function ApplicationDetail({
   id,
   application,
   interviews,
-  ticks,
+  checklist,
   heading,
   now,
   moving,
@@ -66,8 +67,8 @@ export function ApplicationDetail({
   application: (id: string) => Live<Reading>;
   /** Each application's interviews, kept read by its id (`interviewsView`). */
   interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
-  /** Ticks a step of an interview's "Get ready". */
-  ticks?: Pick<KeptInterviews, 'tick'> | undefined;
+  /** What changes an interview's "Get ready". */
+  checklist?: Checklist | undefined;
   /** Its title, which takes focus as it opens from the board. */
   heading: Ref<HTMLHeadingElement>;
   now: number;
@@ -145,7 +146,7 @@ export function ApplicationDetail({
               now={now}
               changes={changes}
               interviews={interviewsKept}
-              ticks={ticks}
+              checklist={checklist}
               opened={asked === 'told' ? 'told' : undefined}
               found={found}
               look={look}

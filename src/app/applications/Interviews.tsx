@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from 'react';
-import type { KeptInterview } from '../../calendars/kept-interviews';
+import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import type { Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { hrefOf } from '../router';
@@ -26,10 +26,17 @@ export function shownOrder(
   return [...coming, ...past];
 }
 
-/** "Get ready" on an application's page: bringing its "What you told them" into view, and ticks. */
+/** What changes an interview's "Get ready": a tick, and a step of their own added. */
+export type Checklist = Pick<KeptInterviews, 'tick' | 'addStep'>;
+
+/**
+ * "Get ready" on an application's page: bringing its "What you told them" into view, ticks, and
+ * steps of their own.
+ */
 export interface ReadyHere {
   told: () => void;
   tick: (uid: string, step: string, on: boolean) => Promise<unknown>;
+  add: (uid: string, words: string) => Promise<string | undefined>;
 }
 
 export function Interviews({
@@ -56,8 +63,10 @@ export function Interviews({
           {...(ready !== undefined && {
             ready: {
               ticked: interview.ready ?? [],
+              own: interview.own ?? [],
               told: ready.told,
               onTick: (step, on) => ready.tick(interview.uid, step, on),
+              onAdd: (words) => ready.add(interview.uid, words),
             },
           })}
         />
@@ -119,7 +128,7 @@ export function InterviewCard({
         setOpen(!open);
       }}
     >
-      {readyWords(given, readying.ticked)}
+      {readyWords([...given, ...readying.own], readying.ticked)}
     </Button>
   );
   return (

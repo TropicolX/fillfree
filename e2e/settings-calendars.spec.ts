@@ -478,6 +478,38 @@ test('a step of “Get ready” ticked on the Interviews page is kept through la
   );
 });
 
+test('a step of their own added to “Get ready” is kept through later reads, ticked as the others, and shows on its application’s page', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await addWithAScreen(page, context, extensionId);
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  const card = page
+    .getByRole('region', { name: 'Coming up' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Deck officer interview' });
+  const ready = card.getByRole('button', { name: /^Get ready/ });
+
+  await ready.click();
+  const field = card.getByRole('textbox', { name: 'Add a step' });
+  await field.fill('Print the portfolio');
+  await field.press('Enter');
+  await expect(card.getByRole('checkbox')).toHaveCount(7);
+  await expect(field).toBeFocused();
+  await card.getByText('Print the portfolio').click();
+  await expect(ready).toHaveText('Get ready, 1 of 7 done');
+
+  // Read again, eleven minutes on, it's still there, still ticked.
+  await readAgainAsItOpens(page);
+  await ready.click();
+  await expect(card.getByRole('checkbox', { name: 'Print the portfolio' })).toBeChecked();
+  await card.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
+  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  await theirs.getByRole('button', { name: /^Get ready/ }).click();
+  await expect(theirs.getByRole('checkbox', { name: 'Print the portfolio' })).toBeChecked();
+});
+
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
   page,
   context,

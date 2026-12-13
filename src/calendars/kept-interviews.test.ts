@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import { finding } from './find';
-import { KeptInterviews, type KeptInterview } from './kept-interviews';
+import {
+  KeptInterviews,
+  OWN_STEPS_MOST,
+  OWN_WORDS_MOST,
+  type KeptInterview,
+} from './kept-interviews';
 
 /* The interviews kept from the person's calendars, over a database of their own. */
 
@@ -270,6 +275,45 @@ describe('“Get ready”', () => {
     const kept = new KeptInterviews(fresh());
 
     expect(await kept.tick('gone', 'posting', true)).toBe(false);
+    expect(await kept.addStep('gone', 'Print the portfolio')).toBeUndefined();
+  });
+
+  it('adds steps of their own, last, each with an id of its own, kept and ticked through later reads', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const found = interview('calendar-1', 'found', NOW);
+    await kept.keep('calendar-1', [found], 0, Infinity, NOW);
+
+    const first = await kept.addStep('found', '  Print the portfolio ');
+    const second = await kept.addStep('found', 'Iron a shirt');
+    expect(first).toMatch(/^own-/u);
+    expect(second).toMatch(/^own-/u);
+    expect(second).not.toBe(first);
+    await kept.tick('found', second ?? '', true);
+    expect((await db.interviews.get('found'))?.own).toEqual([
+      { id: first, words: 'Print the portfolio' },
+      { id: second, words: 'Iron a shirt' },
+    ]);
+
+    await kept.keep('calendar-1', [{ ...found, start: found.start + HOUR }], 0, Infinity, NOW);
+    const after = await db.interviews.get('found');
+    expect(after?.own?.map(({ words }) => words)).toEqual(['Print the portfolio', 'Iron a shirt']);
+    expect(after?.ready).toEqual([second]);
+  });
+
+  it('keeps 20 of their own, and refuses words that are empty or too long', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep('calendar-1', [interview('calendar-1', 'found', NOW)], 0, Infinity, NOW);
+
+    await expect(kept.addStep('found', '   ')).rejects.toThrow();
+    await expect(kept.addStep('found', 'x'.repeat(OWN_WORDS_MOST + 1))).rejects.toThrow();
+    expect(await kept.addStep('found', 'x'.repeat(OWN_WORDS_MOST))).toMatch(/^own-/u);
+    for (let at = 1; at < OWN_STEPS_MOST; at += 1) {
+      expect(await kept.addStep('found', `Step ${String(at)}`)).toMatch(/^own-/u);
+    }
+    expect(await kept.addStep('found', 'One too many')).toBeUndefined();
+    expect((await db.interviews.get('found'))?.own).toHaveLength(OWN_STEPS_MOST);
   });
 });
 

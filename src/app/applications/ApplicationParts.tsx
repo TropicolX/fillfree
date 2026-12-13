@@ -1,5 +1,5 @@
 import { type ReactNode, type Ref, useEffect, useId, useRef } from 'react';
-import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { shortDay } from '../short-day';
@@ -8,7 +8,7 @@ import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
 import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
-import { Interviews, type ReadyHere } from './Interviews';
+import { type Checklist, Interviews, type ReadyHere } from './Interviews';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
 import type { PostingPeople, SiteLook } from './people-reads';
@@ -31,7 +31,7 @@ export function ApplicationParts({
   found,
   look,
   writing,
-  ticks,
+  checklist,
   opened,
 }: {
   record: ApplicationRecord | undefined;
@@ -39,8 +39,8 @@ export function ApplicationParts({
   changes: ApplicationChanges;
   /** The interviews found in their calendars for it. */
   interviews: readonly KeptInterview[];
-  /** Ticks a step of an interview's "Get ready", where its cards offer it. */
-  ticks?: Pick<KeptInterviews, 'tick'> | undefined;
+  /** What changes an interview's "Get ready", where its cards offer it. */
+  checklist?: Checklist | undefined;
   /**
    * The part the page was opened at ("?focus=told", from a card's "What you told them" on the
    * Interviews page): it's brought into view, its heading with the keyboard, once it's read.
@@ -65,9 +65,13 @@ export function ApplicationParts({
     if (opened === 'told' && read) toTold();
   }, [opened, read]);
   const ready: ReadyHere | undefined =
-    ticks === undefined
+    checklist === undefined
       ? undefined
-      : { told: toTold, tick: (uid, step, on) => ticks.tick(uid, step, on) };
+      : {
+          told: toTold,
+          tick: (uid, step, on) => checklist.tick(uid, step, on),
+          add: (uid, words) => checklist.addStep(uid, words),
+        };
   return (
     <div className={styles['parts']}>
       <Part title="Next steps">
