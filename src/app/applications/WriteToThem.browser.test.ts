@@ -12,6 +12,7 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { Note } from '../../outreach/note';
 import type { Contact } from '../../tracker/record';
+import { Toasts } from '../../ui/components/Toast';
 import { flagWords } from '../documents/tailoring-words';
 import { ContactRow } from './ContactRow';
 import type { NoteHere, WritingToThem } from './writing-to-them';
@@ -24,6 +25,7 @@ afterAll(restoreLog);
 
 let root: Root | undefined;
 afterEach(() => {
+  vi.restoreAllMocks();
   root?.unmount();
   root = undefined;
   logged = [];
@@ -91,6 +93,7 @@ function show(writing: Partial<WritingToThem> | 'none' = {}) {
         ShownAt.Provider,
         { value: { step: 'applications' } },
         createElement('ul', null, row(AMA), row(KOFI)),
+        createElement(Toasts),
       ),
     );
   });
@@ -177,6 +180,51 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Close' }));
     await expect.element(writeToThem()).toHaveFocus();
+  });
+
+  it('copies the message as they leave it, and says it’s copied', async () => {
+    const copied = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    show();
+    await opened();
+    await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
+    const message = page.getByRole('textbox', { name: 'Message' });
+    await expect.element(message).toHaveFocus();
+    const edited = NOTE.message.replace('Could you', 'Would you');
+    await userEvent.fill(message, edited);
+
+    const copy = page.getByRole('button', { name: 'Copy message' });
+    await userEvent.click(copy);
+    await expect.element(page.getByText('Message copied.')).toBeVisible();
+    expect(copied).toHaveBeenCalledExactlyOnceWith(edited);
+    await expect.element(copy).toHaveFocus();
+  });
+
+  it('says the browser refused to copy it, with its code, until a press copies it', async () => {
+    const copied = vi
+      .spyOn(navigator.clipboard, 'writeText')
+      .mockRejectedValueOnce(new DOMException('Write permission denied.', 'NotAllowedError'))
+      .mockResolvedValueOnce();
+    show();
+    await opened();
+    await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
+    const copy = page.getByRole('button', { name: 'Copy message' });
+    await userEvent.click(copy);
+
+    const refused = page.getByRole('alert').filter({
+      hasText: 'fillfree couldn’t copy it. Select the message and copy it yourself.',
+    });
+    await expect.element(refused).toBeVisible();
+    await expectReportIt('E172', 'applications');
+    await expect.element(copy).toHaveFocus();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Applications: the browser wouldn’t copy a note',
+    });
+
+    await userEvent.click(copy);
+    await expect.element(page.getByText('Message copied.')).toBeVisible();
+    expect(refused.elements()).toHaveLength(0);
+    expect(copied).toHaveBeenCalledTimes(2);
   });
 
   it('says what in it isn’t true until it’s out of the note', async () => {

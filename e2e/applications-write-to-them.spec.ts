@@ -1,4 +1,4 @@
-import type { Route } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
@@ -9,7 +9,8 @@ import { putRecord, readStore } from './storage';
  * Writing to someone on an application, in the built dashboard: from Ama Mensah's row on its page,
  * their AI (an Anthropic key's stand-in) writes a note from the job and what drew them, logged
  * against the application, and "Open in Gmail" opens Gmail's compose window filled in, in a tab
- * of its own (Gmail's stand-in). Nothing is sent, and nothing reaches a real AI or Gmail.
+ * of its own (Gmail's stand-in); "Copy message" puts it on the browser's own clipboard. Nothing is
+ * sent, and nothing reaches a real AI or Gmail.
  */
 
 test.use({ grantedSites: [API_SITES.anthropic] });
@@ -100,23 +101,17 @@ const NOTE = {
 };
 const MESSAGE = `Hi Ama,\n\n${NOTE.words}\n\nLinnea`;
 
-test('their AI writes a note to someone on an application, and Gmail opens with it filled in', async ({
-  page,
-  context,
-  extensionId,
-}) => {
+/**
+ * Ama's note on the application's page, written by their AI's stand-in: before the press nothing
+ * is sent. Returns the note's part and every request their AI was sent.
+ */
+async function written(page: Page, extensionId: string) {
   await connectAnthropic(page, extensionId);
   const sent: string[] = [];
   await page.route('https://api.anthropic.com/**', async (route: Route) => {
     sent.push(route.request().postData() ?? '');
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(NOTE) }]) });
   });
-  const gmail: string[] = [];
-  await context.route('https://mail.google.com/**', async (route: Route) => {
-    gmail.push(route.request().url());
-    await route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Gmail</title>' });
-  });
-
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
   await putRecord(page, 'fillfree', 'jobs', JOB);
   await putRecord(page, 'fillfree', 'postings', POSTING);
@@ -135,6 +130,36 @@ test('their AI writes a note to someone on an application, and Gmail opens with 
 
   await note.getByRole('button', { name: /^Write it/u }).click();
   await expect(note.getByRole('textbox', { name: 'Message' })).toHaveValue(MESSAGE);
+  return { note, sent };
+}
+
+/** What the browser's clipboard holds, read from a stand-in web page allowed to read it. */
+async function clipboardOf(context: BrowserContext): Promise<string> {
+  const origin = 'https://paste.example';
+  await context.route(`${origin}/**`, (route: Route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Paste</title>' }),
+  );
+  await context.grantPermissions(['clipboard-read'], { origin });
+  const reader = await context.newPage();
+  await reader.goto(`${origin}/`);
+  // A page reads the clipboard only while it's in front.
+  await reader.bringToFront();
+  const held = await reader.evaluate(() => navigator.clipboard.readText());
+  await reader.close();
+  return held;
+}
+
+test('their AI writes a note to someone on an application, and Gmail opens with it filled in', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const gmail: string[] = [];
+  await context.route('https://mail.google.com/**', async (route: Route) => {
+    gmail.push(route.request().url());
+    await route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Gmail</title>' });
+  });
+  const { note, sent } = await written(page, extensionId);
   await expect(note.getByRole('textbox', { name: 'Subject' })).toHaveValue('Harbour Pilot role');
   // One request, with what drew them but never the pay, and nothing of Ama's but what she does.
   expect(sent).toHaveLength(1);
@@ -171,4 +196,20 @@ test('their AI writes a note to someone on an application, and Gmail opens with 
   expect(gmail).toHaveLength(1);
   await tab.close();
   await expect(note.getByText('Nothing is sent until you send it from Gmail.')).toBeVisible();
+});
+
+test('“Copy message” puts the message on the browser’s clipboard', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  test.skip(
+    process.platform !== 'linux',
+    'Off Linux the browser’s clipboard is the computer’s own: a run would overwrite what was copied.',
+  );
+  const { note } = await written(page, extensionId);
+
+  await note.getByRole('button', { name: 'Copy message' }).click();
+  await expect(page.getByText('Message copied.')).toBeVisible();
+  expect(await clipboardOf(context)).toBe(MESSAGE);
 });

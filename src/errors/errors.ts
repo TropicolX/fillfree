@@ -396,6 +396,12 @@ export const ERRORS = {
       '“Write to them” was pressed on a contact on an application’s page, and the application, the profile in use or the bank couldn’t be read to say what writing the note would be. Nothing was sent.',
     words: 'fillfree couldn’t get the note ready. Try again.',
   },
+  noteNotCopied: {
+    code: 'E172',
+    cause:
+      '“Copy message” was pressed under a note written to a contact, and the browser wouldn’t put the message on the clipboard. Nothing was sent.',
+    words: 'fillfree couldn’t copy it. Select the message and copy it yourself.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

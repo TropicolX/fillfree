@@ -13,12 +13,15 @@ import type { Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Skeleton } from '../../ui/components/Skeleton';
+import { showToast } from '../../ui/components/Toast';
 import { FlagList } from '../documents/FlagList';
 import { AddStory, WayOn } from '../documents/LetterAsk';
 import { connectWords, NONE_CAN, NOTHING_SENT } from '../documents/letter-words';
 import { askButton } from '../feed/read-words';
 import { hrefOf } from '../router';
 import {
+  COPY_MESSAGE,
+  MESSAGE_COPIED,
   noteHeading,
   noteWithoutAi,
   noteWords,
@@ -33,8 +36,8 @@ import styles from './application.module.css';
  * Writing to someone on an application (DESIGN 7, "Writing to them"), a part under their row: its
  * heading, taking focus; what their AI would write and who pays, with "Write it" and "Cancel"; or
  * why it can't, with the way to put that right. Written, the subject and the message, theirs to
- * change, with what in them isn't true, and "Open in Gmail": nothing is sent from here. Closed,
- * by Cancel while it's written too, the part stops its request, and the note is gone.
+ * change, with what in them isn't true, "Open in Gmail" and "Copy message": nothing is sent from
+ * here. Closed, by Cancel while it's written too, the part stops its request, and the note is gone.
  */
 
 /** Where the part is. */
@@ -169,7 +172,13 @@ export function WriteToThem({
         {noteHeading(contact.name)}
       </h4>
       {step.is === 'written' ? (
-        <Written step={step} to={contact.email} onChange={setStep} onClose={onClose} />
+        <Written
+          step={step}
+          to={contact.email}
+          shown={shown}
+          onChange={setStep}
+          onClose={onClose}
+        />
       ) : (
         <Asking
           step={step}
@@ -332,19 +341,35 @@ function Asking({
   }
 }
 
-/** The note, written: the subject and the message, theirs to change, and the way to Gmail. */
+/** The note, written: the subject and the message, theirs to change, the way to Gmail, a copy. */
 function Written({
   step,
   to,
+  shown,
   onChange,
   onClose,
 }: {
   step: Extract<Step, { is: 'written' }>;
   to: string;
+  shown: Shown;
   onChange: (step: Step) => void;
   onClose: () => void;
 }) {
   const { subject, message, flags } = step;
+  /** Whether the browser wouldn't copy it, said until a press copies it. */
+  const [refused, setRefused] = useState(false);
+  const copy = () => {
+    setRefused(false);
+    navigator.clipboard.writeText(message).then(
+      () => {
+        showToast({ text: MESSAGE_COPIED });
+      },
+      (error: unknown) => {
+        logger.warn('Applications: the browser wouldn’t copy a note', error);
+        setRefused(true);
+      },
+    );
+  };
   return (
     <>
       <Field
@@ -366,6 +391,7 @@ function Written({
         }}
       />
       <FlagList flags={standing(flags, `${subject}\n${message}`)} />
+      {refused && <Failure error={ERRORS.noteNotCopied} className={styles['problem']} {...shown} />}
       <div className={styles['noteWays']}>
         <ButtonLink
           variant="primary"
@@ -375,6 +401,9 @@ function Written({
         >
           Open in Gmail
         </ButtonLink>
+        <Button variant="link" onPress={copy}>
+          {COPY_MESSAGE}
+        </Button>
         <Button variant="link" onPress={onClose}>
           Close
         </Button>
