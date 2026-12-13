@@ -580,6 +580,64 @@ test('a contact added on an application’s page is kept', async ({ page, extens
   await expect(contacts.getByText('Ada Okafor')).toBeVisible();
 });
 
+test('someone a job’s Hacker News post names is added as a contact, and kept', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  // The post the job came from, as Hacker News' API answers for it.
+  await context.route('https://hacker-news.firebaseio.com/v0/item/4242.json', (route) =>
+    route.fulfill({
+      json: {
+        by: 'kofi_a',
+        id: 4242,
+        type: 'comment',
+        text: 'Brightwater Ports | Harbour Pilot | Tema<p>Questions? Email Ama Mensah at ama@brightwater.example. Apply at jobs@brightwater.example.',
+      },
+    }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/r9`);
+  await putRecord(page, 'fillfree', 'jobs', {
+    ...JOB,
+    id: 'job-9',
+    source: 'hn-who-is-hiring',
+    sourceId: '4242',
+    title: 'Harbour Pilot',
+    company: 'Brightwater Ports',
+    listing: 'https://news.ycombinator.com/item?id=4242',
+  });
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r9', { title: 'Harbour Pilot', jobId: 'job-9', company: 'Brightwater Ports' }),
+  );
+  await page.reload();
+  const contacts = page
+    .getByRole('article', { name: 'Harbour Pilot' })
+    .getByRole('region', { name: 'Contacts' });
+  const find = contacts.getByRole('group', { name: 'Find people' });
+
+  await expect(find.getByRole('button', { name: 'Add kofi_a to contacts' })).toBeVisible();
+  await find.getByRole('button', { name: 'Add Ama Mensah to contacts' }).click();
+  await expect(contacts.getByRole('link', { name: 'ama@brightwater.example' })).toBeVisible();
+  await expect(find.getByRole('button', { name: 'Add kofi_a to contacts' })).toBeFocused();
+
+  await expect
+    .poll(async () => {
+      const kept = (await readStore(page, 'fillfree', 'records', 'r9')) as {
+        contacts: { name: string; email?: string }[];
+      };
+      return kept.contacts.map(({ name, email }) => [name, email]);
+    })
+    .toEqual([['Ama Mensah', 'ama@brightwater.example']]);
+  await page.reload();
+  await expect(contacts.getByText('Ama Mensah')).toBeVisible();
+  // Kept, they aren't offered again.
+  await expect(find.getByRole('button', { name: 'Add kofi_a to contacts' })).toBeVisible();
+  await expect(find.getByRole('button', { name: 'Add Ama Mensah to contacts' })).toHaveCount(0);
+});
+
 test('a contact edited, deleted and put back on an application’s page is kept', async ({
   page,
   extensionId,

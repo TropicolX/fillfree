@@ -41,6 +41,7 @@ import { QueueNews, queueSession } from '../../background/queue';
 import { createClient } from '../../messaging/protocol';
 import { runtimeTransport } from '../../messaging/transports';
 import { applicationView } from '../../app/applications/application-view';
+import { postingPeople } from '../../app/applications/people-reads';
 import { applicationsCsv } from '../../app/applications/applications-csv';
 import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
@@ -420,6 +421,8 @@ async function start() {
       undo: (id) => new RecordsRepository(getDb()).delete(id),
     },
     applicationsCsv: () => applicationsCsv(new RecordsRepository(getDb()), jobs),
+    // Who an application's posting names to reach, read once a visit (DESIGN 7).
+    postingPeople: postingPeople({ postingFor }),
     importing: {
       kept: () => new RecordsRepository(getDb()).keptAlready(),
       add: (applications) => new RecordsRepository(getDb()).importAll(applications),

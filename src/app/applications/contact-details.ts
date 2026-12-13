@@ -73,17 +73,21 @@ export function contactOf(
 
 /**
  * A page's address as it's shown: its site and path, "linkedin.com/in/ada-okafor", without its
- * scheme, "www." or a closing slash, and its path's letters as written rather than escaped.
+ * scheme, "www." or a closing slash, and its path's letters as written rather than escaped. Its
+ * query goes, but for an `id` alone, which some sites name someone's page by
+ * ("news.ycombinator.com/user?id=ama").
  */
 export function shownAddress(link: string): string {
-  const { hostname, pathname } = new URL(link);
+  const { hostname, pathname, searchParams } = new URL(link);
+  const id = searchParams.get('id');
+  const named = id !== null && [...searchParams.keys()].length === 1 ? `?id=${id}` : '';
   let path = pathname === '/' ? '' : pathname.replace(/\/$/u, '');
   try {
     path = decodeURI(path);
   } catch {
     // Escaped as it can't be read otherwise: shown as it is.
   }
-  return `${hostname.replace(/^www\./u, '')}${path}`;
+  return `${hostname.replace(/^www\./u, '')}${path}${named}`;
 }
 
 /**

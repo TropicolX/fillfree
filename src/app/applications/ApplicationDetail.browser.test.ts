@@ -8,16 +8,18 @@ import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Job } from '../../jobs/job';
-import { ApplicationRecord } from '../../tracker/record';
+import { type LogLevel, setLogSink } from '../../lib/logger';
+import { ApplicationRecord, type Contact } from '../../tracker/record';
 import type { Live } from '../live';
 import shell from '../shell.module.css';
 import { shortDay } from '../short-day';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { StartAsking } from './BeforeStart';
 import type { ApplicationChanges } from './application-changes';
-import type { Reading } from './application-view';
+import type { Opened, Reading } from './application-view';
 import { type Card, cardOf } from './board';
 import type { Moving } from './board-moves';
+import type { Found } from './posting-people';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
 
@@ -134,11 +136,13 @@ function show({
   application = readingOf(records),
   moving = { move: unused, putBack: unused },
   changes = { note: unused, add: unused, replace: unused, take: unused, giveBack: unused },
+  people,
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
   moving?: Moving;
   changes?: ApplicationChanges;
+  people?: (opened: Opened) => Promise<readonly Found[]>;
 } = {}) {
   const cards: readonly Card[] = records.map((each) =>
     cardOf(each, each.jobId === JOB.id ? JOB : undefined),
@@ -163,6 +167,7 @@ function show({
           actions,
           asking,
           now: () => NOW,
+          ...(people !== undefined && { people }),
         }),
       ),
     );
@@ -397,6 +402,186 @@ describe('finding people at an application’s company', () => {
     expect(
       detail('Deck Officer').getByRole('group', { name: 'Find people' }).elements(),
     ).toHaveLength(0);
+  });
+});
+
+describe('who an application’s posting names', () => {
+  const AMA: Found = { name: 'Ama Mensah', email: 'ama@brightwater.example' };
+  const POSTER: Found = {
+    name: 'kofi_a',
+    role: 'Posted the job on Hacker News',
+    link: 'https://news.ycombinator.com/user?id=kofi_a',
+  };
+  const ONLY_ADDRESS: Found = { name: 'esi@brightwater.example', email: 'esi@brightwater.example' };
+
+  /** The pilot's page, read again as its contacts change, with "Add" keeping one as asked. */
+  function showPilot({
+    found = [AMA, POSTER, ONLY_ADDRESS],
+    over = {},
+    adding,
+  }: {
+    found?: readonly Found[];
+    over?: Partial<ApplicationRecord>;
+    adding?: (item: Omit<Contact, 'id'>) => Promise<Contact | undefined>;
+  } = {}) {
+    const store = changing<Reading>({ record: { ...PILOT, ...over } });
+    const people = vi.fn<(opened: Opened) => Promise<readonly Found[]>>(() =>
+      Promise.resolve(found),
+    );
+    const add = vi.fn(
+      adding ??
+        ((item: Omit<Contact, 'id'>) => {
+          const current = store.live.value();
+          if (typeof current !== 'object') return Promise.resolve(undefined);
+          const kept = { id: `c${String(current.record.contacts.length + 1)}`, ...item };
+          store.set({
+            record: { ...current.record, contacts: [...current.record.contacts, kept] },
+          });
+          return Promise.resolve(kept);
+        }),
+    );
+    location.hash = '#/applications/a2';
+    show({
+      records: [PILOT],
+      application: () => store.live,
+      changes: {
+        note: unused,
+        add: ((_id: string, _list: 'contacts', item: Omit<Contact, 'id'>) =>
+          add(item)) as ApplicationChanges['add'],
+        replace: unused,
+        take: unused,
+        giveBack: unused,
+      },
+      people,
+    });
+    const find = detail('Harbour Pilot').getByRole('group', { name: 'Find people' });
+    return { find, add, people, store };
+  }
+
+  it('lists each with where they’re from and how to reach them, before the searches', async () => {
+    const { find, people } = showPilot();
+
+    const rows = find.getByRole('list').first().getByRole('listitem');
+    await expect
+      .poll(() => rows.nth(0).element().textContent)
+      .toMatch(/^Ama MensahIn the postingama@brightwater\.example/u);
+    await expect
+      .poll(() => rows.nth(1).element().textContent)
+      .toMatch(/^kofi_aPosted the job on Hacker Newsnews\.ycombinator\.com\/user/u);
+    // An address that's their name isn't said twice.
+    await expect
+      .poll(() => rows.nth(2).element().textContent)
+      .toMatch(/^esi@brightwater\.exampleIn the postingAdd$/u);
+    await expect
+      .element(rows.nth(1).getByRole('link'))
+      .toHaveAttribute('href', 'https://news.ycombinator.com/user?id=kofi_a');
+    await expect.element(rows.nth(1).getByRole('link')).toHaveAttribute('target', '_blank');
+    await expect
+      .element(find.getByRole('button', { name: 'Add Ama Mensah to contacts' }))
+      .toBeVisible();
+    expect(people).toHaveBeenCalledWith({ record: PILOT });
+    // The searches still follow.
+    await expect
+      .element(find.getByRole('link', { name: /^Recruiters at Brightwater Ports, on LinkedIn/u }))
+      .toBeVisible();
+  });
+
+  it('adds someone as a contact, who leaves for the list above, focus going to the next “Add”', async () => {
+    const { find, add } = showPilot();
+
+    await find.getByRole('button', { name: 'Add Ama Mensah to contacts' }).click();
+
+    expect(add).toHaveBeenCalledWith(AMA);
+    const contacts = detail('Harbour Pilot').getByRole('region', { name: 'Contacts' });
+    await expect.element(contacts.getByText('Ama Mensah', { exact: true })).toBeVisible();
+    await expect.element(find.getByText('Ama Mensah', { exact: true })).not.toBeInTheDocument();
+    await expect
+      .element(find.getByRole('button', { name: 'Add kofi_a to contacts' }))
+      .toHaveFocus();
+    await expect.element(find.getByText('Added Ama Mensah.')).toBeInTheDocument();
+
+    // The last one added, focus goes to the first search.
+    await userEvent.keyboard('{Enter}');
+    await find.getByRole('button', { name: 'Add esi@brightwater.example to contacts' }).click();
+    await expect
+      .element(find.getByRole('link', { name: /^Recruiters at Brightwater Ports, on LinkedIn/u }))
+      .toHaveFocus();
+    expect(find.getByRole('button', { name: /^Add /u }).elements()).toHaveLength(0);
+    expect(add).toHaveBeenCalledTimes(3);
+  });
+
+  it('offers someone again whose contact is deleted after they were added', async () => {
+    const { find, store } = showPilot();
+    const ama = find.getByRole('button', { name: 'Add Ama Mensah to contacts' });
+
+    await ama.click();
+    await expect.element(ama).not.toBeInTheDocument();
+    store.set({ record: PILOT });
+
+    await expect.element(ama).toBeVisible();
+  });
+
+  it('leaves out someone already a contact, by their address, case aside', async () => {
+    const { find } = showPilot({
+      over: { contacts: [{ id: 'c1', name: 'Ama', email: 'AMA@brightwater.example' }] },
+    });
+    await expect
+      .element(find.getByRole('button', { name: 'Add kofi_a to contacts' }))
+      .toBeVisible();
+    expect(
+      find.getByRole('button', { name: 'Add Ama Mensah to contacts' }).elements(),
+    ).toHaveLength(0);
+  });
+
+  it('offers no one once an application keeps 50 contacts, leaving the searches', async () => {
+    const crew = (count: number) =>
+      Array.from({ length: count }, (_, at) => ({
+        id: `c${String(at)}`,
+        name: `Crew ${String(at)}`,
+      }));
+    const { find, store } = showPilot({ over: { contacts: crew(49) } });
+    const kofi = find.getByRole('button', { name: 'Add kofi_a to contacts' });
+    await expect.element(kofi).toBeVisible();
+
+    store.set({ record: { ...PILOT, contacts: crew(50) } });
+
+    await expect.element(kofi).not.toBeInTheDocument();
+    expect(find.getByRole('button', { name: /^Add /u }).elements()).toHaveLength(0);
+    await expect
+      .element(find.getByRole('link', { name: /^Recruiters at Brightwater Ports, on LinkedIn/u }))
+      .toBeVisible();
+  });
+
+  it('keeps someone who couldn’t be added, says so with its code, and logs why', async () => {
+    const logged: { level: LogLevel; message: string }[] = [];
+    const restore = setLogSink((level, message) => logged.push({ level, message }));
+    try {
+      const { find } = showPilot({ adding: () => Promise.reject(new Error('The disk is full.')) });
+
+      await find.getByRole('button', { name: 'Add Ama Mensah to contacts' }).click();
+
+      await expect
+        .element(find.getByRole('alert'))
+        .toHaveTextContent('fillfree couldn’t save that contact. Try again.');
+      await expectReportIt('E161', 'applications');
+      await expect
+        .element(find.getByRole('button', { name: 'Add Ama Mensah to contacts' }))
+        .toBeVisible();
+      expect(logged).toEqual([
+        { level: 'error', message: 'Applications: someone found in a posting couldn’t be added' },
+      ]);
+    } finally {
+      restore();
+    }
+  });
+
+  it('shows who the posting names on an application with no company, with no searches', async () => {
+    const { find } = showPilot({ found: [AMA], over: { company: undefined } });
+
+    await expect
+      .element(find.getByRole('button', { name: 'Add Ama Mensah to contacts' }))
+      .toBeVisible();
+    expect(find.getByRole('link', { name: /opens in a new tab$/u }).elements()).toHaveLength(0);
   });
 });
 
