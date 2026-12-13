@@ -724,6 +724,14 @@ describe('who an application’s posting names', () => {
       ).toHaveLength(1);
     });
 
+    it('moves focus to the site’s button once the last one the posting names is added', async () => {
+      const { find } = showPilot({ found: [AMA], site: SITE, look: answered().look });
+
+      await find.getByRole('button', { name: 'Add Ama Mensah to contacts' }).click();
+
+      await expect.element(find.getByRole('button', { name: looks })).toHaveFocus();
+    });
+
     it('offers the look on an application with no company and no one named', async () => {
       const { find } = showPilot({
         found: [],

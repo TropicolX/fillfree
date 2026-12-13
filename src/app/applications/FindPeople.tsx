@@ -19,9 +19,9 @@ import styles from './application.module.css';
  * posting names to reach, each with "Add", which keeps them as a contact; where the posting links
  * to the company's own site, "Look for people" there, its people listed in the button's place;
  * then searches for the people who hire at its company, each opening in a new tab. Someone added
- * leaves for the list above, focus going to the next "Add", else the first search; one that can't
- * be kept stays, and it's said under the group, with its code. Nothing with no company and no one
- * found.
+ * leaves for the list above, focus going to the next "Add", else the site's button, else the first
+ * search; one that can't be kept stays, and it's said under the group, with its code. Nothing with
+ * no company, no one found and no site.
  */
 
 /** The searches for the people who hire at a company, each by its words. */
@@ -129,6 +129,7 @@ export function FindPeople({
       (after === undefined
         ? undefined
         : part.querySelector<HTMLElement>(`[data-found="${CSS.escape(keyOf(after))}"]`)) ??
+      part.querySelector<HTMLElement>('[data-site-look]') ??
       part.querySelector<HTMLElement>('[data-searches] a') ??
       part.closest('section')?.querySelector<HTMLElement>('[data-opens]');
     setAdding((now) => [...now, person]);
