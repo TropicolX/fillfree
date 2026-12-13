@@ -43,6 +43,8 @@ export const KeptInterview = z.object({
    * back.
    */
   dismissed: z.literal(true).optional(),
+  /** The steps of its "Get ready" ticked, by their ids. */
+  ready: z.array(z.string().min(1).max(100)).max(50).optional(),
 });
 export type KeptInterview = z.infer<typeof KeptInterview>;
 
@@ -101,9 +103,24 @@ export class KeptInterviews {
   }
 
   /**
+   * "Get ready": ticks a step, or unticks it. False where it's gone meanwhile, as a read took it
+   * off.
+   */
+  tick(uid: string, step: string, on: boolean): Promise<boolean> {
+    const { interviews } = this.db;
+    return this.db.transaction('rw', interviews, async () => {
+      const row = await interviews.get(uid);
+      if (row === undefined) return false;
+      const others = (row.ready ?? []).filter((each) => each !== step);
+      await interviews.update(uid, { ready: on ? [...others, step] : others });
+      return true;
+    });
+  }
+
+  /**
    * Keeps what a read of a calendar found between `from` and `to`, each from when it was first
-   * found, by that calendar or another, dismissed where it was, and on the application they chose
-   * where that's still on the board. One it found before in that stretch and not now is gone:
+   * found, by that calendar or another, dismissed where it was, its "Get ready" as it was ticked,
+   * and on the application they chose where that's still on the board. One it found before in that stretch and not now is gone:
    * moved out of it, cancelled or deleted. One from before the stretch stays as it was. Says how
    * many it kept that aren't dismissed.
    */
@@ -142,6 +159,7 @@ export class KeptInterviews {
           ...(choice !== undefined && { recordId: choice, chosen: true }),
           foundAt: before?.foundAt ?? now,
           ...(before?.dismissed === true && { dismissed: true }),
+          ...(before?.ready !== undefined && { ready: before.ready }),
         });
       });
       await interviews.bulkDelete(gone);

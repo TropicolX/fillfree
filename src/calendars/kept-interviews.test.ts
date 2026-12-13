@@ -243,6 +243,36 @@ describe('“Which application?”', () => {
   });
 });
 
+describe('“Get ready”', () => {
+  it('ticks a step and unticks it, kept through later reads of its calendar', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const found = interview('calendar-1', 'found', NOW);
+    await kept.keep('calendar-1', [found], 0, Infinity, NOW);
+
+    expect(await kept.tick('found', 'posting', true)).toBe(true);
+    expect(await kept.tick('found', 'stories', true)).toBe(true);
+    // Ticked twice, it's there once.
+    await kept.tick('found', 'posting', true);
+    expect((await db.interviews.get('found'))?.ready).toEqual(['stories', 'posting']);
+    await kept.tick('found', 'stories', false);
+    expect((await db.interviews.get('found'))?.ready).toEqual(['posting']);
+
+    // Read again, moved an hour later, it keeps what's ticked.
+    await kept.keep('calendar-1', [{ ...found, start: found.start + HOUR }], 0, Infinity, NOW);
+    expect((await db.interviews.get('found'))?.ready).toEqual(['posting']);
+    expect(await kept.forRecord('record-1')).toEqual([
+      { ...found, start: found.start + HOUR, foundAt: NOW, ready: ['posting'] },
+    ]);
+  });
+
+  it('says so where it’s gone, as a read took it off meanwhile', async () => {
+    const kept = new KeptInterviews(fresh());
+
+    expect(await kept.tick('gone', 'posting', true)).toBe(false);
+  });
+});
+
 describe('finding a calendar’s interviews', () => {
   it('matches its events to the applications on the board, leaving the person out of who’s in them', async () => {
     const db = fresh();

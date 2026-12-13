@@ -34,11 +34,11 @@ export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
 
 /**
  * What's changed on the page: an event put on an application, moved to another or dismissed, and
- * each put back with "Undo".
+ * each put back with "Undo"; and a step of a card's "Get ready" ticked.
  */
 export type InterviewChanges = Pick<
   KeptInterviews,
-  'choose' | 'unchoose' | 'dismiss' | 'undismiss'
+  'choose' | 'unchoose' | 'dismiss' | 'undismiss' | 'tick'
 >;
 
 /** A change to a card, for focus to follow once the page shows it. */
@@ -297,6 +297,7 @@ export function InterviewsPage({
       onOpen={open}
       onMove={(each, application) => void move(each, application)}
       onClose={close}
+      onTick={(uid, step, on) => changes.tick(uid, step, on)}
     />
   );
 

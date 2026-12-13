@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
-import type { KeptInterview } from '../../calendars/kept-interviews';
+import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
@@ -19,7 +19,7 @@ import { ErrorState } from '../../ui/components/States';
 import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { Back } from '../Back';
-import { hrefOf } from '../router';
+import { hrefOf, useQuery } from '../router';
 import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
 import type { Opened, Reading } from './application-view';
@@ -52,6 +52,7 @@ export function ApplicationDetail({
   id,
   application,
   interviews,
+  ticks,
   heading,
   now,
   moving,
@@ -65,6 +66,8 @@ export function ApplicationDetail({
   application: (id: string) => Live<Reading>;
   /** Each application's interviews, kept read by its id (`interviewsView`). */
   interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
+  /** Ticks a step of an interview's "Get ready". */
+  ticks?: Pick<KeptInterviews, 'tick'> | undefined;
   /** Its title, which takes focus as it opens from the board. */
   heading: Ref<HTMLHeadingElement>;
   now: number;
@@ -86,6 +89,8 @@ export function ApplicationDetail({
   const found = useFound(people, reading);
   const shown = useContext(ShownAt);
   const named = useId();
+  // Opened at a part, from a card's "What you told them" on the Interviews page.
+  const asked = new URLSearchParams(useQuery()).get('focus');
   return (
     // Named by its heading, which the error state has none of.
     <article
@@ -140,6 +145,8 @@ export function ApplicationDetail({
               now={now}
               changes={changes}
               interviews={interviewsKept}
+              ticks={ticks}
+              opened={asked === 'told' ? 'told' : undefined}
               found={found}
               look={look}
               writing={writing}

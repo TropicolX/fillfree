@@ -191,6 +191,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       board={services.board}
       application={services.application}
       interviews={services.interviews}
+      ticks={services.interviewChanges}
       moving={services.boardMoves}
       changes={services.applicationChanges}
       control={services.queueControl}

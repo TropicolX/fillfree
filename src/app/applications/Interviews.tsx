@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { Contact } from '../../tracker/record';
-import { ButtonLink } from '../../ui/components/Button';
+import { Button, ButtonLink } from '../../ui/components/Button';
 import { hrefOf } from '../router';
 import type { Card } from './board';
 import { applicationWords } from './due-steps';
+import { readySteps, readyWords } from './get-ready';
+import { GetReady, type Ready } from './GetReady';
 import { soonWords, timeWords, webAddress, withWords } from './interview-words';
 import styles from './application.module.css';
 
@@ -24,20 +26,41 @@ export function shownOrder(
   return [...coming, ...past];
 }
 
+/** "Get ready" on an application's page: bringing its "What you told them" into view, and ticks. */
+export interface ReadyHere {
+  told: () => void;
+  tick: (uid: string, step: string, on: boolean) => Promise<unknown>;
+}
+
 export function Interviews({
   interviews,
   contacts,
   now,
+  ready,
 }: {
   interviews: readonly KeptInterview[];
   /** The application's contacts, who name the people in each. */
   contacts: readonly Contact[];
   now: number;
+  /** Where its cards offer "Get ready". */
+  ready?: ReadyHere | undefined;
 }) {
   return (
     <ul className={styles['interviews']}>
       {shownOrder(interviews, now).map((interview) => (
-        <InterviewCard key={interview.uid} interview={interview} contacts={contacts} now={now} />
+        <InterviewCard
+          key={interview.uid}
+          interview={interview}
+          contacts={contacts}
+          now={now}
+          {...(ready !== undefined && {
+            ready: {
+              ticked: interview.ready ?? [],
+              told: ready.told,
+              onTick: (step, on) => ready.tick(interview.uid, step, on),
+            },
+          })}
+        />
       ))}
     </ul>
   );
@@ -45,8 +68,8 @@ export function Interviews({
 
 /**
  * When, how soon and the event's own title; where it is and who's in it; then the call to join,
- * last as it's the card's one thing to press, until it's over. A place that's a web address is
- * their call's.
+ * last as it's the card's one thing to press, until it's over, with "Get ready" after it, opening
+ * its steps under the card. A place that's a web address is their call's.
  */
 export function InterviewCard({
   interview: { uid, start, end, title, place, call, people },
@@ -55,6 +78,7 @@ export function InterviewCard({
   application,
   choice,
   more,
+  ready,
 }: {
   interview: KeptInterview;
   contacts: readonly Contact[];
@@ -68,7 +92,11 @@ export function InterviewCard({
    * "Change application".
    */
   more?: ReactNode;
+  /** "Get ready", where it's on an application; shown until it's over. */
+  ready?: Ready;
 }) {
+  const [open, setOpen] = useState(false);
+  const steps = useId();
   const over = end <= now;
   const soon = over ? undefined : soonWords(start, now);
   const placeAddress = webAddress(place);
@@ -79,6 +107,20 @@ export function InterviewCard({
     <ButtonLink variant="link" href={join} target="_blank" rel="noreferrer">
       Join the call
     </ButtonLink>
+  );
+  const readying = over ? undefined : ready;
+  const given = readySteps(join !== undefined);
+  const toggle = readying !== undefined && (
+    <Button
+      variant="link"
+      aria-expanded={open}
+      {...(open && { 'aria-controls': steps })}
+      onPress={() => {
+        setOpen(!open);
+      }}
+    >
+      {readyWords(given, readying.ticked)}
+    </Button>
   );
   return (
     <li className={styles['interview']} data-interview={uid}>
@@ -95,14 +137,16 @@ export function InterviewCard({
       {where !== '' && <p className={styles['body']}>{where}</p>}
       {who !== '' && <p className={styles['body']}>{who}</p>}
       {choice}
-      {more === undefined ? (
+      {more === undefined && toggle === false ? (
         joining
       ) : (
         <div className={styles['interviewActions']}>
           {joining}
+          {toggle}
           {more}
         </div>
       )}
+      {open && readying !== undefined && <GetReady id={steps} steps={given} ready={readying} />}
     </li>
   );
 }
