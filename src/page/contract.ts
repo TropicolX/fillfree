@@ -5,6 +5,7 @@ import { Answered, Document } from '../tracker/record';
 import type { EmptyResult } from './fill/empty';
 import type { FillResult } from './fill/basics';
 import type { Blocker, Sent } from './fill/handovers';
+import { PersonOnPageSchema } from './person/linkedin-person';
 import { JobOnPageSchema } from './posting/job';
 import type { Field } from './snapshot/fields';
 
@@ -289,6 +290,15 @@ export const PageContract = {
   readPosting: {
     request: z.object({}),
     response: z.object({ job: JobOnPageSchema.exactOptional(), address: z.string() }),
+  },
+  /**
+   * Who someone's LinkedIn page is of and its own address, read at the person's press to keep
+   * them as a contact (SPEC 4.10, 2.4): their name and headline (`personOn`). No one where nothing
+   * on the page reads as someone. Asked of a tab's own page.
+   */
+  readPerson: {
+    request: z.object({}),
+    response: z.object({ person: PersonOnPageSchema.exactOptional(), address: z.string() }),
   },
 } satisfies Contract;
 

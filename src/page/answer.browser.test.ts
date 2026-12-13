@@ -477,4 +477,27 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
       history.replaceState(null, '', was);
     }
   });
+
+  it('reads who the page is of when asked to add them, at its address without its “#”', async () => {
+    const was = location.href;
+    history.replaceState(null, '', '#about');
+    try {
+      document.title = 'Ama Mensah | LinkedIn';
+      document.body.innerHTML =
+        '<main><section><div><div><h2>Ama Mensah</h2></div><p>Second Officer at Island Lines</p>' +
+        '<div><a href="/in/ama-mensah/overlay/contact-info/">Contact info</a></div></div>' +
+        '</section></main>';
+      const handlers = pageHandlers(document, new ElementIds(), 'this-frame');
+
+      expect(await handlers.readPerson({}, {})).toEqual({
+        person: { name: 'Ama Mensah', headline: 'Second Officer at Island Lines' },
+        address: was.split('#')[0],
+      });
+
+      document.body.innerHTML = '<main></main>';
+      expect(await handlers.readPerson({}, {})).toEqual({ address: was.split('#')[0] });
+    } finally {
+      history.replaceState(null, '', was);
+    }
+  });
 });

@@ -23,6 +23,7 @@ import { agentServices } from '../../app/panel/agent-services';
 import { createApplication } from '../../app/panel/application';
 import { handSentsBeside, sessionHandSents } from '../../app/panel/hand-sent';
 import { besideTabs, sessionMenuSaves } from '../../app/panel/menu-saves';
+import { addingPeople } from '../../app/panel/adding-people';
 import { savingIn } from '../../app/panel/saving';
 import { createClient } from '../../messaging/protocol';
 import { tabTransport } from '../../messaging/transports';
@@ -154,6 +155,10 @@ async function start() {
         log: usage,
         signal: AbortSignal.timeout(PLACE_AND_PAY_TAKE_AT_MOST),
       }),
+  );
+  // Someone's LinkedIn page, read in the page's own frame at the person's press (SPEC 4.10, 2.4).
+  const people = addingPeople(getDb(), (tabId) =>
+    createClient(PageContract, tabTransport(tabId, 0))('readPerson', {}),
   );
   // The page menu's presses, kept by the background: the tab's address, where the browser says
   // it, tells whether it still shows the page pressed on.
@@ -464,6 +469,7 @@ async function start() {
                 }}
                 onAllowSite={(url) => access.request(url)}
                 saving={saving}
+                people={people}
                 menu={menu}
                 handSent={handSent}
                 onAllowMicrophone={() => {

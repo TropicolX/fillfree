@@ -1,8 +1,11 @@
+import { linkedInPersonAddress } from '../../page/person/linkedin-person';
 import { linkedInJobAddress } from '../../page/posting/linkedin-job';
 import { siteNamed } from '../../report/report';
 import { Highlighter } from '../../ui/components/Brand';
 import { EmptyState } from '../../ui/components/States';
 import type { Speech } from '../../ui/components/SayIt';
+import { AddPerson } from './AddPerson';
+import type { AddingPeople } from './adding-people';
 import { JobSaved } from './JobSaved';
 import type { Saving } from './saving';
 import { SaveJobOffer } from './SaveJobOffer';
@@ -18,12 +21,14 @@ const OR_SAVE =
  * The panel on LinkedIn, where fillfree reads a page only when asked (SPEC 2.6): "Read this form"
  * for Easy Apply and, with a job open, "Save this job" under it, or "In your applications" where
  * it's kept already, known from the address alone. Saved, the job takes the state's place until
- * "Done". Another job open starts afresh.
+ * "Done". Another job open starts afresh. On someone's own page, it offers to add them to an
+ * application instead (SPEC 4.10), each person's page afresh.
  */
 export function AskHere({
   tabId,
   page,
   saving,
+  people,
   speech,
   onRead,
 }: {
@@ -32,12 +37,18 @@ export function AskHere({
   page: string;
   /** Left out where nothing can be saved. */
   saving: Saving | undefined;
+  /** Left out where no one can be added. */
+  people?: AddingPeople | undefined;
   /** The browser's recognition, where it would hear, for a saved job's line. */
   speech?: Speech | undefined;
   onRead: () => void;
 }) {
   const job = linkedInJobAddress(page);
+  const profile = linkedInPersonAddress(page);
   const save = useSaveJob(saving, job === undefined ? undefined : { tabId, address: job });
+  if (profile !== undefined && people !== undefined) {
+    return <AddPerson key={profile} tabId={tabId} people={people} site={siteNamed(page)} />;
+  }
   if (save.pressed.is === 'saved') {
     return (
       <JobSaved job={save.pressed.job} keepWhy={save.keepWhy} speech={speech} onDone={save.done} />

@@ -35,12 +35,15 @@ export function KeptTick() {
   );
 }
 
-/** The way to an application's page in the dashboard, in a tab of its own. */
-export function OpenIt({ id }: { id: string }) {
+/**
+ * The way to an application's page in the dashboard, in a tab of its own: link-style, or a pill
+ * where it's the main way on.
+ */
+export function OpenIt({ id, variant = 'link' }: { id: string; variant?: 'link' | 'secondary' }) {
   const dashboard = useContext(DashboardAddress);
   return (
     <ButtonLink
-      variant="link"
+      variant={variant}
       href={`${dashboard}${hrefOf('applications', id)}`}
       target="_blank"
       rel="noreferrer"

@@ -92,6 +92,13 @@ export const LINKEDIN: StandIn = {
   address: 'https://www.linkedin.com/jobs/view/4100000000/',
 };
 
+/** Someone's own page on LinkedIn, made up. */
+export const LINKEDIN_PERSON: StandIn = {
+  origin: 'https://www.linkedin.com',
+  file: 'linkedin/person.html',
+  address: 'https://www.linkedin.com/in/ama-mensah/',
+};
+
 /**
  * An employer's own careers page, on a host fillfree has no access to, with the Greenhouse
  * stand-in in a frame from the board's host.

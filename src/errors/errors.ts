@@ -461,6 +461,30 @@ export const ERRORS = {
       '“Save this job” was pressed in the side panel, and the page’s script didn’t answer, or answered with an error or with something it couldn’t use. Nothing was kept.',
     words: 'fillfree couldn’t read this page. Reload it and try again.',
   },
+  personUnfound: {
+    code: 'E311',
+    cause:
+      '“Add to an application” was pressed in the side panel beside someone’s LinkedIn page, and nothing on it read as a person: no name in its main part. Nothing was kept.',
+    words: 'fillfree couldn’t find a name on this page.',
+  },
+  personUnread: {
+    code: 'E312',
+    cause:
+      '“Add to an application” was pressed in the side panel beside someone’s LinkedIn page, and the page’s script didn’t answer, or answered with an error or with something it couldn’t use. Nothing was kept.',
+    words: 'fillfree couldn’t read this person’s page. Reload it and try again.',
+  },
+  personUnkept: {
+    code: 'E313',
+    cause:
+      '“Add to contacts” was pressed in the side panel beside someone’s LinkedIn page, and they weren’t kept as a contact on the application chosen: the database refused it, or the application was gone.',
+    words: 'fillfree couldn’t add them. Try again.',
+  },
+  personUnlisted: {
+    code: 'E314',
+    cause:
+      '“Add to an application” was pressed in the side panel beside someone’s LinkedIn page, and the applications to choose from couldn’t be read on this device. Nothing was kept.',
+    words: 'fillfree couldn’t read your applications. Try again.',
+  },
   backupRead: {
     code: 'E401',
     cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',
