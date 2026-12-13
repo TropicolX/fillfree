@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { logger } from '../lib/logger';
 import type { Handlers, Sender } from '../messaging/protocol';
 import { HAND_WAIT, type HandSends } from '../page/contract';
+import { Answered, Document } from '../tracker/record';
 import type { RecordsRepository } from '../tracker/records-repository';
 
 /*
  * The person's own send of an application on a board's page (SPEC 4.11), as the script there
- * tells it: each press kept for its tab, in the browser's session storage, so the page the tab
- * moves to is watched too, and the application kept as sent by them once a page says it went.
+ * tells it: each press kept for its tab, with what the form held then, in the browser's session
+ * storage, so the page the tab moves to is watched too; and the application kept as sent by them,
+ * with what the form held, once a page says it went.
  */
 
 /** The browser's session storage, as this uses it, so a test can stand in for it. */
@@ -17,7 +19,13 @@ export interface HandSendStorage {
   remove: (key: string) => Promise<void>;
 }
 
-const Pressed = z.object({ address: z.string(), title: z.string(), at: z.number() });
+const Pressed = z.object({
+  address: z.string(),
+  title: z.string(),
+  at: z.number(),
+  documents: z.array(Document),
+  answers: z.array(Answered),
+});
 
 const keyOf = (tabId: number) => `handSend ${String(tabId)}`;
 
@@ -40,10 +48,10 @@ export function handSends({
     return { key, ...kept.data };
   };
   return {
-    pressedSend: async ({ address, title }, { tab }) => {
+    pressedSend: async (press, { tab }) => {
       if (tab?.id === undefined) return undefined;
       try {
-        await area.set({ [keyOf(tab.id)]: { address, title, at: now() } });
+        await area.set({ [keyOf(tab.id)]: { ...press, at: now() } });
       } catch (error) {
         logger.warn('Sent by hand: the press wasn’t kept for its tab', error);
       }
@@ -59,7 +67,8 @@ export function handSends({
         const pressed = await pressedIn(sender);
         if (pressed === undefined) return undefined;
         await area.remove(pressed.key);
-        await records.sentByHand({ address: pressed.address, title: pressed.title });
+        const { address, title, documents, answers } = pressed;
+        await records.sentByHand({ address, title, documents, answers });
       } catch (error) {
         logger.warn('Sent by hand: the application wasn’t kept as sent', error);
       }

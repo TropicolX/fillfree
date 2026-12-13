@@ -1,6 +1,7 @@
 import { postingAt, type Posting } from '../boards/posting';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
+import type { Held } from './held';
 import {
   ApplicationRecord,
   type Answered,
@@ -106,6 +107,32 @@ export interface SentByHand {
   was: 'none' | 'unsent' | 'sent';
 }
 
+/**
+ * What a form held at a send, over what was kept: each answer in place of one to the same
+ * question, the one kept where it says the same, as it says where its answer came from; the rest
+ * after, in the form's order. Each document in place of one of its kind. A form of steps holds
+ * only its last at the send, so what it doesn't hold stays.
+ */
+function heldOver(kept: Held, held: Held): Held {
+  const said = new Map(held.answers.map((each) => [each.question, each]));
+  const answers = kept.answers.map((each) => {
+    const now = said.get(each.question);
+    return now === undefined || now.answer === each.answer ? each : now;
+  });
+  const asked = new Set(kept.answers.map(({ question }) => question));
+  const kinds = new Set(held.documents.map(({ kind }) => kind));
+  return {
+    answers: [...answers, ...held.answers.filter(({ question }) => !asked.has(question))].slice(
+      0,
+      300,
+    ),
+    documents: [...kept.documents.filter(({ kind }) => !kinds.has(kind)), ...held.documents].slice(
+      0,
+      10,
+    ),
+  };
+}
+
 /** Whether two addresses are the same job on one board, whichever of its pages each is. */
 const sameJob = (one: Posting, other: Posting | undefined) =>
   other?.board === one.board &&
@@ -207,22 +234,29 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * it stands as applied, from now, sent by them. The record is the one at that page; else the
    * one for the same job on its board, saved at its posting, whose address isn't its form's on
    * Lever, Ashby and Workday; else a new one, under the page's title. A stage that says it was
-   * sent stays. One already sent, by fillfree or by them, stays as it was.
+   * sent stays. It keeps what the form held at the send (SPEC 2.4: "what you told them"), over
+   * what was kept. One already sent, by fillfree or by them, stays as it was.
    */
-  sentByHand({ address, title }: { address: string; title: string }): Promise<SentByHand> {
+  sentByHand({
+    address,
+    title,
+    documents = [],
+    answers = [],
+  }: { address: string; title: string } & Partial<Held>): Promise<SentByHand> {
     const page = pageOf(address);
     return this.table.db.transaction('rw', this.table, async () => {
       const kept =
         (await this.table.where('address').equals(page).first()) ?? (await this.forPostingAt(page));
       const at = this.now();
       if (kept === undefined) {
-        const input = { address: page, title: title.trim().slice(0, 300) };
+        const input = { address: page, title: title.trim().slice(0, 300), documents, answers };
         const sent = { stage: 'applied' as const, sentAt: at, sentBy: 'person' as const };
         return { record: await this.createAt({ ...input, ...sent }, at), was: 'none' };
       }
       if (kept.sentAt !== undefined) return { record: kept, was: 'sent' };
       const record = await this.update(kept.id, (current) => ({
         ...current,
+        ...heldOver(current, { documents, answers }),
         stage: SENT.has(current.stage) ? current.stage : 'applied',
         sentAt: at,
         sentBy: 'person',

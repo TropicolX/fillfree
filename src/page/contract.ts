@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Fit } from '../engine/fit';
 import type { Contract } from '../messaging/protocol';
+import { Answered, Document } from '../tracker/record';
 import type { EmptyResult } from './fill/empty';
 import type { FillResult } from './fill/basics';
 import type { Blocker, Sent } from './fill/handovers';
@@ -300,9 +301,17 @@ export const HAND_WAIT = 30_000;
  * for the tab: a submit that moves the tab on takes the page it was pressed on with it.
  */
 export const HandSends = {
-  /** They pressed a button that may send the application, on this page, under its title. */
+  /**
+   * They pressed a button that may send the application, on this page, under its title, with
+   * what its form held then.
+   */
   pressedSend: {
-    request: z.object({ address: z.string(), title: z.string() }),
+    request: z.object({
+      address: z.string(),
+      title: z.string(),
+      documents: z.array(Document).max(10),
+      answers: z.array(Answered).max(300),
+    }),
     response: z.undefined(),
   },
   /** How many milliseconds more this page is watched, from a press before it in the tab. */

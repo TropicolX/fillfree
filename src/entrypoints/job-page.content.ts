@@ -4,11 +4,14 @@ import { createClient } from '../messaging/protocol';
 import { listen, runtimeTransport } from '../messaging/transports';
 import { pageHandlers } from '../page/answer';
 import { HandSends, MARKS_LINE, MarksAsked, PageContract, PageNews } from '../page/contract';
+import { elementOf } from '../agent/view';
 import { watchHandSends } from '../page/hand-sends';
 import { marksOn } from '../page/layer/marks';
+import { snapshotOf } from '../page/snapshot/fields';
 import { ElementIds } from '../page/snapshot/ids';
 import { watchTurns } from '../page/turns';
 import { APPLICATION_PAGES, ASK_FIRST_PAGES, isApplicationPage } from '../permissions/hosts';
+import { heldOn } from '../tracker/held';
 
 /**
  * fillfree's script on an application page (SPEC 2.6): it answers fillfree's own pages, reads the
@@ -69,11 +72,15 @@ export default defineContentScript({
     });
     if (isApplicationPage(location.href)) {
       const ask = createClient(HandSends, runtimeTransport);
-      watchHandSends(document, {
-        pressed: (at) => ask('pressedSend', at),
-        watchFor: async () => (await ask('watchFor', {})).for,
-        went: () => ask('sawSent', {}),
-      });
+      watchHandSends(
+        document,
+        {
+          pressed: (at) => ask('pressedSend', at),
+          watchFor: async () => (await ask('watchFor', {})).for,
+          went: () => ask('sawSent', {}),
+        },
+        () => heldOn(snapshotOf(document, ids).map(elementOf)),
+      );
     }
   },
 });

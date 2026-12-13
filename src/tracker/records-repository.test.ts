@@ -316,6 +316,62 @@ describe('the tracker’s records', () => {
     expect(await records.at(PAGE)).toEqual(sent.record);
   });
 
+  it('keeps what the form held at the send over what was kept, where it came from where it’s the same', async () => {
+    let now = 5;
+    const records = new RecordsRepository(freshDb(), { now: () => now });
+    const profile = { from: 'profile' as const };
+    await records.keep({
+      address: PAGE,
+      title: 'Fleet Planner',
+      by: 'panel',
+      documents: [
+        { kind: 'resume', name: 'alex-rivera.pdf' },
+        { kind: 'cover-letter', name: 'northwind-letter.pdf' },
+      ],
+      answers: [
+        { question: 'First Name', answer: 'Alex', came: profile },
+        { question: 'Email', answer: 'alex@old.example', came: profile },
+        { question: 'Why Northwind?', answer: 'The routes.' },
+      ],
+    });
+    now = 40;
+
+    const sent = await records.sentByHand({
+      address: PAGE,
+      title: 'Thanks',
+      documents: [{ kind: 'resume', name: 'alex-rivera-2026.pdf' }],
+      answers: [
+        { question: 'First Name', answer: 'Alex' },
+        { question: 'Email', answer: 'alex.rivera@example.com' },
+        { question: 'Pronouns', answer: 'They/them' },
+      ],
+    });
+
+    expect(sent.record.answers).toEqual([
+      { question: 'First Name', answer: 'Alex', came: profile },
+      { question: 'Email', answer: 'alex.rivera@example.com' },
+      { question: 'Why Northwind?', answer: 'The routes.' },
+      { question: 'Pronouns', answer: 'They/them' },
+    ]);
+    expect(sent.record.documents).toEqual([
+      { kind: 'cover-letter', name: 'northwind-letter.pdf' },
+      { kind: 'resume', name: 'alex-rivera-2026.pdf' },
+    ]);
+    // A new one is kept with what the form held; one already sent keeps what it had.
+    const made = await records.sentByHand({
+      address: 'https://jobs.lever.co/northwind/9/apply',
+      title: 'Deck Officer',
+      documents: [{ kind: 'resume', name: 'alex-rivera.pdf' }],
+      answers: [{ question: 'Email', answer: 'alex.rivera@example.com' }],
+    });
+    expect(made.record).toMatchObject({
+      documents: [{ kind: 'resume', name: 'alex-rivera.pdf' }],
+      answers: [{ question: 'Email', answer: 'alex.rivera@example.com' }],
+    });
+    const again = await records.sentByHand({ address: PAGE, title: '', answers: [] });
+    expect(again.record.answers).toHaveLength(4);
+  });
+
   it('leaves a stage that says it was sent, and one sent already, as they were', async () => {
     const records = new RecordsRepository(freshDb(), { now: () => 40 });
     const page = (id: number) => `https://jobs.lever.co/northwind/${String(id)}/apply`;

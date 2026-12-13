@@ -1,3 +1,4 @@
+import type { Held } from '../tracker/held';
 import { HAND_WAIT } from './contract';
 import { sendingPress } from './fill/actions';
 import { sentOf } from './fill/handovers';
@@ -17,8 +18,8 @@ const LOOK_STEP = 500;
 
 /** What the script tells the background, and asks it. */
 export interface HandSendsLine {
-  /** The person pressed a button that may send the application, here. */
-  pressed: (at: { address: string; title: string }) => Promise<unknown>;
+  /** The person pressed a button that may send the application, here, with what the form held. */
+  pressed: (at: { address: string; title: string } & Held) => Promise<unknown>;
   /** How many milliseconds more this page is watched, from a press before it: 0 for none. */
   watchFor: () => Promise<number>;
   /** The page said it went. */
@@ -28,11 +29,13 @@ export interface HandSendsLine {
 /**
  * Watches the page for the person's own send: after their press of a send, and after a press
  * before this page in its tab, it looks for the page saying it went until the wait is up, and
- * says so once. Words that were there at the press say nothing of it. Returns how to stop.
+ * says so once. Words that were there at the press say nothing of it. What the form held is
+ * read at the press (`read`), as a submit can take the form away. Returns how to stop.
  */
 export function watchHandSends(
   page: Document,
   line: HandSendsLine,
+  read: () => Held,
   { step = LOOK_STEP, wait = HAND_WAIT }: { step?: number; wait?: number } = {},
 ): () => void {
   const view = page.defaultView ?? window;
@@ -58,7 +61,8 @@ export function watchHandSends(
     if (!event.isTrusted || !sendingPress(event.composedPath()[0]) || sentOf(page) === 'sent') {
       return;
     }
-    void line.pressed({ address: page.location.href, title: page.title }).catch(() => undefined);
+    const at = { address: page.location.href, title: page.title };
+    void line.pressed({ ...at, ...read() }).catch(() => undefined);
     watch(wait);
   };
   // Heard on the way down to what was pressed, so a site that stops it on the way up can't hide it.
