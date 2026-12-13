@@ -1,6 +1,6 @@
 # fillfree's totals Worker
 
-The one server fillfree has: a Cloudflare Worker that takes an install's anonymous report and adds it to the day's totals in a D1 database. It keeps nothing else. No report and no IP address is stored, it reads no request header but the body's type, and it logs nothing.
+The one server fillfree has: a Cloudflare Worker that takes an install's anonymous report, adds it to the day's totals in a D1 database, and serves the running totals for anyone to read. It keeps nothing else. No report and no IP address is stored, it reads no request header but the body's type, and it logs nothing.
 
 ## A report
 
@@ -20,7 +20,21 @@ The one server fillfree has: a Cloudflare Worker that takes an install's anonymo
 - Each name has a cap on what one report can add. A report past a cap, with a field missing or extra, or with a count that isn't a whole number, is refused with a 400 and adds nothing.
 - An accepted report adds its counts to the day's totals, in UTC, with one each under `reports`, `version: <version>`, `browser: <browser>` and `os: <os>`. It's answered with a 204. A version that isn't in the list of releases in `src/names.ts` is counted as `version: other`, so every name stays from a fixed set.
 
-Every answer carries `Access-Control-Allow-Origin: *`, as the extension's pages send without a host permission.
+## The totals
+
+`GET /totals.json` answers with the running totals, for anyone to read:
+
+```json
+{
+  "as": "reported by installs",
+  "total": { "reports": 4, "fills started: Lever": 10 },
+  "days": { "2026-12-13": { "reports": 1, "fills started: Lever": 3 } }
+}
+```
+
+`total` is everything added since the first report. `days` has each of the last 30 days, in UTC, that had a report. The answer is kept in the edge's cache for five minutes, keyed by the address without its query, so reading the totals rarely reaches the database. `HEAD` gives the headers alone.
+
+Every answer carries `Access-Control-Allow-Origin: *`, as the extension's pages send without a host permission and the totals are for anyone.
 
 ## Checks
 

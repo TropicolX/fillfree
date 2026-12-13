@@ -1,10 +1,11 @@
 import { versionName } from './names';
+import { answerTotals } from './public';
 import { readReport } from './report';
 
 /*
  * fillfree's one server (SPEC 2.9). It takes an install's report and adds it to the day's totals,
  * and keeps nothing else: no report, and no address. It reads no header but the body's type, and
- * logs nothing.
+ * logs nothing. It serves the running totals for anyone to read.
  */
 
 export interface Env {
@@ -15,8 +16,8 @@ export interface Env {
 export const MOST_BYTES = 64 * 1024;
 
 /**
- * Sent from the extension's own pages, which have no permission for this address, so every answer
- * lets any origin read it.
+ * Reports come from the extension's own pages, which have no permission for this address, and the
+ * totals are for anyone, so every answer lets any origin read it.
  */
 const CORS = { 'Access-Control-Allow-Origin': '*' };
 
@@ -69,10 +70,8 @@ async function take(request: Request, env: Env, now: Date): Promise<Response> {
   return answer(204);
 }
 
-/** Answers a request at `now`: the day a report is added to comes from it. */
-export async function handle(request: Request, env: Env, now: Date): Promise<Response> {
-  const { pathname } = new URL(request.url);
-  if (pathname !== '/report') return answer(404, 'Not found.');
+/** Answers at `/report`: a report, sent with POST, and its preflight. */
+async function atReport(request: Request, env: Env, now: Date): Promise<Response> {
   if (request.method === 'OPTIONS') {
     return answer(204, undefined, {
       'Access-Control-Allow-Methods': 'POST',
@@ -84,6 +83,23 @@ export async function handle(request: Request, env: Env, now: Date): Promise<Res
     return answer(405, 'Send a report with POST.', { Allow: 'POST, OPTIONS' });
   }
   return take(request, env, now);
+}
+
+/**
+ * Answers a request at `now`: the day a report is added to, and the days the totals show, come
+ * from it.
+ */
+export async function handle(request: Request, env: Env, now: Date): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (pathname === '/report') return atReport(request, env, now);
+  if (pathname === '/totals.json') {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return answer(405, 'Read the totals with GET.', { Allow: 'GET, HEAD' });
+    }
+    const response = await answerTotals(request, env.TOTALS, now, CORS);
+    return request.method === 'HEAD' ? new Response(null, response) : response;
+  }
+  return answer(404, 'Not found.');
 }
 
 export default {

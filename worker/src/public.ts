@@ -1,0 +1,65 @@
+/*
+ * The running totals, for anyone to read (SPEC 2.9), so any number quoted from them can be
+ * checked: everything added since the first report, and each of the last 30 days. They're as
+ * installs reported them, and the answer says so.
+ */
+
+export interface PublicTotals {
+  readonly as: 'reported by installs';
+  /** Every name, with all that's been added to it. */
+  readonly total: Readonly<Record<string, number>>;
+  /** The last 30 days in UTC, today's among them, each with what was added that day. */
+  readonly days: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
+/** The days shown one by one. */
+export const DAYS_SHOWN = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How long an answer is kept at the edge, so reading the totals rarely reaches the database. */
+export const KEPT_SECONDS = 300;
+
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+
+/** The totals as they stand at `now`. */
+export async function readTotals(db: D1Database, now: Date): Promise<PublicTotals> {
+  const since = dayOf(new Date(now.getTime() - (DAYS_SHOWN - 1) * DAY_MS));
+  const [all, recent] = await db.batch<{ day?: string; name: string; n: number }>([
+    db.prepare('SELECT name, SUM(n) AS n FROM totals GROUP BY name ORDER BY name'),
+    db.prepare('SELECT day, name, n FROM totals WHERE day >= ?1 ORDER BY day, name').bind(since),
+  ]);
+  const total: Record<string, number> = {};
+  for (const { name, n } of all?.results ?? []) total[name] = n;
+  const days: Record<string, Record<string, number>> = {};
+  for (const { day, name, n } of recent?.results ?? []) {
+    if (day !== undefined) (days[day] ??= {})[name] = n;
+  }
+  return { as: 'reported by installs', total, days };
+}
+
+/**
+ * Answers for the totals from the edge's cache where it has them, and otherwise reads them and
+ * keeps the answer there. The key is the address without its query, so no query string can make
+ * a request reach the database.
+ */
+export async function answerTotals(
+  request: Request,
+  db: D1Database,
+  now: Date,
+  headers: Record<string, string>,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const key = new Request(`${url.origin}${url.pathname}`);
+  const cache = caches.default;
+  const kept = await cache.match(key);
+  if (kept !== undefined) return kept;
+  const response = new Response(JSON.stringify(await readTotals(db, now)), {
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': `public, max-age=${String(KEPT_SECONDS)}`,
+    },
+  });
+  await cache.put(key, response.clone());
+  return response;
+}
