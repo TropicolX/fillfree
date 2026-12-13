@@ -1,3 +1,4 @@
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { Job } from '../../jobs/job';
 import {
   applicationName,
@@ -10,7 +11,8 @@ import { shortDay } from '../short-day';
 
 /*
  * The tracker's board (SPEC 4.11): SPEC's seven stages, each a column of the applications that
- * stand there, the last to come first, each card by its job and the day it was sent, else saved.
+ * stand there, the last to come first, each card by its job and the day it was sent, else saved,
+ * or its next interview's (DESIGN 7, "Interviews").
  */
 
 /** Each stage as its column is headed. */
@@ -38,7 +40,18 @@ export interface Card {
   came: number;
   /** Its next steps not done that have a day they're due by, as it keeps them. */
   due: readonly DueBy[];
+  /** When the interviews on it are, found in their calendars, where the board reads them. */
+  interviews?: readonly When[];
 }
+
+/** When an interview is. */
+export type When = Pick<KeptInterview, 'start' | 'end'>;
+
+/**
+ * How far ahead a day coming up is said without its year: the line names only interviews not over
+ * yet, so "Interview 5 Jan" said in December can only be next month's.
+ */
+const NO_YEAR_AHEAD = 183 * 24 * 60 * 60 * 1000;
 
 /** A next step with the day it's due by. */
 export type DueBy = Step & { due: string };
@@ -66,8 +79,15 @@ export function cameAt({
   return createdAt;
 }
 
-/** An application as its card shows it, by the job it's for where the feed has the job. */
-export function cardOf(record: ApplicationRecord, job?: Pick<Job, 'title' | 'company'>): Card {
+/**
+ * An application as its card shows it, by the job it's for where the feed has the job, with the
+ * interviews on it where they're given.
+ */
+export function cardOf(
+  record: ApplicationRecord,
+  job?: Pick<Job, 'title' | 'company'>,
+  interviews?: readonly When[],
+): Card {
   const company = (job?.company ?? record.company ?? '').trim();
   return {
     id: record.id,
@@ -80,6 +100,9 @@ export function cardOf(record: ApplicationRecord, job?: Pick<Job, 'title' | 'com
         : { sent: true, at: record.sentAt },
     came: cameAt(record),
     due: record.steps.filter(isDue),
+    ...(interviews !== undefined && {
+      interviews: interviews.map(({ start, end }) => ({ start, end })),
+    }),
   };
 }
 
@@ -92,10 +115,20 @@ export function columnsOf(cards: readonly Card[]): Column[] {
 }
 
 /**
- * "Applied 3 Dec", or "Saved 1 Dec" for one not sent, "Imported 13 Dec" for one imported with no
- * day it was sent, with the year where it isn't this one.
+ * "Interview 18 Dec", the day of the soonest interview on it not over yet, with the year only
+ * where it's half a year off or more; else "Applied 3 Dec", or "Saved 1 Dec" for one not sent,
+ * "Imported 13 Dec" for one imported with no day it was sent, with the year where it isn't this
+ * one.
  */
-export function dayWords({ day }: Pick<Card, 'day'>, now: number, locale?: string): string {
+export function dayWords(
+  { day, interviews = [] }: Pick<Card, 'day' | 'interviews'>,
+  now: number,
+  locale?: string,
+): string {
+  const next = Math.min(...interviews.flatMap(({ start, end }) => (end > now ? [start] : [])));
+  // `shortDay` leaves the year out where the day is in the year of the `now` it's given.
+  if (next !== Infinity)
+    return `Interview ${shortDay(next, next - now < NO_YEAR_AHEAD ? next : now, locale)}`;
   const words = day.sent ? 'Applied' : day.imported ? 'Imported' : 'Saved';
   return `${words} ${shortDay(day.at, now, locale)}`;
 }

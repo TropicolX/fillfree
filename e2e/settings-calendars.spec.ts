@@ -181,6 +181,40 @@ test('an interview found as a calendar is added shows on its application’s pag
   );
 });
 
+test('an interview found as a calendar is added names its day on its board card', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  const card = page.getByRole('grid', { name: 'Applied 1' }).getByRole('row');
+  await putRecord(page, 'fillfree', 'records', { ...APPLICATION, sentAt: Date.now() - 86_400_000 });
+  await page.reload();
+  await expect(card).toContainText('Applied ');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+
+  await page.getByRole('link', { name: 'Applications' }).click();
+  // Its day as the board says a day, with the year where it isn't this one.
+  const day = await page.evaluate(
+    (at) =>
+      new Date(at).toLocaleDateString(undefined, {
+        day: 'numeric',
+        month: 'short',
+        ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+      }),
+    IN_A_WEEK,
+  );
+  await expect(card).toContainText(`Interview ${day}`);
+  await expect(card).not.toContainText('Applied ');
+});
+
 test('the Interviews page asks for a calendar, opens Settings at it, and lists what it finds, each opening its application', async ({
   page,
   context,
