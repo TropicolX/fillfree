@@ -6,6 +6,7 @@ import type { ApplicationChanges } from './application-changes';
 import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
 import { Contacts } from './Contacts';
+import { FindPeople } from './FindPeople';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
 import styles from './application.module.css';
@@ -48,7 +49,10 @@ export function ApplicationParts({
         {record === undefined ? (
           <Held />
         ) : (
-          <Contacts id={record.id} contacts={record.contacts} changes={changes} />
+          <>
+            <Contacts id={record.id} contacts={record.contacts} changes={changes} />
+            <FindPeople company={record.company} />
+          </>
         )}
       </Part>
       <Part title="What you told them">

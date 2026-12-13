@@ -360,6 +360,46 @@ describe('an application’s page', () => {
   });
 });
 
+describe('finding people at an application’s company', () => {
+  it('searches LinkedIn and Google for who hires there, each in a new tab', async () => {
+    location.hash = '#/applications/a2';
+    show();
+
+    const find = detail('Harbour Pilot').getByRole('group', { name: 'Find people' });
+    const linkedin = find.getByRole('link', {
+      name: 'Recruiters at Brightwater Ports, on LinkedIn, opens in a new tab',
+    });
+    const google = find.getByRole('link', {
+      name: 'Recruiters and hiring managers at Brightwater Ports, on Google, opens in a new tab',
+    });
+    await expect.element(linkedin).toHaveAttribute('target', '_blank');
+    await expect.element(google).toHaveAttribute('target', '_blank');
+    expect(
+      new URL(linkedin.element().getAttribute('href') ?? '').searchParams.get('keywords'),
+    ).toBe('Brightwater Ports recruiter');
+    expect(new URL(google.element().getAttribute('href') ?? '').searchParams.get('q')).toMatch(
+      /^site:linkedin\.com\/in "Brightwater Ports" /u,
+    );
+    await expect
+      .element(find.getByText('Each opens in a new tab. fillfree doesn’t read those pages.'))
+      .toBeVisible();
+  });
+
+  it('has no searches where it has no company', async () => {
+    location.hash = '#/applications/a4';
+    show({
+      records: [record('a4', { title: 'Deck Officer', jobId: undefined, company: undefined })],
+    });
+
+    await expect
+      .element(detail('Deck Officer').getByRole('heading', { name: 'Contacts' }))
+      .toBeVisible();
+    expect(
+      detail('Deck Officer').getByRole('group', { name: 'Find people' }).elements(),
+    ).toHaveLength(0);
+  });
+});
+
 describe('a card’s title on the board', () => {
   it('is a stop for Tab between its card and its grip', async () => {
     show();

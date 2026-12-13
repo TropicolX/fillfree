@@ -19,7 +19,8 @@ const BOARD_HOSTS = [
 ];
 
 /** Words as one phrase to search for, with no quote of their own to end it early. */
-const phrase = (words: string) => `"${words.replace(/"/g, ' ').replace(/\s+/g, ' ').trim()}"`;
+export const phrase = (words: string) =>
+  `"${words.replace(/"/g, ' ').replace(/\s+/g, ' ').trim()}"`;
 
 /**
  * The words of a search for a job's own application page, for the person to run in a tab of their
