@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import { ERRORS, type ErrorEntry, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -90,8 +90,11 @@ export function InterviewsPage({
   changes,
   now = Date.now,
 }: {
-  /** Every interview with its application, and how many calendars there are (`interviewsRead`). */
-  interviews: Live<InterviewsRead | 'unread' | undefined>;
+  /**
+   * Reads every interview with its application, and how many calendars there are
+   * (`interviewsRead`), afresh for each visit.
+   */
+  interviews: () => Live<InterviewsRead | 'unread' | undefined>;
   /**
    * Reads their calendars not read lately, as the page opens (`readAsItOpens`); what it finds
    * shows as it's kept.
@@ -100,7 +103,10 @@ export function InterviewsPage({
   changes: InterviewChanges;
   now?: () => number;
 }) {
-  const read = useSyncExternalStore(interviews.subscribe, interviews.value);
+  // Read afresh each visit, as an application's page is: a card shown from the last visit's read
+  // would start from what was kept then, and a box on it would keep its words from then.
+  const reading = useMemo(() => interviews(), [interviews]);
+  const read = useSyncExternalStore(reading.subscribe, reading.value);
   useEffect(() => {
     readCalendars?.();
   }, [readCalendars]);

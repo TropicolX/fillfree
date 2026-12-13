@@ -153,8 +153,9 @@ const UNUSED: InterviewChanges = {
   rate: () => Promise.resolve(true),
 };
 
+/** The page over a read, or over what makes one for each visit. */
 function show(
-  interviews: Live<Read>,
+  interviews: Live<Read> | (() => Live<Read>),
   {
     readCalendars,
     changes = UNUSED,
@@ -167,7 +168,7 @@ function show(
   flushSync(() => {
     root?.render(
       createElement(InterviewsPage, {
-        interviews,
+        interviews: typeof interviews === 'function' ? interviews : () => interviews,
         changes,
         now: () => NOW,
         ...(readCalendars !== undefined && { readCalendars }),
@@ -294,6 +295,31 @@ describe('the Interviews page', () => {
 
     await expect.element(part('Coming up').getByText('With Ama Mensah')).toBeVisible();
     expect(page.getByRole('region', { name: 'no interviews yet.' }).elements()).toHaveLength(0);
+  });
+
+  it('reads them afresh for each visit, showing nothing from the visit before', async () => {
+    const reads: ReturnType<typeof changing>[] = [];
+    const visit = () => {
+      const read = changing(undefined);
+      reads.push(read);
+      return read.live;
+    };
+    show(visit);
+    reads[0]?.set({ listed: [TOMORROW], unplaced: [], applications: [], calendars: 1 });
+    await expect.element(part('Coming up')).toBeVisible();
+    reads[0]?.set({ listed: [TOMORROW, YESTERDAY], unplaced: [], applications: [], calendars: 1 });
+    await expect.element(part('Past')).toBeVisible();
+    expect(reads).toHaveLength(1);
+
+    root?.unmount();
+    document.body.replaceChildren();
+    show(visit);
+    expect(reads).toHaveLength(2);
+    await expect.element(page.getByLabelText('Loading your interviews')).toBeVisible();
+    expect(page.getByRole('region').elements()).toHaveLength(0);
+    reads[1]?.set({ listed: [YESTERDAY], unplaced: [], applications: [], calendars: 1 });
+    await expect.element(part('Past')).toBeVisible();
+    expect(page.getByRole('region').elements()).toHaveLength(1);
   });
 
   it('reads their calendars once as it opens, not again as what it finds shows', async () => {
