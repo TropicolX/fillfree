@@ -1,4 +1,4 @@
-import { MOST_NOTES, type Stage } from '../../tracker/record';
+import { MOST_NOTES, type Stage, STAGES } from '../../tracker/record';
 import type { FromFile } from '../../tracker/records-repository';
 import { LONGEST, linkOf, sentAtOn } from './add-application';
 import type { Table } from './csv-table';
@@ -6,20 +6,24 @@ import { dayOf } from './next-steps';
 
 /*
  * What "Import CSV" makes of a file's table (SPEC 4.11; DESIGN 7, "Importing applications from a
- * CSV"): the column that holds each part of an application, chosen by its name, and each row as
- * an application to add.
+ * CSV"): the column that holds each part of an application, chosen by its name; the stage each of
+ * its stages goes to, by the names trackers give them; and each row as an application to add.
  */
 
 /** The parts of an application a column gives, in the order the sheet asks for them. */
-export const PARTS = ['title', 'company', 'applied', 'link', 'notes'] as const;
+export const PARTS = ['title', 'company', 'stage', 'applied', 'link', 'notes'] as const;
 export type Part = (typeof PARTS)[number];
 
 /** Each part's column, by its place in the table; none where it isn't in the file. */
 export type Columns = Partial<Record<Part, number>>;
 
-/** What's chosen in the sheet: each part's column, and the stage every application goes to. */
+/**
+ * What's chosen in the sheet: each part's column; with a column for the stage, the stage each of
+ * its values goes to, by its key; and with none, the stage every application goes to.
+ */
 export interface Choices {
   columns: Columns;
+  stages: Readonly<Record<string, Stage>>;
   stage: Stage;
 }
 
@@ -36,6 +40,7 @@ export const keyOf = (name: string): string =>
 const NAMES: Record<Part, readonly string[]> = {
   title: ['job title', 'title', 'position', 'position title', 'role', 'job', 'job name'],
   company: ['company', 'company name', 'employer', 'organisation', 'organization'],
+  stage: ['stage', 'status', 'application status', 'list', 'progress'],
   applied: ['applied on', 'date applied', 'applied', 'application date', 'applied date'],
   link: ['link', 'job link', 'url', 'job url', 'posting', 'job posting', 'website link'],
   notes: ['notes', 'note', 'comments'],
@@ -62,6 +67,80 @@ export function columnsFor(names: readonly string[]): Columns {
   return columns;
 }
 
+/**
+ * The values trackers and sheet templates give each stage (DESIGN 7's lists). No reply and no
+ * response are Applied: sent and not answered.
+ */
+const STAGE_VALUES: Record<Stage, readonly string[]> = {
+  saved: [
+    'saved',
+    'wishlist',
+    'wish list',
+    'bookmarked',
+    'interested',
+    'not started',
+    'not applied',
+    'to apply',
+    'applying',
+  ],
+  applied: [
+    'applied',
+    'submitted',
+    'sent',
+    'followed up',
+    'waiting',
+    'no reply',
+    'no response',
+    'ghosted',
+  ],
+  screening: ['screening', 'phone screen', 'recruiter call', 'assessment', 'take home'],
+  interviewing: ['onsite', 'final round'],
+  offer: ['offer', 'offered', 'offer received', 'negotiating', 'accepted', 'hired'],
+  rejected: ['rejected', 'not selected', 'unsuccessful'],
+  withdrawn: ['withdrawn', 'withdrew', 'i withdrew'],
+};
+
+/**
+ * The stage a value of the Stage column names: any starting "Interview" (Interview scheduled,
+ * Interviewed, Interview 2) is Interviewing. None for a value fillfree doesn't know.
+ */
+export function stageNamed(value: string): Stage | undefined {
+  const key = keyOf(value);
+  if (key.startsWith('interview')) return 'interviewing';
+  return STAGES.find((stage) => STAGE_VALUES[stage].includes(key));
+}
+
+/** The stage a value goes to until it's chosen: the one it names, else Applied. */
+export const stageFor = (key: string): Stage => stageNamed(key) ?? 'applied';
+
+/** A value the Stage column holds: as it's first written, its key, and how many rows hold it. */
+export interface StageValue {
+  written: string;
+  key: string;
+  rows: number;
+}
+
+/**
+ * Each value the column holds, case and spacing aside, in the order of the stages they name, then
+ * the most rows first. Rows with no title aren't counted, as they aren't imported.
+ */
+export function stageValues({ rows }: Table, { title, stage }: Columns): StageValue[] {
+  if (title === undefined || stage === undefined) return [];
+  const values = new Map<string, StageValue>();
+  for (const row of rows) {
+    if ((row[title] ?? '').trim() === '') continue;
+    const written = (row[stage] ?? '').trim();
+    const key = keyOf(written);
+    const value = values.get(key);
+    if (value === undefined) values.set(key, { written, key, rows: 1 });
+    else value.rows += 1;
+  }
+  const order = (key: string) => STAGES.indexOf(stageFor(key));
+  return [...values.values()].sort(
+    (one, other) => order(one.key) - order(other.key) || other.rows - one.rows,
+  );
+}
+
 /** A day the file gives, as a date field does ("2026-12-03"); none where it isn't a real one. */
 export function dayIn(text: string): string | undefined {
   const written = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/u.exec(text.trim());
@@ -80,13 +159,14 @@ export interface FromRows {
 }
 
 /**
- * Each row as an application, as "Add application" takes one: its title and company trimmed and
- * stopped where the record stops them; its link where it's a web address; sent at noon on its day,
- * or now where that's today, where its stage is past Saved and the day is today or before.
+ * Each row as an application, as "Add application" takes one: at the stage its value goes to, or
+ * the one for all; its title and company trimmed and stopped where the record stops them; its link
+ * where it's a web address; sent at noon on its day, or now where that's today, where its stage is
+ * past Saved and the day is today or before.
  */
 export function applicationsIn(
   { rows }: Table,
-  { columns, stage }: Choices,
+  { columns, stages, stage: forAll }: Choices,
   now: number,
 ): FromRows {
   const today = dayOf(now);
@@ -104,6 +184,8 @@ export function applicationsIn(
     }
     const company = cell('company').slice(0, LONGEST.company);
     const link = linkOf(cell('link'));
+    const key = keyOf(cell('stage'));
+    const stage = columns.stage === undefined ? forAll : (stages[key] ?? stageFor(key));
     const day = stage === 'saved' ? undefined : dayIn(cell('applied'));
     const notes = cell('notes').slice(0, MOST_NOTES);
     applications.push({

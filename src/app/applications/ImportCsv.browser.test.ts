@@ -156,6 +156,13 @@ const SHEET =
   'Harbourline,Purser,,,\r\n' +
   ',,,,Nowhere\r\n';
 
+const STAGED =
+  'Title,Company,Status\r\n' +
+  'Deck Officer,Island Lines,Phone screen\r\n' +
+  'Purser,Harbourline,Maybe later\r\n' +
+  'Steward,Brightwater Ports, phone SCREEN\r\n' +
+  'Pilot,Northwind Freight,\r\n';
+
 /** A day as the card says it, in the browser's own language. */
 const applied = (at: number) => dayWords({ day: { sent: true, at } }, NOW);
 const imported = (at: number) => dayWords({ day: { sent: false, at, imported: true } }, NOW);
@@ -168,6 +175,14 @@ async function choose(contents: BlobPart, name = 'job-search.csv') {
 }
 
 const sheet = () => page.getByRole('dialog', { name: 'Import applications' });
+const stages = () => sheet().getByRole('region', { name: 'Stages' });
+/** What the first rows say, each its title, company and day, then its stage. */
+const firstRows = () =>
+  sheet()
+    .getByRole('region', { name: 'First rows' })
+    .getByRole('listitem')
+    .elements()
+    .map((row) => row.textContent);
 /** A part's select, named by its value then its part. */
 const picker = (part: string) => sheet().getByRole('button', { name: new RegExp(`${part}$`, 'u') });
 const importButton = () => page.getByRole('button', { name: 'Import CSV' });
@@ -188,7 +203,9 @@ describe('importing applications from a CSV', () => {
     await expect.element(picker('Applied on')).toHaveTextContent('Date Applied: 2026-12-03');
     await expect.element(picker('Link')).toHaveTextContent('Job Link: careers.example.com/deck');
     await expect.element(picker('Notes')).toHaveTextContent('Not in this file');
+    await expect.element(picker('Stage')).toHaveTextContent('Not in this file');
     await expect.element(picker('Every application goes to')).toHaveTextContent('Applied');
+    await expect.element(stages()).not.toBeInTheDocument();
     await expect
       .element(sheet().getByText(`Island Lines · ${applied(new Date(2026, 11, 3, 12).getTime())}`))
       .toBeVisible();
@@ -281,6 +298,51 @@ describe('importing applications from a CSV', () => {
     await userEvent.click(sheet().getByRole('button', { name: 'Import 2 applications' }));
     await expect.element(page.getByText('Imported 2 applications.')).toBeVisible();
     expect(asked.added[0]?.map(({ stage }) => stage)).toEqual(['interviewing', 'interviewing']);
+  });
+
+  it('asks the stage each value of the Stage column goes to, chosen by its name, and imports each at its own', async () => {
+    const { asked } = show();
+
+    await choose(STAGED);
+    await expect.element(picker('Stage')).toHaveTextContent('Status: Phone screen');
+    await expect.element(picker('Every application goes to')).not.toBeInTheDocument();
+    // Applied for a value fillfree doesn't know and for none, then the stages in board order.
+    await expect.element(picker('Maybe later · 1')).toHaveTextContent('Applied');
+    await expect.element(picker('Left empty · 1')).toHaveTextContent('Applied');
+    await expect.element(picker('Phone screen · 2')).toHaveTextContent('Screening');
+    expect(firstRows()).toEqual([
+      `Deck OfficerIsland Lines · ${imported(NOW)}Screening`,
+      `PurserHarbourline · ${imported(NOW)}Applied`,
+      `StewardBrightwater Ports · ${imported(NOW)}Screening`,
+    ]);
+
+    await userEvent.click(picker('Maybe later · 1'));
+    await userEvent.click(page.getByRole('option', { name: 'Saved' }));
+    await expect.element(picker('Maybe later · 1')).toHaveTextContent('Saved');
+    expect(firstRows()[1]).toBe(`PurserHarbourline · ${imported(NOW)}Saved`);
+
+    await userEvent.click(sheet().getByRole('button', { name: 'Import 4 applications' }));
+    await expect.element(page.getByText('Imported 4 applications.')).toBeVisible();
+    expect(asked.added[0]?.map(({ stage }) => stage)).toEqual([
+      'screening',
+      'saved',
+      'screening',
+      'applied',
+    ]);
+  });
+
+  it('asks the stage for all again where the Stage column is taken away', async () => {
+    const { asked } = show();
+
+    await choose(STAGED);
+    await userEvent.click(picker('Stage'));
+    await userEvent.click(page.getByRole('option', { name: 'Not in this file' }));
+    await expect.element(stages()).not.toBeInTheDocument();
+    await userEvent.click(picker('Every application goes to'));
+    await userEvent.click(page.getByRole('option', { name: 'Offer' }));
+    await userEvent.click(sheet().getByRole('button', { name: 'Import 4 applications' }));
+    await expect.element(page.getByText('Imported 4 applications.')).toBeVisible();
+    expect(asked.added[0]?.map(({ stage }) => stage)).toEqual(['offer', 'offer', 'offer', 'offer']);
   });
 
   it('says what it can’t take from a file, and opens nothing', async () => {

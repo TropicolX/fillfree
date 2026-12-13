@@ -7,6 +7,9 @@ import {
   importedWords,
   importWords,
   keyOf,
+  stageFor,
+  stageNamed,
+  stageValues,
 } from './csv-import';
 
 /** Noon on 13 December 2026, in the device's own time. */
@@ -40,14 +43,77 @@ describe('the columns of a CSV to import', () => {
     // fillfree's own CSV.
     expect(
       columnsFor(['Title', 'Company', 'Stage', 'Added on', 'Applied on', 'Link', 'Notes']),
-    ).toEqual({ title: 0, company: 1, applied: 4, link: 5, notes: 6 });
+    ).toEqual({ title: 0, company: 1, stage: 2, applied: 4, link: 5, notes: 6 });
+    expect(columnsFor(['Position', 'Application Status', 'Company'])).toEqual({
+      title: 0,
+      stage: 1,
+      company: 2,
+    });
   });
 
   it('takes a first column called "Name" as the title only where no other is', () => {
-    expect(columnsFor(['Name', 'Company', 'Status'])).toEqual({ title: 0, company: 1 });
+    expect(columnsFor(['Name', 'Company', 'Status'])).toEqual({ title: 0, company: 1, stage: 2 });
     expect(columnsFor(['Name', 'Role'])).toEqual({ title: 1 });
     expect(columnsFor(['Company', 'Name'])).toEqual({ company: 0 });
     expect(columnsFor(['Location', 'Salary'])).toEqual({});
+  });
+});
+
+describe('the stages in a CSV to import', () => {
+  it('knows the stages trackers and sheet templates name, case and spacing aside', () => {
+    expect(stageNamed('Wishlist')).toBe('saved');
+    expect(stageNamed(' NOT STARTED ')).toBe('saved');
+    expect(stageNamed('Applied')).toBe('applied');
+    expect(stageNamed('No response')).toBe('applied');
+    expect(stageNamed('Phone screen')).toBe('screening');
+    expect(stageNamed('Interview scheduled')).toBe('interviewing');
+    expect(stageNamed('Interviewed')).toBe('interviewing');
+    expect(stageNamed('Final round')).toBe('interviewing');
+    expect(stageNamed('Offer received')).toBe('offer');
+    expect(stageNamed('Not selected')).toBe('rejected');
+    expect(stageNamed('I withdrew')).toBe('withdrawn');
+    // fillfree's own CSV.
+    expect(
+      ['Saved', 'Applied', 'Screening', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'].map(
+        stageNamed,
+      ),
+    ).toEqual(['saved', 'applied', 'screening', 'interviewing', 'offer', 'rejected', 'withdrawn']);
+  });
+
+  it('puts a value it doesn’t know, or none, at Applied until it’s chosen', () => {
+    expect(stageNamed('Maybe later')).toBeUndefined();
+    expect(stageFor(keyOf('Maybe later'))).toBe('applied');
+    expect(stageFor('')).toBe('applied');
+  });
+
+  it('lists each value once, in the order of its stage, then the most rows first', () => {
+    const table = {
+      columns: ['Title', 'Status'],
+      rows: [
+        ['Deck Officer', 'Rejected'],
+        ['Purser', 'applied'],
+        ['Steward', 'Maybe later'],
+        ['Pilot', 'Applied '],
+        ['', 'Offer'],
+        ['Boatswain', ''],
+        ['Navigator', 'Wishlist'],
+        ['Rigger', 'No response'],
+        ['Cook', 'No response'],
+        ['Mate', 'No response'],
+      ],
+    };
+
+    expect(stageValues(table, { title: 0, stage: 1 })).toEqual([
+      { written: 'Wishlist', key: 'wishlist', rows: 1 },
+      // The way it's first written, and rows without a title not counted.
+      { written: 'No response', key: 'no response', rows: 3 },
+      { written: 'applied', key: 'applied', rows: 2 },
+      { written: 'Maybe later', key: 'maybe later', rows: 1 },
+      { written: '', key: '', rows: 1 },
+      { written: 'Rejected', key: 'rejected', rows: 1 },
+    ]);
+    expect(stageValues(table, { title: 0 })).toEqual([]);
+    expect(stageValues(table, { stage: 1 })).toEqual([]);
   });
 });
 
@@ -87,7 +153,11 @@ describe('the applications a CSV gives', () => {
   const columns = { title: 0, company: 1, applied: 2, link: 3, notes: 4 };
 
   it('makes each titled row an application at the stage chosen, counting those with no title', () => {
-    const { applications, untitled } = applicationsIn(table, { columns, stage: 'applied' }, NOW);
+    const { applications, untitled } = applicationsIn(
+      table,
+      { columns, stages: {}, stage: 'applied' },
+      NOW,
+    );
 
     expect(untitled).toBe(1);
     expect(applications).toEqual([
@@ -107,10 +177,14 @@ describe('the applications a CSV gives', () => {
   });
 
   it('gives no day of sending to applications at Saved, nor where no column gives one', () => {
-    const saved = applicationsIn(table, { columns, stage: 'saved' }, NOW).applications;
+    const saved = applicationsIn(table, { columns, stages: {}, stage: 'saved' }, NOW).applications;
     expect(saved.map(({ sentAt }) => sentAt)).toEqual([undefined, undefined, undefined]);
 
-    const noDays = applicationsIn(table, { columns: { title: 0 }, stage: 'offer' }, NOW);
+    const noDays = applicationsIn(
+      table,
+      { columns: { title: 0 }, stages: {}, stage: 'offer' },
+      NOW,
+    );
     expect(noDays.applications[0]).toEqual({ title: 'Deck Officer', stage: 'offer' });
   });
 
@@ -118,11 +192,48 @@ describe('the applications a CSV gives', () => {
     const long = { columns: ['Title', 'Company'], rows: [['t'.repeat(400), 'c'.repeat(400)]] };
     const [made] = applicationsIn(
       long,
-      { columns: { title: 0, company: 1 }, stage: 'saved' },
+      { columns: { title: 0, company: 1 }, stages: {}, stage: 'saved' },
       NOW,
     ).applications;
     expect(made?.title).toHaveLength(300);
     expect(made?.company).toHaveLength(300);
+  });
+});
+
+describe('the stages of the applications a CSV gives', () => {
+  const table = {
+    columns: ['Title', 'Status'],
+    rows: [
+      ['Deck Officer', 'Interview 2'],
+      ['Purser', 'maybe later'],
+      ['Steward', 'Maybe later'],
+      ['Pilot', ''],
+    ],
+  };
+
+  it('puts each at the stage its value goes to, chosen or named, not the stage for all', () => {
+    const { applications } = applicationsIn(
+      table,
+      { columns: { title: 0, stage: 1 }, stages: { 'maybe later': 'saved' }, stage: 'offer' },
+      NOW,
+    );
+
+    expect(applications.map(({ stage }) => stage)).toEqual([
+      'interviewing',
+      'saved',
+      'saved',
+      'applied',
+    ]);
+  });
+
+  it('puts every one at the stage for all where no column is chosen for it', () => {
+    const { applications } = applicationsIn(
+      table,
+      { columns: { title: 0 }, stages: { 'maybe later': 'saved' }, stage: 'offer' },
+      NOW,
+    );
+
+    expect(applications.map(({ stage }) => stage)).toEqual(['offer', 'offer', 'offer', 'offer']);
   });
 });
 

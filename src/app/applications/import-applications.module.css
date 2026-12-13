@@ -41,6 +41,32 @@
   font: var(--type-body-strong);
 }
 
+/* A value of the Stage column, stopped with an ellipsis where it's long, then how many rows
+   hold it. */
+.value {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  font: var(--type-body-strong);
+}
+
+.written,
+.empty {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  color: var(--panel-muted);
+}
+
+.times {
+  flex: none;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
 .rows {
   margin: 0;
   padding: 0;

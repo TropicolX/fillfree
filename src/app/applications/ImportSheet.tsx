@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useMemo, useState } from 'react';
+import { Fragment, useContext, useEffect, useId, useMemo, useState } from 'react';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { ERRORS } from '../../errors/errors';
 import { logger } from '../../lib/logger';
@@ -16,6 +16,8 @@ import {
   importWords,
   type Part,
   PARTS,
+  stageFor,
+  stageValues,
 } from './csv-import';
 import type { Table } from './csv-table';
 import styles from './import-applications.module.css';
@@ -41,6 +43,7 @@ export interface Picked {
 const PART_NAMES: Record<Part, string> = {
   title: 'Job title',
   company: 'Company',
+  stage: 'Stage',
   applied: 'Applied on',
   link: 'Link',
   notes: 'Notes',
@@ -76,10 +79,13 @@ export function ImportSheet({
   const at = useContext(ShownAt);
   const [columns, setColumns] = useState<Columns>(() => columnsFor(table.columns));
   const [stage, setStage] = useState<Stage>('applied');
+  // The stage each value of the Stage column goes to, where it's been chosen, by its key.
+  const [stages, setStages] = useState<Readonly<Record<string, Stage>>>({});
   const [today] = useState(now);
+  const values = useMemo(() => stageValues(table, columns), [table, columns]);
   const { applications, untitled } = useMemo(
-    () => applicationsIn(table, { columns, stage }, today),
-    [table, columns, stage, today],
+    () => applicationsIn(table, { columns, stages, stage }, today),
+    [table, columns, stages, stage, today],
   );
   // Which are jobs kept already, read again as the links the rows give change.
   const addresses = useMemo(() => applications.map(({ address }) => address), [applications]);
@@ -148,47 +154,87 @@ export function ImportSheet({
         </h3>
         <div className={styles['choices']}>
           {PARTS.map((part) => (
-            <div key={part} className={styles['choice']}>
-              <span id={`${id}-${part}`} className={styles['name']}>
-                {PART_NAMES[part]}
-              </span>
-              <Select
-                aria-labelledby={`${id}-${part}`}
-                options={
-                  part === 'title' ? options : [...options, { id: NONE, label: 'Not in this file' }]
-                }
-                value={
-                  columns[part] === undefined
-                    ? part === 'title'
-                      ? null
-                      : NONE
-                    : String(columns[part])
-                }
-                placeholder="Choose a column"
-                isDisabled={running}
-                onChange={(chosen) => {
-                  if (typeof chosen === 'string') choose(part, chosen);
-                }}
-              />
-            </div>
+            <Fragment key={part}>
+              <div className={styles['choice']}>
+                <span id={`${id}-${part}`} className={styles['name']}>
+                  {PART_NAMES[part]}
+                </span>
+                <Select
+                  aria-labelledby={`${id}-${part}`}
+                  options={
+                    part === 'title'
+                      ? options
+                      : [...options, { id: NONE, label: 'Not in this file' }]
+                  }
+                  value={
+                    columns[part] === undefined
+                      ? part === 'title'
+                        ? null
+                        : NONE
+                      : String(columns[part])
+                  }
+                  placeholder="Choose a column"
+                  isDisabled={running}
+                  onChange={(chosen) => {
+                    if (typeof chosen === 'string') choose(part, chosen);
+                  }}
+                />
+              </div>
+              {part === 'stage' && columns.stage === undefined && (
+                <div className={styles['choice']}>
+                  <span id={`${id}-forAll`} className={styles['name']}>
+                    Every application goes to
+                  </span>
+                  <Select
+                    aria-labelledby={`${id}-forAll`}
+                    options={STAGE_OPTIONS}
+                    value={stage}
+                    isDisabled={running}
+                    onChange={(chosen) => {
+                      const next = STAGES.find((each) => each === chosen);
+                      if (next !== undefined) setStage(next);
+                    }}
+                  />
+                </div>
+              )}
+            </Fragment>
           ))}
-          <div className={styles['choice']}>
-            <span id={`${id}-stage`} className={styles['name']}>
-              Every application goes to
-            </span>
-            <Select
-              aria-labelledby={`${id}-stage`}
-              options={STAGE_OPTIONS}
-              value={stage}
-              isDisabled={running}
-              onChange={(chosen) => {
-                const next = STAGES.find((each) => each === chosen);
-                if (next !== undefined) setStage(next);
-              }}
-            />
-          </div>
         </div>
       </section>
+      {values.length > 0 && (
+        <section className={styles['part']} aria-labelledby={`${id}-stages`}>
+          <h3 id={`${id}-stages`} className={styles['heading']}>
+            Stages
+          </h3>
+          <div className={styles['choices']}>
+            {values.map((value, index) => (
+              <div key={value.key} className={styles['choice']}>
+                <span id={`${id}-value-${String(index)}`} className={styles['value']}>
+                  {value.written === '' ? (
+                    <span className={styles['empty']}>Left empty</span>
+                  ) : (
+                    // Its whole value on hover, where it stops with an ellipsis.
+                    <span className={styles['written']} title={value.written}>
+                      {value.written}
+                    </span>
+                  )}
+                  <span className={styles['times']}> · {value.rows.toLocaleString()}</span>
+                </span>
+                <Select
+                  aria-labelledby={`${id}-value-${String(index)}`}
+                  options={STAGE_OPTIONS}
+                  value={stages[value.key] ?? stageFor(value.key)}
+                  isDisabled={running}
+                  onChange={(chosen) => {
+                    const next = STAGES.find((each) => each === chosen);
+                    if (next !== undefined) setStages((was) => ({ ...was, [value.key]: next }));
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {titled && adding.length > 0 && (
         <section className={styles['part']} aria-labelledby={`${id}-first`}>
           <h3 id={`${id}-first`} className={styles['heading']}>
