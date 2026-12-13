@@ -75,6 +75,35 @@ describe('what happened to it', () => {
     ]);
   });
 
+  it('says one added by hand was added, at its stage, and its sending where it was another day', () => {
+    expect(
+      historyOf({
+        createdAt: at(2),
+        sentAt: at(9),
+        sentBy: 'person',
+        byHand: { stage: 'screening' },
+        moves: [{ to: 'interviewing', at: at(1) }],
+      }),
+    ).toEqual([
+      { words: 'Moved to Interviewing', at: at(1) },
+      { words: 'Added to Screening', at: at(2) },
+      { words: 'Applied', at: at(9) },
+    ]);
+    // Sent the day it was added, a moment before: added says it.
+    expect(
+      historyOf({
+        createdAt: at(0),
+        sentAt: at(0) - 5,
+        sentBy: 'person',
+        byHand: { stage: 'applied' },
+        moves: [],
+      }),
+    ).toEqual([{ words: 'Added to Applied', at: at(0) }]);
+    expect(historyOf({ createdAt: at(3), byHand: { stage: 'saved' }, moves: [] })).toEqual([
+      { words: 'Added to Saved', at: at(3) },
+    ]);
+  });
+
   it('shows what it knows for a record kept before moves were', () => {
     expect(historyOf({ createdAt: at(12), sentAt: at(9), moves: [] })).toEqual([
       { words: 'Sent by fillfree', at: at(9) },

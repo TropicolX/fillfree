@@ -366,6 +366,40 @@ test('a weekly goal set at the head of the board counts this week’s sent, and 
   await expect(board.getByText('This week: 1 of 5 applications sent')).toBeVisible();
 });
 
+test('an application added by hand from the empty page is on the board, kept, and its page has its stage', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await page.getByRole('button', { name: 'add an application' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add an application' });
+  await page.keyboard.type('Deck Officer');
+  await dialog.getByRole('textbox', { name: 'Company (optional)' }).fill('Island Lines');
+  await dialog.getByRole('button', { name: /Stage/ }).click();
+  await page.getByRole('option', { name: 'Screening' }).click();
+  await dialog.getByRole('button', { name: 'Add application' }).click();
+
+  const board = page.getByRole('region', { name: 'Your applications 1' });
+  const card = board.getByRole('grid', { name: 'Screening 1' }).getByRole('row');
+  await expect(card).toBeFocused();
+  await expect(page.getByText('Added to Screening.')).toBeVisible();
+  const ids = (await readStore(page, 'fillfree', 'records')) as string[];
+  expect(ids).toHaveLength(1);
+  expect(await readStore(page, 'fillfree', 'records', ids[0])).toMatchObject({
+    title: 'Deck Officer',
+    company: 'Island Lines',
+    stage: 'screening',
+    byHand: { stage: 'screening' },
+    sentBy: 'person',
+  });
+
+  await page.reload();
+  await board.getByRole('link', { name: 'Deck Officer' }).click();
+  const history = page.getByRole('region', { name: 'History' });
+  await expect(history.getByRole('listitem')).toHaveText([/^Added to Screening/u]);
+  await expect(page.getByRole('link', { name: 'Open its page' })).toHaveCount(0);
+});
+
 test('a next step edited, deleted and put back on an application’s page is kept', async ({
   page,
   extensionId,

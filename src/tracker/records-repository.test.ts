@@ -420,6 +420,71 @@ describe('the tracker’s records', () => {
   });
 });
 
+describe('an application added by hand', () => {
+  it('is added at the stage given, sent by them when they said, with no page where given none', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 50 });
+
+    const first = await records.addByHand({
+      title: 'Deck Officer',
+      company: 'Island Lines',
+      stage: 'interviewing',
+      sentAt: 20,
+    });
+    // One record a page: with no page, a second like it is a second application.
+    await records.addByHand({ title: 'Deck Officer', stage: 'saved' });
+
+    expect(first).toEqual({ added: expect.objectContaining({ createdAt: 50 }) as unknown });
+    const all = await records.list();
+    expect(all).toHaveLength(2);
+    expect(all.find(({ stage }) => stage === 'interviewing')).toMatchObject({
+      title: 'Deck Officer',
+      company: 'Island Lines',
+      byHand: { stage: 'interviewing' },
+      sentAt: 20,
+      sentBy: 'person',
+      moves: [],
+    });
+    const saved = all.find(({ stage }) => stage === 'saved');
+    expect(saved).toMatchObject({ byHand: { stage: 'saved' } });
+    expect(saved).not.toHaveProperty('address');
+    expect(saved).not.toHaveProperty('sentAt');
+    expect(saved).not.toHaveProperty('company');
+  });
+
+  it('keeps its link as a page is kept, and adds nothing for a job already kept, at that page or another of its own', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 50 });
+    const kept = await records.keep({ address: PAGE, title: 'Fleet Planner', stage: 'applied' });
+    const posting = await records.keep({
+      address: 'https://jobs.lever.co/harbourline/7c1d/',
+      title: 'Pilot',
+    });
+
+    expect(
+      await records.addByHand({
+        title: 'Fleet Planner',
+        address: `${PAGE}?utm_source=feed#top`,
+        stage: 'saved',
+      }),
+    ).toEqual({ already: kept });
+    // Lever's form is at another of the job's pages than its posting.
+    expect(
+      await records.addByHand({
+        title: 'Pilot',
+        address: 'https://jobs.lever.co/harbourline/7c1d/apply',
+        stage: 'applied',
+      }),
+    ).toEqual({ already: posting });
+    const added = await records.addByHand({
+      title: 'Purser',
+      address: 'https://careers.example.com/purser?utm_source=board',
+      stage: 'saved',
+    });
+
+    expect(added).toMatchObject({ added: { address: 'https://careers.example.com/purser' } });
+    expect(await records.count()).toBe(3);
+  });
+});
+
 describe('an application moved on the board', () => {
   /** A record of a made-up application, kept at 5 on its clock, with what `said` says of it. */
   async function kept(said: Partial<RecordInput> = {}) {

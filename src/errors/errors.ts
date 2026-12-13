@@ -370,6 +370,16 @@ export const ERRORS = {
     cause: 'The weekly goal on the Applications page wasn’t set, changed or removed.',
     words: 'fillfree couldn’t save your goal. Try again.',
   },
+  addUnkept: {
+    code: 'E167',
+    cause: 'An application added by hand on the Applications page couldn’t be kept.',
+    words: 'fillfree couldn’t add it. Try again.',
+  },
+  addUndone: {
+    code: 'E168',
+    cause: 'Undoing an application added by hand didn’t take it off the board.',
+    words: 'fillfree couldn’t undo adding it. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

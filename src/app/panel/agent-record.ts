@@ -2,7 +2,7 @@ import type { AgentElement } from '../../agent/action';
 import type { Ending } from '../../agent/loop';
 import { mayStart } from '../../agent/policy';
 import { heldOn, PRESSED } from '../../tracker/held';
-import type { RecordInput } from '../../tracker/record';
+import type { RecordAtPage } from '../../tracker/record';
 
 /*
  * The tracker's record of an application the agent worked on (SPEC 4.9, 2.4): from
@@ -39,7 +39,7 @@ export function recordOf(
   title: string,
   ending: Ending | undefined,
   now: () => number = Date.now,
-): RecordInput {
+): RecordAtPage {
   const sent = ending?.why === 'sent';
   return {
     address: seen.address,

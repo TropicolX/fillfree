@@ -7,7 +7,7 @@ import { z } from 'zod';
  */
 
 /** An address of a web page: never a script's, a file's or anything else's. */
-const WebAddress = z.url({ protocol: /^https?$/ }).max(2000);
+export const WebAddress = z.url({ protocol: /^https?$/ }).max(2000);
 const Moment = z.number().int().nonnegative();
 
 /** Where an application stands, as the tracker's board has its columns (SPEC 4.11). */
@@ -105,9 +105,12 @@ export const ApplicationRecord = z.object({
   id: z.string().min(1),
   createdAt: Moment,
   updatedAt: Moment,
-  /** The application's own page, where its form was filled. One record a page. */
-  address: WebAddress,
-  /** The application's title, as its page gives it. */
+  /**
+   * The application's own page, where its form was filled; for one added by hand, the link to
+   * its posting they gave, or none. One record a page.
+   */
+  address: WebAddress.optional(),
+  /** The application's title, as its page gives it, or as they gave it adding it by hand. */
   title: z.string().max(300),
   /** The job it's for, where fillfree knows it. */
   jobId: z.string().min(1).optional(),
@@ -154,9 +157,13 @@ export const ApplicationRecord = z.object({
   steps: z.array(Step).max(MOST_STEPS).default([]),
   /** The people on it, in the order they were added. */
   contacts: z.array(Contact).max(MOST_CONTACTS).default([]),
+  /** Added by hand on the Applications page, at the stage they gave it. */
+  byHand: z.object({ stage: z.enum(STAGES) }).optional(),
 });
 export type ApplicationRecord = z.infer<typeof ApplicationRecord>;
 export type RecordInput = Omit<z.input<typeof ApplicationRecord>, 'id' | 'createdAt' | 'updatedAt'>;
+/** What's kept of the application at a page: with its page, as all but one added by hand are. */
+export type RecordAtPage = RecordInput & { address: string };
 
 /**
  * An application by name where nothing better is known: the title its page gave, else its page's
@@ -166,7 +173,7 @@ export function applicationName({
   title,
   address,
 }: Pick<ApplicationRecord, 'title' | 'address'>): string {
-  if (title.trim() !== '') return title.trim();
+  if (title.trim() !== '' || address === undefined) return title.trim();
   try {
     return new URL(address).host;
   } catch {

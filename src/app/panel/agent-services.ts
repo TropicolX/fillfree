@@ -16,7 +16,7 @@ import { PageContract } from '../../page/contract';
 import { formLocator, navigator, toFront } from './agent-tab';
 import { recordOf, standsForForm, type LastSeen } from './agent-record';
 import type { PanelServices } from './agent-panel';
-import type { RecordInput } from '../../tracker/record';
+import type { RecordAtPage } from '../../tracker/record';
 import { pageOf } from '../../tracker/records-repository';
 import type { AgentRing } from './rings';
 import { runJobsLike } from '../run-jobs-like';
@@ -61,7 +61,7 @@ export interface AgentDeps {
   /** The job the application is for, where the queue took it from the feed, for the record. */
   jobId?: string;
   /** Keeps the tracker's record of the application; left out where none is kept. */
-  keepRecord?: (input: RecordInput) => Promise<unknown>;
+  keepRecord?: (input: RecordAtPage) => Promise<unknown>;
   /**
    * The company the application at an address is for, where it's known, for the record: so
    * another application at the company finds what they were told (SPEC 2.4).
