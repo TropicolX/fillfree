@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { zipOf } from '../../documents/zip-writer';
 import { ShownAt } from '../../errors/Failure';
 import { matchOf } from '../../jobs/match';
 import { setLogSink, type LogLevel } from '../../lib/logger';
@@ -446,6 +447,18 @@ describe('importing applications from a CSV', () => {
     await userEvent.click(sheet().getByRole('button', { name: 'Import 2 applications' }));
     await expect.element(page.getByText('Imported 2 applications.')).toBeVisible();
     expect(asked.added[0]?.map(({ notes }) => notes)).toEqual([undefined, undefined]);
+  });
+
+  it('reads the CSV in a zip, as Notion exports one, naming the file picked', async () => {
+    show();
+    const zip = await zipOf([
+      { name: 'Applications 1a2b.csv', bytes: new TextEncoder().encode('Title\r\nPurser\r\n') },
+      { name: 'Applications 1a2b_all.csv', bytes: new TextEncoder().encode(SHEET) },
+    ]);
+
+    await choose(new Uint8Array(zip), 'Export-5c1f.zip');
+    await expect.element(sheet().getByText('From Export-5c1f.zip: 3 rows.')).toBeVisible();
+    await expect.element(picker('Job title')).toHaveTextContent('Job Title: Deck Officer');
   });
 
   it('says what it can’t take from a file, and opens nothing', async () => {

@@ -4,6 +4,7 @@ import { logger } from '../../lib/logger';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Sheet } from '../../ui/components/Overlay';
 import { showToast } from '../../ui/components/Toast';
+import { csvIn } from './csv-file';
 import { importedWords } from './csv-import';
 import { tableOf, type Unread } from './csv-table';
 import { type Importing, ImportSheet, type Picked } from './ImportSheet';
@@ -75,7 +76,8 @@ export function useImport({
     if (file === undefined || reading.current) return;
     reading.current = true;
     try {
-      const read = tableOf(new Uint8Array(await file.arrayBuffer()));
+      const csv = await csvIn(new Uint8Array(await file.arrayBuffer()));
+      const read = typeof csv === 'string' ? { unread: csv } : tableOf(csv);
       if ('unread' in read) {
         showToast({ text: UNREAD[read.unread] });
       } else {
