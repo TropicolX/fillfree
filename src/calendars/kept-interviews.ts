@@ -9,11 +9,15 @@ import type { AppDb } from '../storage/db';
 
 const Moment = z.number().int().nonnegative();
 
+/*
+ * Each is kept by the event's own id (RFC 5545's UID), which is its own the world over and stays
+ * the same as it's read again, so an event in two of their calendars, or in a calendar removed and
+ * added again, is one interview.
+ */
 export const KeptInterview = z.object({
-  /** Its calendar and its id there, as one key (`interviewKey`). */
-  key: z.string().min(1),
-  calendarId: z.string().min(1).max(100),
   uid: z.string().min(1).max(1000),
+  /** The calendar it was last read from. */
+  calendarId: z.string().min(1).max(100),
   /** The application it's for. */
   recordId: z.string().min(1),
   /** The event's own title. */
@@ -31,15 +35,13 @@ export const KeptInterview = z.object({
 });
 export type KeptInterview = z.infer<typeof KeptInterview>;
 
-export const interviewKey = (calendarId: string, uid: string) => `${calendarId}|${uid}`;
-
 export class KeptInterviews {
   constructor(private readonly db: AppDb) {}
 
   /**
-   * Keeps what a read of a calendar found between `from` and `to`. One it found before in that
-   * stretch and not now is gone: moved out of it, cancelled or deleted. One from before the
-   * stretch stays as it was.
+   * Keeps what a read of a calendar found between `from` and `to`, each from when it was first
+   * found, by that calendar or another. One it found before in that stretch and not now is gone:
+   * moved out of it, cancelled or deleted. One from before the stretch stays as it was.
    */
   keep(
     calendarId: string,
@@ -51,14 +53,15 @@ export class KeptInterviews {
     const { interviews } = this.db;
     return this.db.transaction('rw', interviews, async () => {
       const before = await interviews.where('calendarId').equals(calendarId).toArray();
-      const still = new Set(found.map(({ key }) => key));
+      const still = new Set(found.map(({ uid }) => uid));
       const gone = before
-        .filter(({ key, start, end }) => end >= from && start <= to && !still.has(key))
-        .map(({ key }) => key);
-      const first = new Map(before.map(({ key, foundAt }) => [key, foundAt]));
+        .filter(({ uid, start, end }) => end >= from && start <= to && !still.has(uid))
+        .map(({ uid }) => uid);
+      const already = await interviews.bulkGet([...still]);
+      const first = new Map(already.flatMap((row) => (row ? [[row.uid, row.foundAt]] : [])));
       await interviews.bulkDelete(gone);
       await interviews.bulkPut(
-        found.map((each) => KeptInterview.parse({ ...each, foundAt: first.get(each.key) ?? now })),
+        found.map((each) => KeptInterview.parse({ ...each, foundAt: first.get(each.uid) ?? now })),
       );
     });
   }

@@ -145,9 +145,8 @@ describe('the interviews kept from a calendar', () => {
 
     expect(found).toEqual([
       {
-        key: 'calendar-1|one@calendar.example',
-        calendarId: 'calendar-1',
         uid: 'one@calendar.example',
+        calendarId: 'calendar-1',
         recordId: 'harbourline',
         title: 'Harbourline interview',
         start: Date.UTC(2026, 11, 18, 13),

@@ -138,9 +138,8 @@ async function seed(db: AppDb) {
     'calendar-1',
     [
       {
-        key: 'calendar-1|interview-1@calendar.example',
-        calendarId: 'calendar-1',
         uid: 'interview-1@calendar.example',
+        calendarId: 'calendar-1',
         recordId: 'record-1',
         title: 'Interview with Fernway',
         start: 1,

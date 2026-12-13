@@ -3,7 +3,7 @@ import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
 import { finding } from './find';
-import { interviewKey, KeptInterviews, type KeptInterview } from './kept-interviews';
+import { KeptInterviews, type KeptInterview } from './kept-interviews';
 
 /* The interviews kept from the person's calendars, over a database of their own. */
 
@@ -29,9 +29,8 @@ const interview = (
   uid: string,
   start: number,
 ): Omit<KeptInterview, 'foundAt'> => ({
-  key: interviewKey(calendarId, uid),
-  calendarId,
   uid,
+  calendarId,
   recordId: 'record-1',
   title: `Interview ${uid}`,
   start,
@@ -55,15 +54,27 @@ describe('keeping what a calendar’s read found', () => {
     const later = { ...moved, start: NOW + 72 * HOUR, end: NOW + 73 * HOUR };
     await kept.keep('calendar-1', [later], ...window, NOW);
 
-    const rows = await db.interviews.orderBy('key').toArray();
-    expect(rows.map(({ key }) => key)).toEqual([
-      'calendar-1|moved',
-      'calendar-1|old',
-      'calendar-2|elsewhere',
+    const rows = await db.interviews.orderBy('uid').toArray();
+    expect(rows.map(({ calendarId, uid }) => `${calendarId} ${uid}`)).toEqual([
+      'calendar-2 elsewhere',
+      'calendar-1 moved',
+      'calendar-1 old',
     ]);
     // Moved, kept from when it was first found; one older than the read, as it was.
-    expect(rows[0]).toMatchObject({ start: later.start, foundAt: NOW - 90 * 24 * HOUR });
-    expect(rows[1]).toMatchObject({ start: old.start });
+    expect(rows[1]).toMatchObject({ start: later.start, foundAt: NOW - 90 * 24 * HOUR });
+    expect(rows[2]).toMatchObject({ start: old.start });
+  });
+
+  it('keeps an event once when another calendar has it, as one removed and added again does', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep('calendar-1', [interview('calendar-1', 'one', NOW)], 0, Infinity, NOW - HOUR);
+
+    await kept.keep('calendar-2', [interview('calendar-2', 'one', NOW)], 0, Infinity, NOW);
+
+    expect(await db.interviews.toArray()).toEqual([
+      expect.objectContaining({ uid: 'one', calendarId: 'calendar-2', foundAt: NOW - HOUR }),
+    ]);
   });
 });
 
@@ -132,7 +143,8 @@ describe('finding a calendar’s interviews', () => {
     expect(found).toBe(1);
     expect(await db.interviews.toArray()).toEqual([
       expect.objectContaining({
-        key: 'calendar-1|one',
+        uid: 'one',
+        calendarId: 'calendar-1',
         recordId: 'record-1',
         people: ['ato.kwarteng@harbourline.example'],
         foundAt: NOW,

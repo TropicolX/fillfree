@@ -49,7 +49,7 @@ const APPLICATION = {
   contacts: [],
 };
 
-test('a calendar is added by its private address, kept apart from settings, and removed with Undo', async ({
+test('a calendar is added by its private address, kept apart from settings, removed with Undo, and added again with its interview kept once', async ({
   page,
   context,
   extensionId,
@@ -115,7 +115,7 @@ test('a calendar is added by its private address, kept apart from settings, and 
   expect(settings).not.toContain('private-k3y');
   // The interview, kept with its application; the dentist isn't kept.
   expect(await readStore(page, 'fillfree', 'interviews')).toEqual([
-    expect.stringMatching(/\|deck-officer@harbourline\.example$/u),
+    'deck-officer@harbourline.example',
   ]);
 
   // Kept: there after the page loads again.
@@ -130,4 +130,16 @@ test('a calendar is added by its private address, kept apart from settings, and 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(rows).toHaveCount(1);
   expect(await readStore(page, 'fillfree-secrets', 'secrets')).toHaveLength(1);
+
+  // Removed and added again by its address: its interview is still kept once.
+  await section
+    .getByRole('button', { name: 'Remove Ama Mensah · calendar.harbourline.example' })
+    .click();
+  await expect(rows).toHaveCount(0);
+  await field.fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+  expect(await readStore(page, 'fillfree', 'interviews')).toEqual([
+    'deck-officer@harbourline.example',
+  ]);
 });

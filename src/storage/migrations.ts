@@ -197,9 +197,9 @@ export const MIGRATIONS: readonly Migration[] = [
         });
     },
   },
-  // The interviews found in the person's calendars, by calendar and event, listed by the
+  // The interviews found in the person's calendars, by the event's own id, listed by the
   // application each is for and by calendar: none until a calendar is read.
-  { version: 24, stores: { interviews: 'key, recordId, calendarId' } },
+  { version: 24, stores: { interviews: 'uid, recordId, calendarId' } },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */

@@ -1,6 +1,6 @@
 import type { ApplicationRecord } from '../tracker/record';
 import type { CalendarEvent, CalendarRead } from './ical';
-import { interviewKey, type KeptInterview } from './kept-interviews';
+import type { KeptInterview } from './kept-interviews';
 
 /*
  * Which application a calendar's event is an interview for (SPEC 4.12; DESIGN 7, "Interviews"),
@@ -91,12 +91,10 @@ export function interviewsIn(
     const people = [
       ...new Set(event.people.map(({ email }) => email.toLowerCase().slice(0, 320))),
     ].filter((email) => !own.has(email));
-    const uid = event.uid.slice(0, 1000);
     return [
       {
-        key: interviewKey(calendarId, uid),
+        uid: event.uid.slice(0, 1000),
         calendarId,
-        uid,
         recordId: application.id,
         title: event.title.slice(0, 1000),
         start: event.start,
