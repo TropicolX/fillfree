@@ -56,6 +56,15 @@ const NOTE: Note = {
   flags: [{ kind: 'figure', what: '30%' }],
 };
 
+/** The note their AI writes when it's asked again. */
+const AGAIN: Note = {
+  subject: 'Planner role in Leeds',
+  message:
+    'Hi Ama,\n\nI’ve applied for the Transport Planner role in Leeds. Could you tell me who ' +
+    'leads the planning team?\n\nInes',
+  flags: [],
+};
+
 /** A request held open until the test settles it. */
 function held<T>() {
   let settle!: { resolve: (value: T) => void; reject: (error: unknown) => void };
@@ -353,5 +362,149 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
     await userEvent.click(writeToThem());
     await expect.element(writeToThem()).toBeVisible();
     expect(page.getByRole('heading', { name: 'Write to Ama Mensah' }).elements()).toHaveLength(0);
+  });
+
+  describe('written again', () => {
+    const writeIt = () => page.getByRole('button', { name: 'Write it, about 1¢' });
+    const writeAgain = () => page.getByRole('button', { name: 'Write it again, about 1¢' });
+    const message = () => page.getByRole('textbox', { name: 'Message' });
+    const subject = () => page.getByRole('textbox', { name: 'Subject' });
+    const undo = () => page.getByRole('button', { name: 'Undo' });
+
+    /** Ama's note, written once from the press. */
+    async function written() {
+      await opened();
+      await userEvent.click(writeIt());
+      await expect.element(message()).toHaveFocus();
+    }
+
+    it('keeps the note while it’s written, then Undo puts back the one before, edits in it', async () => {
+      const asked = held<Note>();
+      const write = vi
+        .fn<WritingToThem['write']>()
+        .mockResolvedValueOnce(NOTE)
+        .mockReturnValueOnce(asked.promise);
+      show({ write });
+      await written();
+      const edited = NOTE.message.replace('Could you', 'Would you');
+      await userEvent.fill(message(), edited);
+
+      await userEvent.click(writeAgain());
+      await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+      await expect.element(page.getByRole('status')).toHaveFocus();
+      await expect.element(message()).toHaveValue(edited);
+      expect(write).toHaveBeenLastCalledWith('a1', 'c1', OFFER, expect.any(AbortSignal));
+      asked.resolve(AGAIN);
+
+      await expect.element(message()).toHaveValue(AGAIN.message);
+      await expect.element(message()).toHaveFocus();
+      await expect.element(subject()).toHaveValue(AGAIN.subject);
+      const flag = page.getByText(flagWords({ kind: 'figure', what: '30%' }), { exact: true });
+      expect(flag.elements()).toHaveLength(0);
+
+      await userEvent.click(undo());
+      await expect.element(message()).toHaveValue(edited);
+      await expect.element(message()).toHaveFocus();
+      await expect.element(subject()).toHaveValue(NOTE.subject);
+      await expect.element(flag).toBeVisible();
+      expect(undo().elements()).toHaveLength(0);
+      await expect.element(writeAgain()).toBeVisible();
+    });
+
+    it('takes Undo away once they type in the note written again', async () => {
+      const write = vi
+        .fn<WritingToThem['write']>()
+        .mockResolvedValueOnce(NOTE)
+        .mockResolvedValueOnce(AGAIN);
+      show({ write });
+      await written();
+      await userEvent.click(writeAgain());
+      await expect.element(message()).toHaveValue(AGAIN.message);
+      await expect.element(undo()).toBeVisible();
+
+      await userEvent.type(subject(), ', from June');
+      expect(undo().elements()).toHaveLength(0);
+      await expect.element(subject()).toHaveValue(`${AGAIN.subject}, from June`);
+    });
+
+    it('keeps the note where writing it again fails, and tries again at the press', async () => {
+      const write = vi
+        .fn<WritingToThem['write']>()
+        .mockResolvedValueOnce(NOTE)
+        .mockRejectedValueOnce(new ProviderError('overloaded', 'Busy.'))
+        .mockResolvedValueOnce(AGAIN);
+      show({ write });
+      await written();
+      await userEvent.click(writeAgain());
+
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent(
+          "Anthropic is busy right now. This is on Anthropic's side. Try again in a few minutes.",
+        );
+      await expectReportIt('E208', 'applications');
+      await expect.element(message()).toHaveValue(NOTE.message);
+      const again = page.getByRole('button', { name: 'Try again, about 1¢' });
+      await expect.element(again).toHaveFocus();
+      expect(writeAgain().elements()).toHaveLength(0);
+
+      await userEvent.click(again);
+      await expect.element(message()).toHaveValue(AGAIN.message);
+      await expect.element(message()).toHaveFocus();
+      expect(write).toHaveBeenCalledTimes(3);
+    });
+
+    it('says so where writing it again sent nothing, at its new price or why none can', async () => {
+      const dearer = { ...OFFER, price: 0.03 };
+      const here: { now: NoteHere } = { now: { offer: OFFER } };
+      const write = vi
+        .fn<WritingToThem['write']>()
+        .mockResolvedValueOnce(NOTE)
+        .mockRejectedValueOnce(new OfferChanged(dearer))
+        .mockRejectedValueOnce(new OfferChanged(undefined));
+      show({ write, open: () => Promise.resolve(here.now) });
+      await written();
+      await userEvent.click(writeAgain());
+
+      const said = page.getByRole('status');
+      await expect
+        .element(said)
+        .toHaveTextContent(
+          'Nothing was sent, as your AI or its price changed since this was shown.',
+        );
+      await expect.element(said).toHaveFocus();
+      await expect.element(message()).toHaveValue(NOTE.message);
+
+      here.now = { why: 'none-connected' };
+      await userEvent.click(page.getByRole('button', { name: 'Write it again, about 3¢' }));
+      await expect
+        .element(page.getByRole('status'))
+        .toHaveTextContent('None of your AIs can do it now, so nothing was sent.');
+      await expect.element(page.getByRole('status')).toHaveFocus();
+      await expect.element(page.getByRole('link', { name: 'Connect an AI' })).toBeVisible();
+      await expect.element(message()).toHaveValue(NOTE.message);
+      expect(page.getByRole('button', { name: /Write it again/ }).elements()).toHaveLength(0);
+    });
+
+    it('stops writing it again when Close is pressed', async () => {
+      const asked = held<Note>();
+      const signals: (AbortSignal | undefined)[] = [];
+      let first = true;
+      show({
+        write: (_id, _contact, _offer, signal) => {
+          signals.push(signal);
+          if (!first) return asked.promise;
+          first = false;
+          return Promise.resolve(NOTE);
+        },
+      });
+      await written();
+      await userEvent.click(writeAgain());
+      await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+
+      await userEvent.click(page.getByRole('button', { name: 'Close' }));
+      expect(signals[1]?.aborted).toBe(true);
+      await expect.element(writeToThem()).toHaveFocus();
+    });
   });
 });
