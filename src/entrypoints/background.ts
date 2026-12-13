@@ -17,6 +17,7 @@ import { addSaveMenu, readPressed, saveFromMenu } from '../background/save-menu'
 import { QueueNews, queueAlarm, queueSession, queueWindows } from '../background/queue';
 import { allowanceBack, queueHold, resumeAlarm } from '../background/queue-allowance';
 import { notifyQueue, openQueueOnClick, sumUp } from '../background/queue-notices';
+import { notifyReminder, openReminderOnClick, startReminders } from '../background/reminders';
 import { queueServices } from '../background/queue-services';
 import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { feedSources } from '../feed/feed';
@@ -211,5 +212,13 @@ export default defineBackground(() => {
       sents: sessionHandSents(),
     }),
   );
+  // The reminders of next steps due (SPEC 4.11).
+  openReminderOnClick();
+  startReminders(browser.alarms, {
+    settings,
+    records: new RecordsRepository(getDb()),
+    jobs,
+    notify: notifyReminder,
+  });
   // Feature modules register their listeners here.
 });
