@@ -13,7 +13,7 @@ import type { Live } from '../live';
 import { useOpen } from '../router';
 import shell from '../shell.module.css';
 import { ApplicationDetail } from './ApplicationDetail';
-import type { Reading } from './application-view';
+import type { Opened, Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
 import { AddApplication, type Adding } from './AddApplication';
 import { csvName } from './applications-csv';
@@ -28,6 +28,7 @@ import type { Moving } from './board-moves';
 import type { StartAsking } from './BeforeStart';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
+import type { Found } from './posting-people';
 import styles from './applications.module.css';
 import { QueueSection } from './QueueSection';
 import type { Lined } from './queue-view';
@@ -54,6 +55,7 @@ export function ApplicationsPage({
   adding,
   importing,
   csv,
+  people,
   save = (name, text) => {
     saveFile(name, text, 'text/csv');
   },
@@ -86,6 +88,8 @@ export function ApplicationsPage({
   importing?: Importing;
   /** The CSV of every application (`applicationsCsv`), for "Download CSV". */
   csv?: () => Promise<string>;
+  /** Who an application's posting names to reach (`postingPeople`), on its page. */
+  people?: (opened: Opened) => Promise<readonly Found[]>;
   /** Hands the browser a file to save. */
   save?: (name: string, text: string) => void;
   now?: () => number;
@@ -233,6 +237,7 @@ export function ApplicationsPage({
           now={current}
           moving={moving}
           changes={changes}
+          people={people}
         />
       )}
       {loading ? (

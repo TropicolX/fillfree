@@ -9,6 +9,7 @@ import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
+import type { Found } from './posting-people';
 import styles from './application.module.css';
 
 /*
@@ -22,10 +23,13 @@ export function ApplicationParts({
   record,
   now,
   changes,
+  found = [],
 }: {
   record: ApplicationRecord | undefined;
   now: number;
   changes: ApplicationChanges;
+  /** Who its posting names to reach, for "Find people". */
+  found?: readonly Found[];
 }) {
   return (
     <div className={styles['parts']}>
@@ -51,7 +55,13 @@ export function ApplicationParts({
         ) : (
           <>
             <Contacts id={record.id} contacts={record.contacts} changes={changes} />
-            <FindPeople company={record.company} />
+            <FindPeople
+              id={record.id}
+              company={record.company}
+              contacts={record.contacts}
+              found={found}
+              changes={changes}
+            />
           </>
         )}
       </Part>

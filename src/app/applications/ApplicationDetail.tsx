@@ -1,7 +1,16 @@
-import { type Ref, useContext, useId, useMemo, useSyncExternalStore } from 'react';
+import {
+  type Ref,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
+import { logger } from '../../lib/logger';
 import type { Stage } from '../../tracker/record';
 import { ButtonLink } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
@@ -16,6 +25,7 @@ import type { Opened, Reading } from './application-view';
 import { cardOf, dayWords, STAGE_NAMES } from './board';
 import { moveCard, type Moving } from './board-moves';
 import { MoveMenu } from './MoveMenu';
+import type { Found } from './posting-people';
 import styles from './application.module.css';
 
 /*
@@ -35,6 +45,7 @@ export function ApplicationDetail({
   now,
   moving,
   changes,
+  people,
 }: {
   id: string;
   /** Each application, kept read by its id (`applicationView`). */
@@ -46,9 +57,12 @@ export function ApplicationDetail({
   moving: Moving;
   /** What's changed on it here, each part kept on its own. */
   changes: ApplicationChanges;
+  /** Who its posting names to reach (`postingPeople`), for "Find people". */
+  people?: ((opened: Opened) => Promise<readonly Found[]>) | undefined;
 }) {
   const view = useMemo(() => application(id), [application, id]);
   const reading = useSyncExternalStore(view.subscribe, view.value);
+  const found = useFound(people, reading);
   const shown = useContext(ShownAt);
   const named = useId();
   return (
@@ -100,12 +114,40 @@ export function ApplicationDetail({
             )}
           </header>
           {reading !== 'gone' && (
-            <ApplicationParts record={reading?.record} now={now} changes={changes} />
+            <ApplicationParts record={reading?.record} now={now} changes={changes} found={found} />
           )}
         </>
       )}
     </article>
   );
+}
+
+/**
+ * Who an application's posting names to reach, read as it's read: each posting is read once a
+ * visit (`postingPeople`), so reading it again as the application changes asks nothing new.
+ */
+function useFound(
+  people: ((opened: Opened) => Promise<readonly Found[]>) | undefined,
+  reading: Reading,
+): readonly Found[] {
+  const [found, setFound] = useState<readonly Found[]>([]);
+  const opened = typeof reading === 'object' ? reading : undefined;
+  useEffect(() => {
+    if (people === undefined || opened === undefined) return;
+    let gone = false;
+    people(opened).then(
+      (list) => {
+        if (!gone) setFound(list);
+      },
+      (error: unknown) => {
+        logger.warn('Applications: who a posting names couldn’t be read', error);
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [people, opened]);
+  return found;
 }
 
 /** Who it's for, where it stands with "Move", and the way to the job. */

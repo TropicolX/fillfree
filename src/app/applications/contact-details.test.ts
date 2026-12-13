@@ -50,11 +50,17 @@ describe('a contact as it’s written', () => {
 });
 
 describe('a contact as it’s shown', () => {
-  it('shows a page by its site and path, with no scheme, “www.” or closing slash', () => {
+  it('shows a page by its site and path, with no scheme, “www.”, closing slash or query but an id', () => {
     expect(shownAddress('https://www.linkedin.com/in/ada-okafor/')).toBe(
       'linkedin.com/in/ada-okafor',
     );
     expect(shownAddress('https://northwind.example/?from=mail')).toBe('northwind.example');
+    expect(shownAddress('https://news.ycombinator.com/user?id=ada_o')).toBe(
+      'news.ycombinator.com/user?id=ada_o',
+    );
+    expect(shownAddress('https://northwind.example/people?id=7&from=mail')).toBe(
+      'northwind.example/people',
+    );
     expect(shownAddress('https://example.com/people/%C5%81ukasz')).toBe(
       'example.com/people/Łukasz',
     );
