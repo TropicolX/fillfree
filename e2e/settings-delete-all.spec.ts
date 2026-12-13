@@ -10,12 +10,13 @@ import { markEveryStore, readStore, recordCounts } from './storage';
 
 /**
  * The alarms fillfree sets, as `src/background/` names them (`FEED_ALARM`, `QUEUE_ALARM`,
- * `RESUME_ALARM`). Written out: those modules reach the UI's style sheets, which this folder's
+ * `RESUME_ALARM`, `REMINDER_ALARM`). Written out: those modules reach the UI's style sheets, which this folder's
  * type check doesn't read. A name changed there fails this test rather than drift.
  */
 const FEED_ALARM = 'feed-refresh';
 const QUEUE_ALARM = 'queue-tick';
 const RESUME_ALARM = 'fillfree-queue-resume';
+const REMINDER_ALARM = 'next-step-reminders';
 
 /** Made up, and in no real key's shape past how OpenRouter's keys start. */
 const KEY = 'sk-or-key-for-a-stand-in-not-real';
@@ -98,10 +99,11 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
   expect(Object.keys(tables).length).toBeGreaterThan(0);
   expect(Object.values(tables).every((count) => count > 0)).toBe(true);
   expect(await recordCounts(page, SECRETS_DB_NAME)).toEqual({ secrets: 1 });
-  // The feed's refresh, which the background sets as it starts, and the queue's two.
+  // The feed's refresh and the reminders', which the background sets as it starts, and the
+  // queue's two.
   await expect
     .poll(async () => [...(await keptElsewhere(page)).alarms].sort())
-    .toEqual([FEED_ALARM, RESUME_ALARM, QUEUE_ALARM].sort());
+    .toEqual([FEED_ALARM, REMINDER_ALARM, RESUME_ALARM, QUEUE_ALARM].sort());
   expect(await keptElsewhere(page)).toMatchObject({
     local: { kept: true },
     session: { kept: true },
@@ -133,11 +135,11 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
   const secrets = await recordCounts(page, SECRETS_DB_NAME);
   expect(Object.values(secrets).filter((count) => count > 0)).toEqual([]);
   const left = await keptElsewhere(page);
-  expect({ ...left, sites: [...left.sites].sort() }).toEqual({
+  expect({ ...left, alarms: [...left.alarms].sort(), sites: [...left.sites].sort() }).toEqual({
     local: {},
     session: {},
-    // The feed's refresh stays, as a fresh install has it; the queue's are gone.
-    alarms: [FEED_ALARM],
+    // The feed's refresh and the reminders' stay, as a fresh install has them; the queue's are gone.
+    alarms: [FEED_ALARM, REMINDER_ALARM].sort(),
     notifications: [],
     pageStorage: 0,
     // Only the sites it needs from install: a site allowed later is asked for in the browser's own
