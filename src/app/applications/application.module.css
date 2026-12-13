@@ -306,17 +306,65 @@
   list-style: none;
 }
 
+/* A contact's row wraps only for a note to them, which opens under it across the row. */
 .contact {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: flex-start;
 }
 
 .contactText {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
+}
+
+/* "Write to Ama Mensah" under their row, held to it by a hairline and set apart from the next
+   contact: its heading, what's said, and the ways, then the note once it's written. */
+.note {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block: var(--space-1) var(--space-4);
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--border-hairline) solid var(--panel-divider);
+}
+
+.noteTitle {
+  margin: 0;
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+.noteSaid {
+  margin: 0;
+  font: var(--type-body);
+}
+
+.noteWays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* "Writing it…" in the button's place, as tall as the button, so nothing moves. */
+.noteWriting {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+.noteSmall {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
 }
 
 .contactName {

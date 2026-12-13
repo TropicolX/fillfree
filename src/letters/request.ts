@@ -83,7 +83,7 @@ export const AGAIN_TASK = 'write a cover letter’s paragraph again';
 export const AGAIN_OUTPUT_TOKENS = 1_200;
 
 /** What every letter request asks of the words: nothing made up, and said as they would. */
-const RULES = [
+export const RULES = [
   'Make nothing up. Say only what their resume and stories state: never a skill, tool, employer, title, qualification, date, number, result or responsibility they don’t state, and never a claim stronger than theirs: if they helped, they helped. Write every figure and name as they do. A job they’ve left is told in the past. Other people are said by who they are, never by name. Say what the company does and what they did in separate sentences.',
   'Write in English, in the first person, with contractions and everyday words, as they’d say it to the person hiring. Where how they write is given, it comes first: match their sentence length, contractions or none, spelling, kind of words and "I" or "we". Never open with "I am writing to", "I’m excited to" or praise for the company. No buzzwords (passionate, leverage, fast-paced, thrive, synergy), no exclamation marks, and few dashes.',
 ];
@@ -106,7 +106,7 @@ const CHANGES_WORDS =
   'Letters fillfree wrote for them before are given, each as they left it. Write the way their changes show they like it, taking only how they changed each: no words, facts or story from them.';
 
 /** How to spell: as the page on how they write says, where there's one. */
-const spellingWords = (voice: readonly string[]): string =>
+export const spellingWords = (voice: readonly string[]): string =>
   voice.length === 0
     ? 'Spell as they do.'
     : 'Spell as how they write says, or where it doesn’t say, as they do.';
@@ -165,7 +165,7 @@ export function resumeOf(profile: Profile, most = MOST_RESUME) {
 }
 
 /** A story's facts they confirmed: one their AI drew out and they haven't isn't theirs yet. */
-const confirmedOf = (entry: BankEntry): string[] =>
+export const confirmedOf = (entry: BankEntry): string[] =>
   entry.facts.filter(({ confirmed }) => confirmed).map(({ text }) => text);
 
 /**
@@ -306,7 +306,7 @@ const taskWords = ({ pages, voice, changes }: Matter, last: string): string =>
     .join('\n');
 
 /** A request for a strong AI that answers in a set shape. */
-function structured<T>(
+export function structured<T>(
   name: string,
   output: string,
   schema: z.ZodType<T>,

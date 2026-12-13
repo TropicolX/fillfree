@@ -42,6 +42,7 @@ import { createClient } from '../../messaging/protocol';
 import { runtimeTransport } from '../../messaging/transports';
 import { applicationView } from '../../app/applications/application-view';
 import { lookingOnSites, postingPeople } from '../../app/applications/people-reads';
+import { writingToThem } from '../../app/applications/writing-to-them';
 import { applicationsCsv } from '../../app/applications/applications-csv';
 import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
@@ -69,6 +70,7 @@ import { QueueRepository } from '../../queue/queue-repository';
 import { heardOn } from '../../questions/heard';
 import { queueAnswersOf } from '../../app/answers';
 import { startQuestions } from '../../app/applications/start-questions';
+import type { BankEntry } from '../../bank/entry';
 import { categoryOf } from '../../bank/kept';
 import { BankRepository } from '../../bank/repository';
 import { settle } from '../../bank/settle';
@@ -79,6 +81,7 @@ import { KeptReads } from '../../jobs/fit/kept-reads';
 import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import { KeptLetters } from '../../letters/kept-letters';
 import { lettersIn } from '../../letters/letter-change';
+import type { Profile } from '../../profiles/profile';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
 import { browserOf } from '../../report/report';
 import { exportData, importData } from '../../storage/backup';
@@ -143,6 +146,12 @@ const TAILORING_TAKES_AT_MOST = 120_000;
  * tailoring does, and its tell-tales are rewritten after. Past it, the letter says it failed.
  */
 const LETTER_TAKES_AT_MOST = 120_000;
+
+/**
+ * The longest their AI may take to write a note to someone on an application, retries and all: a
+ * fifth of a letter's words, its tell-tales rewritten after. Past it, the note says it failed.
+ */
+const NOTE_TAKES_AT_MOST = 60_000;
 
 /** Where the day of a backup just restored waits, across the reload that follows it. */
 const RESTORED = 'fillfree:restored';
@@ -280,6 +289,15 @@ async function start() {
     takesAtMost: TAILORING_TAKES_AT_MOST,
     kept: new KeptTailorings(getDb()),
   });
+  // How they write under a profile, as a letter's or a note's request says it.
+  const voiceOf = async (profile: Profile, entries: readonly BankEntry[]) => {
+    const [under, chosen] = await Promise.all([
+      changed.under(profile.id),
+      settings.get('voiceChosen'),
+    ]);
+    const theirs = fromOpenEntries(under, entries).map(({ filled }) => filled);
+    return voiceLines(voiceFor(profile, entries, theirs), chosen);
+  };
   // Each job's cover letter: written with how they write under the profile and their last two
   // letters, and what they make of each kept to teach the next.
   const lettersForJobs = letters({
@@ -289,14 +307,7 @@ async function start() {
     entries: () => getDb().bank.toArray(),
     job: (jobId) => getDb().jobs.get(jobId),
     posting: (jobId) => getDb().postings.get(jobId),
-    voice: async (profile, entries) => {
-      const [under, chosen] = await Promise.all([
-        changed.under(profile.id),
-        settings.get('voiceChosen'),
-      ]);
-      const theirs = fromOpenEntries(under, entries).map(({ filled }) => filled);
-      return voiceLines(voiceFor(profile, entries, theirs), chosen);
-    },
+    voice: voiceOf,
     changes: async (profileId) => {
       const [under, entries] = await Promise.all([
         changed.under(profileId),
@@ -425,6 +436,31 @@ async function start() {
     postingPeople: postingPeople({ postingFor }),
     // People on a company's own site, at the press, the browser asked for the site first.
     sitePeople: lookingOnSites({ access: createSiteAccess() }),
+    // A note to someone on an application, each request logged against the application.
+    writingToThem: writingToThem({
+      records: new RecordsRepository(getDb()),
+      inUse,
+      profile: async (profileId) => (await readProfile(profileStores, profileId))?.profile,
+      profiles: () => profileStores.profiles.list(),
+      entries: () => getDb().bank.toArray(),
+      job: (jobId) => getDb().jobs.get(jobId),
+      posting: (jobId) => getDb().postings.get(jobId),
+      postingAt: postingFor,
+      voice: voiceOf,
+      ais: aisNow,
+      models: modelsNow,
+      ask: (task, signal, application) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          retryOn: [...RETRYABLE, 'network'],
+          signal,
+          ...(application === undefined ? {} : { application }),
+        }),
+      takesAtMost: NOTE_TAKES_AT_MOST,
+    }),
     importing: {
       kept: () => new RecordsRepository(getDb()).keptAlready(),
       add: (applications) => new RecordsRepository(getDb()).importAll(applications),

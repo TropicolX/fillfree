@@ -29,6 +29,7 @@ import type { StartAsking } from './BeforeStart';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
 import type { PostingPeople, SiteLook } from './people-reads';
+import type { WritingToThem } from './writing-to-them';
 import type { Site } from '../../research/site';
 import styles from './applications.module.css';
 import { QueueSection } from './QueueSection';
@@ -58,6 +59,7 @@ export function ApplicationsPage({
   csv,
   people,
   look,
+  writing,
   save = (name, text) => {
     saveFile(name, text, 'text/csv');
   },
@@ -94,6 +96,8 @@ export function ApplicationsPage({
   people?: (opened: Opened) => Promise<PostingPeople>;
   /** Looks for people on a company's site, at the person's press (`lookingOnSites`). */
   look?: (site: Site) => Promise<SiteLook>;
+  /** Writing to someone on an application, from their row on its page (`writingToThem`). */
+  writing?: WritingToThem;
   /** Hands the browser a file to save. */
   save?: (name: string, text: string) => void;
   now?: () => number;
@@ -243,6 +247,7 @@ export function ApplicationsPage({
           changes={changes}
           people={people}
           look={look}
+          writing={writing}
         />
       )}
       {loading ? (

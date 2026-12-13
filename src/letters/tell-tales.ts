@@ -1,6 +1,6 @@
 import type { Profile } from '../profiles/profile';
 import type { Item } from '../tailoring/changes';
-import { type Ask, rewriteTask, withRewrites } from '../writing/rewrite';
+import { type Ask, rewriteTask, type RewriteOf, withRewrites } from '../writing/rewrite';
 import { doesNow } from '../writing/still-there';
 import { alsoTripped, sentencesOf, tellTalesIn } from '../writing/tell-tales';
 import type { Sent } from './request';
@@ -33,13 +33,14 @@ function leftIn(profile: Profile, at: Item | undefined): boolean {
  * with nothing sent; where the request fails, mended by code. `theirs` is their resume and
  * stories as sent, so a buzzword they wrote themselves stays; `posting` is the posting as sent,
  * so a word of the employer's that fillfree's cards use too stays, as the question's does in an
- * answer.
+ * answer. `of` is what the text is to the request that rewrites it: a letter, or a note.
  */
 export async function withoutTellTales(
   paragraphs: readonly Drafted[],
   profile: Profile,
   { theirs, posting }: Pick<Sent, 'theirs' | 'posting'>,
   ask: Ask,
+  of: RewriteOf = 'letter',
 ): Promise<string[]> {
   const text = paragraphs.map(({ words }) => words).join(BETWEEN);
   // Where each paragraph starts in the text, so a sentence is known by the paragraph it's in.
@@ -57,7 +58,7 @@ export async function withoutTellTales(
   const tripped = alsoTripped(tellTalesIn(text, theirs, posting), now, 'a job left, told as now');
   const words = paragraphs.map(({ words: each }) => each);
   if (tripped.length === 0) return words;
-  const rewrites = await ask(rewriteTask(text, tripped, theirs, 'letter')).catch(() => undefined);
+  const rewrites = await ask(rewriteTask(text, tripped, theirs, of)).catch(() => undefined);
   const result = withRewrites(text, tripped, rewrites?.sentences, theirs, [], posting);
   const kept = result.split(BETWEEN);
   return kept.length === paragraphs.length ? kept : words;

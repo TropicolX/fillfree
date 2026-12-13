@@ -13,6 +13,7 @@ import type { Taken } from '../../tracker/records-repository';
 import { Toasts } from '../../ui/components/Toast';
 import type { ApplicationChanges } from './application-changes';
 import { Contacts } from './Contacts';
+import type { WritingToThem } from './writing-to-them';
 
 /* The people on an application, on its page, over a made-up application's contacts. */
 
@@ -66,8 +67,11 @@ function show({
   replace,
   take,
   giveBack,
+  writing,
 }: {
   contacts?: readonly Contact[];
+  /** Writing to them from their rows, where it's offered. */
+  writing?: WritingToThem;
   add?: Way<Add>;
   replace?: Way<Replace>;
   take?: Way<Take>;
@@ -125,7 +129,7 @@ function show({
   } as unknown as Pick<ApplicationChanges, 'add' | 'replace' | 'take' | 'giveBack'>;
   function Shown() {
     const now = useSyncExternalStore(subscribe, () => kept);
-    return createElement(Contacts, { id: 'a1', contacts: now, changes });
+    return createElement(Contacts, { id: 'a1', contacts: now, changes, writing });
   }
   const host = document.createElement('div');
   host.style.width = '600px';
@@ -528,6 +532,23 @@ describe('an application’s contacts', () => {
         .elements()
         .map((each) => each.getAttribute('data-contact')),
     ).toEqual(['ada', 'ben', 'chi']);
+  });
+
+  it('sends focus to a menu, never to "Write to them" before it, where writing is offered', async () => {
+    const writing: WritingToThem = {
+      open: () => Promise.resolve(undefined),
+      write: () => Promise.reject(new Error('Not asked here.')),
+    };
+    show({ contacts: [ADA, BEN, CHI], writing });
+    expect(page.getByRole('button', { name: 'Write to them' }).elements()).toHaveLength(2);
+
+    await pick('Ben Hale', 'Delete');
+    await expect.element(menu('Chi Eze')).toHaveFocus();
+
+    await pick('Ada Okafor', 'Edit');
+    await named('Role').fill('Head of talent');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(menu('Ada Okafor')).toHaveFocus();
   });
 
   it('sends focus to the one before where none follows, then to "Add a contact"', async () => {

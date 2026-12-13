@@ -33,10 +33,11 @@ export type Rewrites = z.infer<typeof Rewrites>;
 const OF_WORDS = {
   answer: { whole: 'an answer to a question on a job application', it: 'answer' },
   letter: { whole: 'a cover letter for a job', it: 'letter' },
+  note: { whole: 'a short note to someone at a company they’re applying to', it: 'note' },
 } as const;
 export type RewriteOf = keyof typeof OF_WORDS;
 
-/** What the request that rewrites tell-tale sentences asks, of an answer's or a letter's. */
+/** What the request that rewrites tell-tale sentences asks, of an answer, a letter or a note. */
 export function rewriteSystem(of: RewriteOf): string {
   const { whole, it } = OF_WORDS[of];
   return [
@@ -84,7 +85,8 @@ function whyWords(why: TellTale, words: string, theirs: string): string {
 /**
  * The one light request that rewrites a draft's tripped sentences. `theirs` is what they gave the
  * request that wrote it, sent again only where a sentence claims more than it, so the rewrite can
- * say what they did as they said it. `of` is what the draft is: an answer, or a cover letter.
+ * say what they did as they said it. `of` is what the draft is: an answer, a cover letter or a
+ * note.
  */
 export function rewriteTask(
   draft: string,

@@ -16,6 +16,7 @@ import type { GoalServices } from './applications/WeeklyGoal';
 import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
 import type { Opened, Reading } from './applications/application-view';
+import type { WritingToThem } from './applications/writing-to-them';
 import type { PostingPeople, SiteLook } from './applications/people-reads';
 import type { Site } from '../research/site';
 import type { Card } from './applications/board';
@@ -166,6 +167,8 @@ export interface PageServices {
   postingPeople: (opened: Opened) => Promise<PostingPeople>;
   /** Looks for people on a company's site, at the person's press (SPEC 4.10). */
   sitePeople: (site: Site) => Promise<SiteLook>;
+  /** Writing to someone on an application, from their row on its page (SPEC 4.10). */
+  writingToThem: WritingToThem;
 }
 
 /** What each page shows. */
@@ -189,6 +192,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       importing={services.importing}
       people={services.postingPeople}
       look={services.sitePeople}
+      writing={services.writingToThem}
     />
   ),
   interviews: (

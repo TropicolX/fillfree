@@ -8,6 +8,7 @@ import { Button } from '../../ui/components/Button';
 import { showToast } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import type { ApplicationChanges } from './application-changes';
+import type { WritingToThem } from './writing-to-them';
 import { ContactForm, ContactRow } from './ContactRow';
 import {
   contactOf,
@@ -61,10 +62,13 @@ export function Contacts({
   id,
   contacts,
   changes,
+  writing,
 }: {
   id: string;
   contacts: readonly Contact[];
   changes: Pick<ApplicationChanges, 'add' | 'replace' | 'take' | 'giveBack'>;
+  /** Writing to someone on it, from their row (`writingToThem`). */
+  writing?: WritingToThem | undefined;
 }) {
   const shown = useContext(ShownAt);
   const [open, setOpen] = useState<Open>();
@@ -77,7 +81,7 @@ export function Contacts({
     contact === undefined
       ? undefined
       : part.current?.querySelector<HTMLElement>(
-          `[data-contact="${CSS.escape(contact)}"] > button`,
+          `[data-contact="${CSS.escape(contact)}"] [data-more]`,
         );
 
   useLayoutEffect(() => {
@@ -233,7 +237,9 @@ export function Contacts({
             ) : (
               <ContactRow
                 key={contact.id}
+                id={id}
                 contact={contact}
+                writing={writing}
                 onEdit={() => {
                   setOpen({ id: contact.id, draft: draftOf(contact), errors: {} });
                 }}

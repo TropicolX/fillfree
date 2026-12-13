@@ -26,6 +26,7 @@ import { cardOf, dayWords, STAGE_NAMES } from './board';
 import { moveCard, type Moving } from './board-moves';
 import { MoveMenu } from './MoveMenu';
 import type { PostingPeople, SiteLook } from './people-reads';
+import type { WritingToThem } from './writing-to-them';
 import type { Site } from '../../research/site';
 import styles from './application.module.css';
 
@@ -48,6 +49,7 @@ export function ApplicationDetail({
   changes,
   people,
   look,
+  writing,
 }: {
   id: string;
   /** Each application, kept read by its id (`applicationView`). */
@@ -63,6 +65,8 @@ export function ApplicationDetail({
   people?: ((opened: Opened) => Promise<PostingPeople>) | undefined;
   /** Looks for people on the company's site, at the person's press (`lookingOnSites`). */
   look?: ((site: Site) => Promise<SiteLook>) | undefined;
+  /** Writing to someone on it, from their row (`writingToThem`). */
+  writing?: WritingToThem | undefined;
 }) {
   const view = useMemo(() => application(id), [application, id]);
   const reading = useSyncExternalStore(view.subscribe, view.value);
@@ -124,6 +128,7 @@ export function ApplicationDetail({
               changes={changes}
               found={found}
               look={look}
+              writing={writing}
             />
           )}
         </>

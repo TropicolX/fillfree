@@ -1,0 +1,309 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { ProviderError } from '../../ai/errors';
+import { OfferChanged, type Offer } from '../../ai/offer';
+import { ShownAt } from '../../errors/Failure';
+import { expectReportIt } from '../../errors/report-it.fixture';
+import { setLogSink, type LogLevel } from '../../lib/logger';
+import type { Note } from '../../outreach/note';
+import type { Contact } from '../../tracker/record';
+import { flagWords } from '../documents/tailoring-words';
+import { ContactRow } from './ContactRow';
+import type { NoteHere, WritingToThem } from './writing-to-them';
+
+/* Writing to someone on a made-up application, from their row, with their AI stood in for. */
+
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterAll(restoreLog);
+
+let root: Root | undefined;
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  logged = [];
+  document.body.replaceChildren();
+});
+
+const AMA: Contact = {
+  id: 'c1',
+  name: 'Ama Mensah',
+  role: 'Recruiter',
+  email: 'ama.mensah@example.com',
+};
+const KOFI: Contact = { id: 'c2', name: 'Kofi Asante', role: 'Hiring manager' };
+
+const OFFER: Offer = {
+  id: 'anthropic',
+  ref: { kind: 'anthropic' },
+  account: 'Anthropic',
+  free: false,
+  price: 0.01,
+};
+
+const NOTE: Note = {
+  subject: 'Transport Planner role',
+  message:
+    'Hi Ama,\n\nI’ve applied for the Transport Planner role in Leeds. I cut fuel costs by 30% ' +
+    'at Northwind Freight. Could you tell me how the planning team splits its work?\n\nInes',
+  flags: [{ kind: 'figure', what: '30%' }],
+};
+
+/** A request held open until the test settles it. */
+function held<T>() {
+  let settle!: { resolve: (value: T) => void; reject: (error: unknown) => void };
+  const promise = new Promise<T>((resolve, reject) => {
+    settle = { resolve, reject };
+  });
+  return { promise, ...settle };
+}
+
+/** Ama's and Kofi's rows, with writing to them as given. */
+function show(writing: Partial<WritingToThem> | 'none' = {}) {
+  const service: WritingToThem | undefined =
+    writing === 'none'
+      ? undefined
+      : {
+          open: vi.fn<WritingToThem['open']>(() => Promise.resolve({ offer: OFFER })),
+          write: vi.fn<WritingToThem['write']>(() => Promise.resolve(NOTE)),
+          ...writing,
+        };
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const row = (contact: Contact) =>
+    createElement(ContactRow, {
+      key: contact.id,
+      id: 'a1',
+      contact,
+      writing: service,
+      onEdit: () => undefined,
+      onDelete: () => undefined,
+    });
+  flushSync(() => {
+    root?.render(
+      createElement(
+        ShownAt.Provider,
+        { value: { step: 'applications' } },
+        createElement('ul', null, row(AMA), row(KOFI)),
+      ),
+    );
+  });
+  return service;
+}
+
+const writeToThem = () => page.getByRole('button', { name: 'Write to them' });
+
+/** Opens the note to Ama, as their press does. */
+async function opened() {
+  await userEvent.click(writeToThem());
+  await expect.element(page.getByRole('heading', { name: 'Write to Ama Mensah' })).toHaveFocus();
+}
+
+describe('writing to someone on an application (SPEC 4.10)', () => {
+  it('offers “Write to them” beside a contact with an email, before their menu', () => {
+    show();
+
+    // Kofi has no email: Ama alone can be written to.
+    expect(writeToThem().elements()).toHaveLength(1);
+    const ama = document.querySelector('[data-contact="c1"]');
+    const buttons = [...(ama?.querySelectorAll('button') ?? [])].map(
+      (each) => each.getAttribute('aria-label') ?? each.textContent,
+    );
+    expect(buttons).toEqual(['Write to them', 'More: Ama Mensah']);
+
+    root?.unmount();
+    document.body.replaceChildren();
+    show('none');
+    expect(writeToThem().elements()).toHaveLength(0);
+  });
+
+  it('opens under the row, says what it costs and who pays, and Cancel gives focus back', async () => {
+    const writing = show();
+    await opened();
+
+    await expect
+      .element(
+        page.getByText(
+          'Your AI writes a short note to them from this job and what drew you to it, in your ' +
+            'voice. Your Anthropic account pays for it.',
+        ),
+      )
+      .toBeVisible();
+    const write = page.getByRole('button', { name: 'Write it, about 1¢' });
+    await expect.element(write).toBeVisible();
+    expect(writing?.open).toHaveBeenCalledWith('a1', 'c1');
+    expect(writing?.write).not.toHaveBeenCalled();
+
+    await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+    await expect.element(writeToThem()).toHaveFocus();
+    expect(page.getByRole('heading', { name: 'Write to Ama Mensah' }).elements()).toHaveLength(0);
+  });
+
+  it('writes it at the press, then fills Gmail with what they leave in it', async () => {
+    const asked = held<Note>();
+    const writing = show({ write: vi.fn(() => asked.promise) });
+    await opened();
+    await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
+
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+    await expect.element(page.getByRole('status')).toHaveFocus();
+    expect(writing?.write).toHaveBeenCalledWith('a1', 'c1', OFFER, expect.any(AbortSignal));
+    asked.resolve(NOTE);
+
+    const message = page.getByRole('textbox', { name: 'Message' });
+    await expect.element(message).toHaveFocus();
+    await expect.element(message).toHaveValue(NOTE.message);
+    const subject = page.getByRole('textbox', { name: 'Subject' });
+    await expect.element(subject).toHaveValue('Transport Planner role');
+    await expect
+      .element(page.getByText('Nothing is sent until you send it from Gmail.'))
+      .toBeVisible();
+
+    await userEvent.clear(subject);
+    await userEvent.type(subject, 'Planner role, Leeds');
+    const gmail = page.getByRole('link', { name: 'Open in Gmail' });
+    await expect.element(gmail).toHaveAttribute('target', '_blank');
+    const filled = new URL(gmail.element().getAttribute('href') ?? '');
+    expect(filled.host).toBe('mail.google.com');
+    expect(filled.searchParams.get('to')).toBe('ama.mensah@example.com');
+    expect(filled.searchParams.get('su')).toBe('Planner role, Leeds');
+    expect(filled.searchParams.get('body')).toBe(NOTE.message);
+
+    await userEvent.click(page.getByRole('button', { name: 'Close' }));
+    await expect.element(writeToThem()).toHaveFocus();
+  });
+
+  it('says what in it isn’t true until it’s out of the note', async () => {
+    show();
+    await opened();
+    await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
+    const message = page.getByRole('textbox', { name: 'Message' });
+    await expect.element(message).toHaveFocus();
+
+    const flag = page.getByText(flagWords({ kind: 'figure', what: '30%' }), { exact: true });
+    await expect.element(flag).toBeVisible();
+    await userEvent.fill(message, NOTE.message.replace('by 30% ', ''));
+    await expect.element(flag).not.toBeInTheDocument();
+  });
+
+  it('says a failure with its code, and tries again at the press', async () => {
+    const write = vi
+      .fn<WritingToThem['write']>()
+      .mockRejectedValueOnce(new ProviderError('overloaded', 'Busy.'))
+      .mockResolvedValueOnce(NOTE);
+    show({ write });
+    await opened();
+    await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        "Anthropic is busy right now. This is on Anthropic's side. Try again in a few minutes.",
+      );
+    await expectReportIt('E208', 'applications');
+    const again = page.getByRole('button', { name: 'Try again, about 1¢' });
+    await expect.element(again).toHaveFocus();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Applications: a note couldn’t be written',
+    });
+
+    await userEvent.click(again);
+    await expect.element(page.getByRole('textbox', { name: 'Message' })).toHaveFocus();
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so where a press sent nothing, as what writing it would be had changed', async () => {
+    const dearer = { ...OFFER, price: 0.03 };
+    const write = vi.fn<WritingToThem['write']>(() => Promise.reject(new OfferChanged(dearer)));
+    show({ write });
+    await opened();
+    await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
+
+    const said = page.getByRole('status');
+    await expect
+      .element(said)
+      .toHaveTextContent('Nothing was sent, as your AI or its price changed since this was shown.');
+    await expect.element(said).toHaveFocus();
+    await expect.element(page.getByRole('button', { name: 'Write it, about 3¢' })).toBeVisible();
+  });
+
+  it('says why none of their AIs can, or that there’s too little to write from', async () => {
+    const here: { now: NoteHere } = { now: { why: 'none-connected' } };
+    show({ open: () => Promise.resolve(here.now) });
+    await opened();
+
+    await expect
+      .element(
+        page.getByText(
+          'With an AI connected, fillfree writes them a short note from this job, in your voice.',
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Connect an AI' }))
+      .toHaveAttribute('href', '#/settings');
+    expect(page.getByRole('button', { name: /Write it/ }).elements()).toHaveLength(0);
+
+    await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+    here.now = { nothing: true };
+    await opened();
+    await expect
+      .element(
+        page.getByText('Your profile and stories don’t say enough about you for a note yet.'),
+      )
+      .toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Add a story' })).toBeVisible();
+  });
+
+  it('says it couldn’t get the note ready, with its code, and tries again', async () => {
+    const open = vi
+      .fn<WritingToThem['open']>()
+      .mockRejectedValueOnce(new Error('The bank can’t be read.'))
+      .mockResolvedValueOnce({ offer: OFFER });
+    show({ open });
+    await opened();
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t get the note ready. Try again.');
+    await expectReportIt('E171', 'applications');
+    await userEvent.click(page.getByRole('button', { name: 'Try again' }));
+    await expect.element(page.getByRole('button', { name: 'Write it, about 1¢' })).toBeVisible();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Applications: what writing a note would be couldn’t be read',
+    });
+  });
+
+  it('stops the request when Cancel is pressed while it’s written, and closes for one gone', async () => {
+    const asked = held<Note>();
+    let stopped: AbortSignal | undefined;
+    show({
+      write: (_id, _contact, _offer, signal) => {
+        stopped = signal;
+        return asked.promise;
+      },
+    });
+    await opened();
+    await userEvent.click(page.getByRole('button', { name: 'Write it, about 1¢' }));
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it…');
+
+    await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
+    expect(stopped?.aborted).toBe(true);
+    await expect.element(writeToThem()).toHaveFocus();
+
+    root?.unmount();
+    document.body.replaceChildren();
+    show({ open: () => Promise.resolve(undefined) });
+    await userEvent.click(writeToThem());
+    await expect.element(writeToThem()).toBeVisible();
+    expect(page.getByRole('heading', { name: 'Write to Ama Mensah' }).elements()).toHaveLength(0);
+  });
+});

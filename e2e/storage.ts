@@ -9,7 +9,7 @@ export function readStore(
   page: Page,
   database: string,
   store: string,
-  key?: string,
+  key?: string | number,
 ): Promise<unknown> {
   return page.evaluate(
     ({ database, store, key }) =>
