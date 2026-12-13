@@ -27,6 +27,7 @@ const TEAM = `
       <div><h3>Yaw Darko</h3><span>Deck Officer</span><p>Former Head of Talent</p></div>
       <div><h3>Esi Badu</h3><p>CEO, Brightwater</p></div>
       <div><h3>Akosua Mensah</h3><p>leads our people team in Tema</p></div>
+      <div><h3>Kojo Antwi</h3></div>
       <div><h3>Ato Kwarteng</h3><p>Senior Director, Talent Acquisition</p></div>
       <ul><li><article><header><h3>Kwame Asare</h3></header><p>Recruiting Lead</p></article></li></ul>
       <div><h3>Nana Kwame</h3><p>Talent Partner</p></div>

@@ -136,9 +136,13 @@ export function peopleOnPage(page: Document, address: string, domain: string): F
       continue;
     }
     if (backers?.contains(element) === true || found.has(text.toLowerCase())) continue;
-    const title = [said[index + 1], said[index + 2]]
-      .map((next) => (next === undefined ? undefined : titleOf(next.text, company)))
-      .find((each) => each !== undefined);
+    // The look ahead stops at the next name: a title past it is that person's.
+    let title: string | undefined;
+    for (const next of said.slice(index + 1, index + 3)) {
+      if (isName(next.text)) break;
+      title = titleOf(next.text, company);
+      if (title !== undefined) break;
+    }
     if (title === undefined) continue;
     const href = element.closest('a[href]')?.getAttribute('href');
     const own = href === null || href === undefined ? undefined : urlOf(href, address);
