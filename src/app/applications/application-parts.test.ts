@@ -104,6 +104,31 @@ describe('what happened to it', () => {
     ]);
   });
 
+  it('says one imported was imported, at its stage, and its sending where it was another day', () => {
+    expect(
+      historyOf({
+        createdAt: at(2),
+        sentAt: at(9),
+        sentBy: 'person',
+        imported: { stage: 'interviewing' },
+        moves: [],
+      }),
+    ).toEqual([
+      { words: 'Imported, at Interviewing', at: at(2) },
+      { words: 'Applied', at: at(9) },
+    ]);
+    // Sent the day it was imported, a moment before: the import says it.
+    expect(
+      historyOf({
+        createdAt: at(2),
+        sentAt: at(2) - 5,
+        sentBy: 'person',
+        imported: { stage: 'applied' },
+        moves: [],
+      }),
+    ).toEqual([{ words: 'Imported, at Applied', at: at(2) }]);
+  });
+
   it('says a sending after one was added by hand, the same day or later', () => {
     const later = at(2) + 60 * 60 * 1000;
     expect(

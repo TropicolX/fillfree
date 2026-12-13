@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
-import { MOST_MOVES, type RecordInput } from './record';
+import { MOST_MOVES, MOST_NOTES, type RecordInput } from './record';
 import { pageOf, RecordsRepository } from './records-repository';
 
 /* The tracker's records of made-up applications, as the agent keeps them. */
@@ -482,6 +482,96 @@ describe('an application added by hand', () => {
 
     expect(added).toMatchObject({ added: { address: 'https://careers.example.com/purser' } });
     expect(await records.count()).toBe(3);
+  });
+});
+
+describe('applications imported from a CSV', () => {
+  it('adds each at its stage, marked imported, as made at one moment, with what the file gave', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 90 });
+
+    const added = await records.importAll([
+      {
+        title: 'Deck Officer',
+        company: 'Island Lines',
+        address: 'https://careers.example.com/deck?utm_source=sheet',
+        stage: 'interviewing',
+        sentAt: 40,
+        notes: 'Met them at the fair.',
+      },
+      { title: 'Purser', stage: 'saved' },
+    ]);
+
+    expect(added).toHaveLength(2);
+    const all = await records.list();
+    expect(all.find(({ title }) => title === 'Deck Officer')).toMatchObject({
+      company: 'Island Lines',
+      address: 'https://careers.example.com/deck',
+      stage: 'interviewing',
+      imported: { stage: 'interviewing' },
+      sentAt: 40,
+      sentBy: 'person',
+      notes: 'Met them at the fair.',
+      createdAt: 90,
+      moves: [],
+    });
+    const purser = all.find(({ title }) => title === 'Purser');
+    expect(purser).toMatchObject({ imported: { stage: 'saved' }, notes: '', createdAt: 90 });
+    expect(purser).not.toHaveProperty('address');
+    expect(purser).not.toHaveProperty('sentAt');
+  });
+
+  it('leaves out a job already kept, at that page or another of its own, and one twice in the file', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 90 });
+    await records.keep({ address: PAGE, title: 'Fleet Planner', stage: 'applied' });
+    await records.keep({ address: 'https://jobs.lever.co/harbourline/7c1d/', title: 'Pilot' });
+    const file = [
+      { title: 'Fleet Planner', address: `${PAGE}?utm_source=sheet`, stage: 'applied' as const },
+      // Lever's form is at another of the job's pages than its posting.
+      {
+        title: 'Pilot',
+        address: 'https://jobs.lever.co/harbourline/7c1d/apply',
+        stage: 'saved' as const,
+      },
+      { title: 'Purser', address: 'https://careers.example.com/purser', stage: 'saved' as const },
+      {
+        title: 'Purser',
+        address: 'https://careers.example.com/purser#top',
+        stage: 'saved' as const,
+      },
+      { title: 'Steward', stage: 'saved' as const },
+    ];
+
+    expect(await records.keptAmong(file.map(({ address }) => address))).toEqual([
+      true,
+      true,
+      false,
+      true,
+      false,
+    ]);
+    const added = await records.importAll(file);
+
+    expect(added.map(({ title }) => title)).toEqual(['Purser', 'Steward']);
+    expect(await records.count()).toBe(4);
+  });
+
+  it('adds none of them where one can’t be kept, and takes them all off again', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 90 });
+    await records.keep({ address: PAGE, title: 'Fleet Planner' });
+
+    await expect(
+      records.importAll([
+        { title: 'Purser', stage: 'saved' },
+        { title: 'Steward', stage: 'saved', notes: 'x'.repeat(MOST_NOTES + 1) },
+      ]),
+    ).rejects.toThrow();
+    expect(await records.count()).toBe(1);
+
+    const added = await records.importAll([
+      { title: 'Purser', stage: 'saved' },
+      { title: 'Steward', stage: 'saved' },
+    ]);
+    await records.deleteAll(added.map(({ id }) => id));
+    expect((await records.list()).map(({ title }) => title)).toEqual(['Fleet Planner']);
   });
 });
 

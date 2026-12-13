@@ -11,6 +11,7 @@ import { ApplicationsPage } from './applications/ApplicationsPage';
 import type { StartAsking } from './applications/BeforeStart';
 import type { QueueActions } from './applications/queue-actions';
 import type { Adding } from './applications/AddApplication';
+import type { Importing } from './applications/ImportApplications';
 import type { GoalServices } from './applications/WeeklyGoal';
 import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
@@ -157,6 +158,8 @@ export interface PageServices {
   adding: Adding;
   /** The CSV of every application, for "Download CSV" (SPEC 4.11). */
   applicationsCsv: () => Promise<string>;
+  /** Importing applications from a CSV, and Undo (SPEC 4.11). */
+  importing: Importing;
 }
 
 /** What each page shows. */
@@ -177,6 +180,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       goal={services.weeklyGoal}
       adding={services.adding}
       csv={services.applicationsCsv}
+      importing={services.importing}
     />
   ),
   interviews: (

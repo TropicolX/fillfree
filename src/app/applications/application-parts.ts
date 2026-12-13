@@ -47,25 +47,30 @@ export interface Happened {
  * record kept before moves were kept has none.
  */
 export function historyOf(
-  record: Pick<ApplicationRecord, 'createdAt' | 'moves' | 'sentAt' | 'sentBy' | 'byHand'>,
+  record: Pick<
+    ApplicationRecord,
+    'createdAt' | 'moves' | 'sentAt' | 'sentBy' | 'byHand' | 'imported'
+  >,
 ): Happened[] {
-  const { createdAt, moves, sentAt, byHand } = record;
+  const { createdAt, moves, sentAt, byHand, imported } = record;
   const saidByAMove = moves.some(({ to, at }) => to === 'applied' && at === sentAt);
   // Kept as it went, as one sent by hand with no record is: never saved first.
   const keptAsSent = sentAt === createdAt;
-  // Sent as it was added, on the day it was added: the add says it. A day given as it was added
+  // Sent as it was added or imported, on that day: the add says it. A day given as it was added
   // is at or before its adding; a sending after it is said as any is.
   const sentAsAdded =
-    byHand !== undefined &&
+    (byHand ?? imported) !== undefined &&
     sentAt !== undefined &&
     sentAt <= createdAt &&
     dayOf(sentAt) === dayOf(createdAt);
   const first: Happened[] =
-    byHand === undefined
-      ? keptAsSent
-        ? []
-        : [{ words: 'Saved', at: createdAt }]
-      : [{ words: `Added to ${STAGE_NAMES[byHand.stage]}`, at: createdAt }];
+    imported !== undefined
+      ? [{ words: `Imported, at ${STAGE_NAMES[imported.stage]}`, at: createdAt }]
+      : byHand !== undefined
+        ? [{ words: `Added to ${STAGE_NAMES[byHand.stage]}`, at: createdAt }]
+        : keptAsSent
+          ? []
+          : [{ words: 'Saved', at: createdAt }];
   // In the order they happened, so a sending and the move that made it, at one moment, keep it.
   const happened: Happened[] = [
     ...first,

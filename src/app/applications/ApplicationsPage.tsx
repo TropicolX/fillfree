@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { FileTrigger } from 'react-aria-components';
 import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Highlighter } from '../../ui/components/Brand';
 import { Skeleton } from '../../ui/components/Skeleton';
+import { Button } from '../../ui/components/Button';
 import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
@@ -15,6 +17,8 @@ import type { Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
 import { AddApplication, type Adding } from './AddApplication';
 import { csvName } from './applications-csv';
+import { CSV_TYPES } from './csv-table';
+import { type Importing, useImport } from './ImportApplications';
 import { type Card, STAGE_NAMES } from './board';
 import { BoardSection } from './BoardSection';
 import type { GoalServices } from './WeeklyGoal';
@@ -48,6 +52,7 @@ export function ApplicationsPage({
   stepsOpened = false,
   goal,
   adding,
+  importing,
   csv,
   save = (name, text) => {
     saveFile(name, text, 'text/csv');
@@ -77,6 +82,8 @@ export function ApplicationsPage({
   goal?: GoalServices;
   /** Adding an application by hand, and taking it off again with "Undo". */
   adding?: Adding;
+  /** Importing applications from a CSV, and taking them off again with "Undo". */
+  importing?: Importing;
   /** The CSV of every application (`applicationsCsv`), for "Download CSV". */
   csv?: () => Promise<string>;
   /** Hands the browser a file to save. */
@@ -192,6 +199,25 @@ export function ApplicationsPage({
       making.current = false;
     }
   };
+  const importButton = useRef<HTMLButtonElement>(null);
+  const imports = useImport({
+    importing,
+    button: importButton,
+    showsBoard: typeof cards === 'object' && cards.length > 0,
+    onlyThese: (ids) => {
+      const all = board.value();
+      const these = new Set(ids);
+      return typeof all === 'object' && all.every(({ id }) => these.has(id));
+    },
+    onEmptied: () => {
+      setEmptyAgain(true);
+    },
+    now,
+  });
+  const chooseFile = (files: FileList | null) => {
+    setEmptyAgain(false);
+    imports.choose(files);
+  };
   const opened = open !== undefined;
   // With nothing queued, whether the page is empty waits on the board.
   const loading = lined === undefined || (lined.length === 0 && cards === undefined);
@@ -232,6 +258,17 @@ export function ApplicationsPage({
               ? {}
               : { action: { label: 'add an application', onPress: openAdd } })}
             focus={emptyAgain}
+            {...(importing === undefined
+              ? {}
+              : {
+                  after: (
+                    <FileTrigger acceptedFileTypes={CSV_TYPES} onSelect={chooseFile}>
+                      <Button variant="link" ref={importButton}>
+                        import a CSV
+                      </Button>
+                    </FileTrigger>
+                  ),
+                })}
           >
             every application fillfree helps with lands here, and you can add your own.
           </EmptyState>
@@ -261,6 +298,7 @@ export function ApplicationsPage({
               onReturned={returned}
               {...(goal === undefined ? {} : { goal })}
               {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}
+              {...(importing === undefined ? {} : { onImport: chooseFile, importButton })}
               {...(csv === undefined
                 ? {}
                 : {
@@ -283,6 +321,7 @@ export function ApplicationsPage({
           now={now}
         />
       )}
+      {imports.sheet}
       <Toasts />
     </>
   );
