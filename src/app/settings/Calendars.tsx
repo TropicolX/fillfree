@@ -26,6 +26,7 @@ import {
   READING,
   readWords,
   REMOVED,
+  STAYS_REMOVED,
 } from './calendar-words';
 import styles from './calendars.module.css';
 
@@ -44,6 +45,7 @@ type NotAdded = Exclude<Added, { added: CalendarShown }>;
 
 function saidOf(result: NotAdded): Said {
   if ('already' in result) return { words: ALREADY_ADDED };
+  if ('full' in result) return { words: AT_MOST };
   switch (result.problem) {
     case 'refused':
       return named(NAMED_ERRORS.calendarRefused, result.site);
@@ -73,7 +75,7 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
   const title = useRef<HTMLHeadingElement>(null);
   const rows = useRef<HTMLUListElement>(null);
   // A calendar Undo put back, whose "Remove" takes the focus the toast had.
-  const restored = useRef<string | undefined>(undefined);
+  const backAgain = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
@@ -95,9 +97,9 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
   }, [list]);
 
   useEffect(() => {
-    const id = restored.current;
+    const id = backAgain.current;
     if (id === undefined) return;
-    restored.current = undefined;
+    backAgain.current = undefined;
     rows.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] button`)?.focus();
   }, [shown]);
 
@@ -147,16 +149,20 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
   /** Puts a removed calendar back. Called from Undo's press, so the browser can ask again. */
   const putBack = (removed: Removed): Promise<void> =>
     restore(removed).then(
-      (back) => {
-        if (!back) {
+      (restored) => {
+        if (restored === 'refused') {
           showToast({
             text: withCode(named(NAMED_ERRORS.calendarRefused, removed.calendar.site)),
           });
           return;
         }
+        if (restored === 'full') {
+          showToast({ text: STAYS_REMOVED });
+          return;
+        }
         return list().then(
           (kept) => {
-            restored.current = removed.calendar.id;
+            backAgain.current = removed.calendar.id;
             setShown(kept);
           },
           () => {

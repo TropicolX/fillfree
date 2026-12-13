@@ -9,6 +9,8 @@ export const ADD_CALENDAR = 'Add calendar';
 export const READING = 'Reading it…';
 export const ADDED = 'Added.';
 export const REMOVED = 'Calendar removed.';
+/** Undo, once five calendars are added again: no code, as nothing went wrong. */
+export const STAYS_REMOVED = 'Five calendars are added already, so it stays removed.';
 /** Lines asking them to change what they typed, or saying what's left to do: no code. */
 export const NOT_AN_ADDRESS = 'Paste the address itself. It starts with https.';
 export const ALREADY_ADDED = 'That calendar is added already.';

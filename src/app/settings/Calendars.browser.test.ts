@@ -45,7 +45,7 @@ function show(
   {
     add = () => Promise.resolve({ already: true }),
     removeFails = false,
-    restore = () => Promise.resolve(true),
+    restore = () => Promise.resolve('back'),
   }: Partial<Pick<Calendars, 'add' | 'restore'>> & { removeFails?: boolean } = {},
 ) {
   let list = kept instanceof Error ? [] : [...kept];
@@ -59,9 +59,9 @@ function show(
       return Promise.resolve(gone && { calendar: gone, address: GOOGLE });
     }),
     restore: vi.fn(async (removed: Removed) => {
-      const back = await restore(removed);
-      if (back) list = [...list, { ...removed.calendar, missing: false }];
-      return back;
+      const restored = await restore(removed);
+      if (restored === 'back') list = [...list, { ...removed.calendar, missing: false }];
+      return restored;
     }),
   };
   const host = document.createElement('div');
@@ -260,7 +260,7 @@ describe('settings’ “Calendars”', () => {
   });
 
   it('says so where “Undo” is refused the calendar’s site, leaving it out', async () => {
-    show([AMA], { restore: () => Promise.resolve(false) });
+    show([AMA], { restore: () => Promise.resolve('refused') });
 
     await userEvent.click(page.getByRole('button', { name: `Remove ${AMA.shown}` }));
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
@@ -273,6 +273,29 @@ describe('settings’ “Calendars”', () => {
       )
       .toBeVisible();
     await expect.element(rows()).not.toBeInTheDocument();
+  });
+
+  it('says it stays removed where “Undo” comes once five are added again', async () => {
+    show([AMA], { restore: () => Promise.resolve('full') });
+
+    await userEvent.click(page.getByRole('button', { name: `Remove ${AMA.shown}` }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect
+      .element(page.getByText('Five calendars are added already, so it stays removed.'))
+      .toBeVisible();
+    await expect.element(rows()).not.toBeInTheDocument();
+  });
+
+  it('asks them to remove one where another page added the fifth meanwhile', async () => {
+    show([AMA], { add: () => Promise.resolve({ full: true }) });
+
+    await userEvent.fill(field(), GOOGLE);
+    await userEvent.click(addButton());
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Remove one to add another.');
+    await expect.element(field()).toHaveAccessibleDescription('Remove one to add another.');
+    await expect.element(page.getByRole('link', { name: 'Report it' })).not.toBeInTheDocument();
   });
 
   it('keeps a calendar and says so where removing it fails', async () => {

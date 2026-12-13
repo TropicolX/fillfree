@@ -238,7 +238,7 @@ describe('removing a calendar', () => {
     expect(deps.permissions.request).toHaveBeenCalledWith({
       origins: ['https://calendar.google.com/*'],
     });
-    expect(await restoring).toBe(true);
+    expect(await restoring).toBe('back');
     expect(await secrets.get('calendar:calendar-1')).toBe(GOOGLE);
     expect(await service.list()).toEqual([
       expect.objectContaining({ id: 'calendar-1', missing: false }),
@@ -253,9 +253,100 @@ describe('removing a calendar', () => {
     if (removed === undefined) throw new Error('not removed');
     deps.permissions.request.mockResolvedValue(false);
 
-    expect(await service.restore(removed)).toBe(false);
+    expect(await service.restore(removed)).toBe('refused');
     expect(await secrets.get('calendar:calendar-1')).toBeUndefined();
     expect(await service.list()).toEqual([]);
+  });
+});
+
+describe('five calendars at most', () => {
+  const addFive = async (service: ReturnType<typeof setUp>['service']) => {
+    for (const at of ['a', 'b', 'c', 'd', 'e']) {
+      await service.add(new URL(`https://calendar.example/${at}.ics`));
+    }
+  };
+
+  it('adds no sixth, reading nothing', async () => {
+    const { deps, service } = setUp();
+    await addFive(service);
+    deps.fetch.mockClear();
+
+    expect(await service.add(at(GOOGLE))).toEqual({ full: true });
+    expect(deps.fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps nothing of one added while another page filled the last place', async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let holding = false;
+    const { deps, settings, secrets, service } = setUp(async () => {
+      if (holding) await held;
+      return new Response(CALENDAR);
+    });
+    for (const at of ['a', 'b', 'c', 'd']) {
+      await service.add(new URL(`https://calendar.example/${at}.ics`));
+    }
+    holding = true;
+    const adding = service.add(at(GOOGLE));
+    // Reading it, past the count of those kept.
+    await vi.waitFor(() => {
+      expect(deps.fetch).toHaveBeenCalledTimes(5);
+    });
+    await settings.update('calendars', (list) => [
+      ...list,
+      { id: 'elsewhere', site: 'calendar.example', shown: 'Elsewhere', addedAt: NOW },
+    ]);
+    answer();
+
+    expect(await adding).toEqual({ full: true });
+    expect(await settings.get('calendars')).toHaveLength(5);
+    expect(await secrets.names()).toHaveLength(4);
+  });
+
+  it('leaves no address behind where the calendar can’t be saved', async () => {
+    const { deps, secrets } = setUp();
+    const service = calendars({
+      ...deps,
+      settings: {
+        get: (key) => deps.settings.get(key),
+        update: () => Promise.reject(new Error('IndexedDB closed')),
+      },
+    });
+
+    await expect(service.add(at(GOOGLE))).rejects.toThrow('IndexedDB closed');
+    expect(await secrets.names()).toEqual([]);
+  });
+
+  it('leaves one removed out where Undo comes after a fifth was added', async () => {
+    const { secrets, service } = setUp();
+    await service.add(at(GOOGLE));
+    const removed = await service.remove('calendar-1');
+    if (removed === undefined) throw new Error('not removed');
+    await addFive(service);
+
+    expect(await service.restore(removed)).toBe('full');
+    expect(await secrets.get('calendar:calendar-1')).toBeUndefined();
+    expect(await service.list()).toHaveLength(5);
+  });
+});
+
+describe('a calendar on a port', () => {
+  it('asks for its site and gives it back as the browser names it, without the port', async () => {
+    const { deps, service } = setUp();
+
+    expect(await service.add(at('https://calendar.example:8443/feed.ics'))).toHaveProperty(
+      'added.site',
+      'calendar.example',
+    );
+    expect(deps.permissions.request).toHaveBeenCalledWith({
+      origins: ['https://calendar.example/*'],
+    });
+    await service.remove('calendar-1');
+    expect(deps.permissions.remove).toHaveBeenCalledWith({
+      origins: ['https://calendar.example/*'],
+    });
   });
 });
 

@@ -4,7 +4,7 @@ import { sitePattern } from '../permissions/access';
 import type { SecretStore } from '../secrets/secret-store';
 import type { SettingsRepository } from '../storage/settings';
 import { readCalendar, type CalendarRead } from './ical';
-import type { CalendarSetting } from './setting';
+import { MOST_CALENDARS, type CalendarSetting } from './setting';
 
 /*
  * The calendars fillfree reads interviews from (SPEC 4.12; DESIGN 7, "Interviews"), each by its
@@ -27,7 +27,14 @@ export type CalendarProblem = 'refused' | 'unreached' | 'notCalendar' | 'busyOnl
 export type CalendarShown = CalendarSetting & { missing: boolean };
 
 export type Added =
-  { added: CalendarShown } | { already: true } | { problem: CalendarProblem; site: string };
+  | { added: CalendarShown }
+  | { already: true }
+  /** Five are kept already: another of fillfree's pages may have added one meanwhile. */
+  | { full: true }
+  | { problem: CalendarProblem; site: string };
+
+/** How Undo went: put back, its site refused, or five kept already. */
+export type Restored = 'back' | 'refused' | 'full';
 
 /** A calendar removed, for Undo to put back. */
 export interface Removed {
@@ -45,7 +52,7 @@ export interface Calendars {
   /** Takes a calendar away, and its site's access where no other calendar is on it. */
   remove: (id: string) => Promise<Removed | undefined>;
   /** Puts a removed calendar back, asking for its site again first: call it from a press. */
-  restore: (removed: Removed) => Promise<boolean>;
+  restore: (removed: Removed) => Promise<Restored>;
 }
 
 export interface CalendarDeps {
@@ -86,6 +93,9 @@ export function shownOf(address: URL, name?: string): string {
 
 const secretName = (id: string) => `calendar:${id}`;
 
+/** Thrown inside a settings change to keep nothing: five calendars are kept already. */
+class Full extends Error {}
+
 export function calendars(deps: CalendarDeps): Calendars {
   const { settings, secrets, permissions } = deps;
 
@@ -119,6 +129,26 @@ export function calendars(deps: CalendarDeps): Calendars {
     return read.busyOnly ? 'busyOnly' : read;
   }
 
+  /**
+   * Keeps a calendar, and its address where it has one, unless five are kept already. Where it
+   * isn't kept, its address isn't either.
+   */
+  async function keep(calendar: CalendarSetting, address: string | undefined): Promise<boolean> {
+    if (address !== undefined) await secrets.set(secretName(calendar.id), address);
+    try {
+      await settings.update('calendars', (list) => {
+        if (list.some((each) => each.id === calendar.id)) return list;
+        if (list.length >= MOST_CALENDARS) throw new Full();
+        return [...list, calendar];
+      });
+      return true;
+    } catch (error) {
+      if (address !== undefined) await secrets.delete(secretName(calendar.id));
+      if (error instanceof Full) return false;
+      throw error;
+    }
+  }
+
   return {
     async list() {
       const kept = await settings.get('calendars');
@@ -129,13 +159,15 @@ export function calendars(deps: CalendarDeps): Calendars {
     add(address) {
       // The address is a key to their calendar: from here on, no log line shows it.
       registerSecret(address.href);
-      const site = address.host;
+      // As the browser's access names it: without a port.
+      const site = address.hostname;
       const asked = permissions.request({ origins: [sitePattern(address.href)] });
       return (async (): Promise<Added> => {
         if (!(await asked)) return { problem: 'refused', site };
         const kept = await settings.get('calendars');
         const addresses = await Promise.all(kept.map(({ id }) => secrets.get(secretName(id))));
         if (addresses.includes(address.href)) return { already: true };
+        if (kept.length >= MOST_CALENDARS) return { full: true };
         const read = await readAt(address);
         if (typeof read === 'string') return { problem: read, site };
         const now = deps.now();
@@ -146,8 +178,7 @@ export function calendars(deps: CalendarDeps): Calendars {
           addedAt: now,
           readAt: now,
         };
-        await secrets.set(secretName(calendar.id), address.href);
-        await settings.update('calendars', (list) => [...list, calendar]);
+        if (!(await keep(calendar, address.href))) return { full: true };
         return { added: { ...calendar, missing: false } };
       })();
     },
@@ -175,13 +206,9 @@ export function calendars(deps: CalendarDeps): Calendars {
         address === undefined
           ? Promise.resolve(true)
           : permissions.request({ origins: [`https://${calendar.site}/*`] });
-      return (async () => {
-        if (!(await asked)) return false;
-        if (address !== undefined) await secrets.set(secretName(calendar.id), address);
-        await settings.update('calendars', (list) =>
-          list.some((each) => each.id === calendar.id) ? list : [...list, calendar],
-        );
-        return true;
+      return (async (): Promise<Restored> => {
+        if (!(await asked)) return 'refused';
+        return (await keep(calendar, address)) ? 'back' : 'full';
       })();
     },
   };
