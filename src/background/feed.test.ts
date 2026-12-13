@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FEED_ALARM, startFeed, type Alarms } from './feed';
+import { FEED_ALARM, startFeed } from './feed';
+import type { Alarms } from './repeating';
 
 /* The feed's alarm in the background, over a stand-in for the browser's alarms. */
 
