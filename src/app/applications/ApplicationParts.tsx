@@ -10,6 +10,7 @@ import { FindPeople } from './FindPeople';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
 import type { PostingPeople, SiteLook } from './people-reads';
+import type { WritingToThem } from './writing-to-them';
 import type { Site } from '../../research/site';
 import styles from './application.module.css';
 
@@ -26,6 +27,7 @@ export function ApplicationParts({
   changes,
   found,
   look,
+  writing,
 }: {
   record: ApplicationRecord | undefined;
   now: number;
@@ -34,6 +36,8 @@ export function ApplicationParts({
   found?: PostingPeople | undefined;
   /** Looks for people on the company's site, at the person's press. */
   look?: ((site: Site) => Promise<SiteLook>) | undefined;
+  /** Writing to someone on it, from their row. */
+  writing?: WritingToThem | undefined;
 }) {
   return (
     <div className={styles['parts']}>
@@ -58,7 +62,12 @@ export function ApplicationParts({
           <Held />
         ) : (
           <>
-            <Contacts id={record.id} contacts={record.contacts} changes={changes} />
+            <Contacts
+              id={record.id}
+              contacts={record.contacts}
+              changes={changes}
+              writing={writing}
+            />
             <FindPeople
               id={record.id}
               company={record.company}

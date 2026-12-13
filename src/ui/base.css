@@ -78,7 +78,7 @@
  * company's site, a status) isn't a control, and can't be tabbed to, so it draws no ring. Every
  * control keeps its ring.
  */
-:is(h1, h2, h3, [role='status'])[tabindex='-1']:focus {
+:is(h1, h2, h3, h4, h5, h6, [role='status'])[tabindex='-1']:focus {
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- not a control (above) */
   outline: none;
 }

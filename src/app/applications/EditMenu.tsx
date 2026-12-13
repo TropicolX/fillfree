@@ -18,7 +18,7 @@ export function EditMenu({
 }) {
   return (
     <MenuTrigger>
-      <AriaButton className={styles['more']} aria-label={`More: ${named}`}>
+      <AriaButton className={styles['more']} aria-label={`More: ${named}`} data-more>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="5.5" cy="12" r="1.75" />
           <circle cx="12" cy="12" r="1.75" />

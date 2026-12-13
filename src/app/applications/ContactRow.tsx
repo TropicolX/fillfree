@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
@@ -10,23 +10,42 @@ import {
   type ContactErrors,
 } from './contact-details';
 import { EditMenu } from './EditMenu';
+import { WriteToThem } from './WriteToThem';
+import type { WritingToThem } from './writing-to-them';
 import styles from './application.module.css';
 
 /**
  * A contact: their name, what they do under it, then each way to reach them that's kept, a link
  * each: their email, their phone where it can be called (else its words, named), and their page,
- * in a new tab; and on its right, its menu.
+ * in a new tab; and on its right, "Write to them" where there's an email to write to, then its
+ * menu. "Write to them" opens a note to them under the row in its place, and focus goes back to it
+ * as the note closes.
  */
 export function ContactRow({
+  id,
   contact,
+  writing,
   onEdit,
   onDelete,
 }: {
+  /** The application they're on. */
+  id: string;
   contact: Contact;
+  /** Writing to them (`writingToThem`); none where the page doesn't offer it. */
+  writing?: WritingToThem | undefined;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const call = contact.phone === undefined ? undefined : callOf(contact.phone);
+  const [writingOpen, setWritingOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useEffect(() => {
+    if (writingOpen || !returning.current) return;
+    returning.current = false;
+    opener.current?.focus();
+  }, [writingOpen]);
+  const email = contact.email;
   return (
     <li data-contact={contact.id} className={styles['contact']}>
       <div className={styles['contactText']}>
@@ -56,7 +75,29 @@ export function ContactRow({
           </span>
         )}
       </div>
+      {writing !== undefined && email !== undefined && !writingOpen && (
+        <Button
+          ref={opener}
+          variant="link"
+          onPress={() => {
+            setWritingOpen(true);
+          }}
+        >
+          Write to them
+        </Button>
+      )}
       <EditMenu named={contact.name} onEdit={onEdit} onDelete={onDelete} />
+      {writing !== undefined && email !== undefined && writingOpen && (
+        <WriteToThem
+          id={id}
+          contact={{ ...contact, email }}
+          writing={writing}
+          onClose={() => {
+            returning.current = true;
+            setWritingOpen(false);
+          }}
+        />
+      )}
     </li>
   );
 }

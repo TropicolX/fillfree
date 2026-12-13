@@ -83,7 +83,7 @@ function sourceOf(from: From): Item | undefined {
  * what's true of them anywhere (`truthOfThem`), so a figure or a claim from one job isn't moved to
  * another. Either way the job they're writing to is theirs to name: "the planner role in Leeds".
  */
-function heldFor(from: From, of: LetterOf, posting: string, terms: readonly Term[]): Held {
+export function heldFor(from: From, of: LetterOf, posting: string, terms: readonly Term[]): Held {
   const job = [of.job.title, of.job.company, of.job.place];
   const all = truthAt({ part: 'summary' }, of);
   const around = { said: [posting, ...job, ...all.said], unconfirmed: all.unconfirmed };
@@ -126,7 +126,7 @@ export function paragraphsOf(found: ModelLetter, sent: Sent): Kept[] {
  * or what the work covers, are no skill a sentence claims by saying them. A posting that heads
  * none of its parts as what it asks for has every term counted, as its fit does.
  */
-const askedIn = ({ job, parts }: LetterOf): readonly Term[] => {
+export const askedIn = ({ job, parts }: LetterOf): readonly Term[] => {
   const terms = asksOf(job, parts)?.terms ?? [];
   return terms.some(({ asked }) => asked) ? terms.filter(({ asked }) => asked) : terms;
 };
