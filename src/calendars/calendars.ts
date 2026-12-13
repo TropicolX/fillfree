@@ -242,7 +242,9 @@ export function calendars(deps: CalendarDeps): Calendars & CalendarReads {
     async readEach(readWithin = 0) {
       const now = deps.now();
       for (const calendar of await settings.get('calendars')) {
-        if (calendar.readAt !== undefined && now - calendar.readAt < readWithin) continue;
+        // A read "ahead" of now (the clock set back since) is as old as can be: read it.
+        const age = calendar.readAt === undefined ? Infinity : now - calendar.readAt;
+        if (age >= 0 && age < readWithin) continue;
         try {
           const address = await secrets.get(secretName(calendar.id));
           // Restored from a backup: its address is on the device it was added on.
