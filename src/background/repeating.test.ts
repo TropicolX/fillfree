@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { CALENDARS_ALARM, startCalendarReads } from './calendar-reads';
 import { FEED_ALARM, startFeed } from './feed';
 import type { Alarms } from './repeating';
 
-/* The feed's alarm in the background, over a stand-in for the browser's alarms. */
+/* The feed's and the calendars' alarms in the background, over a stand-in for the browser's. */
 
 /** Alarms as the browser keeps them, with a way to ring one. */
 function alarms(existing: string[] = []) {
@@ -56,5 +57,27 @@ describe('the feed’s alarm', () => {
     ring(FEED_ALARM);
 
     expect(runs).toBe(2);
+  });
+});
+
+describe('the calendars’ alarm', () => {
+  it('is set once, every hour from a minute after it starts, and reads them at its own ring', async () => {
+    const fresh = alarms();
+    let reads = 0;
+    await startCalendarReads(fresh.api, () => {
+      reads += 1;
+      return Promise.resolve();
+    });
+    const kept = alarms([CALENDARS_ALARM]);
+    await startCalendarReads(kept.api, () => Promise.resolve());
+
+    fresh.ring(FEED_ALARM);
+    fresh.ring(CALENDARS_ALARM);
+
+    expect(fresh.created).toEqual([
+      { name: CALENDARS_ALARM, info: { delayInMinutes: 1, periodInMinutes: 60 } },
+    ]);
+    expect(kept.created).toEqual([]);
+    expect(reads).toBe(1);
   });
 });

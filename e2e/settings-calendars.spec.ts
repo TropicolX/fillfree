@@ -179,3 +179,66 @@ test('an interview found as a calendar is added shows on its application’s pag
     'https://meet.example/abc-defg-hij',
   );
 });
+
+test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  let answer = { status: 200, body: CALENDAR };
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({ ...answer, contentType: 'text/calendar; charset=utf-8' }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+  const rows = section.getByRole('list', { name: 'Your calendars' }).getByRole('listitem');
+  // The hour's alarm, rung now.
+  const ring = () =>
+    page.evaluate(() => chrome.alarms.create('calendars-read', { when: Date.now() }));
+  const row = async () => {
+    const kept = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
+      value: { failed?: string; readAt: number }[];
+    };
+    return kept.value[0];
+  };
+
+  // Moved a day later in their calendar: the read moves it.
+  const moved = IN_A_WEEK + 86_400_000;
+  answer = {
+    status: 200,
+    body: CALENDAR.replace(`DTSTART:${utc(IN_A_WEEK)}`, `DTSTART:${utc(moved)}`).replace(
+      `DTEND:${utc(IN_A_WEEK + 45 * 60_000)}`,
+      `DTEND:${utc(moved + 45 * 60_000)}`,
+    ),
+  };
+  await ring();
+  await expect
+    .poll(async () => {
+      const kept = (await readStore(
+        page,
+        'fillfree',
+        'interviews',
+        'deck-officer@harbourline.example',
+      )) as { start: number };
+      return kept.start;
+    })
+    .toBe(Math.floor(moved / 1000) * 1000);
+
+  // Its site answers with an error: its row says so, with its code, until a read works.
+  answer = { status: 500, body: 'Server error' };
+  await ring();
+  await expect.poll(async () => (await row())?.failed).toBe('unreached');
+  await page.reload();
+  await expect(rows).toHaveText([
+    'Ama Mensah · calendar.harbourline.examplefillfree couldn’t reach it, and tries again every hour.Code E607 · Report itRemove',
+  ]);
+  answer = { status: 200, body: CALENDAR };
+  await ring();
+  await expect.poll(async () => (await row())?.failed).toBeUndefined();
+  await page.reload();
+  await expect(rows).toHaveText(['Ama Mensah · calendar.harbourline.exampleRead just nowRemove']);
+});

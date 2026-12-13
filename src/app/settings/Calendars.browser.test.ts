@@ -101,6 +101,76 @@ describe('settings’ “Calendars”', () => {
       );
   });
 
+  it('says why a row’s last read failed, with its code, in place of when it was read', async () => {
+    const failed = [
+      [
+        'refused',
+        'fillfree no longer has your OK to read it. Remove it, then add it again.',
+        'E510',
+      ],
+      ['unreached', 'fillfree couldn’t reach it, and tries again every hour.', 'E607'],
+      [
+        'notCalendar',
+        'Its address no longer opens a calendar. Remove it, then add the new one.',
+        'E608',
+      ],
+      [
+        'busyOnly',
+        'It now shares only when you’re busy. Publish it with titles and locations.',
+        'E609',
+      ],
+    ] as const;
+    show(
+      failed.map(([problem]) =>
+        calendar(problem, `${problem} · calendar.google.com`, { failed: problem }),
+      ),
+    );
+
+    await expect
+      .poll(() =>
+        rows()
+          .elements()
+          .map((row) => row.textContent),
+      )
+      .toEqual(
+        failed.map(
+          ([problem, words, code]) =>
+            `${problem} · calendar.google.com${words}Code ${code} · Report it` + 'Remove',
+        ),
+      );
+    expect(page.getByText(failed[1][1]).element()).toHaveStyle({
+      color: getComputedStyle(document.documentElement).getPropertyValue('--error-text').trim(),
+    });
+  });
+
+  it('shows what the hour’s read made of each row within the minute, leaving out one removed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const service = show([AMA, WORK]);
+      await expect.element(rows()).toHaveLength(2);
+      await userEvent.click(page.getByRole('button', { name: `Remove ${WORK.shown}` }));
+      await expect.element(rows()).toHaveLength(1);
+      // Read before it was removed, and after AMA's hourly read failed.
+      vi.mocked(service.list).mockResolvedValue([{ ...AMA, failed: 'unreached' }, WORK]);
+
+      vi.advanceTimersByTime(MINUTE);
+
+      await expect
+        .element(rows().first())
+        .toHaveTextContent(
+          `${AMA.shown}fillfree couldn’t reach it, and tries again every hour.Code E607 · Report itRemove`,
+        );
+      expect(rows().elements()).toHaveLength(1);
+      vi.mocked(service.list).mockResolvedValue([{ ...AMA, readAt: Date.now() }]);
+
+      vi.advanceTimersByTime(MINUTE);
+
+      await expect.element(rows().first()).toHaveTextContent(`${AMA.shown}Read just nowRemove`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('adds a calendar at the press, reading it first, and keeps the focus in the field', async () => {
     let answer: (added: Added) => void = () => undefined;
     const service = show([], {

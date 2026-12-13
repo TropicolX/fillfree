@@ -59,10 +59,11 @@ function setUp(answer: () => Promise<Response> = () => Promise.resolve(new Respo
     permissions: {
       request: vi.fn(() => Promise.resolve(true)),
       remove: vi.fn(() => Promise.resolve(true)),
+      contains: vi.fn<CalendarDeps['permissions']['contains']>(() => Promise.resolve(true)),
     },
     fetch: vi.fn<CalendarDeps['fetch']>(() => answer()),
     found: vi.fn<CalendarDeps['found']>(() => Promise.resolve(0)),
-    now: () => NOW,
+    now: vi.fn(() => NOW),
     newId: () => `calendar-${String((ids += 1))}`,
   } satisfies CalendarDeps;
   return { deps, settings, secrets, service: calendars(deps) };
@@ -460,5 +461,112 @@ describe('a calendar restored from a backup', () => {
     expect(await service.list()).toEqual([
       expect.objectContaining({ id: 'from-backup', missing: true }),
     ]);
+  });
+});
+
+describe('reading each calendar again, every hour', () => {
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+
+  it('keeps what it finds and when, says why one failed, and puts the time back once it works', async () => {
+    let answer = () => Promise.resolve(new Response(CALENDAR));
+    const { deps, settings, service } = setUp(() => answer());
+    await service.add(at(GOOGLE));
+    deps.found.mockClear();
+    deps.now.mockReturnValue(NOW + HOUR);
+    answer = () => Promise.resolve(new Response('Not found', { status: 404 }));
+
+    await service.readEach();
+
+    expect(await settings.get('calendars')).toEqual([
+      expect.objectContaining({ id: 'calendar-1', readAt: NOW, failed: 'unreached' }),
+    ]);
+    expect(deps.found).not.toHaveBeenCalled();
+    deps.now.mockReturnValue(NOW + 2 * HOUR);
+    answer = () => Promise.resolve(new Response(CALENDAR));
+
+    await service.readEach();
+
+    const [row] = await settings.get('calendars');
+    expect(row).toEqual(expect.objectContaining({ readAt: NOW + 2 * HOUR }));
+    expect(row).not.toHaveProperty('failed');
+    expect(deps.found).toHaveBeenCalledWith(
+      'calendar-1',
+      expect.objectContaining({ events: expect.any(Array) as unknown }),
+      NOW + 2 * HOUR - 30 * DAY,
+      NOW + 2 * HOUR + 180 * DAY,
+    );
+  });
+
+  it('says its site’s OK was taken back without asking it, and that one is no longer a calendar or busy only', async () => {
+    let answer = () => Promise.resolve(new Response(CALENDAR));
+    const { deps, settings, service } = setUp(() => answer());
+    await service.add(at(GOOGLE));
+    await service.add(at(OUTLOOK));
+    deps.fetch.mockClear();
+    deps.permissions.contains.mockImplementation(({ origins }) =>
+      Promise.resolve(!origins.includes('https://calendar.google.com/*')),
+    );
+    answer = () => Promise.resolve(new Response('<!doctype html><title>Sign in</title>'));
+
+    await service.readEach();
+
+    expect((await settings.get('calendars')).map(({ failed }) => failed)).toEqual([
+      'refused',
+      'notCalendar',
+    ]);
+    expect(deps.fetch.mock.calls.map(([url]) => url)).toEqual([OUTLOOK]);
+    answer = () => Promise.resolve(new Response(calendarOf(['Busy', 'Tentative'])));
+
+    await service.readEach();
+
+    expect((await settings.get('calendars')).map(({ failed }) => failed)).toEqual([
+      'refused',
+      'busyOnly',
+    ]);
+  });
+
+  it('leaves out one whose address is on another device, and doesn’t put back one removed as it’s read', async () => {
+    // Removed while its file is fetched.
+    const removing: (() => Promise<unknown>)[] = [];
+    const { deps, settings, secrets, service } = setUp(async () => {
+      for (const each of removing.splice(0)) await each();
+      return new Response(CALENDAR);
+    });
+    await service.add(at(GOOGLE));
+    await service.add(at(GOOGLE_TOO));
+    await secrets.delete('calendar:calendar-1');
+    deps.fetch.mockClear();
+    removing.push(() => service.remove('calendar-2'));
+
+    await service.readEach();
+
+    expect(deps.fetch.mock.calls.map(([url]) => url)).toEqual([GOOGLE_TOO]);
+    expect(await settings.get('calendars')).toEqual([
+      expect.objectContaining({ id: 'calendar-1', readAt: NOW }),
+    ]);
+  });
+
+  it('reads the next where one’s interviews can’t be kept, logging why, and never its address', async () => {
+    const { deps, settings, service } = setUp();
+    await service.add(at(GOOGLE));
+    await service.add(at(GOOGLE_TOO));
+    deps.now.mockReturnValue(NOW + HOUR);
+    deps.found.mockRejectedValueOnce(new Error('The database closed'));
+    const lines: unknown[][] = [];
+    const restore = setLogSink((level, message, details) => {
+      lines.push([level, message, ...details]);
+    });
+
+    await service.readEach().finally(restore);
+
+    expect((await settings.get('calendars')).map(({ readAt }) => readAt)).toEqual([
+      NOW,
+      NOW + HOUR,
+    ]);
+    const logged = JSON.stringify(lines);
+    expect(logged).toContain('a calendar’s read was given up');
+    expect(logged).toContain('The database closed');
+    expect(logged).not.toContain('private-k3y');
   });
 });

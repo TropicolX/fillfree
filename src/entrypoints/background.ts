@@ -10,6 +10,7 @@ import { sessionHandSents } from '../app/panel/hand-sent';
 import { sessionMenuSaves } from '../app/panel/menu-saves';
 import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
+import { startCalendarReads } from '../background/calendar-reads';
 import { startFeed } from '../background/feed';
 import { openOnboardingOnInstall } from '../background/first-run';
 import { handSends } from '../background/hand-sends';
@@ -36,6 +37,10 @@ import { turnOffIfDone } from '../queue/switch';
 import { QueueRepository } from '../queue/queue-repository';
 import { queueRunner } from '../queue/runner';
 import { SecretStore } from '../secrets/secret-store';
+import { calendars } from '../calendars/calendars';
+import { finding } from '../calendars/find';
+import { KeptInterviews } from '../calendars/kept-interviews';
+import { ProfilesRepository } from '../profiles/profiles-repository';
 import { getDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
 import { RecordsRepository } from '../tracker/records-repository';
@@ -127,6 +132,22 @@ export default defineBackground(() => {
       },
     }),
   );
+  // The calendars, read every hour for interviews (SPEC 4.12).
+  const reading = calendars({
+    settings,
+    secrets,
+    permissions: browser.permissions,
+    fetch: (url, init) => fetch(url, init),
+    found: finding({
+      records: new RecordsRepository(getDb()),
+      profiles: new ProfilesRepository(getDb()),
+      kept: new KeptInterviews(getDb()),
+      now: Date.now,
+    }),
+    now: Date.now,
+    newId: () => crypto.randomUUID(),
+  });
+  void startCalendarReads(browser.alarms, () => reading.readEach());
   // The agent's queue (SPEC 4.9): run from here, in a window of its own, two at a time. It
   // looks at the queue as the background starts, carrying on what was running, as a page says
   // it's changed, and at the alarm each minute while it has work.
