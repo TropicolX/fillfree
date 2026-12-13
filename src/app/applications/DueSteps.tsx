@@ -22,8 +22,16 @@ import styles from './due-steps.module.css';
  * opens.
  */
 
-/** Whether the section has been brought into view for an address that named it, once a visit. */
+/**
+ * Whether an address that named the section has had its one showing this visit: brought into
+ * view, or shown with nothing due, so coming back to the page later doesn't move focus.
+ */
 let shownForAddress = false;
+
+/** A new visit, for tests: the next showing opened for the section acts on it again. */
+export function forgetShownForAddress(): void {
+  shownForAddress = false;
+}
 
 /** Where focus goes once the list changes: to a step, or to the row in a step's place. */
 interface Follow {
@@ -64,11 +72,12 @@ export function DueSteps({
   const [called] = useState(() => opensHere && listed.length > 0 && !shownForAddress);
 
   useEffect(() => {
+    // The address has its one showing, with steps or none.
+    if (opensHere) shownForAddress = true;
     if (!called) return;
-    shownForAddress = true;
     named.current?.scrollIntoView({ block: 'start' });
     named.current?.focus();
-  }, [called]);
+  }, [opensHere, called]);
 
   // Once the list shows a tick or its "Undo", focus goes to the step put back, or to the row that
   // took the ticked one's place: the next, else the one before, else the heading.

@@ -9,7 +9,7 @@ import type { ApplicationRecord, Step } from '../../tracker/record';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import { cardOf } from './board';
-import { DueSteps } from './DueSteps';
+import { DueSteps, forgetShownForAddress } from './DueSteps';
 import type { ApplicationChanges } from './application-changes';
 
 /*
@@ -23,6 +23,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  forgetShownForAddress();
 });
 
 const NOW = new Date(2026, 11, 16, 10).getTime();
@@ -243,8 +244,6 @@ describe('the next steps due across applications', () => {
     expect(page.getByText('Next step done.').elements()).toHaveLength(0);
   });
 
-  // Before the next test: the section is brought into view once a visit, and a visit here is the
-  // file's run.
   it('opened for it with none due, leaves the keyboard alone when one falls due later', async () => {
     const { elsewhere } = show([record('e', { steps: [step('s6', 'Ask about the rota')] })], {
       opensHere: true,
@@ -252,6 +251,19 @@ describe('the next steps due across applications', () => {
 
     elsewhere([record('e', { steps: [step('s6', 'Ask about the rota', '2026-12-19')] })]);
     await expect.element(box('Ask about the rota')).toBeVisible();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('opened for it with none due, leaves the keyboard alone on a later visit to the page', async () => {
+    show([record('e', { steps: [step('s6', 'Ask about the rota')] })], { opensHere: true });
+    await expect.element(page.getByText('Ask about the rota')).not.toBeInTheDocument();
+    // Its first showing settled: React runs its effects after the paint.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Away to another page and back, in the same tab, the address still naming the section.
+    root?.unmount();
+    show(RECORDS, { opensHere: true });
+
+    await expect.element(box('Write to the captain')).toBeVisible();
     expect(document.activeElement).toBe(document.body);
   });
 
