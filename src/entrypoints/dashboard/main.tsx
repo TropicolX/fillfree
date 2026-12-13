@@ -349,7 +349,7 @@ async function start() {
   });
   const pages = pagesFor({
     queue: queueView(queue, jobs, new RecordsRepository(getDb())),
-    board: boardView(new RecordsRepository(getDb()), jobs),
+    board: boardView(new RecordsRepository(getDb()), jobs, { kept: new KeptInterviews(getDb()) }),
     application: applicationView(new RecordsRepository(getDb()), jobs),
     interviews: interviewsView(new KeptInterviews(getDb())),
     allInterviews: interviewsRead({
