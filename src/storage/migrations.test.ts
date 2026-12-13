@@ -241,6 +241,7 @@ describe('AppDb', () => {
       'bank',
       'changes',
       'files',
+      'interviews',
       'jobs',
       'letters',
       'postings',
@@ -326,6 +327,21 @@ describe('AppDb', () => {
 
     expect(upgraded.verno).toBe(LATEST);
     expect(await upgraded.letters.count()).toBe(0);
+    expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
+  });
+
+  it('gains the table of interviews on upgrade, with everything else as it was', async () => {
+    const name = crypto.randomUUID();
+    const v23 = new AppDb(name, MIGRATIONS.slice(0, 23));
+    await v23.table('settings').put({ key: 'theme', value: 'dark' });
+    expect(v23.tables.map((table) => table.name)).not.toContain('interviews');
+    v23.close();
+
+    const upgraded = track(new AppDb(name));
+    await upgraded.open();
+
+    expect(upgraded.verno).toBe(LATEST);
+    expect(await upgraded.interviews.count()).toBe(0);
     expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
   });
 

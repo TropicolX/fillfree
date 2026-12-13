@@ -64,6 +64,8 @@ import { countryOfProfile } from '../../jobs/other-boards';
 import { postingHooks } from '../../research/hooks';
 import { keepNoAiChoice } from '../../companies/no-ai-choice';
 import { calendars } from '../../calendars/calendars';
+import { finding } from '../../calendars/find';
+import { KeptInterviews } from '../../calendars/kept-interviews';
 import { createSiteAccess } from '../../permissions/access';
 import { sitesInUse } from '../../permissions/sites-in-use';
 import { browserMicrophone } from '../../speech/microphone';
@@ -653,6 +655,12 @@ async function start() {
       secrets,
       permissions: browser.permissions,
       fetch: (url, init) => fetch(url, init),
+      found: finding({
+        records: new RecordsRepository(getDb()),
+        profiles: new ProfilesRepository(getDb()),
+        kept: new KeptInterviews(getDb()),
+        now: Date.now,
+      }),
       now: Date.now,
       newId: () => crypto.randomUUID(),
     }),

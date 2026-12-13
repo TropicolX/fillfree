@@ -6,6 +6,7 @@ import type { Job } from '../jobs/job';
 import type { KeptRead } from '../jobs/fit/kept-reads';
 import type { KeptPosting } from '../jobs/postings';
 import type { KeptLetter } from '../letters/kept-letters';
+import type { KeptInterview } from '../calendars/kept-interviews';
 import type { Profile } from '../profiles/profile';
 import type { QueueItem } from '../queue/item';
 import type { KeptTailoring } from '../tailoring/kept-tailorings';
@@ -32,6 +33,7 @@ export class AppDb extends Dexie {
   declare reads: Table<KeptRead, string>;
   declare tailorings: Table<KeptTailoring, string>;
   declare letters: Table<KeptLetter, string>;
+  declare interviews: Table<KeptInterview, string>;
   declare records: Table<ApplicationRecord, string>;
   declare queue: Table<QueueItem, string>;
   declare changes: Table<DraftChange, string>;

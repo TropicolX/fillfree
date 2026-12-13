@@ -15,7 +15,7 @@ import { showToast } from '../../ui/components/Toast';
 import shell from '../shell.module.css';
 import {
   ADD_CALENDAR,
-  ADDED,
+  addedWords,
   ADDRESS_ELSEWHERE,
   ADDRESS_HELP,
   ADDRESS_LABEL,
@@ -68,7 +68,8 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
   const typing = useRef('');
   const [wrong, setWrong] = useState<Said>();
   const [reading, setReading] = useState(false);
-  const [added, setAdded] = useState(false);
+  // What adding one found, said once it's added.
+  const [added, setAdded] = useState<string>();
   const [unsaved, setUnsaved] = useState(false);
   const [now, setNow] = useState(Date.now);
   const form = useRef<HTMLFormElement>(null);
@@ -110,7 +111,7 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
   const submit = () => {
     if (reading) return;
     form.current?.querySelector('input')?.focus();
-    setAdded(false);
+    setAdded(undefined);
     const address = addressOf(typed);
     if (address === undefined) {
       setWrong({ words: NOT_AN_ADDRESS });
@@ -134,7 +135,7 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
             setTyped('');
           }
           setNow(Date.now());
-          setAdded(true);
+          setAdded(addedWords(result.found));
           if (full) title.current?.focus();
         },
         () => {
@@ -177,7 +178,7 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
 
   const drop = (calendar: CalendarShown) => {
     setUnsaved(false);
-    setAdded(false);
+    setAdded(undefined);
     remove(calendar.id).then(
       (removed) => {
         setShown((was) =>
@@ -248,7 +249,7 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
                     typing.current = value;
                     setTyped(value);
                     setWrong(undefined);
-                    setAdded(false);
+                    setAdded(undefined);
                   }}
                   {...(wrong === undefined ? {} : { error: wrong.words })}
                 />
@@ -268,7 +269,7 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
             </form>
           )}
           <p role="status" className={styles['said']}>
-            {added ? ADDED : ''}
+            {added}
           </p>
           {unsaved && (
             <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />

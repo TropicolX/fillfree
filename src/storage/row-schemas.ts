@@ -6,6 +6,7 @@ import { Job } from '../jobs/job';
 import { KeptRead } from '../jobs/fit/kept-reads';
 import { KeptPosting } from '../jobs/postings';
 import { KeptLetter } from '../letters/kept-letters';
+import { KeptInterview } from '../calendars/kept-interviews';
 import { Profile } from '../profiles/profile';
 import { QueueItem } from '../queue/item';
 import { KeptTailoring } from '../tailoring/kept-tailorings';
@@ -40,6 +41,7 @@ export const ROW_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   reads: KeptRead,
   tailorings: KeptTailoring,
   letters: KeptLetter,
+  interviews: KeptInterview,
   records: ApplicationRecord,
   queue: QueueItem,
   changes: DraftChange,

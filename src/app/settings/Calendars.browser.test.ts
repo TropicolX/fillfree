@@ -120,13 +120,16 @@ describe('settings’ “Calendars”', () => {
     expect(vi.mocked(service.add).mock.calls[0]?.[0].href).toBe(
       'https://calendar.google.com/calendar/ical/k/basic.ics',
     );
-    answer({ added: calendar('new', 'Kofi Asante · calendar.google.com', { readAt: Date.now() }) });
+    answer({
+      added: calendar('new', 'Kofi Asante · calendar.google.com', { readAt: Date.now() }),
+      found: 2,
+    });
 
     await expect.element(rows()).toHaveLength(1);
     await expect
       .element(rows().first())
       .toHaveTextContent('Kofi Asante · calendar.google.comRead just nowRemove');
-    await expect.element(page.getByRole('status')).toHaveTextContent('Added.');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Added. 2 interviews found.');
     await expect.element(field()).toHaveValue('');
     await expect.element(field()).toHaveFocus();
     await expect.element(addButton()).toBeEnabled();

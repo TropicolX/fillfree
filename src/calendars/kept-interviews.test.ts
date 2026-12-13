@@ -1,0 +1,154 @@
+import 'fake-indexeddb/auto';
+import { Dexie } from 'dexie';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AppDb } from '../storage/db';
+import { finding } from './find';
+import { KeptInterviews, type KeptInterview } from './kept-interviews';
+
+/* The interviews kept from the person's calendars, over a database of their own. */
+
+const opened: AppDb[] = [];
+afterEach(async () => {
+  for (const db of opened.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
+});
+
+const fresh = () => {
+  const db = new AppDb(crypto.randomUUID());
+  opened.push(db);
+  return db;
+};
+
+const HOUR = 3_600_000;
+const NOW = Date.UTC(2026, 11, 10, 9);
+
+const interview = (
+  calendarId: string,
+  uid: string,
+  start: number,
+): Omit<KeptInterview, 'foundAt'> => ({
+  uid,
+  calendarId,
+  recordId: 'record-1',
+  title: `Interview ${uid}`,
+  start,
+  end: start + HOUR,
+  place: '',
+  people: [],
+});
+
+describe('keeping what a calendar’s read found', () => {
+  it('keeps what it found, takes away what it found before and doesn’t now, and keeps the rest', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const window = [NOW - 30 * 24 * HOUR, NOW + 180 * 24 * HOUR] as const;
+    const old = interview('calendar-1', 'old', NOW - 60 * 24 * HOUR);
+    const moved = interview('calendar-1', 'moved', NOW + 24 * HOUR);
+    const cancelled = interview('calendar-1', 'cancelled', NOW + 48 * HOUR);
+    const elsewhere = interview('calendar-2', 'elsewhere', NOW + 24 * HOUR);
+    await kept.keep('calendar-1', [old, moved, cancelled], 0, Infinity, NOW - 90 * 24 * HOUR);
+    await kept.keep('calendar-2', [elsewhere], ...window, NOW - HOUR);
+
+    const later = { ...moved, start: NOW + 72 * HOUR, end: NOW + 73 * HOUR };
+    await kept.keep('calendar-1', [later], ...window, NOW);
+
+    const rows = await db.interviews.orderBy('uid').toArray();
+    expect(rows.map(({ calendarId, uid }) => `${calendarId} ${uid}`)).toEqual([
+      'calendar-2 elsewhere',
+      'calendar-1 moved',
+      'calendar-1 old',
+    ]);
+    // Moved, kept from when it was first found; one older than the read, as it was.
+    expect(rows[1]).toMatchObject({ start: later.start, foundAt: NOW - 90 * 24 * HOUR });
+    expect(rows[2]).toMatchObject({ start: old.start });
+  });
+
+  it('keeps an event once when another calendar has it, as one removed and added again does', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep('calendar-1', [interview('calendar-1', 'one', NOW)], 0, Infinity, NOW - HOUR);
+
+    await kept.keep('calendar-2', [interview('calendar-2', 'one', NOW)], 0, Infinity, NOW);
+
+    expect(await db.interviews.toArray()).toEqual([
+      expect.objectContaining({ uid: 'one', calendarId: 'calendar-2', foundAt: NOW - HOUR }),
+    ]);
+  });
+});
+
+describe('finding a calendar’s interviews', () => {
+  it('matches its events to the applications on the board, leaving the person out of who’s in them', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const find = finding({
+      records: {
+        list: () =>
+          Promise.resolve([
+            {
+              id: 'record-1',
+              createdAt: 1,
+              title: 'Deck Officer',
+              company: 'Harbourline',
+              stage: 'applied',
+              moves: [],
+              contacts: [],
+            },
+          ]),
+      },
+      profiles: {
+        list: () =>
+          Promise.resolve([{ contact: { email: ' Ines@Example.com ' } }, { contact: {} }]),
+      },
+      kept,
+      now: () => NOW,
+    });
+    const people = [
+      { email: 'ines@example.com' },
+      { email: 'ines.marlow@example.com' },
+      { email: 'ato.kwarteng@harbourline.example' },
+    ];
+
+    const found = await find(
+      'calendar-1',
+      {
+        name: 'ines.marlow@example.com',
+        busyOnly: false,
+        events: [
+          {
+            uid: 'one',
+            title: 'Harbourline interview',
+            start: NOW + HOUR,
+            end: NOW + 2 * HOUR,
+            place: '',
+            notes: '',
+            people,
+          },
+          {
+            uid: 'two',
+            title: 'Dentist',
+            start: NOW,
+            end: NOW + HOUR,
+            place: '',
+            notes: '',
+            people: [],
+          },
+        ],
+      },
+      0,
+      Infinity,
+    );
+
+    expect(found).toBe(1);
+    expect(await db.interviews.toArray()).toEqual([
+      expect.objectContaining({
+        uid: 'one',
+        calendarId: 'calendar-1',
+        recordId: 'record-1',
+        people: ['ato.kwarteng@harbourline.example'],
+        foundAt: NOW,
+      }),
+    ]);
+  });
+});

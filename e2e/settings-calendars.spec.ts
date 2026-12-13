@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { readStore } from './storage';
+import { putRecord, readStore } from './storage';
 
 /* Settings' "Calendars" (SPEC 4.12), in the built extension, over a stand-in calendar site. */
 
@@ -8,6 +8,10 @@ test.use({ grantedSites: ['https://calendar.harbourline.example/*'] });
 const SITE = 'https://calendar.harbourline.example';
 const ADDRESS = `${SITE}/ical/ama/private-k3y/basic.ics`;
 
+/** A time as an iCal file writes it in UTC: "20261218T140000Z". */
+const utc = (at: number) => `${new Date(at).toISOString().slice(0, 19).replace(/[-:]/gu, '')}Z`;
+const IN_A_WEEK = Date.now() + 7 * 86_400_000;
+
 const CALENDAR = [
   'BEGIN:VCALENDAR',
   'VERSION:2.0',
@@ -15,14 +19,37 @@ const CALENDAR = [
   'BEGIN:VEVENT',
   'UID:deck-officer@harbourline.example',
   'SUMMARY:Deck officer interview, Harbourline',
-  'DTSTART:20261218T140000Z',
-  'DTEND:20261218T144500Z',
+  `DTSTART:${utc(IN_A_WEEK)}`,
+  `DTEND:${utc(IN_A_WEEK + 45 * 60_000)}`,
+  'ORGANIZER;CN=Ato Kwarteng:mailto:ato.kwarteng@harbourline.example',
+  'END:VEVENT',
+  'BEGIN:VEVENT',
+  'UID:dentist@calendar.example',
+  'SUMMARY:Dentist',
+  `DTSTART:${utc(IN_A_WEEK)}`,
+  `DTEND:${utc(IN_A_WEEK + 30 * 60_000)}`,
   'END:VEVENT',
   'END:VCALENDAR',
   '',
 ].join('\r\n');
 
-test('a calendar is added by its private address, kept apart from settings, and removed with Undo', async ({
+/** An application past Saved at the calendar's company. */
+const APPLICATION = {
+  id: 'record-1',
+  createdAt: 1,
+  updatedAt: 1,
+  title: 'Deck Officer',
+  company: 'Harbourline',
+  stage: 'applied',
+  moves: [],
+  documents: [],
+  answers: [],
+  notes: '',
+  steps: [],
+  contacts: [],
+};
+
+test('a calendar is added by its private address, kept apart from settings, removed with Undo, and added again with its interview kept once', async ({
   page,
   context,
   extensionId,
@@ -45,6 +72,7 @@ test('a calendar is added by its private address, kept apart from settings, and 
     );
   });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
   const section = page.getByRole('region', { name: 'Calendars' });
   const field = section.getByRole('textbox', { name: 'Private address' });
 
@@ -61,7 +89,7 @@ test('a calendar is added by its private address, kept apart from settings, and 
   await section.getByRole('button', { name: 'Add calendar' }).click();
   const rows = section.getByRole('list', { name: 'Your calendars' }).getByRole('listitem');
   await expect(rows).toHaveText(['Ama Mensah · calendar.harbourline.exampleRead just nowRemove']);
-  await expect(section.getByRole('status')).toHaveText('Added.');
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
   await expect(field).toHaveValue('');
   await expect(field).toBeFocused();
   expect(asked.map(({ url }) => url)).toEqual([`${SITE}/signin`, ADDRESS]);
@@ -85,6 +113,10 @@ test('a calendar is added by its private address, kept apart from settings, and 
   });
   expect(settings).toContain('calendar.harbourline.example');
   expect(settings).not.toContain('private-k3y');
+  // The interview, kept with its application; the dentist isn't kept.
+  expect(await readStore(page, 'fillfree', 'interviews')).toEqual([
+    'deck-officer@harbourline.example',
+  ]);
 
   // Kept: there after the page loads again.
   await page.reload();
@@ -98,4 +130,16 @@ test('a calendar is added by its private address, kept apart from settings, and 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(rows).toHaveCount(1);
   expect(await readStore(page, 'fillfree-secrets', 'secrets')).toHaveLength(1);
+
+  // Removed and added again by its address: its interview is still kept once.
+  await section
+    .getByRole('button', { name: 'Remove Ama Mensah · calendar.harbourline.example' })
+    .click();
+  await expect(rows).toHaveCount(0);
+  await field.fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+  expect(await readStore(page, 'fillfree', 'interviews')).toEqual([
+    'deck-officer@harbourline.example',
+  ]);
 });

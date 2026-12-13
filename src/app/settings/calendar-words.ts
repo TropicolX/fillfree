@@ -7,7 +7,6 @@ export const ADDRESS_HELP =
   'In Google Calendar: Settings, your calendar, then “Secret address in iCal format”. In Outlook: Settings, Calendar, Shared calendars, publish it with “Can view titles and locations”, then its ICS link.';
 export const ADD_CALENDAR = 'Add calendar';
 export const READING = 'Reading it…';
-export const ADDED = 'Added.';
 export const REMOVED = 'Calendar removed.';
 /** Undo, once five calendars are added again: no code, as nothing went wrong. */
 export const STAYS_REMOVED = 'Five calendars are added already, so it stays removed.';
@@ -33,4 +32,15 @@ export function readWords(readAt: number | undefined, now: number): string {
   if (ago < HOUR) return `Read ${count(Math.floor(ago / MINUTE), 'minute')} ago`;
   if (ago < DAY) return `Read ${count(Math.floor(ago / HOUR), 'hour')} ago`;
   return `Read ${count(Math.floor(ago / DAY), 'day')} ago`;
+}
+
+/**
+ * What adding a calendar found: "Added. 2 interviews found.", or "Added." alone where its
+ * interviews couldn't be kept, as the next read finds them.
+ */
+export function addedWords(found: number | undefined): string {
+  if (found === undefined) return 'Added.';
+  return found === 0
+    ? 'Added. No interviews in it yet.'
+    : `Added. ${count(found, 'interview')} found.`;
 }

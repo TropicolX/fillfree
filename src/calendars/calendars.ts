@@ -3,6 +3,7 @@ import { registerSecret } from '../lib/redact';
 import { sitePattern } from '../permissions/access';
 import type { SecretStore } from '../secrets/secret-store';
 import type { SettingsRepository } from '../storage/settings';
+import type { FindInterviews } from './find';
 import { readCalendar, type CalendarRead } from './ical';
 import { MOST_CALENDARS, type CalendarSetting } from './setting';
 
@@ -27,7 +28,8 @@ export type CalendarProblem = 'refused' | 'unreached' | 'notCalendar' | 'busyOnl
 export type CalendarShown = CalendarSetting & { missing: boolean };
 
 export type Added =
-  | { added: CalendarShown }
+  /** `found`: how many interviews it has for applications on the board, where they were kept. */
+  | { added: CalendarShown; found?: number }
   | { already: true }
   /** Five are kept already: another of fillfree's pages may have added one meanwhile. */
   | { full: true }
@@ -63,6 +65,8 @@ export interface CalendarDeps {
     remove(permissions: { origins: string[] }): Promise<boolean>;
   };
   fetch: (url: string, init: RequestInit) => Promise<Response>;
+  /** Finds and keeps the interviews in a calendar's read. */
+  found: FindInterviews;
   now: () => number;
   newId: () => string;
 }
@@ -109,7 +113,11 @@ export function calendars(deps: CalendarDeps): Calendars {
   const { settings, secrets, permissions } = deps;
 
   /** What the calendar at an address says now, or why it can't be read. */
-  async function readAt(address: URL): Promise<CalendarRead | CalendarProblem> {
+  async function readAt(
+    address: URL,
+    from: number,
+    to: number,
+  ): Promise<CalendarRead | CalendarProblem> {
     const response = await deps
       .fetch(address.href, {
         credentials: 'omit',
@@ -125,8 +133,7 @@ export function calendars(deps: CalendarDeps): Calendars {
       logger.warn('Calendars: a calendar’s site answered', address.host, response.status);
       return 'unreached';
     }
-    const now = deps.now();
-    const read = readCalendar(await response.text(), now - READ_BACK, now + READ_AHEAD);
+    const read = readCalendar(await response.text(), from, to);
     if (read === undefined) {
       logger.warn(
         'Calendars: an address wasn’t a calendar',
@@ -176,9 +183,10 @@ export function calendars(deps: CalendarDeps): Calendars {
     const addresses = await Promise.all(kept.map(({ id }) => secrets.get(secretName(id))));
     if (addresses.includes(address.href)) return { already: true };
     if (kept.length >= MOST_CALENDARS) return { full: true };
-    const read = await readAt(address);
-    if (typeof read === 'string') return { problem: read, site };
     const now = deps.now();
+    const [from, to] = [now - READ_BACK, now + READ_AHEAD];
+    const read = await readAt(address, from, to);
+    if (typeof read === 'string') return { problem: read, site };
     const calendar: CalendarSetting = {
       id: deps.newId(),
       site,
@@ -187,7 +195,12 @@ export function calendars(deps: CalendarDeps): Calendars {
       readAt: now,
     };
     if (!(await keep(calendar, address.href))) return { full: true };
-    return { added: { ...calendar, missing: false } };
+    // Added, whatever comes of its interviews: the next read finds them again.
+    const found = await deps.found(calendar.id, read, from, to).catch((error: unknown) => {
+      logger.warn('Calendars: an added calendar’s interviews weren’t kept', error);
+      return undefined;
+    });
+    return { added: { ...calendar, missing: false }, ...(found === undefined ? {} : { found }) };
   }
 
   return {
