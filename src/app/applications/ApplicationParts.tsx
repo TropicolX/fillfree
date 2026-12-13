@@ -8,7 +8,8 @@ import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
 import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
-import { type Checklist, Interviews, type ReadyHere } from './Interviews';
+import type { Checklist } from './GetReady';
+import { Interviews, type ReadyHere } from './Interviews';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
 import type { PostingPeople, SiteLook } from './people-reads';
@@ -65,13 +66,7 @@ export function ApplicationParts({
     if (opened === 'told' && read) toTold();
   }, [opened, read]);
   const ready: ReadyHere | undefined =
-    checklist === undefined
-      ? undefined
-      : {
-          told: toTold,
-          tick: (uid, step, on) => checklist.tick(uid, step, on),
-          add: (uid, words) => checklist.addStep(uid, words),
-        };
+    checklist === undefined ? undefined : { told: toTold, checklist };
   return (
     <div className={styles['parts']}>
       <Part title="Next steps">
