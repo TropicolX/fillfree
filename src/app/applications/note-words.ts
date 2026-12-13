@@ -40,3 +40,9 @@ export const WRITING_NOTE = 'Writing it…';
 
 /** Under the note's buttons, once it's written. */
 export const SENT_FROM_GMAIL = 'Nothing is sent until you send it from Gmail.';
+
+/** Copies the message, their edits in it: named for what it copies, beside two fields. */
+export const COPY_MESSAGE = 'Copy message';
+
+/** The page's toast, once the message is on the clipboard. */
+export const MESSAGE_COPIED = 'Message copied.';
