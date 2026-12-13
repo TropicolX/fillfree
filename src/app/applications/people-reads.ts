@@ -101,7 +101,8 @@ export type SiteLook = { read: true; people: Found[] } | { read: false; refused:
  * Looking for people on a company's site (`peopleOnSite`), at the person's press: the browser is
  * asked for the site first, before anything is awaited, as it asks only while it handles a press;
  * and only with a yes is it read. A site read is kept for the visit; one that fails is logged and
- * read again at the next press.
+ * read again at the next press. A browser that can't ask (the press no longer its own, say) is a
+ * read that failed.
  */
 export function lookingOnSites({
   access,
@@ -112,19 +113,25 @@ export function lookingOnSites({
 }): (site: Site) => Promise<SiteLook> {
   const reads = new Map<string, Promise<Found[]>>();
   return (site) =>
-    access.requestDomain(site.domain).then(async (allowed): Promise<SiteLook> => {
-      if (!allowed) return { read: false, refused: true };
-      let reading = reads.get(site.domain);
-      if (reading === undefined) {
-        reading = peopleOnSite(site, send);
-        reads.set(site.domain, reading);
-      }
-      try {
-        return { read: true, people: await reading };
-      } catch (error) {
-        reads.delete(site.domain);
-        logger.warn('Applications: a company’s site wasn’t read for people', error);
+    access.requestDomain(site.domain).then(
+      async (allowed): Promise<SiteLook> => {
+        if (!allowed) return { read: false, refused: true };
+        let reading = reads.get(site.domain);
+        if (reading === undefined) {
+          reading = peopleOnSite(site, send);
+          reads.set(site.domain, reading);
+        }
+        try {
+          return { read: true, people: await reading };
+        } catch (error) {
+          reads.delete(site.domain);
+          logger.warn('Applications: a company’s site wasn’t read for people', error);
+          return { read: false, refused: false };
+        }
+      },
+      (error: unknown): SiteLook => {
+        logger.warn('Applications: the browser couldn’t ask for a company’s site', error);
         return { read: false, refused: false };
-      }
-    });
+      },
+    );
 }

@@ -186,6 +186,19 @@ describe('looking for people on a company’s site', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('reads nothing where the browser can’t ask for the site, which is logged', async () => {
+    const send = vi.fn<typeof fetch>();
+    const look = lookingOnSites({
+      access: { requestDomain: () => Promise.reject(new Error('This needs a user gesture.')) },
+      send,
+    });
+    expect(await look(SITE)).toEqual({ read: false, refused: false });
+    expect(logged).toEqual([
+      { level: 'warn', message: 'Applications: the browser couldn’t ask for a company’s site' },
+    ]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('reads the site once a visit, and again after a read that failed, which is logged', async () => {
     const send = vi
       .fn<typeof fetch>()

@@ -594,7 +594,7 @@ export const NAMED_ERRORS = {
   sitePeopleUnread: {
     code: 'E603',
     cause:
-      'Looking for people on a company’s own site gave nothing: its home page couldn’t be fetched, or wasn’t a web page on the site.',
+      'Looking for people on a company’s own site gave nothing: the browser couldn’t ask for the site, or its home page couldn’t be fetched or wasn’t a web page on the site.',
     words: (domain) => `fillfree couldn’t read ${domain}. Try again.`,
   },
 } as const satisfies Readonly<Record<string, NamedErrorEntry>>;
