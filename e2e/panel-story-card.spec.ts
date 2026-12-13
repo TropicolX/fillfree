@@ -73,7 +73,6 @@ async function atTheStoryCard(
 
 test.use({ grantedSites: [API_SITES.anthropic] });
 
-/** Tells the card the story, from its spark to the end of its gaps. */
 /**
  * Waits for the facts their AI heard. The step shows "Reading your story back…" until then, and
  * the facts come in above Skip, moving it: a press aimed at it while they come is lost.
@@ -82,6 +81,7 @@ async function factsHeard(card: Locator): Promise<void> {
   await expect(card.getByRole('list', { name: 'What I heard' })).toBeVisible();
 }
 
+/** Tells the card the story, from its spark to the end of its gaps. */
 async function tell(panel: Page) {
   const card = cardIn(panel);
   await card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
