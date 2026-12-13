@@ -1,10 +1,11 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { MOST_NOTES } from '../../tracker/record';
 import { Field } from '../../ui/components/Field';
 import type { ApplicationChanges } from './application-changes';
+import { useKeptAsTyped } from './use-kept-as-typed';
 import styles from './application.module.css';
 
 /*
@@ -13,9 +14,6 @@ import styles from './application.module.css';
  * once as they leave the box, as the page is hidden, and as they leave the page. Where it can't
  * be, their words stay in the box and a line under it says so, with its code, until it's kept.
  */
-
-/** How long after the last key their notes are kept, in milliseconds. */
-export const KEEP_AFTER = 1_000;
 
 export function Notes({
   id,
@@ -30,24 +28,10 @@ export function Notes({
   /** The part's title, which names the box. */
   labelledBy: string;
 }) {
-  const [typed, setTyped] = useState(notes);
-  const [unsaved, setUnsaved] = useState(false);
   const shown = useContext(ShownAt);
-  /** What's typed and not yet kept, waiting for the keys to stop. */
-  const waiting = useRef<{ notes: string; timer: number } | undefined>(undefined);
-  /** How many saves were asked for, so only the last one's ending is said. */
-  const asked = useRef(0);
-
-  const keep = useCallback(() => {
-    const now = waiting.current;
-    if (now === undefined) return;
-    clearTimeout(now.timer);
-    waiting.current = undefined;
-    asked.current += 1;
-    const mine = asked.current;
-    void changes
-      .note(id, now.notes)
-      .then(
+  const save = useCallback(
+    (words: string) =>
+      changes.note(id, words).then(
         (kept) => {
           if (!kept) logger.error('Applications: notes weren’t saved, as the application is gone');
           return kept;
@@ -56,26 +40,10 @@ export function Notes({
           logger.error('Applications: an application’s notes couldn’t be saved', error);
           return false;
         },
-      )
-      .then((kept) => {
-        if (mine !== asked.current) return;
-        setUnsaved(!kept);
-        // Tried again as they leave the box or the page, unless they've typed more since.
-        if (!kept) waiting.current ??= { notes: now.notes, timer: 0 };
-      });
-  }, [changes, id]);
-
-  // Kept at once as the page is hidden, which may be the last it runs, and as it's left.
-  useEffect(() => {
-    const hidden = () => {
-      if (document.visibilityState === 'hidden') keep();
-    };
-    document.addEventListener('visibilitychange', hidden);
-    return () => {
-      document.removeEventListener('visibilitychange', hidden);
-      keep();
-    };
-  }, [keep]);
+      ),
+    [changes, id],
+  );
+  const { typed, type, keep, unsaved } = useKeptAsTyped(notes, save);
 
   return (
     <>
@@ -85,11 +53,7 @@ export function Notes({
         value={typed}
         maxLength={MOST_NOTES}
         {...(unsaved ? {} : { help: 'Saved as you type.' })}
-        onChange={(value) => {
-          setTyped(value);
-          if (waiting.current !== undefined) clearTimeout(waiting.current.timer);
-          waiting.current = { notes: value, timer: window.setTimeout(keep, KEEP_AFTER) };
-        }}
+        onChange={type}
         onBlur={keep}
       />
       {unsaved && (

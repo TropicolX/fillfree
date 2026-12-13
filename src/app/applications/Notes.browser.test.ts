@@ -9,7 +9,8 @@ import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { ApplicationChanges } from './application-changes';
-import { KEEP_AFTER, Notes } from './Notes';
+import { Notes } from './Notes';
+import { KEEP_AFTER } from './use-kept-as-typed';
 
 /* An application's notes on its page, saved as they're typed, over a made-up application. */
 
@@ -80,6 +81,20 @@ describe('an application’s notes', () => {
 
     await userEvent.type(box(), 'Called back');
     await wait(KEEP_AFTER / 2);
+    expect(note).not.toHaveBeenCalled();
+    await expect
+      .poll(() => note.mock.calls, { timeout: KEEP_AFTER * 3 })
+      .toEqual([['a1', 'Called back']]);
+  });
+
+  it('puts the save off while they type on, to a second after their last key', async () => {
+    const note = show();
+
+    await userEvent.type(box(), 'Called');
+    await wait(KEEP_AFTER * 0.7);
+    await userEvent.keyboard(' back');
+    await wait(KEEP_AFTER * 0.5);
+    // Over a second since the first key, half of one since the last.
     expect(note).not.toHaveBeenCalled();
     await expect
       .poll(() => note.mock.calls, { timeout: KEEP_AFTER * 3 })
