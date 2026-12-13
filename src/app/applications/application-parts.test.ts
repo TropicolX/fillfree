@@ -24,6 +24,31 @@ describe('who sent it, and when', () => {
 });
 
 describe('what happened to it', () => {
+  it('has each interview they said how it went, on its day, in its place among the rest', () => {
+    const record = {
+      createdAt: at(12),
+      sentAt: at(10),
+      sentBy: 'person' as const,
+      moves: [{ to: 'interviewing' as const, at: at(4) }],
+    };
+
+    expect(
+      historyOf(record, [
+        { start: at(5), went: 'well' },
+        { start: at(2), went: 'unsure' },
+        { start: at(1) },
+        { start: at(3), went: 'badly' },
+      ]),
+    ).toEqual([
+      { words: 'Interview: not sure', at: at(2) },
+      { words: 'Interview: went badly', at: at(3) },
+      { words: 'Moved to Interviewing', at: at(4) },
+      { words: 'Interview: went well', at: at(5) },
+      { words: 'Applied', at: at(10) },
+      { words: 'Saved', at: at(12) },
+    ]);
+  });
+
   it('is each move, its sending by fillfree and its saving, the latest first', () => {
     expect(
       historyOf({

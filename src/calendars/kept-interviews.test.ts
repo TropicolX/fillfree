@@ -392,6 +392,45 @@ describe('“Get ready”', () => {
   });
 });
 
+describe('“How did it go?”', () => {
+  it('keeps how it went, the last said, through later reads and a move to another application', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const found = interview('calendar-1', 'found', NOW - 2 * HOUR);
+    await kept.keep('calendar-1', [found], 0, Infinity, NOW);
+
+    expect(await kept.rate('found', 'unsure')).toBe(true);
+    expect(await kept.rate('found', 'well')).toBe(true);
+    // Said again as it was, it's still kept.
+    expect(await kept.rate('found', 'well')).toBe(true);
+    expect((await db.interviews.get('found'))?.went).toBe('well');
+
+    await kept.choose('found', 'record-2');
+    expect(await db.interviews.get('found')).toMatchObject({ recordId: 'record-2', went: 'well' });
+    // Read again, retitled, it keeps how it went.
+    await kept.keep('calendar-1', [{ ...found, title: 'Final interview' }], 0, Infinity, NOW);
+    expect(await db.interviews.get('found')).toMatchObject({
+      title: 'Final interview',
+      went: 'well',
+    });
+  });
+
+  it('says so where it’s gone, as a read took it off meanwhile', async () => {
+    const kept = new KeptInterviews(fresh());
+
+    expect(await kept.rate('gone', 'badly')).toBe(false);
+  });
+
+  it('refuses words it doesn’t offer', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep('calendar-1', [interview('calendar-1', 'found', NOW)], 0, Infinity, NOW);
+    await db.interviews.update('found', { went: 'brilliantly' as never });
+
+    expect(await kept.forRecord('record-1')).toEqual([]);
+  });
+});
+
 describe('finding a calendar’s interviews', () => {
   it('matches its events to the applications on the board, leaving the person out of who’s in them', async () => {
     const db = fresh();

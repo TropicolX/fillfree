@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
-import type { Checklist } from './GetReady';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
@@ -23,6 +22,7 @@ import { type Card, cardOf } from './board';
 import type { Moving } from './board-moves';
 import type { PostingPeople, SiteLook } from './people-reads';
 import { timeWords } from './interview-words';
+import type { CardChanges } from './Interviews';
 import type { Found } from './posting-people';
 import type { Site } from '../../research/site';
 import type { QueueActions } from './queue-actions';
@@ -144,12 +144,12 @@ function show({
   people,
   look,
   interviews,
-  checklist,
+  interviewChanges,
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
   interviews?: (id: string) => Live<readonly KeptInterview[]>;
-  checklist?: Checklist;
+  interviewChanges?: CardChanges;
   moving?: Moving;
   changes?: ApplicationChanges;
   people?: (opened: Opened) => Promise<PostingPeople>;
@@ -181,7 +181,7 @@ function show({
           ...(people !== undefined && { people }),
           ...(look !== undefined && { look }),
           ...(interviews !== undefined && { interviews }),
-          ...(checklist !== undefined && { checklist }),
+          ...(interviewChanges !== undefined && { interviewChanges }),
         }),
       ),
     );
@@ -1103,12 +1103,13 @@ describe('an application’s interviews on its page', () => {
     show({
       records: [record('a1', { contacts: [AMA], answers }), PILOT],
       interviews: () => found.live,
-      checklist: {
+      interviewChanges: {
         tick,
         addStep: unused,
         editStep: unused,
         deleteStep: unused,
         restoreStep: unused,
+        rate: unused,
       },
     });
 
@@ -1151,12 +1152,13 @@ describe('an application’s interviews on its page', () => {
     show({
       records: withAma,
       interviews: () => found.live,
-      checklist: {
+      interviewChanges: {
         tick: unused,
         addStep,
         editStep: unused,
         deleteStep: unused,
         restoreStep: unused,
+        rate: unused,
       },
     });
 
@@ -1167,6 +1169,57 @@ describe('an application’s interviews on its page', () => {
 
     expect(addStep).toHaveBeenCalledWith('tomorrow', 'Print the portfolio');
     await expect.element(card.getByRole('checkbox', { name: 'Print the portfolio' })).toBeVisible();
+  });
+
+  it('asks “How did it go?” on one past, keeping a choice as it’s made, and its history has a line for each one said', async () => {
+    location.hash = '#/applications/a1';
+    const FIRST = interview('first', {
+      title: 'First chat',
+      start: at(5, 9),
+      end: at(5, 9, 30),
+      went: 'well',
+    });
+    const found = changing<readonly KeptInterview[]>([TOMORROW, SCREEN, FIRST]);
+    const rate = vi.fn<KeptInterviews['rate']>((uid, went) => {
+      found.set(found.live.value().map((each) => (each.uid === uid ? { ...each, went } : each)));
+      return Promise.resolve(true);
+    });
+    show({
+      records: withAma,
+      interviews: () => found.live,
+      interviewChanges: {
+        tick: unused,
+        addStep: unused,
+        editStep: unused,
+        deleteStep: unused,
+        restoreStep: unused,
+        rate,
+      },
+    });
+
+    const phone = part('Interviews').getByRole('listitem').filter({ hasText: 'Phone screen' });
+    await phone.getByText('Not sure').click();
+
+    expect(rate).toHaveBeenCalledWith('screen', 'unsure');
+    await expect.element(phone.getByRole('radio', { name: 'Not sure' })).toBeChecked();
+    // One said before this visit says it, with "Change".
+    const first = part('Interviews').getByRole('listitem').filter({ hasText: 'First chat' });
+    await expect.element(first.getByRole('button', { name: 'Change how it went' })).toBeVisible();
+    expect(first.getByRole('radiogroup').elements()).toHaveLength(0);
+    expect(first.element().textContent).toContain('Went wellChange');
+    const tomorrow = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
+    expect(tomorrow.getByRole('radiogroup').elements()).toHaveLength(0);
+    expect(
+      part('History')
+        .getByRole('listitem')
+        .elements()
+        .map((each) => each.textContent),
+    ).toEqual([
+      `Interview: not sure ${shortDay(SCREEN.start, NOW)}`,
+      `Interview: went well ${shortDay(FIRST.start, NOW)}`,
+      `Sent by fillfree ${shortDay(SENT, NOW)}`,
+      `Saved ${shortDay(NOW - 12 * DAY, NOW)}`,
+    ]);
   });
 
   it('opened at “What you told them”, brings that part in with focus on its heading once it’s read, and only then', async () => {

@@ -5,8 +5,9 @@ import { Button } from '../../ui/components/Button';
 import { Select } from '../../ui/components/Select';
 import parts from '../applications/application.module.css';
 import { applicationWords } from '../applications/due-steps';
-import { type Checklist, readyFor } from '../applications/GetReady';
-import { InterviewCard } from '../applications/Interviews';
+import { readyFor } from '../applications/GetReady';
+import { ratingFor } from '../applications/HowItWent';
+import { type CardChanges, InterviewCard } from '../applications/Interviews';
 import { hrefOf } from '../router';
 import type { Listed, Named } from './interviews-read';
 
@@ -27,7 +28,7 @@ export function OnTheBoard({
   onOpen,
   onMove,
   onClose,
-  checklist,
+  changes,
 }: {
   title: string;
   /** In the order they're shown. */
@@ -43,8 +44,8 @@ export function OnTheBoard({
   onMove: (listed: Listed, application: Named) => void;
   /** Its list closed, after a move or without one. */
   onClose: () => void;
-  /** What changes a card's "Get ready". */
-  checklist: Checklist;
+  /** What changes a card: its "Get ready", and how it went. */
+  changes: CardChanges;
 }) {
   const named = useId();
   return (
@@ -71,8 +72,9 @@ export function OnTheBoard({
               ready={readyFor(
                 interview,
                 `${hrefOf('applications', application.id)}?focus=told`,
-                checklist,
+                changes,
               )}
+              rating={ratingFor(interview, changes)}
               choice={
                 changing === interview.uid && (
                   <div className={parts['interviewChoice']}>
