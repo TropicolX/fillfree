@@ -61,9 +61,12 @@ export function InterviewCard({
   now: number;
   /** The application it's on, named under when it is, as a link to its page, off that page. */
   application?: Pick<Card, 'id' | 'title' | 'company'>;
-  /** Off the board, the application to put it on, above "Join the call". */
+  /** The application to put it on ("Which application?"), above "Join the call". */
   choice?: ReactNode;
-  /** What else it offers, after "Join the call" and in a row with it: "Not an interview". */
+  /**
+   * What else it offers, after "Join the call" and in a row with it: "Not an interview" or
+   * "Change application".
+   */
   more?: ReactNode;
 }) {
   const over = end <= now;

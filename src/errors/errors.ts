@@ -432,6 +432,18 @@ export const ERRORS = {
       'Undoing an event put on an application, on the Interviews page, didn’t take it off, so it stays on that application.',
     words: 'fillfree couldn’t take it off that application. Try again.',
   },
+  interviewUnmoved: {
+    code: 'E178',
+    cause:
+      'Another application was chosen in “Change application” on an interview on the Interviews page, and it wasn’t moved to it, so it stays where it was.',
+    words: 'fillfree couldn’t move it to that application. Try again.',
+  },
+  interviewNotMovedBack: {
+    code: 'E179',
+    cause:
+      'Undoing an interview’s move to another application, on the Interviews page, didn’t put it back on the one it was on.',
+    words: 'fillfree couldn’t move it back. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

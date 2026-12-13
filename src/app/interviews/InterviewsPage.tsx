@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import { ERRORS, type ErrorEntry, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -8,20 +8,21 @@ import { Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
-import parts from '../applications/application.module.css';
 import { applicationWords } from '../applications/due-steps';
-import { InterviewCard, shownOrder } from '../applications/Interviews';
+import { shownOrder } from '../applications/Interviews';
 import type { Live } from '../live';
 import { hrefOf } from '../router';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
 import styles from './interviews.module.css';
 import { NotOnYourBoard } from './NotOnYourBoard';
+import { OnTheBoard } from './OnTheBoard';
 
 /*
  * The Interviews page (SPEC 4.12; DESIGN 7, "Interviews"): every interview found in their
  * calendars, "Coming up", soonest first, then "Past", the last 30 days', latest first, each card
- * naming its application; then "Not on your board", those whose titles say they're interviews but
- * that name no application. A heading with nothing under it isn't shown.
+ * naming its application, which "Change application" changes; then "Not on your board", those
+ * whose titles say they're interviews but that name no application. A heading with nothing under
+ * it isn't shown.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,8 +33,8 @@ const PAST = 30 * DAY;
 export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
 
 /**
- * What's changed under "Not on your board": an event put on an application or dismissed, and
- * either put back with "Undo".
+ * What's changed on the page: an event put on an application, moved to another or dismissed, and
+ * each put back with "Undo".
  */
 export type InterviewChanges = Pick<
   KeptInterviews,
@@ -48,10 +49,14 @@ interface Follow {
   to: () => HTMLElement | null | undefined;
 }
 
-/** A card's "Which application?", its "Not an interview", and its application's link. */
+/**
+ * A card's "Which application?", its "Not an interview", its application's link, and its "Change
+ * application".
+ */
 const CHOOSE = 'button[aria-haspopup="listbox"]';
 const DISMISS = 'button[aria-label^="Not an interview"]';
 const OPEN = `a[href^="${hrefOf('applications')}/"]`;
+const CHANGE = 'button[aria-label^="Change application"]';
 
 /** The card that takes a card's place in its list, where it leaves it. */
 const placeOf = (uid: string, from: readonly KeptInterview[]) => {
@@ -61,6 +66,13 @@ const placeOf = (uid: string, from: readonly KeptInterview[]) => {
 
 const has = (unplaced: readonly KeptInterview[], uid: string) =>
   unplaced.some((each) => each.uid === uid);
+
+/** Whether an interview's on the given application; with none given, whether it's listed. */
+const listedOn = (listed: readonly Listed[], uid: string, recordId?: string) =>
+  listed.some(
+    ({ interview, application }) =>
+      interview.uid === uid && (recordId === undefined || application.id === recordId),
+  );
 
 export function InterviewsPage({
   interviews,
@@ -84,10 +96,16 @@ export function InterviewsPage({
   }, [readCalendars]);
   const page = useRef<HTMLDivElement>(null);
   const follow = useRef<Follow | undefined>(undefined);
-  /** A choice or a dismissal that wasn't kept, said under "Not on your board". */
-  const [failed, setFailed] = useState<ErrorEntry | undefined>(undefined);
+  /** A choice, a move or a dismissal that wasn't kept, said under the card's part. */
+  const [failed, setFailed] = useState<{ uid: string; error: ErrorEntry } | undefined>(undefined);
   /** The last thing on the page was dismissed: the empty state in its place takes the focus. */
   const [emptied, setEmptied] = useState(false);
+  /** The interview whose "Which application?" is open, from its "Change application". */
+  const [changing, setChanging] = useState<string | undefined>(undefined);
+
+  // Gone while it was open, as a read took it off: it isn't to open again by itself.
+  if (changing !== undefined && typeof read === 'object' && !listedOn(read.listed, changing))
+    setChanging(undefined);
 
   useLayoutEffect(() => {
     const want = follow.current;
@@ -157,7 +175,7 @@ export function InterviewsPage({
     } catch (error) {
       logger.error('Interviews: an event couldn’t be put on an application', error);
       follow.current = undefined;
-      setFailed(ERRORS.interviewUnplaced);
+      setFailed({ uid, error: ERRORS.interviewUnplaced });
       return;
     }
     setFailed(undefined);
@@ -190,7 +208,7 @@ export function InterviewsPage({
     } catch (error) {
       logger.error('Interviews: an event couldn’t be dismissed', error);
       follow.current = undefined;
-      setFailed(ERRORS.interviewUndismissed);
+      setFailed({ uid, error: ERRORS.interviewUndismissed });
       return;
     }
     setFailed(undefined);
@@ -211,6 +229,77 @@ export function InterviewsPage({
     showToast({ text: 'Dismissed.', undo });
   };
 
+  /** "Change application": its "Which application?" opens, its list open. */
+  const open = ({ interview }: Listed) => {
+    setChanging(interview.uid);
+  };
+
+  /**
+   * Its list closed: the field goes. The list gives the focus back to "Change application", which
+   * opened it, and a move takes it on to the application's link.
+   */
+  const close = () => {
+    setChanging(undefined);
+  };
+
+  /**
+   * Another chosen in "Which application?": the card names it, with focus on its link, and a
+   * toast whose "Undo" puts it back where it was. Where it can't be put back, the toast says so,
+   * and its "Undo" tries again.
+   */
+  const move = async (listed: Listed, application: Named) => {
+    const { interview } = listed;
+    const { uid } = interview;
+    // Where it's gone instead, as a read took it off meanwhile, the page's first heading.
+    follow.current = {
+      shows: (shown) => listedOn(shown.listed, uid, application.id) || !listedOn(shown.listed, uid),
+      to: () => on(uid, OPEN) ?? page.current?.querySelector<HTMLElement>('h2'),
+    };
+    let moved: boolean;
+    try {
+      moved = await changes.choose(uid, application.id);
+    } catch (error) {
+      logger.error('Interviews: an interview couldn’t be moved to another application', error);
+      follow.current = undefined;
+      setFailed({ uid, error: ERRORS.interviewUnmoved });
+      return;
+    }
+    setFailed(undefined);
+    // Gone already, as a read took it off: there's nothing to put back.
+    if (!moved) return;
+    const undo = async () => {
+      follow.current = {
+        shows: (shown) => listedOn(shown.listed, uid, listed.application.id),
+        to: () => on(uid, CHANGE),
+      };
+      try {
+        await changes.unchoose(uid, interview);
+      } catch (error) {
+        logger.error('Interviews: a moved interview couldn’t be moved back', error);
+        follow.current = undefined;
+        showToast({ text: withCode(ERRORS.interviewNotMovedBack), undo });
+      }
+    };
+    showToast({ text: `Moved to ${applicationWords(application)}.`, undo });
+  };
+
+  /** What's to be said under a part, where the card that failed is in it. */
+  const failedIn = (uids: readonly string[]) =>
+    failed !== undefined && uids.includes(failed.uid) ? failed.error : undefined;
+  const onBoard = (title: string, listed: readonly Listed[]) => (
+    <OnTheBoard
+      title={title}
+      listed={listed}
+      applications={read.applications}
+      now={current}
+      changing={changing}
+      failed={failedIn(listed.map(({ interview }) => interview.uid))}
+      onOpen={open}
+      onMove={(each, application) => void move(each, application)}
+      onClose={close}
+    />
+  );
+
   return (
     <>
       {coming.length === 0 && past.length === 0 && unplaced.length === 0 ? (
@@ -230,14 +319,14 @@ export function InterviewsPage({
         )
       ) : (
         <div ref={page} className={styles['page']}>
-          {coming.length > 0 && <Part title="Coming up" listed={coming} now={current} />}
-          {past.length > 0 && <Part title="Past" listed={past} now={current} />}
+          {coming.length > 0 && onBoard('Coming up', coming)}
+          {past.length > 0 && onBoard('Past', past)}
           {unplaced.length > 0 && (
             <NotOnYourBoard
               interviews={unplaced}
               applications={read.applications}
               now={current}
-              failed={failed}
+              failed={failedIn(unplaced.map(({ uid }) => uid))}
               onChoose={(interview, application) => void choose(interview, application)}
               onDismiss={(interview) => void dismiss(interview)}
             />
@@ -250,25 +339,3 @@ export function InterviewsPage({
 }
 
 const yet = <Highlighter size="title">yet.</Highlighter>;
-
-function Part({ title, listed, now }: { title: string; listed: readonly Listed[]; now: number }) {
-  const named = useId();
-  return (
-    <section className={parts['part']} aria-labelledby={named}>
-      <h2 id={named} tabIndex={-1} className={parts['partTitle']}>
-        {title}
-      </h2>
-      <ul className={parts['interviews']}>
-        {listed.map(({ interview, application, contacts }) => (
-          <InterviewCard
-            key={interview.uid}
-            interview={interview}
-            contacts={contacts}
-            now={now}
-            application={application}
-          />
-        ))}
-      </ul>
-    </section>
-  );
-}

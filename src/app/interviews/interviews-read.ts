@@ -28,8 +28,8 @@ export interface InterviewsRead {
   /** Those whose title only says they're interviews, on no application ("Not on your board"). */
   unplaced: readonly KeptInterview[];
   /**
-   * The applications past Saved, the most recently changed first, to put one of those on
-   * ("Which application?"); none while there are none to put.
+   * The applications past Saved, the most recently changed first, to put an interview on ("Which
+   * application?", "Change application"); none while there are no interviews.
    */
   applications: readonly Named[];
   /** How many calendars they've added. */
@@ -61,12 +61,12 @@ export async function readInterviews({
     const read = ApplicationRecord.safeParse(row);
     return read.success ? [read.data] : [];
   });
-  const choosing = unplaced.length > 0;
+  const offering = interviews.length > 0;
   const on = new Set(interviews.flatMap(({ recordId }) => recordId ?? []));
   const named = new Map(
     await Promise.all(
       onBoard
-        .filter(({ id, stage }) => on.has(id) || (choosing && stage !== 'saved'))
+        .filter(({ id, stage }) => on.has(id) || (offering && stage !== 'saved'))
         .map(async (record) => {
           const job = record.jobId === undefined ? undefined : await jobs.get(record.jobId);
           const { title, company } = cardOf(record, job);
@@ -83,7 +83,7 @@ export async function readInterviews({
     const its = interview.recordId === undefined ? undefined : named.get(interview.recordId);
     return its === undefined ? [] : [{ interview, ...its }];
   });
-  const applications = choosing
+  const applications = offering
     ? onBoard.flatMap(({ id, stage }) =>
         stage === 'saved' ? [] : (named.get(id)?.application ?? []),
       )

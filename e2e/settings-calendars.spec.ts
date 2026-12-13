@@ -370,6 +370,52 @@ test('an event off the board put on an application in “Which application?” s
   await expect(theirs.nth(1)).toContainText('Phone screen');
 });
 
+/** Another application past Saved, at a company no event names. */
+const STEWARD = {
+  ...APPLICATION,
+  id: 'record-2',
+  updatedAt: 2,
+  title: 'Ferry Steward',
+  company: 'Island Lines',
+  stage: 'interviewing',
+};
+
+test('an interview moved to another application in “Change application” stays there through later reads, and shows on its page', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await addWithAScreen(page, context, extensionId);
+  await putRecord(page, 'fillfree', 'records', STEWARD);
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  const coming = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
+  const toasts = page.getByRole('region', { name: 'notifications' });
+  const change = coming.getByRole('button', {
+    name: 'Change application: Deck officer interview, Harbourline',
+  });
+  const steward = coming.getByRole('link', { name: 'Ferry Steward · Island Lines' });
+
+  await change.click();
+  await page.getByRole('option', { name: 'Ferry Steward · Island Lines' }).click();
+  await expect(toasts).toContainText('Moved to Ferry Steward · Island Lines.');
+  await expect(steward).toBeFocused();
+  await toasts.getByRole('button', { name: 'Undo' }).click();
+  await expect(coming.getByRole('link', { name: 'Deck Officer · Harbourline' })).toBeVisible();
+  await expect(change).toBeFocused();
+  await change.click();
+  await page.getByRole('option', { name: 'Ferry Steward · Island Lines' }).click();
+  await expect(steward).toBeFocused();
+
+  // Read again, eleven minutes on, it's still where they moved it, though its title names
+  // Harbourline.
+  await readAgainAsItOpens(page);
+  await expect(steward).toBeVisible();
+  await steward.click();
+  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  await expect(theirs).toHaveCount(1);
+  await expect(theirs).toContainText('Deck officer interview, Harbourline');
+});
+
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
   page,
   context,

@@ -130,7 +130,7 @@ describe('the Interviews page’s interviews', () => {
     stop();
   });
 
-  it('offer those past Saved to put one on, the most recently changed first, while one is on none', async () => {
+  it('offer those past Saved to put one on or move one to, the most recently changed first, while there’s any interview', async () => {
     const db = new AppDb(crypto.randomUUID());
     opened.push(db);
     const records = new RecordsRepository(db);
@@ -144,7 +144,6 @@ describe('the Interviews page’s interviews', () => {
     const deck = await add('Deck Officer', 'applied', NOW - 2 * HOUR);
     const steward = await add('Ferry Steward', 'saved', NOW);
     const pilot = await add('Harbour Pilot', 'interviewing', NOW - HOUR);
-    await kept.keep('calendar-1', [interview('one', deck)], 0, Infinity, NOW);
     const view = interviewsRead({
       kept,
       records,
@@ -158,14 +157,14 @@ describe('the Interviews page’s interviews', () => {
     };
 
     await vi.waitFor(() => {
-      expect(shown(view.value())).toHaveLength(1);
+      expect(view.value()).toMatchObject({ listed: [], unplaced: [] });
     });
     expect(offered()).toEqual([]);
-    const { recordId: _none, ...screen } = interview('screen', '');
-    // One on an application in Saved, as one they chose before moving it back: still not offered.
+    // One on an application in Saved, as one they chose before moving it back: named for its
+    // interview, still not offered.
     await kept.keep(
       'calendar-1',
-      [interview('one', deck), interview('two', steward), screen],
+      [interview('one', deck), interview('two', steward)],
       0,
       Infinity,
       NOW,
@@ -176,6 +175,12 @@ describe('the Interviews page’s interviews', () => {
         { id: pilot, title: 'Harbour Pilot' },
         { id: deck, title: 'Deck Officer' },
       ]);
+    });
+    expect(shown(view.value())).toContainEqual({
+      uid: 'two',
+      title: 'Ferry Steward',
+      company: undefined,
+      contacts: [],
     });
     stop();
   });

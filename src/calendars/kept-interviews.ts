@@ -84,14 +84,20 @@ export class KeptInterviews {
     await this.db.interviews.update(uid, { dismissed: undefined });
   }
 
-  /** "Which application?": puts it on the one chosen. False where it's gone meanwhile. */
+  /**
+   * "Which application?" or "Change application": puts it on the one chosen. False where it's
+   * gone meanwhile.
+   */
   async choose(uid: string, recordId: string): Promise<boolean> {
     return (await this.db.interviews.update(uid, { recordId, chosen: true })) === 1;
   }
 
-  /** Undoes a choice: it's on no application again. */
-  async unchoose(uid: string): Promise<void> {
-    await this.db.interviews.update(uid, { recordId: undefined, chosen: undefined });
+  /**
+   * Undoes a choice: it's where `was` says it was, on the application the finder or the person
+   * chose; with nothing said, on none.
+   */
+  async unchoose(uid: string, was: Pick<KeptInterview, 'recordId' | 'chosen'> = {}): Promise<void> {
+    await this.db.interviews.update(uid, { recordId: was.recordId, chosen: was.chosen });
   }
 
   /**
