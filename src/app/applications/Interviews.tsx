@@ -44,7 +44,8 @@ export function Interviews({
 
 /**
  * When, how soon and the event's own title; where it is and who's in it; then the call to join,
- * last as it's the card's one thing to press. A place that's a web address is their call's.
+ * last as it's the card's one thing to press, until it's over. A place that's a web address is
+ * their call's.
  */
 export function InterviewCard({
   interview: { start, end, title, place, call, people },
@@ -58,9 +59,10 @@ export function InterviewCard({
   /** The application it's on, named under when it is, as a link to its page, off that page. */
   application?: Pick<Card, 'id' | 'title' | 'company'>;
 }) {
-  const soon = end > now ? soonWords(start, now) : undefined;
+  const over = end <= now;
+  const soon = over ? undefined : soonWords(start, now);
   const placeAddress = webAddress(place);
-  const join = webAddress(call) ?? placeAddress;
+  const join = over ? undefined : (webAddress(call) ?? placeAddress);
   const where = placeAddress === undefined ? place.trim() : '';
   const who = withWords(people, contacts);
   return (

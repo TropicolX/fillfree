@@ -93,7 +93,12 @@ const LATER: Listed = {
   contacts: [],
 };
 const LAST_WEEK: Listed = {
-  interview: interview('last-week', { title: 'Phone screen', start: at(5, 9), end: at(5, 9, 30) }),
+  interview: interview('last-week', {
+    title: 'Phone screen',
+    start: at(5, 9),
+    end: at(5, 9, 30),
+    call: 'https://meet.example/last-week',
+  }),
   application: PLANNER,
   contacts: [AMA],
 };
