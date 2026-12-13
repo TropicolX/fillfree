@@ -9,7 +9,7 @@ const ADDRESS = 'https://totals.example/report';
 const DAY = new Date('2026-12-13T23:59:59Z');
 
 const REPORT = {
-  version: '1.4.0',
+  version: '0.1.0',
   browser: 'edge',
   os: 'win',
   counts: { 'fills started: Greenhouse': 2, 'fields filled: Greenhouse': 30, 'error E301': 1 },
@@ -57,7 +57,7 @@ describe('a report', () => {
     expect(await totals()).toEqual({
       '2026-12-13': {
         reports: 1,
-        'version: 1.4.0': 1,
+        'version: 0.1.0': 1,
         'browser: edge': 1,
         'os: win': 1,
         'fills started: Greenhouse': 2,
@@ -72,6 +72,17 @@ describe('a report', () => {
     const after = await totals();
     expect(after['2026-12-13']).toMatchObject({ reports: 2, 'fields filled: Greenhouse': 60 });
     expect(after['2026-12-14']).toMatchObject({ reports: 1, 'fields filled: Greenhouse': 30 });
+  });
+
+  it('counts a version that isn’t a release as other, so made-up ones add no names', async () => {
+    for (const version of ['9999.1.1', '9999.1.2', '0.1.1']) {
+      expect((await handle(sent(JSON.stringify({ ...REPORT, version })), env, DAY)).status).toBe(
+        204,
+      );
+    }
+    const names = Object.keys((await totals())['2026-12-13'] ?? {});
+    expect(names.filter((name) => name.startsWith('version: '))).toEqual(['version: other']);
+    expect((await totals())['2026-12-13']).toMatchObject({ 'version: other': 3, reports: 3 });
   });
 
   it('keeps its counts and drops a name the Worker doesn’t take', async () => {

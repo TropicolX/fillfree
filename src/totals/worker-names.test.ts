@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { mostFor } from '../../worker/src/names';
+import { mostFor, VERSIONS } from '../../worker/src/names';
 import { COUNTED } from './totals';
 
 /*
@@ -10,5 +12,14 @@ import { COUNTED } from './totals';
 describe('the names counted', () => {
   it('are every one a name the Worker takes', () => {
     expect(COUNTED.filter((name) => mostFor(name) === undefined)).toEqual([]);
+  });
+});
+
+describe('the version sent', () => {
+  it('is one of the Worker’s releases, so it’s counted under its own name', () => {
+    const { version } = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8'),
+    ) as { version: string };
+    expect(VERSIONS).toContain(version);
   });
 });

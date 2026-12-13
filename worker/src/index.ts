@@ -1,3 +1,4 @@
+import { versionName } from './names';
 import { readReport } from './report';
 
 /*
@@ -36,8 +37,8 @@ const ADD = `INSERT INTO totals (day, name, n) VALUES (?1, ?2, ?3)
   ON CONFLICT (day, name) DO UPDATE SET n = n + excluded.n`;
 
 /**
- * Takes a report: its counts, and one each under `reports` and its version, browser and OS, added
- * to the day's totals together or not at all.
+ * Takes a report: its counts, and one each under `reports` and its version (a released one, or
+ * `version: other`), browser and OS, added to the day's totals together or not at all.
  */
 async function take(request: Request, env: Env, now: Date): Promise<Response> {
   if (request.headers.get('Content-Type')?.split(';')[0]?.trim() !== 'application/json') {
@@ -58,7 +59,7 @@ async function take(request: Request, env: Env, now: Date): Promise<Response> {
   const day = dayOf(now);
   const added: [string, number][] = [
     ['reports', 1],
-    [`version: ${version}`, 1],
+    [versionName(version), 1],
     [`browser: ${browser}`, 1],
     [`os: ${os}`, 1],
     ...counts,

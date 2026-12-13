@@ -8,7 +8,7 @@ The one server fillfree has: a Cloudflare Worker that takes an install's anonymo
 
 ```json
 {
-  "version": "1.4.0",
+  "version": "0.1.0",
   "browser": "chrome",
   "os": "mac",
   "counts": { "fills started: Greenhouse": 2, "fields filled: Greenhouse": 30, "error E301": 1 }
@@ -18,7 +18,7 @@ The one server fillfree has: a Cloudflare Worker that takes an install's anonymo
 - `browser` is `chrome`, `edge` or `firefox`. `os` is one of the families `runtime.getPlatformInfo()` gives.
 - `counts` names come from a closed list in `src/names.ts`. A name not on it is dropped and the rest are kept.
 - Each name has a cap on what one report can add. A report past a cap, with a field missing or extra, or with a count that isn't a whole number, is refused with a 400 and adds nothing.
-- An accepted report adds its counts to the day's totals, in UTC, with one each under `reports`, `version: <version>`, `browser: <browser>` and `os: <os>`. It's answered with a 204.
+- An accepted report adds its counts to the day's totals, in UTC, with one each under `reports`, `version: <version>`, `browser: <browser>` and `os: <os>`. It's answered with a 204. A version that isn't in the list of releases in `src/names.ts` is counted as `version: other`, so every name stays from a fixed set.
 
 Every answer carries `Access-Control-Allow-Origin: *`, as the extension's pages send without a host permission.
 

@@ -44,6 +44,17 @@ export const SITES = [
   'another site',
 ] as const;
 
+/**
+ * fillfree's released versions. A report's version is counted under its own name only when it's
+ * one of these, and as `version: other` when not, so a made-up version can't add a name of its own.
+ * The extension's tests fail on a version in its package.json that isn't here.
+ */
+export const VERSIONS = ['0.1.0'] as const;
+
+/** The name a report's version is counted under. */
+export const versionName = (version: string) =>
+  (VERSIONS as readonly string[]).includes(version) ? `version: ${version}` : 'version: other';
+
 /** An install counts each of setup's names once, ever. */
 const ONCE = 1;
 
