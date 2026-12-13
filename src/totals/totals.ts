@@ -1,6 +1,8 @@
 import { Dexie, type Transaction } from 'dexie';
 import { z } from 'zod';
+import { PROVIDER_KINDS } from '../ai/providers';
 import { dayOf } from '../app/applications/next-steps';
+import { STEPS } from '../app/onboarding/steps';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
@@ -11,9 +13,24 @@ import { countedHere } from './on';
  * this closed list and nothing else: a count is a number under one of its names, never a word a
  * person typed or a page held.
  */
-const COUNTED = ['applications sent', 'interviews', 'offers'] as const;
+const COUNTED = [
+  'applications sent',
+  'interviews',
+  'offers',
+  // Setup (SPEC 4.1): each step reached and finished, how the resume went, and each kind of AI
+  // connected, each counted once on a browser.
+  ...STEPS.flatMap(({ id }) => [`setup reached: ${id}`, `setup finished: ${id}`] as const),
+  'resume read',
+  'resume not read',
+  'resume skipped',
+  ...PROVIDER_KINDS.map((kind) => `AI connected: ${kind}` as const),
+] as const;
 const Counted = z.enum(COUNTED);
 export type Counted = z.infer<typeof Counted>;
+
+/** A name counted once on this browser, kept so it's never counted again here. */
+export const CountedOnce = z.object({ name: Counted });
+export type CountedOnce = z.infer<typeof CountedOnce>;
 
 /** A day's totals, by the day in the device's own time ("2026-12-13"). */
 export const DayTotals = z.object({
@@ -46,22 +63,53 @@ export class Totals {
    * kept, and not where it isn't. A count that can't be kept is logged and never thrown, so what
    * it counts goes on as it would.
    */
-  async count(counted: Counted, by = 1): Promise<void> {
+  count(counted: Counted, by = 1): Promise<void> {
+    return this.whenKept(() => this.keep(counted, by));
+  }
+
+  /**
+   * Counts `counted` the first time it happens on this browser and never again here, as
+   * `count` does: a setup step reached, say, however often it's reached. One that happens while
+   * the totals are off is counted the first time it happens while they're on.
+   */
+  countOnce(counted: Counted): Promise<void> {
+    return this.whenKept(async () => {
+      try {
+        if (!(await this.on())) return;
+        const { countedOnce } = this.db;
+        const first = await this.db.transaction('rw', countedOnce, async () => {
+          if ((await countedOnce.get(counted)) !== undefined) return false;
+          await countedOnce.add(CountedOnce.parse({ name: counted }));
+          return true;
+        });
+        if (first) await this.keep(counted, 1);
+      } catch (error) {
+        logger.error('Totals: a count couldn’t be kept', error);
+      }
+    });
+  }
+
+  /** Runs a count now, or once a wider change it's made inside is kept, and not where it isn't. */
+  private async whenKept(run: () => Promise<void>): Promise<void> {
     // Dexie types it as always there, but it's null outside a transaction.
     const within = Dexie.currentTransaction as Transaction | null;
     if (within !== null) {
       within.on('complete', () => {
-        void Dexie.ignoreTransaction(() => this.keep(counted, by));
+        void Dexie.ignoreTransaction(run);
       });
       return;
     }
-    await this.keep(counted, by);
+    await run();
+  }
+
+  /** Whether the totals are counted: in a build that counts them, while they're on. */
+  private async on(): Promise<boolean> {
+    return countedHere(this.build) && (await new SettingsRepository(this.db).get('totalsOn'));
   }
 
   private async keep(counted: Counted, by: number): Promise<void> {
     try {
-      if (by === 0 || !countedHere(this.build)) return;
-      if (!(await new SettingsRepository(this.db).get('totalsOn'))) return;
+      if (by === 0 || !(await this.on())) return;
       const day = dayOf(this.now());
       const { totals } = this.db;
       await this.db.transaction('rw', totals, async () => {

@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
 import type { SettingsRepository } from '../../storage/settings';
+import type { Totals } from '../../totals/totals';
 import { useFinishedSteps, withShown } from './finished';
 import type { StepId } from './steps';
 
@@ -52,10 +53,13 @@ function slowStore(stored: string[]) {
 }
 
 /** Shows the finished steps, as words, and hands back the way to finish one. */
-function show(settings: Pick<SettingsRepository, 'get' | 'update'>) {
+function show(
+  settings: Pick<SettingsRepository, 'get' | 'update'>,
+  totals: Pick<Totals, 'countOnce'> = { countOnce: () => Promise.resolve() },
+) {
   const hand: { finish: (step: StepId) => Promise<void> } = { finish: () => Promise.resolve() };
   function Steps() {
-    const { done, finish } = useFinishedSteps(settings);
+    const { done, finish } = useFinishedSteps(settings, totals);
     hand.finish = finish;
     return createElement('p', null, done.join(' '));
   }
@@ -98,4 +102,36 @@ it('takes what another tab stored, and keeps what this page finished that the st
   expect(withShown(['resume', 'ai'], ['resume'])).toEqual(['resume', 'ai']);
   expect(withShown(['resume'], ['ai'])).toEqual(['resume', 'ai']);
   expect(withShown([], [])).toEqual([]);
+});
+
+it('counts a step in the day’s totals once it’s kept as finished, and not one that isn’t', async () => {
+  const counted: string[] = [];
+  const totals = {
+    countOnce: (name: string) => {
+      counted.push(name);
+      return Promise.resolve();
+    },
+  } as Pick<Totals, 'countOnce'>;
+  const store = slowStore([]);
+  const page = show(store.settings, totals);
+  store.answerRead();
+  await settle();
+  const finishing = page.hand.finish('resume');
+  await settle();
+  expect(counted).toEqual([]);
+
+  store.answerWrite();
+  await finishing;
+  expect(counted).toEqual(['setup finished: resume']);
+
+  const failing = show(
+    {
+      get: () => Promise.resolve([]),
+      update: () => Promise.reject(new Error('The disk is full')),
+    } as unknown as Pick<SettingsRepository, 'get' | 'update'>,
+    totals,
+  );
+  await settle();
+  await failing.hand.finish('ai');
+  expect(counted).toEqual(['setup finished: resume']);
 });

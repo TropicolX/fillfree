@@ -23,6 +23,7 @@ import { SecretStore } from '../../secrets/secret-store';
 import { logger } from '../../lib/logger';
 import { getDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
+import { Totals } from '../../totals/totals';
 import { applyTheme, resolveTheme } from '../../ui/theme';
 import '../../ui/fonts.css';
 import '../../ui/tokens.css';
@@ -43,6 +44,7 @@ async function start() {
   const files = new FilesRepository(db);
   const bank = new BankRepository(db);
   const log = new UsageLog(db);
+  const totals = new Totals(db);
   const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
   const working = forWork(deps, connections);
   const root = document.getElementById('root');
@@ -69,6 +71,7 @@ async function start() {
                   bank={bank}
                   toolbar={browser.action}
                   browserName={whichBrowser()}
+                  totals={totals}
                   draftWhy={(request, signal) =>
                     runOnYourAi(whyDraftTask(request), {
                       connections,
