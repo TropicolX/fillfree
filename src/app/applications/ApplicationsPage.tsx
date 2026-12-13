@@ -38,6 +38,7 @@ export function ApplicationsPage({
   actions,
   asking,
   allowance: readAllowance,
+  stepsOpened = false,
   now = Date.now,
 }: {
   queue: Live<readonly Lined[] | undefined>;
@@ -57,6 +58,8 @@ export function ApplicationsPage({
   asking: StartAsking;
   /** What's left of today's free allowance, read while the queue is off (`allowanceToday`). */
   allowance?: () => Promise<AllowanceToday>;
+  /** The page was opened for "Next steps" (a reminder of several steps due). */
+  stepsOpened?: boolean;
   now?: () => number;
 }) {
   const lined = useSyncExternalStore(queue.subscribe, queue.value);
@@ -177,7 +180,9 @@ export function ApplicationsPage({
               allowance={allowance}
             />
           )}
-          {typeof cards === 'object' && <DueSteps cards={cards} now={current} changes={changes} />}
+          {typeof cards === 'object' && (
+            <DueSteps cards={cards} now={current} changes={changes} opensHere={stepsOpened} />
+          )}
           {(typeof cards !== 'object' || cards.length > 0) && (
             <BoardSection
               cards={cards}

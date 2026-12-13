@@ -9,7 +9,7 @@ import type { ApplicationRecord, Step } from '../../tracker/record';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import { cardOf } from './board';
-import { DueSteps } from './DueSteps';
+import { DueSteps, forgetShownForAddress } from './DueSteps';
 import type { ApplicationChanges } from './application-changes';
 
 /*
@@ -23,6 +23,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  forgetShownForAddress();
 });
 
 const NOW = new Date(2026, 11, 16, 10).getTime();
@@ -72,7 +73,7 @@ const RECORDS = [
  * The section over `first`, its steps changed through a stand-in for the records that fails where
  * told to; what was asked of it is kept.
  */
-function show(first: ApplicationRecord[], { failing = false } = {}) {
+function show(first: ApplicationRecord[], { failing = false, opensHere = false } = {}) {
   const asked: [string, Step][] = [];
   let change: (records: ApplicationRecord[]) => void = () => undefined;
   const host = document.createElement('div');
@@ -103,7 +104,12 @@ function show(first: ApplicationRecord[], { failing = false } = {}) {
     return createElement(
       'div',
       null,
-      createElement(DueSteps, { cards: records.map((each) => cardOf(each)), now: NOW, changes }),
+      createElement(DueSteps, {
+        cards: records.map((each) => cardOf(each)),
+        now: NOW,
+        changes,
+        opensHere,
+      }),
       createElement(Toasts),
     );
   }
@@ -149,6 +155,8 @@ describe('the next steps due across applications', () => {
       .toHaveAttribute('href', '#/applications/a');
     // A step with no day stays on its application's page only.
     expect(section().getByText('Ask about the rota').elements()).toHaveLength(0);
+    // The page wasn't opened for it: the keyboard stays where the page puts it.
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('keeps one ticked as done, takes it off with a toast, and “Undo” puts it back', async () => {
@@ -234,5 +242,40 @@ describe('the next steps due across applications', () => {
       .toBeVisible();
     await expect.element(box('Call the recruiter back')).not.toBeChecked();
     expect(page.getByText('Next step done.').elements()).toHaveLength(0);
+  });
+
+  it('opened for it with none due, leaves the keyboard alone when one falls due later', async () => {
+    const { elsewhere } = show([record('e', { steps: [step('s6', 'Ask about the rota')] })], {
+      opensHere: true,
+    });
+
+    elsewhere([record('e', { steps: [step('s6', 'Ask about the rota', '2026-12-19')] })]);
+    await expect.element(box('Ask about the rota')).toBeVisible();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('opened for it with none due, leaves the keyboard alone on a later visit to the page', async () => {
+    show([record('e', { steps: [step('s6', 'Ask about the rota')] })], { opensHere: true });
+    await expect.element(page.getByText('Ask about the rota')).not.toBeInTheDocument();
+    // Its first showing settled: React runs its effects after the paint.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Away to another page and back, in the same tab, the address still naming the section.
+    root?.unmount();
+    show(RECORDS, { opensHere: true });
+
+    await expect.element(box('Write to the captain')).toBeVisible();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('opened for it from a reminder, comes into view with the keyboard on its heading', async () => {
+    // Whatever stands above it on the page, as the queue can.
+    const above = document.createElement('div');
+    above.style.height = '3000px';
+    document.body.append(above);
+    show(RECORDS, { opensHere: true });
+
+    const heading = section().getByRole('heading', { name: 'Next steps' });
+    await expect.element(heading).toHaveFocus();
+    await expect.element(heading).toBeInViewport();
   });
 });

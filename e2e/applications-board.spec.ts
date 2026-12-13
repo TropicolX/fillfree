@@ -304,6 +304,35 @@ test('a step due is listed on the Applications page, linked to its page, and tic
   await expect(due).toHaveCount(0);
 });
 
+test('the address a reminder of several steps opens starts the page at “Next steps”', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r4', {
+      title: 'Harbour Pilot',
+      company: 'Brightwater Ports',
+      steps: [
+        { id: 's1', words: 'Call the recruiter back', at: 1, due: '2026-12-18' },
+        { id: 's2', words: 'Post the signed form', at: 2, due: '2026-12-18' },
+      ],
+    }),
+  );
+  await page.goto(
+    `chrome-extension://${extensionId}/dashboard.html?focus=next-steps#/applications`,
+  );
+
+  const heading = page
+    .getByRole('region', { name: 'Next steps' })
+    .getByRole('heading', { name: 'Next steps' });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+});
+
 test('a next step edited, deleted and put back on an application’s page is kept', async ({
   page,
   extensionId,

@@ -1,4 +1,4 @@
-import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ERRORS, withCode, type ErrorEntry } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
@@ -22,6 +22,17 @@ import styles from './due-steps.module.css';
  * opens.
  */
 
+/**
+ * Whether an address that named the section has had its one showing this visit: brought into
+ * view, or shown with nothing due, so coming back to the page later doesn't move focus.
+ */
+let shownForAddress = false;
+
+/** A new visit, for tests: the next showing opened for the section acts on it again. */
+export function forgetShownForAddress(): void {
+  shownForAddress = false;
+}
+
 /** Where focus goes once the list changes: to a step, or to the row in a step's place. */
 interface Follow {
   id: string;
@@ -35,10 +46,16 @@ export function DueSteps({
   cards,
   now,
   changes,
+  opensHere = false,
 }: {
   cards: readonly Card[];
   now: number;
   changes: Pick<ApplicationChanges, 'replace'>;
+  /**
+   * The page was opened for this section (a reminder of several steps due): with steps due as it
+   * first shows, it's brought into view, its heading with the keyboard, once a visit.
+   */
+  opensHere?: boolean;
 }) {
   const heading = useId();
   const named = useRef<HTMLHeadingElement>(null);
@@ -51,6 +68,16 @@ export function DueSteps({
   // Once shown, there for the visit: the last one ticked leaves its heading, for focus and Undo.
   const [opened, setOpened] = useState(listed.length > 0);
   if (!opened && listed.length > 0) setOpened(true);
+  // Decided as it first shows: one falling due later doesn't take the keyboard from where they are.
+  const [called] = useState(() => opensHere && listed.length > 0 && !shownForAddress);
+
+  useEffect(() => {
+    // The address has its one showing, with steps or none.
+    if (opensHere) shownForAddress = true;
+    if (!called) return;
+    named.current?.scrollIntoView({ block: 'start' });
+    named.current?.focus();
+  }, [opensHere, called]);
 
   // Once the list shows a tick or its "Undo", focus goes to the step put back, or to the row that
   // took the ticked one's place: the next, else the one before, else the heading.

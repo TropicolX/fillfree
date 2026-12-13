@@ -311,6 +311,8 @@ async function start() {
   });
   // Each typeface resumes are set in, read the first time the Documents page asks for it.
   const typefaceFaces = documentFaces();
+  // The section the dashboard was opened for, where its address names one.
+  const focus = new URLSearchParams(location.search).get('focus');
   const pages = pagesFor({
     queue: queueView(queue, jobs, new RecordsRepository(getDb())),
     board: boardView(new RecordsRepository(getDb()), jobs),
@@ -520,9 +522,7 @@ async function start() {
     },
     sites: sitesInUse(),
     microphone: browserMicrophone(),
-    ...(new URLSearchParams(location.search).get('focus') === 'microphone'
-      ? { opensAt: 'microphone' as const }
-      : {}),
+    ...(focus === 'microphone' || focus === 'next-steps' ? { opensAt: focus } : {}),
     version: browser.runtime.getManifest().version,
     browser: browserOf(navigator.userAgent),
     employers: {

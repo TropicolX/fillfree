@@ -108,10 +108,11 @@ export interface PageServices {
   /** The microphone, for settings' "Microphone": where it stands, and asking for it. */
   microphone: Microphone;
   /**
-   * The Settings section the page was opened for, where its address names one
-   * ("?focus=microphone", from the side panel's "Allow the microphone").
+   * The section the dashboard was opened for, where its address names one: Settings'
+   * "?focus=microphone", from the side panel's "Allow the microphone", or the Applications page's
+   * "?focus=next-steps", from a reminder of several steps due.
    */
-  opensAt?: 'microphone';
+  opensAt?: 'microphone' | 'next-steps';
   /** This build's version, for settings' about line and a report. */
   version: string;
   /** This browser and its system ("Chrome 150 on macOS"), for a report. */
@@ -164,6 +165,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       actions={services.queueActions}
       asking={services.queueAsking}
       allowance={services.queueAllowance}
+      stepsOpened={services.opensAt === 'next-steps'}
     />
   ),
   interviews: (
