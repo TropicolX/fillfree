@@ -1,6 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { readZipEntry, ZipError } from './zip';
+import { readZipEntry, ZipError, zipEntries } from './zip';
 
 /** Writes a small zip, as Word does (packed with deflate, or stored), for tests. */
 function zipOf(
@@ -57,6 +57,18 @@ describe('reading a file out of a zip', () => {
     expect(text(await readZipEntry(zip, 'word/document.xml'))).toBe('packed '.repeat(50));
     expect(text(await readZipEntry(zip, 'stored.txt'))).toBe('as is');
     expect(await readZipEntry(zip, 'missing.xml')).toBeUndefined();
+  });
+
+  it('lists its files by name, each with how big it is unpacked', () => {
+    const zip = zipOf([
+      { name: 'word/document.xml', data: 'packed '.repeat(50), pack: true },
+      { name: 'stored.txt', data: 'as is', pack: false },
+    ]);
+
+    expect(zipEntries(zip)).toEqual([
+      { name: 'word/document.xml', size: 350 },
+      { name: 'stored.txt', size: 5 },
+    ]);
   });
 
   it("refuses what isn't a zip, and an encrypted file in one", async () => {

@@ -8,8 +8,16 @@
 export const MOST_ROWS = 5000;
 export const MOST_BYTES = 5 * 1024 * 1024;
 
-/** The files the picker offers: what spreadsheets save as CSV, or as text with tabs. */
-export const CSV_TYPES = ['.csv', '.tsv', '.txt', 'text/csv', 'text/tab-separated-values'];
+/** The files the picker offers: what spreadsheets save as CSV or text with tabs, or a zip of it. */
+export const CSV_TYPES = [
+  '.csv',
+  '.tsv',
+  '.txt',
+  '.zip',
+  'text/csv',
+  'text/tab-separated-values',
+  'application/zip',
+];
 
 /** A file's rows under the names of its columns, each row as long as the names. */
 export interface Table {
