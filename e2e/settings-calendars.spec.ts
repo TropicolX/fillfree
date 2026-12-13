@@ -210,6 +210,48 @@ test('the Interviews page asks for a calendar, opens Settings at it, and lists w
   expect(new URL(page.url()).hash).toBe('#/applications/record-1');
 });
 
+test('the Interviews page reads a calendar not read in ten minutes as it opens', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  let body = CALENDAR;
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({ contentType: 'text/calendar; charset=utf-8', body }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+  // Moved a day later in their calendar since.
+  const moved = IN_A_WEEK + 86_400_000;
+  body = CALENDAR.replace(`DTSTART:${utc(IN_A_WEEK)}`, `DTSTART:${utc(moved)}`).replace(
+    `DTEND:${utc(IN_A_WEEK + 45 * 60_000)}`,
+    `DTEND:${utc(moved + 45 * 60_000)}`,
+  );
+  const interviews = page.getByRole('link', { name: 'Interviews' });
+  const card = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
+
+  // Read just now, as it was added: left as it is.
+  await interviews.click();
+  await expect(card).toContainText('In 7 days · ');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  // Last read eleven minutes ago.
+  const kept = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
+    key: string;
+    value: { readAt: number }[];
+  };
+  await putRecord(page, 'fillfree', 'settings', {
+    ...kept,
+    value: kept.value.map((each) => ({ ...each, readAt: Date.now() - 11 * 60_000 })),
+  });
+  await interviews.click();
+
+  await expect(card).toContainText('In 8 days · ');
+});
+
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
   page,
   context,

@@ -1,4 +1,4 @@
-import { useId, useSyncExternalStore } from 'react';
+import { useEffect, useId, useSyncExternalStore } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Highlighter } from '../../ui/components/Brand';
@@ -26,13 +26,22 @@ export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
 
 export function InterviewsPage({
   interviews,
+  readCalendars,
   now = Date.now,
 }: {
   /** Every interview with its application, and how many calendars there are (`interviewsRead`). */
   interviews: Live<InterviewsRead | 'unread' | undefined>;
+  /**
+   * Reads their calendars not read lately, as the page opens (`readAsItOpens`); what it finds
+   * shows as it's kept.
+   */
+  readCalendars?: () => void;
   now?: () => number;
 }) {
   const read = useSyncExternalStore(interviews.subscribe, interviews.value);
+  useEffect(() => {
+    readCalendars?.();
+  }, [readCalendars]);
   const current = now();
   if (read === undefined)
     return (

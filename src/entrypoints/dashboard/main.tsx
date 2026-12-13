@@ -43,6 +43,7 @@ import { runtimeTransport } from '../../messaging/transports';
 import { applicationView } from '../../app/applications/application-view';
 import { interviewsView } from '../../app/applications/interviews-view';
 import { interviewsRead } from '../../app/interviews/interviews-read';
+import { readAsItOpens } from '../../app/interviews/read-as-it-opens';
 import { lookingOnSites, postingPeople } from '../../app/applications/people-reads';
 import { writingToThem } from '../../app/applications/writing-to-them';
 import { applicationsCsv } from '../../app/applications/applications-csv';
@@ -331,6 +332,21 @@ async function start() {
   const typefaceFaces = documentFaces();
   // The section the dashboard was opened for, where its address names one.
   const focus = new URLSearchParams(location.search).get('focus');
+  // Added and removed in Settings, and read as the Interviews page opens.
+  const calendarsHere = calendars({
+    settings,
+    secrets,
+    permissions: browser.permissions,
+    fetch: (url, init) => fetch(url, init),
+    found: finding({
+      records: new RecordsRepository(getDb()),
+      profiles: new ProfilesRepository(getDb()),
+      kept: new KeptInterviews(getDb()),
+      now: Date.now,
+    }),
+    now: Date.now,
+    newId: () => crypto.randomUUID(),
+  });
   const pages = pagesFor({
     queue: queueView(queue, jobs, new RecordsRepository(getDb())),
     board: boardView(new RecordsRepository(getDb()), jobs),
@@ -342,6 +358,7 @@ async function start() {
       jobs,
       calendars: () => settings.get('calendars'),
     }),
+    readCalendars: readAsItOpens(calendarsHere),
     boardMoves: new RecordsRepository(getDb()),
     applicationChanges: new RecordsRepository(getDb()),
     // The stories kept, newest first, read again as more are kept (in the side panel too).
@@ -659,20 +676,7 @@ async function start() {
       read: () => settings.get('remindersOn'),
       keep: (on) => settings.set('remindersOn', on),
     },
-    calendars: calendars({
-      settings,
-      secrets,
-      permissions: browser.permissions,
-      fetch: (url, init) => fetch(url, init),
-      found: finding({
-        records: new RecordsRepository(getDb()),
-        profiles: new ProfilesRepository(getDb()),
-        kept: new KeptInterviews(getDb()),
-        now: Date.now,
-      }),
-      now: Date.now,
-      newId: () => crypto.randomUUID(),
-    }),
+    calendars: calendarsHere,
     notAsked: {
       read: () => settings.get('notAskedKinds'),
       askAgain: (kind) =>

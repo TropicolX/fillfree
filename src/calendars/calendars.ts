@@ -57,13 +57,14 @@ export interface Calendars {
   restore: (removed: Removed) => Promise<Restored>;
 }
 
-/** The background's hourly read of them. */
+/** The background's hourly read of them, and the Interviews page's as it opens. */
 export interface CalendarReads {
   /**
    * Reads each calendar whose address is on this device, one at a time, as at its press, keeping
-   * what it finds; each row keeps when it was read, or why it couldn't be.
+   * what it finds; each row keeps when it was read, or why it couldn't be. One read within the
+   * last `readWithin` milliseconds is left as it is.
    */
-  readEach: () => Promise<void>;
+  readEach: (readWithin?: number) => Promise<void>;
 }
 
 export interface CalendarDeps {
@@ -238,8 +239,10 @@ export function calendars(deps: CalendarDeps): Calendars & CalendarReads {
   }
 
   return {
-    async readEach() {
+    async readEach(readWithin = 0) {
+      const now = deps.now();
       for (const calendar of await settings.get('calendars')) {
+        if (calendar.readAt !== undefined && now - calendar.readAt < readWithin) continue;
         try {
           const address = await secrets.get(secretName(calendar.id));
           // Restored from a backup: its address is on the device it was added on.
