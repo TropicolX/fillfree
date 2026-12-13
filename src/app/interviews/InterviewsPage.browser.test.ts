@@ -10,6 +10,7 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { Contact } from '../../tracker/record';
 import { timeWords } from '../applications/interview-words';
+import { KEEP_AFTER } from '../applications/use-kept-as-typed';
 import type { Live } from '../live';
 import shell from '../shell.module.css';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
@@ -151,6 +152,7 @@ const UNUSED: InterviewChanges = {
   deleteStep: () => Promise.resolve(undefined),
   restoreStep: () => Promise.resolve(true),
   rate: () => Promise.resolve(true),
+  remember: () => Promise.resolve(true),
 };
 
 /** The page over a read, or over what makes one for each visit. */
@@ -215,15 +217,17 @@ describe('the Interviews page', () => {
         'Brightwater pilot station' +
         'Get ready',
     ]);
-    // Over, there's nothing to get ready for: it asks how it went.
+    // Over, there's nothing to get ready for: it asks how it went, and what to remember.
     expect(cards('Past')).toEqual([
       `${timeWords(YESTERDAY.interview.start, YESTERDAY.interview.end, NOW)}Harbour Pilot` +
         'Intro call' +
-        'How did it go?Went wellNot sureWent badly',
+        'How did it go?Went wellNot sureWent badly' +
+        'What to remember (optional)Saved as you type.',
       `${timeWords(LAST_WEEK.interview.start, LAST_WEEK.interview.end, NOW)}Fleet Planner` +
         ' · Northwind Freight' +
         'Phone screen' +
-        'How did it go?Went wellNot sureWent badly',
+        'How did it go?Went wellNot sureWent badly' +
+        'What to remember (optional)Saved as you type.',
     ]);
   });
 
@@ -452,6 +456,7 @@ function offTheBoard(
     deleteStep: UNUSED.deleteStep,
     restoreStep: UNUSED.restoreStep,
     rate: UNUSED.rate,
+    remember: UNUSED.remember,
   };
   /** A read that takes one off, as one cancelled in their calendar. */
   const cancel = (uid: string) => {
@@ -1549,24 +1554,41 @@ describe('“Get ready”', () => {
 });
 
 /**
- * Interviews as a store keeps them, "How did it go?" keeping how each went, as the store's read
- * then shows it. Each kept is noted in `done`; `fail` says how many fail first, and `gone` which
- * were taken off meanwhile, as a read would.
+ * Interviews as a store keeps them, "How did it go?" keeping how each went and "What to remember"
+ * what they wrote, as the store's read then shows it. Each kept is noted in `done`; `fail` and
+ * `failRemember` say how many of each fail first, and `gone` which were taken off meanwhile, as a
+ * read would.
  */
 function rating(
   listed: readonly Listed[],
   {
     unplaced = [],
     fail = 0,
+    failRemember = 0,
     gone = [],
-  }: { unplaced?: readonly KeptInterview[]; fail?: number; gone?: readonly string[] } = {},
+  }: {
+    unplaced?: readonly KeptInterview[];
+    fail?: number;
+    failRemember?: number;
+    gone?: readonly string[];
+  } = {},
 ) {
   let failing = fail;
+  let failingRemember = failRemember;
   const said = new Map(listed.map(({ interview }) => [interview.uid, interview.went]));
+  const remembered = new Map(listed.map(({ interview }) => [interview.uid, interview.remember]));
   const read = (): InterviewsRead => ({
     listed: listed.map((each) => {
       const went = said.get(each.interview.uid);
-      return { ...each, interview: { ...each.interview, ...(went !== undefined && { went }) } };
+      const remember = remembered.get(each.interview.uid);
+      return {
+        ...each,
+        interview: {
+          ...each.interview,
+          ...(went !== undefined && { went }),
+          ...(remember !== undefined && { remember }),
+        },
+      };
     }),
     unplaced: [...unplaced],
     applications: [],
@@ -1588,7 +1610,20 @@ function rating(
     found.set(read());
     return true;
   };
-  return { live: found.live, changes: { ...UNUSED, rate }, asked, done };
+  const remember: InterviewChanges['remember'] = async (uid, words) => {
+    asked.push(uid);
+    await Promise.resolve();
+    if (failingRemember > 0) {
+      failingRemember -= 1;
+      throw new Error('The database closed (remember).');
+    }
+    if (gone.includes(uid)) return false;
+    remembered.set(uid, words);
+    done.push(`remember ${uid} ${words}`);
+    found.set(read());
+    return true;
+  };
+  return { live: found.live, changes: { ...UNUSED, rate, remember }, asked, done };
 }
 
 const pastCard = (title: string) => onCard('Past', title);
@@ -1690,5 +1725,83 @@ describe('“How did it go?”', () => {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     expect(pastCard('Intro call').getByRole('alert').elements()).toHaveLength(0);
+  });
+});
+
+const rememberIn = (title: string) =>
+  pastCard(title).getByRole('textbox', { name: 'What to remember (optional)' });
+
+describe('“What to remember”', () => {
+  it('is under the choice on a card past on an application, kept a second after they stop typing and at once as they leave it', async () => {
+    const said: Listed = {
+      ...LAST_WEEK,
+      interview: { ...LAST_WEEK.interview, went: 'well', remember: 'Bring the fleet plan.' },
+    };
+    const store = rating([TOMORROW, said, YESTERDAY]);
+    show(store.live, { changes: store.changes });
+
+    const box = rememberIn('Intro call');
+    await expect.element(box).toHaveValue('');
+    await expect.element(box).toHaveAccessibleDescription('Saved as you type.');
+    await expect.element(box).toHaveAttribute('maxlength', '5000');
+    // Under what they chose, on a later visit.
+    await expect.element(rememberIn('Phone screen')).toHaveValue('Bring the fleet plan.');
+    expect(pastCard('Phone screen').element().textContent).toMatch(/Went wellChange.*What to/u);
+    expect(part('Coming up').getByRole('textbox').elements()).toHaveLength(0);
+
+    await userEvent.type(box, 'Ask about the rota');
+    await expect
+      .poll(() => store.done, { timeout: KEEP_AFTER * 3 })
+      .toEqual(['remember yesterday Ask about the rota']);
+    await userEvent.keyboard('. They plan in Excel.');
+    await userEvent.tab();
+    await expect
+      .poll(() => store.done)
+      .toEqual([
+        'remember yesterday Ask about the rota',
+        'remember yesterday Ask about the rota. They plan in Excel.',
+      ]);
+  });
+
+  it('says so under the box where it isn’t kept, its words staying, and logs why; kept as they leave it again', async () => {
+    const store = rating([YESTERDAY], { failRemember: 1 });
+    show(store.live, { changes: store.changes });
+
+    const box = rememberIn('Intro call');
+    await box.fill('Ask about the rota');
+    await userEvent.tab();
+    const card = pastCard('Intro call');
+    await expect
+      .element(card.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save what to remember. Try again.');
+    await expectReportIt('E186', 'interviews');
+    await expect.element(box).toHaveValue('Ask about the rota');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: what to remember about an interview couldn’t be saved',
+      cause: 'The database closed (remember).',
+    });
+
+    await box.click();
+    await userEvent.tab();
+    await expect.poll(() => store.done).toEqual(['remember yesterday Ask about the rota']);
+    await expect.element(card.getByRole('alert')).not.toBeInTheDocument();
+    await expect.element(box).toHaveAccessibleDescription('Saved as you type.');
+  });
+
+  it('says nothing where it was gone already, as a read took it off, and logs it', async () => {
+    const store = rating([YESTERDAY], { gone: ['yesterday'] });
+    show(store.live, { changes: store.changes });
+
+    await rememberIn('Intro call').fill('Ask about the rota');
+    await userEvent.tab();
+    await expect.poll(() => store.asked).toEqual(['yesterday']);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(pastCard('Intro call').getByRole('alert').elements()).toHaveLength(0);
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Interviews: what to remember wasn’t saved, as it’s gone',
+    });
   });
 });

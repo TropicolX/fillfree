@@ -480,6 +480,12 @@ export const ERRORS = {
       'How an interview went was chosen in “How did it go?” and that wasn’t kept, so its choice stays as it was.',
     words: 'fillfree couldn’t save how it went. Try again.',
   },
+  interviewRememberUnsaved: {
+    code: 'E186',
+    cause:
+      'What they wrote in an interview’s “What to remember” wasn’t kept, so it stays in the box and is tried again as they leave it.',
+    words: 'fillfree couldn’t save what to remember. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

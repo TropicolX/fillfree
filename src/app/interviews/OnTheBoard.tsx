@@ -6,7 +6,6 @@ import { Select } from '../../ui/components/Select';
 import parts from '../applications/application.module.css';
 import { applicationWords } from '../applications/due-steps';
 import { readyFor } from '../applications/GetReady';
-import { ratingFor } from '../applications/HowItWent';
 import { type CardChanges, InterviewCard } from '../applications/Interviews';
 import { hrefOf } from '../router';
 import type { Listed, Named } from './interviews-read';
@@ -74,7 +73,7 @@ export function OnTheBoard({
                 `${hrefOf('applications', application.id)}?focus=told`,
                 changes,
               )}
-              rating={ratingFor(interview, changes)}
+              afterIt={changes}
               choice={
                 changing === interview.uid && (
                   <div className={parts['interviewChoice']}>

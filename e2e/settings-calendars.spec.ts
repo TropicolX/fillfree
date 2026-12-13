@@ -600,6 +600,49 @@ test('how an interview went, said on the Interviews page, is kept through later 
   ).toHaveText(/^Interview: not sure /u);
 });
 
+test('what to remember about an interview, typed on its application’s page, is kept through later reads and shows on the Interviews page', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: PAST }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  await page.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
+  const box = page
+    .getByRole('region', { name: 'Interviews' })
+    .getByRole('textbox', { name: 'What to remember (optional)' });
+
+  await box.fill('Ask about the night rota.');
+  await box.press('Tab');
+  await expect
+    .poll(async () => {
+      const kept = (await readStore(
+        page,
+        'fillfree',
+        'interviews',
+        'deck-officer@harbourline.example',
+      )) as { remember?: string } | undefined;
+      return kept?.remember;
+    })
+    .toBe('Ask about the night rota.');
+
+  // Read again, eleven minutes on, it's still there on the Interviews page.
+  await readAgainAsItOpens(page);
+  await expect(
+    page
+      .getByRole('region', { name: 'Past' })
+      .getByRole('textbox', { name: 'What to remember (optional)' }),
+  ).toHaveValue('Ask about the night rota.');
+});
+
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
   page,
   context,
