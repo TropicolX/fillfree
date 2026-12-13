@@ -12,7 +12,8 @@
       two buttons over a checkbox that isn't drawn; a typeahead whose label names nothing and whose
       list is drawn elsewhere in the page once it's typed in; radio buttons and boxes that are
       see-through over the site's own drawing, in a fieldset with no legend; one button to send, in
-      no form; and a bot check out of sight. The employer, the job and every question are made up,
+      no form, which a moment later puts a line saying it went in the application's place; and a
+      bot check out of sight. The employer, the job and every question are made up,
       and so are the words and styles, but for the reader pane's title, "Autofill from resume",
       which fillfree has to know, and one class name on that pane, the only steady handle the real
       page gives for it. Tests serve it under the real hostname; nothing reaches the real site.
@@ -576,6 +577,11 @@
         // Sending is one button in no form.
         panel.querySelector('.send').addEventListener('click', () => {
           site.submissions += 1;
+          setTimeout(() => {
+            const thanks = document.createElement('h2');
+            thanks.textContent = 'Thank you for applying';
+            panel.replaceWith(thanks);
+          }, 300);
         });
 
         // A yes or no: the pressed button says so, and the unseen box is ticked for yes alone.

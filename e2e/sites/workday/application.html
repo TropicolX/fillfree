@@ -14,7 +14,8 @@
       its choices in a list drawn at the end of the page; the country comes chosen; required
       questions carry a star; work experience and education are entered a job or a school at a time,
       each with "Add", and dates as "MM/YYYY"; the resume goes in a box to drop files on or "Select
-      files". Not modelled: the sign-in before the form, the site's own checks on "Save and
+      files"; and, once sent from "Review", a page that says it was ("Application Submitted").
+      Not modelled: the sign-in before the form, the site's own checks on "Save and
       Continue", and whatever the site does with a resume once it's given one. The site's own
       attribute names aren't here either, since none was read. The employer, the job and every
       question are made up. Tests serve it under the real hostname; nothing reaches the real site.
@@ -521,6 +522,11 @@
         back.addEventListener('click', () => show(order[order.indexOf(current) - 1]));
         submit.addEventListener('click', () => {
           site.submissions += 1;
+          setTimeout(() => {
+            const sent = document.createElement('h2');
+            sent.textContent = 'Application Submitted';
+            document.querySelector('main').replaceWith(sent);
+          }, 300);
         });
         show('info');
       })();

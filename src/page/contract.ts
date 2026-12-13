@@ -291,6 +291,32 @@ export const PageContract = {
   },
 } satisfies Contract;
 
+/** How long after the person's press its page, or the next in its tab, is watched for a send. */
+export const HAND_WAIT = 30_000;
+
+/**
+ * What the script on a board's page tells the background of the person's own send of an
+ * application, and asks it (SPEC 4.11, `src/page/hand-sends.ts`). The background keeps the press
+ * for the tab: a submit that moves the tab on takes the page it was pressed on with it.
+ */
+export const HandSends = {
+  /** They pressed a button that may send the application, on this page, under its title. */
+  pressedSend: {
+    request: z.object({ address: z.string(), title: z.string() }),
+    response: z.undefined(),
+  },
+  /** How many milliseconds more this page is watched, from a press before it in the tab. */
+  watchFor: {
+    request: z.object({}),
+    response: z.object({ for: z.number() }),
+  },
+  /** The page said the application went, after a press in its tab. */
+  sawSent: {
+    request: z.object({}),
+    response: z.undefined(),
+  },
+} satisfies Contract;
+
 /**
  * What the script on a job site tells fillfree's own pages unasked, through the extension's
  * messages and never the page's: only that the form in its frame (by the name it answers under)

@@ -11,6 +11,7 @@ import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
 import { startFeed } from '../background/feed';
 import { openOnboardingOnInstall } from '../background/first-run';
+import { handSends } from '../background/hand-sends';
 import { addSaveMenu, readPressed, saveFromMenu } from '../background/save-menu';
 import { QueueNews, queueAlarm, queueSession, queueWindows } from '../background/queue';
 import { allowanceBack, queueHold, resumeAlarm } from '../background/queue-allowance';
@@ -25,6 +26,7 @@ import { postingKeeper } from '../jobs/postings';
 import { logger } from '../lib/logger';
 import { listen } from '../messaging/transports';
 import { backgroundMarkupReader } from '../offscreen/postings';
+import { HandSends } from '../page/contract';
 import { createSiteAccess } from '../permissions/access';
 import { pressUnderCap } from '../queue/cap';
 import { runQueued } from '../queue/queue-run';
@@ -34,6 +36,7 @@ import { queueRunner } from '../queue/runner';
 import { SecretStore } from '../secrets/secret-store';
 import { getDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
+import { RecordsRepository } from '../tracker/records-repository';
 
 /**
  * Chrome and Edge have a side panel; Firefox has a sidebar instead. WXT's types are Chrome's, so
@@ -198,5 +201,10 @@ export default defineBackground(() => {
     },
   });
   void runner.tick();
+  // The person's own sends on the boards' pages (SPEC 4.11).
+  listen(
+    HandSends,
+    handSends({ area: browser.storage.session, records: new RecordsRepository(getDb()) }),
+  );
   // Feature modules register their listeners here.
 });

@@ -138,6 +138,23 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
   });
 }
 
+/** Where a press can land: a button or a link, or something inside one. */
+const PRESSABLE = 'button, input, [role="button"], a[href], [role="link"]';
+
+/**
+ * Whether a press landed on a button or link that may send the application, as `actionsOf`
+ * reads one: the person's own submit, seen as they press it (SPEC 4.11).
+ */
+export function sendingPress(target: EventTarget | null | undefined): boolean {
+  if (!(target instanceof Element)) return false;
+  const element = target.closest(PRESSABLE);
+  if (element === null || !(isButtonLike(element) || isLink(element))) return false;
+  // A menu's, a toolbar's or the site's own navigation never sends it, as `actionsOf` has it.
+  if (element.closest(NOT_THE_FORM) !== null) return false;
+  const label = element instanceof HTMLInputElement ? inputName(element) : nameOf(element);
+  return label !== '' && submits(element, label, isLink(element) && !isButtonLike(element));
+}
+
 /**
  * Presses a button or link `actionsOf` gives, named by its ID, as a person's click does: done
  * with its name, or why not. Never on LinkedIn, where the agent never works (SPEC 2.4), and never
