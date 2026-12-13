@@ -2,7 +2,10 @@ import type { CalendarRead } from './ical';
 import { interviewsIn, type Matched } from './found';
 import type { KeptInterviews } from './kept-interviews';
 
-/** Finds and keeps the interviews in what a calendar's read between `from` and `to` says. */
+/**
+ * Finds and keeps the interviews in what a calendar's read between `from` and `to` says, and says
+ * how many it kept that aren't dismissed.
+ */
 export type FindInterviews = (
   calendarId: string,
   read: CalendarRead,
@@ -32,8 +35,12 @@ export function finding({ records, profiles, kept, now }: FindingDeps): FindInte
         email?.includes('@') === true ? [email.trim().toLowerCase()] : [],
       ),
     );
-    const found = interviewsIn(calendarId, read, applications, own);
-    await kept.keep(calendarId, found, from, to, now());
-    return found.length;
+    return kept.keep(
+      calendarId,
+      interviewsIn(calendarId, read, applications, own),
+      from,
+      to,
+      now(),
+    );
   };
 }

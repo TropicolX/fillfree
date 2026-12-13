@@ -552,6 +552,16 @@
   margin-block-end: var(--log-link-overhang);
 }
 
+/* Off the board, "Join the call" and "Not an interview" side by side, wrapping where it's narrow,
+   overhanging the card's padding below as "Join the call" alone does. */
+.interviewActions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  margin-block-end: var(--log-link-overhang);
+  font: var(--type-button);
+}
+
 .interviewWhen {
   margin: 0;
   font: var(--type-body-strong);

@@ -7,7 +7,7 @@ import type { SitesInUse } from '../permissions/sites-in-use';
 import type { AllowanceToday } from './applications/allowance-words';
 import { ApplicationsPage } from './applications/ApplicationsPage';
 import type { InterviewsRead } from './interviews/interviews-read';
-import { InterviewsPage } from './interviews/InterviewsPage';
+import { type Dismissals, InterviewsPage } from './interviews/InterviewsPage';
 import type { StartAsking } from './applications/BeforeStart';
 import type { QueueActions } from './applications/queue-actions';
 import type { Adding } from './applications/AddApplication';
@@ -140,6 +140,8 @@ export interface PageServices {
   allInterviews: Live<InterviewsRead | 'unread' | undefined>;
   /** Reads the calendars not read lately, as the Interviews page opens (`readAsItOpens`). */
   readCalendars: () => void;
+  /** Taking an event off the Interviews page's "Not on your board", and putting it back. */
+  interviewDismissals: Dismissals;
   /** Moving an application on the board, and putting it back with "Undo". */
   boardMoves: Moving;
   /** What's changed on an application's own page (SPEC 4.11). */
@@ -206,7 +208,11 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
     />
   ),
   interviews: (
-    <InterviewsPage interviews={services.allInterviews} readCalendars={services.readCalendars} />
+    <InterviewsPage
+      interviews={services.allInterviews}
+      readCalendars={services.readCalendars}
+      dismissals={services.interviewDismissals}
+    />
   ),
   profiles: <ProfilesPage {...services.profile} />,
   stories: (

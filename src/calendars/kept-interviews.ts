@@ -19,8 +19,8 @@ export const KeptInterview = z.object({
   uid: z.string().min(1).max(1000),
   /** The calendar it was last read from. */
   calendarId: z.string().min(1).max(100),
-  /** The application it's for. */
-  recordId: z.string().min(1),
+  /** The application it's for; none where its title only says it's an interview. */
+  recordId: z.string().min(1).optional(),
   /** The event's own title. */
   title: z.string().max(1000),
   start: Moment,
@@ -33,35 +33,57 @@ export const KeptInterview = z.object({
   people: z.array(z.string().min(1).max(320)).max(100),
   /** When it was first found. */
   foundAt: Moment,
+  /**
+   * Dismissed as "Not an interview": shown nowhere, and kept so a later read doesn't bring it
+   * back.
+   */
+  dismissed: z.literal(true).optional(),
 });
 export type KeptInterview = z.infer<typeof KeptInterview>;
 
-function readable(rows: readonly unknown[]): KeptInterview[] {
+/** The rows that can be read and aren't dismissed; one that can't be read is logged. */
+function shown(rows: readonly unknown[]): KeptInterview[] {
   return rows.flatMap((row) => {
     const read = KeptInterview.safeParse(row);
-    if (read.success) return [read.data];
-    logger.warn('Interviews: a kept interview couldn’t be read', read.error);
-    return [];
+    if (!read.success) {
+      logger.warn('Interviews: a kept interview couldn’t be read', read.error);
+      return [];
+    }
+    return read.data.dismissed === true ? [] : [read.data];
   });
 }
 
 export class KeptInterviews {
   constructor(private readonly db: AppDb) {}
 
-  /** The interviews kept for an application; one that can't be read is left out, and logged. */
+  /**
+   * The interviews kept for an application, but those dismissed; one that can't be read is left
+   * out, and logged.
+   */
   async forRecord(recordId: string): Promise<KeptInterview[]> {
-    return readable(await this.db.interviews.where('recordId').equals(recordId).toArray());
+    return shown(await this.db.interviews.where('recordId').equals(recordId).toArray());
   }
 
-  /** Every interview kept, for the Interviews page; one that can't be read is left out, logged. */
+  /** Every interview kept but those dismissed, for the Interviews page; as `forRecord` reads. */
   async all(): Promise<KeptInterview[]> {
-    return readable(await this.db.interviews.toArray());
+    return shown(await this.db.interviews.toArray());
+  }
+
+  /** "Not an interview": it's shown nowhere from now on. False where it's gone meanwhile. */
+  async dismiss(uid: string): Promise<boolean> {
+    return (await this.db.interviews.update(uid, { dismissed: true })) === 1;
+  }
+
+  /** Undoes a dismissal: it's shown again. */
+  async undismiss(uid: string): Promise<void> {
+    await this.db.interviews.update(uid, { dismissed: undefined });
   }
 
   /**
    * Keeps what a read of a calendar found between `from` and `to`, each from when it was first
-   * found, by that calendar or another. One it found before in that stretch and not now is gone:
-   * moved out of it, cancelled or deleted. One from before the stretch stays as it was.
+   * found, by that calendar or another, and dismissed where it was. One it found before in that
+   * stretch and not now is gone: moved out of it, cancelled or deleted. One from before the
+   * stretch stays as it was. Says how many it kept that aren't dismissed.
    */
   keep(
     calendarId: string,
@@ -69,7 +91,7 @@ export class KeptInterviews {
     from: number,
     to: number,
     now: number,
-  ): Promise<void> {
+  ): Promise<number> {
     const { interviews } = this.db;
     return this.db.transaction('rw', interviews, async () => {
       const before = await interviews.where('calendarId').equals(calendarId).toArray();
@@ -77,12 +99,20 @@ export class KeptInterviews {
       const gone = before
         .filter(({ uid, start, end }) => end >= from && start <= to && !still.has(uid))
         .map(({ uid }) => uid);
-      const already = await interviews.bulkGet([...still]);
-      const first = new Map(already.flatMap((row) => (row ? [[row.uid, row.foundAt]] : [])));
-      await interviews.bulkDelete(gone);
-      await interviews.bulkPut(
-        found.map((each) => KeptInterview.parse({ ...each, foundAt: first.get(each.uid) ?? now })),
+      const already = new Map(
+        (await interviews.bulkGet([...still])).flatMap((row) => (row ? [[row.uid, row]] : [])),
       );
+      const kept = found.map((each) => {
+        const before = already.get(each.uid);
+        return KeptInterview.parse({
+          ...each,
+          foundAt: before?.foundAt ?? now,
+          ...(before?.dismissed === true && { dismissed: true }),
+        });
+      });
+      await interviews.bulkDelete(gone);
+      await interviews.bulkPut(kept);
+      return kept.filter(({ dismissed }) => dismissed !== true).length;
     });
   }
 }

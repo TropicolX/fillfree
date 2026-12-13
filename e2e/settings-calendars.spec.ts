@@ -252,6 +252,74 @@ test('the Interviews page reads a calendar not read in ten minutes as it opens',
   await expect(card).toContainText('In 8 days · ');
 });
 
+test('an event whose title says it’s an interview, on no application, shows under “Not on your board”, and “Not an interview” keeps it off through later reads', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const screen = [
+    'BEGIN:VEVENT',
+    'UID:phone-screen@calendar.example',
+    'SUMMARY:Phone screen',
+    `DTSTART:${utc(IN_A_WEEK + 86_400_000)}`,
+    `DTEND:${utc(IN_A_WEEK + 86_400_000 + 30 * 60_000)}`,
+    'END:VEVENT',
+  ].join('\r\n');
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({
+      contentType: 'text/calendar; charset=utf-8',
+      body: CALENDAR.replace('END:VCALENDAR', `${screen}\r\nEND:VCALENDAR`),
+    }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 2 interviews found.');
+
+  const interviews = page.getByRole('link', { name: 'Interviews' });
+  await interviews.click();
+  const off = page.getByRole('region', { name: 'Not on your board' });
+  await expect(off.getByRole('listitem')).toHaveCount(1);
+  await expect(off.getByRole('listitem')).toContainText('In 8 days · ');
+  await expect(off.getByRole('listitem')).toContainText('Phone screen');
+  await expect(page.getByRole('region', { name: 'Coming up' }).getByRole('listitem')).toHaveCount(
+    1,
+  );
+
+  const toasts = page.getByRole('region', { name: 'notifications' });
+  await off.getByRole('button', { name: 'Not an interview' }).click();
+  await expect(toasts).toContainText('Dismissed.');
+  await expect(off).toHaveCount(0);
+  await toasts.getByRole('button', { name: 'Undo' }).click();
+  await expect(off.getByRole('button', { name: 'Not an interview' })).toBeFocused();
+  await off.getByRole('button', { name: 'Not an interview' }).click();
+  await expect(off).toHaveCount(0);
+
+  // Read again, eleven minutes on, it stays off.
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const kept = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
+    key: string;
+    value: { readAt: number }[];
+  };
+  await putRecord(page, 'fillfree', 'settings', {
+    ...kept,
+    value: kept.value.map((each) => ({ ...each, readAt: Date.now() - 11 * 60_000 })),
+  });
+  await interviews.click();
+  await expect
+    .poll(async () => {
+      const now = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
+        value: { readAt: number }[];
+      };
+      return now.value.every(({ readAt }) => readAt > Date.now() - 60_000);
+    })
+    .toBe(true);
+  await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible();
+  await expect(off).toHaveCount(0);
+});
+
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
   page,
   context,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stage } from '../tracker/record';
-import { interviewFor, interviewsIn, names, type Matched } from './found';
+import { interviewFor, interviewsIn, names, saysInterview, type Matched } from './found';
 import type { CalendarEvent } from './ical';
 
 /* Which application a calendar's event is an interview for, over made-up applications. */
@@ -154,6 +154,59 @@ describe('the interviews kept from a calendar', () => {
         place: 'https://meet.example/abc',
         call: 'https://meet.example/abc',
         people: ['ama.mensah@harbourline.example'],
+      },
+    ]);
+  });
+});
+
+describe('an event’s title saying it’s an interview', () => {
+  it('says it with each of its words, as whole words, case aside', () => {
+    for (const title of [
+      'Interview',
+      'Phone SCREEN with Kojo',
+      'Screening call',
+      'Onsite: day two',
+      'Panel (3 people)',
+      'Technical assessment',
+    ])
+      expect(saysInterview(title), title).toBe(true);
+  });
+
+  it('doesn’t say it with one of its words inside another', () => {
+    for (const title of ['Interviewer training', 'Screenshots for the deck', 'Solar panels fitted'])
+      expect(saysInterview(title), title).toBe(false);
+  });
+});
+
+describe('an event naming no application', () => {
+  it('is kept with none where its title says it’s an interview, not where only its notes do', () => {
+    const found = interviewsIn(
+      'calendar-1',
+      {
+        name: 'Ines Marlow',
+        busyOnly: false,
+        events: [
+          event({ uid: 'one@calendar.example', title: 'Phone screen', notes: 'Bring your CV.' }),
+          event({
+            uid: 'two@calendar.example',
+            title: 'Catch-up with Kojo',
+            notes: 'Click here to share your screen.',
+          }),
+        ],
+      },
+      [application('harbourline', 'Harbourline')],
+      NOBODY,
+    );
+
+    expect(found).toEqual([
+      {
+        uid: 'one@calendar.example',
+        calendarId: 'calendar-1',
+        title: 'Phone screen',
+        start: Date.UTC(2026, 11, 18, 13),
+        end: Date.UTC(2026, 11, 18, 13, 45),
+        place: '',
+        people: [],
       },
     ]);
   });
