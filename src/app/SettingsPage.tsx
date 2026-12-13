@@ -5,6 +5,7 @@ import { Segmented } from '../ui/components/Tabs';
 import { Toasts } from '../ui/components/Toast';
 import type { ThemePreference } from '../ui/theme';
 import { ApplyingForYou } from './settings/ApplyingForYou';
+import { CalendarsSetting } from './settings/Calendars';
 import { HowYouWrite } from './settings/HowYouWrite';
 import { JobFeed } from './settings/JobFeed';
 import { MicrophoneSetting } from './settings/MicrophoneSetting';
@@ -27,7 +28,7 @@ const THEMES: readonly { id: ThemePreference; title: string }[] = [
 /**
  * Settings: the person's AI, what fillfree asked of it, how far it goes when it applies, their
  * saved answers, the kinds of question it leaves to them, how it writes as them, the feed, the
- * reminders of their next steps, the sites it may use, appearance, their data, a way to report a
+ * reminders of their next steps, the calendars interviews are read from, the sites it may use, appearance, their data, a way to report a
  * problem, and last a line on fillfree itself: its version, its licence and the third-party
  * notices, both of which ship in the build.
  */
@@ -46,6 +47,7 @@ export function SettingsPage({
   voice,
   employers,
   reminders,
+  calendars,
   sites,
   microphone,
   opensAt,
@@ -69,6 +71,7 @@ export function SettingsPage({
       <HowYouWrite {...voice} />
       <JobFeed {...employers} />
       <Reminders {...reminders} />
+      <CalendarsSetting {...calendars} />
       <Sites sites={sites} connections={connections} />
       <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
       <section className={styles['section']} aria-labelledby="settings-appearance">

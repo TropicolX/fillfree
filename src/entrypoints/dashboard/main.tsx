@@ -63,6 +63,7 @@ import { JobsRepository } from '../../jobs/jobs-repository';
 import { countryOfProfile } from '../../jobs/other-boards';
 import { postingHooks } from '../../research/hooks';
 import { keepNoAiChoice } from '../../companies/no-ai-choice';
+import { calendars } from '../../calendars/calendars';
 import { createSiteAccess } from '../../permissions/access';
 import { sitesInUse } from '../../permissions/sites-in-use';
 import { browserMicrophone } from '../../speech/microphone';
@@ -647,6 +648,14 @@ async function start() {
       read: () => settings.get('remindersOn'),
       keep: (on) => settings.set('remindersOn', on),
     },
+    calendars: calendars({
+      settings,
+      secrets,
+      permissions: browser.permissions,
+      fetch: (url, init) => fetch(url, init),
+      now: Date.now,
+      newId: () => crypto.randomUUID(),
+    }),
     notAsked: {
       read: () => settings.get('notAskedKinds'),
       askAgain: (kind) =>

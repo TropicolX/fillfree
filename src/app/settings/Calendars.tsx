@@ -1,0 +1,274 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  addressOf,
+  type Added,
+  type Calendars,
+  type CalendarShown,
+  type Removed,
+} from '../../calendars/calendars';
+import { MOST_CALENDARS } from '../../calendars/setting';
+import { ERRORS, NAMED_ERRORS, named, withCode } from '../../errors/errors';
+import { ErrorCode, Failure } from '../../errors/Failure';
+import { Button } from '../../ui/components/Button';
+import { Field } from '../../ui/components/Field';
+import { showToast } from '../../ui/components/Toast';
+import shell from '../shell.module.css';
+import {
+  ADD_CALENDAR,
+  ADDED,
+  ADDRESS_ELSEWHERE,
+  ADDRESS_HELP,
+  ADDRESS_LABEL,
+  ALREADY_ADDED,
+  AT_MOST,
+  CALENDARS_LEAD,
+  NOT_AN_ADDRESS,
+  READING,
+  readWords,
+  REMOVED,
+} from './calendar-words';
+import styles from './calendars.module.css';
+
+/*
+ * Settings' "Calendars" (SPEC 4.12; DESIGN 7, "Interviews"): the calendars interviews are read
+ * from, each added by its private address and removable, with Undo.
+ */
+
+/** What's said under the field: why a calendar wasn't added, with its code where it's an error. */
+interface Said {
+  words: string;
+  code?: string | undefined;
+}
+
+type NotAdded = Exclude<Added, { added: CalendarShown }>;
+
+function saidOf(result: NotAdded): Said {
+  if ('already' in result) return { words: ALREADY_ADDED };
+  switch (result.problem) {
+    case 'refused':
+      return named(NAMED_ERRORS.calendarRefused, result.site);
+    case 'unreached':
+      return named(NAMED_ERRORS.calendarUnreached, result.site);
+    case 'notCalendar':
+      return ERRORS.calendarNotCalendar;
+    case 'busyOnly':
+      return ERRORS.calendarBusyOnly;
+  }
+}
+
+/** How often the rows' "Read 5 minutes ago" moves on. */
+const TICK = 60_000;
+
+export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
+  const [shown, setShown] = useState<readonly CalendarShown[] | 'unread'>();
+  const [typed, setTyped] = useState('');
+  // What's in the field now, for after a read: what they've typed since stays.
+  const typing = useRef('');
+  const [wrong, setWrong] = useState<Said>();
+  const [reading, setReading] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const form = useRef<HTMLFormElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const rows = useRef<HTMLUListElement>(null);
+  // A calendar Undo put back, whose "Remove" takes the focus the toast had.
+  const restored = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    let live = true;
+    list().then(
+      (kept) => {
+        if (live) setShown(kept);
+      },
+      () => {
+        if (live) setShown('unread');
+      },
+    );
+    const tick = setInterval(() => {
+      setNow(Date.now());
+    }, TICK);
+    return () => {
+      live = false;
+      clearInterval(tick);
+    };
+  }, [list]);
+
+  useEffect(() => {
+    const id = restored.current;
+    if (id === undefined) return;
+    restored.current = undefined;
+    rows.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] button`)?.focus();
+  }, [shown]);
+
+  /**
+   * Adds the calendar at what's typed. Called straight from the press: the browser asks for the
+   * calendar's site only then. The field keeps focus, so the next address can follow.
+   */
+  const submit = () => {
+    if (reading) return;
+    form.current?.querySelector('input')?.focus();
+    setAdded(false);
+    const address = addressOf(typed);
+    if (address === undefined) {
+      setWrong({ words: NOT_AN_ADDRESS });
+      return;
+    }
+    const asked = typed;
+    // The fifth takes the field away: the focus goes to the section's title.
+    const full = typeof shown === 'object' && shown.length + 1 >= MOST_CALENDARS;
+    setWrong(undefined);
+    setReading(true);
+    add(address)
+      .then(
+        (result) => {
+          if (!('added' in result)) {
+            setWrong(saidOf(result));
+            return;
+          }
+          setShown((was) => (typeof was === 'object' ? [...was, result.added] : was));
+          if (typing.current === asked) {
+            typing.current = '';
+            setTyped('');
+          }
+          setNow(Date.now());
+          setAdded(true);
+          if (full) title.current?.focus();
+        },
+        () => {
+          setWrong(ERRORS.settingSaved);
+        },
+      )
+      .finally(() => {
+        setReading(false);
+      });
+  };
+
+  /** Puts a removed calendar back. Called from Undo's press, so the browser can ask again. */
+  const putBack = (removed: Removed): Promise<void> =>
+    restore(removed).then(
+      (back) => {
+        if (!back) {
+          showToast({
+            text: withCode(named(NAMED_ERRORS.calendarRefused, removed.calendar.site)),
+          });
+          return;
+        }
+        return list().then(
+          (kept) => {
+            restored.current = removed.calendar.id;
+            setShown(kept);
+          },
+          () => {
+            setShown('unread');
+          },
+        );
+      },
+      () => {
+        showToast({ text: withCode(ERRORS.settingSaved), undo: () => putBack(removed) });
+      },
+    );
+
+  const drop = (calendar: CalendarShown) => {
+    setUnsaved(false);
+    setAdded(false);
+    remove(calendar.id).then(
+      (removed) => {
+        setShown((was) =>
+          typeof was === 'object' ? was.filter(({ id }) => id !== calendar.id) : was,
+        );
+        title.current?.focus();
+        if (removed !== undefined) showToast({ text: REMOVED, undo: () => putBack(removed) });
+      },
+      () => {
+        setUnsaved(true);
+      },
+    );
+  };
+
+  return (
+    <section className={shell['section']} aria-labelledby="settings-calendars">
+      <h2 id="settings-calendars" ref={title} tabIndex={-1} className={shell['sectionTitle']}>
+        Calendars
+      </h2>
+      <p className={shell['sectionText']}>{CALENDARS_LEAD}</p>
+      {shown === 'unread' && (
+        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
+      )}
+      {typeof shown === 'object' && (
+        <>
+          {shown.length > 0 && (
+            <ul ref={rows} className={styles['calendars']} aria-label="Your calendars">
+              {shown.map((calendar) => (
+                <li key={calendar.id} data-id={calendar.id} className={styles['calendar']}>
+                  <span className={styles['what']}>
+                    <span className={styles['name']}>{calendar.shown}</span>
+                    <span className={styles['read']}>
+                      {calendar.missing ? ADDRESS_ELSEWHERE : readWords(calendar.readAt, now)}
+                    </span>
+                  </span>
+                  <Button
+                    variant="link"
+                    aria-label={`Remove ${calendar.shown}`}
+                    onPress={() => {
+                      drop(calendar);
+                    }}
+                  >
+                    Remove
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {shown.length >= MOST_CALENDARS ? (
+            <p className={shell['sectionText']}>{AT_MOST}</p>
+          ) : (
+            <form
+              ref={form}
+              className={styles['add']}
+              onSubmit={(event) => {
+                event.preventDefault();
+                submit();
+              }}
+            >
+              <div className={styles['field']}>
+                <Field
+                  label={ADDRESS_LABEL}
+                  help={ADDRESS_HELP}
+                  value={typed}
+                  inputMode="url"
+                  autoComplete="off"
+                  onChange={(value) => {
+                    typing.current = value;
+                    setTyped(value);
+                    setWrong(undefined);
+                    setAdded(false);
+                  }}
+                  {...(wrong === undefined ? {} : { error: wrong.words })}
+                />
+                {wrong?.code !== undefined && (
+                  <ErrorCode error={{ code: wrong.code }} step="settings" />
+                )}
+                {/* The field's error, read out as it comes, as focus stays in the field. */}
+                {wrong !== undefined && (
+                  <p role="alert" className={styles['spoken']}>
+                    {wrong.words}
+                  </p>
+                )}
+              </div>
+              <Button variant="secondary" type="submit" isDisabled={reading}>
+                {reading ? READING : ADD_CALENDAR}
+              </Button>
+            </form>
+          )}
+          <p role="status" className={styles['said']}>
+            {added ? ADDED : ''}
+          </p>
+          {unsaved && (
+            <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
+          )}
+        </>
+      )}
+    </section>
+  );
+}

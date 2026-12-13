@@ -1,0 +1,278 @@
+import 'fake-indexeddb/auto';
+import { Dexie } from 'dexie';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setLogSink } from '../lib/logger';
+import { SecretStore } from '../secrets/secret-store';
+import { AppDb } from '../storage/db';
+import { SettingsRepository } from '../storage/settings';
+import { addressOf, calendars, shownOf, type CalendarDeps } from './calendars';
+
+/* The calendars a person adds in Settings, over a database of their own and made-up calendars. */
+
+const opened: (AppDb | SecretStore)[] = [];
+afterEach(async () => {
+  for (const each of opened.splice(0)) {
+    if (each instanceof SecretStore) await each.deleteAll();
+    else {
+      each.close();
+      await Dexie.delete(each.name);
+    }
+  }
+});
+
+const NOW = Date.UTC(2026, 11, 10, 9);
+
+const calendarOf = (titles: string[]) =>
+  [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    ...titles.flatMap((title, at) => [
+      'BEGIN:VEVENT',
+      `UID:event-${String(at)}@calendar.example`,
+      `SUMMARY:${title}`,
+      `DTSTART:2026121${String(at + 1)}T130000Z`,
+      `DTEND:2026121${String(at + 1)}T134500Z`,
+      'END:VEVENT',
+    ]),
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+
+const CALENDAR = calendarOf(['Fleet planner, Northwind Freight', 'Dentist']);
+
+const GOOGLE =
+  'https://calendar.google.com/calendar/ical/ama.mensah%40example.com/private-k3y/basic.ics';
+const GOOGLE_TOO =
+  'https://calendar.google.com/calendar/ical/ama.work%40example.com/private-z9x/basic.ics';
+const OUTLOOK = 'https://outlook.office365.com/owa/calendar/abc123/def456/calendar.ics';
+
+/** A calendar service with a browser that says yes and sites that answer with `answer`. */
+function setUp(answer: () => Promise<Response> = () => Promise.resolve(new Response(CALENDAR))) {
+  const db = new AppDb(crypto.randomUUID());
+  const secrets = new SecretStore(crypto.randomUUID());
+  opened.push(db, secrets);
+  const settings = new SettingsRepository(db);
+  let ids = 0;
+  const deps = {
+    settings,
+    secrets,
+    permissions: {
+      request: vi.fn(() => Promise.resolve(true)),
+      remove: vi.fn(() => Promise.resolve(true)),
+    },
+    fetch: vi.fn<CalendarDeps['fetch']>(() => answer()),
+    now: () => NOW,
+    newId: () => `calendar-${String((ids += 1))}`,
+  } satisfies CalendarDeps;
+  return { deps, settings, secrets, service: calendars(deps) };
+}
+
+const at = (address: string) => {
+  const url = addressOf(address);
+  if (url === undefined) throw new Error(`not an address: ${address}`);
+  return url;
+};
+
+describe('a calendar’s address', () => {
+  it('reads a pasted https or webcal address, and nothing else', () => {
+    expect(addressOf(`  ${GOOGLE}\n`)?.href).toBe(GOOGLE);
+    expect(addressOf('webcal://calendar.example/feed.ics')?.href).toBe(
+      'https://calendar.example/feed.ics',
+    );
+    expect(addressOf('webcals://calendar.example/feed.ics')?.href).toBe(
+      'https://calendar.example/feed.ics',
+    );
+    expect(addressOf('http://calendar.example/feed.ics')).toBeUndefined();
+    expect(addressOf('calendar.google.com/calendar/ical')).toBeUndefined();
+    expect(addressOf('Ama’s calendar')).toBeUndefined();
+  });
+
+  it('shows its own name and its site, else its site and its address’s end', () => {
+    expect(shownOf(at(GOOGLE))).toBe('calendar.google.com … basic.ics');
+    expect(shownOf(at('https://calendar.example/'))).toBe('calendar.example');
+    expect(shownOf(at(GOOGLE), 'Ama Mensah')).toBe('Ama Mensah · calendar.google.com');
+  });
+});
+
+describe('adding a calendar', () => {
+  it('asks for its site at the press, keeps its address as a secret and the rest in settings', async () => {
+    const { deps, settings, secrets, service } = setUp();
+    const adding = service.add(at(GOOGLE));
+    // Asked before anything was awaited, while the press still lets the browser ask.
+    expect(deps.permissions.request).toHaveBeenCalledWith({
+      origins: ['https://calendar.google.com/*'],
+    });
+    const added = await adding;
+
+    expect(added).toEqual({
+      added: {
+        id: 'calendar-1',
+        site: 'calendar.google.com',
+        shown: 'calendar.google.com … basic.ics',
+        addedAt: NOW,
+        readAt: NOW,
+        missing: false,
+      },
+    });
+    expect(deps.fetch).toHaveBeenCalledWith(
+      GOOGLE,
+      expect.objectContaining({ credentials: 'omit', cache: 'no-store' }),
+    );
+    expect(await secrets.get('calendar:calendar-1')).toBe(GOOGLE);
+    const kept = await settings.getAll();
+    expect(kept.calendars).toHaveLength(1);
+    expect(JSON.stringify(kept)).not.toContain('private-k3y');
+    expect(await service.list()).toEqual([
+      expect.objectContaining({ id: 'calendar-1', missing: false }),
+    ]);
+  });
+
+  it('reads nothing and keeps nothing when the browser’s prompt is answered no', async () => {
+    const { deps, settings, service } = setUp();
+    deps.permissions.request.mockResolvedValue(false);
+
+    expect(await service.add(at(GOOGLE))).toEqual({
+      problem: 'refused',
+      site: 'calendar.google.com',
+    });
+    expect(deps.fetch).not.toHaveBeenCalled();
+    expect(await settings.get('calendars')).toEqual([]);
+  });
+
+  it('says a calendar is added already, without reading it again', async () => {
+    const { deps, service } = setUp();
+    await service.add(at(GOOGLE));
+
+    expect(await service.add(at(` ${GOOGLE}`))).toEqual({ already: true });
+    expect(deps.fetch).toHaveBeenCalledTimes(1);
+    expect(await service.list()).toHaveLength(1);
+  });
+
+  it('says its site wasn’t reached when the fetch fails or the site answers with an error', async () => {
+    const lines: unknown[][] = [];
+    const restore = setLogSink((_level, message, details) => lines.push([message, ...details]));
+    try {
+      for (const answer of [
+        () => Promise.reject(new TypeError(`Failed to fetch ${GOOGLE}`)),
+        () => Promise.resolve(new Response('Not found', { status: 404 })),
+      ]) {
+        const { settings, secrets, service } = setUp(answer);
+        expect(await service.add(at(GOOGLE))).toEqual({
+          problem: 'unreached',
+          site: 'calendar.google.com',
+        });
+        expect(await settings.get('calendars')).toEqual([]);
+        expect(await secrets.names()).toEqual([]);
+      }
+    } finally {
+      restore();
+    }
+    // Logged with its cause, the site and the status, and never the address itself.
+    const logged = JSON.stringify(lines);
+    expect(logged).toContain('Failed to fetch');
+    expect(logged).toContain('404');
+    expect(logged).not.toContain('private-k3y');
+  });
+
+  it('says an address isn’t a calendar when it gives a web page', async () => {
+    const page = '<!doctype html><title>Sign in</title><form action="/login"></form>';
+    const { settings, service } = setUp(() => Promise.resolve(new Response(page)));
+
+    expect(await service.add(at(OUTLOOK))).toEqual({
+      problem: 'notCalendar',
+      site: 'outlook.office365.com',
+    });
+    expect(await settings.get('calendars')).toEqual([]);
+  });
+
+  it('says a calendar shares only when they’re busy, when that’s all its events say', async () => {
+    const busy = calendarOf(['Busy', 'Busy', 'Tentative']);
+    const { settings, service } = setUp(() => Promise.resolve(new Response(busy)));
+
+    expect(await service.add(at(OUTLOOK))).toEqual({
+      problem: 'busyOnly',
+      site: 'outlook.office365.com',
+    });
+    expect(await settings.get('calendars')).toEqual([]);
+  });
+
+  it('adds an empty calendar, as one with no interviews in it yet, by its own name', async () => {
+    const named = calendarOf([]).replace('VERSION:2.0', 'VERSION:2.0\r\nX-WR-CALNAME:Ama Mensah');
+    const { service } = setUp(() => Promise.resolve(new Response(named)));
+
+    expect(await service.add(at(GOOGLE))).toHaveProperty(
+      'added.shown',
+      'Ama Mensah · calendar.google.com',
+    );
+  });
+});
+
+describe('removing a calendar', () => {
+  it('takes its address and row away, and its site’s access once no other calendar is on it', async () => {
+    const { deps, secrets, service } = setUp();
+    await service.add(at(GOOGLE));
+    await service.add(at(GOOGLE_TOO));
+    await service.add(at(OUTLOOK));
+
+    const removed = await service.remove('calendar-1');
+    expect(removed?.calendar).toMatchObject({ id: 'calendar-1', site: 'calendar.google.com' });
+    expect(removed?.address).toBe(GOOGLE);
+    expect(await secrets.get('calendar:calendar-1')).toBeUndefined();
+    expect(deps.permissions.remove).not.toHaveBeenCalled();
+
+    await service.remove('calendar-2');
+    expect(deps.permissions.remove).toHaveBeenCalledWith({
+      origins: ['https://calendar.google.com/*'],
+    });
+    expect((await service.list()).map(({ id }) => id)).toEqual(['calendar-3']);
+  });
+
+  it('puts a removed calendar back on Undo, asking for its site again at that press', async () => {
+    const { deps, secrets, service } = setUp();
+    await service.add(at(GOOGLE));
+    const removed = await service.remove('calendar-1');
+    if (removed === undefined) throw new Error('not removed');
+    deps.permissions.request.mockClear();
+
+    const restoring = service.restore(removed);
+    expect(deps.permissions.request).toHaveBeenCalledWith({
+      origins: ['https://calendar.google.com/*'],
+    });
+    expect(await restoring).toBe(true);
+    expect(await secrets.get('calendar:calendar-1')).toBe(GOOGLE);
+    expect(await service.list()).toEqual([
+      expect.objectContaining({ id: 'calendar-1', missing: false }),
+    ]);
+    expect(deps.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a removed calendar out when the browser’s prompt on Undo is answered no', async () => {
+    const { deps, secrets, service } = setUp();
+    await service.add(at(GOOGLE));
+    const removed = await service.remove('calendar-1');
+    if (removed === undefined) throw new Error('not removed');
+    deps.permissions.request.mockResolvedValue(false);
+
+    expect(await service.restore(removed)).toBe(false);
+    expect(await secrets.get('calendar:calendar-1')).toBeUndefined();
+    expect(await service.list()).toEqual([]);
+  });
+});
+
+describe('a calendar restored from a backup', () => {
+  it('is listed as missing its address, which stays on the device it was added on', async () => {
+    const { settings, service } = setUp();
+    await settings.set('calendars', [
+      {
+        id: 'from-backup',
+        site: 'calendar.google.com',
+        shown: 'calendar.google.com … basic.ics',
+        addedAt: NOW,
+      },
+    ]);
+
+    expect(await service.list()).toEqual([
+      expect.objectContaining({ id: 'from-backup', missing: true }),
+    ]);
+  });
+});
