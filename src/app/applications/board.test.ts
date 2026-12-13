@@ -52,6 +52,19 @@ describe('an application’s card', () => {
     expect(dayWords(saved, now, 'en-GB')).toBe('Saved 1 Dec 2025');
   });
 
+  it('says the day one imported with no day it was sent was imported, never that it was saved', () => {
+    const now = new Date(2026, 11, 13).getTime();
+    const imported = {
+      stage: 'interviewing' as const,
+      imported: { stage: 'interviewing' as const },
+    };
+    expect(dayWords(cardOf(record({ ...imported, createdAt: now })), now, 'en-GB')).toBe(
+      'Imported 13 Dec',
+    );
+    const sent = cardOf(record({ ...imported, sentAt: new Date(2026, 10, 30).getTime() }));
+    expect(dayWords(sent, now, 'en-GB')).toBe('Applied 30 Nov');
+  });
+
   it('came to its stage with its last move there, else as it was sent, else as it was kept', () => {
     const moved = record({ stage: 'offer', sentAt: 200, moves: [{ to: 'offer', at: 300 }] });
     expect(cardOf(moved).came).toBe(300);

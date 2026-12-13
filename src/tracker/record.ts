@@ -159,6 +159,8 @@ export const ApplicationRecord = z.object({
   contacts: z.array(Contact).max(MOST_CONTACTS).default([]),
   /** Added by hand on the Applications page, at the stage they gave it. */
   byHand: z.object({ stage: z.enum(STAGES) }).optional(),
+  /** Imported from a CSV on the Applications page, at the stage it was given. */
+  imported: z.object({ stage: z.enum(STAGES) }).optional(),
 });
 export type ApplicationRecord = z.infer<typeof ApplicationRecord>;
 export type RecordInput = Omit<z.input<typeof ApplicationRecord>, 'id' | 'createdAt' | 'updatedAt'>;

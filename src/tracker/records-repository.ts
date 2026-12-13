@@ -147,6 +147,40 @@ export interface ByHand {
 /** How an add by hand went: the record made, or the one already kept for that job. */
 export type AddedByHand = { added: ApplicationRecord } | { already: ApplicationRecord };
 
+/** An application a CSV gave: its parts, and when it was sent, where the file said. */
+export interface FromFile extends ByHand {
+  notes?: string;
+}
+
+/** A job's key on its board, the same at each of its pages; none for a page that isn't a job. */
+const jobKey = (page: string): string | undefined => {
+  const posting = postingAt(page);
+  return posting?.job === undefined
+    ? undefined
+    : JSON.stringify([posting.board, posting.company ?? null, posting.job, posting.eu ?? null]);
+};
+
+/** The jobs kept, by page and by job on a board, as `addByHand` matches one: one record a job. */
+class KeptJobs {
+  private readonly pages = new Set<string>();
+  private readonly jobs = new Set<string>();
+
+  constructor(pages: Iterable<string>) {
+    for (const page of pages) this.keep(page);
+  }
+
+  has(page: string): boolean {
+    const key = jobKey(page);
+    return this.pages.has(page) || (key !== undefined && this.jobs.has(key));
+  }
+
+  keep(page: string): void {
+    this.pages.add(page);
+    const key = jobKey(page);
+    if (key !== undefined) this.jobs.add(key);
+  }
+}
+
 /** Whether two addresses are the same job on one board, whichever of its pages each is. */
 const sameJob = (one: Posting, other: Posting | undefined) =>
   other?.board === one.board &&
@@ -303,6 +337,63 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
       });
       return { added };
     });
+  }
+
+  /**
+   * Which of these links are jobs already kept, or an earlier link's in the list, as `importAll`
+   * leaves them out. None is for no link.
+   */
+  async keptAmong(addresses: readonly (string | undefined)[]): Promise<boolean[]> {
+    const kept = new KeptJobs(await this.pages());
+    return addresses.map((address) => {
+      if (address === undefined) return false;
+      const page = pageOf(address);
+      if (kept.has(page)) return true;
+      kept.keep(page);
+      return false;
+    });
+  }
+
+  /**
+   * Adds the applications a CSV gave, all in one go or, where one can't be kept, none of them.
+   * One record a job: one whose link is a job kept, or an earlier one's in the list, is left
+   * out. Each is kept as made now, marked imported at its stage.
+   */
+  importAll(applications: readonly FromFile[]): Promise<ApplicationRecord[]> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const kept = new KeptJobs(await this.pages());
+      const at = this.now();
+      const records = applications.flatMap(({ address, sentAt, notes, ...given }) => {
+        const page = address === undefined ? undefined : pageOf(address);
+        if (page !== undefined && kept.has(page)) return [];
+        if (page !== undefined) kept.keep(page);
+        return [
+          ApplicationRecord.parse({
+            ...given,
+            ...(page === undefined ? {} : { address: page }),
+            ...(sentAt === undefined ? {} : { sentAt, sentBy: 'person' }),
+            ...(notes === undefined ? {} : { notes }),
+            imported: { stage: given.stage },
+            id: this.newId(),
+            createdAt: at,
+            updatedAt: at,
+          }),
+        ];
+      });
+      await this.table.bulkAdd(records);
+      return records;
+    });
+  }
+
+  /** Takes off the applications an import added, all in one go. */
+  deleteAll(ids: readonly string[]): Promise<void> {
+    return this.table.bulkDelete([...ids]);
+  }
+
+  /** Every page an application is kept for, from the index on them. */
+  private async pages(): Promise<string[]> {
+    const pages = await this.table.orderBy('address').uniqueKeys();
+    return pages.filter((page) => typeof page === 'string');
   }
 
   /**

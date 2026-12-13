@@ -1,4 +1,5 @@
 import { type Ref, useCallback, useContext, useId, useRef, useState } from 'react';
+import { FileTrigger } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { STAGES, type Stage } from '../../tracker/record';
@@ -6,6 +7,7 @@ import { Button } from '../../ui/components/Button';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
 import { type Card, columnsOf, STAGE_NAMES } from './board';
+import { CSV_TYPES } from './csv-table';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
 import { StageColumn } from './StageColumn';
@@ -30,6 +32,8 @@ export function BoardSection({
   onAdd,
   addButton,
   onDownload,
+  onImport,
+  importButton,
 }: {
   /** Every application as its card; nothing until they're read, "unread" where they can't be. */
   cards: readonly Card[] | 'unread' | undefined;
@@ -50,6 +54,10 @@ export function BoardSection({
   addButton?: Ref<HTMLButtonElement>;
   /** Makes the CSV of every application and hands it to the browser. */
   onDownload?: () => void;
+  /** Reads the file chosen to import. */
+  onImport?: (files: FileList | null) => void;
+  /** "Import CSV", for focus to go back to once an import is on the board, or taken off. */
+  importButton?: Ref<HTMLButtonElement>;
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
@@ -94,6 +102,13 @@ export function BoardSection({
           )}
         </h2>
         <span className={styles['ways']}>
+          {onImport !== undefined && (
+            <FileTrigger acceptedFileTypes={CSV_TYPES} onSelect={onImport}>
+              <Button variant="link" {...(importButton === undefined ? {} : { ref: importButton })}>
+                Import CSV
+              </Button>
+            </FileTrigger>
+          )}
           {onDownload !== undefined && (
             <Button variant="link" onPress={onDownload}>
               Download CSV

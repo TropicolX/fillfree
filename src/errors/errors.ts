@@ -380,6 +380,16 @@ export const ERRORS = {
     cause: 'Undoing an application added by hand didn’t take it off the board.',
     words: 'fillfree couldn’t undo adding it. Try again.',
   },
+  importUnkept: {
+    code: 'E169',
+    cause: 'The applications from a CSV couldn’t be kept, so none of them was added.',
+    words: 'fillfree couldn’t import them. Try again.',
+  },
+  importUndone: {
+    code: 'E170',
+    cause: 'Undoing an import didn’t take its applications off the board.',
+    words: 'fillfree couldn’t undo the import. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
@@ -497,6 +507,11 @@ export const ERRORS = {
     code: 'E409',
     cause: 'The CSV of applications couldn’t be made, or handed to the browser to download.',
     words: 'fillfree couldn’t make the CSV. Try again.',
+  },
+  csvRead: {
+    code: 'E410',
+    cause: 'The browser didn’t give fillfree the CSV chosen to import.',
+    words: 'fillfree couldn’t read that file. Try again.',
   },
   sitesRead: {
     code: 'E504',

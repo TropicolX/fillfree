@@ -32,8 +32,8 @@ export interface Card {
   title: string;
   /** The company it's for, where that's known. */
   company?: string;
-  /** The day it was sent, where it was; else the day it was saved. */
-  day: { sent: boolean; at: number };
+  /** The day it was sent, where it was; else the day it was saved, or imported. */
+  day: { sent: boolean; at: number; imported?: true };
   /** When it came to the stage it's at. */
   came: number;
   /** Its next steps not done that have a day they're due by, as it keeps them. */
@@ -76,7 +76,7 @@ export function cardOf(record: ApplicationRecord, job?: Pick<Job, 'title' | 'com
     ...(company === '' ? {} : { company }),
     day:
       record.sentAt === undefined
-        ? { sent: false, at: record.createdAt }
+        ? { sent: false, at: record.createdAt, ...(record.imported && { imported: true as const }) }
         : { sent: true, at: record.sentAt },
     came: cameAt(record),
     due: record.steps.filter(isDue),
@@ -91,7 +91,11 @@ export function columnsOf(cards: readonly Card[]): Column[] {
   }));
 }
 
-/** "Applied 3 Dec", or "Saved 1 Dec" for one not sent, with the year where it isn't this one. */
+/**
+ * "Applied 3 Dec", or "Saved 1 Dec" for one not sent, "Imported 13 Dec" for one imported with no
+ * day it was sent, with the year where it isn't this one.
+ */
 export function dayWords({ day }: Pick<Card, 'day'>, now: number, locale?: string): string {
-  return `${day.sent ? 'Applied' : 'Saved'} ${shortDay(day.at, now, locale)}`;
+  const words = day.sent ? 'Applied' : day.imported ? 'Imported' : 'Saved';
+  return `${words} ${shortDay(day.at, now, locale)}`;
 }

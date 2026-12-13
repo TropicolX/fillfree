@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applicationsIn,
+  columnsFor,
+  countLine,
+  dayIn,
+  importedWords,
+  importWords,
+  keyOf,
+} from './csv-import';
+
+/** Noon on 13 December 2026, in the device's own time. */
+const NOW = new Date(2026, 11, 13, 12).getTime();
+
+describe('the columns of a CSV to import', () => {
+  it('compares names without case, accents, spacing or punctuation', () => {
+    expect(keyOf('  Company Name \n')).toBe('company name');
+    expect(keyOf('Date_Applied')).toBe('date applied');
+    expect(keyOf('Organisation (Employer)')).toBe('organisation employer');
+    expect(keyOf('Établissement')).toBe('etablissement');
+  });
+
+  it('chooses each part’s column by the names it goes by, a column for one part at most', () => {
+    expect(
+      columnsFor([
+        'Company Name ',
+        'Job Link   ',
+        'Job Title',
+        'Date Applied',
+        'Location',
+        'Notes',
+      ]),
+    ).toEqual({ title: 2, company: 0, applied: 3, link: 1, notes: 5 });
+    expect(columnsFor(['Position', 'Employer', 'URL', 'Comments'])).toEqual({
+      title: 0,
+      company: 1,
+      link: 2,
+      notes: 3,
+    });
+    // fillfree's own CSV.
+    expect(
+      columnsFor(['Title', 'Company', 'Stage', 'Added on', 'Applied on', 'Link', 'Notes']),
+    ).toEqual({ title: 0, company: 1, applied: 4, link: 5, notes: 6 });
+  });
+
+  it('takes a first column called "Name" as the title only where no other is', () => {
+    expect(columnsFor(['Name', 'Company', 'Status'])).toEqual({ title: 0, company: 1 });
+    expect(columnsFor(['Name', 'Role'])).toEqual({ title: 1 });
+    expect(columnsFor(['Company', 'Name'])).toEqual({ company: 0 });
+    expect(columnsFor(['Location', 'Salary'])).toEqual({});
+  });
+});
+
+describe('the days in a CSV to import', () => {
+  it('reads a day written as 2026-12-03, a time after it dropped', () => {
+    expect(dayIn('2026-12-03')).toBe('2026-12-03');
+    expect(dayIn(' 2026-12-03T09:30:00Z ')).toBe('2026-12-03');
+    expect(dayIn('2026-12-03 09:30')).toBe('2026-12-03');
+  });
+
+  it('reads nothing that isn’t a real day', () => {
+    expect(dayIn('2026-02-30')).toBeUndefined();
+    expect(dayIn('2026-13-01')).toBeUndefined();
+    expect(dayIn('2026-12-031')).toBeUndefined();
+    expect(dayIn('')).toBeUndefined();
+    expect(dayIn('soon')).toBeUndefined();
+  });
+});
+
+describe('the applications a CSV gives', () => {
+  const table = {
+    columns: ['Title', 'Company', 'Applied on', 'Link', 'Notes', 'Location'],
+    rows: [
+      [
+        ' Deck Officer ',
+        'Island Lines',
+        '2026-12-03',
+        'careers.example.com/deck',
+        'Met them\nat the fair.',
+        'Port',
+      ],
+      ['', 'Harbourline', '2026-12-01', '', '', ''],
+      ['Purser', '', '2026-12-13', 'not a link', '', ''],
+      ['Steward', 'Brightwater Ports', '2026-12-20', '', '', ''],
+    ],
+  };
+  const columns = { title: 0, company: 1, applied: 2, link: 3, notes: 4 };
+
+  it('makes each titled row an application at the stage chosen, counting those with no title', () => {
+    const { applications, untitled } = applicationsIn(table, { columns, stage: 'applied' }, NOW);
+
+    expect(untitled).toBe(1);
+    expect(applications).toEqual([
+      {
+        title: 'Deck Officer',
+        company: 'Island Lines',
+        address: 'https://careers.example.com/deck',
+        stage: 'applied',
+        sentAt: new Date(2026, 11, 3, 12).getTime(),
+        notes: 'Met them\nat the fair.',
+      },
+      // Applied today: sent now. A link that isn't a web address is left out.
+      { title: 'Purser', stage: 'applied', sentAt: NOW },
+      // A day after today isn't a day it was sent.
+      { title: 'Steward', company: 'Brightwater Ports', stage: 'applied' },
+    ]);
+  });
+
+  it('gives no day of sending to applications at Saved, nor where no column gives one', () => {
+    const saved = applicationsIn(table, { columns, stage: 'saved' }, NOW).applications;
+    expect(saved.map(({ sentAt }) => sentAt)).toEqual([undefined, undefined, undefined]);
+
+    const noDays = applicationsIn(table, { columns: { title: 0 }, stage: 'offer' }, NOW);
+    expect(noDays.applications[0]).toEqual({ title: 'Deck Officer', stage: 'offer' });
+  });
+
+  it('stops a title and a company where the record stops them', () => {
+    const long = { columns: ['Title', 'Company'], rows: [['t'.repeat(400), 'c'.repeat(400)]] };
+    const [made] = applicationsIn(
+      long,
+      { columns: { title: 0, company: 1 }, stage: 'saved' },
+      NOW,
+    ).applications;
+    expect(made?.title).toHaveLength(300);
+    expect(made?.company).toHaveLength(300);
+  });
+});
+
+describe('what the import sheet says', () => {
+  it('says how many it adds and what it leaves out, or the column it needs', () => {
+    expect(countLine({ adding: 43, already: 3, untitled: 2, titled: true })).toBe(
+      '43 to add. Left out: 3 already in your applications, 2 with no job title.',
+    );
+    expect(countLine({ adding: 1, already: 0, untitled: 0, titled: true })).toBe('1 to add.');
+    expect(countLine({ adding: 0, already: 48, untitled: 0, titled: true })).toBe(
+      'Nothing to add. Left out: 48 already in your applications.',
+    );
+    expect(countLine({ adding: 0, already: 0, untitled: 5, titled: false })).toBe(
+      'Choose the column with each job’s title.',
+    );
+  });
+
+  it('names how many its button imports, and how many were imported', () => {
+    expect(importWords(43)).toBe('Import 43 applications');
+    expect(importWords(1)).toBe('Import 1 application');
+    expect(importWords(0)).toBe('Import applications');
+    expect(importWords(1200)).toBe('Import 1,200 applications');
+    expect(importedWords(1)).toBe('Imported 1 application.');
+    expect(importedWords(43)).toBe('Imported 43 applications.');
+  });
+});

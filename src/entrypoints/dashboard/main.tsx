@@ -420,6 +420,11 @@ async function start() {
       undo: (id) => new RecordsRepository(getDb()).delete(id),
     },
     applicationsCsv: () => applicationsCsv(new RecordsRepository(getDb()), jobs),
+    importing: {
+      kept: (addresses) => new RecordsRepository(getDb()).keptAmong(addresses),
+      add: (applications) => new RecordsRepository(getDb()).importAll(applications),
+      undo: (ids) => new RecordsRepository(getDb()).deleteAll(ids),
+    },
     // What's left of today's free allowance beside the queue's Start: OpenRouter's own record of
     // its free requests, asked with the free connection's key, and fillfree's count for the rest.
     queueAllowance: () =>
