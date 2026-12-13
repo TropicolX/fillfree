@@ -510,6 +510,51 @@ test('a step of their own added to “Get ready” is kept through later reads, 
   await expect(theirs.getByRole('checkbox', { name: 'Print the portfolio' })).toBeChecked();
 });
 
+test('a step of their own in “Get ready” edited, and another deleted and put back with “Undo”, are kept through later reads', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await addWithAScreen(page, context, extensionId);
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  const card = page
+    .getByRole('region', { name: 'Coming up' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Deck officer interview' });
+  await card.getByRole('button', { name: /^Get ready/ }).click();
+  const adding = card.getByRole('textbox', { name: 'Add a step' });
+  for (const words of ['Print the portfolio', 'Iron a shirt', 'Book a taxi']) {
+    await adding.fill(words);
+    await adding.press('Enter');
+    await expect(card.getByRole('checkbox', { name: words })).toBeVisible();
+  }
+
+  await card.getByRole('button', { name: 'More: Print the portfolio' }).click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
+  await card.getByRole('textbox', { name: 'Step', exact: true }).fill('Print two portfolios');
+  await card.getByRole('textbox', { name: 'Step', exact: true }).press('Enter');
+  await expect(card.getByRole('checkbox', { name: 'Print two portfolios' })).toBeFocused();
+
+  await card.getByText('Iron a shirt').click();
+  await card.getByRole('button', { name: 'More: Iron a shirt' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const toasts = page.getByRole('region', { name: 'notifications' });
+  await expect(toasts).toContainText('Step deleted.');
+  await expect(card.getByRole('checkbox', { name: 'Book a taxi' })).toBeFocused();
+  await toasts.getByRole('button', { name: 'Undo' }).click();
+  await expect(card.getByRole('checkbox', { name: 'Iron a shirt' })).toBeFocused();
+
+  // Read again, eleven minutes on, they're as they were left, in their order, the tick kept.
+  await readAgainAsItOpens(page);
+  await card.getByRole('button', { name: /^Get ready/ }).click();
+  const theirs = card.getByRole('checkbox');
+  await expect(theirs).toHaveCount(9);
+  await expect(theirs.nth(6)).toHaveAccessibleName('Print two portfolios');
+  await expect(theirs.nth(7)).toHaveAccessibleName('Iron a shirt');
+  await expect(theirs.nth(7)).toBeChecked();
+  await expect(theirs.nth(8)).toHaveAccessibleName('Book a taxi');
+});
+
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
   page,
   context,

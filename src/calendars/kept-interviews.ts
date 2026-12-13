@@ -23,6 +23,15 @@ export const OwnStep = z.object({
 });
 export type OwnStep = z.infer<typeof OwnStep>;
 
+/** A step of their own taken off an interview's "Get ready", with what puts it back as it was. */
+export interface TakenStep {
+  uid: string;
+  step: OwnStep;
+  /** Its place among their own steps. */
+  at: number;
+  ticked: boolean;
+}
+
 /*
  * Each is kept by the event's own id (RFC 5545's UID), which is its own the world over and stays
  * the same as it's read again, so an event in two of their calendars, or in a calendar removed and
@@ -130,6 +139,65 @@ export class KeptInterviews {
       const step = OwnStep.parse({ id: `own-${crypto.randomUUID()}`, words });
       await interviews.update(uid, { own: [...own, step] });
       return step.id;
+    });
+  }
+
+  /**
+   * Changes the words of a step of their own: false where it or the interview is gone meanwhile.
+   * Words it can't keep are refused, as an add's are.
+   */
+  editStep(uid: string, step: string, words: string): Promise<boolean> {
+    const { interviews } = this.db;
+    return this.db.transaction('rw', interviews, async () => {
+      const row = await interviews.get(uid);
+      const own = row?.own ?? [];
+      if (row === undefined || !own.some(({ id }) => id === step)) return false;
+      const changed = OwnStep.parse({ id: step, words });
+      await interviews.update(uid, { own: own.map((each) => (each.id === step ? changed : each)) });
+      return true;
+    });
+  }
+
+  /**
+   * Takes a step of their own off, and its tick: what was taken, to put back, or none where it or
+   * the interview is gone already.
+   */
+  deleteStep(uid: string, step: string): Promise<TakenStep | undefined> {
+    const { interviews } = this.db;
+    return this.db.transaction('rw', interviews, async () => {
+      const row = await interviews.get(uid);
+      const own = row?.own ?? [];
+      const at = own.findIndex(({ id }) => id === step);
+      const taken = own[at];
+      if (row === undefined || taken === undefined) return undefined;
+      const ready = row.ready ?? [];
+      await interviews.update(uid, {
+        own: own.filter(({ id }) => id !== step),
+        ready: ready.filter((each) => each !== step),
+      });
+      return { uid, step: taken, at, ticked: ready.includes(step) };
+    });
+  }
+
+  /**
+   * Puts a step taken off back where it stood, ticked as it was: false where the interview is
+   * gone, has it again, or keeps as many as it can.
+   */
+  restoreStep(taken: TakenStep): Promise<boolean> {
+    const { interviews } = this.db;
+    return this.db.transaction('rw', interviews, async () => {
+      const row = await interviews.get(taken.uid);
+      const own = row?.own ?? [];
+      const { id } = taken.step;
+      if (row === undefined || own.some((each) => each.id === id) || own.length >= OWN_STEPS_MOST) {
+        return false;
+      }
+      const ready = (row.ready ?? []).filter((each) => each !== id);
+      await interviews.update(taken.uid, {
+        own: [...own.slice(0, taken.at), taken.step, ...own.slice(taken.at)],
+        ready: taken.ticked ? [...ready, id] : ready,
+      });
+      return true;
     });
   }
 
