@@ -20,7 +20,8 @@ export type ResponseOf<C extends Contract, K extends keyof C> = z.output<C[K]['r
 export interface Sender {
   id?: string;
   url?: string;
-  tab?: { id?: number };
+  /** The tab it came from: its address only where the browser lets fillfree see it. */
+  tab?: { id?: number; url?: string };
   frameId?: number;
 }
 

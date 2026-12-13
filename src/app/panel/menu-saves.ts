@@ -118,15 +118,18 @@ export function besideTabs(
   };
 }
 
-/** The presses kept in the browser's own session storage, which fillfree's pages share. */
+/** What changes in the browser's own session storage, which fillfree's pages share. */
+export const sessionChanges: SessionChanges = (heard) => {
+  const changed = (changes: Record<string, unknown>, area: string) => {
+    if (area === 'session') heard(Object.keys(changes));
+  };
+  browser.storage.onChanged.addListener(changed);
+  return () => {
+    browser.storage.onChanged.removeListener(changed);
+  };
+};
+
+/** The presses kept in the browser's own session storage. */
 export function sessionMenuSaves(): MenuSaves {
-  return menuSavesIn(browser.storage.session, (heard) => {
-    const changed = (changes: Record<string, unknown>, area: string) => {
-      if (area === 'session') heard(Object.keys(changes));
-    };
-    browser.storage.onChanged.addListener(changed);
-    return () => {
-      browser.storage.onChanged.removeListener(changed);
-    };
-  });
+  return menuSavesIn(browser.storage.session, sessionChanges);
 }

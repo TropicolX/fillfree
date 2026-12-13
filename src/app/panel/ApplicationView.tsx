@@ -6,6 +6,7 @@ import { Button } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
 import { FitScore, Segments, Steps } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
+import keptLine from '../../ui/components/tap-card.module.css';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import { narrate } from '../onboarding/narrate';
@@ -13,6 +14,7 @@ import type { Seen } from './application';
 
 type Went = Extract<Seen, { is: 'application' }>['said'];
 import { AskCard } from './AskCard';
+import { KeptTick, OpenIt } from './JobSaved';
 import { StoryCard } from './StoryCard';
 import { NoAiWarning } from './NoAiWarning';
 import { ToldThem } from './ToldThem';
@@ -180,6 +182,7 @@ function Run({
   onChangeNoAi,
   speech,
   saveJob,
+  sentByHand,
 }: ApplicationActions & { seen: Extract<Seen, { is: 'application' }> }) {
   const heading = useId();
   const forYou = useId();
@@ -241,6 +244,9 @@ function Run({
     if (dealt && cardId === undefined) name.current?.focus();
   }, [dealt, cardId]);
   const entries = narrate(filled, clockTime);
+  // A send by hand is said in the place of the line that there's no form; while it is, the job is
+  // kept, so it isn't offered to save: kept at its form's address, it isn't found at this one.
+  const sent = steps.length === 0 ? sentByHand : undefined;
   return (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
@@ -249,18 +255,37 @@ function Run({
           <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
             {title.trim() || 'This application'}
           </h1>
-          {saveJob !== undefined && <div className={styles['save']}>{saveJob}</div>}
+          {saveJob !== undefined && sent === undefined && (
+            <div className={styles['save']}>{saveJob}</div>
+          )}
         </div>
         {fit !== undefined && <FitScore score={fit} strong={fit >= STRONG_FIT} />}
       </header>
       {steps.length === 0 ? (
         <>
-          <p role="status" className={styles['status']}>
-            No form on this page yet. Open the application itself and fillfree will read it.
+          {/* After a send by hand, the same line says it was kept (DESIGN 7, "Sent by hand"), so
+              it's read out as it changes; it takes no focus, as the person is on the page. */}
+          <p role="status" className={sent === undefined ? styles['status'] : keptLine['saved']}>
+            {sent === undefined ? (
+              'No form on this page yet. Open the application itself and fillfree will read it.'
+            ) : (
+              <>
+                <KeptTick />
+                {sent.was === 'none'
+                  ? 'Added to your applications, at Applied.'
+                  : 'Moved to Applied in your applications.'}
+              </>
+            )}
           </p>
-          <Button variant="secondary" onPress={onAgain}>
-            Read the page again
-          </Button>
+          {sent === undefined ? (
+            <Button variant="secondary" onPress={onAgain}>
+              Read the page again
+            </Button>
+          ) : (
+            <div className={styles['open']}>
+              <OpenIt id={sent.id} />
+            </div>
+          )}
         </>
       ) : (
         <>

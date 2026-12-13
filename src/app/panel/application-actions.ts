@@ -4,6 +4,7 @@ import type { Speech } from '../../ui/components/SayIt';
 import type { Checked } from '../../writing/checked';
 import type { NotQuite } from '../../writing/not-quite';
 import type { Card } from './cards';
+import type { HandSent } from './hand-sent';
 import type { OneTapAnswer } from './seen';
 import type { StoryDraft } from './story';
 import type { Tapped } from './TapCard';
@@ -119,4 +120,9 @@ export interface ApplicationActions {
    * can be saved.
    */
   saveJob?: ReactNode;
+  /**
+   * An application the person just sent by hand on this page (SPEC 4.11), said in the place of
+   * the line that there's no form, with the way to it.
+   */
+  sentByHand?: HandSent | undefined;
 }
