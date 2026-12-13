@@ -123,16 +123,27 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
   await expect(page).toHaveURL(/\/onboarding\.html/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('never fill a job form again.');
 
-  // And nothing it kept is left: every table empty, no key, and nothing anywhere else. The one
-  // setting is the welcome's own, written as it opens: where onboarding is.
+  // And nothing it kept is left: every table empty, no key, and nothing anywhere else. What's
+  // there is the welcome's own, written as it opens: where onboarding is, and the day's count of
+  // the welcome reached, as a fresh install counts it.
   await expect.poll(() => readStore(page, DB_NAME, 'settings')).toEqual(['onboardingStep']);
   expect(await readStore(page, DB_NAME, 'settings', 'onboardingStep')).toEqual({
     key: 'onboardingStep',
     value: 'welcome',
   });
+  await expect
+    .poll(() => readStore(page, DB_NAME, 'countedOnce'))
+    .toEqual(['setup reached: welcome']);
+  const [day] = (await readStore(page, DB_NAME, 'totals')) as string[];
+  expect(await readStore(page, DB_NAME, 'totals', day)).toEqual({
+    day,
+    counts: { 'setup reached: welcome': 1 },
+  });
   expect(await recordCounts(page, DB_NAME)).toEqual({
     ...Object.fromEntries(Object.keys(tables).map((table) => [table, 0])),
     settings: 1,
+    countedOnce: 1,
+    totals: 1,
   });
   const secrets = await recordCounts(page, SECRETS_DB_NAME);
   expect(Object.values(secrets).filter((count) => count > 0)).toEqual([]);

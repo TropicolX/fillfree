@@ -240,6 +240,7 @@ describe('AppDb', () => {
     expect(db.tables.map((table) => table.name).sort()).toEqual([
       'bank',
       'changes',
+      'countedOnce',
       'files',
       'interviews',
       'jobs',

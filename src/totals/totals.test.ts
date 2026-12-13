@@ -70,6 +70,69 @@ describe('the day’s totals', () => {
     expect(await db.totals.get('2026-12-13')).toEqual({ day: '2026-12-13', counts: { offers: 2 } });
   });
 
+  it('count a name once on this browser, however often and on whatever day it happens', async () => {
+    const db = fresh();
+    let now = LATE;
+    const totals = new Totals(db, { now: () => now });
+    const logged: string[] = [];
+    const restore = setLogSink((_level, message) => logged.push(message));
+    try {
+      await totals.countOnce('setup reached: resume');
+      await totals.countOnce('setup reached: resume');
+      now = EARLY;
+      await totals.countOnce('setup reached: resume');
+      await totals.countOnce('AI connected: gemini');
+    } finally {
+      restore();
+    }
+
+    expect(logged).toEqual([]);
+
+    expect(await db.totals.toArray()).toEqual([
+      { day: '2026-12-13', counts: { 'setup reached: resume': 1 } },
+      { day: '2026-12-14', counts: { 'AI connected: gemini': 1 } },
+    ]);
+  });
+
+  it('count nothing once while they’re off, and count it the first time it happens on', async () => {
+    const db = fresh();
+    const totals = new Totals(db, { now: () => LATE });
+    const settings = new SettingsRepository(db);
+
+    await settings.set('totalsOn', false);
+    await totals.countOnce('resume skipped');
+    expect(await db.totals.count()).toBe(0);
+
+    await settings.set('totalsOn', true);
+    await totals.countOnce('resume skipped');
+    expect(await db.totals.get('2026-12-13')).toEqual({
+      day: '2026-12-13',
+      counts: { 'resume skipped': 1 },
+    });
+  });
+
+  it('count a name once only where its count is kept, and count it the next time where it isn’t', async () => {
+    const db = fresh();
+    const totals = new Totals(db, { now: () => LATE });
+    const logged: string[] = [];
+    const restore = setLogSink((_level, message) => logged.push(message));
+    try {
+      vi.spyOn(db.totals, 'put').mockRejectedValueOnce(new Error('The disk is full'));
+      await totals.countOnce('resume read');
+    } finally {
+      restore();
+      vi.restoreAllMocks();
+    }
+    expect(logged).toEqual(['Totals: a count couldn’t be kept']);
+    expect(await db.countedOnce.count()).toBe(0);
+
+    await totals.countOnce('resume read');
+    expect(await db.totals.get('2026-12-13')).toEqual({
+      day: '2026-12-13',
+      counts: { 'resume read': 1 },
+    });
+  });
+
   it('keeps nothing but what’s on its list, logging what it refused', async () => {
     const db = fresh();
     const logged: { level: LogLevel; message: string }[] = [];

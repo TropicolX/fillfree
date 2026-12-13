@@ -190,6 +190,7 @@ describe('export and import', () => {
       reads: 0,
       tailorings: 0,
       totals: 0,
+      countedOnce: 0,
     });
     expect(await exportData(target, new Date('2026-11-27T12:00:00Z'))).toEqual(exported);
     // The kept resume comes back byte for byte, with its name and type.
@@ -264,14 +265,19 @@ describe('export and import', () => {
   it('leaves out the day’s totals, as they’re this browser’s, and a restore empties them', async () => {
     const source = freshDb();
     const today = { day: '2026-12-13', counts: { offers: 1 } };
+    const once = { name: 'resume read' as const };
     await source.totals.put(today);
+    await source.countedOnce.put(once);
     const exported = await exportData(source);
     expect(Object.keys(exported.tables)).not.toContain('totals');
+    expect(Object.keys(exported.tables)).not.toContain('countedOnce');
 
     const target = freshDb();
     await target.totals.put(today);
+    await target.countedOnce.put(once);
     await importData(target, asFile(exported));
     expect(await target.totals.count()).toBe(0);
+    expect(await target.countedOnce.count()).toBe(0);
   });
 
   it('keeps the posting of a job saved from a page, as nothing fetches it again', async () => {
@@ -346,6 +352,7 @@ describe('export and import', () => {
       reads: 0,
       tailorings: 0,
       totals: 0,
+      countedOnce: 0,
     });
   });
 

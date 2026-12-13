@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SettingsRepository } from '../../storage/settings';
+import type { Totals } from '../../totals/totals';
 import type { StepId } from './steps';
 
 /** What's stored, then the steps this page finished that the store hasn't answered for yet. */
@@ -14,9 +15,13 @@ export function withShown(stored: readonly string[], shown: readonly string[]): 
  * page's copy, which another onboarding tab may have moved past. Whatever the store answers keeps
  * the steps this page finished, so a list read before a step was finished never takes it away
  * again, even for a moment (the AI step would take a connection it had for a new one, and play its
- * moment again).
+ * moment again). A step kept as finished is counted in the day's totals (SPEC 2.9), once, where
+ * `totals` is given: not on a visit, which isn't setup.
  */
-export function useFinishedSteps(settings: Pick<SettingsRepository, 'get' | 'update'>) {
+export function useFinishedSteps(
+  settings: Pick<SettingsRepository, 'get' | 'update'>,
+  totals: Pick<Totals, 'countOnce'> | undefined,
+) {
   const [done, setDone] = useState<readonly string[]>([]);
   useEffect(() => {
     void settings
@@ -33,6 +38,7 @@ export function useFinishedSteps(settings: Pick<SettingsRepository, 'get' | 'upd
         now.includes(step) ? now : [...now, step],
       );
       setDone((shown) => withShown(stored, shown));
+      void totals?.countOnce(`setup finished: ${step}`);
     } catch {
       // Progress that can't be saved only costs the person a step in "finish setting up".
     }

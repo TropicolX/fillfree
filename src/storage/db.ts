@@ -10,7 +10,7 @@ import type { KeptInterview } from '../calendars/kept-interviews';
 import type { Profile } from '../profiles/profile';
 import type { QueueItem } from '../queue/item';
 import type { KeptTailoring } from '../tailoring/kept-tailorings';
-import type { DayTotals } from '../totals/totals';
+import type { CountedOnce, DayTotals } from '../totals/totals';
 import type { ApplicationRecord } from '../tracker/record';
 import type { DraftChange } from '../writing/draft-change';
 import { applyMigrations, MIGRATIONS, type Migration } from './migrations';
@@ -39,6 +39,7 @@ export class AppDb extends Dexie {
   declare queue: Table<QueueItem, string>;
   declare changes: Table<DraftChange, string>;
   declare totals: Table<DayTotals, string>;
+  declare countedOnce: Table<CountedOnce, string>;
   // Rows go in without `seq`; the database assigns it.
   declare usage: Table<UsageEntry, number, Omit<UsageEntry, 'seq'>>;
 

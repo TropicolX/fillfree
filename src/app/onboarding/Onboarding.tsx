@@ -33,6 +33,8 @@ import { PracticeStep } from './PracticeStep';
 import type { WhyDraft, WhyRequest } from './why-draft';
 import { YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
+import { PROVIDER_KINDS } from '../../ai/providers';
+import type { Totals } from '../../totals/totals';
 import { Welcome } from './Welcome';
 import {
   addressOf,
@@ -76,9 +78,12 @@ export function Onboarding({
   toolbar,
   browserName,
   draftWhy,
+  totals,
 }: {
   connections: Connections;
   settings: Pick<SettingsRepository, 'get' | 'set' | 'update'>;
+  /** The day's totals (SPEC 2.9), for setup's steps, its resume and the kind of AI connected. */
+  totals: Pick<Totals, 'countOnce'>;
   /** Restores a backup file, or throws with what to tell the person. */
   restore: (file: File) => Promise<void>;
   /**
@@ -144,8 +149,12 @@ export function Onboarding({
     };
   }, []);
 
+  // Opened from settings to connect an AI or change saved answers, or from Profiles or Documents
+  // to add a resume, this is a visit, not setup going on.
+  const visit = visitFrom(location.search);
   const current = stepOf(hash);
-  const { done, finish } = useFinishedSteps(settings);
+  // A step finished on a visit isn't setup's, so the totals don't count it.
+  const { done, finish } = useFinishedSteps(settings, visit === undefined ? totals : undefined);
   // The resume: read in the background while the person keeps going (SPEC 4.1), one file at a time
   // so a later one always lands last, and shown as read when they come back to it.
   const [resume, setResume] = useState<ResumeState>({ status: 'empty' });
@@ -212,7 +221,12 @@ export function Onboarding({
     (file: File) => {
       const shown = { name: file.name, size: file.size };
       const ticket = ++reads.current.latest;
+      // Counted in the day's totals when read in setup, not on a visit to add another resume.
+      const counted = (how: 'resume read' | 'resume not read') => {
+        if (visit === undefined) void totals.countOnce(how);
+      };
       if (file.size > LARGEST_RESUME) {
+        counted('resume not read');
         setResume({
           status: 'error',
           file: shown,
@@ -226,6 +240,7 @@ export function Onboarding({
         try {
           const summary = await importResume(file, into);
           if (ticket !== reads.current.latest) return;
+          counted('resume read');
           // News for the next step only if it lands there: read while they're still on the step,
           // they see it finished, and the pill on the next one is settled, not rolled up again.
           const here = stepOf(location.hash) === 'resume';
@@ -237,6 +252,7 @@ export function Onboarding({
           readWithAi();
         } catch (error) {
           if (ticket !== reads.current.latest) return;
+          counted('resume not read');
           const { words, code } =
             error instanceof ResumeError
               ? { words: error.message, code: error.code }
@@ -250,21 +266,21 @@ export function Onboarding({
         }
       });
     },
-    [importResume, into, readWithAi],
+    [importResume, into, readWithAi, totals, visit],
   );
-  // Opened from settings to connect an AI or change saved answers, or from Profiles or Documents
-  // to add a resume, this is a visit, not setup going on.
-  const visit = visitFrom(location.search);
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
   const backWords = visit === 'documents' ? 'Back to documents' : 'Back to profiles';
   useEffect(() => {
     // A visit leaves where they stopped in setup as it was, for "pick up where you left off".
     if (visit !== undefined) return;
-    if (current !== undefined) void settings.set('onboardingStep', current);
+    if (current !== undefined) {
+      void settings.set('onboardingStep', current);
+      void totals.countOnce(`setup reached: ${current}`);
+    }
     // Reaching "you're set" is the end: "finish setting up" stops asking.
     if (current === 'set') void settings.set('onboardingCompletedAt', Date.now());
-  }, [settings, current, visit]);
+  }, [settings, totals, current, visit]);
   // Whenever the address names no step (on opening, or edited to a bare one later), go to the
   // step the person was on, or the welcome if that can't be read: never a blank page.
   const bare = isBare(hash);
@@ -353,7 +369,14 @@ export function Onboarding({
           state={resume}
           onFile={readResume}
           onContinue={goOn}
-          onSkip={forResume ? backFromVisit : goOn}
+          onSkip={
+            forResume
+              ? backFromVisit
+              : () => {
+                  if (visit === undefined) void totals.countOnce('resume skipped');
+                  goOn();
+                }
+          }
         />
       </StepPage>
     );
@@ -402,6 +425,7 @@ export function Onboarding({
           aiRead={aiRead}
           onConnected={(here) => {
             if (here !== undefined) {
+              if (visit === undefined) void totals.countOnce(`AI connected: ${here.kind}`);
               setFreshAi((ids) => [...ids, here.id]);
               if (!done.includes('ai')) setAiJustFinished(true);
               readWithAi();
@@ -615,6 +639,10 @@ export function Onboarding({
   // goes back to it, where the card shows what's connected. A connect page's connection is named
   // for its provider.
   const backToAi = () => {
+    const connected = PROVIDER_KINDS.find((each) => each === kind);
+    if (visit === undefined && connected !== undefined) {
+      void totals.countOnce(`AI connected: ${connected}`);
+    }
     setFreshAi([kind]);
     if (!done.includes('ai')) setAiJustFinished(true);
     readWithAi();
