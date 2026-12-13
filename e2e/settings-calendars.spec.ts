@@ -2,8 +2,8 @@ import { expect, test } from './fixtures';
 import { putRecord, readStore } from './storage';
 
 /*
- * Settings' "Calendars" (SPEC 4.12), and an interview it finds on its application's page, in the
- * built extension, over a stand-in calendar site.
+ * Settings' "Calendars" (SPEC 4.12), and an interview it finds on its application's page and the
+ * Interviews page, in the built extension, over a stand-in calendar site.
  */
 
 test.use({ grantedSites: ['https://calendar.harbourline.example/*'] });
@@ -178,6 +178,36 @@ test('an interview found as a calendar is added shows on its application’s pag
     'href',
     'https://meet.example/abc-defg-hij',
   );
+});
+
+test('the Interviews page asks for a calendar, opens Settings at it, and lists what it finds, each opening its application', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/interviews`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  await expect(page.getByRole('heading', { name: 'no interviews yet.' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'add a calendar' }).click();
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await expect(section.getByRole('heading', { name: 'Calendars' })).toBeFocused();
+  await expect(section.getByRole('heading', { name: 'Calendars' })).toBeInViewport();
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  const card = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('In 7 days · ');
+  await expect(card).toContainText('Deck officer interview, Harbourline');
+  await card.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
+  await expect(page.getByRole('article', { name: 'Deck Officer' })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#/applications/record-1');
 });
 
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({

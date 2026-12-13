@@ -5,6 +5,7 @@ import { Segmented } from '../ui/components/Tabs';
 import { Toasts } from '../ui/components/Toast';
 import type { ThemePreference } from '../ui/theme';
 import { ApplyingForYou } from './settings/ApplyingForYou';
+import { useQuery } from './router';
 import { CalendarsSetting } from './settings/Calendars';
 import { HowYouWrite } from './settings/HowYouWrite';
 import { JobFeed } from './settings/JobFeed';
@@ -54,6 +55,8 @@ export function SettingsPage({
   version,
 }: PageServices) {
   const { preference, choose } = useTheme();
+  // Opened at a section from elsewhere in the dashboard: the Interviews page's "add a calendar".
+  const focus = new URLSearchParams(useQuery()).get('focus');
   return (
     <div className={styles['sections']}>
       <YourAi
@@ -71,7 +74,7 @@ export function SettingsPage({
       <HowYouWrite {...voice} />
       <JobFeed {...employers} />
       <Reminders {...reminders} />
-      <CalendarsSetting {...calendars} />
+      <CalendarsSetting {...calendars} opened={focus === 'calendars'} />
       <Sites sites={sites} connections={connections} />
       <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
       <section className={styles['section']} aria-labelledby="settings-appearance">

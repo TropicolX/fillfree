@@ -1,0 +1,15 @@
+/* The Interviews page (DESIGN 7, "Interviews"): "Coming up", then "Past", each a small title over
+   its cards, as an application's parts are, at a list's width. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--measure-list);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--measure-list);
+}

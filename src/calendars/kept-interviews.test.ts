@@ -110,6 +110,33 @@ describe('an application’s interviews', () => {
   });
 });
 
+describe('every interview kept', () => {
+  it('is each application’s, leaving out and logging one that can’t be read', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep(
+      'calendar-1',
+      [
+        interview('calendar-1', 'one', NOW),
+        { ...interview('calendar-1', 'else', NOW), recordId: 'record-2' },
+      ],
+      0,
+      Infinity,
+      NOW,
+    );
+    await db.interviews.put({ ...interview('calendar-1', 'broken', NOW), title: 7 } as never);
+    const logged: { level: LogLevel; message: string }[] = [];
+    const restore = setLogSink((level, message) => logged.push({ level, message }));
+
+    const all = await kept.all().finally(restore);
+
+    expect(all.map(({ uid }) => uid).sort()).toEqual(['else', 'one']);
+    expect(logged).toEqual([
+      { level: 'warn', message: 'Interviews: a kept interview couldn’t be read' },
+    ]);
+  });
+});
+
 describe('finding a calendar’s interviews', () => {
   it('matches its events to the applications on the board, leaving the person out of who’s in them', async () => {
     const db = fresh();

@@ -548,13 +548,20 @@
 
 /* "Join the call" keeps its 44px target, overhanging the card's padding below so the card's
    words sit as far from its foot as from its top. */
-.interview > a:last-child {
+.interview > a:last-child:not(.interviewApplication) {
   margin-block-end: var(--log-link-overhang);
 }
 
 .interviewWhen {
   margin: 0;
   font: var(--type-body-strong);
+}
+
+/* On the Interviews page, the application it's on, opening its page. */
+.interviewApplication {
+  color: inherit;
+  font: var(--type-body);
+  overflow-wrap: anywhere;
 }
 
 .interviewTitle {

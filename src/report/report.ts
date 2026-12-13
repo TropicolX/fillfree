@@ -39,6 +39,7 @@ export const STEPS = {
   documents: 'Documents',
   jobs: 'Jobs',
   applications: 'Applications',
+  interviews: 'Interviews',
 } as const;
 export type Step = keyof typeof STEPS;
 

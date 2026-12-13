@@ -46,11 +46,20 @@ function show(
     add = () => Promise.resolve({ already: true }),
     removeFails = false,
     restore = () => Promise.resolve('back'),
-  }: Partial<Pick<Calendars, 'add' | 'restore'>> & { removeFails?: boolean } = {},
+    opened,
+    listing,
+  }: Partial<Pick<Calendars, 'add' | 'restore'>> & {
+    removeFails?: boolean;
+    opened?: boolean;
+    /** How the calendars are read, where it isn't at once. */
+    listing?: Calendars['list'];
+  } = {},
 ) {
   let list = kept instanceof Error ? [] : [...kept];
   const service: Calendars = {
-    list: vi.fn(() => (kept instanceof Error ? Promise.reject(kept) : Promise.resolve(list))),
+    list: vi.fn(
+      listing ?? (() => (kept instanceof Error ? Promise.reject(kept) : Promise.resolve(list))),
+    ),
     add: vi.fn(add),
     remove: vi.fn((id: string) => {
       if (removeFails) return Promise.reject(new Error('IndexedDB closed'));
@@ -65,7 +74,10 @@ function show(
     }),
   };
   const host = document.createElement('div');
-  document.body.append(host);
+  // Below the fold, as it is under Settings' other sections.
+  const above = document.createElement('div');
+  above.style.height = '3000px';
+  document.body.append(above, host);
   const shown = createRoot(host);
   root = shown;
   flushSync(() => {
@@ -73,7 +85,7 @@ function show(
       createElement(
         Fragment,
         null,
-        createElement(CalendarsSetting, service),
+        createElement(CalendarsSetting, { ...service, ...(opened !== undefined && { opened }) }),
         createElement(Toasts),
       ),
     );
@@ -378,6 +390,33 @@ describe('settings’ “Calendars”', () => {
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
     await expect.element(rows()).toHaveLength(1);
+  });
+
+  it('is brought into view with its title focused, once its calendars are read, where the page opened for it', async () => {
+    let read: (kept: CalendarShown[]) => void = () => undefined;
+    const reading = new Promise<CalendarShown[]>((resolve) => {
+      read = resolve;
+    });
+    show([AMA], { opened: true, listing: () => reading });
+    const title = page.getByRole('heading', { name: 'Calendars' });
+    await expect.element(title).toBeInTheDocument();
+    scrollTo(0, 0);
+    expect(title.element().getBoundingClientRect().top).toBeGreaterThan(innerHeight);
+    expect(document.activeElement).toBe(document.body);
+    read([AMA]);
+
+    await expect.element(title).toHaveFocus();
+    const top = title.element().getBoundingClientRect().top;
+    expect(top >= 0 && top < innerHeight).toBe(true);
+  });
+
+  it('leaves the focus and the page where they are where it wasn’t opened for', async () => {
+    scrollTo(0, 0);
+    show([AMA]);
+
+    await expect.element(rows()).toHaveLength(1);
+    expect(document.activeElement).toBe(document.body);
+    expect(scrollY).toBe(0);
   });
 
   it('says so where the calendars can’t be read', async () => {

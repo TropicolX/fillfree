@@ -132,9 +132,11 @@
   align-items: flex-start;
 }
 
+/* Brought into view where the page opened at its section, with room above it. */
 .sectionTitle {
   margin: 0;
   font: var(--type-card-title);
+  scroll-margin-top: var(--space-8);
 }
 
 .sectionText {

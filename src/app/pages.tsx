@@ -4,10 +4,10 @@ import type { Connections } from '../ai/connections';
 import type { UsageLog } from '../ai/usage-log';
 import type { Shown } from '../errors/Failure';
 import type { SitesInUse } from '../permissions/sites-in-use';
-import { Highlighter } from '../ui/components/Brand';
-import { EmptyState } from '../ui/components/States';
 import type { AllowanceToday } from './applications/allowance-words';
 import { ApplicationsPage } from './applications/ApplicationsPage';
+import type { InterviewsRead } from './interviews/interviews-read';
+import { InterviewsPage } from './interviews/InterviewsPage';
 import type { StartAsking } from './applications/BeforeStart';
 import type { QueueActions } from './applications/queue-actions';
 import type { Adding } from './applications/AddApplication';
@@ -63,13 +63,12 @@ export const TITLES: Readonly<Record<Route, string>> = {
 export const SHOWN_ON: Readonly<Partial<Record<Route, Shown>>> = {
   jobs: { step: 'jobs' },
   applications: { step: 'applications' },
+  interviews: { step: 'interviews' },
   profiles: { step: 'profiles' },
   stories: { step: 'stories' },
   documents: { step: 'documents' },
   settings: { step: 'settings' },
 };
-
-const yet = <Highlighter size="title">yet.</Highlighter>;
 
 /**
  * The Documents page, read the first time it opens: the PDF and font code it brings is most of the
@@ -137,6 +136,8 @@ export interface PageServices {
   application: (id: string) => Live<Reading>;
   /** Each application's interviews, found in their calendars (SPEC 4.12). */
   interviews: (id: string) => Live<readonly KeptInterview[]>;
+  /** Every interview with its application, for the Interviews page (SPEC 4.12). */
+  allInterviews: Live<InterviewsRead | 'unread' | undefined>;
   /** Moving an application on the board, and putting it back with "Undo". */
   boardMoves: Moving;
   /** What's changed on an application's own page (SPEC 4.11). */
@@ -202,11 +203,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       writing={services.writingToThem}
     />
   ),
-  interviews: (
-    <EmptyState title={<>no interviews {yet}</>}>
-      add your calendar’s private link, and interviews show up here.
-    </EmptyState>
-  ),
+  interviews: <InterviewsPage interviews={services.allInterviews} />,
   profiles: <ProfilesPage {...services.profile} />,
   stories: (
     <StoriesPage

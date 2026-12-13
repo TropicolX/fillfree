@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { Button } from './Button';
+import { Button, ButtonLink } from './Button';
 import styles from './states.module.css';
 
 interface Action {
@@ -7,6 +7,12 @@ interface Action {
   onPress: () => void;
   /** While what it started is under way: the button says so in its label and can't be pressed. */
   pending?: boolean;
+}
+
+/** A way on that's another page: a link, so it can be opened in a new tab too. */
+interface Way {
+  label: string;
+  href: string;
 }
 
 /**
@@ -25,7 +31,7 @@ export function EmptyState({
   /** One sentence: what will be here, and how it gets here. */
   children: ReactNode;
   /** The one thing to do next. */
-  action?: Action;
+  action?: Action | Way;
   /** Under it, a quieter way on where there's one, and what's said about it. */
   after?: ReactNode;
   /**
@@ -50,11 +56,16 @@ export function EmptyState({
         {title}
       </h2>
       <p className={styles['emptyText']}>{children}</p>
-      {action !== undefined && (
-        <Button variant="cta" isPending={action.pending ?? false} onPress={action.onPress}>
-          {action.label}
-        </Button>
-      )}
+      {action !== undefined &&
+        ('href' in action ? (
+          <ButtonLink variant="cta" href={action.href}>
+            {action.label}
+          </ButtonLink>
+        ) : (
+          <Button variant="cta" isPending={action.pending ?? false} onPress={action.onPress}>
+            {action.label}
+          </Button>
+        ))}
       {after}
     </section>
   );
