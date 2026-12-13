@@ -20,14 +20,15 @@ export type Columns = Partial<Record<Part, number>>;
 
 /**
  * What's chosen in the sheet: each part's column; with a column for the stage, the stage each of
- * its values goes to, by its key; with none, the stage every application goes to; and the order
- * days in numbers are read in.
+ * its values goes to, by its key; with none, the stage every application goes to; the order days
+ * in numbers are read in; and whether the columns no part takes go into the notes.
  */
 export interface Choices {
   columns: Columns;
   stages: Readonly<Record<string, Stage>>;
   stage: Stage;
   order: Order;
+  others: boolean;
 }
 
 /** A name as it's compared: lower case, without accents, its words apart by anything else. */
@@ -152,6 +153,20 @@ export function ordersIn({ rows }: Table, { title, applied }: Columns): OrderFou
   );
 }
 
+/**
+ * The columns no part takes that hold something in a row with a title, by their place: what the
+ * notes can keep, so nothing in the file is lost without their say.
+ */
+export function otherColumns({ columns: names, rows }: Table, columns: Columns): number[] {
+  const { title } = columns;
+  if (title === undefined) return [];
+  const titled = rows.filter((row) => (row[title] ?? '').trim() !== '');
+  const taken = new Set(Object.values(columns));
+  return names.flatMap((_, at) =>
+    !taken.has(at) && titled.some((row) => (row[at] ?? '').trim() !== '') ? [at] : [],
+  );
+}
+
 /** What a file's rows give: an application each, and how many had no title and are left out. */
 export interface FromRows {
   applications: FromFile[];
@@ -162,13 +177,16 @@ export interface FromRows {
  * Each row as an application, as "Add application" takes one: at the stage its value goes to, or
  * the one for all; its title and company trimmed and stopped where the record stops them; its link
  * where it's a web address; sent at noon on its day, or now where that's today, where its stage is
- * past Saved and the day is today or before.
+ * past Saved and the day is today or before. Its notes are the Notes column's, then a link that
+ * isn't a web address, then each other column with something in it, a line each, by its name.
  */
 export function applicationsIn(
-  { rows }: Table,
-  { columns, stages, stage: forAll, order }: Choices,
+  table: Table,
+  { columns, stages, stage: forAll, order, others }: Choices,
   now: number,
 ): FromRows {
+  const { columns: names, rows } = table;
+  const left = others ? otherColumns(table, columns) : [];
   const today = dayOf(now);
   const applications: FromFile[] = [];
   let untitled = 0;
@@ -184,15 +202,26 @@ export function applicationsIn(
     }
     const company = cell('company').slice(0, LONGEST.company);
     const link = linkOf(cell('link'));
+    const address = typeof link === 'string' && link.length <= LONGEST.link ? link : undefined;
     const key = keyOf(cell('stage'));
     const stage = columns.stage === undefined ? forAll : (stages[key] ?? stageFor(key));
     const day = stage === 'saved' ? undefined : dayIn(cell('applied'), order);
-    const notes = cell('notes').slice(0, MOST_NOTES);
+    const notes = [
+      cell('notes'),
+      address === undefined && cell('link') !== '' ? `Link: ${cell('link')}` : '',
+      ...left.map((at) => {
+        const value = (row[at] ?? '').trim();
+        return value === '' ? '' : `${names[at] ?? ''}: ${value}`;
+      }),
+    ]
+      .filter((line) => line !== '')
+      .join('\n')
+      .slice(0, MOST_NOTES);
     applications.push({
       title,
       stage,
       ...(company === '' ? {} : { company }),
-      ...(typeof link === 'string' && link.length <= LONGEST.link ? { address: link } : {}),
+      ...(address === undefined ? {} : { address }),
       ...(day === undefined || day > today ? {} : { sentAt: sentAtOn(day, now) }),
       ...(notes === '' ? {} : { notes }),
     });
