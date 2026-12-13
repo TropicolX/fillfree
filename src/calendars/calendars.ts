@@ -5,7 +5,7 @@ import type { SecretStore } from '../secrets/secret-store';
 import type { SettingsRepository } from '../storage/settings';
 import type { FindInterviews } from './find';
 import { readCalendar, type CalendarRead } from './ical';
-import { MOST_CALENDARS, type CalendarSetting } from './setting';
+import { MOST_CALENDARS, type CalendarProblem, type CalendarSetting } from './setting';
 
 /*
  * The calendars fillfree reads interviews from (SPEC 4.12; DESIGN 7, "Interviews"), each by its
@@ -22,7 +22,7 @@ export const READ_AHEAD = 180 * DAY;
 const READ_TAKES_AT_MOST = 30_000;
 
 /** Why a calendar wasn't added. */
-export type CalendarProblem = 'refused' | 'unreached' | 'notCalendar' | 'busyOnly';
+export type { CalendarProblem };
 
 /** A calendar as its row shows it: `missing` where its address isn't on this device. */
 export type CalendarShown = CalendarSetting & { missing: boolean };
@@ -57,12 +57,22 @@ export interface Calendars {
   restore: (removed: Removed) => Promise<Restored>;
 }
 
+/** The background's hourly read of them. */
+export interface CalendarReads {
+  /**
+   * Reads each calendar whose address is on this device, one at a time, as at its press, keeping
+   * what it finds; each row keeps when it was read, or why it couldn't be.
+   */
+  readEach: () => Promise<void>;
+}
+
 export interface CalendarDeps {
   settings: Pick<SettingsRepository, 'get' | 'update'>;
   secrets: Pick<SecretStore, 'get' | 'set' | 'delete'>;
   permissions: {
     request(permissions: { origins: string[] }): Promise<boolean>;
     remove(permissions: { origins: string[] }): Promise<boolean>;
+    contains(permissions: { origins: string[] }): Promise<boolean>;
   };
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   /** Finds and keeps the interviews in a calendar's read. */
@@ -109,7 +119,7 @@ const secretName = (id: string) => `calendar:${id}`;
 /** Thrown inside a settings change to keep nothing: five calendars are kept already. */
 class Full extends Error {}
 
-export function calendars(deps: CalendarDeps): Calendars {
+export function calendars(deps: CalendarDeps): Calendars & CalendarReads {
   const { settings, secrets, permissions } = deps;
 
   /** What the calendar at an address says now, or why it can't be read. */
@@ -177,6 +187,30 @@ export function calendars(deps: CalendarDeps): Calendars {
     });
   }
 
+  /** Reads a calendar kept, as the hour's read does, and keeps how it went on its row. */
+  async function readAgain(calendar: CalendarSetting, address: string): Promise<void> {
+    registerSecret(address);
+    const now = deps.now();
+    const [from, to] = [now - READ_BACK, now + READ_AHEAD];
+    // Its site's access can be taken back in the browser's settings: then it can't be fetched.
+    const allowed = await permissions.contains({ origins: [`https://${calendar.site}/*`] });
+    const read = allowed ? await readAt(new URL(address), from, to) : 'refused';
+    if (typeof read === 'string') {
+      logger.warn('Calendars: a calendar couldn’t be read again', calendar.site, read);
+    } else {
+      await deps.found(calendar.id, read, from, to);
+    }
+    // As it is now: one removed meanwhile stays removed.
+    await settings.update('calendars', (list) =>
+      list.map((each) => {
+        if (each.id !== calendar.id) return each;
+        if (typeof read === 'string') return { ...each, failed: read };
+        const { failed: _failed, ...rest } = each;
+        return { ...rest, readAt: now };
+      }),
+    );
+  }
+
   /** What adding a calendar its site allowed comes to. */
   async function addAllowed(address: URL, site: string): Promise<Added> {
     const kept = await settings.get('calendars');
@@ -204,6 +238,18 @@ export function calendars(deps: CalendarDeps): Calendars {
   }
 
   return {
+    async readEach() {
+      for (const calendar of await settings.get('calendars')) {
+        try {
+          const address = await secrets.get(secretName(calendar.id));
+          // Restored from a backup: its address is on the device it was added on.
+          if (address !== undefined) await readAgain(calendar, address);
+        } catch (error) {
+          logger.warn('Calendars: a calendar’s read was given up', calendar.site, error);
+        }
+      }
+    },
+
     async list() {
       const kept = await settings.get('calendars');
       const addresses = await Promise.all(kept.map(({ id }) => secrets.get(secretName(id))));

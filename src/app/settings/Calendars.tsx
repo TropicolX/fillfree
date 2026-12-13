@@ -6,10 +6,11 @@ import {
   type CalendarShown,
   type Removed,
 } from '../../calendars/calendars';
-import { MOST_CALENDARS } from '../../calendars/setting';
-import { ERRORS, NAMED_ERRORS, named, withCode } from '../../errors/errors';
+import { type CalendarProblem, MOST_CALENDARS } from '../../calendars/setting';
+import { ERRORS, type ErrorEntry, NAMED_ERRORS, named, withCode } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
+import { logger } from '../../lib/logger';
 import { Field } from '../../ui/components/Field';
 import { showToast } from '../../ui/components/Toast';
 import shell from '../shell.module.css';
@@ -58,7 +59,18 @@ function saidOf(result: NotAdded): Said {
   }
 }
 
-/** How often the rows' "Read 5 minutes ago" moves on. */
+/** What a row says in place of when it was read, where its last read in the background failed. */
+const READ_FAILED = {
+  refused: ERRORS.calendarTakenBack,
+  unreached: ERRORS.calendarUnreachedLater,
+  notCalendar: ERRORS.calendarNoLonger,
+  busyOnly: ERRORS.calendarBusyNow,
+} as const satisfies Record<CalendarProblem, ErrorEntry>;
+
+/**
+ * How often the rows' "Read 5 minutes ago" moves on, and each is read again, for what the
+ * background's hourly read made of it.
+ */
 const TICK = 60_000;
 
 export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
@@ -90,6 +102,20 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
     );
     const tick = setInterval(() => {
       setNow(Date.now());
+      // Only how each row's read went: rows come and go here alone, so a read begun before one
+      // is added or removed can't bring it back or take it away.
+      list().then(
+        (kept) => {
+          if (!live) return;
+          const latest = new Map(kept.map((calendar) => [calendar.id, calendar]));
+          setShown((was) =>
+            typeof was === 'object' ? was.map((row) => latest.get(row.id) ?? row) : was,
+          );
+        },
+        (error: unknown) => {
+          logger.warn('Calendars: the calendars couldn’t be read again', error);
+        },
+      );
     }, TICK);
     return () => {
       live = false;
@@ -208,12 +234,21 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
             <ul ref={rows} className={styles['calendars']} aria-label="Your calendars">
               {shown.map((calendar) => (
                 <li key={calendar.id} data-id={calendar.id} className={styles['calendar']}>
-                  <span className={styles['what']}>
+                  <div className={styles['what']}>
                     <span className={styles['name']}>{calendar.shown}</span>
-                    <span className={styles['read']}>
-                      {calendar.missing ? ADDRESS_ELSEWHERE : readWords(calendar.readAt, now)}
-                    </span>
-                  </span>
+                    {calendar.failed === undefined || calendar.missing ? (
+                      <span className={styles['read']}>
+                        {calendar.missing ? ADDRESS_ELSEWHERE : readWords(calendar.readAt, now)}
+                      </span>
+                    ) : (
+                      <>
+                        <span className={styles['failed']}>
+                          {READ_FAILED[calendar.failed].words}
+                        </span>
+                        <ErrorCode error={READ_FAILED[calendar.failed]} step="settings" />
+                      </>
+                    )}
+                  </div>
                   <Button
                     variant="link"
                     aria-label={`Remove ${calendar.shown}`}

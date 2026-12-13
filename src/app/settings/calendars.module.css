@@ -19,7 +19,7 @@
   border-bottom: var(--border-hairline) solid var(--panel-divider);
 }
 
-/* Its name, and under it when it was last read. */
+/* Its name, and under it when it was last read, or why that failed. */
 .what {
   display: flex;
   flex-direction: column;
@@ -34,6 +34,12 @@
 
 .read {
   color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* Why its last read failed, in that line's place, its code under it. */
+.failed {
+  color: var(--error-text);
   font: var(--type-small);
 }
 

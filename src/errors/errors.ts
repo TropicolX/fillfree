@@ -575,6 +575,12 @@ export const ERRORS = {
     cause: 'Chrome couldn’t download the speech pack that hears on this device.',
     words: 'Chrome couldn’t get its speech pack. Type it instead.',
   },
+  calendarTakenBack: {
+    code: 'E510',
+    cause:
+      'A calendar read every hour found the browser’s OK for its site taken back, so it wasn’t fetched.',
+    words: 'fillfree no longer has your OK to read it. Remove it, then add it again.',
+  },
   boardsUnreached: {
     code: 'E602',
     cause:
@@ -593,6 +599,24 @@ export const ERRORS = {
       'A calendar pasted in Settings’ Calendars shares only when its owner is busy, so no event has a title to find an interview by.',
     words:
       'That calendar shares only when you’re busy. Publish it with titles and locations, then paste its address.',
+  },
+  calendarUnreachedLater: {
+    code: 'E607',
+    cause:
+      'A calendar read every hour couldn’t be fetched: its site couldn’t be reached, took over 30 seconds, or answered with an error.',
+    words: 'fillfree couldn’t reach it, and tries again every hour.',
+  },
+  calendarNoLonger: {
+    code: 'E608',
+    cause:
+      'A calendar read every hour gave a page that isn’t an iCal calendar, as when its private address is reset.',
+    words: 'Its address no longer opens a calendar. Remove it, then add the new one.',
+  },
+  calendarBusyNow: {
+    code: 'E609',
+    cause:
+      'A calendar read every hour now shares only when its owner is busy, so no event has a title to find an interview by.',
+    words: 'It now shares only when you’re busy. Publish it with titles and locations.',
   },
 } as const satisfies Readonly<Record<string, ErrorEntry>>;
 

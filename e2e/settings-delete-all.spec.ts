@@ -9,11 +9,13 @@ import { markEveryStore, readStore, recordCounts } from './storage';
 /* Settings' "Delete all my data" (SPEC 4.13 and 2.5), in the built extension. */
 
 /**
- * The alarms fillfree sets, as `src/background/` names them (`FEED_ALARM`, `QUEUE_ALARM`,
- * `RESUME_ALARM`, `REMINDER_ALARM`). Written out: those modules reach the UI's style sheets, which this folder's
- * type check doesn't read. A name changed there fails this test rather than drift.
+ * The alarms fillfree sets, as `src/background/` names them (`FEED_ALARM`, `CALENDARS_ALARM`,
+ * `QUEUE_ALARM`, `RESUME_ALARM`, `REMINDER_ALARM`). Written out: those modules reach the UI's
+ * style sheets, which this folder's type check doesn't read. A name changed there fails this test
+ * rather than drift.
  */
 const FEED_ALARM = 'feed-refresh';
+const CALENDARS_ALARM = 'calendars-read';
 const QUEUE_ALARM = 'queue-tick';
 const RESUME_ALARM = 'fillfree-queue-resume';
 const REMINDER_ALARM = 'next-step-reminders';
@@ -99,11 +101,11 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
   expect(Object.keys(tables).length).toBeGreaterThan(0);
   expect(Object.values(tables).every((count) => count > 0)).toBe(true);
   expect(await recordCounts(page, SECRETS_DB_NAME)).toEqual({ secrets: 1 });
-  // The feed's refresh and the reminders', which the background sets as it starts, and the
-  // queue's two.
+  // The feed's refresh, the calendars' read and the reminders', which the background sets as it
+  // starts, and the queue's two.
   await expect
     .poll(async () => [...(await keptElsewhere(page)).alarms].sort())
-    .toEqual([FEED_ALARM, REMINDER_ALARM, RESUME_ALARM, QUEUE_ALARM].sort());
+    .toEqual([FEED_ALARM, CALENDARS_ALARM, REMINDER_ALARM, RESUME_ALARM, QUEUE_ALARM].sort());
   expect(await keptElsewhere(page)).toMatchObject({
     local: { kept: true },
     session: { kept: true },
@@ -138,8 +140,9 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
   expect({ ...left, alarms: [...left.alarms].sort(), sites: [...left.sites].sort() }).toEqual({
     local: {},
     session: {},
-    // The feed's refresh and the reminders' stay, as a fresh install has them; the queue's are gone.
-    alarms: [FEED_ALARM, REMINDER_ALARM].sort(),
+    // The feed's refresh, the calendars' read and the reminders' stay, as a fresh install has them;
+    // the queue's are gone.
+    alarms: [FEED_ALARM, CALENDARS_ALARM, REMINDER_ALARM].sort(),
     notifications: [],
     pageStorage: 0,
     // Only the sites it needs from install: a site allowed later is asked for in the browser's own
