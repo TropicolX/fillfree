@@ -14,6 +14,7 @@ import { ApplicationsPage } from './ApplicationsPage';
 import type { Reading } from './application-view';
 import type { StartAsking } from './BeforeStart';
 import { type Card, cardOf, dayWords } from './board';
+import { orderOfLanguage } from './csv-days';
 import { MOST_BYTES, MOST_ROWS } from './csv-table';
 import type { Importing } from './ImportApplications';
 import type { QueueActions } from './queue-actions';
@@ -162,6 +163,12 @@ const STAGED =
   'Purser,Harbourline,Maybe later\r\n' +
   'Steward,Brightwater Ports, phone SCREEN\r\n' +
   'Pilot,Northwind Freight,\r\n';
+
+const DATED =
+  'Title,Company,Date Applied\r\n' +
+  'Deck Officer,Island Lines,03/04/2026\r\n' +
+  'Purser,Harbourline,"December 3, 2026 → December 5, 2026"\r\n' +
+  'Steward,Brightwater Ports,05/06/2026 9:30\r\n';
 
 /** A day as the card says it, in the browser's own language. */
 const applied = (at: number) => dayWords({ day: { sent: true, at } }, NOW);
@@ -343,6 +350,56 @@ describe('importing applications from a CSV', () => {
     await userEvent.click(sheet().getByRole('button', { name: 'Import 4 applications' }));
     await expect.element(page.getByText('Imported 4 applications.')).toBeVisible();
     expect(asked.added[0]?.map(({ stage }) => stage)).toEqual(['offer', 'offer', 'offer', 'offer']);
+  });
+
+  it('asks how days in numbers read where they read both ways, the browser’s way chosen', async () => {
+    const { asked } = show();
+    const april = new Date(2026, 3, 3, 12).getTime();
+    const march = new Date(2026, 2, 4, 12).getTime();
+    const june = new Date(2026, 5, 5, 12).getTime();
+    const may = new Date(2026, 4, 6, 12).getTime();
+    const long = (at: number) =>
+      new Date(at).toLocaleDateString(undefined, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    const dayFirst = orderOfLanguage() === 'day';
+
+    await choose(DATED);
+    const dates = sheet().getByRole('region', { name: 'Dates' });
+    await expect.element(dates.getByText('03/04/2026 is')).toBeVisible();
+    await expect.element(picker('03/04/2026 is')).toHaveTextContent(long(dayFirst ? april : march));
+    await expect
+      .element(sheet().getByText(`Island Lines · ${applied(dayFirst ? april : march)}`))
+      .toBeVisible();
+
+    await userEvent.click(picker('03/04/2026 is'));
+    await userEvent.click(page.getByRole('option', { name: long(dayFirst ? march : april) }));
+    await expect
+      .element(sheet().getByText(`Island Lines · ${applied(dayFirst ? march : april)}`))
+      .toBeVisible();
+    await userEvent.click(sheet().getByRole('button', { name: 'Import 3 applications' }));
+    await expect.element(page.getByText('Imported 3 applications.')).toBeVisible();
+    expect(asked.added[0]?.map(({ sentAt }) => sentAt)).toEqual([
+      dayFirst ? march : april,
+      new Date(2026, 11, 3, 12).getTime(),
+      dayFirst ? may : june,
+    ]);
+  });
+
+  it('asks nothing of days whose order a part past 12 says', async () => {
+    const { asked } = show();
+
+    await choose('Title,Date Applied\r\nDeck Officer,03/04/2026\r\nPurser,13/04/2026\r\n');
+    await expect.element(sheet().getByText('2 to add.')).toBeVisible();
+    await expect.element(sheet().getByRole('region', { name: 'Dates' })).not.toBeInTheDocument();
+    await userEvent.click(sheet().getByRole('button', { name: 'Import 2 applications' }));
+    await expect.element(page.getByText('Imported 2 applications.')).toBeVisible();
+    expect(asked.added[0]?.map(({ sentAt }) => sentAt)).toEqual([
+      new Date(2026, 3, 3, 12).getTime(),
+      new Date(2026, 3, 13, 12).getTime(),
+    ]);
   });
 
   it('says what it can’t take from a file, and opens nothing', async () => {

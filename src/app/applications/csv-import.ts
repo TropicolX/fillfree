@@ -1,6 +1,7 @@
 import { MOST_NOTES, type Stage, STAGES } from '../../tracker/record';
 import type { FromFile } from '../../tracker/records-repository';
 import { LONGEST, linkOf, sentAtOn } from './add-application';
+import { dayIn, type Order, orderIn, type OrderFound } from './csv-days';
 import type { Table } from './csv-table';
 import { dayOf } from './next-steps';
 
@@ -19,12 +20,14 @@ export type Columns = Partial<Record<Part, number>>;
 
 /**
  * What's chosen in the sheet: each part's column; with a column for the stage, the stage each of
- * its values goes to, by its key; and with none, the stage every application goes to.
+ * its values goes to, by its key; with none, the stage every application goes to; and the order
+ * days in numbers are read in.
  */
 export interface Choices {
   columns: Columns;
   stages: Readonly<Record<string, Stage>>;
   stage: Stage;
+  order: Order;
 }
 
 /** A name as it's compared: lower case, without accents, its words apart by anything else. */
@@ -141,15 +144,12 @@ export function stageValues({ rows }: Table, { title, stage }: Columns): StageVa
   );
 }
 
-/** A day the file gives, as a date field does ("2026-12-03"); none where it isn't a real one. */
-export function dayIn(text: string): string | undefined {
-  const written = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/u.exec(text.trim());
-  if (written === null) return undefined;
-  const [, year = '', month = '', date = ''] = written;
-  const day = new Date(Number(year), Number(month) - 1, Number(date));
-  return day.getMonth() === Number(month) - 1 && day.getDate() === Number(date)
-    ? `${year}-${month}-${date}`
-    : undefined;
+/** What the Applied on column's days in numbers say of their order, from the rows with a title. */
+export function ordersIn({ rows }: Table, { title, applied }: Columns): OrderFound | undefined {
+  if (title === undefined || applied === undefined) return undefined;
+  return orderIn(
+    rows.filter((row) => (row[title] ?? '').trim() !== '').map((row) => row[applied] ?? ''),
+  );
 }
 
 /** What a file's rows give: an application each, and how many had no title and are left out. */
@@ -166,7 +166,7 @@ export interface FromRows {
  */
 export function applicationsIn(
   { rows }: Table,
-  { columns, stages, stage: forAll }: Choices,
+  { columns, stages, stage: forAll, order }: Choices,
   now: number,
 ): FromRows {
   const today = dayOf(now);
@@ -186,7 +186,7 @@ export function applicationsIn(
     const link = linkOf(cell('link'));
     const key = keyOf(cell('stage'));
     const stage = columns.stage === undefined ? forAll : (stages[key] ?? stageFor(key));
-    const day = stage === 'saved' ? undefined : dayIn(cell('applied'));
+    const day = stage === 'saved' ? undefined : dayIn(cell('applied'), order);
     const notes = cell('notes').slice(0, MOST_NOTES);
     applications.push({
       title,

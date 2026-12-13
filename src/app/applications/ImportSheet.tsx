@@ -8,12 +8,14 @@ import { Button } from '../../ui/components/Button';
 import { OverlayActions } from '../../ui/components/Overlay';
 import { Select } from '../../ui/components/Select';
 import { dayWords, STAGE_NAMES } from './board';
+import { dayIn, type Order, orderOfLanguage } from './csv-days';
 import {
   applicationsIn,
   type Columns,
   columnsFor,
   countLine,
   importWords,
+  ordersIn,
   type Part,
   PARTS,
   stageFor,
@@ -51,6 +53,19 @@ const PART_NAMES: Record<Part, string> = {
 
 const NONE = 'none';
 const STAGE_OPTIONS = STAGES.map((id) => ({ id, label: STAGE_NAMES[id] }));
+const ORDERS = ['day', 'month'] as const;
+
+/** A day in numbers as it reads in each order, as people write one: "3 April 2026". */
+const readAs = (written: string, order: Order): string => {
+  const day = dayIn(written, order);
+  return day === undefined
+    ? written
+    : new Date(`${day}T12:00`).toLocaleDateString(undefined, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+};
 
 /** The sheet's choices for a file, the rows they make, and the import. */
 export function ImportSheet({
@@ -81,11 +96,16 @@ export function ImportSheet({
   const [stage, setStage] = useState<Stage>('applied');
   // The stage each value of the Stage column goes to, where it's been chosen, by its key.
   const [stages, setStages] = useState<Readonly<Record<string, Stage>>>({});
+  // Days in numbers read as the browser's language writes them, until the file or they say.
+  const [chosenOrder, setOrder] = useState<Order>(() => orderOfLanguage());
   const [today] = useState(now);
   const values = useMemo(() => stageValues(table, columns), [table, columns]);
+  const found = useMemo(() => ordersIn(table, columns), [table, columns]);
+  const order = found !== undefined && 'said' in found ? found.said : chosenOrder;
+  const asked = found !== undefined && 'asked' in found ? found.asked : undefined;
   const { applications, untitled } = useMemo(
-    () => applicationsIn(table, { columns, stages, stage }, today),
-    [table, columns, stages, stage, today],
+    () => applicationsIn(table, { columns, stages, stage, order }, today),
+    [table, columns, stages, stage, order, today],
   );
   // Which are jobs kept already, read again as the links the rows give change.
   const addresses = useMemo(() => applications.map(({ address }) => address), [applications]);
@@ -232,6 +252,30 @@ export function ImportSheet({
                 />
               </div>
             ))}
+          </div>
+        </section>
+      )}
+      {asked !== undefined && (
+        <section className={styles['part']} aria-labelledby={`${id}-dates`}>
+          <h3 id={`${id}-dates`} className={styles['heading']}>
+            Dates
+          </h3>
+          <div className={styles['choices']}>
+            <div className={styles['choice']}>
+              <span id={`${id}-order`} className={styles['name']}>
+                {asked} is
+              </span>
+              <Select
+                aria-labelledby={`${id}-order`}
+                options={ORDERS.map((each) => ({ id: each, label: readAs(asked, each) }))}
+                value={order}
+                isDisabled={running}
+                onChange={(chosen) => {
+                  const next = ORDERS.find((each) => each === chosen);
+                  if (next !== undefined) setOrder(next);
+                }}
+              />
+            </div>
           </div>
         </section>
       )}
