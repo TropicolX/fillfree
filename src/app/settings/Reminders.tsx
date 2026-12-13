@@ -22,14 +22,17 @@ export interface ReminderServices {
 export function Reminders({ read, keep }: ReminderServices) {
   const [on, setOn] = useState<boolean | 'unread'>();
   const [unsaved, setUnsaved] = useState(false);
-  // Only the last flip's save says how it went: it saves over every flip before it.
+  // What's saved as far as the section knows, and the latest flip: a save that fails puts the
+  // switch back to what last saved, and says so, only while its flip is still the latest.
+  const kept = useRef(true);
   const latest = useRef(0);
 
   useEffect(() => {
     let live = true;
     read().then(
-      (kept) => {
-        if (live) setOn(kept);
+      (value) => {
+        kept.current = value;
+        if (live) setOn(value);
       },
       (error: unknown) => {
         logger.error('Settings: whether reminders are on couldn’t be read', error);
@@ -45,12 +48,17 @@ export function Reminders({ read, keep }: ReminderServices) {
     const mine = ++latest.current;
     setOn(next);
     setUnsaved(false);
-    keep(next).catch((error: unknown) => {
-      logger.error('Settings: reminders couldn’t be turned on or off', error);
-      if (latest.current !== mine) return;
-      setOn(!next);
-      setUnsaved(true);
-    });
+    keep(next).then(
+      () => {
+        kept.current = next;
+      },
+      (error: unknown) => {
+        logger.error('Settings: reminders couldn’t be turned on or off', error);
+        if (latest.current !== mine) return;
+        setOn(kept.current);
+        setUnsaved(true);
+      },
+    );
   };
 
   return (

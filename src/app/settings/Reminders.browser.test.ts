@@ -23,10 +23,10 @@ afterEach(() => {
 });
 
 /**
- * The section over the setting as `kept` says, each flip kept, or failing where `failing` says
- * (the first flip, or one held until `hold` lets it fail).
+ * The section over the setting as `kept` says, each flip kept, or, `failing`, each after the first
+ * `keptBefore` held until `fail` lets the first held one fail.
  */
-function show(kept: boolean | Error, { failing = false } = {}) {
+function show(kept: boolean | Error, { failing = false, keptBefore = 0 } = {}) {
   const keeps: boolean[] = [];
   const held: (() => void)[] = [];
   const host = document.createElement('div');
@@ -38,7 +38,7 @@ function show(kept: boolean | Error, { failing = false } = {}) {
         read: () => (kept instanceof Error ? Promise.reject(kept) : Promise.resolve(kept)),
         keep: (on) => {
           keeps.push(on);
-          if (!failing) return Promise.resolve();
+          if (!failing || keeps.length <= keptBefore) return Promise.resolve();
           return new Promise((_, reject) => {
             held.push(() => {
               reject(new Error('DatabaseClosedError: the database is closed'));
@@ -89,7 +89,7 @@ describe('settings’ reminders', () => {
     expect(JSON.stringify(logged[0]?.details)).toMatch(/DatabaseClosed/);
   });
 
-  it('leaves the last flip where an earlier one fails after it', async () => {
+  it('leaves the last flip where an earlier one fails, and goes back to what’s kept if it fails too', async () => {
     const { fail } = show(true, { failing: true });
 
     await userEvent.click(page.getByText('Remind me when a next step is due'));
@@ -101,6 +101,23 @@ describe('settings’ reminders', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     await expect.element(toggle()).toBeChecked();
     expect(page.getByRole('alert').elements()).toHaveLength(0);
+
+    // The second fails too: on is what's kept, as nothing since saved.
+    fail();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expect.element(toggle()).toBeChecked();
+  });
+
+  it('puts a failed flip back to the one before it that was kept', async () => {
+    const { fail } = show(true, { failing: true, keptBefore: 1 });
+
+    await userEvent.click(page.getByText('Remind me when a next step is due'));
+    await userEvent.click(page.getByText('Remind me when a next step is due'));
+    await expect.element(toggle()).toBeChecked();
+    fail();
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expect.element(toggle()).not.toBeChecked();
   });
 
   it('says where it can’t be read, with no switch to flip', async () => {
