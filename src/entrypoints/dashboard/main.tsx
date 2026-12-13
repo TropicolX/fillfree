@@ -587,6 +587,10 @@ async function start() {
       },
       address: browser.runtime.getURL(`/onboarding.html?${FROM_SETTINGS}#/answers`),
     },
+    reminders: {
+      read: () => settings.get('remindersOn'),
+      keep: (on) => settings.set('remindersOn', on),
+    },
     notAsked: {
       read: () => settings.get('notAskedKinds'),
       askAgain: (kind) =>

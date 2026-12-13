@@ -58,13 +58,13 @@ export const ERRORS = {
   settingsRead: {
     code: 'E108',
     cause:
-      'The choices in Settings’ Applying for you, or How fillfree writes as you, couldn’t be read.',
+      'The choices in Settings’ Applying for you, How fillfree writes as you, or Reminders, couldn’t be read.',
     words: 'fillfree couldn’t read these settings. Reload the page to try again.',
   },
   settingSaved: {
     code: 'E109',
     cause:
-      'A change made in Settings wasn’t saved: a choice, an employer added to the job feed or taken off it, or a kind of question asked about again.',
+      'A change made in Settings wasn’t saved: a choice, an employer added to the job feed or taken off it, a kind of question asked about again, or reminders turned on or off.',
     words: 'That didn’t save. Try again.',
   },
   feedRead: {
