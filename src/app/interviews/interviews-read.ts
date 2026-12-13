@@ -12,11 +12,13 @@ import { live, type Live } from '../live';
  * many calendars there are, which says what the page says while it has none.
  */
 
+/** An application, named as its card on the board names it. */
+export type Named = Pick<Card, 'id' | 'title' | 'company'>;
+
 /** An interview, with the application it's on. */
 export interface Listed {
   interview: KeptInterview;
-  /** The application, named as its card on the board names it. */
-  application: Pick<Card, 'id' | 'title' | 'company'>;
+  application: Named;
   /** The application's contacts, who name the people in it. */
   contacts: readonly Contact[];
 }
@@ -25,13 +27,18 @@ export interface InterviewsRead {
   listed: readonly Listed[];
   /** Those whose title only says they're interviews, on no application ("Not on your board"). */
   unplaced: readonly KeptInterview[];
+  /**
+   * The applications past Saved, the most recently changed first, to put one of those on
+   * ("Which application?"); none while there are none to put.
+   */
+  applications: readonly Named[];
   /** How many calendars they've added. */
   calendars: number;
 }
 
 export interface InterviewsReadDeps {
   kept: Pick<KeptInterviews, 'all'>;
-  records: Pick<RecordsRepository, 'get'>;
+  records: Pick<RecordsRepository, 'list'>;
   jobs: Pick<JobsRepository, 'get'>;
   /** The calendars added in Settings. */
   calendars: () => Promise<readonly unknown[]>;
@@ -47,29 +54,41 @@ export async function readInterviews({
   jobs,
   calendars,
 }: InterviewsReadDeps): Promise<InterviewsRead> {
-  const [interviews, added] = await Promise.all([kept.all(), calendars()]);
-  const ids = [...new Set(interviews.flatMap(({ recordId }) => recordId ?? []))];
+  const [interviews, added, rows] = await Promise.all([kept.all(), calendars(), records.list()]);
+  const unplaced = interviews.filter(({ recordId }) => recordId === undefined);
+  // The most recently changed first, as the repository lists them.
+  const onBoard = rows.flatMap((row) => {
+    const read = ApplicationRecord.safeParse(row);
+    return read.success ? [read.data] : [];
+  });
+  const choosing = unplaced.length > 0;
+  const on = new Set(interviews.flatMap(({ recordId }) => recordId ?? []));
   const named = new Map(
-    (
-      await Promise.all(
-        ids.map(async (id) => {
-          const read = ApplicationRecord.safeParse(await records.get(id));
-          if (!read.success) return [];
-          const record = read.data;
+    await Promise.all(
+      onBoard
+        .filter(({ id, stage }) => on.has(id) || (choosing && stage !== 'saved'))
+        .map(async (record) => {
           const job = record.jobId === undefined ? undefined : await jobs.get(record.jobId);
           const { title, company } = cardOf(record, job);
-          const application = { id, title, ...(company === undefined ? {} : { company }) };
-          return [[id, { application, contacts: record.contacts }] as const];
+          const application = {
+            id: record.id,
+            title,
+            ...(company === undefined ? {} : { company }),
+          };
+          return [record.id, { application, contacts: record.contacts }] as const;
         }),
-      )
-    ).flat(),
+    ),
   );
   const listed = interviews.flatMap((interview) => {
-    const on = interview.recordId === undefined ? undefined : named.get(interview.recordId);
-    return on === undefined ? [] : [{ interview, ...on }];
+    const its = interview.recordId === undefined ? undefined : named.get(interview.recordId);
+    return its === undefined ? [] : [{ interview, ...its }];
   });
-  const unplaced = interviews.filter(({ recordId }) => recordId === undefined);
-  return { listed, unplaced, calendars: added.length };
+  const applications = choosing
+    ? onBoard.flatMap(({ id, stage }) =>
+        stage === 'saved' ? [] : (named.get(id)?.application ?? []),
+      )
+    : [];
+  return { listed, unplaced, applications, calendars: added.length };
 }
 
 /**

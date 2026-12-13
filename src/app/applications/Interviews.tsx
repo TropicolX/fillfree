@@ -53,6 +53,7 @@ export function InterviewCard({
   contacts,
   now,
   application,
+  choice,
   more,
 }: {
   interview: KeptInterview;
@@ -60,6 +61,8 @@ export function InterviewCard({
   now: number;
   /** The application it's on, named under when it is, as a link to its page, off that page. */
   application?: Pick<Card, 'id' | 'title' | 'company'>;
+  /** Off the board, the application to put it on, above "Join the call". */
+  choice?: ReactNode;
   /** What else it offers, after "Join the call" and in a row with it: "Not an interview". */
   more?: ReactNode;
 }) {
@@ -88,6 +91,7 @@ export function InterviewCard({
       {title.trim() !== '' && <p className={styles['interviewTitle']}>{title}</p>}
       {where !== '' && <p className={styles['body']}>{where}</p>}
       {who !== '' && <p className={styles['body']}>{who}</p>}
+      {choice}
       {more === undefined ? (
         joining
       ) : (
