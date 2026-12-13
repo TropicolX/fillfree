@@ -64,7 +64,12 @@ export class Totals {
    * it counts goes on as it would.
    */
   count(counted: Counted, by = 1): Promise<void> {
-    return this.whenKept(() => this.keep(counted, by));
+    return this.whenKept(() =>
+      this.logged(async () => {
+        if (by === 0 || !(await this.on())) return;
+        await this.db.transaction('rw', this.db.totals, () => this.add(counted, by));
+      }),
+    );
   }
 
   /**
@@ -73,20 +78,18 @@ export class Totals {
    * the totals are off is counted the first time it happens while they're on.
    */
   countOnce(counted: Counted): Promise<void> {
-    return this.whenKept(async () => {
-      try {
+    return this.whenKept(() =>
+      this.logged(async () => {
         if (!(await this.on())) return;
-        const { countedOnce } = this.db;
-        const first = await this.db.transaction('rw', countedOnce, async () => {
-          if ((await countedOnce.get(counted)) !== undefined) return false;
+        const { countedOnce, totals } = this.db;
+        // The name is kept as counted with its count, in one change, so it's never kept without it.
+        await this.db.transaction('rw', countedOnce, totals, async () => {
+          if ((await countedOnce.get(counted)) !== undefined) return;
           await countedOnce.add(CountedOnce.parse({ name: counted }));
-          return true;
+          await this.add(counted, 1);
         });
-        if (first) await this.keep(counted, 1);
-      } catch (error) {
-        logger.error('Totals: a count couldn’t be kept', error);
-      }
-    });
+      }),
+    );
   }
 
   /** Runs a count now, or once a wider change it's made inside is kept, and not where it isn't. */
@@ -107,18 +110,21 @@ export class Totals {
     return countedHere(this.build) && (await new SettingsRepository(this.db).get('totalsOn'));
   }
 
-  private async keep(counted: Counted, by: number): Promise<void> {
+  /** Runs a count, and logs it if it can't be kept rather than throwing. */
+  private async logged(run: () => Promise<void>): Promise<void> {
     try {
-      if (by === 0 || !(await this.on())) return;
-      const day = dayOf(this.now());
-      const { totals } = this.db;
-      await this.db.transaction('rw', totals, async () => {
-        const counts = (await totals.get(day))?.counts ?? {};
-        const next = { ...counts, [counted]: (counts[counted] ?? 0) + by };
-        await totals.put(DayTotals.parse({ day, counts: next }));
-      });
+      await run();
     } catch (error) {
       logger.error('Totals: a count couldn’t be kept', error);
     }
+  }
+
+  /** Adds `by` to today's row, inside a change to the totals. */
+  private async add(counted: Counted, by: number): Promise<void> {
+    const day = dayOf(this.now());
+    const { totals } = this.db;
+    const counts = (await totals.get(day))?.counts ?? {};
+    const next = { ...counts, [counted]: (counts[counted] ?? 0) + by };
+    await totals.put(DayTotals.parse({ day, counts: next }));
   }
 }

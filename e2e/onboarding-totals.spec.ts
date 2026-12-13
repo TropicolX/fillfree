@@ -89,11 +89,13 @@ test('setup counts each step reached and finished once, the resume read and the 
   expect(await today(page)).toEqual(setup);
 });
 
-test('setup counts a resume it couldn’t read, and the step skipped', async ({
+test('setup counts a resume it couldn’t read and the step skipped, and an AI connected on a visit nothing', async ({
   page,
   extensionId,
 }) => {
-  await start(page, `chrome-extension://${extensionId}/onboarding.html`);
+  await chromeAiReady(page);
+  const onboarding = `chrome-extension://${extensionId}/onboarding.html`;
+  await start(page, onboarding);
   await page
     .locator('input[type=file]')
     .first()
@@ -102,13 +104,25 @@ test('setup counts a resume it couldn’t read, and the step skipped', async ({
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page).toHaveURL(/#\/ai$/);
 
+  const setup = {
+    'setup reached: welcome': 1,
+    'setup reached: resume': 1,
+    'resume not read': 1,
+    'resume skipped': 1,
+    'setup reached: ai': 1,
+  };
+  await expect.poll(() => today(page)).toEqual(setup);
+
+  // The AI step wasn't finished in setup. Finished on a visit from settings, it isn't counted, nor
+  // the AI connected: the step is kept as finished, and a second later there's still no count.
+  await page.goto(`${onboarding}?from=settings#/ai`);
+  await page
+    .getByRole('group', { name: "Chrome's built-in AI" })
+    .getByRole('button', { name: 'Use it' })
+    .click();
   await expect
-    .poll(() => today(page))
-    .toEqual({
-      'setup reached: welcome': 1,
-      'setup reached: resume': 1,
-      'resume not read': 1,
-      'resume skipped': 1,
-      'setup reached: ai': 1,
-    });
+    .poll(() => readStore(page, 'fillfree', 'settings', 'onboardingDone'))
+    .toEqual({ key: 'onboardingDone', value: ['ai'] });
+  await page.waitForTimeout(1000);
+  expect(await today(page)).toEqual(setup);
 });

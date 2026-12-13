@@ -149,8 +149,12 @@ export function Onboarding({
     };
   }, []);
 
+  // Opened from settings to connect an AI or change saved answers, or from Profiles or Documents
+  // to add a resume, this is a visit, not setup going on.
+  const visit = visitFrom(location.search);
   const current = stepOf(hash);
-  const { done, finish } = useFinishedSteps(settings, totals);
+  // A step finished on a visit isn't setup's, so the totals don't count it.
+  const { done, finish } = useFinishedSteps(settings, visit === undefined ? totals : undefined);
   // The resume: read in the background while the person keeps going (SPEC 4.1), one file at a time
   // so a later one always lands last, and shown as read when they come back to it.
   const [resume, setResume] = useState<ResumeState>({ status: 'empty' });
@@ -219,7 +223,7 @@ export function Onboarding({
       const ticket = ++reads.current.latest;
       // Counted in the day's totals when read in setup, not on a visit to add another resume.
       const counted = (how: 'resume read' | 'resume not read') => {
-        if (visitFrom(location.search) === undefined) void totals.countOnce(how);
+        if (visit === undefined) void totals.countOnce(how);
       };
       if (file.size > LARGEST_RESUME) {
         counted('resume not read');
@@ -262,11 +266,8 @@ export function Onboarding({
         }
       });
     },
-    [importResume, into, readWithAi, totals],
+    [importResume, into, readWithAi, totals, visit],
   );
-  // Opened from settings to connect an AI or change saved answers, or from Profiles or Documents
-  // to add a resume, this is a visit, not setup going on.
-  const visit = visitFrom(location.search);
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
   const backWords = visit === 'documents' ? 'Back to documents' : 'Back to profiles';
