@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
@@ -20,6 +21,7 @@ import type { Opened, Reading } from './application-view';
 import { type Card, cardOf } from './board';
 import type { Moving } from './board-moves';
 import type { PostingPeople, SiteLook } from './people-reads';
+import { timeWords } from './interview-words';
 import type { Found } from './posting-people';
 import type { Site } from '../../research/site';
 import type { QueueActions } from './queue-actions';
@@ -140,9 +142,11 @@ function show({
   changes = { note: unused, add: unused, replace: unused, take: unused, giveBack: unused },
   people,
   look,
+  interviews,
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
+  interviews?: (id: string) => Live<readonly KeptInterview[]>;
   moving?: Moving;
   changes?: ApplicationChanges;
   people?: (opened: Opened) => Promise<PostingPeople>;
@@ -173,6 +177,7 @@ function show({
           now: () => NOW,
           ...(people !== undefined && { people }),
           ...(look !== undefined && { look }),
+          ...(interviews !== undefined && { interviews }),
         }),
       ),
     );
@@ -931,5 +936,120 @@ describe('what an application’s page says under its head', () => {
     expect(told.element().getBoundingClientRect().right).toBeLessThanOrEqual(article?.right ?? 0);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
     expect(document.documentElement.scrollHeight).toBeGreaterThan(innerHeight);
+  });
+});
+
+describe('an application’s interviews on its page', () => {
+  const part = (name: string) => page.getByRole('region', { name });
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 11, day, hour, minute).getTime();
+  const interview = (uid: string, over: Partial<KeptInterview> = {}): KeptInterview => ({
+    uid,
+    calendarId: 'calendar-1',
+    recordId: 'a1',
+    title: '',
+    start: at(13, 10),
+    end: at(13, 10, 45),
+    place: '',
+    people: [],
+    foundAt: NOW - DAY,
+    ...over,
+  });
+  const TOMORROW = interview('tomorrow', {
+    title: 'Northwind Freight: Fleet Planner interview',
+    place: 'Northwind House, 4 Quay Street',
+    call: 'https://meet.example/abc-defg-hij',
+    people: ['ama.mensah@northwind.example', 'talent@ats.example'],
+  });
+  const PANEL = interview('panel', {
+    title: 'Panel with the planning team',
+    start: at(15, 15),
+    end: at(15, 16),
+    place: 'https://video.example/j/42',
+    people: ['one@northwind.example', 'two@northwind.example', 'three@northwind.example'],
+  });
+  const SCREEN = interview('screen', {
+    title: 'Phone screen',
+    start: at(10, 9),
+    end: at(10, 9, 30),
+  });
+  const AMA: Contact = { id: 'c1', name: 'Ama Mensah', email: 'Ama.Mensah@Northwind.example' };
+  const withAma = [record('a1', { contacts: [AMA] }), PILOT];
+  const cards = () =>
+    part('Interviews')
+      .getByRole('listitem')
+      .elements()
+      .map((each) => each.textContent);
+
+  it('shows them after its next steps, coming up first, the soonest first, then past, each with its call last', async () => {
+    location.hash = '#/applications/a1';
+    show({ records: withAma, interviews: () => fixed([SCREEN, PANEL, TOMORROW]) });
+
+    await expect
+      .poll(() =>
+        detail('Fleet Planner')
+          .getByRole('region')
+          .elements()
+          .map((each) => each.querySelector('h3')?.textContent),
+      )
+      .toEqual(['Next steps', 'Interviews', 'Notes', 'Contacts', 'What you told them', 'History']);
+    expect(cards()).toEqual([
+      `Tomorrow · ${timeWords(TOMORROW.start, TOMORROW.end, NOW)}` +
+        'Northwind Freight: Fleet Planner interview' +
+        'Northwind House, 4 Quay Street' +
+        'With Ama Mensah and 1 other' +
+        'Join the call',
+      `In 3 days · ${timeWords(PANEL.start, PANEL.end, NOW)}` +
+        'Panel with the planning team' +
+        'With 3 people' +
+        'Join the call',
+      `${timeWords(SCREEN.start, SCREEN.end, NOW)}Phone screen`,
+    ]);
+  });
+
+  it('opens each call in a new tab, and never opens a place that isn’t a web address', async () => {
+    location.hash = '#/applications/a1';
+    const scripted = interview('scripted', { place: 'javascript:alert(1)', start: at(14, 9) });
+    show({ records: withAma, interviews: () => fixed([TOMORROW, PANEL, scripted]) });
+
+    const joins = part('Interviews').getByRole('link', { name: 'Join the call' });
+    await expect.poll(() => joins.elements().length).toBe(2);
+    expect(
+      joins
+        .elements()
+        .map((each) => ['href', 'target', 'rel'].map((name) => each.getAttribute(name))),
+    ).toEqual([
+      ['https://meet.example/abc-defg-hij', '_blank', 'noreferrer'],
+      ['https://video.example/j/42', '_blank', 'noreferrer'],
+    ]);
+    await expect.element(part('Interviews').getByText('javascript:alert(1)')).toBeVisible();
+    expect(part('Interviews').getByRole('link').elements()).toHaveLength(2);
+  });
+
+  it('has no part where none were found, and shows one as a calendar’s read finds it', async () => {
+    location.hash = '#/applications/a1';
+    const found = changing<readonly KeptInterview[]>([]);
+    show({ records: withAma, interviews: () => found.live });
+
+    await expect.element(part('Notes')).toBeVisible();
+    expect(part('Interviews').elements()).toHaveLength(0);
+    found.set([SCREEN]);
+
+    await expect.element(part('Interviews').getByText('Phone screen')).toBeVisible();
+  });
+
+  it('keeps a long title and place inside the page’s column', async () => {
+    location.hash = '#/applications/a1';
+    const long = interview('long', {
+      title: `Interview-${'x'.repeat(400)}`,
+      place: `Building-${'y'.repeat(400)}`,
+    });
+    show({ records: withAma, interviews: () => fixed([long]) });
+
+    const card = part('Interviews').getByRole('listitem');
+    await expect.element(card).toBeVisible();
+    const article = card.element().closest('article')?.getBoundingClientRect();
+    expect(card.element().getBoundingClientRect().right).toBeLessThanOrEqual(article?.right ?? 0);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
   });
 });

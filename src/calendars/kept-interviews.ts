@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 
 /*
@@ -37,6 +38,17 @@ export type KeptInterview = z.infer<typeof KeptInterview>;
 
 export class KeptInterviews {
   constructor(private readonly db: AppDb) {}
+
+  /** The interviews kept for an application; one that can't be read is left out, and logged. */
+  async forRecord(recordId: string): Promise<KeptInterview[]> {
+    const rows = await this.db.interviews.where('recordId').equals(recordId).toArray();
+    return rows.flatMap((row) => {
+      const read = KeptInterview.safeParse(row);
+      if (read.success) return [read.data];
+      logger.warn('Interviews: a kept interview couldn’t be read', read.error);
+      return [];
+    });
+  }
 
   /**
    * Keeps what a read of a calendar found between `from` and `to`, each from when it was first

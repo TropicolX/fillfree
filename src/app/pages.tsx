@@ -45,6 +45,7 @@ import type { Applications } from './stories/used-in';
 import type { BankEntry } from '../bank/entry';
 import type { Microphone } from '../speech/microphone';
 import type { Calendars } from '../calendars/calendars';
+import type { KeptInterview } from '../calendars/kept-interviews';
 
 /** Each page's name in the rail and its heading, in sentence case as a working surface's words are. */
 export const TITLES: Readonly<Record<Route, string>> = {
@@ -134,6 +135,8 @@ export interface PageServices {
   board: Live<readonly Card[] | 'unread' | undefined>;
   /** Each application on its own page, kept read by its id (SPEC 4.11). */
   application: (id: string) => Live<Reading>;
+  /** Each application's interviews, found in their calendars (SPEC 4.12). */
+  interviews: (id: string) => Live<readonly KeptInterview[]>;
   /** Moving an application on the board, and putting it back with "Undo". */
   boardMoves: Moving;
   /** What's changed on an application's own page (SPEC 4.11). */
@@ -182,6 +185,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       queue={services.queue}
       board={services.board}
       application={services.application}
+      interviews={services.interviews}
       moving={services.boardMoves}
       changes={services.applicationChanges}
       control={services.queueControl}

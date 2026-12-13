@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
@@ -37,12 +38,20 @@ import styles from './application.module.css';
  * it.
  */
 
+/** No interviews, where the page isn't given a way to read them: the same list each read. */
+const NONE: readonly KeptInterview[] = [];
+const NO_INTERVIEWS: Live<readonly KeptInterview[]> = {
+  subscribe: () => () => undefined,
+  value: () => NONE,
+};
+
 /** Stages the day says on its own: "Applied 3 Dec" says Applied, and Saved is where it starts. */
 const SAID_BY_THE_DAY = new Set<Stage>(['saved', 'applied']);
 
 export function ApplicationDetail({
   id,
   application,
+  interviews,
   heading,
   now,
   moving,
@@ -54,6 +63,8 @@ export function ApplicationDetail({
   id: string;
   /** Each application, kept read by its id (`applicationView`). */
   application: (id: string) => Live<Reading>;
+  /** Each application's interviews, kept read by its id (`interviewsView`). */
+  interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
   /** Its title, which takes focus as it opens from the board. */
   heading: Ref<HTMLHeadingElement>;
   now: number;
@@ -70,6 +81,8 @@ export function ApplicationDetail({
 }) {
   const view = useMemo(() => application(id), [application, id]);
   const reading = useSyncExternalStore(view.subscribe, view.value);
+  const interviewing = useMemo(() => interviews?.(id) ?? NO_INTERVIEWS, [interviews, id]);
+  const interviewsKept = useSyncExternalStore(interviewing.subscribe, interviewing.value);
   const found = useFound(people, reading);
   const shown = useContext(ShownAt);
   const named = useId();
@@ -126,6 +139,7 @@ export function ApplicationDetail({
               record={reading?.record}
               now={now}
               changes={changes}
+              interviews={interviewsKept}
               found={found}
               look={look}
               writing={writing}

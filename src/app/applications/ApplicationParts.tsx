@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from 'react';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { shortDay } from '../short-day';
@@ -7,6 +8,7 @@ import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
 import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
+import { Interviews } from './Interviews';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
 import type { PostingPeople, SiteLook } from './people-reads';
@@ -15,8 +17,8 @@ import type { Site } from '../../research/site';
 import styles from './application.module.css';
 
 /*
- * An application's page under its head: what's left to do, first as it's what they come for; what
- * the person wrote about it; who they're talking to; what it told them when it was sent, for the
+ * An application's page under its head: what's left to do, first as it's what they come for; its
+ * interviews, where their calendars have any; what the person wrote about it; who they're talking to; what it told them when it was sent, for the
  * person to read before an interview; and what happened to it.
  */
 
@@ -25,6 +27,7 @@ export function ApplicationParts({
   record,
   now,
   changes,
+  interviews,
   found,
   look,
   writing,
@@ -32,6 +35,8 @@ export function ApplicationParts({
   record: ApplicationRecord | undefined;
   now: number;
   changes: ApplicationChanges;
+  /** The interviews found in their calendars for it. */
+  interviews: readonly KeptInterview[];
   /** Who its posting names to reach, and the company's site, for "Find people". */
   found?: PostingPeople | undefined;
   /** Looks for people on the company's site, at the person's press. */
@@ -48,6 +53,11 @@ export function ApplicationParts({
           <NextSteps id={record.id} steps={record.steps} changes={changes} now={now} />
         )}
       </Part>
+      {record !== undefined && interviews.length > 0 && (
+        <Part title="Interviews">
+          <Interviews interviews={interviews} contacts={record.contacts} now={now} />
+        </Part>
+      )}
       <Part title="Notes">
         {(named) =>
           record === undefined ? (
