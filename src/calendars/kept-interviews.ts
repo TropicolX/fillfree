@@ -118,10 +118,6 @@ export class KeptInterviews {
   }
 
   /**
-   * "Get ready": ticks a step, or unticks it. False where it's gone meanwhile, as a read took it
-   * off.
-   */
-  /**
    * Adds a step of their own to its "Get ready", last: its id, or none where the interview is gone
    * or keeps as many as it can.
    */
@@ -137,7 +133,10 @@ export class KeptInterviews {
     });
   }
 
-  /** Ticks or unticks a step of its "Get ready", by its id: false where the interview is gone. */
+  /**
+   * "Get ready": ticks a step, or unticks it. False where it's gone meanwhile, as a read took it
+   * off.
+   */
   tick(uid: string, step: string, on: boolean): Promise<boolean> {
     const { interviews } = this.db;
     return this.db.transaction('rw', interviews, async () => {
