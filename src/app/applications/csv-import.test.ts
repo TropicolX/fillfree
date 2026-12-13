@@ -3,7 +3,6 @@ import {
   applicationsIn,
   columnsFor,
   countLine,
-  dayIn,
   importedWords,
   importWords,
   keyOf,
@@ -117,22 +116,6 @@ describe('the stages in a CSV to import', () => {
   });
 });
 
-describe('the days in a CSV to import', () => {
-  it('reads a day written as 2026-12-03, a time after it dropped', () => {
-    expect(dayIn('2026-12-03')).toBe('2026-12-03');
-    expect(dayIn(' 2026-12-03T09:30:00Z ')).toBe('2026-12-03');
-    expect(dayIn('2026-12-03 09:30')).toBe('2026-12-03');
-  });
-
-  it('reads nothing that isn’t a real day', () => {
-    expect(dayIn('2026-02-30')).toBeUndefined();
-    expect(dayIn('2026-13-01')).toBeUndefined();
-    expect(dayIn('2026-12-031')).toBeUndefined();
-    expect(dayIn('')).toBeUndefined();
-    expect(dayIn('soon')).toBeUndefined();
-  });
-});
-
 describe('the applications a CSV gives', () => {
   const table = {
     columns: ['Title', 'Company', 'Applied on', 'Link', 'Notes', 'Location'],
@@ -155,7 +138,7 @@ describe('the applications a CSV gives', () => {
   it('makes each titled row an application at the stage chosen, counting those with no title', () => {
     const { applications, untitled } = applicationsIn(
       table,
-      { columns, stages: {}, stage: 'applied' },
+      { columns, stages: {}, stage: 'applied', order: 'day' },
       NOW,
     );
 
@@ -177,12 +160,16 @@ describe('the applications a CSV gives', () => {
   });
 
   it('gives no day of sending to applications at Saved, nor where no column gives one', () => {
-    const saved = applicationsIn(table, { columns, stages: {}, stage: 'saved' }, NOW).applications;
+    const saved = applicationsIn(
+      table,
+      { columns, stages: {}, stage: 'saved', order: 'day' },
+      NOW,
+    ).applications;
     expect(saved.map(({ sentAt }) => sentAt)).toEqual([undefined, undefined, undefined]);
 
     const noDays = applicationsIn(
       table,
-      { columns: { title: 0 }, stages: {}, stage: 'offer' },
+      { columns: { title: 0 }, stages: {}, stage: 'offer', order: 'day' },
       NOW,
     );
     expect(noDays.applications[0]).toEqual({ title: 'Deck Officer', stage: 'offer' });
@@ -192,7 +179,7 @@ describe('the applications a CSV gives', () => {
     const long = { columns: ['Title', 'Company'], rows: [['t'.repeat(400), 'c'.repeat(400)]] };
     const [made] = applicationsIn(
       long,
-      { columns: { title: 0, company: 1 }, stages: {}, stage: 'saved' },
+      { columns: { title: 0, company: 1 }, stages: {}, stage: 'saved', order: 'day' },
       NOW,
     ).applications;
     expect(made?.title).toHaveLength(300);
@@ -214,7 +201,12 @@ describe('the stages of the applications a CSV gives', () => {
   it('puts each at the stage its value goes to, chosen or named, not the stage for all', () => {
     const { applications } = applicationsIn(
       table,
-      { columns: { title: 0, stage: 1 }, stages: { 'maybe later': 'saved' }, stage: 'offer' },
+      {
+        columns: { title: 0, stage: 1 },
+        stages: { 'maybe later': 'saved' },
+        stage: 'offer',
+        order: 'day',
+      },
       NOW,
     );
 
@@ -229,7 +221,7 @@ describe('the stages of the applications a CSV gives', () => {
   it('puts every one at the stage for all where no column is chosen for it', () => {
     const { applications } = applicationsIn(
       table,
-      { columns: { title: 0 }, stages: { 'maybe later': 'saved' }, stage: 'offer' },
+      { columns: { title: 0 }, stages: { 'maybe later': 'saved' }, stage: 'offer', order: 'day' },
       NOW,
     );
 
