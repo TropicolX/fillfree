@@ -71,6 +71,8 @@ describe('SettingsRepository', () => {
       writingPolish: 'polish',
       twoVersionsShown: 0,
       noAiChoices: {},
+      remindersOn: true,
+      remindedOn: '',
     });
   });
 

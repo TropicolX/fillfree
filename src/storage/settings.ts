@@ -145,6 +145,16 @@ const SETTINGS = {
     schema: z.record(z.string().max(200), z.enum(NO_AI_CHOICES)),
     fallback: {} as Partial<Record<string, (typeof NO_AI_CHOICES)[number]>>,
   },
+  /**
+   * Whether a notification reminds the person of their next steps on the day they're due (SPEC
+   * 4.11; DESIGN 7, "Next steps, reminders and a weekly goal"): on until they turn it off.
+   */
+  remindersOn: { schema: z.boolean(), fallback: true },
+  /** The last day whose reminder went, as `dayOf` writes it, so each day's goes once. */
+  remindedOn: {
+    schema: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]),
+    fallback: '',
+  },
 } as const;
 
 type SettingsSpec = typeof SETTINGS;
