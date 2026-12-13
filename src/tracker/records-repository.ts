@@ -1,4 +1,5 @@
 import { postingAt, type Posting } from '../boards/posting';
+import { matchOf } from '../jobs/match';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
 import type { Held } from './held';
@@ -160,25 +161,71 @@ const jobKey = (page: string): string | undefined => {
     : JSON.stringify([posting.board, posting.company ?? null, posting.job, posting.eu ?? null]);
 };
 
-/** The jobs kept, by page and by job on a board, as `addByHand` matches one: one record a job. */
+/**
+ * What tells a job already kept, as an import reads it once: the pages kept, and each
+ * application's title and company as one job's, as listings from two sources are matched.
+ */
+export interface KeptAlready {
+  pages: readonly string[];
+  matches: readonly string[];
+}
+
+/** An application as it's matched to those kept. */
+type Named = Pick<ByHand, 'title' | 'company' | 'address'>;
+
+/** Its title and company as one job's; none where either is missing, as that never matches. */
+const matchKey = ({ title, company }: Pick<ByHand, 'title' | 'company'>): string =>
+  matchOf({ title, company: company ?? '' });
+
+/**
+ * The jobs kept, by page and by job on a board, as `addByHand` matches one, and by title and
+ * company for one with no link: one record a job.
+ */
 class KeptJobs {
   private readonly pages = new Set<string>();
   private readonly jobs = new Set<string>();
+  private readonly matches: Set<string>;
 
-  constructor(pages: Iterable<string>) {
-    for (const page of pages) this.keep(page);
+  constructor({ pages, matches }: KeptAlready) {
+    for (const page of pages) this.keepPage(page);
+    this.matches = new Set(matches);
   }
 
-  has(page: string): boolean {
-    const key = jobKey(page);
-    return this.pages.has(page) || (key !== undefined && this.jobs.has(key));
+  /** Whether it's a job kept: by its page where it has a link, else by its title and company. */
+  has(named: Named): boolean {
+    if (named.address !== undefined) {
+      const page = pageOf(named.address);
+      const key = jobKey(page);
+      return this.pages.has(page) || (key !== undefined && this.jobs.has(key));
+    }
+    const match = matchKey(named);
+    return match !== '' && this.matches.has(match);
   }
 
-  keep(page: string): void {
+  keep(named: Named): void {
+    if (named.address !== undefined) this.keepPage(pageOf(named.address));
+    const match = matchKey(named);
+    if (match !== '') this.matches.add(match);
+  }
+
+  private keepPage(page: string): void {
     this.pages.add(page);
     const key = jobKey(page);
     if (key !== undefined) this.jobs.add(key);
   }
+}
+
+/**
+ * Which of these are jobs already kept, or an earlier one's in the list, as `importAll` leaves
+ * them out.
+ */
+export function keptIn(already: KeptAlready, applications: readonly Named[]): boolean[] {
+  const kept = new KeptJobs(already);
+  return applications.map((named) => {
+    if (kept.has(named)) return true;
+    kept.keep(named);
+    return false;
+  });
 }
 
 /** Whether two addresses are the same job on one board, whichever of its pages each is. */
@@ -339,34 +386,28 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     });
   }
 
-  /**
-   * Which of these links are jobs already kept, or an earlier link's in the list, as `importAll`
-   * leaves them out. None is for no link.
-   */
-  async keptAmong(addresses: readonly (string | undefined)[]): Promise<boolean[]> {
-    const kept = new KeptJobs(await this.pages());
-    return addresses.map((address) => {
-      if (address === undefined) return false;
-      const page = pageOf(address);
-      if (kept.has(page)) return true;
-      kept.keep(page);
-      return false;
-    });
+  /** What tells a job already kept, read once for an import to check its rows against. */
+  keptAlready(): Promise<KeptAlready> {
+    return this.table.db.transaction('r', this.table, async () => ({
+      pages: await this.pages(),
+      matches: await this.matches(),
+    }));
   }
 
   /**
    * Adds the applications a CSV gave, all in one go or, where one can't be kept, none of them.
-   * One record a job: one whose link is a job kept, or an earlier one's in the list, is left
+   * One record a job: one that's a job kept, or an earlier one's in the list (`keptIn`), is left
    * out. Each is kept as made now, marked imported at its stage.
    */
   importAll(applications: readonly FromFile[]): Promise<ApplicationRecord[]> {
     return this.table.db.transaction('rw', this.table, async () => {
-      const kept = new KeptJobs(await this.pages());
+      const kept = new KeptJobs({ pages: await this.pages(), matches: await this.matches() });
       const at = this.now();
-      const records = applications.flatMap(({ address, sentAt, notes, ...given }) => {
+      const records = applications.flatMap((application) => {
+        if (kept.has(application)) return [];
+        kept.keep(application);
+        const { address, sentAt, notes, ...given } = application;
         const page = address === undefined ? undefined : pageOf(address);
-        if (page !== undefined && kept.has(page)) return [];
-        if (page !== undefined) kept.keep(page);
         return [
           ApplicationRecord.parse({
             ...given,
@@ -388,6 +429,16 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   /** Takes off the applications an import added, all in one go. */
   deleteAll(ids: readonly string[]): Promise<void> {
     return this.table.bulkDelete([...ids]);
+  }
+
+  /** Each application's title and company as one job's, where it has both. */
+  private async matches(): Promise<string[]> {
+    const matches: string[] = [];
+    await this.table.each((record) => {
+      const match = matchKey(record);
+      if (match !== '') matches.push(match);
+    });
+    return matches;
   }
 
   /** Every page an application is kept for, from the index on them. */
