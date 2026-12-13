@@ -504,6 +504,9 @@
         // The button a person presses asks the bot check, which would then press the real submit.
         document.getElementById('visible-submit').addEventListener('click', () => {
           site.submissions += 1;
+          // Served under the board's host, as the end-to-end tests serve it, the page moves on;
+          // drawn in a unit test's own page, it stays.
+          if (window.location.hostname !== 'jobs.lever.co') return;
           const thanks = window.location.pathname.replace(/\/apply$/, '/thanks');
           setTimeout(() => window.location.assign(thanks), 200);
         });
