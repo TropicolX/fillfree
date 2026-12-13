@@ -71,6 +71,9 @@ export function columnsFor(names: readonly string[]): Columns {
   return columns;
 }
 
+/** How many parts a row's cells name, as `tableOf` finds a template's row of names by. */
+export const partsNamed = (row: readonly string[]): number => Object.keys(columnsFor(row)).length;
+
 /**
  * The values trackers and sheet templates give each stage (DESIGN 7's lists). No reply and no
  * response are Applied: sent and not answered.

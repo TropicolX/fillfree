@@ -1,12 +1,16 @@
 /*
  * Reading a CSV that a spreadsheet or a tracker wrote, for "Import CSV" (SPEC 4.11; DESIGN 7,
  * "Importing applications from a CSV"): its text, whatever it was saved in; its separator; its
- * rows as RFC 4180 has them; and its columns, by the names its first row gives them.
+ * rows as RFC 4180 has them; and its columns, by the names its first row gives them, or the row
+ * of names under a template's title.
  */
 
-/** The most rows a file brings, under its first, and the most bytes it can be. */
+/** The most rows a file brings, under its row of names, and the most bytes it can be. */
 export const MOST_ROWS = 5000;
 export const MOST_BYTES = 5 * 1024 * 1024;
+
+/** How far down its separator is looked for, in lines, and its row of names, in rows. */
+const FIRST_LINES = 10;
 
 /** The files the picker offers: what spreadsheets save as CSV or text with tabs, or a zip of it. */
 export const CSV_TYPES = [
@@ -54,7 +58,10 @@ function isBinary(text: string): boolean {
   return false;
 }
 
-/** The separator its first line uses most, outside quotes: a comma, a semicolon or a tab. */
+/**
+ * The separator its first line with one uses most, outside quotes: a comma, a semicolon or a tab.
+ * A template's title can be a line on its own, with none.
+ */
 export function separatorOf(text: string): string {
   const counts = new Map([
     [',', 0],
@@ -62,10 +69,15 @@ export function separatorOf(text: string): string {
     ['\t', 0],
   ]);
   let quoted = false;
+  let lines = 0;
+  let previous = '';
   for (const char of text) {
     if (char === '"') quoted = !quoted;
-    else if (!quoted && (char === '\n' || char === '\r')) break;
-    else if (!quoted && counts.has(char)) counts.set(char, (counts.get(char) ?? 0) + 1);
+    else if (!quoted && (char === '\n' || char === '\r')) {
+      if (char === '\r' || previous !== '\r') lines += 1;
+      if (lines >= FIRST_LINES || [...counts.values()].some((count) => count > 0)) break;
+    } else if (!quoted && counts.has(char)) counts.set(char, (counts.get(char) ?? 0) + 1);
+    previous = char;
   }
   let best = ',';
   for (const [separator, count] of counts) {
@@ -143,16 +155,38 @@ export function columnsOf(names: readonly string[]): string[] {
 const blank = (field: string): boolean => /^(?:true|false)?$/iu.test(field.trim());
 
 /**
- * A file as a table, or why it isn't one. Rows with nothing in them but TRUE and FALSE are passed
- * over, as a template's rows of unticked boxes go on under its last one; a row longer than the
- * first gives its extra fields columns of their own.
+ * Where its row of names is: the first row, unless one in the first ten names two or more of the
+ * columns `named` counts, and more than the first, as a template has a title and a line of help
+ * above its names.
  */
-export function tableOf(bytes: Uint8Array): TableRead {
+function namesAt(rows: readonly string[][], named: (row: readonly string[]) => number): number {
+  let at = 0;
+  let most = Math.max(named(rows[0] ?? []), 1);
+  for (const [index, row] of rows.slice(1, FIRST_LINES).entries()) {
+    const count = named(row);
+    if (count > most) {
+      at = index + 1;
+      most = count;
+    }
+  }
+  return at;
+}
+
+/**
+ * A file as a table, or why it isn't one. Its columns are named by its row of names (`named`
+ * counts the columns fillfree knows in a row), and the rows above that are passed over. So are
+ * rows with nothing in them but TRUE and FALSE, as a template's rows of unticked boxes go on under
+ * its last one. A row longer than the names gives its extra fields columns of their own.
+ */
+export function tableOf(
+  bytes: Uint8Array,
+  named: (row: readonly string[]) => number = () => 0,
+): TableRead {
   if (bytes.byteLength > MOST_BYTES) return { unread: 'too-big' };
   const text = textOf(bytes);
   if (isBinary(text)) return { unread: 'not-csv' };
   const rows = rowsOf(text, separatorOf(text)).filter((row) => !row.every(blank));
-  const [head, ...body] = rows;
+  const [head, ...body] = rows.slice(namesAt(rows, named));
   if (head === undefined || body.length === 0) return { unread: 'empty' };
   if (body.length > MOST_ROWS) return { unread: 'too-many' };
   const width = Math.max(head.length, ...body.map((row) => row.length));

@@ -33,11 +33,14 @@ describe('reading a CSV', () => {
     expect(rowsOf('5" screen,ok', ',')).toEqual([['5" screen', 'ok']]);
   });
 
-  it('takes the separator its first line uses most, outside quotes', () => {
+  it('takes the separator its first line with one uses most, outside quotes, in its first ten', () => {
     expect(separatorOf('Title;Company;Stage\r\n"a,b";c;d')).toBe(';');
     expect(separatorOf('Title\tCompany\nx,y,z,w\tv')).toBe('\t');
     expect(separatorOf('"Title; or role",Company\n')).toBe(',');
     expect(separatorOf('Title\n')).toBe(',');
+    // A template's title on a line of its own, CR LF one line end.
+    expect(separatorOf(`${'Job search\r\n'.repeat(9)}Title;Company\r\n`)).toBe(';');
+    expect(separatorOf(`${'Job search\n'.repeat(10)}Title;Company\n`)).toBe(',');
   });
 
   // Windows-1252 is checked in the browser, where fillfree runs: Node's decoder reads Latin-1.
@@ -68,6 +71,35 @@ describe('reading a CSV', () => {
           ['a', 'b', 'c'],
         ],
       },
+    });
+  });
+
+  it('names the columns by a row under a template’s title, passing over the rows above', () => {
+    const known = new Set(['Title', 'Company', 'Stage']);
+    const named = (row: readonly string[]) => row.filter((cell) => known.has(cell)).length;
+    const template =
+      'Job search,,\r\n' +
+      '"One row for each application, then move it along.",,\r\n' +
+      ',,\r\n' +
+      'Company,Title,Stage\r\n' +
+      'Island Lines,Deck Officer,Applied\r\n';
+    expect(tableOf(bytes(template), named)).toEqual({
+      table: {
+        columns: ['Company', 'Title', 'Stage'],
+        rows: [['Island Lines', 'Deck Officer', 'Applied']],
+      },
+    });
+    // The first row stays the names where no row names two or more, and more than it does.
+    expect(tableOf(bytes('Rolle,Firma\r\nStage,x\r\n'), named)).toMatchObject({
+      table: { columns: ['Rolle', 'Firma'] },
+    });
+    expect(tableOf(bytes('Title,Company\r\nTitle,Company\r\n'), named)).toMatchObject({
+      table: { columns: ['Title', 'Company'], rows: [['Title', 'Company']] },
+    });
+    // Nor where it comes after the first ten.
+    const late = `${'Job search\r\n'.repeat(10)}Company,Title\r\nIsland Lines,Deck Officer\r\n`;
+    expect(tableOf(bytes(late), named)).toMatchObject({
+      table: { columns: ['Job search', 'Column 2'] },
     });
   });
 
