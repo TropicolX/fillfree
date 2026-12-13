@@ -28,7 +28,8 @@ import type { Moving } from './board-moves';
 import type { StartAsking } from './BeforeStart';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
-import type { Found } from './posting-people';
+import type { PostingPeople, SiteLook } from './people-reads';
+import type { Site } from '../../research/site';
 import styles from './applications.module.css';
 import { QueueSection } from './QueueSection';
 import type { Lined } from './queue-view';
@@ -56,6 +57,7 @@ export function ApplicationsPage({
   importing,
   csv,
   people,
+  look,
   save = (name, text) => {
     saveFile(name, text, 'text/csv');
   },
@@ -88,8 +90,10 @@ export function ApplicationsPage({
   importing?: Importing;
   /** The CSV of every application (`applicationsCsv`), for "Download CSV". */
   csv?: () => Promise<string>;
-  /** Who an application's posting names to reach (`postingPeople`), on its page. */
-  people?: (opened: Opened) => Promise<readonly Found[]>;
+  /** Who an application's posting names to reach, and its company's site (`postingPeople`). */
+  people?: (opened: Opened) => Promise<PostingPeople>;
+  /** Looks for people on a company's site, at the person's press (`lookingOnSites`). */
+  look?: (site: Site) => Promise<SiteLook>;
   /** Hands the browser a file to save. */
   save?: (name: string, text: string) => void;
   now?: () => number;
@@ -238,6 +242,7 @@ export function ApplicationsPage({
           moving={moving}
           changes={changes}
           people={people}
+          look={look}
         />
       )}
       {loading ? (

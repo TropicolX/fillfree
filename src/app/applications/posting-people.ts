@@ -86,7 +86,7 @@ const ASKED = new RegExp(
     String.raw`\s+(${WORD}(?:\s+${WORD}){0,2})\s+(?:at|on|via)\s*:?\s*$`,
   'u',
 );
-/** Words that start a sentence, or say what a job or a team is, never a person's name. */
+/** Words that start a sentence, say what a job or team is, or name a site's page, never a name. */
 const NOT_A_NAME = new RegExp(
   `^(?:${[
     'e-?mail',
@@ -140,9 +140,54 @@ const NOT_A_NAME = new RegExp(
     'visa',
     'salary',
     'equity',
+    'meet',
+    'read',
+    'more',
+    'about',
+    'privacy',
+    'policy',
+    'terms',
+    'blog',
+    'news',
+    'home',
+    'menu',
+    'learn',
+    'view',
+    'see',
+    'open',
+    'roles',
+    'company',
+    'products?',
+    'platform',
+    'solutions',
+    'customers',
+    'pricing',
+    'resources',
+    'docs',
+    'support',
+    'log',
+    'sign',
+    'get',
+    'started',
+    'book',
+    'demo',
+    'request',
+    'watch',
+    'follow',
   ].join('|')})$`,
   'iu',
 );
+const WHOLE_WORD = new RegExp(`^${WORD}$`, 'u');
+
+/** Whether words are a person's name as a page sets one out: two or three words of a name. */
+export function isName(words: string): boolean {
+  const said = words.trim().split(/\s+/u);
+  return (
+    said.length >= 2 &&
+    said.length <= 3 &&
+    said.every((word) => WHOLE_WORD.test(word) && !NOT_A_NAME.test(word))
+  );
+}
 
 /** The name written just before an address, where one is. */
 function nameBefore(text: string): string | undefined {

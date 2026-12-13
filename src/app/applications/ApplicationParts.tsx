@@ -9,7 +9,8 @@ import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
-import type { Found } from './posting-people';
+import type { PostingPeople, SiteLook } from './people-reads';
+import type { Site } from '../../research/site';
 import styles from './application.module.css';
 
 /*
@@ -23,13 +24,16 @@ export function ApplicationParts({
   record,
   now,
   changes,
-  found = [],
+  found,
+  look,
 }: {
   record: ApplicationRecord | undefined;
   now: number;
   changes: ApplicationChanges;
-  /** Who its posting names to reach, for "Find people". */
-  found?: readonly Found[];
+  /** Who its posting names to reach, and the company's site, for "Find people". */
+  found?: PostingPeople | undefined;
+  /** Looks for people on the company's site, at the person's press. */
+  look?: ((site: Site) => Promise<SiteLook>) | undefined;
 }) {
   return (
     <div className={styles['parts']}>
@@ -59,7 +63,9 @@ export function ApplicationParts({
               id={record.id}
               company={record.company}
               contacts={record.contacts}
-              found={found}
+              found={found?.people ?? []}
+              site={found?.site}
+              look={look}
               changes={changes}
             />
           </>

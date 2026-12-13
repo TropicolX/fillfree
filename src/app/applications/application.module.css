@@ -403,6 +403,43 @@
   list-style: none;
 }
 
+/* The company's site: "Look for people", then a line on what it found and its people. */
+.onSite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+/* Its people sit under the line as the posting's sit under the heading, "Add" at the end. */
+.onSite .foundList {
+  margin: var(--space-2) 0 0;
+}
+
+/* A long domain wraps at the start, the button's target still 44px at the least. */
+.onSite [data-site-look] {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--target);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.siteLine {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+/* It takes focus only to be read as the look starts: not a control, so it draws no ring. */
+.siteLine:focus {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- not a control (above) */
+  outline: none;
+}
+
 .findLinks {
   display: flex;
   flex-direction: column;
