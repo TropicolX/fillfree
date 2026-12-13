@@ -48,6 +48,11 @@ interface ExtensionFixtures {
   /** More Chromium flags. */
   browserArgs: readonly string[];
   /**
+   * The browser's time zone (its `TZ`), for the whole browser, its extension's background
+   * included, where a test sets one; else this machine's.
+   */
+  browserZone: string | undefined;
+  /**
    * Keeps the tab onboarding opens by itself on install (SPEC 4.1). Most tests close it first, so
    * it never meets the pages and tabs they count.
    */
@@ -62,6 +67,7 @@ export const test = base.extend<ExtensionFixtures>({
   extraExtensions: [[], { option: true }],
   grantedSites: [[], { option: true }],
   browserArgs: [[], { option: true }],
+  browserZone: [undefined, { option: true }],
   keepFirstRunTab: [false, { option: true }],
   // A browser with the extension, and the first-run tab closed. Starting one can take most of a
   // test's 30 seconds on a busy machine, so it has time of its own and the test keeps its 30: up
@@ -73,6 +79,7 @@ export const test = base.extend<ExtensionFixtures>({
         extraExtensions,
         grantedSites,
         browserArgs,
+        browserZone,
         keepFirstRunTab,
         viewport,
         reducedMotion,
@@ -94,6 +101,7 @@ export const test = base.extend<ExtensionFixtures>({
           ...(viewport === null ? { viewport: null } : {}),
           // The browser's language (`navigator.language`), where a test sets one.
           ...(locale === undefined ? {} : { locale }),
+          ...(browserZone === undefined ? {} : { env: { ...process.env, TZ: browserZone } }),
           reducedMotion,
           args: [
             `--disable-extensions-except=${paths}`,
