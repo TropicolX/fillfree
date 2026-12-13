@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
+import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import { finding } from './find';
 import { KeptInterviews, type KeptInterview } from './kept-interviews';
@@ -74,6 +75,37 @@ describe('keeping what a calendar’s read found', () => {
 
     expect(await db.interviews.toArray()).toEqual([
       expect.objectContaining({ uid: 'one', calendarId: 'calendar-2', foundAt: NOW - HOUR }),
+    ]);
+  });
+});
+
+describe('an application’s interviews', () => {
+  it('are those kept for it, leaving out and logging one that can’t be read', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep(
+      'calendar-1',
+      [
+        interview('calendar-1', 'one', NOW),
+        { ...interview('calendar-1', 'else', NOW), recordId: 'record-2' },
+      ],
+      0,
+      Infinity,
+      NOW,
+    );
+    // Written by a version that kept less, or changed by hand.
+    await db.interviews.put({ ...interview('calendar-1', 'broken', NOW), title: 7 } as never);
+    const logged: { level: LogLevel; message: string }[] = [];
+    const restore = setLogSink((level, message) => logged.push({ level, message }));
+
+    const found = await kept.forRecord('record-1').finally(restore);
+
+    expect(found.map(({ uid }) => uid)).toEqual(['one']);
+    expect(logged).toEqual([
+      {
+        level: 'warn',
+        message: 'Interviews: a kept interview couldn’t be read',
+      },
     ]);
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FileTrigger } from 'react-aria-components';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
@@ -46,6 +47,7 @@ export function ApplicationsPage({
   queue,
   board,
   application,
+  interviews,
   moving,
   changes,
   control,
@@ -70,6 +72,8 @@ export function ApplicationsPage({
   board: Live<readonly Card[] | 'unread' | undefined>;
   /** Each application on its own page, kept read by its id (`applicationView`). */
   application: (id: string) => Live<Reading>;
+  /** Each application's interviews on its page, kept read by its id (`interviewsView`). */
+  interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
   /** Moving an application on the board, and putting it back with "Undo". */
   moving: Moving;
   /** What's changed on an application's own page. */
@@ -241,6 +245,7 @@ export function ApplicationsPage({
           key={open}
           id={open}
           application={application}
+          interviews={interviews}
           heading={named}
           now={current}
           moving={moving}

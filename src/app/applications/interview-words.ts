@@ -1,0 +1,72 @@
+import { WebAddress, type Contact } from '../../tracker/record';
+
+/*
+ * How an interview's card says it (DESIGN 7, "Interviews"): when, in their own time and format,
+ * and how soon; how to get there; and who's in it.
+ */
+
+const DAY = 86_400_000;
+
+const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+
+/** How soon it is, by their own days: "Today", "Tomorrow", "In 3 days"; nothing once it's past. */
+export function soonWords(start: number, now: number): string | undefined {
+  // Rounded, as a day the clocks change on is an hour short or long.
+  const days = Math.round((midnight(start) - midnight(now)) / DAY);
+  if (days < 0) return undefined;
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return `In ${days} days`;
+}
+
+/**
+ * Its day and time, in their own format: "Thu 18 Dec, 14:00 to 14:45", with the year where it
+ * isn't this one, and the end's day where it ends on another.
+ */
+export function timeWords(start: number, end: number, now: number, locale?: string): string {
+  const thisYear = new Date(now).getFullYear();
+  const day = (at: number) =>
+    new Date(at).toLocaleDateString(locale, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      ...(new Date(at).getFullYear() === thisYear ? {} : { year: 'numeric' }),
+    });
+  const time = (at: number) => new Date(at).toLocaleTimeString(locale, { timeStyle: 'short' });
+  const starts = `${day(start)}, ${time(start)}`;
+  if (end <= start) return starts;
+  return midnight(end) === midnight(start)
+    ? `${starts} to ${time(end)}`
+    : `${starts} to ${day(end)}, ${time(end)}`;
+}
+
+/** The most people named; the rest are counted. */
+const NAMED = 2;
+
+/**
+ * Who's in it besides them: each a contact's name where they have one by that email, else
+ * counted ("With Ama Mensah and 2 others", "With 3 people"); nothing where it's only them.
+ */
+export function withWords(people: readonly string[], contacts: readonly Contact[]): string {
+  const names = new Map(
+    contacts.flatMap(({ email, name }) =>
+      email === undefined ? [] : [[email.toLowerCase(), name]],
+    ),
+  );
+  const named = [...new Set(people.flatMap((email) => names.get(email) ?? []))].slice(0, NAMED);
+  const others = people.length - named.length;
+  if (named.length === 0) {
+    if (others === 0) return '';
+    return others === 1 ? 'With 1 person' : `With ${others} people`;
+  }
+  const said = [...named, ...(others === 0 ? [] : [others === 1 ? '1 other' : `${others} others`])];
+  const last = said.pop();
+  return `With ${said.length === 0 ? '' : `${said.join(', ')} and `}${last}`;
+}
+
+/** The address to open where `text` is a web address alone, else nothing. */
+export function webAddress(text: string | undefined): string | undefined {
+  const trimmed = text?.trim();
+  if (trimmed === undefined || trimmed === '') return undefined;
+  return WebAddress.safeParse(trimmed).success ? trimmed : undefined;
+}

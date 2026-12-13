@@ -1,7 +1,10 @@
 import { expect, test } from './fixtures';
 import { putRecord, readStore } from './storage';
 
-/* Settings' "Calendars" (SPEC 4.12), in the built extension, over a stand-in calendar site. */
+/*
+ * Settings' "Calendars" (SPEC 4.12), and an interview it finds on its application's page, in the
+ * built extension, over a stand-in calendar site.
+ */
 
 test.use({ grantedSites: ['https://calendar.harbourline.example/*'] });
 
@@ -22,6 +25,7 @@ const CALENDAR = [
   `DTSTART:${utc(IN_A_WEEK)}`,
   `DTEND:${utc(IN_A_WEEK + 45 * 60_000)}`,
   'ORGANIZER;CN=Ato Kwarteng:mailto:ato.kwarteng@harbourline.example',
+  'X-GOOGLE-CONFERENCE:https://meet.example/abc-defg-hij',
   'END:VEVENT',
   'BEGIN:VEVENT',
   'UID:dentist@calendar.example',
@@ -142,4 +146,36 @@ test('a calendar is added by its private address, kept apart from settings, remo
   expect(await readStore(page, 'fillfree', 'interviews')).toEqual([
     'deck-officer@harbourline.example',
   ]);
+});
+
+test('an interview found as a calendar is added shows on its application’s page', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putRecord(page, 'fillfree', 'records', {
+    ...APPLICATION,
+    contacts: [
+      { id: 'contact-1', name: 'Ato Kwarteng', email: 'ato.kwarteng@harbourline.example' },
+    ],
+  });
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
+  const card = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('In 7 days · ');
+  await expect(card).toContainText('Deck officer interview, Harbourline');
+  await expect(card).toContainText('With Ato Kwarteng');
+  await expect(card.getByRole('link', { name: 'Join the call' })).toHaveAttribute(
+    'href',
+    'https://meet.example/abc-defg-hij',
+  );
 });
