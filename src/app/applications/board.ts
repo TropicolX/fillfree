@@ -1,5 +1,11 @@
 import type { Job } from '../../jobs/job';
-import { applicationName, type ApplicationRecord, STAGES, type Stage } from '../../tracker/record';
+import {
+  applicationName,
+  type ApplicationRecord,
+  STAGES,
+  type Stage,
+  type Step,
+} from '../../tracker/record';
 import { shortDay } from '../short-day';
 
 /*
@@ -30,7 +36,14 @@ export interface Card {
   day: { sent: boolean; at: number };
   /** When it came to the stage it's at. */
   came: number;
+  /** Its next steps not done that have a day they're due by, as it keeps them. */
+  due: readonly DueBy[];
 }
+
+/** A next step with the day it's due by. */
+export type DueBy = Step & { due: string };
+
+const isDue = (step: Step): step is DueBy => step.doneAt === undefined && step.due !== undefined;
 
 export interface Column {
   stage: Stage;
@@ -66,6 +79,7 @@ export function cardOf(record: ApplicationRecord, job?: Pick<Job, 'title' | 'com
         ? { sent: false, at: record.createdAt }
         : { sent: true, at: record.sentAt },
     came: cameAt(record),
+    due: record.steps.filter(isDue),
   };
 }
 

@@ -258,6 +258,52 @@ test('a next step added and ticked on an application’s page is kept', async ({
   await expect(steps.getByRole('button', { name: 'Show done steps (1)' })).toBeVisible();
 });
 
+test('a step due is listed on the Applications page, linked to its page, and ticked there', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r4', {
+      title: 'Harbour Pilot',
+      company: 'Brightwater Ports',
+      steps: [
+        { id: 's1', words: 'Call the recruiter back', at: 1, due: '2026-12-18' },
+        { id: 's2', words: 'Ask about the rota', at: 2 },
+      ],
+    }),
+  );
+  await page.reload();
+  const due = page.getByRole('region', { name: 'Next steps' });
+  // Only the one with a day.
+  await expect(due.getByRole('checkbox')).toHaveCount(1);
+
+  await due.getByRole('link', { name: 'Harbour Pilot · Brightwater Ports' }).click();
+  await expect(page.getByRole('article', { name: 'Harbour Pilot' })).toBeVisible();
+  await page.goBack();
+  await due.getByText('Call the recruiter back').click();
+  await expect(page.getByText('Next step done.')).toBeVisible();
+
+  // Read from the store before the reload, which could cut the write short.
+  await expect
+    .poll(async () => {
+      const kept = (await readStore(page, 'fillfree', 'records', 'r4')) as {
+        steps: { id: string; doneAt?: number }[];
+      };
+      return kept.steps.map(({ id, doneAt }) => [id, doneAt !== undefined]);
+    })
+    .toEqual([
+      ['s1', true],
+      ['s2', false],
+    ]);
+  await page.reload();
+  await expect(page.getByRole('region', { name: /^Your applications/ })).toBeVisible();
+  await expect(due).toHaveCount(0);
+});
+
 test('a next step edited, deleted and put back on an application’s page is kept', async ({
   page,
   extensionId,

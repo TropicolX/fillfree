@@ -88,6 +88,7 @@ const card = (id: string, title: string, over: Partial<Card> = {}): Card => ({
   company: 'Northwind Freight',
   day: { sent: true, at: NOW - 3 * DAY },
   came: NOW - 3 * DAY,
+  due: [],
   ...over,
 });
 

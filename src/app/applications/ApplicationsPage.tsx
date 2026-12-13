@@ -11,6 +11,7 @@ import type { Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
 import type { Card } from './board';
 import { BoardSection } from './BoardSection';
+import { DueSteps } from './DueSteps';
 import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
 import type { StartAsking } from './BeforeStart';
@@ -22,7 +23,8 @@ import type { Lined } from './queue-view';
 
 /*
  * The Applications page (SPEC 4.9 and 4.11): the agent's queue as it works through it, while it
- * has anything in it, then the tracker's board of every application. An application opens whole
+ * has anything in it, then the next steps due across applications, then the tracker's board of
+ * every application. An application opens whole
  * in place of them, at its own address ("#/applications/<id>"), so back and bookmarks work for it.
  */
 
@@ -175,6 +177,7 @@ export function ApplicationsPage({
               allowance={allowance}
             />
           )}
+          {typeof cards === 'object' && <DueSteps cards={cards} now={current} changes={changes} />}
           {(typeof cards !== 'object' || cards.length > 0) && (
             <BoardSection
               cards={cards}

@@ -1,0 +1,47 @@
+/* "Next steps" on the Applications page: each step due across applications, a row each. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Its box and words, then its day and its application under the words, where the box's label
+   starts. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  max-width: var(--measure);
+}
+
+/* Up into the room under the box's words that keeps its target tall, so the line sits with its
+   own step rather than halfway to the next; in line with the words, as a choice's description
+   is. */
+.about {
+  margin: 0;
+  margin-block-start: calc(-1 * var(--space-2-5));
+  padding-inline-start: calc(var(--step-marker) + var(--space-2-5));
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.application {
+  color: inherit;
+}
+
+/* "Show all next steps", at the list's start. */
+.more {
+  align-self: flex-start;
+}
+
+/* Where the last one due was ticked on this visit. */
+.none {
+  margin: 0;
+  color: var(--panel-muted);
+}
