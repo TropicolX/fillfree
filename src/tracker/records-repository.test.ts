@@ -483,6 +483,21 @@ describe('an application added by hand', () => {
     expect(added).toMatchObject({ added: { address: 'https://careers.example.com/purser' } });
     expect(await records.count()).toBe(3);
   });
+
+  it('is added however many are kept already: there’s no limit', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 50 });
+    await records.importAll(
+      Array.from({ length: 1000 }, (_, index) => ({
+        title: `Deck Officer ${String(index)}`,
+        stage: 'applied' as const,
+      })),
+    );
+
+    for (const title of ['Purser', 'Steward', 'Pilot']) {
+      expect(await records.addByHand({ title, stage: 'saved' })).toHaveProperty('added');
+    }
+    expect(await records.count()).toBe(1003);
+  });
 });
 
 describe('applications imported from a CSV', () => {
