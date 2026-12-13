@@ -49,6 +49,7 @@ export type InterviewChanges = Pick<
   | 'deleteStep'
   | 'restoreStep'
   | 'rate'
+  | 'remember'
 >;
 
 /** A change to a card, for focus to follow once the page shows it. */

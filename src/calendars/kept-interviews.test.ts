@@ -8,6 +8,7 @@ import {
   KeptInterviews,
   OWN_STEPS_MOST,
   OWN_WORDS_MOST,
+  REMEMBER_MOST,
   type KeptInterview,
 } from './kept-interviews';
 
@@ -428,6 +429,45 @@ describe('“How did it go?”', () => {
     await db.interviews.update('found', { went: 'brilliantly' as never });
 
     expect(await kept.forRecord('record-1')).toEqual([]);
+  });
+});
+
+describe('“What to remember”', () => {
+  it('keeps what they wrote, the last kept, through later reads and a move to another application', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const found = interview('calendar-1', 'found', NOW - 2 * HOUR);
+    await kept.keep('calendar-1', [found], 0, Infinity, NOW);
+
+    expect(await kept.remember('found', 'Ask about the night rota')).toBe(true);
+    expect(await kept.remember('found', 'Ask about the night rota.\nThey plan in Excel.')).toBe(
+      true,
+    );
+    await kept.rate('found', 'well');
+    await kept.choose('found', 'record-2');
+    await kept.keep('calendar-1', [{ ...found, title: 'Final interview' }], 0, Infinity, NOW);
+
+    expect(await db.interviews.get('found')).toMatchObject({
+      title: 'Final interview',
+      went: 'well',
+      remember: 'Ask about the night rota.\nThey plan in Excel.',
+    });
+  });
+
+  it('says so where it’s gone, as a read took it off meanwhile', async () => {
+    const kept = new KeptInterviews(fresh());
+
+    expect(await kept.remember('gone', 'Ask about the night rota')).toBe(false);
+  });
+
+  it('keeps up to 5,000 characters and refuses more', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep('calendar-1', [interview('calendar-1', 'found', NOW)], 0, Infinity, NOW);
+
+    expect(await kept.remember('found', 'x'.repeat(REMEMBER_MOST))).toBe(true);
+    await expect(kept.remember('found', 'x'.repeat(REMEMBER_MOST + 1))).rejects.toThrow();
+    expect((await db.interviews.get('found'))?.remember).toHaveLength(REMEMBER_MOST);
   });
 });
 

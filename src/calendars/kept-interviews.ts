@@ -15,6 +15,9 @@ export const OWN_STEPS_MOST = 20;
 /** The most a step of their own's words hold, as next steps' do. */
 export const OWN_WORDS_MOST = 500;
 
+/** The most "What to remember" keeps about an interview. */
+export const REMEMBER_MOST = 5_000;
+
 /** How an interview went, as they say once it's over ("How did it go?"), in the order offered. */
 export const WENT = ['well', 'unsure', 'badly'] as const;
 export type Went = (typeof WENT)[number];
@@ -75,6 +78,8 @@ export const KeptInterview = z.object({
   own: z.array(OwnStep).max(OWN_STEPS_MOST).optional(),
   /** How it went, as they said once it was over. */
   went: z.enum(WENT).optional(),
+  /** What they wrote to remember about it, once it was over. */
+  remember: z.string().max(REMEMBER_MOST).optional(),
 });
 export type KeptInterview = z.infer<typeof KeptInterview>;
 
@@ -213,6 +218,15 @@ export class KeptInterviews {
   }
 
   /**
+   * "What to remember": keeps what they wrote. False where it's gone meanwhile, as a read took it
+   * off; words it can't keep are refused.
+   */
+  async remember(uid: string, words: string): Promise<boolean> {
+    const remember = KeptInterview.shape.remember.parse(words);
+    return (await this.db.interviews.update(uid, { remember })) === 1;
+  }
+
+  /**
    * "Get ready": ticks a step, or unticks it. False where it's gone meanwhile, as a read took it
    * off.
    */
@@ -230,8 +244,8 @@ export class KeptInterviews {
   /**
    * Keeps what a read of a calendar found between `from` and `to`, each from when it was first
    * found, by that calendar or another, dismissed where it was, its "Get ready" as it was (ticked,
-   * and with their own steps), how it went where they said, and on the application they chose
-   * where that's still on the board.
+   * and with their own steps), how it went and what to remember where they said, and on the
+   * application they chose where that's still on the board.
    * One it found before in that stretch and not now is gone: moved out of it, cancelled or
    * deleted. One from before the stretch stays as it was. Says how many it kept that aren't
    * dismissed.
@@ -274,6 +288,7 @@ export class KeptInterviews {
           ...(before?.ready !== undefined && { ready: before.ready }),
           ...(before?.own !== undefined && { own: before.own }),
           ...(before?.went !== undefined && { went: before.went }),
+          ...(before?.remember !== undefined && { remember: before.remember }),
         });
       });
       await interviews.bulkDelete(gone);

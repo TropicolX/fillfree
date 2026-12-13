@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from 'react';
-import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { hrefOf } from '../router';
@@ -7,7 +7,7 @@ import type { Card } from './board';
 import { applicationWords } from './due-steps';
 import { readySteps, readyWords } from './get-ready';
 import { type Checklist, GetReady, type Ready, readyFor } from './GetReady';
-import { HowItWent, type Rating, ratingFor } from './HowItWent';
+import { type AfterIt, HowItWent } from './HowItWent';
 import { soonWords, timeWords, webAddress, withWords } from './interview-words';
 import styles from './application.module.css';
 
@@ -27,8 +27,8 @@ export function shownOrder(
   return [...coming, ...past];
 }
 
-/** What changes an interview's card: its "Get ready", and how it went. */
-export type CardChanges = Checklist & Pick<KeptInterviews, 'rate'>;
+/** What changes an interview's card: its "Get ready", how it went and what to remember. */
+export type CardChanges = Checklist & AfterIt;
 
 /**
  * On an application's page, what its cards' "Get ready" and "How did it go?" need: bringing its
@@ -62,7 +62,7 @@ export function Interviews({
           now={now}
           {...(here !== undefined && {
             ready: readyFor(interview, here.told, here.changes),
-            rating: ratingFor(interview, here.changes),
+            afterIt: here.changes,
           })}
         />
       ))}
@@ -77,14 +77,14 @@ export function Interviews({
  * address is their call's.
  */
 export function InterviewCard({
-  interview: { uid, start, end, title, place, call, people },
+  interview,
   contacts,
   now,
   application,
   choice,
   more,
   ready,
-  rating,
+  afterIt,
 }: {
   interview: KeptInterview;
   contacts: readonly Contact[];
@@ -100,9 +100,10 @@ export function InterviewCard({
   more?: ReactNode;
   /** "Get ready", where it's on an application; shown until it's over. */
   ready?: Ready;
-  /** "How did it go?", where it's on an application; shown once it's over. */
-  rating?: Rating;
+  /** What keeps "How did it go?", where it's on an application; shown once it's over. */
+  afterIt?: AfterIt;
 }) {
+  const { uid, start, end, title, place, call, people } = interview;
   const [open, setOpen] = useState(false);
   const steps = useId();
   const when = useId();
@@ -145,7 +146,9 @@ export function InterviewCard({
       {title.trim() !== '' && <p className={styles['interviewTitle']}>{title}</p>}
       {where !== '' && <p className={styles['body']}>{where}</p>}
       {who !== '' && <p className={styles['body']}>{who}</p>}
-      {over && rating !== undefined && <HowItWent rating={rating} describedBy={when} />}
+      {over && afterIt !== undefined && (
+        <HowItWent interview={interview} changes={afterIt} describedBy={when} />
+      )}
       {choice}
       {more === undefined && toggle === false ? (
         joining

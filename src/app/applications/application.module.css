@@ -594,6 +594,20 @@
   font: var(--type-body);
 }
 
+/* "What to remember" under how it went: as wide as the card, but no wider than a page's lead
+   runs, a little apart from the choice above it. Empty, its box is two lines tall, so it doesn't
+   outweigh the choice on every card past; it grows as they write. */
+.remember {
+  --textarea-min-height: calc(2lh + 2 * var(--space-2-5) + 2 * var(--border-control));
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  align-self: stretch;
+  max-width: var(--measure-lead);
+  margin-block-start: var(--space-2);
+}
+
 /* Off the board, "Join the call" and "Not an interview" side by side, wrapping where it's narrow,
    overhanging the card's padding below as "Join the call" alone does. */
 .interviewActions {

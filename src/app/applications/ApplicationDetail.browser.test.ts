@@ -1110,6 +1110,7 @@ describe('an application’s interviews on its page', () => {
         deleteStep: unused,
         restoreStep: unused,
         rate: unused,
+        remember: unused,
       },
     });
 
@@ -1159,6 +1160,7 @@ describe('an application’s interviews on its page', () => {
         deleteStep: unused,
         restoreStep: unused,
         rate: unused,
+        remember: unused,
       },
     });
 
@@ -1171,19 +1173,21 @@ describe('an application’s interviews on its page', () => {
     await expect.element(card.getByRole('checkbox', { name: 'Print the portfolio' })).toBeVisible();
   });
 
-  it('asks “How did it go?” on one past, keeping a choice as it’s made, and its history has a line for each one said', async () => {
+  it('asks “How did it go?” and what to remember on one past, keeping each, and its history has a line for each one said', async () => {
     location.hash = '#/applications/a1';
     const FIRST = interview('first', {
       title: 'First chat',
       start: at(5, 9),
       end: at(5, 9, 30),
       went: 'well',
+      remember: 'Ask about the night rota.',
     });
     const found = changing<readonly KeptInterview[]>([TOMORROW, SCREEN, FIRST]);
     const rate = vi.fn<KeptInterviews['rate']>((uid, went) => {
       found.set(found.live.value().map((each) => (each.uid === uid ? { ...each, went } : each)));
       return Promise.resolve(true);
     });
+    const remember = vi.fn<KeptInterviews['remember']>(() => Promise.resolve(true));
     show({
       records: withAma,
       interviews: () => found.live,
@@ -1194,6 +1198,7 @@ describe('an application’s interviews on its page', () => {
         deleteStep: unused,
         restoreStep: unused,
         rate,
+        remember,
       },
     });
 
@@ -1207,8 +1212,15 @@ describe('an application’s interviews on its page', () => {
     await expect.element(first.getByRole('button', { name: 'Change how it went' })).toBeVisible();
     expect(first.getByRole('radiogroup').elements()).toHaveLength(0);
     expect(first.element().textContent).toContain('Went wellChange');
+    const notes = first.getByRole('textbox', { name: 'What to remember (optional)' });
+    await expect.element(notes).toHaveValue('Ask about the night rota.');
+    await notes.fill('Ask about the night rota. They plan in Excel.');
+    // Kept at once as they leave the box.
+    await userEvent.tab();
+    expect(remember).toHaveBeenCalledWith('first', 'Ask about the night rota. They plan in Excel.');
     const tomorrow = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
     expect(tomorrow.getByRole('radiogroup').elements()).toHaveLength(0);
+    expect(tomorrow.getByRole('textbox').elements()).toHaveLength(0);
     expect(
       part('History')
         .getByRole('listitem')
