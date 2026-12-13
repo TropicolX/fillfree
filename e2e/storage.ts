@@ -183,3 +183,13 @@ export function markEveryStore(page: Page, database: string, mark: string): Prom
     { database, mark },
   );
 }
+
+/** Today's totals, as fillfree's database holds them (SPEC 2.9): a row a day, none yet as {}. */
+export async function countsToday(page: Page): Promise<Record<string, number>> {
+  const [day] = ((await readStore(page, 'fillfree', 'totals')) as string[] | undefined) ?? [];
+  if (day === undefined) return {};
+  const { counts } = (await readStore(page, 'fillfree', 'totals', day)) as {
+    counts: Record<string, number>;
+  };
+  return counts;
+}

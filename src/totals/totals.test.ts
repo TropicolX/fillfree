@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
-import { type Counted, Totals } from './totals';
+import { AI_ERRORS } from '../errors/ai';
+import { ERRORS, NAMED_ERRORS } from '../errors/errors';
+import { SITE_NAMES } from '../report/report';
+import { errorShown } from './shown';
+import { type Counted, DayTotals, Totals } from './totals';
 
 /* The day's totals, counted over a database of their own. */
 
@@ -131,6 +135,24 @@ describe('the day’s totals', () => {
       day: '2026-12-13',
       counts: { 'resume read': 1 },
     });
+  });
+
+  it('take every error in the table by its code, alone and on each site, and no code that isn’t', () => {
+    const codes = [
+      ...Object.values(ERRORS),
+      ...Object.values(NAMED_ERRORS),
+      ...Object.values(AI_ERRORS),
+    ].map(({ code }) => code);
+    const names = codes.flatMap((code) => [
+      errorShown(code),
+      ...SITE_NAMES.map((site) => errorShown(code, site)),
+    ]);
+    const counts = Object.fromEntries(names.map((name) => [name, 1]));
+
+    expect(DayTotals.parse({ day: '2026-12-13', counts }).counts).toEqual(counts);
+    expect(DayTotals.safeParse({ day: '2026-12-13', counts: { 'error E999': 1 } }).success).toBe(
+      false,
+    );
   });
 
   it('keeps nothing but what’s on its list, logging what it refused', async () => {

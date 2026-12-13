@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { putRecord, readStore } from './storage';
+import { countsToday, putRecord, readStore } from './storage';
 
 /*
  * Settings' "Calendars" (SPEC 4.12), and an interview it finds on its application's page and the
@@ -88,6 +88,8 @@ test('a calendar is added by its private address, kept apart from settings, remo
     'That address isn’t a calendar. Paste the one that ends in .ics.',
   );
   await expect(section.getByText('Code E605 · Report it')).toBeVisible();
+  // Shown, it's in the day's totals by its code.
+  await expect.poll(() => countsToday(page)).toEqual({ 'error E605': 1 });
 
   // Pasted as a webcal address, read over https.
   await field.fill(ADDRESS.replace('https://', 'webcal://'));

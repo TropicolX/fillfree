@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { spills } from './gallery';
-import { readStore } from './storage';
+import { countsToday, readStore } from './storage';
 import { beside, BOARD, card, SPONSORSHIP, TITLE, WHY, withResume } from './panel-page';
 import { runStatus } from './sites';
 
@@ -362,6 +362,13 @@ test('when the page’s answer isn’t what fillfree expects, says so, and “Tr
     'href',
     `chrome-extension://${extensionId}/dashboard.html#/report?code=E301&step=form`,
   );
+  // Shown, it's in the day's totals by its code; the page is on no site fillfree knows by name.
+  // (Setup's counts are there too, from the resume given first.)
+  await expect
+    .poll(async () =>
+      Object.entries(await countsToday(panel)).filter(([name]) => name.startsWith('error ')),
+    )
+    .toEqual([['error E301', 1]]);
   await panel.evaluate(() => {
     (window as unknown as { pageAnswers?: boolean }).pageAnswers = true;
   });

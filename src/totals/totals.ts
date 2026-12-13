@@ -1,6 +1,8 @@
 import { Dexie, type Transaction } from 'dexie';
 import { z } from 'zod';
 import { PROVIDER_KINDS } from '../ai/providers';
+import { AI_ERRORS } from '../errors/ai';
+import { ERRORS, NAMED_ERRORS } from '../errors/errors';
 import { dayOf } from '../app/applications/next-steps';
 import { STEPS } from '../app/onboarding/steps';
 import { logger } from '../lib/logger';
@@ -36,6 +38,15 @@ const COUNTED = [
         `fields left: ${site}`,
       ] as const,
   ),
+  // Errors by their codes (SPEC 4.15), each as it's shown, and on each site where there's one.
+  ...[
+    ...Object.values(ERRORS),
+    ...Object.values(NAMED_ERRORS),
+    ...Object.values(AI_ERRORS),
+  ].flatMap(({ code }) => [
+    `error ${code}` as const,
+    ...SITE_NAMES.map((site) => `error ${code} on ${site}` as const),
+  ]),
 ] as const;
 const Counted = z.enum(COUNTED);
 export type Counted = z.infer<typeof Counted>;

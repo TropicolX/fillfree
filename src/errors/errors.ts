@@ -780,3 +780,6 @@ export type ErrorName = keyof typeof ERRORS;
 /** A failure's words with its code, for where no line can sit under them, as in a toast. */
 export const withCode = ({ words, code }: Pick<ErrorEntry, 'words' | 'code'>) =>
   `${words} Code ${code}.`;
+
+/** The code a toast's words end with, as `withCode` writes it: none for one that says no error. */
+export const codeIn = (text: string): string | undefined => /Code (E\d{3})\.$/u.exec(text)?.[1];
