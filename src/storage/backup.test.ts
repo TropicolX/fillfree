@@ -6,6 +6,7 @@ import { BankRepository } from '../bank/repository';
 import { asFile as keptAsFile } from '../files/kept-file';
 import { FilesRepository } from '../files/files-repository';
 import { JobsRepository } from '../jobs/jobs-repository';
+import { KeptInterviews } from '../calendars/kept-interviews';
 import { KeptLetters } from '../letters/kept-letters';
 import { ProfilesRepository } from '../profiles/profiles-repository';
 import { QueueRepository } from '../queue/queue-repository';
@@ -132,6 +133,26 @@ async function seed(db: AppDb) {
     paragraphs: [{ words: 'I rebuilt our design system, and I’d like to do it again.', flags: [] }],
     planted: [],
   });
+  // An interview found in their calendar, for an application.
+  await new KeptInterviews(db).keep(
+    'calendar-1',
+    [
+      {
+        key: 'calendar-1|interview-1@calendar.example',
+        calendarId: 'calendar-1',
+        uid: 'interview-1@calendar.example',
+        recordId: 'record-1',
+        title: 'Interview with Fernway',
+        start: 1,
+        end: 2,
+        place: 'https://meet.example/fernway',
+        people: ['ama.mensah@fernway.example'],
+      },
+    ],
+    0,
+    10,
+    1,
+  );
   return profile;
 }
 
@@ -165,6 +186,7 @@ describe('export and import', () => {
       usage: 1,
       changes: 1,
       letters: 1,
+      interviews: 1,
       postings: 0,
       reads: 0,
       tailorings: 0,
@@ -280,7 +302,7 @@ describe('export and import', () => {
     await seed(source);
     const file = asFile(await exportData(source)) as { schemaVersion: number; tables: object };
     // Version 2 had neither saved answers nor the usage log, and kept no files, jobs, records,
-    // queue, changed drafts or letters.
+    // queue, changed drafts, letters or interviews.
     const {
       bank: _bank,
       usage: _usage,
@@ -290,6 +312,7 @@ describe('export and import', () => {
       queue: _queue,
       changes: _changes,
       letters: _letters,
+      interviews: _interviews,
       ...tables
     } = file.tables as Record<string, unknown>;
     const older = { ...file, schemaVersion: 2, tables };
@@ -305,6 +328,7 @@ describe('export and import', () => {
       usage: 0,
       changes: 0,
       letters: 0,
+      interviews: 0,
       postings: 0,
       reads: 0,
       tailorings: 0,
@@ -323,10 +347,11 @@ describe('export and import', () => {
       queue: _queue,
       changes: _changes,
       letters: _letters,
+      interviews: _interviews,
       ...tables
     } = file.tables as Record<string, unknown>;
     // Version 4 kept saved answers in a table of their own, and no files, jobs, records, queue,
-    // changed drafts or letters.
+    // changed drafts, letters or interviews.
     const answers = [
       {
         id: 'a1',

@@ -61,6 +61,7 @@ function setUp(answer: () => Promise<Response> = () => Promise.resolve(new Respo
       remove: vi.fn(() => Promise.resolve(true)),
     },
     fetch: vi.fn<CalendarDeps['fetch']>(() => answer()),
+    found: vi.fn<CalendarDeps['found']>(() => Promise.resolve(0)),
     now: () => NOW,
     newId: () => `calendar-${String((ids += 1))}`,
   } satisfies CalendarDeps;
@@ -115,7 +116,15 @@ describe('adding a calendar', () => {
         readAt: NOW,
         missing: false,
       },
+      found: 0,
     });
+    // Its interviews found in what was read, 30 days back to 180 ahead.
+    expect(deps.found).toHaveBeenCalledWith(
+      'calendar-1',
+      expect.objectContaining({ busyOnly: false }),
+      NOW - 30 * 86_400_000,
+      NOW + 180 * 86_400_000,
+    );
     expect(deps.fetch).toHaveBeenCalledWith(
       GOOGLE,
       expect.objectContaining({ credentials: 'omit', cache: 'no-store' }),
@@ -127,6 +136,16 @@ describe('adding a calendar', () => {
     expect(await service.list()).toEqual([
       expect.objectContaining({ id: 'calendar-1', missing: false }),
     ]);
+  });
+
+  it('adds a calendar whose interviews couldn’t be kept, saying no count', async () => {
+    const { deps, service } = setUp();
+    deps.found.mockRejectedValue(new Error('IndexedDB closed'));
+
+    const added = await service.add(at(GOOGLE));
+    expect(added).toHaveProperty('added.id', 'calendar-1');
+    expect(added).not.toHaveProperty('found');
+    expect(await service.list()).toHaveLength(1);
   });
 
   it('reads nothing and keeps nothing when the browser’s prompt is answered no', async () => {

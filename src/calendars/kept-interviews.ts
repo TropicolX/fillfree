@@ -1,0 +1,65 @@
+import { z } from 'zod';
+import type { AppDb } from '../storage/db';
+
+/*
+ * The interviews found in the person's calendars, each kept with the application it's for (SPEC
+ * 4.12; DESIGN 7, "Interviews"). Only what an interview's card shows is kept, never its notes or
+ * the rest of the calendar. Backed up with their applications, as what's found is theirs.
+ */
+
+const Moment = z.number().int().nonnegative();
+
+export const KeptInterview = z.object({
+  /** Its calendar and its id there, as one key (`interviewKey`). */
+  key: z.string().min(1),
+  calendarId: z.string().min(1).max(100),
+  uid: z.string().min(1).max(1000),
+  /** The application it's for. */
+  recordId: z.string().min(1),
+  /** The event's own title. */
+  title: z.string().max(1000),
+  start: Moment,
+  end: Moment,
+  /** Where, as the event says: words, or a web address. */
+  place: z.string().max(2000),
+  /** Its call's address, where the calendar keeps one apart from its place. */
+  call: z.string().max(2000).optional(),
+  /** Who's in it besides the person, by email. */
+  people: z.array(z.string().min(1).max(320)).max(100),
+  /** When it was first found. */
+  foundAt: Moment,
+});
+export type KeptInterview = z.infer<typeof KeptInterview>;
+
+export const interviewKey = (calendarId: string, uid: string) => `${calendarId}|${uid}`;
+
+export class KeptInterviews {
+  constructor(private readonly db: AppDb) {}
+
+  /**
+   * Keeps what a read of a calendar found between `from` and `to`. One it found before in that
+   * stretch and not now is gone: moved out of it, cancelled or deleted. One from before the
+   * stretch stays as it was.
+   */
+  keep(
+    calendarId: string,
+    found: readonly Omit<KeptInterview, 'foundAt'>[],
+    from: number,
+    to: number,
+    now: number,
+  ): Promise<void> {
+    const { interviews } = this.db;
+    return this.db.transaction('rw', interviews, async () => {
+      const before = await interviews.where('calendarId').equals(calendarId).toArray();
+      const still = new Set(found.map(({ key }) => key));
+      const gone = before
+        .filter(({ key, start, end }) => end >= from && start <= to && !still.has(key))
+        .map(({ key }) => key);
+      const first = new Map(before.map(({ key, foundAt }) => [key, foundAt]));
+      await interviews.bulkDelete(gone);
+      await interviews.bulkPut(
+        found.map((each) => KeptInterview.parse({ ...each, foundAt: first.get(each.key) ?? now })),
+      );
+    });
+  }
+}
