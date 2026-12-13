@@ -20,6 +20,11 @@ import type { AppDb } from './db';
  */
 const SETTINGS = {
   theme: { schema: z.enum(['system', 'light', 'dark']), fallback: 'system' },
+  /**
+   * Whether the person keeps the anonymous daily totals on (SPEC 2.9), as they are from install;
+   * in Firefox they also wait for the person to allow them there.
+   */
+  totalsOn: { schema: z.boolean(), fallback: true },
   onboardingCompletedAt: { schema: z.number().int().nonnegative().nullable(), fallback: null },
   /** The onboarding step on screen, so leaving and coming back picks up there (SPEC 4.1). */
   onboardingStep: { schema: z.string().nullable(), fallback: null },

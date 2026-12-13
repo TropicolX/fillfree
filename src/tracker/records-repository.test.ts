@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
-import { MOST_MOVES, MOST_NOTES, type RecordInput } from './record';
+import { MOST_MOVES, MOST_NOTES, type RecordInput, type Stage } from './record';
 import { keptIn, pageOf, RecordsRepository } from './records-repository';
 
 /* The tracker's records of made-up applications, as the agent keeps them. */
@@ -963,5 +963,96 @@ describe('what the person keeps on an application’s page', () => {
       false,
     );
     expect(await records.get(record.id)).toEqual(record);
+  });
+});
+
+describe('the day’s totals', () => {
+  const LATER = 'https://jobs.lever.co/harbourline/7/apply';
+  const AFTER = 'https://jobs.ashbyhq.com/brightwater/9/application';
+
+  /** What's counted today, with one clock for every change. */
+  const today = async (db: AppDb) => (await db.totals.toArray())[0]?.counts ?? {};
+
+  /** The id of an application added by hand. */
+  const addedBy = async (records: RecordsRepository, title: string, stage: Stage) => {
+    const added = await records.addByHand({ title, stage });
+    if (!('added' in added)) throw new Error(`${title} was kept already`);
+    return added.added.id;
+  };
+
+  it('count an application once as it’s sent, however it goes, but one imported', async () => {
+    const db = freshDb();
+    const records = new RecordsRepository(db, { now: () => 5 });
+
+    await records.keep({ address: PAGE, title: 'Fleet Planner', by: 'agent' });
+    expect(await today(db)).toEqual({});
+    await records.keep({ address: PAGE, title: 'Fleet Planner', stage: 'applied', sentAt: 5 });
+    await records.keep({ address: PAGE, title: 'Fleet Planner', stage: 'applied', sentAt: 5 });
+    expect(await today(db)).toEqual({ 'applications sent': 1 });
+
+    await records.sentByHand({ address: LATER, title: 'Thanks' });
+    await records.sentByHand({ address: LATER, title: 'Thanks' });
+    expect(await today(db)).toEqual({ 'applications sent': 2 });
+
+    await records.keep({ address: AFTER, title: 'Purser', by: 'panel' });
+    await records.sentByThem(AFTER);
+    await records.sentByThem(AFTER);
+    expect(await today(db)).toEqual({ 'applications sent': 3 });
+
+    const steward = await addedBy(records, 'Steward', 'saved');
+    await records.move(steward, 'applied');
+    await records.move(steward, 'screening');
+    await addedBy(records, 'Pilot', 'applied');
+    expect(await today(db)).toEqual({ 'applications sent': 5 });
+
+    const [imported] = await records.importAll([
+      { title: 'Deck Officer', stage: 'applied', sentAt: 1 },
+    ]);
+    if (imported === undefined) throw new Error('Nothing was imported');
+    await records.move(imported.id, 'screening');
+    expect(await today(db)).toEqual({ 'applications sent': 5 });
+  });
+
+  it('count it once through a move back and on, or an Undo and the move again', async () => {
+    const db = freshDb();
+    const records = new RecordsRepository(db, { now: () => 5 });
+
+    const steward = await addedBy(records, 'Steward', 'saved');
+    await records.move(steward, 'applied');
+    await records.move(steward, 'saved');
+    await records.move(steward, 'applied');
+    const pilot = await addedBy(records, 'Pilot', 'interviewing');
+    const moved = await records.move(pilot, 'offer');
+    if (moved === undefined) throw new Error('Nothing was moved');
+    expect(await records.putBack(moved)).toBe(true);
+    await records.move(pilot, 'offer');
+    expect(await today(db)).toEqual({ 'applications sent': 2, offers: 1 });
+
+    // An offer still counts once when its move there has gone from the moves kept.
+    for (let move = 0; move < MOST_MOVES; move += 1) {
+      await records.move(pilot, move % 2 === 0 ? 'interviewing' : 'screening');
+    }
+    await records.move(pilot, 'offer');
+    expect(await today(db)).toEqual({ 'applications sent': 2, offers: 1 });
+  });
+
+  it('count an offer the first time an application is at Offer, and not again', async () => {
+    const db = freshDb();
+    const records = new RecordsRepository(db, { now: () => 5 });
+
+    const steward = await addedBy(records, 'Steward', 'interviewing');
+    await records.move(steward, 'offer');
+    await records.move(steward, 'interviewing');
+    await records.move(steward, 'offer');
+    expect(await today(db)).toMatchObject({ offers: 1 });
+
+    const pilot = await addedBy(records, 'Pilot', 'offer');
+    await records.move(pilot, 'interviewing');
+    await records.move(pilot, 'offer');
+    const [imported] = await records.importAll([{ title: 'Deck Officer', stage: 'offer' }]);
+    if (imported === undefined) throw new Error('Nothing was imported');
+    await records.move(imported.id, 'interviewing');
+    await records.move(imported.id, 'offer');
+    expect(await today(db)).toMatchObject({ offers: 2 });
   });
 });

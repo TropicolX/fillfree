@@ -10,6 +10,7 @@ import { KeptInterview } from '../calendars/kept-interviews';
 import { Profile } from '../profiles/profile';
 import { QueueItem } from '../queue/item';
 import { KeptTailoring } from '../tailoring/kept-tailorings';
+import { DayTotals } from '../totals/totals';
 import { ApplicationRecord } from '../tracker/record';
 import { DraftChange } from '../writing/draft-change';
 import { isValidSetting, SETTING_KEYS } from './settings';
@@ -46,4 +47,5 @@ export const ROW_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   queue: QueueItem,
   changes: DraftChange,
   usage: UsageEntry,
+  totals: DayTotals,
 };

@@ -200,6 +200,8 @@ export const MIGRATIONS: readonly Migration[] = [
   // The interviews found in the person's calendars, by the event's own id, listed by the
   // application each is for and by calendar: none until a calendar is read.
   { version: 24, stores: { interviews: 'uid, recordId, calendarId' } },
+  // The anonymous daily totals (SPEC 2.9), a row a day by the day in the device's own time.
+  { version: 25, stores: { totals: 'day' } },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */

@@ -251,6 +251,7 @@ describe('AppDb', () => {
       'records',
       'settings',
       'tailorings',
+      'totals',
       'usage',
     ]);
   });
