@@ -81,6 +81,11 @@ export const KeptInterview = z.object({
   went: z.enum(WENT).optional(),
   /** What they wrote to remember about it, once it was over. */
   remember: z.string().max(REMEMBER_MOST).optional(),
+  /**
+   * Had by the day's totals (SPEC 2.9) once it was on an application, so it's counted once
+   * however often its match comes and goes.
+   */
+  counted: z.literal(true).optional(),
 });
 export type KeptInterview = z.infer<typeof KeptInterview>;
 
@@ -133,11 +138,12 @@ export class KeptInterviews {
     const { interviews } = this.db;
     const was = await this.db.transaction('rw', interviews, async () => {
       const row = await interviews.get(uid);
-      if (row !== undefined) await interviews.update(uid, { recordId, chosen: true });
+      if (row !== undefined)
+        await interviews.update(uid, { recordId, chosen: true, counted: true });
       return row;
     });
     if (was === undefined) return false;
-    if (was.recordId === undefined) await this.totals.count('interviews');
+    if (was.counted !== true && was.recordId === undefined) await this.totals.count('interviews');
     return true;
   }
 
@@ -293,7 +299,7 @@ export class KeptInterviews {
           before?.chosen === true && before.recordId !== undefined && onBoard.has(before.recordId)
             ? before.recordId
             : undefined;
-        return KeptInterview.parse({
+        const row = KeptInterview.parse({
           ...each,
           ...(choice !== undefined && { recordId: choice, chosen: true }),
           foundAt: before?.foundAt ?? now,
@@ -302,16 +308,22 @@ export class KeptInterviews {
           ...(before?.own !== undefined && { own: before.own }),
           ...(before?.went !== undefined && { went: before.went }),
           ...(before?.remember !== undefined && { remember: before.remember }),
+          ...(before?.counted === true && { counted: true }),
         });
+        return row.recordId !== undefined && row.dismissed !== true
+          ? { ...row, counted: true as const }
+          : row;
       });
       await interviews.bulkDelete(gone);
       await interviews.bulkPut(kept);
-      const showing = kept.filter(({ dismissed }) => dismissed !== true);
       return {
-        shown: showing.length,
-        onApplication: showing.filter(
-          ({ uid, recordId }) => recordId !== undefined && already.get(uid)?.recordId === undefined,
-        ).length,
+        shown: kept.filter(({ dismissed }) => dismissed !== true).length,
+        // Counted now and not before, and on no application till now: one already on an
+        // application when it was first marked isn't new.
+        onApplication: kept.filter(({ uid, counted }) => {
+          const was = already.get(uid);
+          return counted === true && was?.counted !== true && was?.recordId === undefined;
+        }).length,
       };
     });
     await this.totals.count('interviews', read.onApplication);

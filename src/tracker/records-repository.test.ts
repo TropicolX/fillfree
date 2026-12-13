@@ -1005,8 +1005,35 @@ describe('the day’s totals', () => {
     await addedBy(records, 'Pilot', 'applied');
     expect(await today(db)).toEqual({ 'applications sent': 5 });
 
-    await records.importAll([{ title: 'Deck Officer', stage: 'applied', sentAt: 1 }]);
+    const [imported] = await records.importAll([
+      { title: 'Deck Officer', stage: 'applied', sentAt: 1 },
+    ]);
+    if (imported === undefined) throw new Error('Nothing was imported');
+    await records.move(imported.id, 'screening');
     expect(await today(db)).toEqual({ 'applications sent': 5 });
+  });
+
+  it('count it once through a move back and on, or an Undo and the move again', async () => {
+    const db = freshDb();
+    const records = new RecordsRepository(db, { now: () => 5 });
+
+    const steward = await addedBy(records, 'Steward', 'saved');
+    await records.move(steward, 'applied');
+    await records.move(steward, 'saved');
+    await records.move(steward, 'applied');
+    const pilot = await addedBy(records, 'Pilot', 'interviewing');
+    const moved = await records.move(pilot, 'offer');
+    if (moved === undefined) throw new Error('Nothing was moved');
+    expect(await records.putBack(moved)).toBe(true);
+    await records.move(pilot, 'offer');
+    expect(await today(db)).toEqual({ 'applications sent': 2, offers: 1 });
+
+    // An offer still counts once when its move there has gone from the moves kept.
+    for (let move = 0; move < MOST_MOVES; move += 1) {
+      await records.move(pilot, move % 2 === 0 ? 'interviewing' : 'screening');
+    }
+    await records.move(pilot, 'offer');
+    expect(await today(db)).toEqual({ 'applications sent': 2, offers: 1 });
   });
 
   it('count an offer the first time an application is at Offer, and not again', async () => {

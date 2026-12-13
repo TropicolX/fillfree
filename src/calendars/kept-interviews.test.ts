@@ -167,7 +167,9 @@ describe('“Not an interview”', () => {
     });
 
     await kept.undismiss('one');
-    expect(await kept.forRecord('record-1')).toEqual([{ ...later, foundAt: NOW - HOUR }]);
+    expect(await kept.forRecord('record-1')).toEqual([
+      { ...later, foundAt: NOW - HOUR, counted: true },
+    ]);
     expect(await kept.keep('calendar-1', [later, off], 0, Infinity, NOW)).toBe(1);
   });
 
@@ -189,7 +191,7 @@ describe('“Which application?”', () => {
 
     expect(await kept.choose('off', 'record-2')).toBe(true);
     expect(await kept.forRecord('record-2')).toEqual([
-      { ...off, recordId: 'record-2', chosen: true, foundAt: NOW - HOUR },
+      { ...off, recordId: 'record-2', chosen: true, foundAt: NOW - HOUR, counted: true },
     ]);
     // Read again: on no application by the finder's words, then on another.
     await kept.keep('calendar-1', [off], 0, Infinity, NOW);
@@ -268,7 +270,7 @@ describe('“Get ready”', () => {
     await kept.keep('calendar-1', [{ ...found, start: found.start + HOUR }], 0, Infinity, NOW);
     expect((await db.interviews.get('found'))?.ready).toEqual(['posting']);
     expect(await kept.forRecord('record-1')).toEqual([
-      { ...found, start: found.start + HOUR, foundAt: NOW, ready: ['posting'] },
+      { ...found, start: found.start + HOUR, foundAt: NOW, ready: ['posting'], counted: true },
     ]);
   });
 
@@ -489,6 +491,8 @@ describe('the day’s totals', () => {
 
     expect(await kept.choose('off', 'record-2')).toBe(true);
     expect(await kept.choose('off', 'record-3')).toBe(true);
+    await kept.unchoose('off');
+    expect(await kept.choose('off', 'record-2')).toBe(true);
     expect(await kept.choose('gone', 'record-2')).toBe(false);
     expect(await today(db)).toEqual({ interviews: 2 });
 
@@ -504,6 +508,34 @@ describe('the day’s totals', () => {
     expect(await today(db)).toEqual({ interviews: 2 });
     await read(interview('calendar-1', 'next', NOW + HOUR));
     expect(await today(db)).toEqual({ interviews: 3 });
+  });
+
+  it('count it once however often its match comes and goes, chosen again or found again', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const on = interview('calendar-1', 'on', NOW);
+
+    await kept.keep('calendar-1', [on], 0, Infinity, NOW);
+    await kept.keep('calendar-1', [offBoard('on')], 0, Infinity, NOW);
+    await kept.keep('calendar-1', [on], 0, Infinity, NOW);
+    expect(await today(db)).toEqual({ interviews: 1 });
+
+    await kept.keep('calendar-1', [offBoard('on')], 0, Infinity, NOW);
+    await kept.choose('on', 'record-2');
+    await kept.unchoose('on');
+    await kept.choose('on', 'record-2');
+    expect(await today(db)).toEqual({ interviews: 1 });
+  });
+
+  it('take one on an application before it was marked as had, not as new', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const before = { ...interview('calendar-1', 'before', NOW), foundAt: NOW - HOUR };
+    await db.interviews.put(before);
+
+    await kept.keep('calendar-1', [interview('calendar-1', 'before', NOW)], 0, Infinity, NOW);
+    expect(await today(db)).toEqual({});
+    expect(await db.interviews.get('before')).toEqual({ ...before, counted: true });
   });
 });
 

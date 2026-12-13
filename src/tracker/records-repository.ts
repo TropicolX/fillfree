@@ -268,13 +268,11 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     const address = pageOf(said.address);
     const { before, after } = await this.table.db.transaction('rw', this.table, async () => {
       const kept = await this.table.where('address').equals(address).first();
-      return {
-        before: kept,
-        after:
-          kept === undefined
-            ? await this.create({ ...said, address })
-            : await this.update(kept.id, (current) => ({ ...current, ...said, address })),
-      };
+      const after =
+        kept === undefined
+          ? await this.create({ ...said, address })
+          : await this.update(kept.id, (current) => ({ ...current, ...said, address }));
+      return { before: kept, after: await this.marked(kept, after) };
     });
     await this.counted(before, after);
     return after;
@@ -335,15 +333,13 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     const { before, after } = await this.table.db.transaction('rw', this.table, async () => {
       const kept = await this.table.where('address').equals(page).first();
       if (kept === undefined || kept.sentAt !== undefined) return { before: kept, after: kept };
-      return {
-        before: kept,
-        after: await this.update(kept.id, (current) => ({
-          ...current,
-          stage: current.stage === 'saved' ? 'applied' : current.stage,
-          sentAt: this.now(),
-          sentBy: 'person',
-        })),
-      };
+      const after = await this.update(kept.id, (current) => ({
+        ...current,
+        stage: current.stage === 'saved' ? 'applied' : current.stage,
+        sentAt: this.now(),
+        sentBy: 'person',
+      }));
+      return { before: kept, after: await this.marked(kept, after) };
     });
     await this.counted(before, after);
     return after;
@@ -371,9 +367,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
       if (kept === undefined) {
         const input = { address: page, title: title.trim().slice(0, 300), documents, answers };
         const sent = { stage: 'applied' as const, sentAt: at, sentBy: 'person' as const };
-        return {
-          sent: { record: await this.createAt({ ...input, ...sent }, at), was: 'none' as const },
-        };
+        const record = await this.marked(undefined, await this.createAt({ ...input, ...sent }, at));
+        return { sent: { record, was: 'none' as const } };
       }
       if (kept.sentAt !== undefined) {
         return { before: kept, sent: { record: kept, was: 'sent' as const } };
@@ -385,7 +380,10 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
         sentAt: at,
         sentBy: 'person',
       }));
-      return { before: kept, sent: { record, was: 'unsent' as const } };
+      return {
+        before: kept,
+        sent: { record: await this.marked(kept, record), was: 'unsent' as const },
+      };
     });
     await this.counted(done.before, done.sent.record);
     return done.sent;
@@ -413,7 +411,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
         byHand: { stage },
         ...(sentAt === undefined ? {} : { sentAt, sentBy: 'person' as const }),
       });
-      return { added };
+      return { added: await this.marked(undefined, added) };
     });
     if ('added' in result) await this.counted(undefined, result.added);
     return result;
@@ -465,18 +463,35 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   }
 
   /**
-   * Counts what a change did to an application, for the day's totals (SPEC 2.9): sent, where it
-   * wasn't; and an offer, the first time it's at Offer.
+   * Marks on an application, in its change's own transaction, what the day's totals have of it
+   * now (SPEC 2.9): sent, where it wasn't; and an offer, the first time it's at Offer. A mark
+   * stays through a move back and an Undo, so each is counted once.
    */
+  private async marked(
+    before: ApplicationRecord | undefined,
+    after: ApplicationRecord,
+  ): Promise<ApplicationRecord> {
+    const sent = (before === undefined || !isSent(before)) && isSent(after);
+    const offer = after.stage === 'offer' && (before === undefined || !atOfferBefore(before));
+    if (!sent && !offer) return after;
+    const totalled = {
+      ...after.totalled,
+      ...(sent && { sent: true as const }),
+      ...(offer && { offer: true as const }),
+    };
+    await this.table.update(after.id, { totalled });
+    return { ...after, totalled };
+  }
+
+  /** Counts in the day's totals what a change marked on an application, once it's kept. */
   private async counted(
     before: ApplicationRecord | undefined,
     after: ApplicationRecord | undefined,
   ) {
-    if (after === undefined) return;
-    if ((before === undefined || !isSent(before)) && isSent(after)) {
+    if (after?.totalled?.sent === true && before?.totalled?.sent !== true) {
       await this.totals.count('applications sent');
     }
-    if (after.stage === 'offer' && (before === undefined || !atOfferBefore(before))) {
+    if (after?.totalled?.offer === true && before?.totalled?.offer !== true) {
       await this.totals.count('offers');
     }
   }
@@ -536,7 +551,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
           moves: [...current.moves, { to, at }].slice(-MOST_MOVES),
         };
       });
-      return { before, after };
+      return { before, after: await this.marked(before, after) };
     });
     if (moved !== undefined) await this.counted(moved.before, moved.after);
     return moved;

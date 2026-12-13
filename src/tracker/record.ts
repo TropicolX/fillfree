@@ -161,6 +161,10 @@ export const ApplicationRecord = z.object({
   byHand: z.object({ stage: z.enum(STAGES) }).optional(),
   /** Imported from a CSV on the Applications page, at the stage it was given. */
   imported: z.object({ stage: z.enum(STAGES) }).optional(),
+  /** What the day's totals have counted of it (SPEC 2.9), so a move back and on counts once. */
+  totalled: z
+    .object({ sent: z.literal(true).optional(), offer: z.literal(true).optional() })
+    .optional(),
 });
 export type ApplicationRecord = z.infer<typeof ApplicationRecord>;
 export type RecordInput = Omit<z.input<typeof ApplicationRecord>, 'id' | 'createdAt' | 'updatedAt'>;
