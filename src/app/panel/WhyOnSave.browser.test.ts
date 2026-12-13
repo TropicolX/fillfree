@@ -54,8 +54,11 @@ function beside(first: Seen) {
   return { application, see };
 }
 
-/** A stand-in for saving: each save answered with the job, and what drew them, as it's kept. */
-function savingOf(keeps = true) {
+/**
+ * A stand-in for saving: each save answered with the job, and what drew them, as it's kept: each
+ * try answered with `keeps`, or once it settles, where it's a promise.
+ */
+function savingOf(keeps: boolean | Promise<boolean> = true) {
   const whys: [string, Why | undefined][] = [];
   const saving: Saving = {
     keptAt: () => Promise.resolve(undefined),
@@ -184,11 +187,19 @@ describe('what drew them to a job, asked as it’s saved', () => {
   });
 
   it('says it wasn’t kept, with its code, and lets “Done” go on without it', async () => {
-    const { saving } = savingOf(false);
+    // No try to keep it is answered until "Done" is pressed: the one a moment after the tap could
+    // otherwise fail first on a slow machine, and "Done" would go on at once, as it's said already.
+    let answer: (ok: boolean) => void = () => undefined;
+    const { saving } = savingOf(
+      new Promise<boolean>((resolve) => {
+        answer = resolve;
+      }),
+    );
     await saved(saving);
     await chip('The people').click();
 
     await done().click();
+    answer(false);
 
     const failed = page.getByRole('alert');
     await expect
