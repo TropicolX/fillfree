@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Route } from '@playwright/test';
+import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
@@ -74,6 +74,14 @@ async function atTheStoryCard(
 test.use({ grantedSites: [API_SITES.anthropic] });
 
 /** Tells the card the story, from its spark to the end of its gaps. */
+/**
+ * Waits for the facts their AI heard. The step shows "Reading your story back…" until then, and
+ * the facts come in above Skip, moving it: a press aimed at it while they come is lost.
+ */
+async function factsHeard(card: Locator): Promise<void> {
+  await expect(card.getByRole('list', { name: 'What I heard' })).toBeVisible();
+}
+
 async function tell(panel: Page) {
   const card = cardIn(panel);
   await card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
@@ -160,7 +168,7 @@ test('keeps none of what their AI heard where the facts are left unchecked, so n
   const { panel, writings, card } = await atTheStoryCard(context, page, extensionId);
 
   await tell(panel);
-  await expect(card.getByText('Step 5 of 5: the facts')).toBeVisible();
+  await factsHeard(card);
   await card.getByRole('button', { name: 'Skip' }).click();
 
   await expect(card.getByRole('textbox', { name: LED })).toHaveValue(WRITTEN);
@@ -196,6 +204,7 @@ test('writes the answer as they chose in Settings: the spelling they picked, kep
   });
 
   await tell(panel);
+  await factsHeard(card);
   await card.getByRole('button', { name: 'Skip' }).click();
   await expect(card.getByRole('textbox', { name: LED })).toHaveValue(WRITTEN);
 
