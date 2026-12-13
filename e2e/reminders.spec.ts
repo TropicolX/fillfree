@@ -28,11 +28,33 @@ const todayIn = (page: Page) =>
     return `${String(day.getFullYear())}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
   });
 
-/** Rings the reminders' alarm now, as 9:00 would. */
-const ring = (page: Page) =>
-  page.evaluate(async (name) => {
+/** When the reminders' alarm rings next, or undefined while it's rung and not yet set again. */
+const alarmAt = (page: Page) =>
+  page.evaluate(async (name) => (await chrome.alarms.get(name))?.scheduledTime, ALARM);
+
+/** 9:00 tomorrow, in the browser's own time. */
+const tomorrowAtNine = (page: Page) =>
+  page.evaluate(() => {
+    const day = new Date();
+    return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 9).getTime();
+  });
+
+/**
+ * Waits for the day's check to end: its last act, after any notification, is to set the alarm
+ * again for 9:00 tomorrow.
+ */
+const checked = async (page: Page) => {
+  const next = await tomorrowAtNine(page);
+  await expect.poll(() => alarmAt(page), { timeout: 10_000 }).toBe(next);
+};
+
+/** Rings the reminders' alarm now, as 9:00 would, and waits for the check it starts to end. */
+const ring = async (page: Page) => {
+  await page.evaluate(async (name) => {
     await chrome.alarms.create(name, { when: Date.now() + 100 });
   }, ALARM);
+  await checked(page);
+};
 
 const shown = (page: Page) => page.evaluate(() => chrome.notifications.getAll());
 
@@ -43,6 +65,11 @@ test('a next step due today is reminded by a browser notification, once, and not
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
   const today = await todayIn(page);
   expect(await page.evaluate(() => new Date().getHours())).toBeGreaterThanOrEqual(9);
+  // As installed, the background's first check found nothing due and marked the day. The step is
+  // written after it ends, so only a ring can remind it.
+  await expect.poll(() => storedSetting(page, 'remindedOn')).toBe(today);
+  await checked(page);
+  expect(await shown(page)).toEqual({});
   await putRecord(page, 'fillfree', 'records', {
     id: 'r1',
     createdAt: 1,
@@ -61,33 +88,17 @@ test('a next step due today is reminded by a browser notification, once, and not
     contacts: [],
     steps: [{ id: 's1', words: 'Call the recruiter back', at: 1, due: today }],
   });
-  // As installed, the background's first check found nothing due and marked the day. Cleared, as
-  // on a day whose check hasn't run yet, so the next ring is the day's first.
-  await expect.poll(() => storedSetting(page, 'remindedOn')).toBe(today);
+  // The day cleared, as on a day whose check hasn't run yet, so the next ring is the day's first.
   await putRecord(page, 'fillfree', 'settings', { key: 'remindedOn', value: '' });
 
+  // Rung, and set again for 9:00 tomorrow, in the browser's own time.
   await ring(page);
-  await expect
-    .poll(() => shown(page), { timeout: 10_000 })
-    .toEqual({
-      'fillfree-reminder-application-r1': true,
-    });
-  await expect.poll(() => storedSetting(page, 'remindedOn')).toBe(today);
-  // Set again for 9:00 tomorrow, in the browser's own time.
-  const next = await page.evaluate(async (name) => {
-    const alarm = await chrome.alarms.get(name);
-    return alarm === undefined ? undefined : new Date(alarm.scheduledTime);
-  }, ALARM);
-  const tomorrow = await page.evaluate(() => {
-    const day = new Date();
-    return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 9).getTime();
-  });
-  expect(next?.getTime()).toBe(tomorrow);
+  expect(await shown(page)).toEqual({ 'fillfree-reminder-application-r1': true });
+  expect(await storedSetting(page, 'remindedOn')).toBe(today);
 
   // Once a day: rung again the same day, nothing more is sent.
   await page.evaluate(() => chrome.notifications.clear('fillfree-reminder-application-r1'));
   await ring(page);
-  await page.waitForTimeout(1_000);
   expect(await shown(page)).toEqual({});
 
   // Turned off in Settings, the day's check sends nothing, and still marks the day.
@@ -96,6 +107,6 @@ test('a next step due today is reminded by a browser notification, once, and not
   await expect.poll(() => storedSetting(page, 'remindersOn')).toBe(false);
   await putRecord(page, 'fillfree', 'settings', { key: 'remindedOn', value: '' });
   await ring(page);
-  await expect.poll(() => storedSetting(page, 'remindedOn')).toBe(today);
+  expect(await storedSetting(page, 'remindedOn')).toBe(today);
   expect(await shown(page)).toEqual({});
 });
