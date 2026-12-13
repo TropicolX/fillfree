@@ -22,7 +22,7 @@ import { Back } from '../Back';
 import { hrefOf, useQuery } from '../router';
 import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
-import type { Checklist } from './GetReady';
+import type { CardChanges } from './Interviews';
 import type { Opened, Reading } from './application-view';
 import { cardOf, dayWords, STAGE_NAMES } from './board';
 import { moveCard, type Moving } from './board-moves';
@@ -53,7 +53,7 @@ export function ApplicationDetail({
   id,
   application,
   interviews,
-  checklist,
+  interviewChanges,
   heading,
   now,
   moving,
@@ -67,8 +67,8 @@ export function ApplicationDetail({
   application: (id: string) => Live<Reading>;
   /** Each application's interviews, kept read by its id (`interviewsView`). */
   interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
-  /** What changes an interview's "Get ready". */
-  checklist?: Checklist | undefined;
+  /** What changes an interview's card ("Get ready", "How did it go?"). */
+  interviewChanges?: CardChanges | undefined;
   /** Its title, which takes focus as it opens from the board. */
   heading: Ref<HTMLHeadingElement>;
   now: number;
@@ -146,7 +146,7 @@ export function ApplicationDetail({
               now={now}
               changes={changes}
               interviews={interviewsKept}
-              checklist={checklist}
+              interviewChanges={interviewChanges}
               opened={asked === 'told' ? 'told' : undefined}
               found={found}
               look={look}

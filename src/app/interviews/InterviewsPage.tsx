@@ -48,6 +48,7 @@ export type InterviewChanges = Pick<
   | 'editStep'
   | 'deleteStep'
   | 'restoreStep'
+  | 'rate'
 >;
 
 /** A change to a card, for focus to follow once the page shows it. */
@@ -306,7 +307,7 @@ export function InterviewsPage({
       onOpen={open}
       onMove={(each, application) => void move(each, application)}
       onClose={close}
-      checklist={changes}
+      changes={changes}
     />
   );
 

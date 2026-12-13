@@ -1,9 +1,17 @@
+import type { Went } from '../../calendars/kept-interviews';
 import { WebAddress, type Contact } from '../../tracker/record';
 
 /*
  * How an interview's card says it (DESIGN 7, "Interviews"): when, in their own time and format,
  * and how soon; how to get there; and who's in it.
  */
+
+/** "How did it go?": each answer as its pill says it, and as the application's history does. */
+export const WENT_WORDS: Record<Went, { pill: string; history: string }> = {
+  well: { pill: 'Went well', history: 'went well' },
+  unsure: { pill: 'Not sure', history: 'not sure' },
+  badly: { pill: 'Went badly', history: 'went badly' },
+};
 
 const DAY = 86_400_000;
 

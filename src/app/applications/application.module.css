@@ -570,6 +570,30 @@
   max-width: var(--measure-lead);
 }
 
+/* Once it's over, "How did it go?" over its segmented control, labelled as a field is, a little
+   apart from the lines above it. */
+.howItWent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  align-items: flex-start;
+  margin-block-start: var(--space-2);
+}
+
+.howItWentLabel {
+  font: var(--type-field-label);
+}
+
+/* Said on a later visit: "Went well" and "Change" in one line, as tall as its words, the link's
+   44px target overhanging the lines around it, or the card's padding where it's last. */
+.wentSaid {
+  display: flex;
+  column-gap: var(--space-2);
+  align-items: center;
+  margin: var(--log-link-overhang) 0;
+  font: var(--type-body);
+}
+
 /* Off the board, "Join the call" and "Not an interview" side by side, wrapping where it's narrow,
    overhanging the card's padding below as "Join the call" alone does. */
 .interviewActions {

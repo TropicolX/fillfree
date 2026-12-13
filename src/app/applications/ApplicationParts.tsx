@@ -8,8 +8,7 @@ import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
 import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
-import type { Checklist } from './GetReady';
-import { Interviews, type ReadyHere } from './Interviews';
+import { type CardChanges, type CardsHere, Interviews } from './Interviews';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
 import type { PostingPeople, SiteLook } from './people-reads';
@@ -32,7 +31,7 @@ export function ApplicationParts({
   found,
   look,
   writing,
-  checklist,
+  interviewChanges,
   opened,
 }: {
   record: ApplicationRecord | undefined;
@@ -40,8 +39,8 @@ export function ApplicationParts({
   changes: ApplicationChanges;
   /** The interviews found in their calendars for it. */
   interviews: readonly KeptInterview[];
-  /** What changes an interview's "Get ready", where its cards offer it. */
-  checklist?: Checklist | undefined;
+  /** What changes an interview's card ("Get ready", "How did it go?"), where its cards offer it. */
+  interviewChanges?: CardChanges | undefined;
   /**
    * The part the page was opened at ("?focus=told", from a card's "What you told them" on the
    * Interviews page): it's brought into view, its heading with the keyboard, once it's read.
@@ -65,8 +64,8 @@ export function ApplicationParts({
   useEffect(() => {
     if (opened === 'told' && read) toTold();
   }, [opened, read]);
-  const ready: ReadyHere | undefined =
-    checklist === undefined ? undefined : { told: toTold, checklist };
+  const here: CardsHere | undefined =
+    interviewChanges === undefined ? undefined : { told: toTold, changes: interviewChanges };
   return (
     <div className={styles['parts']}>
       <Part title="Next steps">
@@ -78,7 +77,7 @@ export function ApplicationParts({
       </Part>
       {record !== undefined && interviews.length > 0 && (
         <Part title="Interviews">
-          <Interviews interviews={interviews} contacts={record.contacts} now={now} ready={ready} />
+          <Interviews interviews={interviews} contacts={record.contacts} now={now} here={here} />
         </Part>
       )}
       <Part title="Notes">
@@ -117,7 +116,11 @@ export function ApplicationParts({
         {record === undefined ? <Held /> : <ToldThem record={record} now={now} />}
       </Part>
       <Part title="History">
-        {record === undefined ? <Held /> : <History record={record} now={now} />}
+        {record === undefined ? (
+          <Held />
+        ) : (
+          <History record={record} interviews={interviews} now={now} />
+        )}
       </Part>
     </div>
   );
@@ -200,10 +203,18 @@ function ToldThem({ record, now }: { record: ApplicationRecord; now: number }) {
 }
 
 /** What happened to it, the latest first, each with its day. */
-function History({ record, now }: { record: ApplicationRecord; now: number }) {
+function History({
+  record,
+  interviews,
+  now,
+}: {
+  record: ApplicationRecord;
+  interviews: readonly KeptInterview[];
+  now: number;
+}) {
   return (
     <ol className={styles['history']}>
-      {historyOf(record).map(({ words, at }, index) => (
+      {historyOf(record, interviews).map(({ words, at }, index) => (
         <li key={index}>
           {words} <span className={styles['when']}>{shortDay(at, now)}</span>
         </li>

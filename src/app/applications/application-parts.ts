@@ -1,6 +1,8 @@
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { ApplicationRecord } from '../../tracker/record';
 import { shortDay } from '../short-day';
 import { STAGE_NAMES } from './board';
+import { WENT_WORDS } from './interview-words';
 import { dayOf } from './next-steps';
 
 /*
@@ -40,7 +42,8 @@ export interface Happened {
 }
 
 /**
- * What happened to it, the latest first: each move, its sending, and its saving. A move to
+ * What happened to it, the latest first: each move, its sending, its saving, and each interview
+ * they said how it went, on its day. A move to
  * Applied that marked it sent says so itself, so its sending isn't said again; one kept as it
  * was sent was never saved first. One added by hand was added, at its stage, not saved; the day it
  * was sent as it was added is said where it was another, and any sending after as any is. A
@@ -51,6 +54,7 @@ export function historyOf(
     ApplicationRecord,
     'createdAt' | 'moves' | 'sentAt' | 'sentBy' | 'byHand' | 'imported'
   >,
+  interviews: readonly Pick<KeptInterview, 'start' | 'went'>[] = [],
 ): Happened[] {
   const { createdAt, moves, sentAt, byHand, imported } = record;
   const saidByAMove = moves.some(({ to, at }) => to === 'applied' && at === sentAt);
@@ -78,6 +82,9 @@ export function historyOf(
       ? []
       : [{ words: byTheAgent(record) ? 'Sent by fillfree' : 'Applied', at: sentAt }]),
     ...moves.map(({ to, at }) => ({ words: `Moved to ${STAGE_NAMES[to]}`, at })),
+    ...interviews.flatMap(({ start, went }) =>
+      went === undefined ? [] : [{ words: `Interview: ${WENT_WORDS[went].history}`, at: start }],
+    ),
   ];
   return happened
     .map((each, order) => ({ each, order }))

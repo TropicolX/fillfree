@@ -35,7 +35,7 @@ import type { Site } from '../../research/site';
 import styles from './applications.module.css';
 import { QueueSection } from './QueueSection';
 import type { Lined } from './queue-view';
-import type { Checklist } from './GetReady';
+import type { CardChanges } from './Interviews';
 
 /*
  * The Applications page (SPEC 4.9 and 4.11): the agent's queue as it works through it, while it
@@ -49,7 +49,7 @@ export function ApplicationsPage({
   board,
   application,
   interviews,
-  checklist,
+  interviewChanges,
   moving,
   changes,
   control,
@@ -76,8 +76,8 @@ export function ApplicationsPage({
   application: (id: string) => Live<Reading>;
   /** Each application's interviews on its page, kept read by its id (`interviewsView`). */
   interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
-  /** What changes an interview's "Get ready" on an application's page. */
-  checklist?: Checklist | undefined;
+  /** What changes an interview's card on an application's page ("Get ready", "How did it go?"). */
+  interviewChanges?: CardChanges | undefined;
   /** Moving an application on the board, and putting it back with "Undo". */
   moving: Moving;
   /** What's changed on an application's own page. */
@@ -250,7 +250,7 @@ export function ApplicationsPage({
           id={open}
           application={application}
           interviews={interviews}
-          checklist={checklist}
+          interviewChanges={interviewChanges}
           heading={named}
           now={current}
           moving={moving}

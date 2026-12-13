@@ -555,6 +555,51 @@ test('a step of their own in “Get ready” edited, and another deleted and put
   await expect(theirs.nth(8)).toHaveAccessibleName('Book a taxi');
 });
 
+/** The calendar with its interview two days past. */
+const TWO_DAYS_AGO = Date.now() - 2 * 86_400_000;
+const PAST = CALENDAR.replace(
+  `DTSTART:${utc(IN_A_WEEK)}\r\nDTEND:${utc(IN_A_WEEK + 45 * 60_000)}`,
+  `DTSTART:${utc(TWO_DAYS_AGO)}\r\nDTEND:${utc(TWO_DAYS_AGO + 45 * 60_000)}`,
+);
+
+test('how an interview went, said on the Interviews page, is kept through later reads, said again with “Change” on its application’s page, and in its history', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: PAST }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  const card = page
+    .getByRole('region', { name: 'Past' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Deck officer interview' });
+
+  await card.getByText('Went well', { exact: true }).click();
+  await expect(card.getByRole('radio', { name: 'Went well', exact: true })).toBeChecked();
+
+  // Read again, eleven minutes on, the card says it, with "Change".
+  await readAgainAsItOpens(page);
+  await expect(card.getByRole('button', { name: 'Change how it went' })).toBeVisible();
+  await expect(card).toContainText('Went wellChange');
+  await card.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
+  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  await theirs.getByRole('button', { name: 'Change how it went' }).click();
+  await expect(theirs.getByRole('radio', { name: 'Went well', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(theirs.getByRole('radio', { name: 'Not sure', exact: true })).toBeChecked();
+  await expect(
+    page.getByRole('region', { name: 'History' }).getByRole('listitem').first(),
+  ).toHaveText(/^Interview: not sure /u);
+});
+
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
   page,
   context,

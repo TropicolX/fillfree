@@ -150,6 +150,7 @@ const UNUSED: InterviewChanges = {
   editStep: () => Promise.resolve(true),
   deleteStep: () => Promise.resolve(undefined),
   restoreStep: () => Promise.resolve(true),
+  rate: () => Promise.resolve(true),
 };
 
 function show(
@@ -213,13 +214,15 @@ describe('the Interviews page', () => {
         'Brightwater pilot station' +
         'Get ready',
     ]);
-    // Over, there's nothing to get ready for.
+    // Over, there's nothing to get ready for: it asks how it went.
     expect(cards('Past')).toEqual([
       `${timeWords(YESTERDAY.interview.start, YESTERDAY.interview.end, NOW)}Harbour Pilot` +
-        'Intro call',
+        'Intro call' +
+        'How did it go?Went wellNot sureWent badly',
       `${timeWords(LAST_WEEK.interview.start, LAST_WEEK.interview.end, NOW)}Fleet Planner` +
         ' · Northwind Freight' +
-        'Phone screen',
+        'Phone screen' +
+        'How did it go?Went wellNot sureWent badly',
     ]);
   });
 
@@ -422,6 +425,7 @@ function offTheBoard(
     editStep: UNUSED.editStep,
     deleteStep: UNUSED.deleteStep,
     restoreStep: UNUSED.restoreStep,
+    rate: UNUSED.rate,
   };
   /** A read that takes one off, as one cancelled in their calendar. */
   const cancel = (uid: string) => {
@@ -1515,5 +1519,150 @@ describe('“Get ready”', () => {
       await expect.element(box('Iron a shirt')).toHaveFocus();
       expect(theirs()).toEqual(['Print the portfolio', 'Iron a shirt', 'Book a taxi']);
     });
+  });
+});
+
+/**
+ * Interviews as a store keeps them, "How did it go?" keeping how each went, as the store's read
+ * then shows it. Each kept is noted in `done`; `fail` says how many fail first, and `gone` which
+ * were taken off meanwhile, as a read would.
+ */
+function rating(
+  listed: readonly Listed[],
+  {
+    unplaced = [],
+    fail = 0,
+    gone = [],
+  }: { unplaced?: readonly KeptInterview[]; fail?: number; gone?: readonly string[] } = {},
+) {
+  let failing = fail;
+  const said = new Map(listed.map(({ interview }) => [interview.uid, interview.went]));
+  const read = (): InterviewsRead => ({
+    listed: listed.map((each) => {
+      const went = said.get(each.interview.uid);
+      return { ...each, interview: { ...each.interview, ...(went !== undefined && { went }) } };
+    }),
+    unplaced: [...unplaced],
+    applications: [],
+    calendars: 1,
+  });
+  const found = changing(read());
+  const asked: string[] = [];
+  const done: string[] = [];
+  const rate: InterviewChanges['rate'] = async (uid, went) => {
+    asked.push(uid);
+    await Promise.resolve();
+    if (failing > 0) {
+      failing -= 1;
+      throw new Error('The database closed (rate).');
+    }
+    if (gone.includes(uid)) return false;
+    said.set(uid, went);
+    done.push(`rate ${uid} ${went}`);
+    found.set(read());
+    return true;
+  };
+  return { live: found.live, changes: { ...UNUSED, rate }, asked, done };
+}
+
+const pastCard = (title: string) => onCard('Past', title);
+const pill = (title: string, words: string) =>
+  pastCard(title).getByRole('radio', { name: words, exact: true });
+
+describe('“How did it go?”', () => {
+  it('is on a card past on an application, none lit, and not on one coming up or off the board', async () => {
+    const store = rating([TOMORROW, LAST_WEEK, YESTERDAY], { unplaced: [ONSITE] });
+    show(store.live, { changes: store.changes });
+
+    const choice = pastCard('Intro call').getByRole('radiogroup', { name: 'How did it go?' });
+    await expect.element(choice).toBeVisible();
+    for (const words of ['Went well', 'Not sure', 'Went badly'])
+      await expect.element(pill('Intro call', words)).not.toBeChecked();
+    // Told from another card's by when it was.
+    await expect
+      .element(choice)
+      .toHaveAccessibleDescription(
+        timeWords(YESTERDAY.interview.start, YESTERDAY.interview.end, NOW),
+      );
+    await expect
+      .element(pastCard('Fleet Planner').getByRole('radiogroup', { name: 'How did it go?' }))
+      .toBeVisible();
+    expect(part('Coming up').getByRole('radiogroup').elements()).toHaveLength(0);
+    expect(part('Not on your board').getByRole('radiogroup').elements()).toHaveLength(0);
+  });
+
+  it('keeps a choice as it’s made, lit once it’s kept, staying with focus on its pill as arrow keys choose', async () => {
+    const store = rating([YESTERDAY]);
+    show(store.live, { changes: store.changes });
+
+    await pastCard('Intro call').getByText('Went well').click();
+    await expect.element(pill('Intro call', 'Went well')).toBeChecked();
+    expect(store.done).toEqual(['rate yesterday well']);
+    await expect.element(pill('Intro call', 'Went well')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.element(pill('Intro call', 'Not sure')).toBeChecked();
+    await expect.element(pill('Intro call', 'Not sure')).toHaveFocus();
+    expect(store.done).toEqual(['rate yesterday well', 'rate yesterday unsure']);
+    expect(
+      pastCard('Intro call').getByRole('button', { name: 'Change how it went' }).elements(),
+    ).toHaveLength(0);
+  });
+
+  it('says on a later visit what they chose, “Change” bringing the choice back with focus on the lit pill', async () => {
+    const said: Listed = { ...YESTERDAY, interview: { ...YESTERDAY.interview, went: 'badly' } };
+    const store = rating([said]);
+    show(store.live, { changes: store.changes });
+
+    const card = pastCard('Intro call');
+    const change = card.getByRole('button', { name: 'Change how it went' });
+    await expect.element(change).toBeVisible();
+    expect(card.element().textContent).toContain('Went badlyChange');
+    expect(card.getByRole('radiogroup').elements()).toHaveLength(0);
+    await expect
+      .element(change)
+      .toHaveAccessibleDescription(timeWords(said.interview.start, said.interview.end, NOW));
+
+    await change.click();
+    await expect.element(pill('Intro call', 'Went badly')).toBeChecked();
+    await expect.element(pill('Intro call', 'Went badly')).toHaveFocus();
+    // Chosen again, it stays for the visit.
+    await card.getByText('Went well').click();
+    await expect.element(pill('Intro call', 'Went well')).toBeChecked();
+    expect(store.done).toEqual(['rate yesterday well']);
+    expect(card.getByRole('button', { name: 'Change how it went' }).elements()).toHaveLength(0);
+  });
+
+  it('says so under the choice where it isn’t kept, the pills as they were, and logs why', async () => {
+    const store = rating([YESTERDAY], { fail: 1 });
+    show(store.live, { changes: store.changes });
+
+    const card = pastCard('Intro call');
+    await card.getByText('Not sure').click();
+    await expect
+      .element(card.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save how it went. Try again.');
+    await expectReportIt('E185', 'interviews');
+    await expect.element(pill('Intro call', 'Not sure')).not.toBeChecked();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: how an interview went couldn’t be saved',
+      cause: 'The database closed (rate).',
+    });
+
+    await card.getByText('Not sure').click();
+    await expect.element(pill('Intro call', 'Not sure')).toBeChecked();
+    expect(card.getByRole('alert').elements()).toHaveLength(0);
+  });
+
+  it('says nothing where it was gone already, as a read took it off', async () => {
+    const store = rating([YESTERDAY], { gone: ['yesterday'] });
+    show(store.live, { changes: store.changes });
+
+    await pastCard('Intro call').getByText('Went badly').click();
+    await expect.poll(() => store.asked).toEqual(['yesterday']);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(pastCard('Intro call').getByRole('alert').elements()).toHaveLength(0);
   });
 });

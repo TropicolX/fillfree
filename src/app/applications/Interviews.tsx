@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from 'react';
-import type { KeptInterview } from '../../calendars/kept-interviews';
+import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import type { Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { hrefOf } from '../router';
@@ -7,6 +7,7 @@ import type { Card } from './board';
 import { applicationWords } from './due-steps';
 import { readySteps, readyWords } from './get-ready';
 import { type Checklist, GetReady, type Ready, readyFor } from './GetReady';
+import { HowItWent, type Rating, ratingFor } from './HowItWent';
 import { soonWords, timeWords, webAddress, withWords } from './interview-words';
 import styles from './application.module.css';
 
@@ -26,27 +27,30 @@ export function shownOrder(
   return [...coming, ...past];
 }
 
+/** What changes an interview's card: its "Get ready", and how it went. */
+export type CardChanges = Checklist & Pick<KeptInterviews, 'rate'>;
+
 /**
- * "Get ready" on an application's page: bringing its "What you told them" into view, and what
- * changes it.
+ * On an application's page, what its cards' "Get ready" and "How did it go?" need: bringing its
+ * "What you told them" into view, and what changes a card.
  */
-export interface ReadyHere {
+export interface CardsHere {
   told: () => void;
-  checklist: Checklist;
+  changes: CardChanges;
 }
 
 export function Interviews({
   interviews,
   contacts,
   now,
-  ready,
+  here,
 }: {
   interviews: readonly KeptInterview[];
   /** The application's contacts, who name the people in each. */
   contacts: readonly Contact[];
   now: number;
-  /** Where its cards offer "Get ready". */
-  ready?: ReadyHere | undefined;
+  /** Where its cards offer "Get ready" and "How did it go?". */
+  here?: CardsHere | undefined;
 }) {
   return (
     <ul className={styles['interviews']}>
@@ -56,7 +60,10 @@ export function Interviews({
           interview={interview}
           contacts={contacts}
           now={now}
-          {...(ready !== undefined && { ready: readyFor(interview, ready.told, ready.checklist) })}
+          {...(here !== undefined && {
+            ready: readyFor(interview, here.told, here.changes),
+            rating: ratingFor(interview, here.changes),
+          })}
         />
       ))}
     </ul>
@@ -66,7 +73,8 @@ export function Interviews({
 /**
  * When, how soon and the event's own title; where it is and who's in it; then the call to join,
  * last as it's the card's one thing to press, until it's over, with "Get ready" after it, opening
- * its steps under the card. A place that's a web address is their call's.
+ * its steps under the card; once it's over, "How did it go?" in their place. A place that's a web
+ * address is their call's.
  */
 export function InterviewCard({
   interview: { uid, start, end, title, place, call, people },
@@ -76,6 +84,7 @@ export function InterviewCard({
   choice,
   more,
   ready,
+  rating,
 }: {
   interview: KeptInterview;
   contacts: readonly Contact[];
@@ -91,9 +100,12 @@ export function InterviewCard({
   more?: ReactNode;
   /** "Get ready", where it's on an application; shown until it's over. */
   ready?: Ready;
+  /** "How did it go?", where it's on an application; shown once it's over. */
+  rating?: Rating;
 }) {
   const [open, setOpen] = useState(false);
   const steps = useId();
+  const when = useId();
   const over = end <= now;
   const soon = over ? undefined : soonWords(start, now);
   const placeAddress = webAddress(place);
@@ -121,7 +133,7 @@ export function InterviewCard({
   );
   return (
     <li className={styles['interview']} data-interview={uid}>
-      <p className={styles['interviewWhen']}>
+      <p id={when} className={styles['interviewWhen']}>
         {soon === undefined ? '' : `${soon} · `}
         {timeWords(start, end, now)}
       </p>
@@ -133,6 +145,7 @@ export function InterviewCard({
       {title.trim() !== '' && <p className={styles['interviewTitle']}>{title}</p>}
       {where !== '' && <p className={styles['body']}>{where}</p>}
       {who !== '' && <p className={styles['body']}>{who}</p>}
+      {over && rating !== undefined && <HowItWent rating={rating} describedBy={when} />}
       {choice}
       {more === undefined && toggle === false ? (
         joining

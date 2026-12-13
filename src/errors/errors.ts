@@ -474,6 +474,12 @@ export const ERRORS = {
       'Undoing the delete of a step of their own in an interview’s “Get ready” didn’t put it back.',
     words: 'fillfree couldn’t put your step back. Try again.',
   },
+  interviewWentUnsaved: {
+    code: 'E185',
+    cause:
+      'How an interview went was chosen in “How did it go?” and that wasn’t kept, so its choice stays as it was.',
+    words: 'fillfree couldn’t save how it went. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',
