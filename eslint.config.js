@@ -109,5 +109,12 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: { ...globals.node } },
   },
+  {
+    // The totals Worker is a package of its own, whose types are in its own node_modules, which
+    // only its CI job installs. So it's linted here without types, and its job type-checks it.
+    files: ['worker/**/*.ts'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { ...globals.serviceworker } },
+  },
   prettier,
 );

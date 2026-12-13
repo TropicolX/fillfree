@@ -26,6 +26,18 @@ describe('what runs every check in full', () => {
     expect(inFull('src/engine/classify.ts', file)).toEqual(EVERY);
   });
 
+  it('but not for the totals Worker’s own package, which its job checks whole', () => {
+    expect(
+      inFull(
+        'worker/package.json',
+        'worker/pnpm-lock.yaml',
+        'worker/tsconfig.json',
+        'worker/vitest.config.ts',
+        'worker/wrangler.jsonc',
+      ),
+    ).toEqual([]);
+  });
+
   it('but not for what no check reads in .github', () => {
     expect(
       inFull(
