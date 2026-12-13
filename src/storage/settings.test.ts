@@ -71,6 +71,7 @@ describe('SettingsRepository', () => {
       writingPolish: 'polish',
       twoVersionsShown: 0,
       noAiChoices: {},
+      calendars: [],
       remindersOn: true,
       remindedOn: '',
       weeklyGoal: null,

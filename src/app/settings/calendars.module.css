@@ -1,0 +1,82 @@
+/* Settings' "Calendars": a row a calendar, then the field to add one. */
+
+.calendars {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--measure-list);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-2);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+}
+
+/* Its name, and under it when it was last read. */
+.what {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.name {
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+}
+
+.read {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* The address to add, then "Add calendar" under it. */
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  width: 100%;
+  max-width: var(--measure-list);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-self: stretch;
+}
+
+.said {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+.said:empty {
+  display: none;
+}
+
+/* Said, and not shown: the field shows the same words under it. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

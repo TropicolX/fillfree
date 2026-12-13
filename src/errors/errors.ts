@@ -58,13 +58,13 @@ export const ERRORS = {
   settingsRead: {
     code: 'E108',
     cause:
-      'The choices in Settings’ Applying for you, How fillfree writes as you, or Reminders, couldn’t be read.',
+      'The choices in Settings’ Applying for you, How fillfree writes as you, Reminders, or Calendars, couldn’t be read.',
     words: 'fillfree couldn’t read these settings. Reload the page to try again.',
   },
   settingSaved: {
     code: 'E109',
     cause:
-      'A change made in Settings wasn’t saved: a choice, an employer added to the job feed or taken off it, a kind of question asked about again, or reminders turned on or off.',
+      'A change made in Settings wasn’t saved: a choice, an employer added to the job feed or taken off it, a kind of question asked about again, reminders turned on or off, or a calendar added, removed or put back.',
     words: 'That didn’t save. Try again.',
   },
   feedRead: {
@@ -581,6 +581,19 @@ export const ERRORS = {
       'Looking for a job’s own page on the employers’ boards failed: a board couldn’t be reached, or what was found couldn’t be kept.',
     words: 'Couldn’t reach the boards. Try again.',
   },
+  calendarNotCalendar: {
+    code: 'E605',
+    cause:
+      'An address pasted in Settings’ Calendars gave a page that isn’t an iCal calendar, as a sign-in page is.',
+    words: 'That address isn’t a calendar. Paste the one that ends in .ics.',
+  },
+  calendarBusyOnly: {
+    code: 'E606',
+    cause:
+      'A calendar pasted in Settings’ Calendars shares only when its owner is busy, so no event has a title to find an interview by.',
+    words:
+      'That calendar shares only when you’re busy. Publish it with titles and locations, then paste its address.',
+  },
 } as const satisfies Readonly<Record<string, ErrorEntry>>;
 
 /** The title and the line before the list, in the dialog `ERRORS.dataLeft` ends. */
@@ -621,6 +634,13 @@ export const NAMED_ERRORS = {
     words: (site) =>
       `fillfree couldn’t ask your browser for ${site}. Try again, or allow it in your browser’s settings.`,
   },
+  calendarRefused: {
+    code: 'E509',
+    cause:
+      'Adding a calendar in Settings’ Calendars, the browser’s prompt for the calendar’s site was answered no.',
+    words: (site) =>
+      `fillfree can’t read it without your OK for ${site}. Add it again and allow it.`,
+  },
   siteUnread: {
     code: 'E601',
     cause:
@@ -633,6 +653,12 @@ export const NAMED_ERRORS = {
       'Looking for people on a company’s own site gave nothing: the browser couldn’t ask for the site, or its home page couldn’t be fetched or wasn’t a web page on the site.',
     words: (domain) => `fillfree couldn’t read ${domain}. Try again.`,
   },
+  calendarUnreached: {
+    code: 'E604',
+    cause:
+      'A calendar’s address couldn’t be fetched: its site couldn’t be reached, took over 30 seconds, or answered with an error.',
+    words: (site) => `fillfree couldn’t reach ${site}. Check the address and try again.`,
+  },
 } as const satisfies Readonly<Record<string, NamedErrorEntry>>;
 
 /** A named error's code, and its words with the name in them. */
@@ -644,4 +670,5 @@ export const named = ({ code, words }: NamedErrorEntry, name: string) => ({
 export type ErrorName = keyof typeof ERRORS;
 
 /** A failure's words with its code, for where no line can sit under them, as in a toast. */
-export const withCode = ({ words, code }: ErrorEntry) => `${words} Code ${code}.`;
+export const withCode = ({ words, code }: Pick<ErrorEntry, 'words' | 'code'>) =>
+  `${words} Code ${code}.`;

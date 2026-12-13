@@ -3,6 +3,7 @@ import { ConnectionListSchema } from '../ai/connection';
 import { NO_AI_CHOICES } from '../companies/no-ai-choice';
 import { DAILY_CAP, DEFAULT_POLICY, MODES } from '../agent/policy';
 import { AT_ONCE } from '../queue/at-once';
+import { CalendarSetting, MOST_CALENDARS } from '../calendars/setting';
 import { Employer } from '../feed/employer-board';
 import { STARTER_EMPLOYERS } from '../feed/starter';
 import { CountryCode } from '../bank/standing';
@@ -145,6 +146,11 @@ const SETTINGS = {
     schema: z.record(z.string().max(200), z.enum(NO_AI_CHOICES)),
     fallback: {} as Partial<Record<string, (typeof NO_AI_CHOICES)[number]>>,
   },
+  /**
+   * The calendars interviews are read from (SPEC 4.12; DESIGN 7, "Interviews"), in the order they
+   * were added. Their addresses are in the secret store, never here.
+   */
+  calendars: { schema: z.array(CalendarSetting).max(MOST_CALENDARS), fallback: [] },
   /**
    * Whether a notification reminds the person of their next steps on the day they're due (SPEC
    * 4.11; DESIGN 7, "Next steps, reminders and a weekly goal"): on until they turn it off.

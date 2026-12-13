@@ -44,6 +44,7 @@ import type { StoryChanges } from './stories/changes';
 import type { Applications } from './stories/used-in';
 import type { BankEntry } from '../bank/entry';
 import type { Microphone } from '../speech/microphone';
+import type { Calendars } from '../calendars/calendars';
 
 /** Each page's name in the rail and its heading, in sentence case as a working surface's words are. */
 export const TITLES: Readonly<Record<Route, string>> = {
@@ -109,6 +110,8 @@ export interface PageServices {
   employers: JobFeedServices;
   /** Whether next steps are reminded on their day, as settings' "Reminders" turns it. */
   reminders: ReminderServices;
+  /** The calendars interviews are read from, as settings' "Calendars" adds and removes them. */
+  calendars: Calendars;
   /** The sites fillfree may use, as settings lists them, each allowed one removable. */
   sites: SitesInUse;
   /** The microphone, for settings' "Microphone": where it stands, and asking for it. */

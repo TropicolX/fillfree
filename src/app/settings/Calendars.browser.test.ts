@@ -1,0 +1,319 @@
+import { createElement, Fragment } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import type { Added, Calendars, CalendarShown, Removed } from '../../calendars/calendars';
+import { expectReportIt } from '../../errors/report-it.fixture';
+import { Toasts } from '../../ui/components/Toast';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { CalendarsSetting } from './Calendars';
+
+/* Settings' "Calendars" on its own, over made-up calendars and a stand-in for the service. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const MINUTE = 60_000;
+
+const calendar = (id: string, shown: string, more: Partial<CalendarShown> = {}): CalendarShown => ({
+  id,
+  site: 'calendar.google.com',
+  shown,
+  addedAt: Date.now() - 60 * MINUTE,
+  readAt: Date.now() - 5 * MINUTE,
+  missing: false,
+  ...more,
+});
+
+const AMA = calendar('ama', 'Ama Mensah · calendar.google.com');
+const WORK = calendar('work', 'Harbour Ferries · outlook.office365.com', {
+  site: 'outlook.office365.com',
+});
+
+const GOOGLE = 'https://calendar.google.com/calendar/ical/kofi%40example.com/private-k3y/basic.ics';
+
+/** The section over these calendars, with a service that answers as said. */
+function show(
+  kept: readonly CalendarShown[] | Error,
+  {
+    add = () => Promise.resolve({ already: true }),
+    removeFails = false,
+    restore = () => Promise.resolve('back'),
+  }: Partial<Pick<Calendars, 'add' | 'restore'>> & { removeFails?: boolean } = {},
+) {
+  let list = kept instanceof Error ? [] : [...kept];
+  const service: Calendars = {
+    list: vi.fn(() => (kept instanceof Error ? Promise.reject(kept) : Promise.resolve(list))),
+    add: vi.fn(add),
+    remove: vi.fn((id: string) => {
+      if (removeFails) return Promise.reject(new Error('IndexedDB closed'));
+      const gone = list.find((each) => each.id === id);
+      list = list.filter((each) => each.id !== id);
+      return Promise.resolve(gone && { calendar: gone, address: GOOGLE });
+    }),
+    restore: vi.fn(async (removed: Removed) => {
+      const restored = await restore(removed);
+      if (restored === 'back') list = [...list, { ...removed.calendar, missing: false }];
+      return restored;
+    }),
+  };
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(
+      createElement(
+        Fragment,
+        null,
+        createElement(CalendarsSetting, service),
+        createElement(Toasts),
+      ),
+    );
+  });
+  return service;
+}
+
+const rows = () => page.getByRole('list', { name: 'Your calendars' }).getByRole('listitem');
+const field = () => page.getByRole('textbox', { name: 'Private address' });
+const addButton = () => page.getByRole('button', { name: 'Add calendar' });
+
+describe('settings’ “Calendars”', () => {
+  it('lists each calendar with when it was last read, and one from a backup with why it isn’t', async () => {
+    const restored = calendar('backup', 'Kofi Asante · calendar.google.com', { missing: true });
+    show([AMA, restored]);
+
+    await expect.element(rows()).toHaveLength(2);
+    await expect
+      .element(rows().first())
+      .toHaveTextContent('Ama Mensah · calendar.google.comRead 5 minutes agoRemove');
+    await expect
+      .element(rows().nth(1))
+      .toHaveTextContent(
+        'Kofi Asante · calendar.google.comIts address stays on the device it was added on. Remove it, then add it here.Remove',
+      );
+  });
+
+  it('adds a calendar at the press, reading it first, and keeps the focus in the field', async () => {
+    let answer: (added: Added) => void = () => undefined;
+    const service = show([], {
+      add: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await expect.element(field()).toBeVisible();
+    await expect.element(rows()).not.toBeInTheDocument();
+
+    await userEvent.fill(field(), ` webcal://calendar.google.com/calendar/ical/k/basic.ics `);
+    await userEvent.click(addButton());
+
+    await expect.element(page.getByRole('button', { name: 'Reading it…' })).toBeDisabled();
+    await expect.element(field()).toHaveFocus();
+    expect(vi.mocked(service.add).mock.calls[0]?.[0].href).toBe(
+      'https://calendar.google.com/calendar/ical/k/basic.ics',
+    );
+    answer({ added: calendar('new', 'Kofi Asante · calendar.google.com', { readAt: Date.now() }) });
+
+    await expect.element(rows()).toHaveLength(1);
+    await expect
+      .element(rows().first())
+      .toHaveTextContent('Kofi Asante · calendar.google.comRead just nowRemove');
+    await expect.element(page.getByRole('status')).toHaveTextContent('Added.');
+    await expect.element(field()).toHaveValue('');
+    await expect.element(field()).toHaveFocus();
+    await expect.element(addButton()).toBeEnabled();
+  });
+
+  it('adds one at Enter too', async () => {
+    const service = show([AMA]);
+
+    await userEvent.fill(field(), GOOGLE);
+    await userEvent.keyboard('{Enter}');
+
+    expect(service.add).toHaveBeenCalledTimes(1);
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('That calendar is added already.');
+    await expect.element(field()).toHaveAccessibleDescription('That calendar is added already.');
+  });
+
+  it('asks them to paste the address itself where what’s typed isn’t one, reading nothing', async () => {
+    const service = show([]);
+
+    await userEvent.fill(field(), 'calendar.google.com/calendar');
+    await userEvent.click(addButton());
+
+    await expect.element(field()).toHaveAttribute('aria-invalid', 'true');
+    await expect
+      .element(field())
+      .toHaveAccessibleDescription('Paste the address itself. It starts with https.');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Paste the address itself. It starts with https.');
+    await expect.element(page.getByRole('link', { name: 'Report it' })).not.toBeInTheDocument();
+    await expect.element(field()).toHaveFocus();
+    expect(service.add).not.toHaveBeenCalled();
+
+    // Typing again clears it.
+    await userEvent.type(field(), '/x');
+    await expect.element(field()).not.toHaveAttribute('aria-invalid');
+  });
+
+  const problems: [Added, string, string][] = [
+    [
+      { problem: 'refused', site: 'calendar.google.com' },
+      'fillfree can’t read it without your OK for calendar.google.com. Add it again and allow it.',
+      'E509',
+    ],
+    [
+      { problem: 'unreached', site: 'calendar.google.com' },
+      'fillfree couldn’t reach calendar.google.com. Check the address and try again.',
+      'E604',
+    ],
+    [
+      { problem: 'notCalendar', site: 'calendar.google.com' },
+      'That address isn’t a calendar. Paste the one that ends in .ics.',
+      'E605',
+    ],
+    [
+      { problem: 'busyOnly', site: 'calendar.google.com' },
+      'That calendar shares only when you’re busy. Publish it with titles and locations, then paste its address.',
+      'E606',
+    ],
+  ];
+
+  for (const [added, words, code] of problems) {
+    it(`says ${code} under the field where a calendar wasn’t added, the address left to change`, async () => {
+      show([], { add: () => Promise.resolve(added) });
+
+      await userEvent.fill(field(), GOOGLE);
+      await userEvent.click(addButton());
+
+      await expect.element(page.getByRole('alert')).toHaveTextContent(words);
+      await expect.element(field()).toHaveAccessibleDescription(words);
+      await expect.element(field()).toHaveAttribute('aria-invalid', 'true');
+      await expectReportIt(code, 'settings');
+      await expect.element(field()).toHaveValue(GOOGLE);
+      await expect.element(field()).toHaveFocus();
+      await expect.element(page.getByText('Added.')).not.toBeInTheDocument();
+    });
+  }
+
+  it('says it didn’t save where adding one fails', async () => {
+    show([], { add: () => Promise.reject(new Error('IndexedDB closed')) });
+
+    await userEvent.fill(field(), GOOGLE);
+    await userEvent.click(addButton());
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expectReportIt('E109', 'settings');
+  });
+
+  it('takes the field away at five, until one is removed', async () => {
+    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => calendar(id, `Calendar ${id}`));
+    show(five);
+
+    await expect.element(page.getByText('Remove one to add another.')).toBeVisible();
+    await expect.element(field()).not.toBeInTheDocument();
+
+    await userEvent.click(page.getByRole('button', { name: 'Remove Calendar c' }));
+    await expect.element(field()).toBeVisible();
+    await expect.element(page.getByText('Remove one to add another.')).not.toBeInTheDocument();
+  });
+
+  it('says the fifth is added as the field gives way, the focus on the section’s title', async () => {
+    const four = ['a', 'b', 'c', 'd'].map((id) => calendar(id, `Calendar ${id}`));
+    show(four, { add: () => Promise.resolve({ added: calendar('e', 'Calendar e') }) });
+
+    await userEvent.fill(field(), GOOGLE);
+    await userEvent.click(addButton());
+
+    await expect.element(rows()).toHaveLength(5);
+    await expect.element(field()).not.toBeInTheDocument();
+    await expect.element(page.getByRole('status')).toHaveTextContent('Added.');
+    await expect.element(page.getByRole('heading', { name: 'Calendars' })).toHaveFocus();
+  });
+
+  it('removes a calendar, the focus on its title, and “Undo” puts it back with the focus on it', async () => {
+    const service = show([AMA, WORK]);
+
+    await userEvent.click(page.getByRole('button', { name: `Remove ${AMA.shown}` }));
+    await expect.element(rows()).toHaveLength(1);
+    await expect.element(page.getByRole('heading', { name: 'Calendars' })).toHaveFocus();
+    await expect.element(page.getByText('Calendar removed.')).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    expect(vi.mocked(service.restore).mock.calls[0]?.[0]).toEqual({
+      calendar: AMA,
+      address: GOOGLE,
+    });
+    await expect.element(rows()).toHaveLength(2);
+    await expect.element(page.getByRole('button', { name: `Remove ${AMA.shown}` })).toHaveFocus();
+  });
+
+  it('says so where “Undo” is refused the calendar’s site, leaving it out', async () => {
+    show([AMA], { restore: () => Promise.resolve('refused') });
+
+    await userEvent.click(page.getByRole('button', { name: `Remove ${AMA.shown}` }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect
+      .element(
+        page.getByText(
+          'fillfree can’t read it without your OK for calendar.google.com. Add it again and allow it. Code E509.',
+        ),
+      )
+      .toBeVisible();
+    await expect.element(rows()).not.toBeInTheDocument();
+  });
+
+  it('says it stays removed where “Undo” comes once five are added again', async () => {
+    show([AMA], { restore: () => Promise.resolve('full') });
+
+    await userEvent.click(page.getByRole('button', { name: `Remove ${AMA.shown}` }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect
+      .element(page.getByText('Five calendars are added already, so it stays removed.'))
+      .toBeVisible();
+    await expect.element(rows()).not.toBeInTheDocument();
+  });
+
+  it('asks them to remove one where another page added the fifth meanwhile', async () => {
+    show([AMA], { add: () => Promise.resolve({ full: true }) });
+
+    await userEvent.fill(field(), GOOGLE);
+    await userEvent.click(addButton());
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Remove one to add another.');
+    await expect.element(field()).toHaveAccessibleDescription('Remove one to add another.');
+    await expect.element(page.getByRole('link', { name: 'Report it' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a calendar and says so where removing it fails', async () => {
+    show([AMA], { removeFails: true });
+
+    await userEvent.click(page.getByRole('button', { name: `Remove ${AMA.shown}` }));
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
+    await expect.element(rows()).toHaveLength(1);
+  });
+
+  it('says so where the calendars can’t be read', async () => {
+    show(new Error('IndexedDB closed'));
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read these settings. Reload the page to try again.');
+    await expectReportIt('E108', 'settings');
+    await expect.element(field()).not.toBeInTheDocument();
+  });
+});
