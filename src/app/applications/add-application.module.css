@@ -1,0 +1,13 @@
+/* "Add an application" (DESIGN.md section 7, "Adding an application by hand"). */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-body);
+}

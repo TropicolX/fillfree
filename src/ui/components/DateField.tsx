@@ -12,6 +12,7 @@ export function DateField({
   value,
   onChange,
   min,
+  max,
   error,
   focusOnShow = false,
   action,
@@ -21,6 +22,8 @@ export function DateField({
   onChange: (value: string) => void;
   /** The earliest date it takes, `YYYY-MM-DD`. */
   min?: string;
+  /** The latest date it takes, `YYYY-MM-DD`. */
+  max?: string;
   /** What's wrong and what to do; it marks the field invalid. */
   error?: string | undefined;
   /** Takes focus when it appears, after the press that opened it. */
@@ -46,6 +49,7 @@ export function DateField({
           className={`${field['input'] ?? ''} ${styles['date'] ?? ''}`}
           value={value}
           min={min}
+          max={max}
           aria-invalid={error === undefined ? undefined : true}
           aria-describedby={error === undefined ? undefined : `${id}-error`}
           onChange={(event) => {

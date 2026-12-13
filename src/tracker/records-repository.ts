@@ -7,6 +7,7 @@ import {
   type Answered,
   Contact,
   MOST_MOVES,
+  type RecordAtPage,
   type RecordInput,
   type Stage,
   Step,
@@ -133,6 +134,19 @@ function heldOver(kept: Held, held: Held): Held {
   };
 }
 
+/** An application added by hand: what they gave, and when they sent it, where they had. */
+export interface ByHand {
+  title: string;
+  company?: string;
+  /** The link to its posting, as `pageOf` keeps a page. */
+  address?: string;
+  stage: Stage;
+  sentAt?: number;
+}
+
+/** How an add by hand went: the record made, or the one already kept for that job. */
+export type AddedByHand = { added: ApplicationRecord } | { already: ApplicationRecord };
+
 /** Whether two addresses are the same job on one board, whichever of its pages each is. */
 const sameJob = (one: Posting, other: Posting | undefined) =>
   other?.board === one.board &&
@@ -151,11 +165,11 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * that page, with what's known now in place of what was. Where it stands and when it was sent
    * stay as they were unless they're said.
    */
-  keep(input: RecordInput): Promise<ApplicationRecord> {
+  keep(input: RecordAtPage): Promise<ApplicationRecord> {
     // A key passed as nothing says nothing: it never puts a kept value back to its default.
     const said = Object.fromEntries(
       Object.entries(input as Record<string, unknown>).filter(([, value]) => value !== undefined),
-    ) as RecordInput;
+    ) as RecordAtPage;
     const address = pageOf(said.address);
     return this.table.db.transaction('rw', this.table, async () => {
       const kept = await this.table.where('address').equals(address).first();
@@ -266,6 +280,32 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   }
 
   /**
+   * Adds an application by hand, at the stage they gave, sent by them where they said when. One
+   * record a job: where a record is kept for its link's page, or for the same job on its board at
+   * another of its pages, nothing is added and that one's given back.
+   */
+  addByHand({ title, company, address, stage, sentAt }: ByHand): Promise<AddedByHand> {
+    const page = address === undefined ? undefined : pageOf(address);
+    return this.table.db.transaction('rw', this.table, async () => {
+      if (page !== undefined) {
+        const kept =
+          (await this.table.where('address').equals(page).first()) ??
+          (await this.forPostingAt(page));
+        if (kept !== undefined) return { already: kept };
+      }
+      const added = await this.create({
+        title,
+        ...(company === undefined ? {} : { company }),
+        ...(page === undefined ? {} : { address: page }),
+        stage,
+        byHand: { stage },
+        ...(sentAt === undefined ? {} : { sentAt, sentBy: 'person' as const }),
+      });
+      return { added };
+    });
+  }
+
+  /**
    * The application kept for the job a board's page is, at another of its pages: one not sent
    * first, then the one changed last. None for a page that isn't a job on a board.
    */
@@ -273,7 +313,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     const posting = postingAt(page);
     if (posting?.job === undefined) return undefined;
     const found = await this.table
-      .filter(({ address }) => sameJob(posting, postingAt(address)))
+      .filter(({ address }) => address !== undefined && sameJob(posting, postingAt(address)))
       .toArray();
     found.sort(
       (one, other) =>

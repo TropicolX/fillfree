@@ -1,7 +1,8 @@
-import { useCallback, useContext, useId, useRef, useState } from 'react';
+import { type Ref, useCallback, useContext, useId, useRef, useState } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { STAGES, type Stage } from '../../tracker/record';
+import { Button } from '../../ui/components/Button';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
 import { type Card, columnsOf, STAGE_NAMES } from './board';
@@ -11,9 +12,9 @@ import { StageColumn } from './StageColumn';
 import { type GoalServices, WeeklyGoal } from './WeeklyGoal';
 
 /*
- * "Your applications" on the Applications page (SPEC 4.11): the weekly goal under its heading,
- * then the tracker's board, a column for each of SPEC's seven stages, each application a card in
- * the one it stands at.
+ * "Your applications" on the Applications page (SPEC 4.11): "Add application" at the end of its
+ * heading's line, the weekly goal under it, then the tracker's board, a column for each of SPEC's
+ * seven stages, each application a card in the one it stands at.
  */
 
 /** How long Undo waits for its card to show back in place, in milliseconds. */
@@ -26,17 +27,26 @@ export function BoardSection({
   returning,
   onReturned,
   goal,
+  onAdd,
+  addButton,
 }: {
   /** Every application as its card; nothing until they're read, "unread" where they can't be. */
   cards: readonly Card[] | 'unread' | undefined;
   now: number;
   moving: Moving;
-  /** The application whose page was just left, whose card takes focus, where it is now. */
+  /**
+   * The application whose card takes focus, where it is now: one whose page was just left, or
+   * one just added.
+   */
   returning?: string | undefined;
   /** Told once the card's focused. */
   onReturned?: () => void;
   /** The weekly goal, kept as it's set. */
   goal?: GoalServices;
+  /** Opens "Add an application". */
+  onAdd?: () => void;
+  /** "Add application", for focus to go back to once one added is taken off again. */
+  addButton?: Ref<HTMLButtonElement>;
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
@@ -73,12 +83,23 @@ export function BoardSection({
   };
   return (
     <section className={styles['section']} aria-labelledby={heading}>
-      <h2 id={heading} className={styles['title']}>
-        Your applications{' '}
-        {typeof cards === 'object' && (
-          <span className={styles['count']}>{cards.length.toLocaleString()}</span>
+      <div className={styles['head']}>
+        <h2 id={heading} className={styles['title']}>
+          Your applications{' '}
+          {typeof cards === 'object' && (
+            <span className={styles['count']}>{cards.length.toLocaleString()}</span>
+          )}
+        </h2>
+        {onAdd !== undefined && (
+          <Button
+            variant="secondary"
+            onPress={onAdd}
+            {...(addButton === undefined ? {} : { ref: addButton })}
+          >
+            Add application
+          </Button>
         )}
-      </h2>
+      </div>
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && goal !== undefined && (

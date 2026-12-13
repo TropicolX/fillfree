@@ -1,6 +1,7 @@
 import type { ApplicationRecord } from '../../tracker/record';
 import { shortDay } from '../short-day';
 import { STAGE_NAMES } from './board';
+import { dayOf } from './next-steps';
 
 /*
  * The words of an application's page under its head: what it told them when it was sent, and
@@ -41,19 +42,34 @@ export interface Happened {
 /**
  * What happened to it, the latest first: each move, its sending, and its saving. A move to
  * Applied that marked it sent says so itself, so its sending isn't said again; one kept as it
- * was sent was never saved first. A record kept before moves were kept has none of them.
+ * was sent was never saved first. One added by hand was added, at its stage, not saved; the day it
+ * was sent as it was added is said where it was another, and any sending after as any is. A
+ * record kept before moves were kept has none.
  */
 export function historyOf(
-  record: Pick<ApplicationRecord, 'createdAt' | 'moves' | 'sentAt' | 'sentBy'>,
+  record: Pick<ApplicationRecord, 'createdAt' | 'moves' | 'sentAt' | 'sentBy' | 'byHand'>,
 ): Happened[] {
-  const { createdAt, moves, sentAt } = record;
+  const { createdAt, moves, sentAt, byHand } = record;
   const saidByAMove = moves.some(({ to, at }) => to === 'applied' && at === sentAt);
   // Kept as it went, as one sent by hand with no record is: never saved first.
   const keptAsSent = sentAt === createdAt;
+  // Sent as it was added, on the day it was added: the add says it. A day given as it was added
+  // is at or before its adding; a sending after it is said as any is.
+  const sentAsAdded =
+    byHand !== undefined &&
+    sentAt !== undefined &&
+    sentAt <= createdAt &&
+    dayOf(sentAt) === dayOf(createdAt);
+  const first: Happened[] =
+    byHand === undefined
+      ? keptAsSent
+        ? []
+        : [{ words: 'Saved', at: createdAt }]
+      : [{ words: `Added to ${STAGE_NAMES[byHand.stage]}`, at: createdAt }];
   // In the order they happened, so a sending and the move that made it, at one moment, keep it.
   const happened: Happened[] = [
-    ...(keptAsSent ? [] : [{ words: 'Saved', at: createdAt }]),
-    ...(sentAt === undefined || saidByAMove
+    ...first,
+    ...(sentAt === undefined || saidByAMove || sentAsAdded
       ? []
       : [{ words: byTheAgent(record) ? 'Sent by fillfree' : 'Applied', at: sentAt }]),
     ...moves.map(({ to, at }) => ({ words: `Moved to ${STAGE_NAMES[to]}`, at })),

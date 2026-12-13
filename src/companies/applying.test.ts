@@ -37,6 +37,22 @@ describe('the companies they’re applying to', () => {
       ),
     ).toEqual(['Harbour Ferries Ltd']);
   });
+
+  it('are the company an application was given where neither its job nor its page names one', () => {
+    expect(
+      applyingTo(
+        [
+          // Added by hand: with no page, and with a page that isn't a board's.
+          { company: 'Brightwater Ports' },
+          { company: ' Island Lines ', address: 'https://example.com/careers/purser' },
+          // A board's page names its employer first.
+          { company: 'Northwind', address: 'https://jobs.lever.co/northwind-freight/a/apply' },
+          { company: ' ' },
+        ],
+        companyOf,
+      ),
+    ).toEqual(['Brightwater Ports', 'Island Lines', 'northwind-freight']);
+  });
 });
 
 describe('the companies they’ve worked at', () => {
@@ -80,6 +96,7 @@ describe('whose names count, read afresh', () => {
           read('records', [
             { jobId: 'job-1', address: 'https://job-boards.greenhouse.io/coastal/jobs/1' },
             { jobId: 'job-9', address: 'https://jobs.lever.co/pier-cafe/abc/apply' },
+            { company: 'Island Lines' },
           ]),
       },
       queue: {
@@ -113,7 +130,7 @@ describe('whose names count, read afresh', () => {
 
   it('are the tracker’s and the queue’s companies, and every job of theirs', async () => {
     expect(await theirsIn(stores())).toEqual({
-      applying: ['Coastal Crossings', 'pier-cafe', 'Harbour Ferries Ltd'],
+      applying: ['Coastal Crossings', 'pier-cafe', 'Island Lines', 'Harbour Ferries Ltd'],
       worked: ['Night Ferries', 'Pier Cafe'],
     });
   });
@@ -121,17 +138,17 @@ describe('whose names count, read afresh', () => {
   it('leave out the application at this page, however it’s reached, as it’s the one the words are for', async () => {
     const here = 'https://jobs.lever.co/pier-cafe/abc/apply?utm_source=feed#top';
     expect(await theirsIn(stores(), here)).toMatchObject({
-      applying: ['Coastal Crossings', 'Harbour Ferries Ltd'],
+      applying: ['Coastal Crossings', 'Island Lines', 'Harbour Ferries Ltd'],
     });
     // An address that isn't a page's is left as it is.
     expect(await theirsIn(stores(), 'not a page')).toMatchObject({
-      applying: ['Coastal Crossings', 'pier-cafe', 'Harbour Ferries Ltd'],
+      applying: ['Coastal Crossings', 'pier-cafe', 'Island Lines', 'Harbour Ferries Ltd'],
     });
   });
 
   it('leave out what can’t be read, and a job that can’t is known by its board', async () => {
     expect(await theirsIn(stores(['queue', 'profiles', 'job-1']))).toEqual({
-      applying: ['coastal', 'pier-cafe'],
+      applying: ['coastal', 'pier-cafe', 'Island Lines'],
       worked: ['Pier Cafe'],
     });
     expect(await theirsIn(stores(['records', 'bank']))).toEqual({

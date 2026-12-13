@@ -142,17 +142,19 @@ function Head({
           }}
         />
       </div>
-      <div className={styles['ways']}>
-        {job === undefined ? (
-          <ButtonLink variant="link" href={record.address} target="_blank" rel="noreferrer">
-            Open its page
-          </ButtonLink>
-        ) : (
-          <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
-            See the job
-          </ButtonLink>
-        )}
-      </div>
+      {(job !== undefined || record.address !== undefined) && (
+        <div className={styles['ways']}>
+          {job === undefined ? (
+            <ButtonLink variant="link" href={record.address} target="_blank" rel="noreferrer">
+              Open its page
+            </ButtonLink>
+          ) : (
+            <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
+              See the job
+            </ButtonLink>
+          )}
+        </div>
+      )}
     </>
   );
 }

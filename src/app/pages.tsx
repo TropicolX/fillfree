@@ -10,6 +10,7 @@ import type { AllowanceToday } from './applications/allowance-words';
 import { ApplicationsPage } from './applications/ApplicationsPage';
 import type { StartAsking } from './applications/BeforeStart';
 import type { QueueActions } from './applications/queue-actions';
+import type { Adding } from './applications/AddApplication';
 import type { GoalServices } from './applications/WeeklyGoal';
 import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
@@ -152,6 +153,8 @@ export interface PageServices {
   queueAllowance: () => Promise<AllowanceToday>;
   /** The weekly goal at the head of the board, kept as it's set (SPEC 4.11). */
   weeklyGoal: GoalServices;
+  /** Adding an application by hand on the Applications page, and Undo (SPEC 4.11). */
+  adding: Adding;
 }
 
 /** What each page shows. */
@@ -170,6 +173,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       allowance={services.queueAllowance}
       stepsOpened={services.opensAt === 'next-steps'}
       goal={services.weeklyGoal}
+      adding={services.adding}
     />
   ),
   interviews: (

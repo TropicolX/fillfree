@@ -259,6 +259,29 @@ describe('an application’s page', () => {
       );
   });
 
+  it('has no way to a page where it was added by hand with no link', async () => {
+    location.hash = '#/applications/a4';
+    show({
+      records: [
+        record('a4', {
+          title: 'Deck Officer',
+          jobId: undefined,
+          company: 'Island Lines',
+          address: undefined,
+          byHand: { stage: 'screening' },
+        }),
+      ],
+    });
+
+    await expect
+      .poll(() => detail('Deck Officer').element().textContent)
+      .toMatch(
+        headed(
+          `Back to your applicationsDeck OfficerIsland LinesScreening · Applied ${shortDay(SENT, NOW)}Move`,
+        ),
+      );
+  });
+
   it('moves it from the page, with a toast and Undo, as its card does', async () => {
     location.hash = '#/applications/a1';
     const move = vi.fn<Moving['move']>(() =>

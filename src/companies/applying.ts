@@ -10,26 +10,34 @@ import { companiesIn } from './names';
  * the companies the person is applying to, and those they've worked at.
  */
 
-/** An application fillfree keeps, in the tracker or the queue: its job, where known, and page. */
+/**
+ * An application fillfree keeps, in the tracker or the queue: its job, where known, its page, and
+ * the company it was given. One added by hand may have no page.
+ */
 export interface ApplicationAt {
   jobId?: string | undefined;
-  address: string;
+  address?: string | undefined;
+  company?: string | undefined;
 }
 
 /**
  * The companies they're applying to, each once: every application's job's company, where its job
  * is known and names one, else the employer its address names on its board (a board's own name
- * for it, "harbour-ferries", which `namedIn` finds as "Harbour Ferries").
+ * for it, "harbour-ferries", which `namedIn` finds as "Harbour Ferries"), else the company it was
+ * given, as one added by hand is.
  */
 export function applyingTo(
   applications: readonly ApplicationAt[],
   companyOf: (jobId: string) => string | undefined,
 ): string[] {
   return companiesIn(
-    applications.flatMap(({ jobId, address }) => {
+    applications.flatMap(({ jobId, address, company: given }) => {
       const named = jobId === undefined ? undefined : companyOf(jobId)?.trim();
-      const company = named === undefined || named === '' ? postingAt(address)?.company : named;
-      return company === undefined ? [] : [company];
+      const company =
+        named === undefined || named === ''
+          ? ((address === undefined ? undefined : postingAt(address)?.company) ?? given?.trim())
+          : named;
+      return company === undefined || company === '' ? [] : [company];
     }),
   );
 }
@@ -82,7 +90,9 @@ export async function theirsIn(stores: TheirStores, here?: string): Promise<Thei
   // The application at this page is the one the words are for, whatever else names its company:
   // never another.
   const page = here === undefined ? undefined : pageKey(here);
-  const applications = [...recorded, ...queued].filter(({ address }) => pageKey(address) !== page);
+  const applications = [...recorded, ...queued].filter(
+    ({ address }) => address === undefined || pageKey(address) !== page,
+  );
   const ids = new Set(applications.flatMap(({ jobId }) => (jobId === undefined ? [] : [jobId])));
   const companies = await Promise.all(
     [...ids].map(async (id) => {

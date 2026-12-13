@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ERRORS, withCode } from '../../errors/errors';
+import { logger } from '../../lib/logger';
+import type { ApplicationRecord } from '../../tracker/record';
 import { Highlighter } from '../../ui/components/Brand';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { EmptyState } from '../../ui/components/States';
-import { Toasts } from '../../ui/components/Toast';
+import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { useOpen } from '../router';
 import shell from '../shell.module.css';
 import { ApplicationDetail } from './ApplicationDetail';
 import type { Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
-import type { Card } from './board';
+import { AddApplication, type Adding } from './AddApplication';
+import { type Card, STAGE_NAMES } from './board';
 import { BoardSection } from './BoardSection';
 import type { GoalServices } from './WeeklyGoal';
 import { DueSteps } from './DueSteps';
@@ -41,6 +45,7 @@ export function ApplicationsPage({
   allowance: readAllowance,
   stepsOpened = false,
   goal,
+  adding,
   now = Date.now,
 }: {
   queue: Live<readonly Lined[] | undefined>;
@@ -64,6 +69,8 @@ export function ApplicationsPage({
   stepsOpened?: boolean;
   /** The weekly goal at the head of the board, kept as it's set. */
   goal?: GoalServices;
+  /** Adding an application by hand, and taking it off again with "Undo". */
+  adding?: Adding;
   now?: () => number;
 }) {
   const lined = useSyncExternalStore(queue.subscribe, queue.value);
@@ -131,6 +138,34 @@ export function ApplicationsPage({
       clearTimeout(timer);
     };
   }, [lined, current]);
+  const [addOpen, setAddOpen] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  // The empty state's line takes focus where the only application, just added, was taken off.
+  const [emptyAgain, setEmptyAgain] = useState(false);
+  const openAdd = () => {
+    setEmptyAgain(false);
+    setAddOpen(true);
+  };
+  // Added: its card takes focus, and "Undo" takes it off again, focus going back to "Add
+  // application", or to the empty state where it was the only one.
+  const added = (record: ApplicationRecord) => {
+    setAddOpen(false);
+    setReturning(record.id);
+    const undo = async () => {
+      const all = board.value();
+      const last = typeof all === 'object' && all.every(({ id }) => id === record.id);
+      try {
+        await adding?.undo(record.id);
+      } catch (error) {
+        logger.error('Applications: an application added by hand wasn’t taken off again', error);
+        showToast({ text: withCode(ERRORS.addUndone), undo });
+        return;
+      }
+      if (last) setEmptyAgain(true);
+      else addButton.current?.focus();
+    };
+    showToast({ text: `Added to ${STAGE_NAMES[record.stage]}.`, undo });
+  };
   const opened = open !== undefined;
   // With nothing queued, whether the page is empty waits on the board.
   const loading = lined === undefined || (lined.length === 0 && cards === undefined);
@@ -167,6 +202,10 @@ export function ApplicationsPage({
                 no applications <Highlighter size="title">yet.</Highlighter>
               </>
             }
+            {...(adding === undefined
+              ? {}
+              : { action: { label: 'add an application', onPress: openAdd } })}
+            focus={emptyAgain}
           >
             every application fillfree helps with lands here, and you can add your own.
           </EmptyState>
@@ -195,9 +234,21 @@ export function ApplicationsPage({
               returning={returning}
               onReturned={returned}
               {...(goal === undefined ? {} : { goal })}
+              {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}
             />
           )}
         </div>
+      )}
+      {adding !== undefined && (
+        <AddApplication
+          isOpen={addOpen}
+          add={adding.add}
+          onAdded={added}
+          onClose={() => {
+            setAddOpen(false);
+          }}
+          now={now}
+        />
       )}
       <Toasts />
     </>
