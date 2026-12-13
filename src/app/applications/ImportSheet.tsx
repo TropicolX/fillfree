@@ -5,6 +5,7 @@ import { logger } from '../../lib/logger';
 import { STAGES, type ApplicationRecord, type Stage } from '../../tracker/record';
 import type { FromFile } from '../../tracker/records-repository';
 import { Button } from '../../ui/components/Button';
+import { Checkbox } from '../../ui/components/Choice';
 import { OverlayActions } from '../../ui/components/Overlay';
 import { Select } from '../../ui/components/Select';
 import { dayWords, STAGE_NAMES } from './board';
@@ -16,6 +17,7 @@ import {
   countLine,
   importWords,
   ordersIn,
+  otherColumns,
   type Part,
   PARTS,
   stageFor,
@@ -98,14 +100,16 @@ export function ImportSheet({
   const [stages, setStages] = useState<Readonly<Record<string, Stage>>>({});
   // Days in numbers read as the browser's language writes them, until the file or they say.
   const [chosenOrder, setOrder] = useState<Order>(() => orderOfLanguage());
+  const [others, setOthers] = useState(true);
   const [today] = useState(now);
   const values = useMemo(() => stageValues(table, columns), [table, columns]);
+  const left = useMemo(() => otherColumns(table, columns), [table, columns]);
   const found = useMemo(() => ordersIn(table, columns), [table, columns]);
   const order = found !== undefined && 'said' in found ? found.said : chosenOrder;
   const asked = found !== undefined && 'asked' in found ? found.asked : undefined;
   const { applications, untitled } = useMemo(
-    () => applicationsIn(table, { columns, stages, stage, order }, today),
-    [table, columns, stages, stage, order, today],
+    () => applicationsIn(table, { columns, stages, stage, order, others }, today),
+    [table, columns, stages, stage, order, others, today],
   );
   // Which are jobs kept already, read again as the links the rows give change.
   const addresses = useMemo(() => applications.map(({ address }) => address), [applications]);
@@ -277,6 +281,22 @@ export function ImportSheet({
               />
             </div>
           </div>
+        </section>
+      )}
+      {left.length > 0 && (
+        <section className={styles['part']} aria-labelledby={`${id}-others`}>
+          <h3 id={`${id}-others`} className={styles['heading']}>
+            Other columns
+          </h3>
+          <Checkbox
+            isSelected={others}
+            onChange={setOthers}
+            isDisabled={running}
+            long
+            description={left.map((at) => table.columns[at]).join(', ')}
+          >
+            Add them to each application’s notes
+          </Checkbox>
         </section>
       )}
       {titled && adding.length > 0 && (

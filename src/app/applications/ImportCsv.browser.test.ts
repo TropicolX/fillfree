@@ -164,6 +164,11 @@ const STAGED =
   'Steward,Brightwater Ports, phone SCREEN\r\n' +
   'Pilot,Northwind Freight,\r\n';
 
+const WIDE =
+  'Title,Salary,Location,Contact\r\n' +
+  'Deck Officer,"$48,000",Port,\r\n' +
+  'Purser,,,Ama Mensah\r\n';
+
 const DATED =
   'Title,Company,Date Applied\r\n' +
   'Deck Officer,Island Lines,03/04/2026\r\n' +
@@ -183,6 +188,8 @@ async function choose(contents: BlobPart, name = 'job-search.csv') {
 
 const sheet = () => page.getByRole('dialog', { name: 'Import applications' });
 const stages = () => sheet().getByRole('region', { name: 'Stages' });
+const others = () =>
+  sheet().getByRole('checkbox', { name: 'Add them to each application’s notes' });
 /** What the first rows say, each its title, company and day, then its stage. */
 const firstRows = () =>
   sheet()
@@ -232,6 +239,7 @@ describe('importing applications from a CSV', () => {
           address: 'https://careers.example.com/deck',
           stage: 'applied',
           sentAt: new Date(2026, 11, 3, 12).getTime(),
+          notes: 'Location: Port',
         },
         { title: 'Purser', company: 'Harbourline', stage: 'applied' },
       ],
@@ -400,6 +408,38 @@ describe('importing applications from a CSV', () => {
       new Date(2026, 3, 3, 12).getTime(),
       new Date(2026, 3, 13, 12).getTime(),
     ]);
+  });
+
+  it('adds the columns no part takes to the notes, naming them', async () => {
+    const { asked } = show();
+
+    await choose(WIDE);
+    await expect.element(others()).toBeChecked();
+    await expect
+      .element(
+        sheet()
+          .getByRole('region', { name: 'Other columns' })
+          .getByText('Salary, Location, Contact'),
+      )
+      .toBeVisible();
+    await userEvent.click(sheet().getByRole('button', { name: 'Import 2 applications' }));
+    await expect.element(page.getByText('Imported 2 applications.')).toBeVisible();
+    expect(asked.added[0]?.map(({ notes }) => notes)).toEqual([
+      'Salary: $48,000\nLocation: Port',
+      'Contact: Ama Mensah',
+    ]);
+  });
+
+  it('leaves the other columns out of the notes where they’re left out', async () => {
+    const { asked } = show();
+
+    await choose(WIDE);
+    // Pressed by its words: the box itself is drawn beside them.
+    await userEvent.click(sheet().getByText('Add them to each application’s notes'));
+    await expect.element(others()).not.toBeChecked();
+    await userEvent.click(sheet().getByRole('button', { name: 'Import 2 applications' }));
+    await expect.element(page.getByText('Imported 2 applications.')).toBeVisible();
+    expect(asked.added[0]?.map(({ notes }) => notes)).toEqual([undefined, undefined]);
   });
 
   it('says what it can’t take from a file, and opens nothing', async () => {
