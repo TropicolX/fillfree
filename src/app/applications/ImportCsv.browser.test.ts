@@ -177,6 +177,16 @@ const DATED =
   'Purser,Harbourline,"December 3, 2026 → December 5, 2026"\r\n' +
   'Steward,Brightwater Ports,05/06/2026 9:30\r\n';
 
+/** A sheet template: its title and a line of help above its names, its boxes unticked under. */
+const TEMPLATE =
+  'Job Search Tracker,,,,\r\n' +
+  '"Add a row for each application, then move it along as you hear back.",,,,\r\n' +
+  ',,,,\r\n' +
+  'Company,Position,Status,Date Applied,Link\r\n' +
+  'Island Lines,Deck Officer,Applied,2026-12-03,\r\n' +
+  'Harbourline,Purser,Interviewing,2026-12-08,\r\n' +
+  ',,FALSE,,\r\n';
+
 /** A day as the card says it, in the browser's own language. */
 const applied = (at: number) => dayWords({ day: { sent: true, at } }, NOW);
 const imported = (at: number) => dayWords({ day: { sent: false, at, imported: true } }, NOW);
@@ -447,6 +457,20 @@ describe('importing applications from a CSV', () => {
     await userEvent.click(sheet().getByRole('button', { name: 'Import 2 applications' }));
     await expect.element(page.getByText('Imported 2 applications.')).toBeVisible();
     expect(asked.added[0]?.map(({ notes }) => notes)).toEqual([undefined, undefined]);
+  });
+
+  it('reads a template’s columns by its row of names under its title, passing over the rows above', async () => {
+    show();
+
+    await choose(TEMPLATE);
+    await expect.element(sheet().getByText('From job-search.csv: 2 rows.')).toBeVisible();
+    await expect.element(picker('Job title')).toHaveTextContent('Position: Deck Officer');
+    await expect.element(picker('Company')).toHaveTextContent('Company: Island Lines');
+    await expect.element(picker('Stage')).toHaveTextContent('Status: Applied');
+    expect(firstRows()).toEqual([
+      `Deck OfficerIsland Lines · ${applied(new Date(2026, 11, 3, 12).getTime())}Applied`,
+      `PurserHarbourline · ${applied(new Date(2026, 11, 8, 12).getTime())}Interviewing`,
+    ]);
   });
 
   it('reads the CSV in a zip, as Notion exports one, naming the file picked', async () => {
