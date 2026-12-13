@@ -21,6 +21,7 @@ const card = (id: string, stage: Card['stage'], came: number): Card => ({
   title: 'Fleet Planner',
   day: { sent: false, at: 1 },
   came,
+  due: [],
 });
 
 describe('an application’s card', () => {

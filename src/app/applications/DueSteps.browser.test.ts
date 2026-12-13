@@ -1,0 +1,238 @@
+import { createElement, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import type { ApplicationRecord, Step } from '../../tracker/record';
+import { Toasts } from '../../ui/components/Toast';
+import { shortDay } from '../short-day';
+import { cardOf } from './board';
+import { DueSteps } from './DueSteps';
+import type { ApplicationChanges } from './application-changes';
+
+/*
+ * "Next steps" on the Applications page: the steps due across applications, over records kept in
+ * memory, each change shown again as the board's read would.
+ */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const NOW = new Date(2026, 11, 16, 10).getTime();
+/** A day in December as the page writes it, in the browser's own language. */
+const day = (date: number) => shortDay(new Date(2026, 11, date).getTime(), NOW);
+
+const record = (id: string, over: Partial<ApplicationRecord>): ApplicationRecord => ({
+  id,
+  createdAt: 1,
+  updatedAt: 1,
+  address: `https://jobs.lever.co/northwind/${id}/apply`,
+  title: 'Fleet Planner',
+  stage: 'applied',
+  moves: [],
+  by: 'panel',
+  documents: [],
+  answers: [],
+  notes: '',
+  steps: [],
+  contacts: [],
+  ...over,
+});
+
+const step = (id: string, words: string, due?: string, at = 1): Step => ({
+  id,
+  words,
+  at,
+  ...(due === undefined ? {} : { due }),
+});
+
+const RECORDS = [
+  record('a', {
+    title: 'Harbour Pilot',
+    company: 'Practice Studio',
+    steps: [step('s1', 'Post the signed form', '2026-12-18'), step('s2', 'Ask about the rota')],
+  }),
+  record('b', {
+    title: 'Deck Officer',
+    steps: [
+      step('s3', 'Call the recruiter back', '2026-12-16'),
+      step('s4', 'Write to the captain', '2026-12-15'),
+    ],
+  }),
+];
+
+/**
+ * The section over `first`, its steps changed through a stand-in for the records that fails where
+ * told to; what was asked of it is kept.
+ */
+function show(first: ApplicationRecord[], { failing = false } = {}) {
+  const asked: [string, Step][] = [];
+  let change: (records: ApplicationRecord[]) => void = () => undefined;
+  const host = document.createElement('div');
+  host.style.width = '900px';
+  document.body.append(host);
+  root = createRoot(host);
+  function Shown() {
+    const [records, setRecords] = useState(first);
+    change = setRecords;
+    const changes: Pick<ApplicationChanges, 'replace'> = {
+      replace: (id, _list, item) => {
+        asked.push([id, item as Step]);
+        if (failing)
+          return Promise.reject(new Error('DatabaseClosedError: the database is closed'));
+        setRecords((now) =>
+          now.map((each) =>
+            each.id === id
+              ? {
+                  ...each,
+                  steps: each.steps.map((one) => (one.id === item.id ? (item as Step) : one)),
+                }
+              : each,
+          ),
+        );
+        return Promise.resolve(true);
+      },
+    };
+    return createElement(
+      'div',
+      null,
+      createElement(DueSteps, { cards: records.map((each) => cardOf(each)), now: NOW, changes }),
+      createElement(Toasts),
+    );
+  }
+  flushSync(() => {
+    root?.render(createElement(Shown));
+  });
+  /** The records as another tab changes them, the board reading them again. */
+  const elsewhere = (records: ApplicationRecord[]) => {
+    flushSync(() => {
+      change(records);
+    });
+  };
+  return { asked, elsewhere };
+}
+
+const section = () => page.getByRole('region', { name: 'Next steps' });
+const box = (words: string) => section().getByRole('checkbox', { name: words });
+/** Ticks a step as a person does, by its row: the box itself is drawn, not shown. */
+const tick = (words: string) => {
+  const shown = box(words).element();
+  return userEvent.click(shown.closest('label') ?? shown);
+};
+
+describe('the next steps due across applications', () => {
+  it('lists each step not done with a day, soonest first, with its day and application', async () => {
+    show(RECORDS);
+
+    await expect
+      .element(section().getByRole('listitem').first())
+      .toHaveTextContent(`Write to the captainOverdue since ${day(15)} · Deck Officer`);
+    expect(
+      section()
+        .getByRole('checkbox')
+        .elements()
+        .map((each) => each.closest('li')?.dataset['step']),
+    ).toEqual(['s4', 's3', 's1']);
+    await expect
+      .element(box('Write to the captain'))
+      .toHaveAccessibleDescription(`Overdue since ${day(15)}`);
+    await expect.element(box('Post the signed form')).toHaveAccessibleDescription(`Due ${day(18)}`);
+    await expect
+      .element(section().getByRole('link', { name: 'Harbour Pilot · Practice Studio' }))
+      .toHaveAttribute('href', '#/applications/a');
+    // A step with no day stays on its application's page only.
+    expect(section().getByText('Ask about the rota').elements()).toHaveLength(0);
+  });
+
+  it('keeps one ticked as done, takes it off with a toast, and “Undo” puts it back', async () => {
+    const { asked } = show(RECORDS);
+
+    await tick('Call the recruiter back');
+
+    await expect.element(page.getByText('Next step done.')).toBeVisible();
+    expect(box('Call the recruiter back').elements()).toHaveLength(0);
+    expect(asked[0]?.[0]).toBe('b');
+    expect(asked[0]?.[1]).toMatchObject({ id: 's3', doneAt: expect.any(Number) as number });
+    // The next row takes focus in its place.
+    await expect.element(box('Post the signed form')).toHaveFocus();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+    expect(asked[1]?.[1]).not.toHaveProperty('doneAt');
+  });
+
+  it('takes focus to the one before when the last is ticked', async () => {
+    show(RECORDS);
+
+    await tick('Post the signed form');
+
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+  });
+
+  it('stays once the only one is ticked, saying so, with focus on its heading', async () => {
+    show([record('c', { steps: [step('s5', 'Book the medical', '2026-12-17')] })]);
+
+    await tick('Book the medical');
+
+    await expect.element(section().getByRole('heading', { name: 'Next steps' })).toHaveFocus();
+    await expect.element(section().getByText('Nothing else is due.')).toBeVisible();
+    // "Undo" puts it back in the list, with focus on it.
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(box('Book the medical')).toHaveFocus();
+    expect(section().getByText('Nothing else is due.').elements()).toHaveLength(0);
+  });
+
+  it('shows five, and the rest behind “Show all next steps”', async () => {
+    show([
+      record('d', {
+        steps: Array.from({ length: 7 }, (_, at) =>
+          step(`m${String(at)}`, `Step ${String(at + 1)}`, `2026-12-${String(17 + at)}`),
+        ),
+      }),
+    ]);
+
+    await expect.element(section().getByRole('checkbox').nth(4)).toBeVisible();
+    expect(section().getByRole('checkbox').elements()).toHaveLength(5);
+    await userEvent.click(section().getByRole('button', { name: 'Show all next steps (7)' }));
+    expect(section().getByRole('checkbox').elements()).toHaveLength(7);
+    await userEvent.click(section().getByRole('button', { name: 'Show fewer' }));
+    expect(section().getByRole('checkbox').elements()).toHaveLength(5);
+  });
+
+  it('isn’t there with none due', async () => {
+    show([record('e', { steps: [step('s6', 'Ask about the rota')] })]);
+
+    await expect.element(page.getByText('Ask about the rota')).not.toBeInTheDocument();
+    expect(section().elements()).toHaveLength(0);
+  });
+
+  it('comes once one falls due while the page is open, and stays once it’s ticked', async () => {
+    const none = [record('e', { steps: [step('s6', 'Ask about the rota')] })];
+    const { elsewhere } = show(none);
+
+    elsewhere([record('e', { steps: [step('s6', 'Ask about the rota', '2026-12-19')] })]);
+    await expect.element(box('Ask about the rota')).toBeVisible();
+    await tick('Ask about the rota');
+
+    await expect.element(section().getByText('Nothing else is due.')).toBeVisible();
+  });
+
+  it('says a tick that can’t be kept, with its code, and leaves the step there', async () => {
+    show(RECORDS, { failing: true });
+
+    await tick('Call the recruiter back');
+
+    await expect
+      .element(section().getByText(/fillfree couldn’t save that step\. Try again\./))
+      .toBeVisible();
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(page.getByText('Next step done.').elements()).toHaveLength(0);
+  });
+});
