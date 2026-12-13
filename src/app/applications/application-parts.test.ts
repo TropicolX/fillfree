@@ -104,6 +104,34 @@ describe('what happened to it', () => {
     ]);
   });
 
+  it('says a sending after one was added by hand, the same day or later', () => {
+    const later = at(2) + 60 * 60 * 1000;
+    expect(
+      historyOf({
+        createdAt: at(2),
+        sentAt: later,
+        sentBy: 'agent',
+        byHand: { stage: 'saved' },
+        moves: [],
+      }),
+    ).toEqual([
+      { words: 'Sent by fillfree', at: later },
+      { words: 'Added to Saved', at: at(2) },
+    ]);
+    expect(
+      historyOf({
+        createdAt: at(2),
+        sentAt: later,
+        sentBy: 'person',
+        byHand: { stage: 'saved' },
+        moves: [],
+      }),
+    ).toEqual([
+      { words: 'Applied', at: later },
+      { words: 'Added to Saved', at: at(2) },
+    ]);
+  });
+
   it('shows what it knows for a record kept before moves were', () => {
     expect(historyOf({ createdAt: at(12), sentAt: at(9), moves: [] })).toEqual([
       { words: 'Sent by fillfree', at: at(9) },

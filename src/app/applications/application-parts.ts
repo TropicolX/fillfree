@@ -42,8 +42,9 @@ export interface Happened {
 /**
  * What happened to it, the latest first: each move, its sending, and its saving. A move to
  * Applied that marked it sent says so itself, so its sending isn't said again; one kept as it
- * was sent was never saved first. One added by hand was added, at its stage, not saved, and its
- * sending is said where it was another day. A record kept before moves were kept has none.
+ * was sent was never saved first. One added by hand was added, at its stage, not saved; the day it
+ * was sent as it was added is said where it was another, and any sending after as any is. A
+ * record kept before moves were kept has none.
  */
 export function historyOf(
   record: Pick<ApplicationRecord, 'createdAt' | 'moves' | 'sentAt' | 'sentBy' | 'byHand'>,
@@ -52,8 +53,13 @@ export function historyOf(
   const saidByAMove = moves.some(({ to, at }) => to === 'applied' && at === sentAt);
   // Kept as it went, as one sent by hand with no record is: never saved first.
   const keptAsSent = sentAt === createdAt;
+  // Sent as it was added, on the day it was added: the add says it. A day given as it was added
+  // is at or before its adding; a sending after it is said as any is.
   const sentAsAdded =
-    byHand !== undefined && sentAt !== undefined && dayOf(sentAt) === dayOf(createdAt);
+    byHand !== undefined &&
+    sentAt !== undefined &&
+    sentAt <= createdAt &&
+    dayOf(sentAt) === dayOf(createdAt);
   const first: Happened[] =
     byHand === undefined
       ? keptAsSent
