@@ -6,7 +6,8 @@ import type { KeptInterview } from './kept-interviews';
  * Which application a calendar's event is an interview for (SPEC 4.12; DESIGN 7, "Interviews"),
  * found by code alone: one past Saved where one of its contacts is in the event, by email; else
  * one whose company the event names, as whole words. Where two fit, the one whose job title it
- * names, else the one moved last. Nothing of the calendar goes to any AI.
+ * names, else the one moved last. One that names none but whose title says it's an interview is
+ * kept with no application, for "Not on your board". Nothing of the calendar goes to any AI.
  */
 
 /** What of an application finding its interviews reads. */
@@ -72,12 +73,23 @@ export function interviewFor<T extends Matched>(
   );
 }
 
+/**
+ * Words an event's title says it's an interview with, as whole words, case aside. Only its title:
+ * a call's invite fills its notes with "share your screen".
+ */
+const SAYS_ONE =
+  /(?<![\p{L}\p{N}])(?:interview|screen|screening|onsite|panel|assessment)(?![\p{L}\p{N}])/iu;
+
+/** Whether an event's title says it's an interview. */
+export const saysInterview = (title: string): boolean => SAYS_ONE.test(title);
+
 /** The most people kept of one interview: a panel is a few, an all-hands isn't an interview. */
 const MOST_PEOPLE = 100;
 
 /**
- * The interviews in what a calendar says, each with its application, as they're kept: only what
- * a card shows. `own` is the person's own email addresses, left out of who's in each.
+ * The interviews in what a calendar says, each with its application where one fits, as they're
+ * kept: only what a card shows. `own` is the person's own email addresses, left out of who's in
+ * each.
  */
 export function interviewsIn(
   calendarId: string,
@@ -87,7 +99,7 @@ export function interviewsIn(
 ): Omit<KeptInterview, 'foundAt'>[] {
   return read.events.flatMap((event) => {
     const application = interviewFor(event, applications, own);
-    if (application === undefined) return [];
+    if (application === undefined && !saysInterview(event.title)) return [];
     const people = [
       ...new Set(event.people.map(({ email }) => email.toLowerCase().slice(0, 320))),
     ].filter((email) => !own.has(email));
@@ -95,7 +107,7 @@ export function interviewsIn(
       {
         uid: event.uid.slice(0, 1000),
         calendarId,
-        recordId: application.id,
+        ...(application === undefined ? {} : { recordId: application.id }),
         title: event.title.slice(0, 1000),
         start: event.start,
         end: event.end,

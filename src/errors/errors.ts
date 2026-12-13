@@ -408,6 +408,18 @@ export const ERRORS = {
       'The interviews found in their calendars, or the applications they’re on, couldn’t be read, to show the Interviews page.',
     words: 'fillfree couldn’t read your interviews. Reload the page to try again.',
   },
+  interviewUndismissed: {
+    code: 'E174',
+    cause:
+      '“Not an interview” was pressed on an event under “Not on your board”, on the Interviews page, and it wasn’t kept as dismissed, so it stays.',
+    words: 'fillfree couldn’t dismiss it. Try again.',
+  },
+  interviewUnreturned: {
+    code: 'E175',
+    cause:
+      'Undoing “Not an interview”, on the Interviews page, didn’t put the event back under “Not on your board”.',
+    words: 'fillfree couldn’t put that event back. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

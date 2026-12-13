@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { Contact } from '../../tracker/record';
 import { ButtonLink } from '../../ui/components/Button';
@@ -48,16 +49,19 @@ export function Interviews({
  * their call's.
  */
 export function InterviewCard({
-  interview: { start, end, title, place, call, people },
+  interview: { uid, start, end, title, place, call, people },
   contacts,
   now,
   application,
+  more,
 }: {
   interview: KeptInterview;
   contacts: readonly Contact[];
   now: number;
   /** The application it's on, named under when it is, as a link to its page, off that page. */
   application?: Pick<Card, 'id' | 'title' | 'company'>;
+  /** What else it offers, after "Join the call" and in a row with it: "Not an interview". */
+  more?: ReactNode;
 }) {
   const over = end <= now;
   const soon = over ? undefined : soonWords(start, now);
@@ -65,8 +69,13 @@ export function InterviewCard({
   const join = over ? undefined : (webAddress(call) ?? placeAddress);
   const where = placeAddress === undefined ? place.trim() : '';
   const who = withWords(people, contacts);
+  const joining = join !== undefined && (
+    <ButtonLink variant="link" href={join} target="_blank" rel="noreferrer">
+      Join the call
+    </ButtonLink>
+  );
   return (
-    <li className={styles['interview']}>
+    <li className={styles['interview']} data-interview={uid}>
       <p className={styles['interviewWhen']}>
         {soon === undefined ? '' : `${soon} · `}
         {timeWords(start, end, now)}
@@ -79,10 +88,13 @@ export function InterviewCard({
       {title.trim() !== '' && <p className={styles['interviewTitle']}>{title}</p>}
       {where !== '' && <p className={styles['body']}>{where}</p>}
       {who !== '' && <p className={styles['body']}>{who}</p>}
-      {join !== undefined && (
-        <ButtonLink variant="link" href={join} target="_blank" rel="noreferrer">
-          Join the call
-        </ButtonLink>
+      {more === undefined ? (
+        joining
+      ) : (
+        <div className={styles['interviewActions']}>
+          {joining}
+          {more}
+        </div>
       )}
     </li>
   );

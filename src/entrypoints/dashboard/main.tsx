@@ -359,6 +359,7 @@ async function start() {
       calendars: () => settings.get('calendars'),
     }),
     readCalendars: readAsItOpens(calendarsHere),
+    interviewDismissals: new KeptInterviews(getDb()),
     boardMoves: new RecordsRepository(getDb()),
     applicationChanges: new RecordsRepository(getDb()),
     // The stories kept, newest first, read again as more are kept (in the side panel too).

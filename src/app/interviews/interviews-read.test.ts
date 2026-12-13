@@ -49,7 +49,7 @@ const shown = (read: InterviewsRead | 'unread' | undefined) =>
     : read;
 
 describe('the Interviews page’s interviews', () => {
-  it('are each with its application, named as its card is, read again as more are found, leaving off one whose application is gone', async () => {
+  it('are each with its application, named as its card is, read again as more are found, leaving off one whose application is gone and keeping apart those on none', async () => {
     const db = new AppDb(crypto.randomUUID());
     opened.push(db);
     const jobs = new JobsRepository(db);
@@ -99,9 +99,15 @@ describe('the Interviews page’s interviews', () => {
     await settings.set('calendars', [
       { id: 'calendar-1', site: 'calendar.google.com', shown: 'Ama', addedAt: NOW },
     ]);
+    const { recordId: _none, ...screen } = interview('screen', '');
     await kept.keep(
       'calendar-1',
-      [interview('one', fleet.id), interview('two', pilot.id), interview('gone', 'deleted')],
+      [
+        interview('one', fleet.id),
+        interview('two', pilot.id),
+        interview('gone', 'deleted'),
+        screen,
+      ],
       0,
       Infinity,
       NOW,
@@ -118,7 +124,8 @@ describe('the Interviews page’s interviews', () => {
         { uid: 'two', title: 'Harbour Pilot', company: undefined, contacts: [] },
       ]);
     });
-    expect(view.value()).toMatchObject({ calendars: 1 });
+    // One whose title only says it's an interview is on no application, apart.
+    expect(view.value()).toMatchObject({ unplaced: [{ ...screen, foundAt: NOW }], calendars: 1 });
     stop();
   });
 
@@ -147,7 +154,7 @@ describe('the Interviews page’s interviews', () => {
     ]);
     failing = false;
     await vi.waitFor(() => {
-      expect(view.value()).toEqual({ listed: [], calendars: 0 });
+      expect(view.value()).toEqual({ listed: [], unplaced: [], calendars: 0 });
     });
     stop();
   });

@@ -137,6 +137,41 @@ describe('every interview kept', () => {
   });
 });
 
+describe('“Not an interview”', () => {
+  it('shows it nowhere, keeps it so through later reads, and “Undo” shows it again', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    const one = interview('calendar-1', 'one', NOW);
+    const off = (({ recordId: _none, ...rest }) => rest)(interview('calendar-1', 'off', NOW));
+    await kept.keep('calendar-1', [one, off], 0, Infinity, NOW - HOUR);
+
+    expect(await kept.dismiss('one')).toBe(true);
+    expect(await kept.dismiss('off')).toBe(true);
+    expect(await kept.all()).toEqual([]);
+    expect(await kept.forRecord('record-1')).toEqual([]);
+
+    // Read again, it stays dismissed, kept from when it was first found, and isn't counted.
+    const later = { ...one, start: NOW + HOUR, end: NOW + 2 * HOUR };
+    expect(await kept.keep('calendar-1', [later, off], 0, Infinity, NOW)).toBe(0);
+    expect(await kept.all()).toEqual([]);
+    expect(await db.interviews.get('one')).toMatchObject({
+      start: NOW + HOUR,
+      foundAt: NOW - HOUR,
+      dismissed: true,
+    });
+
+    await kept.undismiss('one');
+    expect(await kept.forRecord('record-1')).toEqual([{ ...later, foundAt: NOW - HOUR }]);
+    expect(await kept.keep('calendar-1', [later, off], 0, Infinity, NOW)).toBe(1);
+  });
+
+  it('says so where it’s gone, as a read took it off meanwhile', async () => {
+    const kept = new KeptInterviews(fresh());
+
+    expect(await kept.dismiss('gone')).toBe(false);
+  });
+});
+
 describe('finding a calendar’s interviews', () => {
   it('matches its events to the applications on the board, leaving the person out of who’s in them', async () => {
     const db = fresh();
@@ -193,14 +228,24 @@ describe('finding a calendar’s interviews', () => {
             notes: '',
             people: [],
           },
+          {
+            uid: 'three',
+            title: 'Phone screen',
+            start: NOW,
+            end: NOW + HOUR,
+            place: '',
+            notes: '',
+            people: [],
+          },
         ],
       },
       0,
       Infinity,
     );
 
-    expect(found).toBe(1);
-    expect(await db.interviews.toArray()).toEqual([
+    expect(found).toBe(2);
+    const rows = await db.interviews.orderBy('uid').toArray();
+    expect(rows[0]).toEqual(
       expect.objectContaining({
         uid: 'one',
         calendarId: 'calendar-1',
@@ -208,6 +253,38 @@ describe('finding a calendar’s interviews', () => {
         people: ['ato.kwarteng@harbourline.example'],
         foundAt: NOW,
       }),
+    );
+    // One that says it's an interview, on no application.
+    expect(rows.map(({ uid, recordId }) => [uid, recordId])).toEqual([
+      ['one', 'record-1'],
+      ['three', undefined],
     ]);
+  });
+
+  it('counts what it kept but those dismissed', async () => {
+    const kept = new KeptInterviews(fresh());
+    const find = finding({
+      records: { list: () => Promise.resolve([]) },
+      profiles: { list: () => Promise.resolve([]) },
+      kept,
+      now: () => NOW,
+    });
+    const read = {
+      name: 'Calendar',
+      busyOnly: false,
+      events: ['Phone screen', 'Panel interview'].map((title) => ({
+        uid: title,
+        title,
+        start: NOW,
+        end: NOW + HOUR,
+        place: '',
+        notes: '',
+        people: [],
+      })),
+    };
+    expect(await find('calendar-1', read, 0, Infinity)).toBe(2);
+    await kept.dismiss('Phone screen');
+
+    expect(await find('calendar-1', read, 0, Infinity)).toBe(1);
   });
 });

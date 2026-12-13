@@ -23,6 +23,8 @@ export interface Listed {
 
 export interface InterviewsRead {
   listed: readonly Listed[];
+  /** Those whose title only says they're interviews, on no application ("Not on your board"). */
+  unplaced: readonly KeptInterview[];
   /** How many calendars they've added. */
   calendars: number;
 }
@@ -36,8 +38,8 @@ export interface InterviewsReadDeps {
 }
 
 /**
- * Every interview kept, with its application. One whose application is gone (deleted since, or
- * not readable) is left out: there's nothing to name it by or open.
+ * Every interview kept, with its application, and those on none. One whose application is gone
+ * (deleted since, or not readable) is left out: there's nothing to name it by or open.
  */
 export async function readInterviews({
   kept,
@@ -46,7 +48,7 @@ export async function readInterviews({
   calendars,
 }: InterviewsReadDeps): Promise<InterviewsRead> {
   const [interviews, added] = await Promise.all([kept.all(), calendars()]);
-  const ids = [...new Set(interviews.map(({ recordId }) => recordId))];
+  const ids = [...new Set(interviews.flatMap(({ recordId }) => recordId ?? []))];
   const named = new Map(
     (
       await Promise.all(
@@ -63,10 +65,11 @@ export async function readInterviews({
     ).flat(),
   );
   const listed = interviews.flatMap((interview) => {
-    const on = named.get(interview.recordId);
+    const on = interview.recordId === undefined ? undefined : named.get(interview.recordId);
     return on === undefined ? [] : [{ interview, ...on }];
   });
-  return { listed, calendars: added.length };
+  const unplaced = interviews.filter(({ recordId }) => recordId === undefined);
+  return { listed, unplaced, calendars: added.length };
 }
 
 /**
