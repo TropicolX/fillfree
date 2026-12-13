@@ -70,6 +70,11 @@ function panel({ failing = false } = {}) {
       said.set(tabId, { address, ...(sent as object) });
       return Promise.resolve();
     },
+    forget: (tabId: number) => {
+      if (failing) return Promise.reject(new Error('QuotaExceededError: session storage is full'));
+      said.delete(tabId);
+      return Promise.resolve();
+    },
   };
 }
 
@@ -141,6 +146,30 @@ describe('the person’s own sends', () => {
     expect(kept.said.get(7)).toEqual({ address: FORM, id: 'r1', was: 'unsent' });
   });
 
+  it('clears the panel’s line at the next press, so a send kept before shows none', async () => {
+    let was: 'none' | 'sent' = 'none';
+    const said = panel();
+    const answer = handSends({
+      area: storage().area,
+      records: {
+        sentByHand: () =>
+          Promise.resolve({ record: { id: was === 'none' ? 'r1' : 'r2' } as never, was }),
+      },
+      sents: said,
+    });
+    const thanked = { tab: { id: 7, url: THANKS }, url: THANKS };
+    await answer.pressedSend(PRESS, inTab(7));
+    await answer.sawSent({}, thanked);
+    expect(said.said.get(7)).toEqual({ address: THANKS, id: 'r1', was: 'none' });
+
+    // Another job on the same board, sent before, thanked at the same address.
+    was = 'sent';
+    await answer.pressedSend({ ...PRESS, title: 'Deck Officer' }, inTab(7));
+    expect(said.said.size).toBe(0);
+    await answer.sawSent({}, thanked);
+    expect(said.said.size).toBe(0);
+  });
+
   it('keeps nothing where no press came before, or the wait is up, or there’s no tab', async () => {
     let now = 1_000;
     const { area } = storage();
@@ -159,7 +188,7 @@ describe('the person’s own sends', () => {
     expect(said.said.size).toBe(0);
   });
 
-  it('logs a press, a send or the panel’s line that couldn’t be kept, with its cause', async () => {
+  it('logs a press, a send or the panel’s line not kept or cleared, with its cause', async () => {
     const logged: { level: LogLevel; message: string; details: unknown[] }[] = [];
     restore = setLogSink((level, message, details) => logged.push({ level, message, details }));
     const failingArea = handSends({
@@ -187,12 +216,14 @@ describe('the person’s own sends', () => {
     expect(logged.map(({ level, message }) => [level, message])).toEqual([
       ['warn', 'Sent by hand: the press wasn’t kept for its tab'],
       ['warn', 'Sent by hand: the application wasn’t kept as sent'],
+      ['warn', 'Sent by hand: the side panel’s last line wasn’t cleared for its tab'],
       ['warn', 'Sent by hand: the side panel’s line wasn’t kept for its tab'],
     ]);
     // Each with its cause, as the browser gave it.
     expect(JSON.stringify(logged[0]?.details)).toMatch(/QuotaExceeded/);
     expect(JSON.stringify(logged[1]?.details)).toMatch(/DatabaseClosed/);
     expect(JSON.stringify(logged[2]?.details)).toMatch(/QuotaExceeded/);
+    expect(JSON.stringify(logged[3]?.details)).toMatch(/QuotaExceeded/);
     // The application is kept all the same.
     expect(sends.sent).toEqual([PRESS]);
   });

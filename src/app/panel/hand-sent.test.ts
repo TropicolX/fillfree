@@ -15,7 +15,11 @@ function session() {
       for (const listener of listeners) listener(Object.keys(items));
       return Promise.resolve();
     },
-    remove: () => Promise.resolve(),
+    remove: (key) => {
+      Reflect.deleteProperty(kept, key);
+      for (const listener of listeners) listener([key]);
+      return Promise.resolve();
+    },
   };
   const changes: SessionChanges = (heard) => {
     listeners.add(heard);
@@ -57,7 +61,7 @@ describe('applications sent by hand, as the side panel says them', () => {
     expect(await sents.shownAt(10, 'not an address')).toBeUndefined();
   });
 
-  it('tells a tab’s watcher when its own changes, and stops when told', async () => {
+  it('tells a tab’s watcher when its own changes or goes, and stops when told', async () => {
     const { area, changes } = session();
     const sents = handSentsIn(area, changes);
     let heard = 0;
@@ -67,10 +71,12 @@ describe('applications sent by hand, as the side panel says them', () => {
 
     await sents.set(8, THANKS, { id: 'r2', was: 'none' });
     await sents.set(7, THANKS, { id: 'r1', was: 'none' });
+    await sents.forget(7);
+    expect(await sents.shownAt(7, THANKS)).toBeUndefined();
     stop();
     await sents.set(7, THANKS, { id: 'r1', was: 'none' });
 
-    expect(heard).toBe(1);
+    expect(heard).toBe(2);
   });
 
   it('beside the tabs, asks the browser the tab’s address, and gives none for a tab that’s gone', async () => {

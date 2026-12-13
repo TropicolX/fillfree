@@ -42,7 +42,7 @@ export function handSends({
 }: {
   area: HandSendStorage;
   records: Pick<RecordsRepository, 'sentByHand'>;
-  sents: Pick<HandSents, 'set'>;
+  sents: Pick<HandSents, 'set' | 'forget'>;
   now?: () => number;
 }): Handlers<typeof HandSends> {
   /** The press in the sender's tab, while its pages are still watched. */
@@ -60,6 +60,13 @@ export function handSends({
         await area.set({ [keyOf(tab.id)]: { ...press, at: now() } });
       } catch (error) {
         logger.warn('Sent by hand: the press wasn’t kept for its tab', error);
+      }
+      // The panel's line beside the tab was for the send before, whether or not this one is
+      // kept as new: a board that thanks every applicant at one address would show it again.
+      try {
+        await sents.forget(tab.id);
+      } catch (error) {
+        logger.warn('Sent by hand: the side panel’s last line wasn’t cleared for its tab', error);
       }
       return undefined;
     },

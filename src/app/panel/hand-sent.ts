@@ -40,6 +40,8 @@ export interface HandSents {
   set: (tabId: number, address: string, sent: HandSent) => Promise<void>;
   /** The application sent by hand in a tab, while `address`, the tab's now, is the same page. */
   shownAt: (tabId: number, address: string | undefined) => Promise<HandSent | undefined>;
+  /** Forgets the application kept for a tab, as a new send there begins. */
+  forget: (tabId: number) => Promise<void>;
   /** Calls `heard` whenever what's kept for a tab changes. Returns how to stop. */
   watch: (tabId: number, heard: () => void) => () => void;
 }
@@ -56,6 +58,7 @@ export function handSentsIn(area: MenuSaveStorage, changes: SessionChanges): Han
       if (now === undefined || now !== pageAt(kept.data.address)) return undefined;
       return { id: kept.data.id, was: kept.data.was };
     },
+    forget: (tabId) => area.remove(keyOf(tabId)),
     watch: (tabId, heard) =>
       changes((keys) => {
         if (keys.includes(keyOf(tabId))) heard();
