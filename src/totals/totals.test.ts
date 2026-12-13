@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
-import { onFromInstall } from './on';
 import { type Counted, Totals } from './totals';
 
 /* The day's totals, counted over a database of their own. */
@@ -63,10 +62,12 @@ describe('the day’s totals', () => {
     expect(await db.totals.count()).toBe(0);
   });
 
-  it('are on from install in Chrome and Edge, and off in Firefox', () => {
-    expect(onFromInstall('chrome')).toBe(true);
-    expect(onFromInstall('edge')).toBe(true);
-    expect(onFromInstall('firefox')).toBe(false);
+  it('count from install in Chrome’s and Edge’s builds, and nothing in Firefox’s', async () => {
+    const db = fresh();
+    for (const build of ['chrome', 'edge', 'firefox']) {
+      await new Totals(db, { now: () => LATE, build }).count('offers');
+    }
+    expect(await db.totals.get('2026-12-13')).toEqual({ day: '2026-12-13', counts: { offers: 2 } });
   });
 
   it('keeps nothing but what’s on its list, logging what it refused', async () => {

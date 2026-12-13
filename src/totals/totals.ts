@@ -4,6 +4,7 @@ import { dayOf } from '../app/applications/next-steps';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
+import { countedHere } from './on';
 
 /**
  * The anonymous daily totals (SPEC 2.9), counted on the device a day at a time. What's counted is
@@ -23,22 +24,27 @@ export type DayTotals = z.infer<typeof DayTotals>;
 
 export interface TotalsOptions {
   now?: () => number;
+  /** The browser fillfree was built for; its own build's where it isn't said. */
+  build?: string;
 }
 
 export class Totals {
   private readonly now: () => number;
+  private readonly build: string | undefined;
 
   constructor(
     private readonly db: AppDb,
-    { now = Date.now }: TotalsOptions = {},
+    { now = Date.now, build }: TotalsOptions = {},
   ) {
     this.now = now;
+    this.build = build;
   }
 
   /**
-   * Adds `by` to what's counted today, while the totals are on; nothing while they're off. Made
-   * inside a wider change, it's counted once that change is kept, and not where it isn't. A count
-   * that can't be kept is logged and never thrown, so what it counts goes on as it would.
+   * Adds `by` to what's counted today, while the totals are on; nothing while they're off, or in
+   * a build that doesn't count them. Made inside a wider change, it's counted once that change is
+   * kept, and not where it isn't. A count that can't be kept is logged and never thrown, so what
+   * it counts goes on as it would.
    */
   async count(counted: Counted, by = 1): Promise<void> {
     // Dexie types it as always there, but it's null outside a transaction.
@@ -54,7 +60,8 @@ export class Totals {
 
   private async keep(counted: Counted, by: number): Promise<void> {
     try {
-      if (by === 0 || !(await new SettingsRepository(this.db).get('totalsOn'))) return;
+      if (by === 0 || !countedHere(this.build)) return;
+      if (!(await new SettingsRepository(this.db).get('totalsOn'))) return;
       const day = dayOf(this.now());
       const { totals } = this.db;
       await this.db.transaction('rw', totals, async () => {
