@@ -197,6 +197,30 @@ describe('“Which application?”', () => {
     expect(await kept.forRecord('record-2')).toEqual([]);
   });
 
+  it('moves it from the one it’s on to another, and “Undo” puts it back as it was', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await db.records.bulkPut([{ id: 'record-1' }, { id: 'record-2' }] as never);
+    const found = interview('calendar-1', 'found', NOW);
+    await kept.keep('calendar-1', [found], 0, Infinity, NOW);
+    const was = await db.interviews.get('found');
+
+    expect(await kept.choose('found', 'record-2')).toBe(true);
+    expect(await db.interviews.get('found')).toMatchObject({ recordId: 'record-2', chosen: true });
+
+    await kept.unchoose('found', { recordId: 'record-1' });
+    expect(await db.interviews.get('found')).toEqual(was);
+    // The finder's again: a read that matches it elsewhere moves it.
+    await kept.keep('calendar-1', [{ ...found, recordId: 'record-2' }], 0, Infinity, NOW);
+    expect((await db.interviews.get('found'))?.recordId).toBe('record-2');
+    // Chosen, moved, and moved back: it's the person's choice still.
+    await kept.choose('found', 'record-1');
+    await kept.choose('found', 'record-2');
+    await kept.unchoose('found', { recordId: 'record-1', chosen: true });
+    await kept.keep('calendar-1', [{ ...found, recordId: 'record-2' }], 0, Infinity, NOW);
+    expect(await db.interviews.get('found')).toMatchObject({ recordId: 'record-1', chosen: true });
+  });
+
   it('leaves it to the finder again once the application chosen is gone', async () => {
     const db = fresh();
     const kept = new KeptInterviews(db);

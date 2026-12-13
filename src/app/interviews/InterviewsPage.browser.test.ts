@@ -709,3 +709,244 @@ describe('“Which application?”', () => {
     await expect.element(whichOf('Phone screen')).toHaveFocus();
   });
 });
+
+/**
+ * Interviews on the board as a store keeps them: another chosen in "Which application?" moves one
+ * there, as the store's read would, and "Undo" puts it back where it was. Each change kept is
+ * noted in `done` with the application it's on after; `fail` says how many of each fail first.
+ */
+function onTheBoard(
+  listed: readonly Listed[],
+  {
+    applications = [],
+    fail = {},
+  }: {
+    applications?: readonly Named[];
+    fail?: Partial<Record<keyof InterviewChanges, number>>;
+  } = {},
+) {
+  const failing = { ...fail };
+  const known = [...applications, ...listed.map(({ application }) => application)];
+  const on = new Map(listed.map(({ interview, application }) => [interview.uid, application]));
+  const gone = new Set<string>();
+  const read = (): InterviewsRead => ({
+    listed: listed.flatMap((each) => {
+      const application = on.get(each.interview.uid);
+      return application === undefined || gone.has(each.interview.uid)
+        ? []
+        : [{ ...each, interview: { ...each.interview, recordId: application.id }, application }];
+    }),
+    unplaced: [],
+    applications: [...applications],
+    calendars: 1,
+  });
+  const found = changing(read());
+  const done: string[] = [];
+  const move = (name: keyof InterviewChanges, uid: string, recordId: string | undefined) => {
+    const left = failing[name] ?? 0;
+    if (left > 0) {
+      failing[name] = left - 1;
+      return Promise.reject(new Error(`The database closed (${name}).`));
+    }
+    const application = known.find(({ id }) => id === recordId);
+    if (application !== undefined) on.set(uid, application);
+    done.push(`${name} ${uid} ${String(recordId)}`);
+    found.set(read());
+    return Promise.resolve();
+  };
+  const changes: InterviewChanges = {
+    ...UNUSED,
+    choose: (uid, recordId) => move('choose', uid, recordId).then(() => true),
+    unchoose: (uid, was) => move('unchoose', uid, was?.recordId),
+  };
+  /** A read that takes one off, as one cancelled in their calendar. */
+  const cancel = (uid: string) => {
+    gone.add(uid);
+    found.set(read());
+  };
+  /** A read that has it again. */
+  const restore = (uid: string) => {
+    gone.delete(uid);
+    found.set(read());
+  };
+  return { live: found.live, changes, done, cancel, restore };
+}
+
+const changeOf = (title: string) =>
+  page.getByRole('button', { name: `Change application: ${title}`, exact: true });
+const which = () => page.getByRole('button', { name: /Which application\?/ });
+const options = () =>
+  page
+    .getByRole('option')
+    .elements()
+    .map((each) => each.textContent);
+
+describe('“Change application”', () => {
+  it('opens “Which application?” on its card, its list open, set to the one it’s on, and isn’t there with nowhere else to go', async () => {
+    const found = changing({
+      listed: [TOMORROW, YESTERDAY],
+      unplaced: [],
+      applications: [HARBOUR, FLEET],
+      calendars: 1,
+    });
+    show(found.live);
+
+    expect(which().elements()).toHaveLength(0);
+    await changeOf('Northwind Freight: Fleet Planner interview').click();
+    expect(options()).toEqual(['Harbour Pilot', 'Fleet Planner · Northwind Freight']);
+    await expect
+      .element(page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(
+      part('Coming up')
+        .getByRole('listitem')
+        .getByRole('button', { name: /Which application\?/ })
+        .elements(),
+    ).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+
+    // Only Fleet Planner offered: the card on it has nowhere to go, and the one on Harbour
+    // Pilot, as one in Saved, is offered its own first.
+    found.set({ listed: [TOMORROW, YESTERDAY], unplaced: [], applications: [FLEET], calendars: 1 });
+    await expect
+      .element(changeOf('Northwind Freight: Fleet Planner interview'))
+      .not.toBeInTheDocument();
+    await changeOf('Intro call').click();
+    expect(options()).toEqual(['Harbour Pilot', 'Fleet Planner · Northwind Freight']);
+  });
+
+  it('moves it to another chosen, the card naming it with focus on its link, and “Undo” puts it back with focus on “Change application”', async () => {
+    const store = onTheBoard([TOMORROW, YESTERDAY], { applications: [HARBOUR, FLEET] });
+    show(store.live, { changes: store.changes });
+
+    await changeOf('Northwind Freight: Fleet Planner interview').click();
+    await page.getByRole('option', { name: 'Harbour Pilot' }).click();
+    expect(store.done).toEqual(['choose tomorrow a2']);
+    await expect.element(toasts()).toHaveTextContent('Moved to Harbour Pilot.Undo');
+    const card = part('Coming up').getByRole('listitem');
+    await expect.element(card.getByRole('link', { name: 'Harbour Pilot' })).toHaveFocus();
+    expect(which().elements()).toHaveLength(0);
+
+    await toasts().getByRole('button', { name: 'Undo' }).click();
+    expect(store.done).toEqual(['choose tomorrow a2', 'unchoose tomorrow a1']);
+    await expect
+      .element(card.getByRole('link', { name: 'Fleet Planner · Northwind Freight' }))
+      .toBeVisible();
+    await expect.element(changeOf('Northwind Freight: Fleet Planner interview')).toHaveFocus();
+  });
+
+  it('takes the field away where the list closes without another chosen, focus back on “Change application”', async () => {
+    const store = onTheBoard([TOMORROW, YESTERDAY], { applications: [HARBOUR, FLEET] });
+    show(store.live, { changes: store.changes });
+
+    await changeOf('Northwind Freight: Fleet Planner interview').click();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(which()).not.toBeInTheDocument();
+    await expect.element(changeOf('Northwind Freight: Fleet Planner interview')).toHaveFocus();
+
+    await changeOf('Intro call').click();
+    await page.getByRole('option', { name: 'Harbour Pilot' }).click();
+    await expect.element(which()).not.toBeInTheDocument();
+    await expect.element(changeOf('Intro call')).toHaveFocus();
+    expect(store.done).toEqual([]);
+    expect(toasts().elements()).toHaveLength(0);
+  });
+
+  it('says so under its part where it can’t be moved, the card staying, and logs why', async () => {
+    const store = onTheBoard([TOMORROW, YESTERDAY], {
+      applications: [HARBOUR, FLEET],
+      fail: { choose: 1 },
+    });
+    show(store.live, { changes: store.changes });
+
+    await changeOf('Northwind Freight: Fleet Planner interview').click();
+    await page.getByRole('option', { name: 'Harbour Pilot' }).click();
+    await expect
+      .element(part('Coming up').getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t move it to that application. Try again.');
+    await expectReportIt('E178', 'interviews');
+    expect(part('Past').getByRole('alert').elements()).toHaveLength(0);
+    await expect.element(changeOf('Northwind Freight: Fleet Planner interview')).toHaveFocus();
+    await expect
+      .element(part('Coming up').getByRole('link', { name: 'Fleet Planner · Northwind Freight' }))
+      .toBeVisible();
+    expect(toasts().elements()).toHaveLength(0);
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: an interview couldn’t be moved to another application',
+      cause: 'The database closed (choose).',
+    });
+
+    await changeOf('Northwind Freight: Fleet Planner interview').click();
+    await page.getByRole('option', { name: 'Harbour Pilot' }).click();
+    await expect.element(toasts()).toHaveTextContent('Moved to Harbour Pilot.Undo');
+    // Kept, and what was said goes with it.
+    expect(part('Coming up').getByRole('alert').elements()).toHaveLength(0);
+  });
+
+  it('says so in a toast where “Undo” can’t move it back, and “Undo” tries again', async () => {
+    const store = onTheBoard([YESTERDAY], {
+      applications: [HARBOUR, FLEET],
+      fail: { unchoose: 1 },
+    });
+    show(store.live, { changes: store.changes });
+
+    await changeOf('Intro call').click();
+    await page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }).click();
+    await toasts().getByRole('button', { name: 'Undo' }).click();
+    await expect
+      .element(toasts())
+      .toHaveTextContent('fillfree couldn’t move it back. Try again. Code E179.Undo');
+    expect(store.done).toEqual(['choose yesterday a1']);
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: a moved interview couldn’t be moved back',
+      cause: 'The database closed (unchoose).',
+    });
+
+    await toasts().getByRole('button', { name: 'Undo' }).click();
+    expect(store.done).toEqual(['choose yesterday a1', 'unchoose yesterday a2']);
+    await expect.element(changeOf('Intro call')).toHaveFocus();
+  });
+
+  it('says nothing where it was gone already, as a read took it off, focus on the page’s first heading', async () => {
+    const found = changing({
+      listed: [TOMORROW, YESTERDAY],
+      unplaced: [],
+      applications: [HARBOUR, FLEET],
+      calendars: 1,
+    });
+    const choose = vi.fn<InterviewChanges['choose']>(() => {
+      found.set({
+        listed: [YESTERDAY],
+        unplaced: [],
+        applications: [HARBOUR, FLEET],
+        calendars: 1,
+      });
+      return Promise.resolve(false);
+    });
+    show(found.live, { changes: { ...UNUSED, choose } });
+
+    await changeOf('Northwind Freight: Fleet Planner interview').click();
+    await page.getByRole('option', { name: 'Harbour Pilot' }).click();
+
+    await expect.element(page.getByRole('heading', { name: 'Past' })).toHaveFocus();
+    expect(choose).toHaveBeenCalledWith('tomorrow', 'a2');
+    expect(toasts().elements()).toHaveLength(0);
+  });
+
+  it('closes where a read takes its card off while it’s open, and doesn’t open again by itself', async () => {
+    const store = onTheBoard([TOMORROW, YESTERDAY], { applications: [HARBOUR, FLEET] });
+    show(store.live, { changes: store.changes });
+
+    await changeOf('Intro call').click();
+    await expect.element(page.getByRole('listbox')).toBeVisible();
+    store.cancel('yesterday');
+    await expect.element(part('Past')).not.toBeInTheDocument();
+    store.restore('yesterday');
+
+    await expect.element(changeOf('Intro call')).toBeVisible();
+    expect(which().elements()).toHaveLength(0);
+    expect(page.getByRole('listbox').elements()).toHaveLength(0);
+  });
+});
