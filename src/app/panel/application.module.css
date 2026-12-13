@@ -46,6 +46,12 @@
   font: var(--type-body);
 }
 
+/* The way to an application sent by hand, under the line that says so, at its start, as a saved
+   job's is. */
+.open {
+  align-self: flex-start;
+}
+
 /* The segments, then the steps under them, the body's own gap apart. */
 .progress {
   display: flex;

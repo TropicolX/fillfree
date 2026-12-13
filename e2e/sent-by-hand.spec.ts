@@ -126,6 +126,33 @@ test('a job saved from its posting moves to Applied once its form is sent by han
   await expect(board.getByRole('grid', { name: 'Applied 1' })).toContainText('Harbour Pilot');
 });
 
+test('the side panel beside the tab says it was added at Applied, with the way to it', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  // The panel at a side panel's width, beside the tab opened after it, as in a browser.
+  const panel = await page.context().newPage();
+  await panel.setViewportSize({ width: 380, height: 800 });
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  const job = await openForm(page, serviceWorker, LEVER);
+
+  await sendByHand(job, LEVER);
+  await expect(job.getByRole('heading', { name: 'Application submitted!' })).toBeVisible();
+
+  await expect(
+    panel.getByRole('status').filter({ hasText: 'Added to your applications, at Applied.' }),
+  ).toBeVisible();
+  const [kept] = await recordsOn(page);
+  await expect(panel.getByRole('link', { name: 'Open it' })).toHaveAttribute(
+    'href',
+    `chrome-extension://${extensionId}/dashboard.html#/applications/${String(kept?.['id'])}`,
+  );
+  await expect(panel.getByText('No form on this page yet.')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Save this job' })).toHaveCount(0);
+});
+
 test('a send a script presses, as fillfree’s agent does, isn’t taken for theirs', async ({
   page,
   serviceWorker,

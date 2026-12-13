@@ -12,9 +12,11 @@ import type { Application } from './panel/application';
 import { ApplicationView } from './panel/ApplicationView';
 import { AskHere } from './panel/AskHere';
 import { JobSaved } from './panel/JobSaved';
+import type { HandSentsBeside } from './panel/hand-sent';
 import type { MenuSavesBeside } from './panel/menu-saves';
 import type { Saving } from './panel/saving';
 import { SaveJobOffer } from './panel/SaveJobOffer';
+import { useHandSent } from './panel/use-hand-sent';
 import { useMenuSave } from './panel/use-menu-save';
 import { useSaveJob } from './panel/use-save-job';
 import styles from './panel.module.css';
@@ -40,6 +42,7 @@ export function SidePanel({
   onAllowMicrophone,
   saving,
   menu,
+  handSent,
 }: {
   notice?: ReactNode;
   /** The panel's side of the page beside it. */
@@ -64,6 +67,8 @@ export function SidePanel({
   saving?: Saving;
   /** The page menu's presses of "Save this job to fillfree", as the panel shows them (SPEC 4.11). */
   menu?: MenuSavesBeside;
+  /** Applications the person just sent by hand on the boards' pages, as the panel says them. */
+  handSent?: HandSentsBeside;
 }) {
   const seen = useSyncExternalStore(application.subscribe, application.seen);
   // Where this browser would hear the person, for the capture cards' "Say it", and their yes to
@@ -99,6 +104,9 @@ export function SidePanel({
   const looked =
     seen.is === 'application' ? `${String(seen.tabId)} ${seen.frame} ${seen.address ?? ''}` : seen;
   const pressed = useMenuSave(menu, 'tabId' in seen ? seen.tabId : undefined, looked);
+  // An application just sent by hand in that tab, said while the tab shows the page that said
+  // it went.
+  const sentHere = useHandSent(handSent, 'tabId' in seen ? seen.tabId : undefined, looked);
   const idle = applying.state.is === 'ready';
   const fromMenu = idle && pressed.save?.is === 'saved' ? pressed.save.job : undefined;
   // What went wrong with it, while the job isn't found kept another way: then it's no longer
@@ -259,6 +267,7 @@ export function SidePanel({
                     },
                   }
                 : {})}
+              sentByHand={sentHere}
               onAgain={() => void application.again()}
               onReload={application.reload}
               onAddResume={onAddResume}

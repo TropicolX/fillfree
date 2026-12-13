@@ -6,6 +6,7 @@ import { Connections, forWork, providerFor } from '../ai/connections';
 import { UsageLog } from '../ai/usage-log';
 import { runOnYourAi } from '../ai/your-ai';
 import { startOfDay } from '../app/panel/agent-policy';
+import { sessionHandSents } from '../app/panel/hand-sent';
 import { sessionMenuSaves } from '../app/panel/menu-saves';
 import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
@@ -204,7 +205,11 @@ export default defineBackground(() => {
   // The person's own sends on the boards' pages (SPEC 4.11).
   listen(
     HandSends,
-    handSends({ area: browser.storage.session, records: new RecordsRepository(getDb()) }),
+    handSends({
+      area: browser.storage.session,
+      records: new RecordsRepository(getDb()),
+      sents: sessionHandSents(),
+    }),
   );
   // Feature modules register their listeners here.
 });

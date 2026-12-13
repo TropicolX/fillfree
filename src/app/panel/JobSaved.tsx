@@ -24,6 +24,17 @@ export function missingWords({ company, place, pay }: SavedJob): string | undefi
   return `fillfree couldn’t find its ${all} on the page.`;
 }
 
+/** The tick a line that something's kept starts with, popping in as it comes. */
+export function KeptTick() {
+  return (
+    <span className={`${tap['savedMark'] ?? ''} ${moment['pop'] ?? ''}`}>
+      <svg className={tap['check']} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    </span>
+  );
+}
+
 /** The way to an application's page in the dashboard, in a tab of its own. */
 export function OpenIt({ id }: { id: string }) {
   const dashboard = useContext(DashboardAddress);
@@ -67,11 +78,7 @@ export function JobSaved({
   return (
     <section className={styles['saved']} aria-labelledby={heading}>
       <p role="status" ref={said} tabIndex={-1} className={tap['saved']}>
-        <span className={`${tap['savedMark'] ?? ''} ${moment['pop'] ?? ''}`}>
-          <svg className={tap['check']} viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12.5l4.5 4.5L19 7.5" />
-          </svg>
-        </span>
+        <KeptTick />
         Saved to your applications.
       </p>
       <div className={styles['job']}>
