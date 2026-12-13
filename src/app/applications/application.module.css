@@ -378,6 +378,49 @@
   align-items: center;
 }
 
+/* "Find people" under the contacts: a small muted heading, the searches, and a line on them. */
+.find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+
+.findTitle {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
+}
+
+.findLinks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A search's words wrap on a narrow page, at the start, its target still 44px at the least. */
+.findLinks a {
+  justify-content: flex-start;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--target);
+  text-align: start;
+  white-space: normal;
+}
+
+.findLinks a > span {
+  overflow-wrap: anywhere;
+}
+
+.findLine {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
 /* A change that wasn't saved, said under its part. */
 .problem {
   margin: 0;
