@@ -155,6 +155,11 @@ const SETTINGS = {
     schema: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]),
     fallback: '',
   },
+  /**
+   * How many applications a week the person means to send, as the goal on the Applications page
+   * says it (SPEC 4.11; DESIGN 7): a whole number from 1 to 100, as its field takes, or none.
+   */
+  weeklyGoal: { schema: z.number().int().min(1).max(100).nullable(), fallback: null },
 } as const;
 
 type SettingsSpec = typeof SETTINGS;

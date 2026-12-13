@@ -412,6 +412,10 @@ async function start() {
     },
     // What's left of today's free allowance beside the queue's Start: OpenRouter's own record of
     // its free requests, asked with the free connection's key, and fillfree's count for the rest.
+    weeklyGoal: {
+      read: () => settings.get('weeklyGoal'),
+      keep: (goal) => settings.set('weeklyGoal', goal),
+    },
     queueAllowance: () =>
       allowanceToday({
         connections,

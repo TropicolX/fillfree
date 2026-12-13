@@ -73,6 +73,7 @@ describe('SettingsRepository', () => {
       noAiChoices: {},
       remindersOn: true,
       remindedOn: '',
+      weeklyGoal: null,
     });
   });
 

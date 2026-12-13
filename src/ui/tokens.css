@@ -237,6 +237,8 @@
   --textarea-min-height: 120px;
   --paste-min-height: 240px; /* added: the box a letter or review is pasted into, on Stories */
   --segment-height: 10px;
+  --goal-bar-height: 4px; /* added: the weekly goal's bar, thin under its line (DESIGN 7) */
+  --goal-tick: 16px; /* added: the done tick before a weekly goal met, as tall as its line */
   --logo-tile-size: 30px;
   --logo-mark-lg: 40px;
   --logo-mark-sm: 24px;
