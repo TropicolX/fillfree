@@ -25,6 +25,7 @@ import type { NotQuite } from '../../writing/not-quite';
 import type { Polish, VoiceChoice } from '../../writing/voice';
 import type { Answering, Told, Versions } from '../../writing/write';
 import type { Filled } from '../onboarding/narrate';
+import type { Totals } from '../../totals/totals';
 import type { Beside, Turned } from './beside';
 import type { Proposed } from './proposed';
 import type { RunState } from './run-words';
@@ -313,6 +314,11 @@ export interface PanelServices {
     /** Runs it: the hooks it found and the lines it quoted written for an AI, or nothing read. */
     run: (address: string, application?: UsageApplication) => Promise<SearchReading>;
   };
+  /**
+   * The day's totals (SPEC 2.9), where each run of "Fill it" is counted by its site. Left out,
+   * nothing is counted.
+   */
+  totals?: Pick<Totals, 'count'>;
   /** Milliseconds between two fields of a run; none when left out. */
   pace?: () => number;
   now?: () => Date;

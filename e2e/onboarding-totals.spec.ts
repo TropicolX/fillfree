@@ -126,3 +126,20 @@ test('setup counts a resume it couldn’t read and the step skipped, and an AI c
   await page.waitForTimeout(1000);
   expect(await today(page)).toEqual(setup);
 });
+
+test('a fill of the practice form counts nothing', async ({ page, extensionId }) => {
+  const onboarding = `chrome-extension://${extensionId}/onboarding.html`;
+  await page.goto(`${onboarding}#/resume`);
+  await giveResume(page);
+  await page.goto(`${onboarding}#/practice`);
+  const panel = page.getByRole('region', { name: 'fillfree’s side panel' });
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(panel.getByRole('status').first()).toHaveText(/^Filled /);
+
+  // Setup's own counts land within moments; a second later there's still no fill among them.
+  await expect.poll(() => today(page)).toHaveProperty(['setup reached: practice'], 1);
+  await page.waitForTimeout(1000);
+  expect(Object.keys(await today(page)).filter((name) => /^(fills|fields) /u.test(name))).toEqual(
+    [],
+  );
+});

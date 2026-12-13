@@ -4,6 +4,7 @@ import { PROVIDER_KINDS } from '../ai/providers';
 import { dayOf } from '../app/applications/next-steps';
 import { STEPS } from '../app/onboarding/steps';
 import { logger } from '../lib/logger';
+import { SITE_NAMES } from '../report/report';
 import type { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
 import { countedHere } from './on';
@@ -24,6 +25,17 @@ const COUNTED = [
   'resume not read',
   'resume skipped',
   ...PROVIDER_KINDS.map((kind) => `AI connected: ${kind}` as const),
+  // Fills on each application site, by the name a report gives it: each run a fill started, and
+  // finished where it reaches the end; the fields it filled, and those it left for the person.
+  ...SITE_NAMES.flatMap(
+    (site) =>
+      [
+        `fills started: ${site}`,
+        `fills finished: ${site}`,
+        `fields filled: ${site}`,
+        `fields left: ${site}`,
+      ] as const,
+  ),
 ] as const;
 const Counted = z.enum(COUNTED);
 export type Counted = z.infer<typeof Counted>;

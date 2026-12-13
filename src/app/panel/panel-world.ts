@@ -1,4 +1,5 @@
 import type { UsageApplication } from '../../ai/usage-log';
+import type { Counted } from '../../totals/totals';
 import type { BankEntry, StoryFields } from '../../bank/entry';
 import type { Settled } from '../../bank/settle';
 import type { CompanyHere } from '../../companies/here';
@@ -103,6 +104,8 @@ export interface World {
   siteWrites: Record<string, string>;
   /** Each wait the panel asked for, in milliseconds, and how to end the ones still on. */
   waited: number[];
+  /** What the day's totals were given, each name with how many. */
+  counted: [Counted, number][];
   waiting: (() => void)[];
   /** The answer bank as the story card's question is chosen from it, or that it can't be read. */
   bank: BankEntry[] | 'unreadable';

@@ -60,6 +60,7 @@ import { theirsIn } from '../../companies/applying';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { PLACE_AND_PAY_TAKE_AT_MOST } from '../../jobs/place-and-pay';
 import { QueueRepository } from '../../queue/queue-repository';
+import { Totals } from '../../totals/totals';
 import { hooksFor } from '../../research/ai-hooks';
 import { whereIsJob } from '../../boards/where';
 import { writeAnswer, writeTwo } from '../../writing/checked';
@@ -373,6 +374,7 @@ async function start() {
     whyAt: (address) => saving.whyAt(address),
     // What they told the company before, from the tracker's records (SPEC 2.4).
     told: async (company, address) => toldTo(await records.list(), company, address),
+    totals: new Totals(getDb()),
     pace: fillPace,
   });
   // The fields a run left for the person, ringed on the page while the panel is open.
