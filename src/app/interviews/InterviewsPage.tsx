@@ -9,10 +9,11 @@ import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import parts from '../applications/application.module.css';
+import { applicationWords } from '../applications/due-steps';
 import { InterviewCard, shownOrder } from '../applications/Interviews';
 import type { Live } from '../live';
 import { hrefOf } from '../router';
-import type { InterviewsRead, Listed } from './interviews-read';
+import type { InterviewsRead, Listed, Named } from './interviews-read';
 import styles from './interviews.module.css';
 import { NotOnYourBoard } from './NotOnYourBoard';
 
@@ -30,17 +31,27 @@ const PAST = 30 * DAY;
 /** Settings, opened at its "Calendars". */
 export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
 
-/** Taking an event off "Not on your board", and putting it back with "Undo". */
-export type Dismissals = Pick<KeptInterviews, 'dismiss' | 'undismiss'>;
+/**
+ * What's changed under "Not on your board": an event put on an application or dismissed, and
+ * either put back with "Undo".
+ */
+export type InterviewChanges = Pick<
+  KeptInterviews,
+  'choose' | 'unchoose' | 'dismiss' | 'undismiss'
+>;
 
-/** A dismissal or its undoing, for focus to follow once the page shows it. */
+/** A change to a card, for focus to follow once the page shows it. */
 interface Follow {
-  uid: string;
   /** Whether what's shown has the change yet. */
-  shows: (unplaced: readonly KeptInterview[]) => boolean;
-  /** Where focus goes where it no longer shows: the card that took its place. */
-  instead?: string | undefined;
+  shows: (read: InterviewsRead) => boolean;
+  /** What takes the focus then. */
+  to: () => HTMLElement | null | undefined;
 }
+
+/** A card's "Which application?", its "Not an interview", and its application's link. */
+const CHOOSE = 'button[aria-haspopup="listbox"]';
+const DISMISS = 'button[aria-label^="Not an interview"]';
+const OPEN = `a[href^="${hrefOf('applications')}/"]`;
 
 /** The card that takes a card's place in its list, where it leaves it. */
 const placeOf = (uid: string, from: readonly KeptInterview[]) => {
@@ -54,7 +65,7 @@ const has = (unplaced: readonly KeptInterview[], uid: string) =>
 export function InterviewsPage({
   interviews,
   readCalendars,
-  dismissals,
+  changes,
   now = Date.now,
 }: {
   /** Every interview with its application, and how many calendars there are (`interviewsRead`). */
@@ -64,7 +75,7 @@ export function InterviewsPage({
    * shows as it's kept.
    */
   readCalendars?: () => void;
-  dismissals: Dismissals;
+  changes: InterviewChanges;
   now?: () => number;
 }) {
   const read = useSyncExternalStore(interviews.subscribe, interviews.value);
@@ -73,27 +84,24 @@ export function InterviewsPage({
   }, [readCalendars]);
   const page = useRef<HTMLDivElement>(null);
   const follow = useRef<Follow | undefined>(undefined);
-  /** A dismissal that wasn't kept, said under "Not on your board". */
+  /** A choice or a dismissal that wasn't kept, said under "Not on your board". */
   const [failed, setFailed] = useState<ErrorEntry | undefined>(undefined);
   /** The last thing on the page was dismissed: the empty state in its place takes the focus. */
   const [emptied, setEmptied] = useState(false);
 
-  // Focus follows a card dismissed to the one that takes its place, else the page's first
-  // heading; and a card put back with "Undo" to its "Not an interview".
   useLayoutEffect(() => {
     const want = follow.current;
-    if (typeof read !== 'object' || want?.shows(read.unplaced) !== true) return;
+    if (typeof read !== 'object' || want?.shows(read) !== true) return;
     follow.current = undefined;
-    const dismissOf = (uid: string | undefined) =>
-      uid === undefined
-        ? undefined
-        : page.current?.querySelector<HTMLElement>(`[data-interview="${CSS.escape(uid)}"] button`);
-    focusOnceReachable(
-      dismissOf(want.uid) ??
-        dismissOf(want.instead) ??
-        page.current?.querySelector<HTMLElement>('h2'),
-    );
+    focusOnceReachable(want.to());
   });
+  /** What `selector` finds on a card. */
+  const on = (uid: string | undefined, selector: string) =>
+    uid === undefined
+      ? undefined
+      : page.current?.querySelector<HTMLElement>(
+          `[data-interview="${CSS.escape(uid)}"] ${selector}`,
+        );
 
   const current = now();
   if (read === undefined)
@@ -116,20 +124,69 @@ export function InterviewsPage({
   );
 
   /**
+   * Focus as a card leaves "Not on your board": to `where` on it, where it shows elsewhere (its
+   * application's link, put on one); else to the same control on the card that took its place;
+   * else to the page's first heading.
+   */
+  const leaving = (uid: string, control: string, where?: string): Follow => {
+    const instead = placeOf(uid, unplaced);
+    return {
+      shows: (shown) => !has(shown.unplaced, uid),
+      to: () =>
+        (where === undefined ? undefined : on(uid, where)) ??
+        on(instead, control) ??
+        page.current?.querySelector<HTMLElement>('h2'),
+    };
+  };
+  /** Focus as "Undo" puts a card back: to the control that took it off. */
+  const back = (uid: string, control: string): Follow => ({
+    shows: (shown) => has(shown.unplaced, uid),
+    to: () => on(uid, control),
+  });
+
+  /**
+   * "Which application?": it goes to its place on the page, with a toast whose "Undo" takes it
+   * off. Where it can't be taken off, the toast says so, and its "Undo" tries again.
+   */
+  const choose = async (interview: KeptInterview, application: Named) => {
+    const { uid } = interview;
+    follow.current = leaving(uid, CHOOSE, OPEN);
+    let chosen: boolean;
+    try {
+      chosen = await changes.choose(uid, application.id);
+    } catch (error) {
+      logger.error('Interviews: an event couldn’t be put on an application', error);
+      follow.current = undefined;
+      setFailed(ERRORS.interviewUnplaced);
+      return;
+    }
+    setFailed(undefined);
+    // Gone already, as a read took it off: there's nothing to take back.
+    if (!chosen) return;
+    const undo = async () => {
+      follow.current = back(uid, CHOOSE);
+      try {
+        await changes.unchoose(uid);
+      } catch (error) {
+        logger.error('Interviews: an event put on an application couldn’t be taken off', error);
+        follow.current = undefined;
+        showToast({ text: withCode(ERRORS.interviewStillPlaced), undo });
+      }
+    };
+    showToast({ text: `Added to ${applicationWords(application)}.`, undo });
+  };
+
+  /**
    * "Not an interview": it goes, with a toast whose "Undo" gives it back. Where it can't be given
    * back, the toast says so, and its "Undo" tries again.
    */
   const dismiss = async (interview: KeptInterview) => {
     const { uid } = interview;
     const alone = coming.length + past.length + unplaced.length === 1;
-    follow.current = {
-      uid,
-      shows: (shown) => !has(shown, uid),
-      instead: placeOf(uid, unplaced),
-    };
+    follow.current = leaving(uid, DISMISS);
     let dismissed: boolean;
     try {
-      dismissed = await dismissals.dismiss(uid);
+      dismissed = await changes.dismiss(uid);
     } catch (error) {
       logger.error('Interviews: an event couldn’t be dismissed', error);
       follow.current = undefined;
@@ -141,10 +198,10 @@ export function InterviewsPage({
     // Gone already, as a read took it off: there's nothing to give back.
     if (!dismissed) return;
     const undo = async () => {
-      follow.current = { uid, shows: (shown) => has(shown, uid) };
+      follow.current = back(uid, DISMISS);
       setEmptied(false);
       try {
-        await dismissals.undismiss(uid);
+        await changes.undismiss(uid);
       } catch (error) {
         logger.error('Interviews: a dismissed event couldn’t be put back', error);
         follow.current = undefined;
@@ -178,8 +235,10 @@ export function InterviewsPage({
           {unplaced.length > 0 && (
             <NotOnYourBoard
               interviews={unplaced}
+              applications={read.applications}
               now={current}
               failed={failed}
+              onChoose={(interview, application) => void choose(interview, application)}
               onDismiss={(interview) => void dismiss(interview)}
             />
           )}

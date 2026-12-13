@@ -6,6 +6,7 @@ import { JobsRepository } from '../../jobs/jobs-repository';
 import { type LogLevel, setLogSink } from '../../lib/logger';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
+import type { Stage } from '../../tracker/record';
 import { RecordsRepository } from '../../tracker/records-repository';
 import { type InterviewsRead, interviewsRead } from './interviews-read';
 
@@ -129,6 +130,56 @@ describe('the Interviews page’s interviews', () => {
     stop();
   });
 
+  it('offer those past Saved to put one on, the most recently changed first, while one is on none', async () => {
+    const db = new AppDb(crypto.randomUUID());
+    opened.push(db);
+    const records = new RecordsRepository(db);
+    const kept = new KeptInterviews(db);
+    const add = async (title: string, stage: Stage, updatedAt: number) => {
+      const made = await records.addByHand({ title, stage });
+      const { id } = 'added' in made ? made.added : made.already;
+      await db.records.update(id, { updatedAt });
+      return id;
+    };
+    const deck = await add('Deck Officer', 'applied', NOW - 2 * HOUR);
+    const steward = await add('Ferry Steward', 'saved', NOW);
+    const pilot = await add('Harbour Pilot', 'interviewing', NOW - HOUR);
+    await kept.keep('calendar-1', [interview('one', deck)], 0, Infinity, NOW);
+    const view = interviewsRead({
+      kept,
+      records,
+      jobs: new JobsRepository(db),
+      calendars: () => Promise.resolve([]),
+    });
+    const stop = view.subscribe(() => undefined);
+    const offered = () => {
+      const read = view.value();
+      return typeof read === 'object' ? read.applications : read;
+    };
+
+    await vi.waitFor(() => {
+      expect(shown(view.value())).toHaveLength(1);
+    });
+    expect(offered()).toEqual([]);
+    const { recordId: _none, ...screen } = interview('screen', '');
+    // One on an application in Saved, as one they chose before moving it back: still not offered.
+    await kept.keep(
+      'calendar-1',
+      [interview('one', deck), interview('two', steward), screen],
+      0,
+      Infinity,
+      NOW,
+    );
+
+    await vi.waitFor(() => {
+      expect(offered()).toEqual([
+        { id: pilot, title: 'Harbour Pilot' },
+        { id: deck, title: 'Deck Officer' },
+      ]);
+    });
+    stop();
+  });
+
   it('are “unread” while they can’t be read, logged once, and there once they can', async () => {
     let failing = true;
     const all = vi.fn(() =>
@@ -137,7 +188,7 @@ describe('the Interviews page’s interviews', () => {
     const view = interviewsRead(
       {
         kept: { all },
-        records: { get: () => Promise.resolve(undefined) },
+        records: { list: () => Promise.resolve([]) },
         jobs: { get: () => Promise.resolve(undefined) },
         calendars: () => Promise.resolve([]),
       },
@@ -154,7 +205,7 @@ describe('the Interviews page’s interviews', () => {
     ]);
     failing = false;
     await vi.waitFor(() => {
-      expect(view.value()).toEqual({ listed: [], unplaced: [], calendars: 0 });
+      expect(view.value()).toEqual({ listed: [], unplaced: [], applications: [], calendars: 0 });
     });
     stop();
   });

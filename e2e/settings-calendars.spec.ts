@@ -1,3 +1,4 @@
+import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { putRecord, readStore } from './storage';
 
@@ -190,6 +191,9 @@ test('the Interviews page asks for a calendar, opens Settings at it, and lists w
   );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/interviews`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
+  // Written beside the page's own database code, which saw it as it opened: read again, as an
+  // application saved anywhere in the extension is.
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'no interviews yet.' })).toBeVisible();
 
   await page.getByRole('link', { name: 'add a calendar' }).click();
@@ -252,24 +256,24 @@ test('the Interviews page reads a calendar not read in ten minutes as it opens',
   await expect(card).toContainText('In 8 days · ');
 });
 
-test('an event whose title says it’s an interview, on no application, shows under “Not on your board”, and “Not an interview” keeps it off through later reads', async ({
-  page,
-  context,
-  extensionId,
-}) => {
-  const screen = [
+/** The calendar with an event that says it's an interview and names no company. */
+const WITH_A_SCREEN = CALENDAR.replace(
+  'END:VCALENDAR',
+  [
     'BEGIN:VEVENT',
     'UID:phone-screen@calendar.example',
     'SUMMARY:Phone screen',
     `DTSTART:${utc(IN_A_WEEK + 86_400_000)}`,
     `DTEND:${utc(IN_A_WEEK + 86_400_000 + 30 * 60_000)}`,
     'END:VEVENT',
-  ].join('\r\n');
+    'END:VCALENDAR',
+  ].join('\r\n'),
+);
+
+/** Adds the calendar in Settings, with the application on the board. */
+async function addWithAScreen(page: Page, context: BrowserContext, extensionId: string) {
   await context.route(`${SITE}/**`, (route) =>
-    route.fulfill({
-      contentType: 'text/calendar; charset=utf-8',
-      body: CALENDAR.replace('END:VCALENDAR', `${screen}\r\nEND:VCALENDAR`),
-    }),
+    route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: WITH_A_SCREEN }),
   );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
@@ -277,9 +281,39 @@ test('an event whose title says it’s an interview, on no application, shows un
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
   await section.getByRole('button', { name: 'Add calendar' }).click();
   await expect(section.getByRole('status')).toHaveText('Added. 2 interviews found.');
+}
 
-  const interviews = page.getByRole('link', { name: 'Interviews' });
-  await interviews.click();
+/** Opens the Interviews page from Settings with the calendar last read eleven minutes ago, so
+ * it's read again as it opens, and waits for that read. */
+async function readAgainAsItOpens(page: Page) {
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const kept = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
+    key: string;
+    value: { readAt: number }[];
+  };
+  await putRecord(page, 'fillfree', 'settings', {
+    ...kept,
+    value: kept.value.map((each) => ({ ...each, readAt: Date.now() - 11 * 60_000 })),
+  });
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  await expect
+    .poll(async () => {
+      const now = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
+        value: { readAt: number }[];
+      };
+      return now.value.every(({ readAt }) => readAt > Date.now() - 60_000);
+    })
+    .toBe(true);
+}
+
+test('an event whose title says it’s an interview, on no application, shows under “Not on your board”, and “Not an interview” keeps it off through later reads', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await addWithAScreen(page, context, extensionId);
+
+  await page.getByRole('link', { name: 'Interviews' }).click();
   const off = page.getByRole('region', { name: 'Not on your board' });
   await expect(off.getByRole('listitem')).toHaveCount(1);
   await expect(off.getByRole('listitem')).toContainText('In 8 days · ');
@@ -298,26 +332,42 @@ test('an event whose title says it’s an interview, on no application, shows un
   await expect(off).toHaveCount(0);
 
   // Read again, eleven minutes on, it stays off.
-  await page.getByRole('link', { name: 'Settings' }).click();
-  const kept = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
-    key: string;
-    value: { readAt: number }[];
-  };
-  await putRecord(page, 'fillfree', 'settings', {
-    ...kept,
-    value: kept.value.map((each) => ({ ...each, readAt: Date.now() - 11 * 60_000 })),
-  });
-  await interviews.click();
-  await expect
-    .poll(async () => {
-      const now = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
-        value: { readAt: number }[];
-      };
-      return now.value.every(({ readAt }) => readAt > Date.now() - 60_000);
-    })
-    .toBe(true);
+  await readAgainAsItOpens(page);
   await expect(page.getByRole('region', { name: 'Coming up' })).toBeVisible();
   await expect(off).toHaveCount(0);
+});
+
+test('an event off the board put on an application in “Which application?” stays on it through later reads, and shows on its page', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await addWithAScreen(page, context, extensionId);
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  const off = page.getByRole('region', { name: 'Not on your board' });
+  const coming = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
+
+  await off.getByRole('button', { name: /Which application\?/ }).click();
+  await page.getByRole('option', { name: 'Deck Officer · Harbourline' }).click();
+  await expect(page.getByRole('region', { name: 'notifications' })).toContainText(
+    'Added to Deck Officer · Harbourline.',
+  );
+  await expect(off).toHaveCount(0);
+  await expect(coming).toHaveCount(2);
+  await expect(coming.nth(1)).toContainText('Phone screen');
+  await expect(
+    coming.nth(1).getByRole('link', { name: 'Deck Officer · Harbourline' }),
+  ).toBeFocused();
+
+  // Read again, eleven minutes on, it's still where they put it, though nothing in it names
+  // the company.
+  await readAgainAsItOpens(page);
+  await expect(coming).toHaveCount(2);
+  await expect(off).toHaveCount(0);
+  await coming.nth(1).getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
+  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  await expect(theirs).toHaveCount(2);
+  await expect(theirs.nth(1)).toContainText('Phone screen');
 });
 
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({

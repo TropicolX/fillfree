@@ -21,6 +21,11 @@ export const KeptInterview = z.object({
   calendarId: z.string().min(1).max(100),
   /** The application it's for; none where its title only says it's an interview. */
   recordId: z.string().min(1).optional(),
+  /**
+   * Its application was chosen by the person ("Which application?"): a later read keeps it there
+   * while that application is on the board, whatever the finder would choose.
+   */
+  chosen: z.literal(true).optional(),
   /** The event's own title. */
   title: z.string().max(1000),
   start: Moment,
@@ -79,11 +84,22 @@ export class KeptInterviews {
     await this.db.interviews.update(uid, { dismissed: undefined });
   }
 
+  /** "Which application?": puts it on the one chosen. False where it's gone meanwhile. */
+  async choose(uid: string, recordId: string): Promise<boolean> {
+    return (await this.db.interviews.update(uid, { recordId, chosen: true })) === 1;
+  }
+
+  /** Undoes a choice: it's on no application again. */
+  async unchoose(uid: string): Promise<void> {
+    await this.db.interviews.update(uid, { recordId: undefined, chosen: undefined });
+  }
+
   /**
    * Keeps what a read of a calendar found between `from` and `to`, each from when it was first
-   * found, by that calendar or another, and dismissed where it was. One it found before in that
-   * stretch and not now is gone: moved out of it, cancelled or deleted. One from before the
-   * stretch stays as it was. Says how many it kept that aren't dismissed.
+   * found, by that calendar or another, dismissed where it was, and on the application they chose
+   * where that's still on the board. One it found before in that stretch and not now is gone:
+   * moved out of it, cancelled or deleted. One from before the stretch stays as it was. Says how
+   * many it kept that aren't dismissed.
    */
   keep(
     calendarId: string,
@@ -92,8 +108,8 @@ export class KeptInterviews {
     to: number,
     now: number,
   ): Promise<number> {
-    const { interviews } = this.db;
-    return this.db.transaction('rw', interviews, async () => {
+    const { interviews, records } = this.db;
+    return this.db.transaction('rw', interviews, records, async () => {
       const before = await interviews.where('calendarId').equals(calendarId).toArray();
       const still = new Set(found.map(({ uid }) => uid));
       const gone = before
@@ -102,10 +118,22 @@ export class KeptInterviews {
       const already = new Map(
         (await interviews.bulkGet([...still])).flatMap((row) => (row ? [[row.uid, row]] : [])),
       );
+      // A choice of theirs stays while its application is on the board.
+      const choices = [...already.values()].flatMap(({ chosen, recordId }) =>
+        chosen === true && recordId !== undefined ? [recordId] : [],
+      );
+      const onBoard = new Set(
+        (await records.bulkGet([...new Set(choices)])).flatMap((row) => (row ? [row.id] : [])),
+      );
       const kept = found.map((each) => {
         const before = already.get(each.uid);
+        const choice =
+          before?.chosen === true && before.recordId !== undefined && onBoard.has(before.recordId)
+            ? before.recordId
+            : undefined;
         return KeptInterview.parse({
           ...each,
+          ...(choice !== undefined && { recordId: choice, chosen: true }),
           foundAt: before?.foundAt ?? now,
           ...(before?.dismissed === true && { dismissed: true }),
         });

@@ -420,6 +420,18 @@ export const ERRORS = {
       'Undoing “Not an interview”, on the Interviews page, didn’t put the event back under “Not on your board”.',
     words: 'fillfree couldn’t put that event back. Try again.',
   },
+  interviewUnplaced: {
+    code: 'E176',
+    cause:
+      'An application was chosen in “Which application?” on an event under “Not on your board”, on the Interviews page, and it wasn’t put on it, so it stays.',
+    words: 'fillfree couldn’t add it to that application. Try again.',
+  },
+  interviewStillPlaced: {
+    code: 'E177',
+    cause:
+      'Undoing an event put on an application, on the Interviews page, didn’t take it off, so it stays on that application.',
+    words: 'fillfree couldn’t take it off that application. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

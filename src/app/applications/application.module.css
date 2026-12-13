@@ -552,6 +552,14 @@
   margin-block-end: var(--log-link-overhang);
 }
 
+/* Off the board, "Which application?" as wide as the card, but no wider than a page's
+   lead runs, a little apart from the lines above it. */
+.interviewChoice {
+  align-self: stretch;
+  max-width: var(--measure-lead);
+  margin-block-start: var(--space-2);
+}
+
 /* Off the board, "Join the call" and "Not an interview" side by side, wrapping where it's narrow,
    overhanging the card's padding below as "Join the call" alone does. */
 .interviewActions {

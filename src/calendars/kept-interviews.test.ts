@@ -172,6 +172,53 @@ describe('“Not an interview”', () => {
   });
 });
 
+describe('“Which application?”', () => {
+  const off = (({ recordId: _none, ...rest }) => rest)(interview('calendar-1', 'off', NOW));
+
+  it('puts it on the one chosen, there through later reads whatever the finder says, and “Undo” takes it off', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await db.records.put({ id: 'record-2' } as never);
+    await kept.keep('calendar-1', [off], 0, Infinity, NOW - HOUR);
+
+    expect(await kept.choose('off', 'record-2')).toBe(true);
+    expect(await kept.forRecord('record-2')).toEqual([
+      { ...off, recordId: 'record-2', chosen: true, foundAt: NOW - HOUR },
+    ]);
+    // Read again: on no application by the finder's words, then on another.
+    await kept.keep('calendar-1', [off], 0, Infinity, NOW);
+    await kept.keep('calendar-1', [{ ...off, recordId: 'record-1' }], 0, Infinity, NOW);
+    expect(await db.interviews.get('off')).toMatchObject({ recordId: 'record-2', chosen: true });
+
+    await kept.unchoose('off');
+    const back = await db.interviews.get('off');
+    expect(back?.recordId).toBeUndefined();
+    expect(back?.chosen).toBeUndefined();
+    expect(await kept.forRecord('record-2')).toEqual([]);
+  });
+
+  it('leaves it to the finder again once the application chosen is gone', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await db.records.put({ id: 'record-2' } as never);
+    await kept.keep('calendar-1', [off], 0, Infinity, NOW - HOUR);
+    await kept.choose('off', 'record-2');
+    await db.records.delete('record-2');
+
+    await kept.keep('calendar-1', [{ ...off, recordId: 'record-1' }], 0, Infinity, NOW);
+
+    const now = await db.interviews.get('off');
+    expect(now?.recordId).toBe('record-1');
+    expect(now?.chosen).toBeUndefined();
+  });
+
+  it('says so where it’s gone, as a read took it off meanwhile', async () => {
+    const kept = new KeptInterviews(fresh());
+
+    expect(await kept.choose('gone', 'record-1')).toBe(false);
+  });
+});
+
 describe('finding a calendar’s interviews', () => {
   it('matches its events to the applications on the board, leaving the person out of who’s in them', async () => {
     const db = fresh();
