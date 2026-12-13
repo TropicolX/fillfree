@@ -35,7 +35,7 @@ import type { Site } from '../../research/site';
 import styles from './applications.module.css';
 import { QueueSection } from './QueueSection';
 import type { Lined } from './queue-view';
-import type { Checklist } from './Interviews';
+import type { Checklist } from './GetReady';
 
 /*
  * The Applications page (SPEC 4.9 and 4.11): the agent's queue as it works through it, while it

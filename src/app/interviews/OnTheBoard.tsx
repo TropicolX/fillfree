@@ -5,6 +5,7 @@ import { Button } from '../../ui/components/Button';
 import { Select } from '../../ui/components/Select';
 import parts from '../applications/application.module.css';
 import { applicationWords } from '../applications/due-steps';
+import { type Checklist, readyFor } from '../applications/GetReady';
 import { InterviewCard } from '../applications/Interviews';
 import { hrefOf } from '../router';
 import type { Listed, Named } from './interviews-read';
@@ -26,8 +27,7 @@ export function OnTheBoard({
   onOpen,
   onMove,
   onClose,
-  onTick,
-  onAdd,
+  checklist,
 }: {
   title: string;
   /** In the order they're shown. */
@@ -43,10 +43,8 @@ export function OnTheBoard({
   onMove: (listed: Listed, application: Named) => void;
   /** Its list closed, after a move or without one. */
   onClose: () => void;
-  /** A step of a card's "Get ready" ticked or unticked; rejected where that isn't kept. */
-  onTick: (uid: string, step: string, on: boolean) => Promise<unknown>;
-  /** A step of their own added to a card's "Get ready": its id, or none where it isn't kept. */
-  onAdd: (uid: string, words: string) => Promise<string | undefined>;
+  /** What changes a card's "Get ready". */
+  checklist: Checklist;
 }) {
   const named = useId();
   return (
@@ -70,13 +68,11 @@ export function OnTheBoard({
               contacts={contacts}
               now={now}
               application={application}
-              ready={{
-                ticked: interview.ready ?? [],
-                own: interview.own ?? [],
-                told: `${hrefOf('applications', application.id)}?focus=told`,
-                onTick: (step, on) => onTick(interview.uid, step, on),
-                onAdd: (words) => onAdd(interview.uid, words),
-              }}
+              ready={readyFor(
+                interview,
+                `${hrefOf('applications', application.id)}?focus=told`,
+                checklist,
+              )}
               choice={
                 changing === interview.uid && (
                   <div className={parts['interviewChoice']}>

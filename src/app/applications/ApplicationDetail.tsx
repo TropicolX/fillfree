@@ -22,7 +22,7 @@ import { Back } from '../Back';
 import { hrefOf, useQuery } from '../router';
 import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
-import type { Checklist } from './Interviews';
+import type { Checklist } from './GetReady';
 import type { Opened, Reading } from './application-view';
 import { cardOf, dayWords, STAGE_NAMES } from './board';
 import { moveCard, type Moving } from './board-moves';

@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { OWN_STEPS_MOST, OWN_WORDS_MOST, type OwnStep } from '../../calendars/kept-interviews';
+import {
+  type KeptInterview,
+  type KeptInterviews,
+  OWN_STEPS_MOST,
+  OWN_WORDS_MOST,
+  type OwnStep,
+} from '../../calendars/kept-interviews';
 import { ERRORS, type ErrorEntry } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
@@ -32,6 +38,25 @@ export interface Ready {
   onTick: (step: string, on: boolean) => Promise<unknown>;
   /** Adds a step of their own: its id, or none where it isn't kept. */
   onAdd: (words: string) => Promise<string | undefined>;
+}
+
+/** What changes an interview's "Get ready": a tick, and a step of their own added. */
+export type Checklist = Pick<KeptInterviews, 'tick' | 'addStep'>;
+
+/** An interview's "Get ready" as its card offers it, its changes made through `checklist`. */
+export function readyFor(
+  interview: KeptInterview,
+  told: Ready['told'],
+  checklist: Checklist,
+): Ready {
+  const { uid } = interview;
+  return {
+    ticked: interview.ready ?? [],
+    own: interview.own ?? [],
+    told,
+    onTick: (step, on) => checklist.tick(uid, step, on),
+    onAdd: (words) => checklist.addStep(uid, words),
+  };
 }
 
 export function GetReady({

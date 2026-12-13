@@ -297,8 +297,7 @@ export function InterviewsPage({
       onOpen={open}
       onMove={(each, application) => void move(each, application)}
       onClose={close}
-      onTick={(uid, step, on) => changes.tick(uid, step, on)}
-      onAdd={(uid, words) => changes.addStep(uid, words)}
+      checklist={changes}
     />
   );
 
