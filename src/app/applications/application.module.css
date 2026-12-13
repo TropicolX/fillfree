@@ -560,6 +560,16 @@
   margin-block-start: var(--space-2);
 }
 
+/* "Get ready" open under its card's row: as wide as the card, but no wider than a page's lead
+   runs. */
+.ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-self: stretch;
+  max-width: var(--measure-lead);
+}
+
 /* Off the board, "Join the call" and "Not an interview" side by side, wrapping where it's narrow,
    overhanging the card's padding below as "Join the call" alone does. */
 .interviewActions {

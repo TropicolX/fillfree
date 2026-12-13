@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FileTrigger } from 'react-aria-components';
-import type { KeptInterview } from '../../calendars/kept-interviews';
+import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
@@ -48,6 +48,7 @@ export function ApplicationsPage({
   board,
   application,
   interviews,
+  ticks,
   moving,
   changes,
   control,
@@ -74,6 +75,8 @@ export function ApplicationsPage({
   application: (id: string) => Live<Reading>;
   /** Each application's interviews on its page, kept read by its id (`interviewsView`). */
   interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
+  /** Ticks a step of an interview's "Get ready" on an application's page. */
+  ticks?: Pick<KeptInterviews, 'tick'> | undefined;
   /** Moving an application on the board, and putting it back with "Undo". */
   moving: Moving;
   /** What's changed on an application's own page. */
@@ -246,6 +249,7 @@ export function ApplicationsPage({
           id={open}
           application={application}
           interviews={interviews}
+          ticks={ticks}
           heading={named}
           now={current}
           moving={moving}

@@ -444,6 +444,12 @@ export const ERRORS = {
       'Undoing an interview’s move to another application, on the Interviews page, didn’t put it back on the one it was on.',
     words: 'fillfree couldn’t move it back. Try again.',
   },
+  interviewReadyUnsaved: {
+    code: 'E180',
+    cause:
+      'A step of an interview’s “Get ready” was ticked or unticked and that wasn’t kept, so its box stays as it was.',
+    words: 'fillfree couldn’t save your checklist. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

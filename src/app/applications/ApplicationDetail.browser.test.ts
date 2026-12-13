@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import type { KeptInterview } from '../../calendars/kept-interviews';
+import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
@@ -143,10 +143,12 @@ function show({
   people,
   look,
   interviews,
+  ticks,
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
   interviews?: (id: string) => Live<readonly KeptInterview[]>;
+  ticks?: Pick<KeptInterviews, 'tick'>;
   moving?: Moving;
   changes?: ApplicationChanges;
   people?: (opened: Opened) => Promise<PostingPeople>;
@@ -178,6 +180,7 @@ function show({
           ...(people !== undefined && { people }),
           ...(look !== undefined && { look }),
           ...(interviews !== undefined && { interviews }),
+          ...(ticks !== undefined && { ticks }),
         }),
       ),
     );
@@ -1078,5 +1081,71 @@ describe('an application’s interviews on its page', () => {
     const article = card.element().closest('article')?.getBoundingClientRect();
     expect(card.element().getBoundingClientRect().right).toBeLessThanOrEqual(article?.right ?? 0);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+  });
+
+  it('offers “Get ready” on one coming up, its “What you told them” bringing that part in with focus on its heading, and ticks a step as it’s kept', async () => {
+    location.hash = '#/applications/a1';
+    const found = changing<readonly KeptInterview[]>([TOMORROW, SCREEN]);
+    const tick = vi.fn<KeptInterviews['tick']>((uid, step, on) => {
+      found.set(
+        found.live
+          .value()
+          .map((each) => (each.uid === uid ? { ...each, ready: on ? [step] : [] } : each)),
+      );
+      return Promise.resolve(true);
+    });
+    // What they told them runs past the window, so the part can be brought to its top.
+    const answers = Array.from({ length: 40 }, (_, at) => ({
+      question: `Question ${String(at + 1)}`,
+      answer: 'I plan fleets for a living.',
+    }));
+    show({
+      records: [record('a1', { contacts: [AMA], answers }), PILOT],
+      interviews: () => found.live,
+      ticks: { tick },
+    });
+
+    const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
+    await card.getByRole('button', { name: 'Get ready' }).click();
+    const past = part('Interviews').getByRole('listitem').filter({ hasText: 'Phone screen' });
+    expect(past.getByRole('button').elements()).toHaveLength(0);
+    // On its own page, a button: there's no page to go to.
+    expect(card.getByRole('link', { name: 'What you told them' }).elements()).toHaveLength(0);
+    await card.getByRole('button', { name: 'What you told them' }).click();
+
+    const heading = page.getByRole('heading', { level: 3, name: 'What you told them' });
+    await expect.element(heading).toHaveFocus();
+    // At the window's top, its answers under it, not just inside the window at its foot.
+    const top = heading.element().getBoundingClientRect().top;
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top).toBeLessThan(40);
+
+    await card.getByText('Look up who you’re meeting').click();
+    expect(tick).toHaveBeenCalledWith('tomorrow', 'people', true);
+    await expect
+      .element(card.getByRole('checkbox', { name: 'Look up who you’re meeting' }))
+      .toBeChecked();
+    await expect
+      .element(card.getByRole('button', { name: /^Get ready/ }))
+      .toHaveTextContent('Get ready, 1 of 6 done');
+  });
+
+  it('opened at “What you told them”, brings that part in with focus on its heading once it’s read, and only then', async () => {
+    location.hash = '#/applications/a1?focus=told';
+    const reading = changing<Reading>(undefined);
+    show({ application: () => reading.live });
+
+    const heading = page.getByRole('heading', { level: 3, name: 'What you told them' });
+    await expect.element(heading).toBeInTheDocument();
+    expect(document.activeElement).not.toBe(heading.element());
+    reading.set({ record: PLANNER, job: JOB });
+
+    await expect.element(heading).toHaveFocus();
+    // Read again, it leaves focus where the person has since put it.
+    const move = detail('Fleet Planner').getByRole('button', { name: 'Move: Fleet Planner' });
+    move.element().focus();
+    reading.set({ record: { ...PLANNER, contacts: [AMA] }, job: JOB });
+    await expect.element(part('Contacts').getByText('Ama Mensah')).toBeVisible();
+    await expect.element(move).toHaveFocus();
   });
 });

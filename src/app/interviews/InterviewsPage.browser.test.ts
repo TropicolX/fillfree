@@ -145,6 +145,7 @@ const UNUSED: InterviewChanges = {
   unchoose: () => Promise.resolve(),
   dismiss: () => Promise.resolve(true),
   undismiss: () => Promise.resolve(),
+  tick: () => Promise.resolve(true),
 };
 
 function show(
@@ -200,12 +201,15 @@ describe('the Interviews page', () => {
         'Fleet Planner · Northwind Freight' +
         'Northwind Freight: Fleet Planner interview' +
         'With Ama Mensah' +
-        'Join the call',
+        'Join the call' +
+        'Get ready',
       `In 4 days · ${timeWords(LATER.interview.start, LATER.interview.end, NOW)}` +
         'Harbour Pilot' +
         'Pilotage assessment' +
-        'Brightwater pilot station',
+        'Brightwater pilot station' +
+        'Get ready',
     ]);
+    // Over, there's nothing to get ready for.
     expect(cards('Past')).toEqual([
       `${timeWords(YESTERDAY.interview.start, YESTERDAY.interview.end, NOW)}Harbour Pilot` +
         'Intro call',
@@ -409,6 +413,7 @@ function offTheBoard(
       change('undismiss', uid, () => {
         gone.delete(uid);
       }),
+    tick: UNUSED.tick,
   };
   /** A read that takes one off, as one cancelled in their calendar. */
   const cancel = (uid: string) => {
@@ -948,5 +953,151 @@ describe('“Change application”', () => {
     await expect.element(changeOf('Intro call')).toBeVisible();
     expect(which().elements()).toHaveLength(0);
     expect(page.getByRole('listbox').elements()).toHaveLength(0);
+  });
+});
+
+/**
+ * The page's interviews as a store keeps them, each tick kept and shown again as the store's read
+ * would; `fail` says how many ticks fail first. Each tick kept is noted in `done`.
+ */
+function readying(listed: readonly Listed[], unplaced: readonly KeptInterview[] = [], fail = 0) {
+  let failing = fail;
+  const ticked = new Map<string, string[]>();
+  const read = (): InterviewsRead => ({
+    listed: listed.map((each) => ({
+      ...each,
+      interview: { ...each.interview, ready: ticked.get(each.interview.uid) ?? [] },
+    })),
+    unplaced: [...unplaced],
+    applications: [],
+    calendars: 1,
+  });
+  const found = changing(read());
+  const done: string[] = [];
+  const tick: InterviewChanges['tick'] = (uid, step, on) => {
+    if (failing > 0) {
+      failing -= 1;
+      return Promise.reject(new Error('The database closed (tick).'));
+    }
+    const others = (ticked.get(uid) ?? []).filter((each) => each !== step);
+    ticked.set(uid, on ? [...others, step] : others);
+    done.push(`${on ? 'tick' : 'untick'} ${uid} ${step}`);
+    found.set(read());
+    return Promise.resolve(true);
+  };
+  return { live: found.live, changes: { ...UNUSED, tick }, done };
+}
+
+/** A card on the board, by its event's title. */
+const onCard = (name: string, title: string) =>
+  part(name).getByRole('listitem').filter({ hasText: title });
+const readyOf = (name: string, title: string) =>
+  onCard(name, title).getByRole('button', { name: /^Get ready/ });
+
+describe('“Get ready”', () => {
+  it('is on a card coming up on an application, opening its steps under it and closing them, and not on one past or off the board', async () => {
+    const store = readying([TOMORROW, LATER, YESTERDAY], [SCREEN]);
+    show(store.live, { changes: store.changes });
+
+    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const toggle = readyOf('Coming up', 'Fleet Planner interview');
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(tomorrow.getByRole('checkbox').elements()).toHaveLength(0);
+    await toggle.click();
+
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      tomorrow
+        .getByRole('checkbox')
+        .elements()
+        .map((each) => each.closest('label')?.textContent),
+    ).toEqual([
+      'Read the posting again',
+      'Reread what you sent them',
+      'Look up who you’re meeting',
+      'Pick two stories that fit',
+      'Write two questions to ask them',
+      'Test the call link',
+    ]);
+    const steps = document.getElementById(toggle.element().getAttribute('aria-controls') ?? '');
+    expect(steps?.contains(tomorrow.getByRole('checkbox').first().element())).toBe(true);
+    await expect
+      .element(tomorrow.getByRole('link', { name: 'What you told them' }))
+      .toHaveAttribute('href', '#/applications/a1?focus=told');
+    await expect
+      .element(tomorrow.getByRole('link', { name: 'Stories' }))
+      .toHaveAttribute('href', '#/stories');
+    // Each opens on its own; with no call, no "Test the call link".
+    await readyOf('Coming up', 'Pilotage assessment').click();
+    expect(
+      onCard('Coming up', 'Pilotage assessment').getByRole('checkbox').elements(),
+    ).toHaveLength(5);
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(tomorrow.getByRole('checkbox').elements()).toHaveLength(0);
+    expect(
+      part('Past')
+        .getByRole('button', { name: /^Get ready/ })
+        .elements(),
+    ).toHaveLength(0);
+    expect(
+      part('Not on your board')
+        .getByRole('button', { name: /^Get ready/ })
+        .elements(),
+    ).toHaveLength(0);
+  });
+
+  it('ticks a step as it’s kept, the toggle counting it, and unticks it', async () => {
+    const store = readying([TOMORROW]);
+    show(store.live, { changes: store.changes });
+    await readyOf('Coming up', 'Fleet Planner interview').click();
+    const posting = page.getByRole('checkbox', { name: 'Read the posting again' });
+
+    await page.getByText('Read the posting again').click();
+    expect(store.done).toEqual(['tick tomorrow posting']);
+    await expect.element(posting).toBeChecked();
+    await expect
+      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .toHaveTextContent('Get ready, 1 of 6 done');
+    await page.getByText('Pick two stories that fit').click();
+    await expect
+      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .toHaveTextContent('Get ready, 2 of 6 done');
+
+    await page.getByText('Read the posting again').click();
+    expect(store.done).toEqual([
+      'tick tomorrow posting',
+      'tick tomorrow stories',
+      'untick tomorrow posting',
+    ]);
+    await expect.element(posting).not.toBeChecked();
+    await expect.element(posting).toHaveFocus();
+    await expect
+      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .toHaveTextContent('Get ready, 1 of 6 done');
+  });
+
+  it('says so under the steps where a tick isn’t kept, the box as it was, and logs why', async () => {
+    const store = readying([TOMORROW], [], 1);
+    show(store.live, { changes: store.changes });
+    await readyOf('Coming up', 'Fleet Planner interview').click();
+    const posting = page.getByRole('checkbox', { name: 'Read the posting again' });
+
+    await page.getByText('Read the posting again').click();
+    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    await expect
+      .element(tomorrow.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t save your checklist. Try again.');
+    await expectReportIt('E180', 'interviews');
+    await expect.element(posting).not.toBeChecked();
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: a step of “Get ready” couldn’t be saved',
+      cause: 'The database closed (tick).',
+    });
+
+    await page.getByText('Read the posting again').click();
+    await expect.element(posting).toBeChecked();
+    expect(tomorrow.getByRole('alert').elements()).toHaveLength(0);
   });
 });

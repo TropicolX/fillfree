@@ -1,5 +1,5 @@
-import { type ReactNode, useId } from 'react';
-import type { KeptInterview } from '../../calendars/kept-interviews';
+import { type ReactNode, type Ref, useEffect, useId, useRef } from 'react';
+import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { shortDay } from '../short-day';
@@ -8,7 +8,7 @@ import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
 import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
-import { Interviews } from './Interviews';
+import { Interviews, type ReadyHere } from './Interviews';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
 import type { PostingPeople, SiteLook } from './people-reads';
@@ -31,12 +31,21 @@ export function ApplicationParts({
   found,
   look,
   writing,
+  ticks,
+  opened,
 }: {
   record: ApplicationRecord | undefined;
   now: number;
   changes: ApplicationChanges;
   /** The interviews found in their calendars for it. */
   interviews: readonly KeptInterview[];
+  /** Ticks a step of an interview's "Get ready", where its cards offer it. */
+  ticks?: Pick<KeptInterviews, 'tick'> | undefined;
+  /**
+   * The part the page was opened at ("?focus=told", from a card's "What you told them" on the
+   * Interviews page): it's brought into view, its heading with the keyboard, once it's read.
+   */
+  opened?: 'told' | undefined;
   /** Who its posting names to reach, and the company's site, for "Find people". */
   found?: PostingPeople | undefined;
   /** Looks for people on the company's site, at the person's press. */
@@ -44,6 +53,21 @@ export function ApplicationParts({
   /** Writing to someone on it, from their row. */
   writing?: WritingToThem | undefined;
 }) {
+  const told = useRef<HTMLHeadingElement>(null);
+  const toTold = () => {
+    told.current?.scrollIntoView({ block: 'start' });
+    told.current?.focus();
+  };
+  const read = record !== undefined;
+  // Once, as the record is first read: later reads leave `read` as it was. Each visit's read starts
+  // empty, so this comes after the shell's focus on its heading as the page opens.
+  useEffect(() => {
+    if (opened === 'told' && read) toTold();
+  }, [opened, read]);
+  const ready: ReadyHere | undefined =
+    ticks === undefined
+      ? undefined
+      : { told: toTold, tick: (uid, step, on) => ticks.tick(uid, step, on) };
   return (
     <div className={styles['parts']}>
       <Part title="Next steps">
@@ -55,7 +79,7 @@ export function ApplicationParts({
       </Part>
       {record !== undefined && interviews.length > 0 && (
         <Part title="Interviews">
-          <Interviews interviews={interviews} contacts={record.contacts} now={now} />
+          <Interviews interviews={interviews} contacts={record.contacts} now={now} ready={ready} />
         </Part>
       )}
       <Part title="Notes">
@@ -90,7 +114,7 @@ export function ApplicationParts({
           </>
         )}
       </Part>
-      <Part title="What you told them">
+      <Part title="What you told them" heading={told}>
         {record === undefined ? <Held /> : <ToldThem record={record} now={now} />}
       </Part>
       <Part title="History">
@@ -103,15 +127,23 @@ export function ApplicationParts({
 /** A part under its small title, which names what's in it where that needs a name. */
 function Part({
   title,
+  heading,
   children,
 }: {
   title: string;
+  /** Its heading, where something brings the part into view, and so takes focus. */
+  heading?: Ref<HTMLHeadingElement>;
   children: ReactNode | ((named: string) => ReactNode);
 }) {
   const named = useId();
   return (
     <section className={styles['part']} aria-labelledby={named}>
-      <h3 id={named} className={styles['partTitle']}>
+      <h3
+        id={named}
+        ref={heading}
+        {...(heading !== undefined && { tabIndex: -1 })}
+        className={styles['partTitle']}
+      >
         {title}
       </h3>
       {typeof children === 'function' ? children(named) : children}

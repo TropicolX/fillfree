@@ -445,6 +445,39 @@ test('an interview moved to another application in “Change application” stay
   await expect(theirs).toContainText('Deck officer interview, Harbourline');
 });
 
+test('a step of “Get ready” ticked on the Interviews page is kept through later reads, shows on its application’s page, and “What you told them” opens that page at the part', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await addWithAScreen(page, context, extensionId);
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  const card = page
+    .getByRole('region', { name: 'Coming up' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Deck officer interview' });
+  const ready = card.getByRole('button', { name: /^Get ready/ });
+
+  await ready.click();
+  await expect(card.getByRole('checkbox')).toHaveCount(6);
+  await card.getByText('Read the posting again').click();
+  await expect(ready).toHaveText('Get ready, 1 of 6 done');
+
+  // Read again, eleven minutes on, the tick is still there.
+  await readAgainAsItOpens(page);
+  await expect(ready).toHaveText('Get ready, 1 of 6 done');
+  await ready.click();
+  await expect(card.getByRole('checkbox', { name: 'Read the posting again' })).toBeChecked();
+  await card.getByRole('link', { name: 'What you told them' }).click();
+
+  await expect(page).toHaveURL(/#\/applications\/record-1\?focus=told$/u);
+  await expect(page.getByRole('heading', { level: 3, name: 'What you told them' })).toBeFocused();
+  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  await expect(theirs.getByRole('button', { name: /^Get ready/ })).toHaveText(
+    'Get ready, 1 of 6 done',
+  );
+});
+
 test('each calendar is read again at the hour’s alarm, its row saying how that went', async ({
   page,
   context,

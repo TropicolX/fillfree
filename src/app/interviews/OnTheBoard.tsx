@@ -6,6 +6,7 @@ import { Select } from '../../ui/components/Select';
 import parts from '../applications/application.module.css';
 import { applicationWords } from '../applications/due-steps';
 import { InterviewCard } from '../applications/Interviews';
+import { hrefOf } from '../router';
 import type { Listed, Named } from './interviews-read';
 
 /*
@@ -25,6 +26,7 @@ export function OnTheBoard({
   onOpen,
   onMove,
   onClose,
+  onTick,
 }: {
   title: string;
   /** In the order they're shown. */
@@ -40,6 +42,8 @@ export function OnTheBoard({
   onMove: (listed: Listed, application: Named) => void;
   /** Its list closed, after a move or without one. */
   onClose: () => void;
+  /** A step of a card's "Get ready" ticked or unticked; rejected where that isn't kept. */
+  onTick: (uid: string, step: string, on: boolean) => Promise<unknown>;
 }) {
   const named = useId();
   return (
@@ -63,6 +67,11 @@ export function OnTheBoard({
               contacts={contacts}
               now={now}
               application={application}
+              ready={{
+                ticked: interview.ready ?? [],
+                told: `${hrefOf('applications', application.id)}?focus=told`,
+                onTick: (step, on) => onTick(interview.uid, step, on),
+              }}
               choice={
                 changing === interview.uid && (
                   <div className={parts['interviewChoice']}>
