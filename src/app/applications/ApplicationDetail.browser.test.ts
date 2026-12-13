@@ -1026,6 +1026,33 @@ describe('an application’s interviews on its page', () => {
     expect(part('Interviews').getByRole('link').elements()).toHaveLength(2);
   });
 
+  it('offers the call while it’s on, and once it’s over neither the call nor its address', async () => {
+    location.hash = '#/applications/a1';
+    const on = interview('on', {
+      title: 'Second round',
+      start: NOW - 10 * 60_000,
+      end: NOW + 20 * 60_000,
+      call: 'https://meet.example/on-now',
+    });
+    const over = interview('over', {
+      title: 'Phone screen',
+      start: at(10, 9),
+      end: at(10, 9, 30),
+      place: 'https://video.example/j/7',
+      call: 'https://meet.example/past-call',
+    });
+    show({ records: withAma, interviews: () => fixed([over, on]) });
+
+    await expect.element(part('Interviews').getByText('Phone screen')).toBeVisible();
+    expect(cards()).toEqual([
+      `Today · ${timeWords(on.start, on.end, NOW)}Second roundJoin the call`,
+      `${timeWords(over.start, over.end, NOW)}Phone screen`,
+    ]);
+    await expect
+      .element(part('Interviews').getByRole('link', { name: 'Join the call' }))
+      .toHaveAttribute('href', 'https://meet.example/on-now');
+  });
+
   it('has no part where none were found, and shows one as a calendar’s read finds it', async () => {
     location.hash = '#/applications/a1';
     const found = changing<readonly KeptInterview[]>([]);
