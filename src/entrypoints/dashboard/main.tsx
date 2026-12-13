@@ -421,7 +421,7 @@ async function start() {
     },
     applicationsCsv: () => applicationsCsv(new RecordsRepository(getDb()), jobs),
     importing: {
-      kept: (addresses) => new RecordsRepository(getDb()).keptAmong(addresses),
+      kept: () => new RecordsRepository(getDb()).keptAlready(),
       add: (applications) => new RecordsRepository(getDb()).importAll(applications),
       undo: (ids) => new RecordsRepository(getDb()).deleteAll(ids),
     },

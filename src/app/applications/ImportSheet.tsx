@@ -3,7 +3,7 @@ import { Failure, ShownAt } from '../../errors/Failure';
 import { ERRORS } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import { STAGES, type ApplicationRecord, type Stage } from '../../tracker/record';
-import type { FromFile } from '../../tracker/records-repository';
+import { type FromFile, type KeptAlready, keptIn } from '../../tracker/records-repository';
 import { Button } from '../../ui/components/Button';
 import { Checkbox } from '../../ui/components/Choice';
 import { OverlayActions } from '../../ui/components/Overlay';
@@ -28,8 +28,8 @@ import styles from './import-applications.module.css';
 
 /** Importing applications from a CSV, and taking them off again with "Undo". */
 export interface Importing {
-  /** Which of these links are jobs already kept, or an earlier one's in the list. */
-  kept: (addresses: readonly (string | undefined)[]) => Promise<boolean[]>;
+  /** What tells a job already kept, read once a sheet. */
+  kept: () => Promise<KeptAlready>;
   /** Adds them, leaving out jobs already kept; rejects, adding none, where they can't be kept. */
   add: (applications: readonly FromFile[]) => Promise<ApplicationRecord[]>;
   /** Takes them off the board; rejects where it can't. */
@@ -111,27 +111,28 @@ export function ImportSheet({
     () => applicationsIn(table, { columns, stages, stage, order, others }, today),
     [table, columns, stages, stage, order, others, today],
   );
-  // Which are jobs kept already, read again as the links the rows give change.
-  const addresses = useMemo(() => applications.map(({ address }) => address), [applications]);
-  const said = JSON.stringify(addresses);
-  const [kept, setKept] = useState<{ said: string; kept: boolean[] }>();
+  // What's kept already, read once; the rows are checked against it as the choices change.
+  const [already, setAlready] = useState<KeptAlready>();
   useEffect(() => {
     let gone = false;
-    importing.kept(addresses).then(
+    importing.kept().then(
       (found) => {
-        if (!gone) setKept({ said: JSON.stringify(addresses), kept: found });
+        if (!gone) setAlready(found);
       },
       (error: unknown) => {
         // Not known, so not said: the import leaves them out all the same.
         logger.error('Applications: the applications kept weren’t read for an import', error);
-        if (!gone) setKept({ said: JSON.stringify(addresses), kept: [] });
+        if (!gone) setAlready({ pages: [], matches: [] });
       },
     );
     return () => {
       gone = true;
     };
-  }, [importing, addresses]);
-  const known = kept?.said === said ? kept.kept : undefined;
+  }, [importing]);
+  const known = useMemo(
+    () => (already === undefined ? undefined : keptIn(already, applications)),
+    [already, applications],
+  );
   const adding = applications.filter((_, index) => known?.[index] !== true);
   const titled = columns.title !== undefined;
   const [running, setRunning] = useState(false);

@@ -3,7 +3,7 @@ import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
 import { MOST_MOVES, MOST_NOTES, type RecordInput } from './record';
-import { pageOf, RecordsRepository } from './records-repository';
+import { keptIn, pageOf, RecordsRepository } from './records-repository';
 
 /* The tracker's records of made-up applications, as the agent keeps them. */
 
@@ -541,17 +541,57 @@ describe('applications imported from a CSV', () => {
       { title: 'Steward', stage: 'saved' as const },
     ];
 
-    expect(await records.keptAmong(file.map(({ address }) => address))).toEqual([
-      true,
-      true,
-      false,
-      true,
-      false,
-    ]);
+    expect(keptIn(await records.keptAlready(), file)).toEqual([true, true, false, true, false]);
     const added = await records.importAll(file);
 
     expect(added.map(({ title }) => title)).toEqual(['Purser', 'Steward']);
     expect(await records.count()).toBe(4);
+  });
+
+  it('leaves out a job with no link whose title and company are one kept, or an earlier one’s', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 90 });
+    await records.keep({
+      address: PAGE,
+      title: 'Fleet Planner',
+      company: 'Northwind Freight Ltd',
+      stage: 'applied',
+    });
+    await records.addByHand({ title: 'Deck Officer', company: 'Island Lines', stage: 'applied' });
+    const file = [
+      // As two listings of one job are matched: case, spacing and a legal form aside.
+      { title: 'fleet  planner', company: 'Northwind Freight', stage: 'applied' as const },
+      { title: 'Deck Officer', company: 'ISLAND LINES', stage: 'saved' as const },
+      { title: 'Purser', company: 'Harbourline', stage: 'saved' as const },
+      { title: 'Purser', company: 'Harbourline', stage: 'saved' as const },
+      // With a link, the link says: another page is another job.
+      {
+        title: 'Deck Officer',
+        company: 'Island Lines',
+        address: 'https://careers.example.com/deck-2',
+        stage: 'saved' as const,
+      },
+      // With no company, nothing says two are one job.
+      { title: 'Steward', stage: 'saved' as const },
+      { title: 'Steward', stage: 'saved' as const },
+    ];
+
+    expect(keptIn(await records.keptAlready(), file)).toEqual([
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    const added = await records.importAll(file);
+
+    expect(added.map(({ title }) => title)).toEqual([
+      'Purser',
+      'Deck Officer',
+      'Steward',
+      'Steward',
+    ]);
   });
 
   it('adds none of them where one can’t be kept, and takes them all off again', async () => {

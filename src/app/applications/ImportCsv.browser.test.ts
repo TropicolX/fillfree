@@ -6,9 +6,10 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
+import { matchOf } from '../../jobs/match';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import { ApplicationRecord } from '../../tracker/record';
-import type { FromFile } from '../../tracker/records-repository';
+import { type FromFile, pageOf } from '../../tracker/records-repository';
 import type { Live } from '../live';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { Reading } from './application-view';
@@ -95,14 +96,14 @@ function changing(first: readonly Card[]) {
 function show(cards: readonly Card[] = [KEPT], over: Partial<Importing> = {}) {
   const board = changing(cards);
   const asked = {
-    kept: [] as (string | undefined)[][],
+    kept: 0,
     added: [] as FromFile[][],
     undone: [] as string[][],
   };
   const importing: Importing = {
-    kept: (addresses) => {
-      asked.kept.push([...addresses]);
-      return Promise.resolve(addresses.map(() => false));
+    kept: () => {
+      asked.kept += 1;
+      return Promise.resolve({ pages: [], matches: [] });
     },
     add: (applications) => {
       asked.added.push([...applications]);
@@ -253,11 +254,14 @@ describe('importing applications from a CSV', () => {
     await expect.element(importButton()).toHaveFocus();
   });
 
-  it('leaves out jobs kept already, and asks again as the column for links changes', async () => {
+  it('leaves out jobs kept already, by link or with none by title and company, read once', async () => {
     const { asked } = show([KEPT], {
-      kept: (addresses) => {
-        asked.kept.push([...addresses]);
-        return Promise.resolve(addresses.map((address) => address !== undefined));
+      kept: () => {
+        asked.kept += 1;
+        return Promise.resolve({
+          pages: [pageOf('https://careers.example.com/deck')],
+          matches: [matchOf({ title: 'Purser', company: 'Harbourline' })],
+        });
       },
     });
 
@@ -265,19 +269,21 @@ describe('importing applications from a CSV', () => {
     await expect
       .element(
         sheet().getByText(
+          'Nothing to add. Left out: 2 already in your applications, 1 with no job title.',
+        ),
+      )
+      .toBeVisible();
+    // With no link, the deck officer is matched by title and company, and isn't one kept.
+    await userEvent.click(picker('Link'));
+    await userEvent.click(page.getByRole('option', { name: 'Not in this file' }));
+    await expect
+      .element(
+        sheet().getByText(
           '1 to add. Left out: 1 already in your applications, 1 with no job title.',
         ),
       )
       .toBeVisible();
-    await userEvent.click(picker('Link'));
-    await userEvent.click(page.getByRole('option', { name: 'Not in this file' }));
-    await expect
-      .element(sheet().getByText('2 to add. Left out: 1 with no job title.'))
-      .toBeVisible();
-    expect(asked.kept).toEqual([
-      ['https://careers.example.com/deck', undefined],
-      [undefined, undefined],
-    ]);
+    expect(asked.kept).toBe(1);
   });
 
   it('asks for the column with the title where none goes by its name, and takes a column for one part', async () => {
@@ -475,6 +481,24 @@ describe('importing applications from a CSV', () => {
     await expect.element(picker('Job title')).toHaveTextContent('Job Title: Deck Officer');
     expect(logged.map(({ level, message }) => [level, message])).toEqual([
       ['error', 'Applications: the applications from a CSV weren’t kept'],
+    ]);
+  });
+
+  it('counts every row to add where what’s kept can’t be read, logging why', async () => {
+    const logged = logs();
+    const { asked } = show([KEPT], {
+      kept: () => Promise.reject(new Error('InvalidStateError: the database is closed')),
+    });
+
+    await choose(SHEET);
+    await expect
+      .element(sheet().getByText('2 to add. Left out: 1 with no job title.'))
+      .toBeVisible();
+    await userEvent.click(sheet().getByRole('button', { name: 'Import 2 applications' }));
+    await expect.element(page.getByText('Imported 2 applications.')).toBeVisible();
+    expect(asked.added[0]).toHaveLength(2);
+    expect(logged.map(({ level, message }) => [level, message])).toEqual([
+      ['error', 'Applications: the applications kept weren’t read for an import'],
     ]);
   });
 
