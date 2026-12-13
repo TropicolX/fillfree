@@ -1,0 +1,16 @@
+// fillfree's one server: the anonymous daily totals (SPEC 2.9).
+{
+  "name": "fillfree-totals",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Logs stay off: nothing about a request is kept, here or in Cloudflare.
+  "observability": { "enabled": false },
+  "d1_databases": [
+    {
+      "binding": "TOTALS",
+      "database_name": "fillfree-totals",
+      "database_id": "fillfree-totals",
+      "migrations_dir": "migrations",
+    },
+  ],
+}

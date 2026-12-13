@@ -10,6 +10,8 @@
 # that's been replaced. Every job is bounded, so a stuck one can't run up minutes.
 # One job checks that nothing `.gitignore` leaves out is committed, the notes' paths among them.
 # It reads every file on every run, as a change of only documents can be the one that adds one.
+# The totals Worker (`worker/`) is a package of its own, so its job installs only it, from its own
+# lockfile and cache, and checks its types and runs its tests in the Workers runtime, every time.
 name: CI
 
 on:
@@ -60,6 +62,41 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
       - uses: ./.github/actions/setup
       - run: pnpm ci:changed node
+
+  worker:
+    name: Totals Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      # As the shared setup does, but for the Worker's package: its own lockfile and node_modules.
+      - id: node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: pnpm, through corepack
+        run: |
+          echo "COREPACK_ENABLE_DOWNLOAD_PROMPT=0" >> "$GITHUB_ENV"
+          corepack enable
+          COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm --version
+      - id: modules
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: worker/node_modules
+          key: worker-modules-v1-${{ runner.os }}-${{ runner.arch }}-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('worker/pnpm-lock.yaml') }}
+      - name: Install the locked dependencies, where the cache didn't have them
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: worker/node_modules
+          key: ${{ steps.modules.outputs.cache-primary-key }}
+      - run: pnpm typecheck
+      - run: pnpm test
 
   unit-browser:
     name: Unit tests in ${{ matrix.browser }} (${{ matrix.shard }})

@@ -10,5 +10,5 @@
     "verbatimModuleSyntax": true,
     "jsx": "react-jsx"
   },
-  "exclude": ["node_modules", ".output", "e2e"]
+  "exclude": ["node_modules", ".output", "e2e", "worker"]
 }

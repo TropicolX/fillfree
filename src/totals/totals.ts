@@ -16,7 +16,7 @@ import { countedHere } from './on';
  * this closed list and nothing else: a count is a number under one of its names, never a word a
  * person typed or a page held.
  */
-const COUNTED = [
+export const COUNTED = [
   'applications sent',
   'interviews',
   'offers',
