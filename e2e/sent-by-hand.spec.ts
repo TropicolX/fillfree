@@ -35,6 +35,7 @@ async function sendByHand(job: Page, site: StandIn): Promise<void> {
     await job.evaluate(() => {
       (document.getElementById('application-form') as HTMLFormElement).noValidate = true;
     });
+    await job.getByLabel('First Name').fill('Alex');
     await job.getByRole('button', { name: 'Submit application' }).click();
   } else if (site === LEVER) {
     await job.getByRole('button', { name: 'Submit application' }).click();
@@ -57,7 +58,7 @@ const WENT: [StandIn, string][] = [
   [WORKDAY, 'Application Submitted'],
 ];
 
-test('an application sent by hand on Greenhouse, Lever, Ashby or Workday is kept at Applied, sent by them', async ({
+test('an application sent by hand on Greenhouse, Lever, Ashby or Workday is kept at Applied, sent by them, with what its form held', async ({
   page,
   serviceWorker,
   extensionId,
@@ -84,6 +85,10 @@ test('an application sent by hand on Greenhouse, Lever, Ashby or Workday is kept
       }),
     );
   }
+  // With what its form held at the press: the name typed on Greenhouse's.
+  expect(records.find(({ address }) => address === GREENHOUSE.address)).toMatchObject({
+    answers: expect.arrayContaining([{ question: 'First Name', answer: 'Alex' }]),
+  });
 });
 
 test('a job saved from its posting moves to Applied once its form is sent by hand', async ({

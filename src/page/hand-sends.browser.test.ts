@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { elementOf } from '../agent/view';
+import { heldOn } from '../tracker/held';
 import { type HandSendsLine, watchHandSends } from './hand-sends';
+import { snapshotOf } from './snapshot/fields';
+import { ElementIds } from './snapshot/ids';
 
 /*
  * The person's own send of an application, heard on a real page as fillfree's script on a
@@ -15,6 +19,9 @@ afterEach(() => {
   document.body.replaceChildren();
   document.title = '';
 });
+
+/** A form read as holding nothing. */
+const NOTHING = () => ({ documents: [], answers: [] });
 
 /** Looks every 20 milliseconds, for at most a second. */
 const QUICK = { step: 20, wait: 1000 };
@@ -60,12 +67,14 @@ describe('the person’s own send', () => {
     form();
     document.title = 'Harbour Pilot at Practice Studio';
     const { to, told, pressedAt } = line();
-    stop = watchHandSends(document, to, QUICK);
+    stop = watchHandSends(document, to, NOTHING, QUICK);
 
     await userEvent.click(page.getByRole('button', { name: 'Submit application' }));
     expect(pressedAt[0]).toEqual({
       address: location.href,
       title: 'Harbour Pilot at Practice Studio',
+      documents: [],
+      answers: [],
     });
     says('Thank you for applying!');
 
@@ -76,10 +85,35 @@ describe('the person’s own send', () => {
     expect(told.filter((each) => each === 'went')).toHaveLength(1);
   });
 
+  it('gives what the form held at the press, as the script reads it, no password with it', async () => {
+    form(`<label>Password <input type="password" name="password"></label>
+      <label><input type="checkbox" name="news"> Send me news</label>
+      <button type="submit">Submit application</button>`);
+    const ids = new ElementIds();
+    const { to, pressedAt } = line();
+    stop = watchHandSends(
+      document,
+      to,
+      () => heldOn(snapshotOf(document, ids).map(elementOf)),
+      QUICK,
+    );
+
+    await userEvent.type(page.getByLabelText('Email'), 'alex.rivera@example.com');
+    await userEvent.type(page.getByLabelText('Password'), 'harbour-light-42');
+    await userEvent.click(page.getByRole('button', { name: 'Submit application' }));
+    // Read at the press: what's typed after it isn't what went.
+    await userEvent.type(page.getByLabelText('Email'), 'x');
+
+    expect(pressedAt[0]).toMatchObject({
+      documents: [],
+      answers: [{ question: 'Email', answer: 'alex.rivera@example.com' }],
+    });
+  });
+
   it('hears a send pressed from the keyboard or on its words, and one outside a form', async () => {
     form(`<button type="submit">Send <span>application</span></button>`);
     const { to, told } = line();
-    stop = watchHandSends(document, to, QUICK);
+    stop = watchHandSends(document, to, NOTHING, QUICK);
 
     document.querySelector('button')?.focus();
     await userEvent.keyboard('{Enter}');
@@ -95,7 +129,7 @@ describe('the person’s own send', () => {
       <button type="submit">Submit application</button>
       <nav><button>Submit a referral</button></nav>`);
     const { to, told } = line();
-    stop = watchHandSends(document, to, QUICK);
+    stop = watchHandSends(document, to, NOTHING, QUICK);
 
     // As the agent presses one: a click the browser marks as a script's.
     document.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
@@ -112,7 +146,7 @@ describe('the person’s own send', () => {
     form();
     says('Thanks for your application');
     const { to, told } = line();
-    stop = watchHandSends(document, to, QUICK);
+    stop = watchHandSends(document, to, NOTHING, QUICK);
 
     await userEvent.click(page.getByRole('button', { name: 'Submit application' }));
     await settle();
@@ -124,7 +158,7 @@ describe('the person’s own send', () => {
     says('Application submitted');
     const { to, told } = line(500);
 
-    stop = watchHandSends(document, to, QUICK);
+    stop = watchHandSends(document, to, NOTHING, QUICK);
 
     await vi.waitFor(() => {
       expect(told).toEqual(['went']);
@@ -134,7 +168,7 @@ describe('the person’s own send', () => {
   it('stops looking once the wait is up, and with no press before it', async () => {
     form();
     const late = line();
-    stop = watchHandSends(document, late.to, { step: 20, wait: 100 });
+    stop = watchHandSends(document, late.to, NOTHING, { step: 20, wait: 100 });
     await userEvent.click(page.getByRole('button', { name: 'Submit application' }));
     await new Promise((done) => setTimeout(done, 200));
     says('Thank you for applying!');
@@ -143,7 +177,7 @@ describe('the person’s own send', () => {
     stop();
 
     const none = line(0);
-    stop = watchHandSends(document, none.to, QUICK);
+    stop = watchHandSends(document, none.to, NOTHING, QUICK);
     await settle();
     expect(none.told).toEqual([]);
   });

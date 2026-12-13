@@ -13,6 +13,13 @@ afterEach(() => {
 });
 
 const FORM = 'https://jobs.lever.co/northwind/5d2e8f40-aa13-4b6e-9c3f-0e7d1b2a4c58/apply';
+/** A press, with what the form held then. */
+const PRESS = {
+  address: FORM,
+  title: 'Harbour Pilot',
+  documents: [{ kind: 'resume' as const, name: 'alex-rivera.pdf' }],
+  answers: [{ question: 'Email', answer: 'alex.rivera@example.com' }],
+};
 const inTab = (id: number): Sender => ({ tab: { id }, url: FORM });
 
 /** Session storage as a plain map, failing every write where it's told to. */
@@ -35,10 +42,10 @@ function storage({ failing = false } = {}) {
 
 /** The records, keeping each send by hand they're given, failing where they're told to. */
 function records({ failing = false } = {}) {
-  const sent: { address: string; title: string }[] = [];
+  const sent: unknown[] = [];
   return {
     sent,
-    sentByHand: (at: { address: string; title: string }) => {
+    sentByHand: (at: unknown) => {
       if (failing) return Promise.reject(new Error('DatabaseClosedError: the database is closed'));
       sent.push(at);
       return Promise.resolve({ record: {} as never, was: 'none' as const });
@@ -52,7 +59,7 @@ describe('the person’s own sends', () => {
     const { area } = storage();
     const answer = handSends({ area, records: records(), now: () => now });
 
-    await answer.pressedSend({ address: FORM, title: 'Harbour Pilot' }, inTab(7));
+    await answer.pressedSend(PRESS, inTab(7));
     now += 10_000;
 
     expect(await answer.watchFor({}, inTab(7))).toEqual({ for: HAND_WAIT - 10_000 });
@@ -63,18 +70,19 @@ describe('the person’s own sends', () => {
     expect(await answer.watchFor({}, {})).toEqual({ for: 0 });
   });
 
-  it('keeps the application as sent by them once a page in the tab says it went, once', async () => {
+  it('keeps the application as sent by them, with what its form held, once a page says it went', async () => {
     let now = 1_000;
     const { area, kept } = storage();
     const sends = records();
     const answer = handSends({ area, records: sends, now: () => now });
-    await answer.pressedSend({ address: FORM, title: 'Harbour Pilot' }, inTab(7));
+    await answer.pressedSend(PRESS, inTab(7));
     now += 2_000;
 
     await answer.sawSent({}, { tab: { id: 7 }, url: FORM.replace(/apply$/, 'thanks') });
     await answer.sawSent({}, inTab(7));
 
-    expect(sends.sent).toEqual([{ address: FORM, title: 'Harbour Pilot' }]);
+    // With what the form held at the press.
+    expect(sends.sent).toEqual([PRESS]);
     expect(kept.size).toBe(0);
   });
 
@@ -85,9 +93,9 @@ describe('the person’s own sends', () => {
     const answer = handSends({ area, records: kept, now: () => now });
 
     await answer.sawSent({}, inTab(7));
-    await answer.pressedSend({ address: FORM, title: 'Harbour Pilot' }, {});
+    await answer.pressedSend(PRESS, {});
     await answer.sawSent({}, {});
-    await answer.pressedSend({ address: FORM, title: 'Harbour Pilot' }, inTab(7));
+    await answer.pressedSend(PRESS, inTab(7));
     now += HAND_WAIT;
     await answer.sawSent({}, inTab(7));
 
@@ -98,9 +106,9 @@ describe('the person’s own sends', () => {
     const logged: { level: LogLevel; message: string; details: unknown[] }[] = [];
     restore = setLogSink((level, message, details) => logged.push({ level, message, details }));
     const failingArea = handSends({ area: storage({ failing: true }).area, records: records() });
-    await failingArea.pressedSend({ address: FORM, title: 'Harbour Pilot' }, inTab(7));
+    await failingArea.pressedSend(PRESS, inTab(7));
     const failingRecords = handSends({ area: storage().area, records: records({ failing: true }) });
-    await failingRecords.pressedSend({ address: FORM, title: 'Harbour Pilot' }, inTab(7));
+    await failingRecords.pressedSend(PRESS, inTab(7));
     await failingRecords.sawSent({}, inTab(7));
 
     expect(logged.map(({ level, message }) => [level, message])).toEqual([
