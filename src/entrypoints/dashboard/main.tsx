@@ -42,6 +42,7 @@ import { createClient } from '../../messaging/protocol';
 import { runtimeTransport } from '../../messaging/transports';
 import { applicationView } from '../../app/applications/application-view';
 import { interviewsView } from '../../app/applications/interviews-view';
+import { interviewsRead } from '../../app/interviews/interviews-read';
 import { lookingOnSites, postingPeople } from '../../app/applications/people-reads';
 import { writingToThem } from '../../app/applications/writing-to-them';
 import { applicationsCsv } from '../../app/applications/applications-csv';
@@ -335,6 +336,12 @@ async function start() {
     board: boardView(new RecordsRepository(getDb()), jobs),
     application: applicationView(new RecordsRepository(getDb()), jobs),
     interviews: interviewsView(new KeptInterviews(getDb())),
+    allInterviews: interviewsRead({
+      kept: new KeptInterviews(getDb()),
+      records: new RecordsRepository(getDb()),
+      jobs,
+      calendars: () => settings.get('calendars'),
+    }),
     boardMoves: new RecordsRepository(getDb()),
     applicationChanges: new RecordsRepository(getDb()),
     // The stories kept, newest first, read again as more are kept (in the side panel too).

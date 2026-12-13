@@ -1,0 +1,97 @@
+import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
+import type { JobsRepository } from '../../jobs/jobs-repository';
+import { logger } from '../../lib/logger';
+import { ApplicationRecord, type Contact } from '../../tracker/record';
+import type { RecordsRepository } from '../../tracker/records-repository';
+import { type Card, cardOf } from '../applications/board';
+import { live, type Live } from '../live';
+
+/*
+ * The Interviews page's interviews (DESIGN 7, "Interviews"): every one kept, each with the
+ * application it's on, read again as a calendar's read finds more or takes one away, and how
+ * many calendars there are, which says what the page says while it has none.
+ */
+
+/** An interview, with the application it's on. */
+export interface Listed {
+  interview: KeptInterview;
+  /** The application, named as its card on the board names it. */
+  application: Pick<Card, 'id' | 'title' | 'company'>;
+  /** The application's contacts, who name the people in it. */
+  contacts: readonly Contact[];
+}
+
+export interface InterviewsRead {
+  listed: readonly Listed[];
+  /** How many calendars they've added. */
+  calendars: number;
+}
+
+export interface InterviewsReadDeps {
+  kept: Pick<KeptInterviews, 'all'>;
+  records: Pick<RecordsRepository, 'get'>;
+  jobs: Pick<JobsRepository, 'get'>;
+  /** The calendars added in Settings. */
+  calendars: () => Promise<readonly unknown[]>;
+}
+
+/**
+ * Every interview kept, with its application. One whose application is gone (deleted since, or
+ * not readable) is left out: there's nothing to name it by or open.
+ */
+export async function readInterviews({
+  kept,
+  records,
+  jobs,
+  calendars,
+}: InterviewsReadDeps): Promise<InterviewsRead> {
+  const [interviews, added] = await Promise.all([kept.all(), calendars()]);
+  const ids = [...new Set(interviews.map(({ recordId }) => recordId))];
+  const named = new Map(
+    (
+      await Promise.all(
+        ids.map(async (id) => {
+          const read = ApplicationRecord.safeParse(await records.get(id));
+          if (!read.success) return [];
+          const record = read.data;
+          const job = record.jobId === undefined ? undefined : await jobs.get(record.jobId);
+          const { title, company } = cardOf(record, job);
+          const application = { id, title, ...(company === undefined ? {} : { company }) };
+          return [[id, { application, contacts: record.contacts }] as const];
+        }),
+      )
+    ).flat(),
+  );
+  const listed = interviews.flatMap((interview) => {
+    const on = named.get(interview.recordId);
+    return on === undefined ? [] : [{ interview, ...on }];
+  });
+  return { listed, calendars: added.length };
+}
+
+/**
+ * The page's interviews, kept read: nothing until they're first read, "unread" while they can't
+ * be before then. A failed read is read again a moment later (`live`); each run of failures is
+ * logged once.
+ */
+export function interviewsRead(
+  deps: InterviewsReadDeps,
+  retry?: number,
+): Live<InterviewsRead | 'unread' | undefined> {
+  let failing = false;
+  return live<InterviewsRead | 'unread' | undefined>(
+    async () => {
+      try {
+        const read = await readInterviews(deps);
+        failing = false;
+        return read;
+      } catch (error) {
+        if (!failing) logger.error('Interviews: the interviews couldn’t be read', error);
+        failing = true;
+        throw error;
+      }
+    },
+    undefined,
+    { failed: { value: 'unread' }, ...(retry === undefined ? {} : { retry }) },
+  );
+}

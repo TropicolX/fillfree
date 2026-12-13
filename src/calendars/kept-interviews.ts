@@ -36,18 +36,26 @@ export const KeptInterview = z.object({
 });
 export type KeptInterview = z.infer<typeof KeptInterview>;
 
+function readable(rows: readonly unknown[]): KeptInterview[] {
+  return rows.flatMap((row) => {
+    const read = KeptInterview.safeParse(row);
+    if (read.success) return [read.data];
+    logger.warn('Interviews: a kept interview couldn’t be read', read.error);
+    return [];
+  });
+}
+
 export class KeptInterviews {
   constructor(private readonly db: AppDb) {}
 
   /** The interviews kept for an application; one that can't be read is left out, and logged. */
   async forRecord(recordId: string): Promise<KeptInterview[]> {
-    const rows = await this.db.interviews.where('recordId').equals(recordId).toArray();
-    return rows.flatMap((row) => {
-      const read = KeptInterview.safeParse(row);
-      if (read.success) return [read.data];
-      logger.warn('Interviews: a kept interview couldn’t be read', read.error);
-      return [];
-    });
+    return readable(await this.db.interviews.where('recordId').equals(recordId).toArray());
+  }
+
+  /** Every interview kept, for the Interviews page; one that can't be read is left out, logged. */
+  async all(): Promise<KeptInterview[]> {
+    return readable(await this.db.interviews.toArray());
   }
 
   /**

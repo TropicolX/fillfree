@@ -402,6 +402,12 @@ export const ERRORS = {
       '“Copy message” was pressed under a note written to a contact, and the browser wouldn’t put the message on the clipboard. Nothing was sent.',
     words: 'fillfree couldn’t copy it. Select the message and copy it yourself.',
   },
+  interviewsUnread: {
+    code: 'E173',
+    cause:
+      'The interviews found in their calendars, or the applications they’re on, couldn’t be read, to show the Interviews page.',
+    words: 'fillfree couldn’t read your interviews. Reload the page to try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

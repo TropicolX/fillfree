@@ -73,7 +73,19 @@ const READ_FAILED = {
  */
 const TICK = 60_000;
 
-export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
+export function CalendarsSetting({
+  list,
+  add,
+  remove,
+  restore,
+  opened = false,
+}: Calendars & {
+  /**
+   * The page was opened for this section (the Interviews page's "add a calendar"): it's brought
+   * into view, its heading with the keyboard, once its calendars are read.
+   */
+  opened?: boolean;
+}) {
   const [shown, setShown] = useState<readonly CalendarShown[] | 'unread'>();
   const [typed, setTyped] = useState('');
   // What's in the field now, for after a read: what they've typed since stays.
@@ -89,6 +101,14 @@ export function CalendarsSetting({ list, add, remove, restore }: Calendars) {
   const rows = useRef<HTMLUListElement>(null);
   // A calendar Undo put back, whose "Remove" takes the focus the toast had.
   const backAgain = useRef<string | undefined>(undefined);
+  const broughtIn = useRef(false);
+
+  useEffect(() => {
+    if (!opened || shown === undefined || broughtIn.current) return;
+    broughtIn.current = true;
+    title.current?.scrollIntoView({ block: 'start' });
+    title.current?.focus();
+  }, [opened, shown]);
 
   useEffect(() => {
     let live = true;
