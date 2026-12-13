@@ -91,6 +91,8 @@ describe('a calendar’s address', () => {
     expect(shownOf(at(GOOGLE))).toBe('calendar.google.com … basic.ics');
     expect(shownOf(at('https://calendar.example/'))).toBe('calendar.example');
     expect(shownOf(at(GOOGLE), 'Ama Mensah')).toBe('Ama Mensah · calendar.google.com');
+    // An escape that isn't whole is shown as it's written.
+    expect(shownOf(at('https://calendar.example/a%zz.ics'))).toBe('calendar.example … a%zz.ics');
   });
 });
 
@@ -281,6 +283,45 @@ describe('removing a calendar', () => {
     expect(await service.restore(removed)).toBe('refused');
     expect(await secrets.get('calendar:calendar-1')).toBeUndefined();
     expect(await service.list()).toEqual([]);
+  });
+});
+
+describe('removing and putting back, where storage fails', () => {
+  it('removes a calendar whose address couldn’t be deleted, as it’s never read again', async () => {
+    const { deps, service } = setUp();
+    await service.add(at(GOOGLE));
+    const stuck = calendars({
+      ...deps,
+      secrets: {
+        get: (name) => deps.secrets.get(name),
+        set: (name, value) => deps.secrets.set(name, value),
+        delete: () => Promise.reject(new Error('IndexedDB closed')),
+      },
+    });
+
+    expect((await stuck.remove('calendar-1'))?.address).toBe(GOOGLE);
+    expect(await stuck.list()).toEqual([]);
+  });
+
+  it('gives the site back where Undo’s save fails', async () => {
+    const { deps, secrets, service } = setUp();
+    await service.add(at(GOOGLE));
+    const removed = await service.remove('calendar-1');
+    if (removed === undefined) throw new Error('not removed');
+    deps.permissions.remove.mockClear();
+    const failing = calendars({
+      ...deps,
+      settings: {
+        get: (key) => deps.settings.get(key),
+        update: () => Promise.reject(new Error('IndexedDB closed')),
+      },
+    });
+
+    await expect(failing.restore(removed)).rejects.toThrow('IndexedDB closed');
+    expect(await secrets.names()).toEqual([]);
+    expect(deps.permissions.remove).toHaveBeenCalledWith({
+      origins: ['https://calendar.google.com/*'],
+    });
   });
 });
 

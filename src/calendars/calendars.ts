@@ -88,7 +88,16 @@ export function shownOf(address: URL, name?: string): string {
     .split('/')
     .filter((part) => part !== '')
     .at(-1);
-  return end === undefined ? address.host : `${address.host} … ${decodeURIComponent(end)}`;
+  return end === undefined ? address.host : `${address.host} … ${decoded(end)}`;
+}
+
+/** A path's part as it reads, or as it's written where its escapes aren't whole ("%zz"). */
+function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 const secretName = (id: string) => `calendar:${id}`;
@@ -214,7 +223,10 @@ export function calendars(deps: CalendarDeps): Calendars {
         calendar = list.find((each) => each.id === id);
         return list.filter((each) => each.id !== id);
       });
-      await secrets.delete(secretName(id));
+      // It's gone from the list: an address left behind is never read, and goes with a wipe.
+      await secrets.delete(secretName(id)).catch((error: unknown) => {
+        logger.warn('Calendars: a removed calendar’s address was kept', error);
+      });
       if (calendar === undefined) return undefined;
       await giveBack(calendar.site);
       return { calendar, address };
@@ -227,7 +239,12 @@ export function calendars(deps: CalendarDeps): Calendars {
           : permissions.request({ origins: [`https://${calendar.site}/*`] });
       return (async (): Promise<Restored> => {
         if (!(await asked)) return 'refused';
-        if (await keep(calendar, address)) return 'back';
+        try {
+          if (await keep(calendar, address)) return 'back';
+        } catch (error) {
+          if (address !== undefined) await giveBack(calendar.site);
+          throw error;
+        }
         if (address !== undefined) await giveBack(calendar.site);
         return 'full';
       })();
