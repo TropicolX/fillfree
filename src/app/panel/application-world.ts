@@ -108,6 +108,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     stuck: [],
     breaksAt: null,
     waited: [],
+    counted: [],
     waiting: [],
     bank: [],
     notAsked: [],
@@ -553,6 +554,12 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         };
         const held = world.searchesHeld;
         return held === null ? run() : new Promise<void>((go) => held.push(go)).then(run);
+      },
+    },
+    totals: {
+      count: (counted, by) => {
+        world.counted.push([counted, by ?? 1]);
+        return Promise.resolve();
       },
     },
     now: () => AT,

@@ -17,6 +17,7 @@ import {
   WORKDAY,
   type StandIn,
 } from './sites';
+import { readStore } from './storage';
 
 /*
  * SPEC 2.3, "Code first, for everyone": on every ATS stand-in, with an AI connected (a stand-in
@@ -134,10 +135,44 @@ async function besideReady(
   return panelBeside(context, extensionId, site);
 }
 
-/** Presses "Fill it" and waits for the run to end. */
-async function fillIt(panel: Page) {
+/** Today's counts of fills on a site, as fillfree's database holds them (SPEC 2.9). */
+async function fillsOn(page: Page, site: string) {
+  const [day] = ((await readStore(page, 'fillfree', 'totals')) as string[] | undefined) ?? [];
+  const { counts } =
+    day === undefined
+      ? { counts: {} }
+      : ((await readStore(page, 'fillfree', 'totals', day)) as { counts: Record<string, number> });
+  const named = (name: string) => counts[`${name}: ${site}`] ?? 0;
+  return {
+    started: named('fills started'),
+    finished: named('fills finished'),
+    filled: named('fields filled'),
+    left: named('fields left'),
+  };
+}
+
+/**
+ * Presses "Fill it" and waits for the run to end. The day's totals count it on its site, with the
+ * fields the panel says it filled and left for the person.
+ */
+async function fillIt(panel: Page, page: Page, site: string) {
+  const before = await fillsOn(page, site);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
+  const said = (await runStatus(panel).textContent()) ?? '';
+  const words = /^Filled (?:all (\d+)|(\d+) of \d+) fields?\. (?:(\d+) for you|Check it)/u.exec(
+    said,
+  );
+  if (words === null) throw new Error(`The run ended as "${said}".`);
+  const [, all, some, yours] = words;
+  await expect
+    .poll(() => fillsOn(page, site))
+    .toEqual({
+      started: before.started + 1,
+      finished: before.finished + 1,
+      filled: before.filled + Number(all ?? some),
+      left: before.left + Number(yours ?? 0),
+    });
 }
 
 /** What's left for the person, each by its question, once every card is skipped. */
@@ -199,7 +234,7 @@ async function greenhouseFilled(
   const form =
     job.frames().find((frame) => frame.url().startsWith(GREENHOUSE.origin)) ?? job.mainFrame();
 
-  await fillIt(panel);
+  await fillIt(panel, page, 'Greenhouse');
 
   expect(await held(form)).toMatchObject({
     first_name: PERSON.first,
@@ -246,7 +281,7 @@ async function leverFilled({ context, page, extensionId, openRouter, ai }: Run):
   const before = openRouter.seen.chats.length;
   const { panel, job } = await besideReady(context, extensionId, LEVER);
 
-  await fillIt(panel);
+  await fillIt(panel, page, 'Lever');
 
   const card = 'cards[7a1c2e4b-0d3f-4a5b-8c6d-9e0f1a2b3c4d]';
   // The site reads the resume itself and writes the name, the email and the phone as it reads
@@ -283,7 +318,7 @@ async function ashbyFilled({ context, page, extensionId, openRouter, ai }: Run):
   const before = openRouter.seen.chats.length;
   const { panel, job } = await besideReady(context, extensionId, ASHBY);
 
-  await fillIt(panel);
+  await fillIt(panel, page, 'Ashby');
 
   expect(await held(job)).toMatchObject({
     _systemfield_name: `${PERSON.first} ${PERSON.last}`,
@@ -327,7 +362,7 @@ async function workdayFilled({ context, page, extensionId, openRouter, ai }: Run
   // My Information. The site chose the country itself, the job's. No job on the resume is at
   // Practice Studio, so they've not worked there before.
   await expect(status).toHaveText('Ready to fill 6 of 10 fields.');
-  await fillIt(panel);
+  await fillIt(panel, page, 'Workday');
   expect(await held(job)).toMatchObject({
     previousWorker: 'No',
     firstName: PERSON.first,
@@ -344,7 +379,7 @@ async function workdayFilled({ context, page, extensionId, openRouter, ai }: Run
 
   // My Experience: the work history and the education, each added with the form's own "Add".
   await next('Ready to fill 1 of 1 field, and add 2 jobs and a school.');
-  await fillIt(panel);
+  await fillIt(panel, page, 'Workday');
   expect(await held(job)).toMatchObject({
     resume: 'alex-rivera.pdf',
     'jobTitle-1': 'Senior Product Designer',
@@ -368,13 +403,13 @@ async function workdayFilled({ context, page, extensionId, openRouter, ai }: Run
 
   // Application Questions: the right to work and sponsorship, both in Norway.
   await next('Ready to fill 2 of 3 fields.');
-  await fillIt(panel);
+  await fillIt(panel, page, 'Workday');
   expect(await held(job)).toMatchObject({ authorized: 'Yes', sponsorship: 'No' });
   expect(await leftFor(panel)).toEqual(['What draws you to working on the water?Yours to answer.']);
 
   // Voluntary Disclosures.
   await next('Ready to fill 2 of 3 fields.');
-  await fillIt(panel);
+  await fillIt(panel, page, 'Workday');
   expect(await held(job)).toMatchObject({ gender: 'Woman', veteran: 'I am not a veteran' });
   expect(await leftFor(panel)).toEqual([
     "I have read and agree to Practice Studio's privacy noticeYours to answer.",
@@ -403,19 +438,19 @@ async function linkedInFilled({ context, page, extensionId, openRouter, ai }: Ru
 
   // Contact info: the account filled the name and the email.
   await expect(status).toHaveText('Ready to fill 2 of 5 fields.');
-  await fillIt(panel);
+  await fillIt(panel, page, 'LinkedIn');
   // The phone's country code is the one its number writes, for the country "Portland, OR" is in.
   expect(await held(job)).toMatchObject({ phone: PERSON.phone, dialCode: 'United States (+1)' });
   // Nothing on this step is left for the person.
   await expect(status).toHaveText('Filled 2 of 5 fields. Check it before you go on.');
 
   await next('Next', 'Ready to fill 1 of 1 field.');
-  await fillIt(panel);
+  await fillIt(panel, page, 'LinkedIn');
   expect(await held(job)).toMatchObject({ resumeFile: 'alex-rivera.pdf' });
 
   // Additional questions: the right to work in Norway, and sponsorship there.
   await next('Next', 'Ready to fill 2 of 3 fields.');
-  await fillIt(panel);
+  await fillIt(panel, page, 'LinkedIn');
   expect(await held(job)).toMatchObject({ authorized: 'Yes', sponsorship: 'No' });
   expect(await leftFor(panel)).toEqual([
     'How many years of work experience do you have at sea?Yours to answer.',

@@ -86,6 +86,7 @@ export function createApplication({
   changes,
   reasons,
   records,
+  totals,
   pace = () => 0,
   now = () => new Date(),
   wait = (ms) =>
@@ -508,6 +509,11 @@ export function createApplication({
     stopping = false;
     // The application as the run leaves it, step by step: while a run is on, nothing else is shown.
     let filling: Applying = { ...seen, run: { state: 'filling' }, undone: null };
+    // Counted by its site, as a report names it: one whose address isn't known is another site.
+    const site = seen.site ?? 'another site';
+    void totals?.count(`fills started: ${site}`);
+    // What's filled on this visit already, by an earlier run stopped part way, say: not this run's.
+    const earlier = seen.filled.length;
     inRun = true;
     const stands = await alone(async () => {
       show(filling);
@@ -543,6 +549,12 @@ export function createApplication({
       // ask more than when the panel looked, as a form's own "Add" makes it.
       desk.total = result.after.length;
       const { total } = desk;
+      const yours = stepsLeft(result.after).length;
+      void totals?.count(`fields filled: ${site}`, filled - earlier);
+      if (!result.stopped) {
+        void totals?.count(`fills finished: ${site}`);
+        void totals?.count(`fields left: ${site}`, yours);
+      }
       show({
         ...filling,
         undoable: desk.put.length > 0,
@@ -551,7 +563,7 @@ export function createApplication({
         proposed: proposedOf(result.after, answers, desk.adds),
         run: result.stopped
           ? { state: 'stopped', filled, total }
-          : { state: 'filled', filled, total, yours: stepsLeft(result.after).length },
+          : { state: 'filled', filled, total, yours },
       });
     }).finally(() => {
       inRun = false;
