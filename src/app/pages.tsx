@@ -26,6 +26,7 @@ import type { AgentSettingsServices } from './settings/ApplyingForYou';
 import type { KeyChange } from './settings/ChangeKey';
 import type { HowYouWriteServices } from './settings/HowYouWrite';
 import type { NotAskedServices } from './settings/QuestionsNotAsked';
+import type { ReminderServices } from './settings/Reminders';
 import type { SavedAnswersServices } from './settings/SavedAnswersSetting';
 import type { JobFeedServices } from './settings/JobFeed';
 import type { ModelChange } from './settings/ChangeModel';
@@ -100,6 +101,8 @@ export interface PageServices {
   voice: HowYouWriteServices;
   /** The employers whose boards the feed reads, as settings' "Job feed" edits them. */
   employers: JobFeedServices;
+  /** Whether next steps are reminded on their day, as settings' "Reminders" turns it. */
+  reminders: ReminderServices;
   /** The sites fillfree may use, as settings lists them, each allowed one removable. */
   sites: SitesInUse;
   /** The microphone, for settings' "Microphone": where it stands, and asking for it. */

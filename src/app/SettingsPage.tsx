@@ -9,6 +9,7 @@ import { HowYouWrite } from './settings/HowYouWrite';
 import { JobFeed } from './settings/JobFeed';
 import { MicrophoneSetting } from './settings/MicrophoneSetting';
 import { QuestionsNotAsked } from './settings/QuestionsNotAsked';
+import { Reminders } from './settings/Reminders';
 import { SavedAnswersSetting } from './settings/SavedAnswersSetting';
 import { Sites } from './settings/Sites';
 import { Usage } from './settings/Usage';
@@ -26,8 +27,9 @@ const THEMES: readonly { id: ThemePreference; title: string }[] = [
 /**
  * Settings: the person's AI, what fillfree asked of it, how far it goes when it applies, their
  * saved answers, the kinds of question it leaves to them, how it writes as them, the feed, the
- * sites it may use, appearance, their data, a way to report a problem, and last a line on fillfree
- * itself: its version, its licence and the third-party notices, both of which ship in the build.
+ * reminders of their next steps, the sites it may use, appearance, their data, a way to report a
+ * problem, and last a line on fillfree itself: its version, its licence and the third-party
+ * notices, both of which ship in the build.
  */
 export function SettingsPage({
   connections,
@@ -43,6 +45,7 @@ export function SettingsPage({
   savedAnswers,
   voice,
   employers,
+  reminders,
   sites,
   microphone,
   opensAt,
@@ -65,6 +68,7 @@ export function SettingsPage({
       <QuestionsNotAsked {...notAsked} />
       <HowYouWrite {...voice} />
       <JobFeed {...employers} />
+      <Reminders {...reminders} />
       <Sites sites={sites} connections={connections} />
       <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
       <section className={styles['section']} aria-labelledby="settings-appearance">

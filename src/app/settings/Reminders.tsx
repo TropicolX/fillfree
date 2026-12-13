@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
+import { logger } from '../../lib/logger';
+import { Switch } from '../../ui/components/Choice';
+import shell from '../shell.module.css';
+import styles from './reminders.module.css';
+
+/*
+ * Settings' "Reminders" (SPEC 4.11; DESIGN 7, "Next steps, reminders and a weekly goal"): one
+ * switch for the notification on the day a next step is due, kept as it's flipped. The time isn't
+ * a setting: one fixed morning is predictable, and one thing fewer to decide.
+ */
+
+export interface ReminderServices {
+  /** Whether reminders are on. */
+  read: () => Promise<boolean>;
+  /** Keeps them on, or off. */
+  keep: (on: boolean) => Promise<unknown>;
+}
+
+export function Reminders({ read, keep }: ReminderServices) {
+  const [on, setOn] = useState<boolean | 'unread'>();
+  const [unsaved, setUnsaved] = useState(false);
+  // Only the last flip's save says how it went: it saves over every flip before it.
+  const latest = useRef(0);
+
+  useEffect(() => {
+    let live = true;
+    read().then(
+      (kept) => {
+        if (live) setOn(kept);
+      },
+      (error: unknown) => {
+        logger.error('Settings: whether reminders are on couldn’t be read', error);
+        if (live) setOn('unread');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [read]);
+
+  const flip = (next: boolean) => {
+    const mine = ++latest.current;
+    setOn(next);
+    setUnsaved(false);
+    keep(next).catch((error: unknown) => {
+      logger.error('Settings: reminders couldn’t be turned on or off', error);
+      if (latest.current !== mine) return;
+      setOn(!next);
+      setUnsaved(true);
+    });
+  };
+
+  return (
+    <section className={shell['section']} aria-labelledby="settings-reminders">
+      <h2 id="settings-reminders" className={shell['sectionTitle']}>
+        Reminders
+      </h2>
+      {on === 'unread' && (
+        <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
+      )}
+      {typeof on === 'boolean' && (
+        <div className={styles['reminders']}>
+          <Switch
+            isSelected={on}
+            onChange={flip}
+            description="A browser notification at 9:00 on the day it’s due."
+          >
+            Remind me when a next step is due
+          </Switch>
+          {unsaved && (
+            <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

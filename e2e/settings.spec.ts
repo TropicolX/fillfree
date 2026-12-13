@@ -53,6 +53,23 @@ test('the theme choice applies at once, survives a reload, and can follow the sy
   await expect(html).toHaveAttribute('data-theme', 'dark');
 });
 
+test('reminders are on as installed, and turned off they stay off after a reload', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const reminders = page.getByRole('region', { name: 'Reminders' });
+  const remind = reminders.getByRole('switch', { name: 'Remind me when a next step is due' });
+  await expect(remind).toBeChecked();
+
+  await reminders.getByText('Remind me when a next step is due').click();
+  await expect(remind).not.toBeChecked();
+  await expect.poll(() => storedSetting(page, 'remindersOn')).toBe(false);
+
+  await page.reload();
+  await expect(remind).not.toBeChecked();
+});
+
 test('“Your AI” lists what’s connected, the one in use marked, and switches to another', async ({
   page,
   extensionId,

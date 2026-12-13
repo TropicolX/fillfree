@@ -1,0 +1,13 @@
+/* Settings' "Reminders": its switch, and under it what went wrong where it couldn't be kept. */
+
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
