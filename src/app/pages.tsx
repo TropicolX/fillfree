@@ -16,7 +16,8 @@ import type { GoalServices } from './applications/WeeklyGoal';
 import type { QueueControl } from './applications/queue-control';
 import type { Lined } from './applications/queue-view';
 import type { Opened, Reading } from './applications/application-view';
-import type { Found } from './applications/posting-people';
+import type { PostingPeople, SiteLook } from './applications/people-reads';
+import type { Site } from '../research/site';
 import type { Card } from './applications/board';
 import type { ApplicationChanges } from './applications/application-changes';
 import type { Moving } from './applications/board-moves';
@@ -161,8 +162,10 @@ export interface PageServices {
   applicationsCsv: () => Promise<string>;
   /** Importing applications from a CSV, and Undo (SPEC 4.11). */
   importing: Importing;
-  /** Who an application's posting names to reach, on its page (SPEC 4.10). */
-  postingPeople: (opened: Opened) => Promise<readonly Found[]>;
+  /** Who an application's posting names to reach, and its company's site (SPEC 4.10). */
+  postingPeople: (opened: Opened) => Promise<PostingPeople>;
+  /** Looks for people on a company's site, at the person's press (SPEC 4.10). */
+  sitePeople: (site: Site) => Promise<SiteLook>;
 }
 
 /** What each page shows. */
@@ -185,6 +188,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       csv={services.applicationsCsv}
       importing={services.importing}
       people={services.postingPeople}
+      look={services.sitePeople}
     />
   ),
   interviews: (

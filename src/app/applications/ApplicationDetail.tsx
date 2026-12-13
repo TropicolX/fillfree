@@ -25,7 +25,8 @@ import type { Opened, Reading } from './application-view';
 import { cardOf, dayWords, STAGE_NAMES } from './board';
 import { moveCard, type Moving } from './board-moves';
 import { MoveMenu } from './MoveMenu';
-import type { Found } from './posting-people';
+import type { PostingPeople, SiteLook } from './people-reads';
+import type { Site } from '../../research/site';
 import styles from './application.module.css';
 
 /*
@@ -46,6 +47,7 @@ export function ApplicationDetail({
   moving,
   changes,
   people,
+  look,
 }: {
   id: string;
   /** Each application, kept read by its id (`applicationView`). */
@@ -57,8 +59,10 @@ export function ApplicationDetail({
   moving: Moving;
   /** What's changed on it here, each part kept on its own. */
   changes: ApplicationChanges;
-  /** Who its posting names to reach (`postingPeople`), for "Find people". */
-  people?: ((opened: Opened) => Promise<readonly Found[]>) | undefined;
+  /** Who its posting names to reach, and the company's site (`postingPeople`). */
+  people?: ((opened: Opened) => Promise<PostingPeople>) | undefined;
+  /** Looks for people on the company's site, at the person's press (`lookingOnSites`). */
+  look?: ((site: Site) => Promise<SiteLook>) | undefined;
 }) {
   const view = useMemo(() => application(id), [application, id]);
   const reading = useSyncExternalStore(view.subscribe, view.value);
@@ -114,7 +118,13 @@ export function ApplicationDetail({
             )}
           </header>
           {reading !== 'gone' && (
-            <ApplicationParts record={reading?.record} now={now} changes={changes} found={found} />
+            <ApplicationParts
+              record={reading?.record}
+              now={now}
+              changes={changes}
+              found={found}
+              look={look}
+            />
           )}
         </>
       )}
@@ -123,14 +133,15 @@ export function ApplicationDetail({
 }
 
 /**
- * Who an application's posting names to reach, read as it's read: each posting is read once a
- * visit (`postingPeople`), so reading it again as the application changes asks nothing new.
+ * Who an application's posting names to reach, and the company's site, read as it's read: each
+ * posting is read once a visit (`postingPeople`), so reading it again as the application changes
+ * asks nothing new.
  */
 function useFound(
-  people: ((opened: Opened) => Promise<readonly Found[]>) | undefined,
+  people: ((opened: Opened) => Promise<PostingPeople>) | undefined,
   reading: Reading,
-): readonly Found[] {
-  const [found, setFound] = useState<readonly Found[]>([]);
+): PostingPeople | undefined {
+  const [found, setFound] = useState<PostingPeople>();
   const opened = typeof reading === 'object' ? reading : undefined;
   useEffect(() => {
     if (people === undefined || opened === undefined) return;

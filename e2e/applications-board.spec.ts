@@ -638,6 +638,83 @@ test('someone a job’s Hacker News post names is added as a contact, and kept',
   await expect(find.getByRole('button', { name: 'Add Ama Mensah to contacts' })).toHaveCount(0);
 });
 
+test.describe('with the company’s site allowed', () => {
+  test.use({ grantedSites: ['https://*.harbourline.example/*'] });
+
+  test('someone the company’s own site names is found at a press, and added', async ({
+    page,
+    context,
+    extensionId,
+  }) => {
+    await context.route('https://hacker-news.firebaseio.com/v0/item/4343.json', (route) =>
+      route.fulfill({
+        json: {
+          by: 'esi_o',
+          id: 4343,
+          type: 'comment',
+          text: 'Harbourline | Deck Officer | Accra<p><a href="https:&#x2F;&#x2F;harbourline.example">https:&#x2F;&#x2F;harbourline.example</a>',
+        },
+      }),
+    );
+    const asked: string[] = [];
+    await context.route('https://harbourline.example/**', (route) => {
+      asked.push(route.request().url());
+      const team = '<h2>Our team</h2><h3>Ato Kwarteng</h3><p>Head of Talent</p>';
+      return route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: route.request().url().endsWith('/team')
+          ? `<!doctype html><main>${team}</main>`
+          : '<!doctype html><nav><a href="/team">Team</a></nav><main><h1>Harbourline</h1></main>',
+      });
+    });
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/r10`);
+    await putRecord(page, 'fillfree', 'jobs', {
+      ...JOB,
+      id: 'job-10',
+      source: 'hn-who-is-hiring',
+      sourceId: '4343',
+      title: 'Deck Officer',
+      company: 'Harbourline',
+      listing: 'https://news.ycombinator.com/item?id=4343',
+    });
+    await putRecord(
+      page,
+      'fillfree',
+      'records',
+      record('r10', { title: 'Deck Officer', jobId: 'job-10', company: 'Harbourline' }),
+    );
+    await page.reload();
+    const contacts = page
+      .getByRole('article', { name: 'Deck Officer' })
+      .getByRole('region', { name: 'Contacts' });
+    const find = contacts.getByRole('group', { name: 'Find people' });
+
+    await find.getByRole('button', { name: 'Look for people on harbourline.example' }).click();
+
+    const ato = find.getByRole('button', { name: 'Add Ato Kwarteng to contacts' });
+    await expect(ato).toBeFocused();
+    await expect(find.getByText('On harbourline.example', { exact: true })).toBeVisible();
+    expect(asked).toEqual(['https://harbourline.example/', 'https://harbourline.example/team']);
+
+    await ato.click();
+    await expect(contacts.getByText('Ato Kwarteng', { exact: true })).toBeVisible();
+    await expect
+      .poll(async () => {
+        const kept = (await readStore(page, 'fillfree', 'records', 'r10')) as {
+          contacts: { name: string; role?: string; link?: string }[];
+        };
+        return kept.contacts.map(({ name, role, link }) => [name, role, link]);
+      })
+      .toEqual([
+        [
+          'Ato Kwarteng',
+          'Head of Talent',
+          'https://harbourline.example/team#:~:text=Ato%20Kwarteng',
+        ],
+      ]);
+  });
+});
+
 test('a contact edited, deleted and put back on an application’s page is kept', async ({
   page,
   extensionId,

@@ -19,7 +19,9 @@ import type { ApplicationChanges } from './application-changes';
 import type { Opened, Reading } from './application-view';
 import { type Card, cardOf } from './board';
 import type { Moving } from './board-moves';
+import type { PostingPeople, SiteLook } from './people-reads';
 import type { Found } from './posting-people';
+import type { Site } from '../../research/site';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
 
@@ -137,12 +139,14 @@ function show({
   moving = { move: unused, putBack: unused },
   changes = { note: unused, add: unused, replace: unused, take: unused, giveBack: unused },
   people,
+  look,
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
   moving?: Moving;
   changes?: ApplicationChanges;
-  people?: (opened: Opened) => Promise<readonly Found[]>;
+  people?: (opened: Opened) => Promise<PostingPeople>;
+  look?: (site: Site) => Promise<SiteLook>;
 } = {}) {
   const cards: readonly Card[] = records.map((each) =>
     cardOf(each, each.jobId === JOB.id ? JOB : undefined),
@@ -168,6 +172,7 @@ function show({
           asking,
           now: () => NOW,
           ...(people !== undefined && { people }),
+          ...(look !== undefined && { look }),
         }),
       ),
     );
@@ -419,14 +424,18 @@ describe('who an application’s posting names', () => {
     found = [AMA, POSTER, ONLY_ADDRESS],
     over = {},
     adding,
+    site,
+    look,
   }: {
     found?: readonly Found[];
     over?: Partial<ApplicationRecord>;
     adding?: (item: Omit<Contact, 'id'>) => Promise<Contact | undefined>;
+    site?: Site;
+    look?: (site: Site) => Promise<SiteLook>;
   } = {}) {
     const store = changing<Reading>({ record: { ...PILOT, ...over } });
-    const people = vi.fn<(opened: Opened) => Promise<readonly Found[]>>(() =>
-      Promise.resolve(found),
+    const people = vi.fn<(opened: Opened) => Promise<PostingPeople>>(() =>
+      Promise.resolve({ people: [...found], ...(site !== undefined && { site }) }),
     );
     const add = vi.fn(
       adding ??
@@ -453,6 +462,7 @@ describe('who an application’s posting names', () => {
         giveBack: unused,
       },
       people,
+      ...(look !== undefined && { look }),
     });
     const find = detail('Harbour Pilot').getByRole('group', { name: 'Find people' });
     return { find, add, people, store };
@@ -568,7 +578,10 @@ describe('who an application’s posting names', () => {
         .element(find.getByRole('button', { name: 'Add Ama Mensah to contacts' }))
         .toBeVisible();
       expect(logged).toEqual([
-        { level: 'error', message: 'Applications: someone found in a posting couldn’t be added' },
+        {
+          level: 'error',
+          message: 'Applications: someone found for an application couldn’t be added',
+        },
       ]);
     } finally {
       restore();
@@ -582,6 +595,165 @@ describe('who an application’s posting names', () => {
       .element(find.getByRole('button', { name: 'Add Ama Mensah to contacts' }))
       .toBeVisible();
     expect(find.getByRole('link', { name: /opens in a new tab$/u }).elements()).toHaveLength(0);
+  });
+
+  describe('people on the company’s own site', () => {
+    const SITE: Site = {
+      domain: 'brightwater.example',
+      pages: ['https://brightwater.example/'],
+    };
+    const ATO: Found = {
+      name: 'Ato Kwarteng',
+      role: 'Head of Talent',
+      link: 'https://brightwater.example/team#:~:text=Ato%20Kwarteng',
+    };
+    const looks = 'Look for people on brightwater.example';
+
+    /** A look whose answer the test gives when it's ready. */
+    function answered() {
+      let answer: (look: SiteLook) => void = () => undefined;
+      const look = vi.fn<(site: Site) => Promise<SiteLook>>(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      return {
+        look,
+        answer: (result: SiteLook) => {
+          answer(result);
+        },
+      };
+    }
+
+    type Find = ReturnType<typeof showPilot>['find'];
+    /** The group's words on screen, apart from what's only said aloud. */
+    const onScreen = (find: Find, words: string) => () =>
+      find
+        .getByText(words, { exact: true })
+        .elements()
+        .filter((each) => each.closest('[aria-live]') === null).length;
+    /** What the group last said aloud. */
+    const spoken = (find: Find) => () => find.element().querySelector('[aria-live]')?.textContent;
+    const focused = () => document.activeElement?.textContent;
+
+    it('looks at the press, saying so in the button’s place, then lists who it names', async () => {
+      const { look, answer } = answered();
+      const { find, add } = showPilot({ found: [AMA], site: SITE, look });
+
+      await find.getByRole('button', { name: looks }).click();
+
+      expect(look).toHaveBeenCalledWith(SITE);
+      await expect.poll(focused).toBe('Looking for people on brightwater.example…');
+      expect(spoken(find)()).toBe('');
+      await expect.element(find.getByRole('button', { name: looks })).not.toBeInTheDocument();
+
+      answer({ read: true, people: [ATO] });
+
+      const ato = find.getByRole('button', { name: 'Add Ato Kwarteng to contacts' });
+      await expect.element(ato).toHaveFocus();
+      await expect.element(find.getByText('On brightwater.example', { exact: true })).toBeVisible();
+      await expect
+        .poll(() => find.getByRole('listitem').nth(1).element().textContent)
+        .toMatch(/^Ato KwartengHead of Talentbrightwater\.example\/teamAdd$/u);
+      expect(spoken(find)()).toBe('Found one person on brightwater.example.');
+
+      await ato.click();
+      expect(add).toHaveBeenCalledWith(ATO);
+      await expect
+        .element(find.getByText('No one else on brightwater.example to add.'))
+        .toBeVisible();
+    });
+
+    it('says where the site names no one who hires', async () => {
+      const { look, answer } = answered();
+      const { find } = showPilot({ found: [], site: SITE, look });
+
+      await find.getByRole('button', { name: looks }).click();
+      answer({ read: true, people: [] });
+
+      const none = 'No one who hires is named on brightwater.example.';
+      await expect.poll(onScreen(find, none)).toBe(1);
+      expect(focused()).toBe(none);
+      expect(spoken(find)()).toBe(none);
+    });
+
+    it('gives the button back where the browser wasn’t let read the site', async () => {
+      const { look, answer } = answered();
+      const { find } = showPilot({ found: [], site: SITE, look });
+
+      await find.getByRole('button', { name: looks }).click();
+      answer({ read: false, refused: true });
+
+      const unread = 'fillfree didn’t read brightwater.example.';
+      await expect.poll(onScreen(find, unread)).toBe(1);
+      expect(spoken(find)()).toBe(unread);
+      await expect.element(find.getByRole('button', { name: looks })).toHaveFocus();
+    });
+
+    it('says it couldn’t read the site, with its code, and gives the button back', async () => {
+      const { look, answer } = answered();
+      const { find } = showPilot({ found: [], site: SITE, look });
+
+      await find.getByRole('button', { name: looks }).click();
+      answer({ read: false, refused: false });
+
+      await expect
+        .element(find.getByRole('alert'))
+        .toHaveTextContent('fillfree couldn’t read brightwater.example. Try again.');
+      await expectReportIt('E603', 'applications');
+      await expect.element(find.getByRole('button', { name: looks })).toHaveFocus();
+
+      // Pressed again, it looks again.
+      await find.getByRole('button', { name: looks }).click();
+      expect(look).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers once someone both the posting and the site name, from the posting', async () => {
+      const { look, answer } = answered();
+      const { find } = showPilot({ found: [AMA], site: SITE, look });
+
+      await find.getByRole('button', { name: looks }).click();
+      answer({ read: true, people: [{ ...AMA, role: 'Head of People' }, ATO] });
+
+      await expect
+        .element(find.getByRole('button', { name: 'Add Ato Kwarteng to contacts' }))
+        .toHaveFocus();
+      expect(
+        find.getByRole('button', { name: 'Add Ama Mensah to contacts' }).elements(),
+      ).toHaveLength(1);
+    });
+
+    it('offers the look on an application with no company and no one named', async () => {
+      const { find } = showPilot({
+        found: [],
+        site: SITE,
+        look: answered().look,
+        over: { company: undefined },
+      });
+
+      await expect.element(find.getByRole('button', { name: looks })).toBeVisible();
+    });
+
+    it('offers no look once the application keeps 50 contacts', async () => {
+      const crew = (count: number) =>
+        Array.from({ length: count }, (_, at) => ({
+          id: `c${String(at)}`,
+          name: `Crew ${String(at)}`,
+        }));
+      const { find, store } = showPilot({
+        found: [],
+        site: SITE,
+        look: () => Promise.reject(new Error('Not asked with 50 contacts.')),
+        over: { contacts: crew(49) },
+      });
+      const button = find.getByRole('button', { name: looks });
+      await expect.element(button).toBeVisible();
+
+      store.set({ record: { ...PILOT, contacts: crew(50) } });
+
+      await expect.element(button).not.toBeInTheDocument();
+    });
   });
 });
 

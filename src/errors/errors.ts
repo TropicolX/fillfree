@@ -591,6 +591,12 @@ export const NAMED_ERRORS = {
       'Reading the company’s own site for hooks gave nothing: no page on it could be fetched, or their AI’s request for the hooks failed.',
     words: (domain) => `${domain} couldn’t be read.`,
   },
+  sitePeopleUnread: {
+    code: 'E603',
+    cause:
+      'Looking for people on a company’s own site gave nothing: its home page couldn’t be fetched, or wasn’t a web page on the site.',
+    words: (domain) => `fillfree couldn’t read ${domain}. Try again.`,
+  },
 } as const satisfies Readonly<Record<string, NamedErrorEntry>>;
 
 /** A named error's code, and its words with the name in them. */
