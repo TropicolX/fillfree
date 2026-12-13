@@ -5,6 +5,8 @@ import styles from './states.module.css';
 interface Action {
   label: string;
   onPress: () => void;
+  /** While what it started is under way: the button says so in its label and can't be pressed. */
+  pending?: boolean;
 }
 
 /**
@@ -49,7 +51,7 @@ export function EmptyState({
       </h2>
       <p className={styles['emptyText']}>{children}</p>
       {action !== undefined && (
-        <Button variant="cta" onPress={action.onPress}>
+        <Button variant="cta" isPending={action.pending ?? false} onPress={action.onPress}>
           {action.label}
         </Button>
       )}

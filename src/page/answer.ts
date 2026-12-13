@@ -11,6 +11,7 @@ import { actionsOf, pressAction, scrollPage } from './fill/actions';
 import { blockerOf, sentOf } from './fill/handovers';
 import { isLinkedIn } from './layer/layer';
 import { postingOn } from './posting/read';
+import { personOn } from './person/linkedin-person';
 import type { Marks } from './layer/marks';
 import { snapshotOf, type Field } from './snapshot/fields';
 import type { ElementIds } from './snapshot/ids';
@@ -135,6 +136,7 @@ export function pageHandlers(
     },
     readSent: () => ({ sent: sentOf(page) }),
     readPosting: () => postingOn(page),
+    readPerson: () => personOn(page),
     readChoices: async ({ id }) => {
       const field = snapshotOf(page, ids).find((each) => each.id === id);
       if (field === undefined) return { options: [] };

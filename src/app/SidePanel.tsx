@@ -14,6 +14,7 @@ import { AskHere } from './panel/AskHere';
 import { JobSaved } from './panel/JobSaved';
 import type { HandSentsBeside } from './panel/hand-sent';
 import type { MenuSavesBeside } from './panel/menu-saves';
+import type { AddingPeople } from './panel/adding-people';
 import type { Saving } from './panel/saving';
 import { SaveJobOffer } from './panel/SaveJobOffer';
 import { useHandSent } from './panel/use-hand-sent';
@@ -41,6 +42,7 @@ export function SidePanel({
   onAllowSite = () => Promise.resolve(false),
   onAllowMicrophone,
   saving,
+  people,
   menu,
   handSent,
 }: {
@@ -65,6 +67,8 @@ export function SidePanel({
   onAllowMicrophone?: () => void;
   /** Saving the job open beside the panel where fillfree reads only when asked (SPEC 4.11). */
   saving?: Saving;
+  /** Adding someone whose LinkedIn page is open beside the panel to an application (SPEC 4.10). */
+  people?: AddingPeople;
   /** The page menu's presses of "Save this job to fillfree", as the panel shows them (SPEC 4.11). */
   menu?: MenuSavesBeside;
   /** Applications the person just sent by hand on the boards' pages, as the panel says them. */
@@ -192,6 +196,7 @@ export function SidePanel({
             tabId={seen.tabId}
             page={seen.page}
             saving={saving}
+            people={people}
             speech={speech}
             onRead={() => void application.readHere()}
           />
