@@ -201,14 +201,9 @@ test('an interview found as a calendar is added names its day on its board card'
   await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
 
   await page.getByRole('link', { name: 'Applications' }).click();
-  // Its day as the board says a day, with the year where it isn't this one.
+  // Its day as the board says one a week off: without the year, even where it's next year's.
   const day = await page.evaluate(
-    (at) =>
-      new Date(at).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'short',
-        ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
-      }),
+    (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
     IN_A_WEEK,
   );
   await expect(card).toContainText(`Interview ${day}`);
