@@ -147,6 +147,9 @@ const UNUSED: InterviewChanges = {
   undismiss: () => Promise.resolve(),
   tick: () => Promise.resolve(true),
   addStep: () => Promise.resolve('own-unused'),
+  editStep: () => Promise.resolve(true),
+  deleteStep: () => Promise.resolve(undefined),
+  restoreStep: () => Promise.resolve(true),
 };
 
 function show(
@@ -416,6 +419,9 @@ function offTheBoard(
       }),
     tick: UNUSED.tick,
     addStep: UNUSED.addStep,
+    editStep: UNUSED.editStep,
+    deleteStep: UNUSED.deleteStep,
+    restoreStep: UNUSED.restoreStep,
   };
   /** A read that takes one off, as one cancelled in their calendar. */
   const cancel = (uid: string) => {
@@ -960,9 +966,9 @@ describe('“Change application”', () => {
 
 /**
  * The page's interviews as a store keeps them, each tick and step of their own kept and shown
- * again as the store's read would. `fail` says how many changes fail first, and `refuse` how many
- * adds after them keep nothing; an add waits for `held` where it's given. Each change kept is
- * noted in `done`.
+ * again as the store's read would. `fail` says how many ticks and adds fail first, `refuse` how
+ * many adds after them keep nothing, and `breaks` how many edits, deletes and restores fail; an
+ * add waits for `held` where it's given. Each change kept is noted in `done`.
  */
 function readying(
   listed: readonly Listed[],
@@ -971,11 +977,17 @@ function readying(
     fail = 0,
     refuse = 0,
     held,
+    breaks = {},
+    gone = [],
   }: {
     unplaced?: readonly KeptInterview[];
     fail?: number;
     refuse?: number;
     held?: Promise<unknown>;
+    /** How many times each of an edit, a delete and a restore fails first. */
+    breaks?: Partial<Record<'edit' | 'delete' | 'restore', number>>;
+    /** Steps of their own taken off meanwhile, as in another tab, as they're deleted here. */
+    gone?: readonly string[];
   } = {},
 ) {
   let failing = fail;
@@ -1025,7 +1037,69 @@ function readying(
     found.set(read());
     return id;
   };
-  return { live: found.live, changes: { ...UNUSED, tick, addStep }, done };
+  const left = { ...breaks };
+  const failNow = (name: 'edit' | 'delete' | 'restore') => {
+    const times = left[name] ?? 0;
+    if (times === 0) return;
+    left[name] = times - 1;
+    throw new Error(`The database closed (${name}).`);
+  };
+  const editStep: InterviewChanges['editStep'] = async (uid, step, words) => {
+    await Promise.resolve();
+    failNow('edit');
+    const own = owned.get(uid) ?? [];
+    if (!own.some(({ id }) => id === step)) return false;
+    owned.set(
+      uid,
+      own.map((each) => (each.id === step ? { id: step, words } : each)),
+    );
+    done.push(`edit ${uid} ${step} ${words}`);
+    found.set(read());
+    return true;
+  };
+  const deleteStep: InterviewChanges['deleteStep'] = async (uid, step) => {
+    await Promise.resolve();
+    failNow('delete');
+    const own = owned.get(uid) ?? [];
+    const at = own.findIndex(({ id }) => id === step);
+    const taken = own[at];
+    if (gone.includes(step)) {
+      owned.set(
+        uid,
+        own.filter(({ id }) => id !== step),
+      );
+      found.set(read());
+      return undefined;
+    }
+    if (taken === undefined) return undefined;
+    const wasTicked = (ticked.get(uid) ?? []).includes(step);
+    owned.set(
+      uid,
+      own.filter(({ id }) => id !== step),
+    );
+    ticked.set(
+      uid,
+      (ticked.get(uid) ?? []).filter((each) => each !== step),
+    );
+    done.push(`delete ${uid} ${step}`);
+    found.set(read());
+    return { uid, step: taken, at, ticked: wasTicked };
+  };
+  const restoreStep: InterviewChanges['restoreStep'] = async (taken) => {
+    await Promise.resolve();
+    failNow('restore');
+    const own = owned.get(taken.uid) ?? [];
+    owned.set(taken.uid, [...own.slice(0, taken.at), taken.step, ...own.slice(taken.at)]);
+    if (taken.ticked) ticked.set(taken.uid, [...(ticked.get(taken.uid) ?? []), taken.step.id]);
+    done.push(`restore ${taken.uid} ${taken.step.id}`);
+    found.set(read());
+    return true;
+  };
+  return {
+    live: found.live,
+    changes: { ...UNUSED, tick, addStep, editStep, deleteStep, restoreStep },
+    done,
+  };
 }
 
 /** A card on the board, by its event's title. */
@@ -1246,5 +1320,200 @@ describe('“Get ready”', () => {
     await expect.element(tomorrow.getByRole('checkbox', { name: 'Iron a shirt' })).toBeVisible();
     expect(tomorrow.getByRole('alert').elements()).toHaveLength(0);
     expect(store.done).toEqual(['add tomorrow Iron a shirt']);
+  });
+
+  describe('their own, edited and deleted', () => {
+    const OWN: Listed = {
+      ...TOMORROW,
+      interview: {
+        ...TOMORROW.interview,
+        own: [
+          { id: 'own-1', words: 'Print the portfolio' },
+          { id: 'own-2', words: 'Iron a shirt' },
+          { id: 'own-3', words: 'Book a taxi' },
+        ],
+        ready: ['own-2'],
+      },
+    };
+    const card = () => onCard('Coming up', 'Fleet Planner interview');
+    const box = (name: string) => card().getByRole('checkbox', { name });
+    const menu = async (words: string, item: 'Edit' | 'Delete') => {
+      await card()
+        .getByRole('button', { name: `More: ${words}` })
+        .click();
+      await page.getByRole('menuitem', { name: item }).click();
+    };
+    const theirs = () =>
+      card()
+        .getByRole('checkbox')
+        .elements()
+        .slice(6)
+        .map((each) => each.closest('label')?.textContent);
+    const open = async (store: ReturnType<typeof readying>) => {
+      show(store.live, { changes: store.changes });
+      await readyOf('Coming up', 'Fleet Planner interview').click();
+    };
+
+    it('has a menu on each of theirs and none on the steps it gives', async () => {
+      await open(readying([OWN]));
+
+      expect(
+        card()
+          .getByRole('button', { name: /^More: / })
+          .elements()
+          .map((each) => each.getAttribute('aria-label')),
+      ).toEqual(['More: Print the portfolio', 'More: Iron a shirt', 'More: Book a taxi']);
+    });
+
+    it('edits one in its place, Enter saving it as it’s kept with focus back on its box', async () => {
+      const store = readying([OWN]);
+      await open(store);
+
+      await menu('Print the portfolio', 'Edit');
+      const field = card().getByRole('textbox', { name: 'Step' });
+      await expect.element(field).toHaveFocus();
+      await expect.element(field).toHaveValue('Print the portfolio');
+      await userEvent.fill(field, '  Print two portfolios ');
+      await userEvent.keyboard('{Enter}');
+
+      expect(store.done).toEqual(['edit tomorrow own-1 Print two portfolios']);
+      await expect.element(box('Print two portfolios')).toHaveFocus();
+      expect(theirs()).toEqual(['Print two portfolios', 'Iron a shirt', 'Book a taxi']);
+    });
+
+    it('leaves one as it was with Escape, Cancel, or Save with nothing changed, focus back on its box, and asks for words where there are none', async () => {
+      const store = readying([OWN]);
+      await open(store);
+      const field = card().getByRole('textbox', { name: 'Step' });
+
+      await menu('Iron a shirt', 'Edit');
+      await userEvent.fill(field, 'Iron two shirts');
+      await userEvent.keyboard('{Escape}');
+      await expect.element(box('Iron a shirt')).toHaveFocus();
+
+      await menu('Iron a shirt', 'Edit');
+      await userEvent.fill(field, 'Iron two shirts');
+      await card().getByRole('button', { name: 'Cancel' }).click();
+      await expect.element(box('Iron a shirt')).toHaveFocus();
+
+      await menu('Iron a shirt', 'Edit');
+      await card().getByRole('button', { name: 'Save' }).click();
+      await expect.element(box('Iron a shirt')).toHaveFocus();
+
+      await menu('Iron a shirt', 'Edit');
+      await userEvent.fill(field, '   ');
+      await userEvent.keyboard('{Enter}');
+      await expect.element(card().getByText('Write the step.')).toBeVisible();
+      await expect.element(field).toHaveAttribute('aria-invalid', 'true');
+      expect(store.done).toEqual([]);
+    });
+
+    it('deletes one, focus going to the one after it, “Undo” putting it back where it stood, ticked as it was, with focus on it', async () => {
+      const store = readying([OWN]);
+      await open(store);
+
+      await menu('Iron a shirt', 'Delete');
+      await expect.element(toasts()).toHaveTextContent('Step deleted.Undo');
+      expect(store.done).toEqual(['delete tomorrow own-2']);
+      await expect.element(box('Book a taxi')).toHaveFocus();
+      expect(theirs()).toEqual(['Print the portfolio', 'Book a taxi']);
+      await expect
+        .element(readyOf('Coming up', 'Fleet Planner interview'))
+        .toHaveTextContent('Get ready');
+
+      await toasts().getByRole('button', { name: 'Undo' }).click();
+      expect(store.done).toEqual(['delete tomorrow own-2', 'restore tomorrow own-2']);
+      await expect.element(box('Iron a shirt')).toHaveFocus();
+      await expect.element(box('Iron a shirt')).toBeChecked();
+      expect(theirs()).toEqual(['Print the portfolio', 'Iron a shirt', 'Book a taxi']);
+      await expect
+        .element(readyOf('Coming up', 'Fleet Planner interview'))
+        .toHaveTextContent('Get ready, 1 of 9 done');
+    });
+
+    it('sends focus to the one before where the last is deleted, then to “Add a step”', async () => {
+      await open(readying([OWN]));
+
+      await menu('Book a taxi', 'Delete');
+      await expect.element(box('Iron a shirt')).toHaveFocus();
+      await menu('Iron a shirt', 'Delete');
+      await expect.element(box('Print the portfolio')).toHaveFocus();
+      await menu('Print the portfolio', 'Delete');
+      await expect.element(card().getByRole('textbox', { name: 'Add a step' })).toHaveFocus();
+    });
+
+    it('says nothing and offers no “Undo” where one is gone already as it’s deleted', async () => {
+      const store = readying([OWN], { gone: ['own-2'] });
+      await open(store);
+
+      await menu('Iron a shirt', 'Delete');
+      await expect.element(box('Book a taxi')).toHaveFocus();
+      expect(theirs()).toEqual(['Print the portfolio', 'Book a taxi']);
+      expect(toasts().elements()).toHaveLength(0);
+      expect(card().getByRole('alert').elements()).toHaveLength(0);
+    });
+
+    it('says so where an edit isn’t kept, opening it again with what was written, and logs why', async () => {
+      const store = readying([OWN], { breaks: { edit: 1 } });
+      await open(store);
+
+      await menu('Print the portfolio', 'Edit');
+      const field = card().getByRole('textbox', { name: 'Step' });
+      await userEvent.fill(field, 'Print two portfolios');
+      await userEvent.keyboard('{Enter}');
+
+      await expect
+        .element(card().getByRole('alert'))
+        .toHaveTextContent('fillfree couldn’t change your step. Try again.');
+      await expectReportIt('E182', 'interviews');
+      await expect.element(field).toHaveValue('Print two portfolios');
+      expect(logged).toContainEqual({
+        level: 'error',
+        message: 'Interviews: a step of their own in “Get ready” couldn’t be changed',
+        cause: 'The database closed (edit).',
+      });
+
+      await userEvent.keyboard('{Enter}');
+      await expect.element(box('Print two portfolios')).toHaveFocus();
+      expect(card().getByRole('alert').elements()).toHaveLength(0);
+    });
+
+    it('says so where a delete isn’t kept, the step staying, and logs why', async () => {
+      const store = readying([OWN], { breaks: { delete: 1 } });
+      await open(store);
+
+      await menu('Iron a shirt', 'Delete');
+      await expect
+        .element(card().getByRole('alert'))
+        .toHaveTextContent('fillfree couldn’t delete your step. Try again.');
+      await expectReportIt('E183', 'interviews');
+      expect(theirs()).toEqual(['Print the portfolio', 'Iron a shirt', 'Book a taxi']);
+      expect(toasts().elements()).toHaveLength(0);
+      expect(logged).toContainEqual({
+        level: 'error',
+        message: 'Interviews: a step of their own in “Get ready” couldn’t be deleted',
+        cause: 'The database closed (delete).',
+      });
+    });
+
+    it('says so in a toast where “Undo” can’t put one back, and “Undo” tries again', async () => {
+      const store = readying([OWN], { breaks: { restore: 1 } });
+      await open(store);
+
+      await menu('Iron a shirt', 'Delete');
+      await toasts().getByRole('button', { name: 'Undo' }).click();
+      await expect
+        .element(toasts())
+        .toHaveTextContent('fillfree couldn’t put your step back. Try again. Code E184.Undo');
+      expect(logged).toContainEqual({
+        level: 'error',
+        message: 'Interviews: a deleted step of their own in “Get ready” couldn’t be put back',
+        cause: 'The database closed (restore).',
+      });
+
+      await toasts().getByRole('button', { name: 'Undo' }).click();
+      await expect.element(box('Iron a shirt')).toHaveFocus();
+      expect(theirs()).toEqual(['Print the portfolio', 'Iron a shirt', 'Book a taxi']);
+    });
   });
 });

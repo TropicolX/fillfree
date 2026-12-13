@@ -1103,7 +1103,13 @@ describe('an application’s interviews on its page', () => {
     show({
       records: [record('a1', { contacts: [AMA], answers }), PILOT],
       interviews: () => found.live,
-      checklist: { tick, addStep: unused },
+      checklist: {
+        tick,
+        addStep: unused,
+        editStep: unused,
+        deleteStep: unused,
+        restoreStep: unused,
+      },
     });
 
     const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
@@ -1142,7 +1148,17 @@ describe('an application’s interviews on its page', () => {
       );
       return Promise.resolve('own-1');
     });
-    show({ records: withAma, interviews: () => found.live, checklist: { tick: unused, addStep } });
+    show({
+      records: withAma,
+      interviews: () => found.live,
+      checklist: {
+        tick: unused,
+        addStep,
+        editStep: unused,
+        deleteStep: unused,
+        restoreStep: unused,
+      },
+    });
 
     const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
     await card.getByRole('button', { name: 'Get ready' }).click();

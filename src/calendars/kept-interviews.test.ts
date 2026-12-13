@@ -301,6 +301,81 @@ describe('“Get ready”', () => {
     expect(after?.ready).toEqual([second]);
   });
 
+  it('changes a step of their own’s words, refusing words it can’t keep, and says so where it’s gone', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep('calendar-1', [interview('calendar-1', 'found', NOW)], 0, Infinity, NOW);
+    const first = (await kept.addStep('found', 'Print the portfolio')) ?? '';
+    const second = (await kept.addStep('found', 'Iron a shirt')) ?? '';
+
+    expect(await kept.editStep('found', first, '  Print two portfolios ')).toBe(true);
+    expect((await db.interviews.get('found'))?.own).toEqual([
+      { id: first, words: 'Print two portfolios' },
+      { id: second, words: 'Iron a shirt' },
+    ]);
+    await expect(kept.editStep('found', first, '  ')).rejects.toThrow();
+    expect(await kept.editStep('found', 'own-gone', 'Anything')).toBe(false);
+    expect(await kept.editStep('gone', first, 'Anything')).toBe(false);
+  });
+
+  it('takes a step of their own off with its tick, and puts it back where it stood, ticked as it was', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep('calendar-1', [interview('calendar-1', 'found', NOW)], 0, Infinity, NOW);
+    const [a, b, c] = [
+      (await kept.addStep('found', 'Print the portfolio')) ?? '',
+      (await kept.addStep('found', 'Iron a shirt')) ?? '',
+      (await kept.addStep('found', 'Book a taxi')) ?? '',
+    ];
+    await kept.tick('found', b, true);
+    await kept.tick('found', 'posting', true);
+
+    const taken = await kept.deleteStep('found', b);
+    expect(taken).toEqual({
+      uid: 'found',
+      step: { id: b, words: 'Iron a shirt' },
+      at: 1,
+      ticked: true,
+    });
+    let row = await db.interviews.get('found');
+    expect(row?.own?.map(({ id }) => id)).toEqual([a, c]);
+    expect(row?.ready).toEqual(['posting']);
+    expect(await kept.deleteStep('found', b)).toBeUndefined();
+    expect(await kept.deleteStep('gone', a)).toBeUndefined();
+    if (taken === undefined) throw new Error('Nothing was taken.');
+
+    expect(await kept.restoreStep(taken)).toBe(true);
+    row = await db.interviews.get('found');
+    expect(row?.own?.map(({ id }) => id)).toEqual([a, b, c]);
+    expect(row?.ready).toEqual(['posting', b]);
+    // Put back twice, it's there once.
+    expect(await kept.restoreStep(taken)).toBe(false);
+    expect((await db.interviews.get('found'))?.own).toHaveLength(3);
+
+    // Not ticked, it comes back unticked.
+    const unticked = await kept.deleteStep('found', a);
+    expect(unticked?.ticked).toBe(false);
+    if (unticked !== undefined) await kept.restoreStep(unticked);
+    row = await db.interviews.get('found');
+    expect(row?.own?.map(({ id }) => id)).toEqual([a, b, c]);
+    expect(row?.ready).toEqual(['posting', b]);
+  });
+
+  it('puts nothing back where the interview is gone or keeps as many as it can', async () => {
+    const db = fresh();
+    const kept = new KeptInterviews(db);
+    await kept.keep('calendar-1', [interview('calendar-1', 'found', NOW)], 0, Infinity, NOW);
+    const first = (await kept.addStep('found', 'Print the portfolio')) ?? '';
+    const taken = await kept.deleteStep('found', first);
+    if (taken === undefined) throw new Error('Nothing was taken.');
+    for (let at = 0; at < OWN_STEPS_MOST; at += 1)
+      await kept.addStep('found', `Step ${String(at)}`);
+
+    expect(await kept.restoreStep(taken)).toBe(false);
+    expect(await kept.restoreStep({ ...taken, uid: 'gone' })).toBe(false);
+    expect((await db.interviews.get('found'))?.own).toHaveLength(OWN_STEPS_MOST);
+  });
+
   it('keeps 20 of their own, and refuses words that are empty or too long', async () => {
     const db = fresh();
     const kept = new KeptInterviews(db);

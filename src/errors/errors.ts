@@ -456,6 +456,24 @@ export const ERRORS = {
       'A step of their own added to an interview’s “Get ready” wasn’t kept, so its words were put back in “Add a step”.',
     words: 'fillfree couldn’t add your step. Try again.',
   },
+  interviewStepUnchanged: {
+    code: 'E182',
+    cause:
+      'A step of their own in an interview’s “Get ready” was edited and the change wasn’t kept, so its edit opened again with what was written.',
+    words: 'fillfree couldn’t change your step. Try again.',
+  },
+  interviewStepUndeleted: {
+    code: 'E183',
+    cause:
+      'Deleting a step of their own in an interview’s “Get ready” wasn’t kept, so it stays in the list.',
+    words: 'fillfree couldn’t delete your step. Try again.',
+  },
+  interviewStepUnreturned: {
+    code: 'E184',
+    cause:
+      'Undoing the delete of a step of their own in an interview’s “Get ready” didn’t put it back.',
+    words: 'fillfree couldn’t put your step back. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

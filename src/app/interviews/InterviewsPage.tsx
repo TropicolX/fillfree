@@ -34,11 +34,20 @@ export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
 
 /**
  * What's changed on the page: an event put on an application, moved to another or dismissed, and
- * each put back with "Undo"; and a card's "Get ready", a step ticked or one of their own added.
+ * each put back with "Undo"; and a card's "Get ready", a step ticked, and their own added,
+ * edited, deleted and put back.
  */
 export type InterviewChanges = Pick<
   KeptInterviews,
-  'choose' | 'unchoose' | 'dismiss' | 'undismiss' | 'tick' | 'addStep'
+  | 'choose'
+  | 'unchoose'
+  | 'dismiss'
+  | 'undismiss'
+  | 'tick'
+  | 'addStep'
+  | 'editStep'
+  | 'deleteStep'
+  | 'restoreStep'
 >;
 
 /** A change to a card, for focus to follow once the page shows it. */
