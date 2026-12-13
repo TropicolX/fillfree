@@ -392,7 +392,8 @@ describe('the agent’s runs in the day’s totals', () => {
 
   it('counts the fields it asks the person for as left, the run not as finished, and the next run alone', async () => {
     const model = scriptedProvider([
-      step({ action: 'ask_user', ids: ['e2'], question: 'What draws you to Northwind?' }),
+      step({ action: 'fill', id: 'e2', value: 'The routes.' }),
+      step({ action: 'ask_user', ids: ['e1'], question: 'What name do you go by?' }),
       step({ action: 'stop', reason: 'Up to the submit button.' }),
     ]);
     const { given, counted, changed } = counting(model);
@@ -401,11 +402,11 @@ describe('the agent’s runs in the day’s totals', () => {
     await run.start();
     expect(counted).toEqual([
       ['fills started: Greenhouse', 1],
-      ['fields filled: Greenhouse', 1],
+      ['fields filled: Greenhouse', 2],
       ['fields left: Greenhouse', 1],
     ]);
 
-    // Carried on once they've answered: a run of its own, which filled nothing, as code had.
+    // Carried on once they've answered: a run of its own, which filled nothing more.
     counted.length = 0;
     await run.start();
     expect(counted).toEqual([
@@ -421,6 +422,36 @@ describe('the agent’s runs in the day’s totals', () => {
     await agentRun(given, GOAL, changed).start({ action: 'fill', id: 'e2', value: 'The routes.' });
 
     expect(counted.map(([name]) => name)).toEqual(['fields filled: Greenhouse']);
+  });
+
+  it('counts a field it fills again once, and the same ID on another page as another field', async () => {
+    const model = scriptedProvider([
+      step({ action: 'fill', id: 'e2', value: 'The routes.' }),
+      step({ action: 'fill', id: 'e2', value: 'The routes north.' }),
+      step({ action: 'fill', id: 'e2', value: 'The crews.' }),
+      step({ action: 'stop', reason: 'Up to the submit button.' }),
+    ]);
+    // The made-up page, at another address after its second fill: a form's next page, whose IDs
+    // start again.
+    const first = application();
+    let fills = 0;
+    const page: AgentPage = {
+      ...first,
+      read: async () => {
+        const read = await first.read();
+        return fills < 2 ? read : { ...read, address: `${read.address}/questions` };
+      },
+      fill: async (id, value) => {
+        fills += 1;
+        return first.fill(id, value);
+      },
+    };
+    const { given, counted, changed } = counting(model, page);
+
+    await agentRun(given, GOAL, changed).start();
+
+    // Code's one field, "e2" on the first page, and "e2" on the next.
+    expect(counted).toContainEqual(['fields filled: Greenhouse', 3]);
   });
 
   it('counts a field of its own as filled only where the fill took', async () => {

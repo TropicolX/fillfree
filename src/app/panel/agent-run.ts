@@ -94,12 +94,6 @@ export type AgentState =
 export const goalFor = (title: string) =>
   `Fill the application titled "${title}" up to its submit button, and stop there.`;
 
-/** The fields a thing the run did filled: code's, each counted, or one of its own that took. */
-const filledBy = (event: RunEvent): number => {
-  if (event.is === 'code' || event.is === 'drafted' || event.is === 'picked') return event.filled;
-  return event.is === 'done' && event.action.action === 'fill' && event.outcome.done ? 1 : 0;
-};
-
 /**
  * Whether a run got to the end of its form: sent, or stopped before the submit, for the person
  * to press it, at the day's limit, or after a press it can't tell went.
@@ -130,8 +124,12 @@ export function agentRun(
   let lines: LogEntry[] = [];
   let made = 0;
   let stopping: AbortController | undefined;
-  // The fields this run has filled, for the day's totals.
+  // The fields this run has filled, for the day's totals: code's, as it counts them, and its own
+  // that took, each once however often it's filled again, by the page it's on and its ID there.
   let filled = 0;
+  const filledHere = new Set<string>();
+  let at = '';
+  const tally = () => filled + filledHere.size;
   let state: AgentState = { is: 'ready' };
   const set = (next: AgentState) => {
     state = next;
@@ -146,7 +144,11 @@ export function agentRun(
 
   /** A thing the run did, into the log and onto the page. */
   const heard = (event: RunEvent) => {
-    filled += filledBy(event);
+    if (event.is === 'code' || event.is === 'drafted' || event.is === 'picked') {
+      filled += event.filled;
+    } else if (event.is === 'done' && event.action.action === 'fill' && event.outcome.done) {
+      filledHere.add(`${at} ${event.action.id}`);
+    }
     services.acting?.(actingOf(event));
     const line = lineOf(event);
     // What was under way is done, or didn't take: its "Now" line goes either way.
@@ -172,6 +174,7 @@ export function agentRun(
       if (state.is === 'starting' || state.is === 'working') return;
       lines = [];
       filled = 0;
+      filledHere.clear();
       const site = services.site ?? 'another site';
       // The stop is there from the first moment: a press while the run is still starting
       // starts nothing.
@@ -199,7 +202,16 @@ export function agentRun(
         const answers = await services.answers();
         const policy = (await services.policy?.()) ?? DEFAULT_POLICY;
         if (stopped()) return;
-        const page = services.page(answers);
+        const driven = services.page(answers);
+        // The page each read is of, as a page's IDs are its own: another page's "e2" is another field.
+        const page: AgentPage = {
+          ...driven,
+          read: async () => {
+            const read = await driven.read();
+            at = read.address;
+            return read;
+          },
+        };
         worked = true;
         // One that goes on from a step the person approved in review is the same fill.
         if (approved === undefined) void services.totals?.count(`fills started: ${site}`);
@@ -218,7 +230,7 @@ export function agentRun(
           ...(services.heldBy === undefined ? {} : { heldBy: services.heldBy }),
         });
         lines = lines.filter(({ time }) => time !== 'Now');
-        void services.totals?.count(`fields filled: ${site}`, filled);
+        void services.totals?.count(`fields filled: ${site}`, tally());
         if (reachedTheEnd(ending)) void services.totals?.count(`fills finished: ${site}`);
         if (ending.why === 'asked' && 'fields' in ending.ask) {
           void services.totals?.count(`fields left: ${site}`, ending.ask.fields.length);
@@ -228,7 +240,7 @@ export function agentRun(
       } catch (error) {
         lines = lines.filter(({ time }) => time !== 'Now');
         // What a run that worked on the page filled before the AI failed is counted.
-        if (worked) void services.totals?.count(`fields filled: ${site}`, filled);
+        if (worked) void services.totals?.count(`fields filled: ${site}`, tally());
         set({
           is: 'failed',
           kind: error instanceof ProviderError ? error.kind : 'unknown',
