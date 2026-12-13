@@ -1,4 +1,5 @@
 import { ERRORS, type ErrorEntry } from '../../errors/errors';
+import { companyKey } from '../../jobs/match';
 import { logger } from '../../lib/logger';
 import { linkedInPersonAddress, type PersonOnPage } from '../../page/person/linkedin-person';
 import type { AppDb } from '../../storage/db';
@@ -10,6 +11,7 @@ export interface ToAddTo {
   id: string;
   /** "Deck Officer at Island Lines", or its title alone where it names no company. */
   named: string;
+  company?: string;
   /** Its contacts' pages, as their own pages' addresses where they're LinkedIn's. */
   links: readonly string[];
 }
@@ -26,9 +28,12 @@ export interface PersonToAdd {
   address: string;
 }
 
-/** The press's answer: the card, nowhere to add them, or what went wrong. */
+/**
+ * The press's answer: the card, with the application chosen at first, nowhere to add them, or
+ * what went wrong.
+ */
 export type Opened =
-  | ({ is: 'card'; to: ToAddTo[] } & PersonToAdd)
+  | ({ is: 'card'; to: ToAddTo[]; chosen: ToAddTo } & PersonToAdd)
   | { is: 'none' }
   | { is: 'failed'; error: ErrorEntry };
 
@@ -54,6 +59,16 @@ export const isContactOn = (to: ToAddTo, address: string) => to.links.includes(p
 const WHO = 'Panel';
 
 /**
+ * The most recently changed application at the company they work at now, as the jobs list
+ * matches a company: "Island Lines Ltd" is "Island Lines".
+ */
+function atTheirCompany(to: readonly ToAddTo[], { company }: PersonOnPage) {
+  const theirs = company === undefined ? '' : companyKey(company);
+  if (theirs === '') return undefined;
+  return to.find((each) => each.company !== undefined && companyKey(each.company) === theirs);
+}
+
+/**
  * The applications that can take one more contact, the most recently changed first, and the
  * press's reads, each way it fails logged with its cause and said with its own words.
  */
@@ -69,6 +84,7 @@ export function addingPeople(
       .map(({ id, title, company, contacts }) => ({
         id,
         named: company === undefined ? title : `${title} at ${company}`,
+        ...(company === undefined ? {} : { company }),
         links: contacts.flatMap(({ link }) => (link === undefined ? [] : [pageKey(link)])),
       }));
   return {
@@ -93,7 +109,9 @@ export function addingPeople(
         logger.warn(`${WHO}: ${ERRORS.personUnlisted.code}, the applications weren’t read`, error);
         return { is: 'failed', error: ERRORS.personUnlisted };
       }
-      return to.length === 0 ? { is: 'none' } : { is: 'card', person, address, to };
+      const [first] = to;
+      if (first === undefined) return { is: 'none' };
+      return { is: 'card', person, address, to, chosen: atTheirCompany(to, person) ?? first };
     },
     add: async (to, { person, address }) => {
       const contact = {

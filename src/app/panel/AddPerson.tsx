@@ -36,8 +36,9 @@ type Step =
 /**
  * On someone's LinkedIn page, the panel's LinkedIn state offers to add them to an application
  * (SPEC 4.10), and the page is read only at that press (SPEC 2.4). The card that comes in its
- * place shows who the page is of, the application to add them to, the most recently changed
- * chosen, and "Add to contacts", or says they're a contact there already. Added, "Done" puts the
+ * place shows who the page is of, the application to add them to, one at the company they work at
+ * now chosen, else the most recently changed, and "Add to contacts", or says they're a contact
+ * there already. Added, "Done" puts the
  * state back. With no application yet, nothing is offered.
  */
 export function AddPerson({
@@ -77,9 +78,8 @@ export function AddPerson({
         setAny(false);
         setStep({ is: 'offered', back: true });
       } else {
-        const { person, address, to } = opened;
-        const [chosen] = to;
-        if (chosen !== undefined) setStep({ is: 'card', person, address, to, chosen });
+        const { person, address, to, chosen } = opened;
+        setStep({ is: 'card', person, address, to, chosen });
       }
     });
   };

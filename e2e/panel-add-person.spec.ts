@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import { LINKEDIN, LINKEDIN_PERSON, openStandIn, panelBeside } from './sites';
+import { putRecord } from './storage';
 
 /*
  * Adding someone whose LinkedIn page is open beside the side panel to an application: LinkedIn's
@@ -59,5 +60,37 @@ test('adds them as a contact on the job saved, and knows them after', async ({
   await expect(contacts.getByRole('link', { name: /ama-mensah/ })).toHaveAttribute(
     'href',
     LINKEDIN_PERSON.address,
+  );
+});
+
+test('chooses the application at the company they work at now, though another changed since', async ({
+  context,
+  extensionId,
+}) => {
+  const { panel, job } = await panelBeside(context, extensionId, LINKEDIN);
+  const week = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  await putRecord(panel, 'fillfree', 'records', {
+    id: 'ferry',
+    createdAt: week,
+    updatedAt: week,
+    title: 'Deck Officer',
+    company: 'Island Lines Ltd',
+    stage: 'applied',
+    moves: [],
+    documents: [],
+    answers: [],
+    notes: '',
+    steps: [],
+    contacts: [],
+  });
+  await panel.getByRole('button', { name: 'Save this job' }).click();
+  await panel.getByRole('button', { name: 'Done' }).click();
+
+  await openStandIn(job, LINKEDIN_PERSON);
+  await panel.getByRole('button', { name: 'Add to an application' }).click();
+
+  const card = panel.getByRole('region', { name: 'Add to an application' });
+  await expect(card.getByRole('button', { name: /Application/ })).toContainText(
+    'Deck Officer at Island Lines Ltd',
   );
 });
