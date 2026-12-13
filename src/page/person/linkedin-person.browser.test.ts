@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { linkedInPersonOn, personOn } from './linkedin-person';
 
 /*
- * Someone's page on LinkedIn in the shape a profile page saved signed in showed (2026-12-13): no
+ * Someone's page on LinkedIn in the shape LinkedIn served a profile page in December 2026: no
  * `h1`, the name in the main part's first `h2`, a verification badge as a link beside it, the
  * headline the next line, then where they work now and their school, then the place and "Contact
  * info". The people, employers and schools are made up.
@@ -18,7 +18,9 @@ function card({
   name = 'Ama Mensah',
   badge = true,
   headline = '<p>Head of Talent | Harbourline Ferries</p>',
-}: { name?: string; badge?: boolean; headline?: string } = {}) {
+  work = `<p><a href="https://www.linkedin.com/in/ama-mensah/#">Harbourline Ferries + 1 more</a>
+    <span></span> · University of Cape Coast</p>`,
+}: { name?: string; badge?: boolean; headline?: string; work?: string } = {}) {
   return `
     <div>
       <div>
@@ -31,8 +33,7 @@ function card({
         }
       </div>
       ${headline}
-      <p><a href="https://www.linkedin.com/in/ama-mensah/#">Harbourline Ferries +1 more</a>
-        <span></span> · University of Cape Coast</p>
+      ${work}
       <div>
         <p>Accra</p><p>·</p>
         <p><a href="https://www.linkedin.com/in/ama-mensah/overlay/contact-info/">Contact info</a></p>
@@ -58,6 +59,7 @@ describe('someone’s page on LinkedIn', () => {
     expect(linkedInPersonOn(document)).toEqual({
       name: 'Ama Mensah',
       headline: 'Head of Talent | Harbourline Ferries',
+      company: 'Harbourline Ferries',
     });
   });
 
@@ -68,7 +70,10 @@ describe('someone’s page on LinkedIn', () => {
 
   it('reads the name alone where the card has no headline', () => {
     page({ top: card({ headline: '' }) });
-    expect(linkedInPersonOn(document)).toEqual({ name: 'Ama Mensah' });
+    expect(linkedInPersonOn(document)).toEqual({
+      name: 'Ama Mensah',
+      company: 'Harbourline Ferries',
+    });
   });
 
   it('takes the name as the tab’s title gives it, with no count before it', () => {
@@ -81,6 +86,7 @@ describe('someone’s page on LinkedIn', () => {
     expect(linkedInPersonOn(document)).toEqual({
       name: 'Ama Mensah',
       headline: 'Head of Talent | Harbourline Ferries',
+      company: 'Harbourline Ferries',
     });
   });
 
@@ -89,6 +95,7 @@ describe('someone’s page on LinkedIn', () => {
     expect(linkedInPersonOn(document)).toEqual({
       name: 'Ama Mensah',
       headline: 'Head of Talent | Harbourline Ferries',
+      company: 'Harbourline Ferries',
     });
   });
 
@@ -96,6 +103,38 @@ describe('someone’s page on LinkedIn', () => {
     const long = 'Talent '.repeat(40).trim();
     page({ top: card({ headline: `<p>${long}</p>` }) });
     expect(linkedInPersonOn(document)?.headline).toBe(long.slice(0, 200).trim());
+  });
+
+  it('reads where they work now without the count of more places', () => {
+    page({
+      top: card({
+        work: `<p><a href="https://www.linkedin.com/in/ama-mensah/#">Island Lines +2 more</a></p>`,
+      }),
+    });
+    expect(linkedInPersonOn(document)?.company).toBe('Island Lines');
+  });
+
+  it('reads a company named alone, where they work in one place', () => {
+    page({
+      top: card({
+        work: `<p><a href="https://www.linkedin.com/in/ama-mensah/#">Island Lines</a> · Harbourtown
+          Maritime College</p>`,
+      }),
+    });
+    expect(linkedInPersonOn(document)?.company).toBe('Island Lines');
+  });
+
+  it('reads no company from a line whose link isn’t to their experience', () => {
+    page({
+      top: card({
+        work: `<p><a href="https://www.linkedin.com/school/harbourtown/">Harbourtown Maritime
+          College</a></p>`,
+      }),
+    });
+    expect(linkedInPersonOn(document)).toEqual({
+      name: 'Ama Mensah',
+      headline: 'Head of Talent | Harbourline Ferries',
+    });
   });
 
   it('reads no one on a page with no name to read', () => {

@@ -58,16 +58,17 @@ describe('the applications someone can be added to', () => {
 
     const opened = await people.open(7);
 
-    expect(opened).toEqual({
-      is: 'card',
-      person: READ.person,
-      address: AMA,
-      to: [
-        { id: port.id, named: 'Harbour Pilot', links: [] },
-        { id: freight.id, named: 'Cargo Planner at Northwind Freight', links: [] },
-        { id: ferry.id, named: 'Deck Officer at Island Lines', links: [] },
-      ],
-    });
+    const to = [
+      { id: port.id, named: 'Harbour Pilot', links: [] },
+      {
+        id: freight.id,
+        named: 'Cargo Planner at Northwind Freight',
+        company: 'Northwind Freight',
+        links: [],
+      },
+      { id: ferry.id, named: 'Deck Officer at Island Lines', company: 'Island Lines', links: [] },
+    ];
+    expect(opened).toEqual({ is: 'card', person: READ.person, address: AMA, to, chosen: to[0] });
   });
 
   it('leaves out an application that keeps as many contacts as it can', async () => {
@@ -112,6 +113,46 @@ describe('the applications someone can be added to', () => {
     await threeKept(db);
 
     expect(await people.any()).toBe(true);
+  });
+});
+
+describe('the application chosen at first', () => {
+  /** The card's first choice, for someone who works at a company. */
+  async function chosenFor(db: AppDb, company: string) {
+    const people = addingPeople(db, () =>
+      Promise.resolve({ person: { name: 'Ama Mensah', company }, address: AMA }),
+    );
+    const opened = await people.open(7);
+    return opened.is === 'card' ? opened.chosen.id : undefined;
+  }
+
+  it('is the one at the company they work at now, though others changed since', async () => {
+    const db = freshDb();
+    const { ferry } = await threeKept(db);
+
+    expect(await chosenFor(db, 'Island Lines')).toBe(ferry.id);
+  });
+
+  it('matches a company as the jobs list does, its legal form and case aside', async () => {
+    const db = freshDb();
+    const { ferry } = await threeKept(db);
+
+    expect(await chosenFor(db, 'ISLAND LINES Ltd.')).toBe(ferry.id);
+  });
+
+  it('is the most recently changed of two at their company', async () => {
+    const db = freshDb();
+    const { records } = await threeKept(db);
+    const later = await records.create({ title: 'Second Officer', company: 'Island Lines' });
+
+    expect(await chosenFor(db, 'Island Lines')).toBe(later.id);
+  });
+
+  it('is the most recently changed where none is at their company', async () => {
+    const db = freshDb();
+    const { port } = await threeKept(db);
+
+    expect(await chosenFor(db, 'Brightwater Ports')).toBe(port.id);
   });
 });
 

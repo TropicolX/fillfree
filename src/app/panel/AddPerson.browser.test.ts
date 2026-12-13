@@ -26,11 +26,12 @@ const AMA = 'https://www.linkedin.com/in/ama-mensah/';
 
 const FERRY: ToAddTo = { id: 'a1', named: 'Deck Officer at Island Lines', links: [] };
 const FREIGHT: ToAddTo = { id: 'a2', named: 'Cargo Planner at Northwind Freight', links: [] };
-const OPENED: Opened = {
+const OPENED: Extract<Opened, { is: 'card' }> = {
   is: 'card',
   person: { name: 'Ama Mensah', headline: 'Second Officer at Island Lines' },
   address: AMA,
   to: [FERRY, FREIGHT],
+  chosen: FERRY,
 };
 
 function beside(seen: Seen) {
@@ -187,11 +188,24 @@ describe('adding someone from their LinkedIn page', () => {
     expect(added.map(([to]) => to)).toEqual([FREIGHT]);
   });
 
+  it('starts on the application chosen for them, at the company they work at now', async () => {
+    const { people, added, open } = peopleOf();
+    draw(AMA, people);
+    await offer().click();
+
+    open({ ...OPENED, chosen: FREIGHT });
+
+    await expect.element(chosen()).toMatchTextContent('Cargo Planner at Northwind Freight');
+    await card().getByRole('button', { name: 'Add to contacts' }).click();
+    expect(added.map(([to]) => to)).toEqual([FREIGHT]);
+  });
+
   it('says they’re a contact there already, over the way to them in the button’s place', async () => {
     const { people, open } = peopleOf();
     draw(AMA, people);
     await offer().click();
-    open({ ...OPENED, to: [{ ...FERRY, links: [AMA] }, FREIGHT] });
+    const known = { ...FERRY, links: [AMA] };
+    open({ ...OPENED, to: [known, FREIGHT], chosen: known });
 
     const already = card().getByRole('status');
     await expect
