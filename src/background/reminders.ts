@@ -124,12 +124,13 @@ export async function notifyReminder(reminder: Reminder): Promise<void> {
 }
 
 /**
- * Where a reminder's notification opens, by its ID, as the dashboard's router writes it (written
- * here, as the router brings React with it): nothing for another's.
+ * Where a reminder's notification opens, by its ID: the dashboard's address after its file name,
+ * as its router writes it (written here, as the router brings React with it). Several steps open
+ * the Applications page at "Next steps" (`?focus=next-steps`). Nothing for another's.
  */
 export function reminderOpens(id: string): string | undefined {
   if (id.startsWith(ONE)) return `#/applications/${encodeURIComponent(id.slice(ONE.length))}`;
-  if (id.startsWith(LIST)) return '#/applications';
+  if (id.startsWith(LIST)) return '?focus=next-steps#/applications';
   return undefined;
 }
 

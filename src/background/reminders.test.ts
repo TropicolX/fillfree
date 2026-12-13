@@ -263,7 +263,7 @@ describe('the reminders of next steps due', () => {
 
   it('opens the one step’s application, or the list of them, pressed', () => {
     expect(reminderOpens(reminderId({ application: 'r1' }))).toBe('#/applications/r1');
-    expect(reminderOpens(reminderId('next-steps'))).toBe('#/applications');
+    expect(reminderOpens(reminderId('next-steps'))).toBe('?focus=next-steps#/applications');
     // Another of fillfree's notifications isn't a reminder's.
     expect(reminderOpens('fillfree-queue-5d2e8f40')).toBeUndefined();
   });
