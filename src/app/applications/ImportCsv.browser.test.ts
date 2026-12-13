@@ -14,6 +14,7 @@ import { ApplicationsPage } from './ApplicationsPage';
 import type { Reading } from './application-view';
 import type { StartAsking } from './BeforeStart';
 import { type Card, cardOf, dayWords } from './board';
+import { MOST_BYTES, MOST_ROWS } from './csv-table';
 import type { Importing } from './ImportApplications';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
@@ -290,6 +291,14 @@ describe('importing applications from a CSV', () => {
     await choose(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]), 'applications.xlsx');
     await expect
       .element(page.getByText('That file isn’t a CSV. Save it as CSV, then import that.'))
+      .toBeVisible();
+    await choose(`Title\n${'x\n'.repeat(MOST_ROWS + 1)}`);
+    await expect
+      .element(page.getByText('That file has more than 5,000 rows. Import it in parts.'))
+      .toBeVisible();
+    await choose(new Uint8Array(MOST_BYTES + 1));
+    await expect
+      .element(page.getByText('That file is over 5 MB. Import it in parts.'))
       .toBeVisible();
     expect(sheet().elements()).toHaveLength(0);
   });

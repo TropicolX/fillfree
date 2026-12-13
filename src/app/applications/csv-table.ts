@@ -18,7 +18,7 @@ export interface Table {
 }
 
 /** Why a file gives no table: nothing under its first row, not text, or too much of it. */
-export type Unread = 'empty' | 'not-csv' | 'too-big';
+export type Unread = 'empty' | 'not-csv' | 'too-big' | 'too-many';
 
 export type TableRead = { table: Table } | { unread: Unread };
 
@@ -146,7 +146,7 @@ export function tableOf(bytes: Uint8Array): TableRead {
   const rows = rowsOf(text, separatorOf(text)).filter((row) => !row.every(blank));
   const [head, ...body] = rows;
   if (head === undefined || body.length === 0) return { unread: 'empty' };
-  if (body.length > MOST_ROWS) return { unread: 'too-big' };
+  if (body.length > MOST_ROWS) return { unread: 'too-many' };
   const width = Math.max(head.length, ...body.map((row) => row.length));
   const names = Array.from({ length: width }, (_, index) => head[index] ?? '');
   return {

@@ -14,7 +14,8 @@ export type { Importing } from './ImportSheet';
 const UNREAD: Record<Unread, string> = {
   empty: 'That file has no rows to import.',
   'not-csv': 'That file isn’t a CSV. Save it as CSV, then import that.',
-  'too-big': 'That file has more than 5,000 rows. Import it in parts.',
+  'too-big': 'That file is over 5 MB. Import it in parts.',
+  'too-many': 'That file has more than 5,000 rows. Import it in parts.',
 };
 
 /**

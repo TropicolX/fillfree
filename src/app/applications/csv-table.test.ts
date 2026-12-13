@@ -79,7 +79,7 @@ describe('reading a CSV', () => {
     });
     expect(tableOf(new Uint8Array(MOST_BYTES + 1))).toEqual({ unread: 'too-big' });
     const many = `Title\n${'x\n'.repeat(MOST_ROWS + 1)}`;
-    expect(tableOf(bytes(many))).toEqual({ unread: 'too-big' });
+    expect(tableOf(bytes(many))).toEqual({ unread: 'too-many' });
     const most = `Title\n${'x\n'.repeat(MOST_ROWS)}`;
     expect('table' in tableOf(bytes(most))).toBe(true);
   });
