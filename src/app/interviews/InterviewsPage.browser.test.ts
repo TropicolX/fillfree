@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import '../../ui/tokens.css';
@@ -118,13 +118,19 @@ const LONG_AGO: Listed = {
   contacts: [AMA],
 };
 
-function show(interviews: Live<Read>) {
+function show(interviews: Live<Read>, readCalendars?: () => void) {
   const host = document.createElement('main');
   host.className = shell['page'] ?? '';
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
-    root?.render(createElement(InterviewsPage, { interviews, now: () => NOW }));
+    root?.render(
+      createElement(InterviewsPage, {
+        interviews,
+        now: () => NOW,
+        ...(readCalendars !== undefined && { readCalendars }),
+      }),
+    );
   });
 }
 
@@ -234,6 +240,19 @@ describe('the Interviews page', () => {
 
     await expect.element(part('Coming up').getByText('With Ama Mensah')).toBeVisible();
     expect(page.getByRole('region', { name: 'no interviews yet.' }).elements()).toHaveLength(0);
+  });
+
+  it('reads their calendars once as it opens, not again as what it finds shows', async () => {
+    const found = changing({ listed: [], calendars: 1 });
+    const readCalendars = vi.fn();
+    show(found.live, readCalendars);
+
+    await expect.element(page.getByRole('region', { name: 'no interviews yet.' })).toBeVisible();
+    expect(readCalendars).toHaveBeenCalledTimes(1);
+    found.set({ listed: [TOMORROW], calendars: 1 });
+
+    await expect.element(part('Coming up')).toBeVisible();
+    expect(readCalendars).toHaveBeenCalledTimes(1);
   });
 
   it('says when they can’t be read, with the way to report it', async () => {

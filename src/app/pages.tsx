@@ -138,6 +138,8 @@ export interface PageServices {
   interviews: (id: string) => Live<readonly KeptInterview[]>;
   /** Every interview with its application, for the Interviews page (SPEC 4.12). */
   allInterviews: Live<InterviewsRead | 'unread' | undefined>;
+  /** Reads the calendars not read lately, as the Interviews page opens (`readAsItOpens`). */
+  readCalendars: () => void;
   /** Moving an application on the board, and putting it back with "Undo". */
   boardMoves: Moving;
   /** What's changed on an application's own page (SPEC 4.11). */
@@ -203,7 +205,9 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       writing={services.writingToThem}
     />
   ),
-  interviews: <InterviewsPage interviews={services.allInterviews} />,
+  interviews: (
+    <InterviewsPage interviews={services.allInterviews} readCalendars={services.readCalendars} />
+  ),
   profiles: <ProfilesPage {...services.profile} />,
   stories: (
     <StoriesPage

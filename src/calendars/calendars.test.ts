@@ -526,6 +526,49 @@ describe('reading each calendar again, every hour', () => {
     ]);
   });
 
+  it('reads only those not read within the time asked, as the Interviews page asks as it opens', async () => {
+    const MINUTE = 60_000;
+    const { deps, settings, service } = setUp();
+    await service.add(at(GOOGLE));
+    await service.add(at(OUTLOOK));
+    // The Outlook one last read ten minutes and a second ago, by the hour's read.
+    await settings.update('calendars', (list) =>
+      list.map((each) =>
+        each.site === 'outlook.office365.com' ? { ...each, readAt: NOW - 9 * MINUTE - 1000 } : each,
+      ),
+    );
+    deps.now.mockReturnValue(NOW + MINUTE);
+    deps.fetch.mockClear();
+
+    await service.readEach(10 * MINUTE);
+
+    expect(deps.fetch.mock.calls.map(([url]) => url)).toEqual([OUTLOOK]);
+    expect((await settings.get('calendars')).map(({ readAt }) => readAt)).toEqual([
+      NOW,
+      NOW + MINUTE,
+    ]);
+  });
+
+  it('reads one whose last read is ahead of now, the clock set back since, hourly or as the page opens', async () => {
+    const MINUTE = 60_000;
+    const { deps, settings, service } = setUp();
+    await service.add(at(GOOGLE));
+    deps.now.mockReturnValue(NOW - HOUR);
+    deps.fetch.mockClear();
+
+    await service.readEach();
+
+    expect(deps.fetch.mock.calls.map(([url]) => url)).toEqual([GOOGLE]);
+    await settings.update('calendars', (list) =>
+      list.map((each) => ({ ...each, readAt: NOW + MINUTE })),
+    );
+    deps.fetch.mockClear();
+
+    await service.readEach(10 * MINUTE);
+
+    expect(deps.fetch.mock.calls.map(([url]) => url)).toEqual([GOOGLE]);
+  });
+
   it('leaves out one whose address is on another device, and doesn’t put back one removed as it’s read', async () => {
     // Removed while its file is fetched.
     const removing: (() => Promise<unknown>)[] = [];
