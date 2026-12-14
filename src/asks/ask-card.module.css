@@ -1,0 +1,32 @@
+/* The rail's ask (DESIGN.md section 7, "The two asks"): a panel card on the rail's canvas, as wide
+   as the rail's pages. */
+
+.place {
+  padding: 0 var(--space-4);
+}
+
+/* 8px below, as "No thanks" brings its own room in its 44px target. The panel's edge, as the
+   page's panel has, shows only in dark. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: var(--panel-text);
+  animation: appear var(--duration-quick) var(--ease-out);
+}
+
+.words {
+  margin: 0 0 var(--space-2);
+  font: var(--type-body-wrap);
+}
+
+/* Under reduced motion it's just there: base.css stops every animation. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

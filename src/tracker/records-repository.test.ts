@@ -1056,3 +1056,21 @@ describe('the day’s totals', () => {
     expect(await today(db)).toMatchObject({ offers: 2 });
   });
 });
+
+describe('applications gone out', () => {
+  it('counts those the totals count sent: added as sent and moved on from Saved, not an import or one still saved', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 50 });
+    await records.addByHand({ title: 'Purser', stage: 'applied', sentAt: 40 });
+    const saved = await records.addByHand({ title: 'Steward', stage: 'saved' });
+    await records.addByHand({ title: 'Pilot', stage: 'saved' });
+    await records.importAll([{ title: 'Deck Officer', stage: 'interviewing', sentAt: 30 }]);
+    expect(await records.sentCount()).toBe(1);
+
+    if (!('added' in saved)) throw new Error('Steward wasn’t added');
+    await records.move(saved.added.id, 'screening');
+    expect(await records.sentCount()).toBe(2);
+    // Moved back to Saved, it stays counted, as the totals counted it once.
+    await records.move(saved.added.id, 'saved');
+    expect(await records.sentCount()).toBe(2);
+  });
+});

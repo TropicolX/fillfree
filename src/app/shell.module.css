@@ -29,6 +29,12 @@
   translate: 0 0;
 }
 
+/* The rail's column: its pages, then the ask fillfree makes for itself where one is due. */
+.side {
+  display: flex;
+  flex-direction: column;
+}
+
 .rail {
   display: flex;
   flex-direction: column;

@@ -55,6 +55,7 @@ import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { newJobs } from '../../app/new-jobs';
+import { railAsk } from '../../asks/rail-ask';
 import { letters } from '../../app/documents/letters';
 import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
@@ -202,6 +203,7 @@ async function start() {
   ) => askingFirst(browser.permissions, run);
   const jobs = new JobsRepository(getDb());
   const fresh = newJobs(settings, jobs);
+  const ask = railAsk({ settings, records: new RecordsRepository(getDb()) });
   const queue = new QueueRepository(getDb());
   // Each job's posting, read from its board once while the page is open, for a why card's hooks
   // on the queue's step, as the side panel reads it.
@@ -747,7 +749,12 @@ async function start() {
         <InUiLanguage>
           <ThemeProvider initial={theme} settings={settings}>
             <CountedIn.Provider value={totals}>
-              <Shell pages={pages} notice={<FinishSetup settings={settings} />} fresh={fresh} />
+              <Shell
+                pages={pages}
+                notice={<FinishSetup settings={settings} />}
+                fresh={fresh}
+                ask={ask}
+              />
             </CountedIn.Provider>
           </ThemeProvider>
         </InUiLanguage>
