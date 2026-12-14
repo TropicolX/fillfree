@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { expect, test } from './fixtures';
+import { noBuiltInModel, watchAi } from './no-ai';
 import { giveResume } from './onboarding-steps';
 import { readStore } from './storage';
 import {
@@ -25,19 +26,6 @@ const WHY = 'What draws you to working on the water?';
 const LED = 'Tell us about a time you took the lead on a crossing.';
 const TOLD = 'The crew was short on the night run and the skipper was stuck';
 const PART = 'I ran the handover';
-
-/** Every request to an AI's own address, held back. With AI turned off, there are none. */
-async function watchAi(context: BrowserContext) {
-  const asked: string[] = [];
-  await context.route(
-    /^https:\/\/(generativelanguage\.googleapis\.com|api\.openai\.com|auth\.openai\.com|api\.anthropic\.com|openrouter\.ai)\//,
-    async (route) => {
-      asked.push(route.request().url());
-      await route.abort();
-    },
-  );
-  return asked;
-}
 
 /** The answers kept for next time, each by its question and words. */
 async function answersKept(page: Page) {
@@ -88,10 +76,7 @@ test('with AI turned off, a why card’s taps make a sentence, the story card wo
   page,
   extensionId,
 }) => {
-  await context.addInitScript(() => {
-    // No model on this computer: this browser has no built-in AI.
-    Reflect.deleteProperty(globalThis, 'LanguageModel');
-  });
+  await noBuiltInModel(context);
   const asked = await watchAi(context);
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
