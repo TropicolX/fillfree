@@ -58,6 +58,15 @@ export const GREENHOUSE_LEAD: StandIn = {
   address: 'https://job-boards.greenhouse.io/practice-studio/jobs/4600',
 };
 
+/**
+ * Another posting on the same board, whose form has a question with a line written for an AI in
+ * its label, and another drawn in the page's own white.
+ */
+export const GREENHOUSE_PLANTED: StandIn = {
+  ...GREENHOUSE,
+  address: 'https://job-boards.greenhouse.io/practice-studio/jobs/5000',
+};
+
 export const LEVER: StandIn = {
   origin: 'https://jobs.lever.co',
   file: 'lever/application.html',
