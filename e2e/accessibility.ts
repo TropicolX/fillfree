@@ -158,6 +158,18 @@ function readStop(start: boolean): Stop | null {
 
 /** Tabs through the page from its top until the keyboard leaves it or comes round again. */
 async function walk(page: Page): Promise<{ stops: Stop[]; ended: string }> {
+  // From the top, wherever the page left the keyboard: a mark at the body's start takes it and
+  // goes, so the first Tab finds the page's first stop.
+  await page.evaluate(() => {
+    const top = document.createElement('span');
+    top.tabIndex = -1;
+    document.body.prepend(top);
+    top.focus({ preventScroll: true });
+    top.remove();
+  });
+  // A ring drawn from the page's own state, as react-aria's are, goes when React next renders,
+  // after the call that moved the keyboard: read in that call, it was taken as already drawn.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
   await page.evaluate(readStop, true);
   const stops: Stop[] = [];
   while (stops.length < 300) {
