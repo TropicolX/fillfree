@@ -120,6 +120,25 @@ describe('the answer bank', () => {
     expect((await bank.forProfile('writer')).map(({ id }) => id)).toEqual([why.id]);
   });
 
+  it('offers a how-I-work entry under its own profile alone until it is every profile’s, and back again', async () => {
+    const how = await bank.create({
+      shelf: 'how-i-work',
+      profileId: defaultScope('how-i-work', 'designer'),
+      words: 'I sort by deadline.',
+    });
+    const offered = async () =>
+      [await bank.forProfile('designer'), await bank.forProfile('writer')].map((entries) =>
+        entries.map(({ id }) => id),
+      );
+    expect(await offered()).toEqual([[how.id], []]);
+
+    await bank.keepFor(how.id, null);
+    expect(await offered()).toEqual([[how.id], [how.id]]);
+
+    await bank.keepFor(how.id, 'designer');
+    expect(await offered()).toEqual([[how.id], []]);
+  });
+
   it('notes each application that used an entry, once each', async () => {
     const { id } = await bank.create(sponsorship);
     await bank.recordUse(id, 'app-1');

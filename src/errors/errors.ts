@@ -487,6 +487,12 @@ export const ERRORS = {
       'What they wrote in an interview’s “What to remember” wasn’t kept, so it stays in the box and is tried again as they leave it.',
     words: 'fillfree couldn’t save what to remember. Try again.',
   },
+  sharedUnchanged: {
+    code: 'E188',
+    cause:
+      'A how-you-work answer kept in the side panel for one profile was to be kept for every profile, or for that one again, and the change wasn’t saved, so it stays as it was.',
+    words: 'fillfree couldn’t change which profiles get your answer. Try again.',
+  },
   signOutUnconfirmed: {
     code: 'E220',
     cause: 'OpenAI didn’t confirm a ChatGPT sign-out. fillfree forgot the sign-in all the same.',

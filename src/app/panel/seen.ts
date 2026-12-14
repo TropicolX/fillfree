@@ -175,7 +175,12 @@ export interface PanelServices {
       words: string;
       taps: readonly string[];
       profileId: string | null;
-    }) => Promise<unknown>;
+    }) => Promise<{ id: string }>;
+    /**
+     * Keeps an entry kept from a tap card for every profile (null) or for one profile alone
+     * (DESIGN 6, "For every profile"). Left out, nothing offers to.
+     */
+    share?: (id: string, profileId: string | null) => Promise<void>;
   };
   /**
    * Writes the answer to a question from one entry on the person's AI, checked in code
@@ -567,6 +572,11 @@ export type Seen =
         /** Why: the line they wrote as they saved the job, in its box as the card opens. */
         line?: string;
         profileId: string | null;
+        /**
+         * How you work, where they keep more than one profile: the name of the one forms get, which
+         * the answer is kept for alone.
+         */
+        profileName?: string;
         closed: boolean;
       } | null;
       /**
@@ -575,6 +585,11 @@ export type Seen =
        * nothing is offered.
        */
       storyOffer: { facts: readonly string[]; source: Typed; state: OfferState } | null;
+      /**
+       * The last how-you-work answer kept on this page for one profile alone, offered for every
+       * profile (DESIGN 6, "For every profile"). None where they keep one profile.
+       */
+      shared?: Shared;
       /**
        * The open questions the answer bank covers (SPEC 4.14, "Ask only what's missing"), each with
        * the draft its own card offers, written from one entry.
@@ -586,6 +601,19 @@ export type Seen =
        */
       undone: readonly string[] | null;
     };
+
+/** A how-you-work answer kept for one profile, and whether it's every profile's now. */
+export interface Shared {
+  /** The entry, by its ID. */
+  id: string;
+  /** The profile it was kept for, by name and ID. */
+  name: string;
+  profileId: string | null;
+  /** Whether it's kept for every profile now. */
+  every: boolean;
+  /** Whether a change is being saved, or the last one failed and nothing changed. */
+  state: 'done' | 'saving' | 'failed';
+}
 
 /**
  * A question's draft (DESIGN 6, "A draft on the question's card"), by its field's ID: the entry

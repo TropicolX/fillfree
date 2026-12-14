@@ -22,6 +22,7 @@ import { ToldThem } from './ToldThem';
 import { plantedOnForm } from './planted-on-form';
 import { StoryOffer } from './StoryOffer';
 import { KeepTyped } from './KeepTyped';
+import { KeptFor } from './KeptFor';
 import { longLineOf } from './tap-facts';
 import { tapDraft } from './tapping';
 import { boxesOf, leftLine } from './why-here';
@@ -142,6 +143,7 @@ function Run({
     oneTaps,
     storyOffer,
     drafts,
+    shared,
   },
   onFill,
   onApply,
@@ -173,6 +175,7 @@ function Run({
   onWriteTaps,
   onTypeTaps,
   onTurnOffTaps,
+  onShareKept,
   onTell,
   onResume,
   onAnswerOneTap,
@@ -542,9 +545,17 @@ function Run({
                 site={site}
               />
             ))}
-          {entries.length > 0 && (
+          {(entries.length > 0 || shared !== undefined) && (
             <div className={styles['log']}>
               <ActivityLog entries={entries} rise folded={card !== undefined} />
+              {shared !== undefined && (
+                <KeptFor
+                  shared={shared}
+                  onShare={(every) => {
+                    void onShareKept(every);
+                  }}
+                />
+              )}
               {/* With what it did, the ways to take it back (SPEC 5: "can stop or undo it"): the
                   run's fill, and the last answer given on a card. Side by side with room between,
                   and one under the other where the panel is too narrow for both. */}

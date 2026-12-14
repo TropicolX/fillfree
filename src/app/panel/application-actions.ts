@@ -103,6 +103,11 @@ export interface ApplicationActions {
   onSearchWeb: () => void;
   /** "Don't ask me this kind again" on the tap card. */
   onTurnOffTaps: () => Promise<void>;
+  /**
+   * "Keep it for every profile" under the last how-you-work answer kept (true), or "Keep it for
+   * <name> only" once it is (false).
+   */
+  onShareKept: (every: boolean) => Promise<void>;
   /** "Keep it" on "Keep this as a story?". */
   onKeepOffer: () => Promise<void>;
   /** "No thanks" on "Keep this as a story?". */

@@ -146,6 +146,13 @@ export interface World {
     taps: readonly string[];
     profileId: string | null;
   }[];
+  /**
+   * Each tap card's entry kept for every profile (null) or for one again, by its ID, as
+   * `kept-<n>` names the n-th kept.
+   */
+  shares: [id: string, profileId: string | null][];
+  /** Whether keeping an entry for every profile, or for one again, fails. */
+  shareFails: boolean;
   /** Each kind they said not to ask about again. */
   turnedOff: QuestionKind[];
   /** The views their AI suggests for an opinion question, or that it fails. */

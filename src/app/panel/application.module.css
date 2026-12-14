@@ -138,6 +138,14 @@
   display: none;
 }
 
+/* A how-you-work answer kept for one profile, over the take-backs, with its link under it. */
+.keptFor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-block: var(--space-3) var(--space-2);
+}
+
 /* The log, under a divider. */
 .log {
   padding-top: var(--space-3-5);

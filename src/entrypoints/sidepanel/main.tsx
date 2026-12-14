@@ -225,6 +225,7 @@ async function start() {
     // they share it (SPEC 4.14).
     taps: {
       keep: (given) => sources.bank.create(tapEntry(given)),
+      share: (id, profileId) => sources.bank.keepFor(id, profileId).then(() => undefined),
     },
     // Views on an opinion question from their AI, for the opinion card to offer (SPEC 4.14). Its
     // request is logged against the application, as each of the why card's below is.
