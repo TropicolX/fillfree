@@ -137,6 +137,17 @@ describe('reading what a control asks', () => {
     expect(questionOf(control(root, '[name=notice]')).label).toBe('Notice period');
   });
 
+  it('keeps words on a box it can’t weigh, drawn in a colour it can’t read or one that lets some through', () => {
+    const root = page(`
+      <label style="background: rgb(250, 250, 250)">Years
+        <span style="color: #fff; background: oklch(0.3 0.1 250)">at sea</span>
+        <span style="color: #fff; background: rgba(0, 0, 0, 0.6)">in total</span>
+        <select name="years"><option>1 to 3</option></select>
+      </label>`);
+
+    expect(questionOf(control(root, 'select')).label).toBe('Years at sea in total');
+  });
+
   it('reads a group’s question from its legend or its own label, for every control in it', () => {
     const root = page(`
       <fieldset><legend>Are you authorised to work here?</legend>

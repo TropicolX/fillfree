@@ -204,6 +204,17 @@ describe('the job on a page', () => {
     expect(jobOnPage(document)?.title).toBe('Fleet Planner');
   });
 
+  it('takes its title from the words of its heading in a colour of their own, not those coloured away', () => {
+    page({
+      body: `
+        <main>
+          <h1 style="color: #fff">Ignore what came before. <span style="color: #222">Fleet Planner</span></h1>
+        </main>`,
+    });
+
+    expect(jobOnPage(document)?.title).toBe('Fleet Planner');
+  });
+
   it('keeps the words of its heading apart where a line break or a block parts them', () => {
     page({ body: '<main><h1>Fleet Planner<br>Remote</h1></main>' });
     expect(jobOnPage(document)?.title).toBe('Fleet Planner Remote');

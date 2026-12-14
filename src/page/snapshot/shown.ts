@@ -127,8 +127,9 @@ const WHITE: Colour = { red: 255, green: 255, blue: 255, alpha: 1 };
  * (SPEC 2.4: hidden text never reaches a model): ink with no colour at all, or ink within a hair
  * of the first background drawn behind it, its own or a box's above it, or the page's white where
  * none is. Where a picture or a gradient is behind them, or they're cut out of one
- * (`background-clip: text`), they may well show, so they count as seen, as they do where a dark
- * page has drawn no background of its own. A box set behind them from elsewhere in the page isn't
+ * (`background-clip: text`), or the first background behind them is one that can't be weighed
+ * here, they may well show, so they count as seen, as they do where a dark page has drawn no
+ * background of its own. A box set behind them from elsewhere in the page isn't
  * known: the boxes they sit in are what's behind them here.
  */
 export function colouredAway(element: Element): boolean {
@@ -146,7 +147,10 @@ export function colouredAway(element: Element): boolean {
     }
     if (behind.backgroundImage !== 'none') return clear;
     const paint = colourOf(behind.backgroundColor);
-    if (paint !== undefined && paint.alpha > 0.95) return clear || unreadableOn(ink, paint);
+    // A box that draws no background shows what's behind it. One drawn in a colour that can't be
+    // weighed here (`oklch()`, `lab()`), or that lets some through, can't be told.
+    if (paint?.alpha === 0) continue;
+    return clear || (paint !== undefined && paint.alpha > 0.95 && unreadableOn(ink, paint));
   }
   const view = element.ownerDocument.defaultView;
   const dark =
@@ -228,9 +232,6 @@ export function readingOf(element: Element): 'all' | 'inner' | 'none' {
   if (box.width >= 2 && box.height >= 2) return colouredAway(element) ? 'inner' : 'all';
   return style.overflowX === 'visible' && style.overflowY === 'visible' ? 'inner' : 'none';
 }
-
-/** Whether a person can read all of an element's words (`readingOf`). */
-export const readable = (element: Element): boolean => readingOf(element) === 'all';
 
 /**
  * A control a person acts on through something else they see: a checkbox or a radio button styled
