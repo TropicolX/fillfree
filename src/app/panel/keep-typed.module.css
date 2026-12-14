@@ -1,0 +1,95 @@
+/* "Keep your answers for next time?" (DESIGN 7, "Answers typed on the page"): the quiet box
+   "Keep this as a story?" is, under the line that a send by hand was kept. */
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-hairline) solid var(--panel-divider);
+  border-radius: var(--radius-card);
+}
+
+/* Its heading reads as "Still to do on the page" does. */
+.title {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each row as tall as a checkbox's row, so the block keeps its rhythm once its boxes go. */
+.said {
+  display: flex;
+  gap: var(--space-2);
+  padding-block: var(--target-line-inset);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The question in the form's words, over the answer, as "What you told them" lists them. */
+.question {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+/* The answer as typed, cut at three lines: it's theirs, to know again, not to read through. */
+.answer {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--panel-text);
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.last {
+  display: block;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* Kept: the log's check, on each answer's first line. */
+.check {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  margin-block-start: var(--icon-log-first-line);
+  fill: none;
+  stroke: var(--accent);
+}
+
+.why {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.failed {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
+/* "Keep them" at its own width, "No thanks" beside it; one under the other where there's no
+   room. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+}

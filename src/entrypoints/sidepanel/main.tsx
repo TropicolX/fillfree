@@ -368,6 +368,8 @@ async function start() {
       },
       openings: async (question, address, kind) =>
         openingsFor(await records.list(), question, address, kind),
+      sent: async (id) => (await records.get(id))?.answers,
+      used: (entry, id) => sources.bank.recordUse(entry, id),
     },
     // A kind of question they said not to ask about again, from any capture card.
     turnOffKind: (kind) =>

@@ -5,6 +5,7 @@ import type { Checked } from '../../writing/checked';
 import type { NotQuite } from '../../writing/not-quite';
 import type { Card } from './cards';
 import type { HandSent } from './hand-sent';
+import type { TypedAnswer } from './typed-answers';
 import type { OneTapAnswer } from './seen';
 import type { StoryDraft } from './story';
 import type { Tapped } from './TapCard';
@@ -125,4 +126,15 @@ export interface ApplicationActions {
    * the line that there's no form, with the way to it.
    */
   sentByHand?: HandSent | undefined;
+  /**
+   * The answers typed on the page of the application sent by hand, offered to keep under the
+   * line that it's kept (DESIGN 7, "Answers typed on the page"); left out where there's none.
+   */
+  typedOffer?:
+    | {
+        offers: readonly TypedAnswer[];
+        onKeep: (chosen: readonly TypedAnswer[]) => Promise<void>;
+        onDrop: () => void;
+      }
+    | undefined;
 }

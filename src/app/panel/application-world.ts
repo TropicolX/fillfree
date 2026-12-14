@@ -169,6 +169,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     openings: [],
     openingsRead: [],
     openingsKinds: [],
+    sentWith: {},
+    uses: [],
   };
   // How many times the form has been read since a file was attached, if one was.
   let readsSince: number | undefined;

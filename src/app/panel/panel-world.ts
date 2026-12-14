@@ -248,4 +248,11 @@ export interface World {
   openingsRead: [string, string][];
   /** The kind each was read with, in turn: its wording's, or their AI's where it sorted it. */
   openingsKinds: (QuestionKind | undefined)[];
+  /**
+   * What each application sent by hand was sent with, by its record's ID, or that the records
+   * can't be read.
+   */
+  sentWith: Record<string, Answered[]> | 'unreadable';
+  /** Each entry noted as used by an application, by its record's ID, in turn. */
+  uses: [entry: string, id: string][];
 }
