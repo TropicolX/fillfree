@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { claims, compared, flat, foundIn, within } from '../../ai/backed';
-import { findPlantedInstructions, type PlantedInstruction } from '../../ai/planted-instructions';
 import { buildMessages, type PageText } from '../../ai/prompt';
 import type { Task } from '../../ai/run-task';
 import type { PostingPart } from '../../boards/description';
@@ -35,11 +34,9 @@ export interface CloserRead {
   sentences: string[];
   fits: ReadFit[];
   needs: string[];
-  /** Lines in the posting written for an AI, shown to them, never followed. */
-  planted: PlantedInstruction[];
 }
 
-/** The most of each part kept: sentences, fits, needs, and lines written for an AI. */
+/** The most of each part kept: sentences, fits and needs. */
 const MOST = 3;
 /** The most words in a sentence or a fit. */
 const MOST_WORDS = 30;
@@ -136,7 +133,7 @@ const opens = (words: string) =>
  * What of their AI's read fillfree stands behind: a sentence, fit or need is kept only
  * where each figure and name in it is in what it read, a need's in the posting; a fit only where
  * its passage is in the posting word for word, kept as the posting has it. Each part at most
- * three, each once, none too long; and the lines in the posting written for an AI.
+ * three, each once, none too long.
  */
 export function checkedRead(found: ModelRead, posting: string, profile: string): CloserRead {
   const both = compared(`${posting}\n${profile}`);
@@ -176,11 +173,7 @@ export function checkedRead(found: ModelRead, posting: string, profile: string):
     (need) => wordCount(need) <= MOST_NEED_WORDS && backed(need, theirs, true),
     (need) => need,
   );
-  const planted = findPlantedInstructions([{ source: 'job posting', text: posting }]).slice(
-    0,
-    MOST,
-  );
-  return { sentences, fits, needs, planted };
+  return { sentences, fits, needs };
 }
 
 /** Whether nothing of a read held up, so none of it is shown. */

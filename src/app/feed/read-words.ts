@@ -29,8 +29,17 @@ export const askWords = (offer: Offer, named?: string): string =>
   `Your AI reads the posting and ${named ?? 'your profile'} and says how you fit, in its own ` +
   `words. ${payWords(offer)}`;
 
-/** Before lines in the posting that are written for an AI. */
-export const plantedWords = (count: number): string =>
-  count === 1
-    ? 'A line in the posting is written for an AI. fillfree didn’t follow it:'
-    : 'Lines in the posting are written for an AI. fillfree didn’t follow them:';
+/**
+ * Before lines in the posting that are written for an AI: that fillfree didn't follow them where
+ * their AI has read it, or won't where it's shown before anything has gone (`read` false).
+ */
+export function plantedWords(count: number, { read = true }: { read?: boolean } = {}): string {
+  if (read) {
+    return count === 1
+      ? 'A line in the posting is written for an AI. fillfree didn’t follow it:'
+      : 'Lines in the posting are written for an AI. fillfree didn’t follow them:';
+  }
+  return count === 1
+    ? 'A line in the posting is written for an AI. fillfree won’t follow it:'
+    : 'Lines in the posting are written for an AI. fillfree won’t follow them:';
+}

@@ -10,12 +10,19 @@ export const MOST_SHOWN = 3;
  * an AI"): a lead line, then each line once in curly quotes, in the muted small type. Nothing where
  * none was found.
  */
-export function WrittenForAnAI({ planted }: { planted: readonly PlantedInstruction[] }) {
+export function WrittenForAnAI({
+  planted,
+  read = true,
+}: {
+  planted: readonly PlantedInstruction[];
+  /** Whether their AI has read where they're from: false says fillfree won't follow them. */
+  read?: boolean;
+}) {
   const sentences = [...new Set(planted.map(({ sentence }) => sentence))].slice(0, MOST_SHOWN);
   if (sentences.length === 0) return null;
   return (
     <div className={styles['planted']}>
-      <p className={styles['line']}>{plantedWords(sentences.length)}</p>
+      <p className={styles['line']}>{plantedWords(sentences.length, { read })}</p>
       {sentences.map((sentence) => (
         <p key={sentence} className={styles['line']}>
           “{sentence}”

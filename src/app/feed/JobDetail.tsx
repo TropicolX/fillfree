@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState, type Ref } from 'react';
+import { findPlantedInstructions } from '../../ai/planted-instructions';
 import type { PostingPart } from '../../boards/description';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -7,10 +8,12 @@ import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
+import { postingText } from '../../research/ai-hooks';
 import { ButtonLink } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
 import type { Letters } from '../documents/letters';
 import type { Tailorings } from '../documents/tailorings';
+import { WrittenForAnAI } from '../WrittenForAnAI';
 import { ApplyAction } from './ApplyAction';
 import type { CloserReads } from './closer-reads';
 import { CloserReadView } from './CloserReadView';
@@ -26,8 +29,8 @@ import { TailoringWayIn } from './TailoringWayIn';
 /*
  * A job opened from the Jobs list, in the list's place or beside it: where it was found, its
  * title, who and where and how it's worked, its pay and when it was posted, its fit and an AI's
- * closer read of it, the ways on the row has, its posting as its board gave it, and a link to each
- * listing of it.
+ * closer read of it, the ways on the row has, its posting as its board gave it with any lines in
+ * it written for an AI over it, and a link to each listing of it.
  */
 
 /** "Northwind Freight · Ystad, Sweden · Hybrid": each where it's known. */
@@ -113,6 +116,15 @@ export function JobDetail({
     return asks && fit.of(asks);
   }, [job, fit, parts]);
   const score = jobFit?.score;
+  // The lines in it written for an AI, said once over it (SPEC 2.4): found in code, as no AI need
+  // have read it.
+  const planted = useMemo(
+    () =>
+      parts === undefined
+        ? []
+        : findPlantedInstructions([{ source: 'job posting', text: postingText(parts) }]),
+    [parts],
+  );
   return (
     <article
       className={beside ? `${styles['detail']} ${styles['detailBeside']}` : styles['detail']}
@@ -194,6 +206,7 @@ export function JobDetail({
             ) : (
               posting.parts.length > 0 && (
                 <div className={styles['detailPosting']}>
+                  <WrittenForAnAI planted={planted} read={false} />
                   <PostingView parts={posting.parts} />
                 </div>
               )

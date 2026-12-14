@@ -199,7 +199,7 @@ describe('asking for a job’s closer read', () => {
     const here = reads({ kept, steps: [{ value: unheld }] });
     const read = await here.ask('job-1', await offerOf(here));
 
-    expect(read).toEqual({ sentences: [], fits: [], needs: [], planted: [] });
+    expect(read).toEqual({ sentences: [], fits: [], needs: [] });
     expect(await here.of('job-1')).toEqual({ offer: expect.anything() as unknown });
   });
 
