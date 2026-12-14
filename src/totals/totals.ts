@@ -128,6 +128,18 @@ export class Totals {
     await run();
   }
 
+  /**
+   * Turns the totals on or off, as settings' switch does. Off, the days counted and not sent go
+   * with it, in one change; the reports already sent stay, as they're what went.
+   */
+  async turn(on: boolean): Promise<void> {
+    const { settings, totals } = this.db;
+    await this.db.transaction('rw', settings, totals, async () => {
+      await new SettingsRepository(this.db).set('totalsOn', on);
+      if (!on) await totals.clear();
+    });
+  }
+
   /** Whether the totals are counted, and so sent: in a build that counts them, while they're on. */
   async on(): Promise<boolean> {
     return countedHere(this.build) && (await new SettingsRepository(this.db).get('totalsOn'));

@@ -4,6 +4,7 @@ import { ButtonLink } from '../ui/components/Button';
 import { Segmented } from '../ui/components/Tabs';
 import { Toasts } from '../ui/components/Toast';
 import type { ThemePreference } from '../ui/theme';
+import { AnonymousTotals } from './settings/AnonymousTotals';
 import { ApplyingForYou } from './settings/ApplyingForYou';
 import { useQuery } from './router';
 import { CalendarsSetting } from './settings/Calendars';
@@ -29,9 +30,10 @@ const THEMES: readonly { id: ThemePreference; title: string }[] = [
 /**
  * Settings: the person's AI, what fillfree asked of it, how far it goes when it applies, their
  * saved answers, the kinds of question it leaves to them, how it writes as them, the feed, the
- * reminders of their next steps, the calendars interviews are read from, the sites it may use, appearance, their data, a way to report a
- * problem, and last a line on fillfree itself: its version, its licence and the third-party
- * notices, both of which ship in the build.
+ * reminders of their next steps, the calendars interviews are read from, the sites it may use,
+ * appearance, their data, the anonymous totals it sends, a way to report a problem, and last a
+ * line on fillfree itself: its version, its licence and the third-party notices, both of which
+ * ship in the build.
  */
 export function SettingsPage({
   connections,
@@ -48,6 +50,7 @@ export function SettingsPage({
   voice,
   employers,
   reminders,
+  totals,
   calendars,
   sites,
   microphone,
@@ -93,6 +96,7 @@ export function SettingsPage({
         />
       </section>
       <YourData {...data} />
+      {totals !== undefined && <AnonymousTotals {...totals} />}
       <section className={styles['section']} aria-labelledby="settings-report">
         <h2 id="settings-report" className={styles['sectionTitle']}>
           Report a problem

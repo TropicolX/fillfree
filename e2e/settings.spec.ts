@@ -1,6 +1,7 @@
 import type { Route } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { putSetting, storedSetting } from './onboarding-steps';
+import { putRecord, readStore } from './storage';
 
 // Ollama's site, allowed as the person allows it when they connect it: settings asks the browser
 // for a connection's site each time it asks the connection anything (SPEC 2.7), and with the
@@ -68,6 +69,33 @@ test('reminders are on as installed, and turned off they stay off after a reload
 
   await page.reload();
   await expect(remind).not.toBeChecked();
+});
+
+test('anonymous totals are on as installed; turned off, what wasn’t sent goes and what was stays', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const totals = page.getByRole('region', { name: 'Anonymous totals' });
+  const send = totals.getByRole('switch', { name: 'Send anonymous totals once a day' });
+  const sent = totals.getByRole('list', { name: 'Sent in the last 30 days' }).getByRole('listitem');
+  await expect(send).toBeChecked();
+  await putRecord(page, 'fillfree', 'totals', { day: '2026-12-13', counts: { offers: 1 } });
+  await putRecord(page, 'fillfree', 'sentReports', {
+    sentAt: Date.now() - 60 * 60 * 1000,
+    report: { version: '0.1.0', browser: 'chrome', os: 'mac', counts: { interviews: 1 } },
+  });
+  await page.reload();
+  await expect(sent).toHaveCount(1);
+
+  await totals.getByText('Send anonymous totals once a day').click();
+  await expect(send).not.toBeChecked();
+  await expect.poll(() => storedSetting(page, 'totalsOn')).toBe(false);
+  await expect.poll(() => readStore(page, 'fillfree', 'totals')).toEqual([]);
+
+  await page.reload();
+  await expect(send).not.toBeChecked();
+  await expect(sent).toHaveCount(1);
 });
 
 test('“Your AI” lists what’s connected, the one in use marked, and switches to another', async ({

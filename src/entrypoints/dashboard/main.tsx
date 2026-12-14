@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
+import { countedHere } from '../../totals/on';
 import { CountedIn } from '../../totals/shown';
 import { Totals } from '../../totals/totals';
 import { browser } from 'wxt/browser';
@@ -680,6 +681,14 @@ async function start() {
       read: () => settings.get('remindersOn'),
       keep: (on) => settings.set('remindersOn', on),
     },
+    // The anonymous daily totals (SPEC 2.9), where this build counts them.
+    ...(countedHere() && {
+      totals: {
+        read: () => settings.get('totalsOn'),
+        keep: (on: boolean) => new Totals(getDb()).turn(on),
+        sent: () => getDb().sentReports.toArray(),
+      },
+    }),
     calendars: calendarsHere,
     notAsked: {
       read: () => settings.get('notAskedKinds'),

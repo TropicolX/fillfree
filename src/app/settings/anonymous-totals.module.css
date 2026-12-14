@@ -1,0 +1,173 @@
+/* Settings' "Anonymous totals": its switch, what's counted, and the reports this browser sent.
+   Every value is a token. */
+
+/* The lead runs longer than a section's usual line, so it keeps to the list's measure; its link is
+   as every link in a line of text is. */
+.lead {
+  max-width: var(--measure-list);
+}
+
+.lead a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.switch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
+
+/* Over what's counted, and over the reports, as Usage's are over its lists. */
+.subTitle {
+  margin: var(--space-2) 0 0;
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
+}
+
+.counted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  max-width: var(--measure-list);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+.counted li::marker {
+  color: var(--panel-muted);
+}
+
+.never,
+.none {
+  max-width: var(--measure-list);
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+}
+
+/* The reports, newest first, in one card as wide as Usage's requests: a row each, when it went,
+   opening to what it said. */
+.list {
+  align-self: stretch;
+  max-width: var(--measure-list);
+  margin: 0;
+  padding: 0;
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-card);
+  list-style: none;
+}
+
+.row + .row {
+  border-top: var(--border-hairline) solid var(--card-edge);
+}
+
+/* The whole row opens it, with a chevron at its end in the muted text, turned down while it's
+   open. Its words underline under the pointer, as a link's do. The ring sits inside the row, so
+   the card's edge doesn't cut it, with the card's corners where the row has them. */
+.open {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-2-5) var(--space-4);
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
+  text-align: start;
+  cursor: pointer;
+}
+
+.open:focus-visible {
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+.row:first-child .open {
+  border-top-left-radius: var(--radius-card);
+  border-top-right-radius: var(--radius-card);
+}
+
+.row:last-child .open[aria-expanded='false'] {
+  border-bottom-right-radius: var(--radius-card);
+  border-bottom-left-radius: var(--radius-card);
+}
+
+.when {
+  color: var(--panel-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.open[data-hovered] .when {
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.open[data-pressed] .when {
+  text-decoration: underline;
+  text-decoration-thickness: var(--link-underline-active);
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.chevron {
+  flex: none;
+  width: var(--icon-state);
+  height: var(--icon-state);
+  transition: transform var(--duration-quick) var(--ease-out);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+
+.open[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+/* What it said: each field by its name as sent, its value just past the longest name, in one grid
+   so every value stands in one column, numbers lined up at their ends. */
+.report {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content;
+  gap: var(--space-1-5) var(--space-8);
+  justify-content: start;
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
+}
+
+.name {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.value {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.more {
+  display: flex;
+}
