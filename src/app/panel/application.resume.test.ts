@@ -106,6 +106,20 @@ describe('a draft from the resume for now', () => {
     });
   });
 
+  it('keeps its fill in the application’s record naming no entry: a line of the resume isn’t the bank’s', async () => {
+    const made = await filled();
+    await made.app.resume('e5');
+    await made.app.writeDraft('e5');
+    await made.app.fillDraft('e5', 'I swapped the ferry rota round.');
+    await settled();
+    expect(made.world.answersKept).toEqual([
+      {
+        application: { address: 'https://jobs.example/harbourline/deck-officer', title: TITLE },
+        answered: { question: ROTA_QUESTION, answer: 'I swapped the ferry rota round.' },
+      },
+    ]);
+  });
+
   it('leaves the box as it was where their AI says the line doesn’t answer it, and isn’t asked again', async () => {
     const made = await filled((world) => {
       world.heard = [];
