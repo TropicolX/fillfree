@@ -274,7 +274,7 @@ describe('the feed’s page', () => {
     await expect.element(page.getByText('4 jobs')).toBeVisible();
 
     await userEvent.click(
-      rows().first().getByRole('button', { name: 'Add to your queue: Fleet Planner 4' }),
+      rows().first().getByRole('button', { name: 'Add to queue: Fleet Planner 4' }),
     );
 
     expect(queue.added).toEqual(['Fleet Planner 4']);
@@ -282,7 +282,7 @@ describe('the feed’s page', () => {
     // off, so a second press can't add the job twice.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(
-      rows().first().getByRole('button', { name: 'Add to your queue: Fleet Planner 4' }).element(),
+      rows().first().getByRole('button', { name: 'Add to queue: Fleet Planner 4' }).element(),
     ).toBeDisabled();
     await expect.element(rows().nth(1)).toMatchTextContent(/In your queue/);
     for (const row of [rows().nth(2), rows().nth(3)]) {
@@ -410,7 +410,7 @@ describe('the feed’s page', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Find where to apply: Harbour Pilot' }));
     const again = page.getByRole('button', {
-      name: 'Try again to find where to apply: Harbour Pilot',
+      name: 'Couldn’t reach the boards. Try again: Harbour Pilot',
     });
     await expect.element(again).toHaveTextContent('Couldn’t reach the boards. Try again.');
     await expectReportIt('E602', 'jobs');
@@ -430,12 +430,10 @@ describe('the feed’s page', () => {
     });
     show(() => Promise.resolve([onBoard]), 0, undefined, queueOf(new Map(), true));
 
-    await userEvent.click(page.getByRole('button', { name: 'Add to your queue: Fleet Planner 4' }));
+    await userEvent.click(page.getByRole('button', { name: 'Add to queue: Fleet Planner 4' }));
 
     await expect
-      .element(
-        page.getByRole('button', { name: 'Try again to add to your queue: Fleet Planner 4' }),
-      )
+      .element(page.getByRole('button', { name: 'Couldn’t add it. Try again: Fleet Planner 4' }))
       .toHaveTextContent('Couldn’t add it. Try again');
     await expectReportIt('E126', 'jobs');
   });
