@@ -29,7 +29,7 @@
     "zip:all": "wxt zip -b chrome -m release && wxt zip -b edge -m release && wxt zip -b firefox -m release",
     "release": "pnpm zip:all && playwright test --project=release",
     "brand:logo": "node scripts/brand/outline-logo.mjs",
-    "lint:css": "stylelint \"src/**/*.css\" --max-warnings 0",
+    "lint:css": "stylelint \"{src,worker/src}/**/*.css\" --max-warnings 0",
     "ci:changed": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/changed.ts",
     "ci:e2e-durations": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/e2e-durations.ts",
     "ci:memory": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/memory.ts",

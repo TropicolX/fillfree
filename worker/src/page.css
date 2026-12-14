@@ -1,0 +1,415 @@
+/*
+ * The public totals page: a brand ground, and one panel of figures rising into it. It follows the
+ * extension's tokens.css and base.css, which come before it, and adds only the page's own sizes.
+ */
+
+/* The two typefaces, served by the Worker: Latin only, as every word on the page is fillfree's. */
+@font-face {
+  font-family: 'fillfree display';
+  src: url('/fonts/display.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'fillfree text';
+  src: url('/fonts/text.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --totals-width: 960px; /* the column, and the panel in it, at their widest */
+  --totals-gutter: var(--space-10); /* the room either side of the column */
+  --totals-rise: calc(2 * var(--space-14)); /* how far the panel rises into the ground */
+  --totals-chart: 120px; /* the bars' height */
+  --totals-short-table: 560px; /* a table of two counts, its numbers near their names */
+  --totals-clear: 0.25em; /* room for the line above's descenders over the highlighted word */
+}
+
+.column {
+  width: min(100% - 2 * var(--totals-gutter), var(--totals-width));
+  margin-inline: auto;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The brand ground. */
+
+.ground {
+  padding-block: var(--space-6) calc(var(--totals-rise) + var(--space-12));
+  background: var(--brand-ground);
+  color: var(--brand-text);
+}
+
+.top {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--target);
+}
+
+.home {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  color: var(--brand-text);
+  font: var(--type-wordmark-lg);
+  letter-spacing: var(--type-wordmark-tracking);
+  text-decoration: none;
+}
+
+.mark {
+  flex: none;
+  width: var(--logo-mark-lg);
+  height: var(--logo-mark-lg);
+}
+
+.markField {
+  fill: var(--mark-field);
+}
+
+.markFill {
+  fill: var(--mark-fill);
+}
+
+.markCaret {
+  fill: var(--mark-caret);
+}
+
+.json {
+  color: var(--brand-text);
+  font: var(--type-link);
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.headline {
+  margin-top: var(--space-14);
+  font: var(--type-hero);
+  letter-spacing: var(--type-hero-tracking);
+  text-wrap: balance;
+}
+
+.line {
+  display: block;
+}
+
+/* The highlighted word's line drops clear of the descenders above it ("by"), which the yellow
+   would otherwise cut, the lines being set closer than the type's own height. */
+.line + .line {
+  margin-top: var(--totals-clear);
+}
+
+.highlight {
+  padding: 0 var(--space-3-5) var(--space-1);
+  border-radius: var(--radius-highlight);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  box-decoration-break: clone;
+}
+
+.lead {
+  max-width: var(--measure-lead);
+  margin-top: var(--space-8);
+  color: var(--brand-muted);
+  font: var(--type-lead);
+}
+
+.tag {
+  margin-top: var(--space-4);
+  color: var(--brand-tag);
+  font: var(--type-tag);
+}
+
+/* The panel of figures. */
+
+.panel {
+  position: relative;
+  margin-block: calc(-1 * var(--totals-rise)) var(--space-14);
+  padding: var(--space-10);
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--panel-shadow);
+  color: var(--panel-text);
+}
+
+.panel a {
+  color: var(--accent);
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.section + .section {
+  margin-top: var(--space-8);
+  padding-top: var(--space-8);
+  border-top: var(--border-hairline) solid var(--panel-divider);
+}
+
+.section h2 {
+  font: var(--type-choice-title);
+  letter-spacing: var(--type-choice-title-tracking);
+}
+
+.note {
+  margin-top: var(--space-1);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.empty {
+  font: var(--type-lead);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.number {
+  display: block;
+  font: var(--type-stat);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--type-display-tracking);
+}
+
+.words {
+  display: block;
+  margin-top: var(--space-2);
+  font: var(--type-row);
+}
+
+.detail {
+  display: block;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* The last 30 days: a bar a day, the largest day's count above its bar. */
+
+.chartTitle {
+  margin-top: var(--space-5);
+  font: var(--type-body-strong);
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  grid-template-rows: var(--totals-chart);
+  gap: var(--space-0-75);
+  align-items: end;
+  margin-top: var(--space-8);
+  padding: 0;
+  border-bottom: var(--border-hairline) solid var(--control-border);
+  list-style: none;
+}
+
+.day {
+  position: relative;
+  height: calc(var(--share) * 100%);
+  border-radius: var(--radius-stop) var(--radius-stop) 0 0;
+  background: var(--accent);
+}
+
+.peak {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding-bottom: var(--space-1);
+  font: var(--type-small-strong);
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+  color: var(--panel-muted);
+  font: var(--type-caption);
+}
+
+.sum {
+  margin-top: var(--space-4);
+  font: var(--type-body);
+}
+
+/* The tables: a row a site or a step, its counts to the right. */
+
+.table {
+  width: 100%;
+  margin-top: var(--space-4);
+  border-collapse: collapse;
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.table[data-short] {
+  max-width: var(--totals-short-table);
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+  text-align: right;
+}
+
+.table thead th {
+  color: var(--panel-muted);
+  font: var(--type-label);
+  vertical-align: bottom;
+}
+
+.table tbody th {
+  font: var(--type-body-strong);
+}
+
+.table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.lines {
+  margin-top: var(--space-4);
+  font: var(--type-body-wrap);
+}
+
+.lines p + p {
+  margin-top: var(--space-1);
+}
+
+/* The short lists: the codes shown most, and the reports by browser, system and version. */
+
+.codes {
+  margin-top: var(--space-4);
+  padding: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: var(--space-10);
+}
+
+.codes li,
+.pairs li {
+  display: flex;
+  gap: var(--space-4);
+  justify-content: space-between;
+  padding-block: var(--space-2);
+  border-bottom: var(--border-hairline) solid var(--panel-divider);
+  break-inside: avoid;
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.code {
+  font: var(--type-code);
+}
+
+.more {
+  margin-top: var(--space-3);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+
+.lists h3 {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.pairs {
+  margin-top: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.foot {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: var(--border-hairline) solid var(--panel-divider);
+  color: var(--panel-muted);
+  font: var(--type-small-wrap);
+}
+
+/* Narrow screens: the figures stack, and each table row becomes its label and value pairs. */
+@media (width < 640px) {
+  :root {
+    --totals-gutter: var(--space-4);
+  }
+
+  .panel {
+    padding: var(--space-6);
+  }
+
+  .figures,
+  .lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .codes {
+    columns: 1;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table tr {
+    display: block;
+    padding-block: var(--space-3);
+    border-bottom: var(--border-hairline) solid var(--panel-divider);
+  }
+
+  .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table tbody th {
+    display: block;
+    padding: 0 0 var(--space-1);
+    border-bottom: 0;
+  }
+
+  .table td {
+    display: flex;
+    gap: var(--space-4);
+    justify-content: space-between;
+    padding: var(--space-0-5) 0;
+    border-bottom: 0;
+  }
+
+  /* The column's name beside each value, read from the header by a screen reader instead. */
+  .table td::before {
+    color: var(--panel-muted);
+    content: attr(data-label) / '';
+  }
+}

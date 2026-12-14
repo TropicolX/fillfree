@@ -21,9 +21,15 @@ export const KEPT_SECONDS = 300;
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 
+/** The days shown one by one at `now`, oldest first, as `2026-12-13`: today is the last. */
+export const daysShownAt = (now: Date): string[] =>
+  Array.from({ length: DAYS_SHOWN }, (_, i) =>
+    dayOf(new Date(now.getTime() - (DAYS_SHOWN - 1 - i) * DAY_MS)),
+  );
+
 /** The totals as they stand at `now`. */
 export async function readTotals(db: D1Database, now: Date): Promise<PublicTotals> {
-  const since = dayOf(new Date(now.getTime() - (DAYS_SHOWN - 1) * DAY_MS));
+  const [since = dayOf(now)] = daysShownAt(now);
   const [all, recent] = await db.batch<{ day?: string; name: string; n: number }>([
     db.prepare('SELECT name, SUM(n) AS n FROM totals GROUP BY name ORDER BY name'),
     db.prepare('SELECT day, name, n FROM totals WHERE day >= ?1 ORDER BY day, name').bind(since),
@@ -38,28 +44,34 @@ export async function readTotals(db: D1Database, now: Date): Promise<PublicTotal
 }
 
 /**
- * Answers for the totals from the edge's cache where it has them, and otherwise reads them and
- * keeps the answer there. The key is the address without its query, so no query string can make
- * a request reach the database.
+ * Answers from the edge's cache where it has the answer, and otherwise makes it and keeps it there,
+ * so reading the totals, in any form, rarely reaches the database. The key is the address without
+ * its query, so no query string can make a request reach the database.
  */
-export async function answerTotals(
+export async function fromEdge(
   request: Request,
-  db: D1Database,
-  now: Date,
   headers: Record<string, string>,
+  make: () => Promise<string>,
 ): Promise<Response> {
   const url = new URL(request.url);
   const key = new Request(`${url.origin}${url.pathname}`);
   const cache = caches.default;
   const kept = await cache.match(key);
   if (kept !== undefined) return kept;
-  const response = new Response(JSON.stringify(await readTotals(db, now)), {
-    headers: {
-      ...headers,
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': `public, max-age=${String(KEPT_SECONDS)}`,
-    },
+  const response = new Response(await make(), {
+    headers: { ...headers, 'Cache-Control': `public, max-age=${String(KEPT_SECONDS)}` },
   });
   await cache.put(key, response.clone());
   return response;
 }
+
+/** The totals as JSON. */
+export const answerTotals = (
+  request: Request,
+  db: D1Database,
+  now: Date,
+  headers: Record<string, string>,
+): Promise<Response> =>
+  fromEdge(request, { ...headers, 'Content-Type': 'application/json; charset=utf-8' }, async () =>
+    JSON.stringify(await readTotals(db, now)),
+  );

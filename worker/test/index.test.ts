@@ -170,7 +170,7 @@ describe('the address', () => {
     const got = await exports.default.fetch(ADDRESS);
     expect(got.status).toBe(405);
     expect(got.headers.get('Allow')).toBe('POST, OPTIONS');
-    expect((await exports.default.fetch('https://totals.example/')).status).toBe(404);
+    expect((await exports.default.fetch('https://totals.example/index.html')).status).toBe(404);
     expect((await exports.default.fetch('https://totals.example/reports')).status).toBe(404);
   });
 });
