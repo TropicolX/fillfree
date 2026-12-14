@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { RAIL, ROUTES, type Route } from '../src/app/router';
 import { expect, test } from './fixtures';
+import { contrast } from './gallery';
 import { giveResume } from './onboarding-steps';
 import { putRecord } from './storage';
 
@@ -227,10 +228,8 @@ interface Stop {
   readonly label: string;
   /** Where the walk has been here before: its first stop, or one after. */
   readonly again: 'first' | 'later' | null;
-  /** Whether its Tab drew a ring in the focus colour: on it, a wrapper, a part or beside it. */
-  readonly ringed: boolean;
-  /** The ring's contrast with what's behind it. */
-  readonly contrast: number;
+  /** The ring its Tab drew in the focus colour, on it, a wrapper, a part or beside it, if any. */
+  readonly ring: { readonly colour: string; readonly behind: string } | null;
   /** Whether any of it can be seen: not wholly under something else. */
   readonly seen: boolean;
 }
@@ -285,13 +284,7 @@ function readStop(start: boolean): Stop | null {
     own.walked ??= [];
     const before = own.walked.indexOf(at);
     if (before >= 0) {
-      return {
-        label,
-        again: before === 0 ? 'first' : 'later',
-        ringed: true,
-        contrast: 0,
-        seen: true,
-      };
+      return { label, again: before === 0 ? 'first' : 'later', ring: null, seen: true };
     }
     own.walked.push(at);
     const already = own.before ?? [];
@@ -304,11 +297,11 @@ function readStop(start: boolean): Stop | null {
       const [r = 0, g = 0, b = 0, a = 1] = (color.match(/[\d.]+/gu) ?? []).map(Number);
       return { r, g, b, a };
     };
-    let contrast = 0;
+    let colours: Stop['ring'] = null;
     if (ring !== undefined) {
       const style = getComputedStyle(ring);
       // An outline drawn outside the element sits on what's behind the element; one drawn
-      // inside, on the element itself.
+      // inside, on the element itself. Fills seen through are laid over what's under them.
       const inside = Number.parseFloat(style.outlineOffset) < 0;
       const layers: { r: number; g: number; b: number; a: number }[] = [];
       for (
@@ -320,7 +313,7 @@ function readStop(start: boolean): Stop | null {
         if (fill.a > 0) layers.push(fill);
         if (fill.a >= 1) break;
       }
-      const behind = layers.reduceRight(
+      const { r, g, b } = layers.reduceRight(
         (below, layer) => ({
           r: layer.r * layer.a + below.r * (1 - layer.a),
           g: layer.g * layer.a + below.g * (1 - layer.a),
@@ -329,17 +322,10 @@ function readStop(start: boolean): Stop | null {
         }),
         { r: 255, g: 255, b: 255, a: 1 },
       );
-      const luminance = ({ r, g, b }: { r: number; g: number; b: number }) => {
-        const linear = (value: number) => {
-          const c = value / 255;
-          return c <= 0.040_45 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-        };
-        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+      colours = {
+        colour: style.outlineColor,
+        behind: `rgb(${String(r)}, ${String(g)}, ${String(b)})`,
       };
-      const [light, dark] = [luminance(channels(style.outlineColor)), luminance(behind)].sort(
-        (x, y) => y - x,
-      );
-      contrast = ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
     }
 
     // Seen where a point inside it is on it, a part of it, or what holds it, not on something
@@ -359,7 +345,7 @@ function readStop(start: boolean): Stop | null {
         (hit === at || at.contains(hit) || hit.contains(at) || (ring?.contains(hit) ?? false))
       );
     });
-    return { label, again: null, ringed: ring !== undefined, contrast, seen };
+    return { label, again: null, ring: colours, seen };
   } finally {
     probe.remove();
   }
@@ -396,11 +382,12 @@ test('the keyboard reaches every page’s end, each stop ringed where it can be 
       expect.soft(ended, where).toMatch(/^(left the page|came round to its first stop)$/u);
       // The skip link and the rail's pages, then at least one of the page's own.
       expect.soft(stops.length, where).toBeGreaterThan(1 + RAIL.length);
-      const unringed = stops.filter(({ ringed }) => !ringed).map(({ label }) => label);
+      const unringed = stops.filter(({ ring }) => ring === null).map(({ label }) => label);
       expect.soft(unringed, `${where}: no ring`).toEqual([]);
-      const faint = stops
-        .filter(({ ringed, contrast }) => ringed && contrast < 3)
-        .map(({ label, contrast }) => `${label} ${contrast.toFixed(2)}:1`);
+      const faint = stops.flatMap(({ label, ring }) => {
+        const ratio = ring === null ? Infinity : contrast(ring.colour, ring.behind);
+        return ratio < 3 ? [`${label} ${ratio.toFixed(2)}:1`] : [];
+      });
       // WCAG 2.2's 1.4.11: 3:1 for what shows a control's state.
       expect.soft(faint, `${where}: ring under 3:1`).toEqual([]);
       const hidden = stops.filter(({ seen }) => !seen).map(({ label }) => label);
