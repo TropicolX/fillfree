@@ -20,3 +20,5 @@ blob-report/
 /NOTES.md
 /docs/
 /design/
+# The Worker's local state, from wrangler dev and its local database.
+.wrangler/

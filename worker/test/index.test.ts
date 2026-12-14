@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:test';
 import { exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { handle, MOST_BYTES } from '../src/index';
+import { handle, MOST_BYTES } from '../src/handle';
+import * as entry from '../src/index';
 
 /* The Worker in the Workers runtime, over a local D1 database: what it adds, refuses and keeps. */
 
@@ -171,5 +172,11 @@ describe('the address', () => {
     expect(got.headers.get('Allow')).toBe('POST, OPTIONS');
     expect((await exports.default.fetch('https://totals.example/')).status).toBe(404);
     expect((await exports.default.fetch('https://totals.example/reports')).status).toBe(404);
+  });
+});
+
+describe('the entry', () => {
+  it('exports the handler alone, as the runtime starts only with handlers', () => {
+    expect(Object.keys(entry)).toEqual(['default']);
   });
 });
