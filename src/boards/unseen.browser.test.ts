@@ -56,6 +56,9 @@ describe('what a page wouldn’t show', () => {
         <div style="background: #fff; text-shadow: 0 0 2px transparent"><p style="color: #fff">A shadow drawing nothing</p></div>
         <p style="background: #fff; color: #fff; text-shadow: 1px 1px #fff, rgba(0, 0, 0, 0) 0 0 4px">A shadow lost as the words are</p>
         <p style="background: #fff; color: #fff; text-shadow: 0 0 2px oklch(0.2 0 0)">A shadow it can’t weigh, shown</p>
+        <p style="background: #fff; color: #111; -webkit-text-fill-color: #fff; text-shadow: 0 0 2px">A white fill glowing in its dark ink, shown</p>
+        <p style="background: #fff; color: #fff; text-shadow: 0 0 2px currentcolor">A glow in white ink on white</p>
+        <div style="text-shadow: 0 0 2px"><p style="background: #fff; -webkit-text-fill-color: #fff">A white fill glowing in the board’s ink, shown</p></div>
         <div style="background: #fff"><p style="background: var(--navy); color: #fff">On a box the page works out, shown</p></div>`),
     ).toEqual([
       'Ink it can’t weigh, shown',
@@ -63,6 +66,8 @@ describe('what a page wouldn’t show', () => {
       'Filled in its ink, shown',
       'Shadowed, shown',
       'A shadow it can’t weigh, shown',
+      'A white fill glowing in its dark ink, shown',
+      'A white fill glowing in the board’s ink, shown',
       'On a box the page works out, shown',
     ]);
   });

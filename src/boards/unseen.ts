@@ -304,15 +304,26 @@ function lost(ink: Rgba, paper: Rgba): boolean {
   return (light + 0.05) / (dark + 0.05) < 1.1;
 }
 
+/** A shadow's colour: its own, or the words' `color` where it's given none (`currentcolor`). */
+type Shade = Rgba | 'ink';
+
 /**
  * The colours a declared `text-shadow` draws words in: none for `none`, and not known where one
- * can't be weighed. A shadow given no colour is drawn in the words' own, so it adds none.
+ * can't be weighed.
  */
-function shadesOf(value: string): Rgba[] | undefined {
+function shadesOf(value: string): Shade[] | undefined {
   if (UNSET.has(value)) return [];
-  const found: Rgba[] = [];
-  for (const part of value.match(/[a-z-]+\([^)]*\)|[^\s(),]+/gu) ?? []) {
-    if (/^[-+]?[\d.]/u.test(part) || part === 'currentcolor') continue;
+  const found: Shade[] = [];
+  for (const shadow of value.split(/,(?![^(]*\))/u)) {
+    const parts = (shadow.match(/[a-z-]+\([^)]*\)|[^\s()]+/gu) ?? []).filter(
+      (part) => !/^[-+]?[\d.]/u.test(part),
+    );
+    const [part] = parts;
+    if (parts.length > 1) return undefined;
+    if (part === undefined || part === 'currentcolor') {
+      found.push('ink');
+      continue;
+    }
     const colour = rgbaOf(part);
     if (colour === undefined) return undefined;
     found.push(colour);
@@ -322,15 +333,17 @@ function shadesOf(value: string): Rgba[] | undefined {
 
 /**
  * Whether words are drawn only in colours lost against a background the markup draws behind
- * them: their fill or ink, and every shadow they cast.
+ * them: their fill or ink, and every shadow they cast. A shadow in their ink where the markup
+ * gives none is drawn in the board's own, which isn't known.
  */
-const colouredAway = ({ fills, inks, shades, papers }: Seen): boolean =>
-  shades !== undefined &&
-  papers.some(
+function colouredAway({ fills, inks, shades, papers }: Seen): boolean {
+  if (shades === undefined || (shades.includes('ink') && inks.length === 0)) return false;
+  const cast = shades.flatMap((shade) => (shade === 'ink' ? inks : [shade]));
+  return papers.some(
     (paper) =>
-      (fills ?? inks).some((ink) => lost(ink, paper)) &&
-      shades.every((shade) => lost(shade, paper)),
+      (fills ?? inks).some((ink) => lost(ink, paper)) && cast.every((shade) => lost(shade, paper)),
   );
+}
 
 const read = (style: CSSStyleDeclaration, name: string) =>
   style.getPropertyValue(name).trim().toLowerCase();
@@ -422,10 +435,10 @@ interface Seen {
   inks: readonly Rgba[];
   fills: readonly Rgba[] | undefined;
   /**
-   * The colours the text's shadows draw it in, none where it casts none or only in its own colour,
-   * and not known where one can't be weighed: inherited.
+   * The colours the text's shadows draw it in, none where it casts none, and not known where one
+   * can't be weighed: inherited.
    */
-  shades: readonly Rgba[] | undefined;
+  shades: readonly Shade[] | undefined;
   /**
    * The solid colours the markup draws behind the text, by the nearest box of its that draws one:
    * none where none does, or where that box draws a picture, a gradient or a see-through colour,
