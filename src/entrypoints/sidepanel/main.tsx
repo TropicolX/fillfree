@@ -47,6 +47,7 @@ import { settle } from '../../bank/settle';
 import { FilesRepository } from '../../files/files-repository';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
 import { getDb } from '../../storage/db';
+import { logger } from '../../lib/logger';
 import { ChangesRepository } from '../../writing/changes-repository';
 import { SettingsRepository } from '../../storage/settings';
 import { fillPace } from '../../ui/components/moment';
@@ -354,7 +355,17 @@ async function start() {
     // What they filled in at each application, and how it opened, so a draft elsewhere opens
     // otherwise (SPEC 4.14).
     records: {
-      keep: (at, answered) => records.keepAnswered(at, answered),
+      keep: async (at, answered, from) => {
+        const record = await records.keepAnswered(at, answered);
+        // Its entry notes the application as one that used it (SPEC 4.14). One deleted
+        // meanwhile has nothing to note it on.
+        if (from !== undefined) {
+          await sources.bank.recordUse(from, record.id).catch((error: unknown) => {
+            logger.warn('Panel: an entry’s use in an application wasn’t kept', error);
+          });
+        }
+        return record;
+      },
       openings: async (question, address, kind) =>
         openingsFor(await records.list(), question, address, kind),
     },

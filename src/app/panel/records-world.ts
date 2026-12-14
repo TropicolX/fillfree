@@ -8,8 +8,8 @@ import type { World } from './panel-world';
 
 /** As the records: an answer kept, and the openings read for a question at a page. */
 export const recordsOf = (world: World): NonNullable<PanelServices['records']> => ({
-  keep: (application, answered) => {
-    world.answersKept.push({ application, answered });
+  keep: (application, answered, from) => {
+    world.answersKept.push({ application, answered, ...(from === undefined ? {} : { from }) });
     return Promise.resolve();
   },
   openings: (question, address, kind) => {

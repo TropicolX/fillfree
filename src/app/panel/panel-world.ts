@@ -233,8 +233,8 @@ export interface World {
   changes: DraftChange[] | 'unreadable';
   /** Each profile the changes were read under, in turn. */
   changesRead: (string | null)[];
-  /** Each answer filled in from a draft, kept in its application's record, in turn. */
-  answersKept: { application: UsageApplication; answered: Answered }[];
+  /** Each answer filled in from a draft, kept in its application's record, and its entry's ID. */
+  answersKept: { application: UsageApplication; answered: Answered; from?: string }[];
   /**
    * How their answers to a question like the one asked opened at other applications, as the
    * records give them, or that the records can't be read.

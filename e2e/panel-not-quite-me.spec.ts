@@ -15,12 +15,14 @@ import {
   type StandIn,
 } from './sites';
 import { putRecord, readStore } from './storage';
+import { applicationName } from '../src/tracker/record';
 
 /*
  * How fillfree learns to write as them, end to end (SPEC 4.14: the voice profile, and "their edits
  * teach it"; DESIGN 6 and 7). Two of the Greenhouse stand-in's postings ask about taking the lead,
  * each in its own words, and a story of theirs answers both, with an Anthropic key's stand-in as
- * their AI. Nothing reaches a real AI.
+ * their AI. Nothing reaches a real AI. A story a draft filled in was written from names that
+ * application among those it was used in (SPEC 4.14).
  */
 
 const LED = 'Tell us about a time you took the lead on a crossing.';
@@ -197,4 +199,45 @@ test('learns from a changed draft, a choice in Settings and “Not quite me”, 
     await expect(row(page, name)).toHaveAccessibleDescription('Your choice.');
     await expect(row(page, name).getByRole('radio', { name: choice, exact: true })).toBeChecked();
   }
+});
+
+test('a story a filled-in draft was written from shows that application under “Used in”', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  await connectAnthropic(page, extensionId);
+  await putRecord(page, 'fillfree', 'bank', STORY);
+  await putSetting(page, 'twoVersionsShown', 3);
+
+  const at = await atTheLead(context, extensionId, [GREENHOUSE_STORIES, LED], [DRAFTED]);
+  await expect(at.box).toHaveValue(DRAFTED);
+  await at.card.getByRole('button', { name: 'Fill it in' }).click();
+  await expect(at.card.getByRole('heading', { name: LED })).toHaveCount(0);
+
+  // The story notes the application's record, once, as the answer is kept there.
+  const story = async () => (await readStore(page, 'fillfree', 'bank', STORY.id)) as typeof STORY;
+  await expect.poll(async () => (await story()).uses).toHaveLength(1);
+  const [use] = (await story()).uses as { applicationId: string; at: number }[];
+  const record = (await readStore(page, 'fillfree', 'records', use?.applicationId)) as {
+    title: string;
+    address: string;
+    answers: unknown[];
+  };
+  expect(record.answers).toEqual([{ question: LED, answer: DRAFTED }]);
+  await at.panel.close();
+  await at.job.close();
+
+  // The stories page names it there, with the day.
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/stories`);
+  await page.getByRole('link', { name: STORY.label }).click();
+  const day = await page.evaluate(
+    (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+    use?.at ?? 0,
+  );
+  await expect(page.getByRole('region', { name: 'Used in' })).toHaveText(
+    `Used in${applicationName(record)}${day}`,
+  );
 });

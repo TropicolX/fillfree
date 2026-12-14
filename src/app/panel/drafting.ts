@@ -794,14 +794,17 @@ export function drafting(
      * how they write and as an example for questions like it. Filled in again, after going back,
      * the card's last change is dropped first, so one change counts once. Each fill waits for the
      * last to settle, and keeping never holds up the fill. What they filled in is kept in its
-     * application's record too (SPEC 4.11), so a draft at another application opens otherwise.
+     * application's record too (SPEC 4.11), so a draft at another application opens otherwise,
+     * and the entry it was written from notes that application as one that used it (SPEC 4.14):
+     * not a line of the resume, which isn't the bank's, nor where nothing was filled in.
      */
     filled: (id: string, words: string): void => {
       const one = shown(id);
       if (one === undefined) return;
       if (one.application !== undefined) {
+        const from = isFromResume(one.entry) || words.trim() === '' ? undefined : one.entry.id;
         records
-          ?.keep(one.application, { question: one.question, answer: words })
+          ?.keep(one.application, { question: one.question, answer: words }, from)
           .catch(() => undefined);
       }
       if (changes === undefined) return;

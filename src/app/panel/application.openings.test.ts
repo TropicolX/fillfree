@@ -57,7 +57,7 @@ const draftOf = (made: Awaited<ReturnType<typeof looked>>) =>
   application(made.app.seen()).drafts.find(({ id }) => id === 'e5');
 
 describe('openings that vary across applications', () => {
-  it('keeps a draft as they fill it in, in its application’s record, each time it’s filled', async () => {
+  it('keeps a draft as they fill it in, in its application’s record with the entry it was written from, each time it’s filled', async () => {
     const made = await looked();
     await made.app.writeDraft('e5');
     await made.app.fillDraft('e5', 'I took the night rota over myself.');
@@ -68,8 +68,13 @@ describe('openings that vary across applications', () => {
       {
         application: at,
         answered: { question: LED, answer: 'I took the night rota over myself.' },
+        from: 'story-7',
       },
-      { application: at, answered: { question: LED, answer: 'I took the night rota over.' } },
+      {
+        application: at,
+        answered: { question: LED, answer: 'I took the night rota over.' },
+        from: 'story-7',
+      },
     ]);
 
     // With no AI, the draft is the story's own words, and what they fill in is kept as well.
@@ -80,7 +85,20 @@ describe('openings that vary across applications', () => {
     await own.app.fillDraft('e5', STORY.words);
     await settled();
     expect(own.world.answersKept).toEqual([
-      { application: at, answered: { question: LED, answer: STORY.words } },
+      { application: at, answered: { question: LED, answer: STORY.words }, from: 'story-7' },
+    ]);
+  });
+
+  it('names no entry where nothing was filled in: the story wasn’t used', async () => {
+    const made = await looked();
+    await made.app.writeDraft('e5');
+    await made.app.fillDraft('e5', '  ');
+    await settled();
+    expect(made.world.answersKept).toEqual([
+      {
+        application: { address: ADDRESS, title: TITLE },
+        answered: { question: LED, answer: '  ' },
+      },
     ]);
   });
 

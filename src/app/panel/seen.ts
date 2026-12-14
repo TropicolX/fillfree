@@ -223,12 +223,14 @@ export interface PanelServices {
   };
   /**
    * The tracker's records (SPEC 4.11): a question's draft, as they fill it in, kept in its
-   * application's record; and how their answers to questions like it opened at other
-   * applications (`openingsFor`), read before its draft is written, so it opens otherwise (SPEC
-   * 4.14). Left out, nothing is kept and no draft is held to an opening.
+   * application's record, and the bank entry it was written from (`from`, its ID), where it's
+   * one, noting that application as one that used it (SPEC 4.14); and how their answers to
+   * questions like it opened at other applications (`openingsFor`), read before its draft is
+   * written, so it opens otherwise (SPEC 4.14). Left out, nothing is kept and no draft is held to
+   * an opening.
    */
   records?: {
-    keep: (application: UsageApplication, answered: Answered) => Promise<unknown>;
+    keep: (application: UsageApplication, answered: Answered, from?: string) => Promise<unknown>;
     openings: (
       question: string,
       address: string,
