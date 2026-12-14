@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import { Profile } from '../../profiles/profile';
-import { application, field, opened, panel, PERSON, settled } from './application-world';
+import { application, field, opened, panel, PERSON, settled, TITLE } from './application-world';
 import { cardNow } from './cards';
 
-/* An answer kept from an earlier form, offered on the card of a form that asks the same. */
+/*
+ * An answer kept from an earlier form, where a form asks the same: put in by "Fill it" where it
+ * fits, shown first in what goes in as theirs from an earlier form; offered on the question's
+ * card where it doesn't.
+ */
 
 const choice = (label: string): FieldOption => ({ label, value: label, chosen: false });
 const SPONSORSHIP = 'Will you now or in the future require visa sponsorship?';
@@ -23,7 +27,7 @@ const card = (app: Awaited<ReturnType<typeof opened>>['app']) => {
 };
 
 describe('an answer kept from an earlier form', () => {
-  it('is read at each look and offered on its question’s card, and a run puts none of it in', async () => {
+  it('is read at each look and shown in what goes in as theirs, then put in by “Fill it”', async () => {
     const { app, world, fields } = await opened(ASKED());
     world.earlier = [
       [`${SPONSORSHIP} `.toUpperCase(), 'No'],
@@ -31,21 +35,34 @@ describe('an answer kept from an earlier form', () => {
     ];
     await app.again();
 
+    expect(application(app.seen()).proposed).toEqual([
+      { id: 'e1', asked: 'First name', value: 'Linnea', from: 'profile', sure: true },
+      { id: 'e2', asked: SPONSORSHIP, value: 'No', from: 'kept', sure: true },
+      { id: 'e3', asked: WATER, value: 'The tides, mostly.', from: 'kept', sure: true },
+    ]);
     await app.fill();
 
-    // The run filled what the profile answers, and left both questions as they were.
-    expect(world.fills).toEqual(['e1']);
-    expect(fields.map(({ value }) => value)).toEqual(['Linnea', '', '']);
-    expect(application(app.seen()).run).toMatchObject({ filled: 1, yours: 2 });
-    expect(card(app)).toMatchObject({ id: 'e2', last: { words: 'No', choice: 1 } });
-
-    // It goes in at their press, as any answer does, and the next card offers its own.
-    await app.answer('e2', choice('No'));
-    expect(fields.map(({ value }) => value)).toEqual(['Linnea', 'No', '']);
-    expect(card(app)).toMatchObject({ id: 'e3', last: { words: 'The tides, mostly.' } });
+    // Both went in with the profile's, and no card asks either again.
+    expect(world.fills).toEqual(['e1', 'e2', 'e3']);
+    expect(fields.map(({ value }) => value)).toEqual(['Linnea', 'No', 'The tides, mostly.']);
+    expect(application(app.seen()).run).toMatchObject({ filled: 3, yours: 0 });
+    expect(card(app)).toBeUndefined();
   });
 
-  it('is offered on its question’s own card, which no capture card takes the place of', async () => {
+  it('is taken out with the rest by “Undo the fill”', async () => {
+    const { app, world, fields } = await opened(ASKED());
+    world.earlier = [[WATER, 'The tides, mostly.']];
+    await app.again();
+    await app.fill();
+    expect(fields[2]?.value).toBe('The tides, mostly.');
+
+    await app.undo();
+
+    expect(world.emptied.map(([id]) => id)).toEqual(['e3', 'e1']);
+    expect(fields.map(({ value }) => value)).toEqual(['', '', '']);
+  });
+
+  it('fills its question, which no capture card is chosen for', async () => {
     const LED = 'Tell us about a time you took the lead on a crossing.';
     const { app, world } = panel([
       field('e1', 'First name'),
@@ -63,20 +80,25 @@ describe('an answer kept from an earlier form', () => {
     const { tap, story } = application(app.seen());
     expect(tap).toBeNull();
     expect(story).toMatchObject({ id: 'e5', question: LED });
-    expect(card(app)).toMatchObject({ id: 'e3', last: { words: 'The tides, mostly.' } });
+    expect(world.fills).toEqual(['e1', 'e3']);
   });
 
-  it('is offered again after it’s skipped and asked again, and not once it’s answered another way', async () => {
-    const { app, world } = await opened(ASKED());
-    world.earlier = [[SPONSORSHIP, 'No']];
+  it('is offered on its card where it doesn’t fit, again after a skip, not once answered', async () => {
+    const { app, world, fields } = await opened(ASKED());
+    // A choice this form's list doesn't have.
+    world.earlier = [[SPONSORSHIP, 'Not sure yet']];
     await app.again();
+    expect(application(app.seen()).proposed.map(({ id }) => id)).toEqual(['e1']);
     await app.fill();
+    expect(fields[1]?.value).toBe('');
+    expect(card(app)).toMatchObject({ id: 'e2', last: { words: 'Not sure yet' } });
+    expect(card(app)?.last?.choice).toBeUndefined();
 
     app.skip('e2');
     app.skip('e3');
     expect(card(app)).toBeUndefined();
     app.askAgain();
-    expect(card(app)).toMatchObject({ id: 'e2', last: { words: 'No', choice: 1 } });
+    expect(card(app)).toMatchObject({ id: 'e2', last: { words: 'Not sure yet' } });
 
     await app.answer('e2', choice('Yes'));
     expect(world.keptAnswers).toEqual([[SPONSORSHIP, 'Yes']]);
@@ -84,28 +106,53 @@ describe('an answer kept from an earlier form', () => {
     expect(card(app)?.last).toBeUndefined();
   });
 
-  it('has the company the form is for named in place of the one it was for, else is as it was', async () => {
-    const { app, world } = await opened(ASKED());
+  it('goes in with the company the form is for named in place of the one it was for', async () => {
+    const { app, world, fields } = await opened(ASKED());
     const address = 'https://jobs.lever.co/coastal-crossings/abc/apply';
     if (world.beside.is === 'application') world.beside = { ...world.beside, address };
     world.earlier = [[WATER, 'Harbour Ferries runs the crossing I grew up on.', 'Harbour Ferries']];
     world.companies[address] = { name: 'Coastal Crossings', names: ['Coastal Crossings'] };
     await app.again();
+
+    const swapped = 'Coastal Crossings runs the crossing I grew up on.';
+    // Said to be the answer for the company it was for, to read again before it goes in.
+    expect(application(app.seen()).proposed[1]).toEqual({
+      id: 'e3',
+      asked: WATER,
+      value: swapped,
+      from: 'kept',
+      company: 'Harbour Ferries',
+      sure: true,
+    });
+    await app.fill();
+    expect(fields[2]?.value).toBe(swapped);
+    // In the application's record as it went in, and noted as a use of the answer kept.
+    expect(world.answersKept).toEqual([
+      {
+        application: { address, title: TITLE },
+        answered: { question: WATER, answer: swapped },
+        from: 'kept-1',
+      },
+    ]);
+  });
+
+  it('is offered on its card as it was where the company the form is for has no name known', async () => {
+    const { app, world, fields } = await opened(ASKED());
+    const address = 'https://jobs.lever.co/coastal-crossings/abc/apply';
+    if (world.beside.is === 'application') world.beside = { ...world.beside, address };
+    world.earlier = [[WATER, 'Harbour Ferries runs the crossing I grew up on.', 'Harbour Ferries']];
+    world.companies[address] = { names: ['coastal-crossings'] };
+    await app.again();
     await app.fill();
     app.skip('e2');
 
-    const swapped = 'Coastal Crossings runs the crossing I grew up on.';
-    expect(card(app)).toMatchObject({ id: 'e3', last: { words: swapped } });
-
-    // Where its name isn't known, they see their words as they were, to put right.
-    world.companies[address] = { names: ['coastal-crossings'] };
-    await app.again();
-    app.skip('e2');
+    // They see their words as they were, to put right.
+    expect(fields[2]?.value).toBe('');
     const was = 'Harbour Ferries runs the crossing I grew up on.';
     expect(card(app)).toMatchObject({ id: 'e3', last: { words: was } });
   });
 
-  it('is as it was where the company it was for is one they’ve worked at', async () => {
+  it('is offered on its card as it was where it names a company they’ve worked at', async () => {
     const profile = Profile.parse({
       ...PERSON.profile,
       experience: [
@@ -130,6 +177,8 @@ describe('an answer kept from an earlier form', () => {
     await app.fill();
     app.skip('e2');
 
+    // Not put in: what they said of a past job is theirs to change.
+    expect(world.fills).toEqual(['e1']);
     expect(card(app)).toMatchObject({ id: 'e3', last: { words: was } });
   });
 

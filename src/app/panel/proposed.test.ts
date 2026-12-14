@@ -38,6 +38,34 @@ describe('what a run will put in', () => {
     ]);
   });
 
+  it('lists an answer kept from an earlier form as theirs, with the company its words named', () => {
+    const WATER = 'What draws you to working on the water?';
+    const answers: Answers = {
+      ...PERSON,
+      kept: [
+        { question: SPONSORSHIP, words: 'No' },
+        { question: WATER, words: 'Harbour Ferries runs my crossing.', company: 'Harbour Ferries' },
+      ],
+      company: { name: 'Coastal Crossings', names: ['Coastal Crossings'] },
+    };
+    const fields = [
+      field('e1', SPONSORSHIP, { kind: 'select', options: [choice('Yes'), choice('No')] }),
+      field('e2', WATER, { kind: 'longText' }),
+    ];
+
+    expect(proposedOf(plan(fields, answers), answers)).toEqual([
+      { id: 'e1', asked: SPONSORSHIP, value: 'No', from: 'kept', sure: true },
+      {
+        id: 'e2',
+        asked: WATER,
+        value: 'Coastal Crossings runs my crossing.',
+        from: 'kept',
+        company: 'Harbour Ferries',
+        sure: true,
+      },
+    ]);
+  });
+
   it('marks what fillfree isn’t sure of: a value bent to fit its field', () => {
     // As a year and a month are, written into a date field as its first day: the plan says so.
     const answers: Answers = PERSON;

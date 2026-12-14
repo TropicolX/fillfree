@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { cameWords } from '../applications/answer-words';
 import type { Proposed as Row } from './proposed';
 import { quoted } from './run-words';
 import styles from './application.module.css';
@@ -20,7 +21,8 @@ function readable(value: string): string {
  * What a run will put in, before the person says "Fill it" (SPEC 4.7: "shows the proposed
  * values, and fills them only after the user confirms"): a row a field, its question in the
  * form's words over what goes in. What fillfree isn't sure of is on the highlighter, as on
- * "check your profile", with a line saying so. "Fill it" under it is the yes.
+ * "check your profile", with a line saying so; an answer kept from an earlier form has a line
+ * saying that. "Fill it" under it is the yes.
  */
 export function WhatGoesIn({ rows }: { rows: readonly Row[] }) {
   const heading = useId();
@@ -31,12 +33,17 @@ export function WhatGoesIn({ rows }: { rows: readonly Row[] }) {
         What goes in
       </h2>
       <ul className={styles['leftList']}>
-        {rows.map(({ id, asked, value, sure }) => (
+        {rows.map(({ id, asked, value, sure, from, company }) => (
           <li key={id} className={styles['leftItem']}>
             <span className={styles['why']}>{quoted(asked)}</span>
             <span className={styles['question']}>
               <span className={sure ? undefined : styles['doubt']}>{readable(value)}</span>
             </span>
+            {/* An answer kept from an earlier form says so, as a queue's ready row does: what
+                was true at one employer may not be at the next. */}
+            {from === 'kept' && (
+              <span className={styles['why']}>{`${cameWords({ from, company })}.`}</span>
+            )}
             {!sure && (
               <span className={styles['why']}>
                 fillfree isn’t sure of this. Check it once it’s in.
