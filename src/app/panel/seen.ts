@@ -1,3 +1,4 @@
+import type { PlantedInstruction } from '../../ai/planted-instructions';
 import type { BankEntry, Said, StoryFields } from '../../bank/entry';
 import type { Kept } from '../../bank/kept';
 import type { Settled } from '../../bank/settle';
@@ -12,7 +13,7 @@ import type { QuestionKind } from '../../questions/kind-names';
 import type { Broken } from '../../questions/rules';
 import type { SiteName } from '../../report/report';
 import type { Sorted } from '../../questions/sort';
-import type { Hook } from '../../research/hooks';
+import type { PostingHooks } from '../../research/ai-hooks';
 import type { SearchReading } from '../../research/search-reading';
 import type { SiteReading } from '../../research/site-reading';
 import type { Answered, Why } from '../../tracker/record';
@@ -259,14 +260,15 @@ export interface PanelServices {
   /**
    * The company's hooks in the job's posting at this address (SPEC 4.14, "Company research for
    * "why us""; `hooksFor`), for the why card to offer: its own words, or what their AI finds in
-   * it, checked. None where the posting can't be read. Left out, the why card offers none.
+   * it, checked, with the lines in it written for an AI where their AI read it. None where the
+   * posting can't be read. Left out, the why card offers none.
    */
   hooks?: (
     address: string,
     application?: UsageApplication,
     /** Read in code alone, asking their AI nothing, where `withAi` is false (SPEC 2.4's hold). */
     how?: { withAi: boolean },
-  ) => Promise<readonly Hook[]>;
+  ) => Promise<PostingHooks>;
   /**
    * An employer that asks applicants not to use AI (SPEC 2.4; DESIGN 6, "An employer that asks for
    * no AI"): the sentence in the job's posting at this address that asks it, read in code
@@ -517,6 +519,8 @@ export type Seen =
          * there's no posting to read.
          */
         hooks?: Hooks;
+        /** Why: the lines in the job's posting written for an AI, where their AI read it. */
+        planted?: readonly PlantedInstruction[];
         /**
          * Why: the company's own site, where the posting links to one and there's an AI to read
          * it with, and how far reading it has come.

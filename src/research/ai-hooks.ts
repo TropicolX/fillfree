@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { claims, compared, flat, foundIn, within } from '../ai/backed';
+import { findPlantedInstructions, type PlantedInstruction } from '../ai/planted-instructions';
 import { buildMessages, type PageText } from '../ai/prompt';
 import type { Task } from '../ai/run-task';
 import type { PostingPart } from '../boards/description';
@@ -168,20 +169,33 @@ export function checkedHooks(
   return kept;
 }
 
+/** A posting's hooks, and the lines in what their AI read of it that are written for an AI. */
+export interface PostingHooks {
+  hooks: Hook[];
+  planted: PlantedInstruction[];
+}
+
 /**
  * The hooks in a posting: their AI's (`ask` runs the request), checked against the posting, where
  * it kept any; else the hooks code finds, as with no AI. `board` is the employer's name on its
- * board.
+ * board. Where their AI answered, the lines written for an AI in what it was sent, to show and
+ * never follow (SPEC 2.4); none where it didn't.
  */
 export async function hooksFor(
   parts: readonly PostingPart[],
   board: string,
   ask: (task: Task<ModelHooks>) => Promise<ModelHooks>,
-): Promise<Hook[]> {
+): Promise<PostingHooks> {
   const text = postingText(parts);
   const found = text === '' ? undefined : await ask(hooksTask(text)).catch(() => undefined);
   const kept = found === undefined ? [] : checkedHooks(found.hooks, text, board);
-  return kept.length > 0 ? kept : postingHooks(parts, board);
+  return {
+    hooks: kept.length > 0 ? kept : postingHooks(parts, board),
+    planted:
+      found === undefined
+        ? []
+        : findPlantedInstructions([{ source: 'job posting', text: text.slice(0, MOST_TEXT) }]),
+  };
 }
 
 /**

@@ -32,7 +32,7 @@ function services() {
     hear: vi.fn(() => Promise.resolve(['They kept the ferry running.'])),
     views: vi.fn(() => Promise.resolve(['The crew comes first.'])),
     sort: vi.fn(() => Promise.resolve(SORTED)),
-    hooks: vi.fn(() => Promise.resolve([])),
+    hooks: vi.fn(() => Promise.resolve({ hooks: [], planted: [] })),
     find: vi.fn(() => Promise.resolve({ domain: 'harbourferries.example', allowed: true })),
     read: vi.fn(() => Promise.resolve({ read: true as const, hooks: [], planted: [] })),
     search: vi.fn(() => Promise.resolve({ name: 'Harbour Ferries', account: 'Anthropic' })),

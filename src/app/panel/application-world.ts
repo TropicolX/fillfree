@@ -507,9 +507,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       world.askedFor.push(['hooks', application]);
       const read = () => {
         const found = world.postings[address] ?? [];
-        return found === 'fails'
-          ? Promise.reject(new Error('The posting couldn’t be read.'))
-          : Promise.resolve(found);
+        if (found === 'fails') return Promise.reject(new Error('The posting couldn’t be read.'));
+        return Promise.resolve('hooks' in found ? found : { hooks: [...found], planted: [] });
       };
       const held = world.hooksHeld;
       return held === null ? read() : new Promise<void>((go) => held.push(go)).then(read);

@@ -4,6 +4,8 @@ import { hookKey } from '../../research/ai-hooks';
 import type { Hook } from '../../research/hooks';
 import { Checkbox } from '../../ui/components/Choice';
 import styles from '../../ui/components/tap-card.module.css';
+import { plantedWords } from '../feed/read-words';
+import { MOST_SHOWN } from '../WrittenForAnAI';
 
 /*
  * What the why card's sources of hooks share (DESIGN 6): the list to tick, the lines found written
@@ -92,19 +94,40 @@ export function PlantedLines({
     bySite.set(site, (bySite.get(site) ?? new Set()).add(sentence));
   }
   return [...bySite].map(([site, sentences]) => (
-    <div key={site} className={styles['planted']}>
-      <p className={styles['from']}>
-        {sentences.size === 1
+    <Planted
+      key={site}
+      lead={
+        sentences.size === 1
           ? `A line on ${site} is written for an AI. fillfree didn’t follow it:`
-          : `Lines on ${site} are written for an AI. fillfree didn’t follow them:`}
-      </p>
-      {[...sentences].map((sentence) => (
+          : `Lines on ${site} are written for an AI. fillfree didn’t follow them:`
+      }
+      sentences={[...sentences]}
+    />
+  ));
+}
+
+/**
+ * The lines in the job's posting written for an AI, which their AI read for its hooks: under
+ * "From their job posting." as a site's sit under its own, each once, three at most.
+ */
+export function PostingPlanted({ planted }: { planted: readonly PlantedInstruction[] }) {
+  const sentences = [...new Set(planted.map(({ sentence }) => sentence))].slice(0, MOST_SHOWN);
+  if (sentences.length === 0) return null;
+  return <Planted lead={plantedWords(sentences.length)} sentences={sentences} />;
+}
+
+/** One source's lines written for an AI: their lead line, then each in curly quotes. */
+function Planted({ lead, sentences }: { lead: string; sentences: readonly string[] }) {
+  return (
+    <div className={styles['planted']}>
+      <p className={styles['from']}>{lead}</p>
+      {sentences.map((sentence) => (
         <p key={sentence} className={styles['from']}>
           “{sentence}”
         </p>
       ))}
     </div>
-  ));
+  );
 }
 
 /**

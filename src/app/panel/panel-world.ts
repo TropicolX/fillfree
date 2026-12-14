@@ -8,6 +8,7 @@ import type { Theirs } from '../../companies/leftover';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { QuestionKind } from '../../questions/kind-names';
 import type { Sorted } from '../../questions/sort';
+import type { PostingHooks } from '../../research/ai-hooks';
 import type { Hook } from '../../research/hooks';
 import type { SearchReading } from '../../research/search-reading';
 import type { SiteReading } from '../../research/site-reading';
@@ -158,8 +159,11 @@ export interface World {
   sortsAsked: string[];
   /** Where a test holds the sorts back: how to let each go, in the order they were asked. */
   sortsHeld: (() => void)[] | null;
-  /** The company's hooks in each job posting, by its address, or that it can't be read. */
-  postings: Record<string, readonly Hook[] | 'fails'>;
+  /**
+   * The company's hooks in each job posting, by its address, with the lines in it written for an
+   * AI where a test gives them, or that it can't be read.
+   */
+  postings: Record<string, readonly Hook[] | PostingHooks | 'fails'>;
   /** Each posting read for a why card's hooks, by its address. */
   hooksAsked: string[];
   /** Whether each read for hooks could ask their AI, in order (SPEC 2.4's hold). */
