@@ -558,7 +558,8 @@ function seenAs(styles: readonly CSSStyleDeclaration[], from: Seen, root: Seen):
     : known(colours('-webkit-text-fill-color'), from.fills);
   // A shadow shows words whatever their colour, unless it's lost as they are.
   const shadows = values('text-shadow')
-    .filter((value) => value !== 'inherit')
+    // `text-shadow` is inherited, so these take the shadow of the text around.
+    .filter((value) => !['inherit', 'unset', 'revert'].includes(value))
     .map(shadesOf);
   const shades =
     shadows.length === 0
@@ -668,14 +669,19 @@ const folded = (node: Node): boolean => {
   );
 };
 
+/** The elements a browser draws an old `background` picture on, and with `marquee` a `bgcolor`. */
+const TABLE_PARTS = new Set(['body', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th']);
+
 /**
  * What a table's old `bgcolor` and `background` attributes draw behind an element, as a style: a
  * page's own rules come after it. A colour CSS can't read is one a page works out by older rules,
- * and a picture is a picture whichever it is.
+ * and a picture is a picture whichever it is. On any other element they draw nothing.
  */
 function drawnBy(element: Element): CSSStyleDeclaration[] {
-  const colour = element.getAttribute('bgcolor')?.trim() ?? '';
-  const picture = element.getAttribute('background')?.trim() ?? '';
+  const named = element.localName;
+  const attribute = (name: string) => element.getAttribute(name)?.trim() ?? '';
+  const colour = TABLE_PARTS.has(named) || named === 'marquee' ? attribute('bgcolor') : '';
+  const picture = TABLE_PARTS.has(named) ? attribute('background') : '';
   if (colour === '' && picture === '') return [];
   const drawn = element.ownerDocument.createElement('i').style;
   if (colour !== '') drawn.backgroundColor = colour;

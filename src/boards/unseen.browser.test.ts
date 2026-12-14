@@ -56,6 +56,7 @@ describe('what a page wouldn’t show', () => {
         <div style="background: #fff; text-shadow: 0 0 2px transparent"><p style="color: #fff">A shadow drawing nothing</p></div>
         <p style="background: #fff; color: #fff; text-shadow: 1px 1px #fff, rgba(0, 0, 0, 0) 0 0 4px">A shadow lost as the words are</p>
         <p style="background: #fff; color: #fff; text-shadow: 0 0 2px oklch(0.2 0 0)">A shadow it can’t weigh, shown</p>
+        <div style="text-shadow: 0 0 2px #111"><p style="background: #fff; color: #fff; text-shadow: unset">A shadow handed down, shown</p></div>
         <p style="background: #fff; color: #111; -webkit-text-fill-color: #fff; text-shadow: 0 0 2px">A white fill glowing in its dark ink, shown</p>
         <p style="background: #fff; color: #fff; text-shadow: 0 0 2px currentcolor">A glow in white ink on white</p>
         <div style="text-shadow: 0 0 2px"><p style="background: #fff; -webkit-text-fill-color: #fff">A white fill glowing in the board’s ink, shown</p></div>
@@ -66,6 +67,7 @@ describe('what a page wouldn’t show', () => {
       'Filled in its ink, shown',
       'Shadowed, shown',
       'A shadow it can’t weigh, shown',
+      'A shadow handed down, shown',
       'A white fill glowing in its dark ink, shown',
       'A white fill glowing in the board’s ink, shown',
       'On a box the page works out, shown',
@@ -80,6 +82,7 @@ describe('what a page wouldn’t show', () => {
           <table><tr><td bgcolor="white" style="color: #fff">White on a white cell</td></tr></table>
           <table><tr><td bgcolor="0a2540" style="color: #fff">On a colour only old rules read, shown</td></tr></table>
           <table background="sea.png"><tr><td style="color: #fff">Over a table’s picture, shown</td></tr></table>
+          <div bgcolor="#0a2540"><p style="color: #fff">White on a box a bgcolor doesn’t draw</p></div>
         </div>`),
     ).toEqual([
       'On a navy table, shown',
