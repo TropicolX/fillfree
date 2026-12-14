@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { useEffect, useId, type ReactNode, type Ref } from 'react';
 import {
   Button as AriaButton,
   Link,
@@ -27,11 +27,46 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
   ref?: Ref<HTMLButtonElement>;
 }
 
+/**
+ * React Aria says a pending button aloud by pointing its live region at the button's id, a message
+ * kept seven seconds, and the region's first is put there 100 ms after it's said. A button that
+ * goes once its work is done, as "Save this job" does, would leave it pointing at nothing: an image
+ * with no name in the page (axe's role-img-alt). Its messages go with it, and one that comes after
+ * goes as it comes, before anything reads it. A button named by another element is left alone:
+ * that element may still be there.
+ */
+function useSaidWithButton(id: string, named: boolean) {
+  useEffect(() => {
+    if (named) return undefined;
+    const forget = () => {
+      for (const said of document.querySelectorAll(
+        `[data-live-announcer] [aria-labelledby="${id}"]`,
+      )) {
+        said.remove();
+      }
+    };
+    return () => {
+      forget();
+      // The region is in the page from its first message on, so with none there's nothing to say.
+      const region = document.querySelector('[data-live-announcer]');
+      if (region === null) return;
+      const late = new MutationObserver(forget);
+      late.observe(region, { childList: true, subtree: true });
+      setTimeout(() => {
+        late.disconnect();
+      }, 200);
+    };
+  }, [id, named]);
+}
+
 /** A pill button. React Aria gives it hover, press and keyboard focus states that behave the same
  * for mouse, touch and keyboard. */
-export function Button({ variant, children, ...props }: ButtonProps) {
+export function Button({ variant, children, id, ...props }: ButtonProps) {
+  const own = useId();
+  const buttonId = id ?? own;
+  useSaidWithButton(buttonId, props['aria-labelledby'] !== undefined);
   return (
-    <AriaButton {...props} className={[styles['button'], styles[variant]].join(' ')}>
+    <AriaButton {...props} id={buttonId} className={[styles['button'], styles[variant]].join(' ')}>
       {variant === 'stop' && (
         <svg className={styles['stopMark']} viewBox="0 0 12 12" aria-hidden="true">
           <rect x="1" y="1" width="10" height="10" rx="3" />
