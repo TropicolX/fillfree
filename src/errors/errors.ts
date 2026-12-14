@@ -737,6 +737,12 @@ export const NAMED_ERRORS = {
     words: (site) =>
       `fillfree couldn’t ask your browser for ${site}. Try again, or allow it in your browser’s settings.`,
   },
+  typedUnkept: {
+    code: 'E187',
+    cause:
+      'Answers typed on a form’s own page, offered in the side panel once the person sent it themselves, weren’t kept for the next form.',
+    words: (them) => `fillfree couldn’t keep ${them}. Try again.`,
+  },
   calendarRefused: {
     code: 'E509',
     cause:

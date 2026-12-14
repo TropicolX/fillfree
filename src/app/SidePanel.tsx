@@ -18,6 +18,7 @@ import type { AddingPeople } from './panel/adding-people';
 import type { Saving } from './panel/saving';
 import { SaveJobOffer } from './panel/SaveJobOffer';
 import { useHandSent } from './panel/use-hand-sent';
+import { useTypedOffers } from './panel/use-typed-offers';
 import { useMenuSave } from './panel/use-menu-save';
 import { useSaveJob } from './panel/use-save-job';
 import styles from './panel.module.css';
@@ -111,6 +112,9 @@ export function SidePanel({
   // An application just sent by hand in that tab, said while the tab shows the page that said
   // it went.
   const sentHere = useHandSent(handSent, 'tabId' in seen ? seen.tabId : undefined, looked);
+  // What they typed on its page to questions fillfree left them, to offer to keep.
+  const tabHere = 'tabId' in seen ? seen.tabId : undefined;
+  const typed = useTypedOffers(application.typedOffers, tabHere, sentHere);
   const idle = applying.state.is === 'ready';
   const fromMenu = idle && pressed.save?.is === 'saved' ? pressed.save.job : undefined;
   // What went wrong with it, while the job isn't found kept another way: then it's no longer
@@ -275,6 +279,15 @@ export function SidePanel({
                   }
                 : {})}
               sentByHand={sentHere}
+              {...(tabHere === undefined || sentHere === undefined
+                ? {}
+                : {
+                    typedOffer: {
+                      offers: typed.offers,
+                      onKeep: (chosen) => application.keepTyped(tabHere, sentHere.id, chosen),
+                      onDrop: typed.drop,
+                    },
+                  })}
               onAgain={() => void application.again()}
               onReload={application.reload}
               onAddResume={onAddResume}

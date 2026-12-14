@@ -21,6 +21,7 @@ import { NoAiWarning } from './NoAiWarning';
 import { ToldThem } from './ToldThem';
 import { plantedOnForm } from './planted-on-form';
 import { StoryOffer } from './StoryOffer';
+import { KeepTyped } from './KeepTyped';
 import { longLineOf } from './tap-facts';
 import { tapDraft } from './tapping';
 import { boxesOf, leftLine } from './why-here';
@@ -185,6 +186,7 @@ function Run({
   speech,
   saveJob,
   sentByHand,
+  typedOffer,
 }: ApplicationActions & { seen: Extract<Seen, { is: 'application' }> }) {
   const heading = useId();
   const forYou = useId();
@@ -289,6 +291,20 @@ function Run({
             <div className={styles['open']}>
               <OpenIt id={sent.id} />
             </div>
+          )}
+          {/* What they typed on the page to questions fillfree left them, offered to keep once
+              the form's sent (DESIGN 7, "Answers typed on the page"). "No thanks" takes the
+              keyboard to the page's name, as after a card. */}
+          {sent !== undefined && typedOffer !== undefined && typedOffer.offers.length > 0 && (
+            <KeepTyped
+              key={sent.id}
+              offers={typedOffer.offers}
+              onKeep={typedOffer.onKeep}
+              onDrop={() => {
+                typedOffer.onDrop();
+                name.current?.focus();
+              }}
+            />
           )}
         </>
       ) : (

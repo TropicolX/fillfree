@@ -227,8 +227,9 @@ export interface PanelServices {
    * kept in its application's record, and the bank entry it came from (`from`, its ID), where
    * it's one, noting that application as one that used it (SPEC 4.14); and how their answers to
    * questions like it opened at other applications (`openingsFor`), read before its draft is
-   * written, so it opens otherwise (SPEC 4.14). Left out, nothing is kept and no draft is held to
-   * an opening.
+   * written, so it opens otherwise (SPEC 4.14); and what an application sent by hand was sent
+   * with, for the answers typed on its page to be offered to keep. Left out, nothing is kept, no
+   * draft is held to an opening, and nothing typed on a page is offered.
    */
   records?: {
     keep: (application: UsageApplication, answered: Answered, from?: string) => Promise<unknown>;
@@ -237,6 +238,10 @@ export interface PanelServices {
       address: string,
       kind?: QuestionKind,
     ) => Promise<readonly string[]>;
+    /** The answers an application was sent with, by its record's ID; none where it isn't kept. */
+    sent: (id: string) => Promise<readonly Answered[] | undefined>;
+    /** Notes an application, by its record's ID, as one that used an entry (SPEC 4.14). */
+    used: (entry: string, id: string) => Promise<unknown>;
   };
   /**
    * Turns a kind of question off, from any capture card's "Don't ask me this kind again" (SPEC

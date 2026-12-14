@@ -32,6 +32,8 @@ import { noting } from './noting';
 import { tapping } from './tapping';
 import { telling } from './telling';
 import { undoing } from './undoing';
+import { keepingTyped } from './keeping-typed';
+import { leftOnTabs, theirsIn } from './typed-answers';
 
 export type { PanelServices, Seen } from './seen';
 
@@ -129,6 +131,8 @@ export function createApplication({
     while (running && !inRun) await under;
     if (!running) await then();
   };
+  // What was the person's on each tab's form, for what they type on its page (DESIGN 7).
+  const left = leftOnTabs();
   const desk: Desk = {
     formIn,
     keepResume,
@@ -169,6 +173,7 @@ export function createApplication({
   const search = searching(desk);
   const story = telling(desk, ai.stories, turnOffKind);
   const offer = offering(desk, ai.stories);
+  const typed = keepingTyped(desk, kept, left.on);
   // The bank and their choices of how it writes as them, read afresh before a draft is written:
   // an entry made private since is never sent, and a change in Settings reaches the next draft.
   const draft = drafting(desk, () => story.asking(), {
@@ -389,6 +394,16 @@ export function createApplication({
         ...(named === undefined ? {} : { theirs: named }),
       };
       const steps = plan(beside.fields, read);
+      // What's theirs on this form, for the answers they type on its page, offered to keep once
+      // they send it (DESIGN 7, "Answers typed on the page"). A page with no form, as a send's
+      // confirmation, leaves the form before it as it was.
+      if (beside.fields.length > 0) {
+        left.note(beside.tabId, {
+          form: address ?? beside.title,
+          theirs: theirsIn(steps),
+          ...(company === undefined ? {} : { company }),
+        });
+      }
       desk.held = read;
       desk.adds = beside.adds ?? [];
       desk.total = steps.length;
@@ -784,6 +799,10 @@ export function createApplication({
     keepOffer: offer.keep,
     /** "No thanks" on "Keep this as a story?". */
     dropOffer: offer.drop,
+    /** The answers typed on the page of an application sent by hand in a tab, to offer to keep. */
+    typedOffers: typed.offers,
+    /** "Keep them" on the answers typed on the page: those chosen kept, as a card's answer is. */
+    keepTyped: typed.keep,
     /** Looks at the page again, when asked. */
     again: () => lookNow(),
     /** Reads a page fillfree reads only when asked: the person asked, for this page. */
