@@ -1,0 +1,13 @@
+/* Lines found written for an AI: a lead line and each line quoted, quieter than what's around. */
+.planted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.line {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

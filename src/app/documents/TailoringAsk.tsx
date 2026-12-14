@@ -8,8 +8,9 @@ import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import { Button, ButtonLink } from '../../ui/components/Button';
-import { askButton, plantedWords } from '../feed/read-words';
+import { askButton } from '../feed/read-words';
 import { hrefOf } from '../router';
+import { WrittenForAnAI } from '../WrittenForAnAI';
 import styles from './tailoring-ask.module.css';
 import {
   hasLines,
@@ -250,16 +251,7 @@ export function TailoringAsk({
             {noneHeldWords(tailoring.changes)}
           </p>
         )}
-        {planted.length > 0 && (
-          <div className={styles['planted']}>
-            <p className={styles['note']}>{plantedWords(planted.length)}</p>
-            {planted.map(({ sentence }) => (
-              <p key={sentence} className={styles['note']}>
-                “{sentence}”
-              </p>
-            ))}
-          </div>
-        )}
+        <WrittenForAnAI planted={planted} />
       </>
     );
   })();

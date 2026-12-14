@@ -16,18 +16,12 @@
   font: var(--type-body-wrap);
 }
 
-/* What's said beside the card's own words: a press that sent nothing, a posting's lines. */
+/* What's said beside the card's own words: a press that sent nothing. */
 .note {
   max-width: var(--measure-lead);
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-small);
-}
-
-.planted {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .problem {
