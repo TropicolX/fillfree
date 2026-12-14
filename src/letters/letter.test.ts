@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../ai/run-task';
 import { scriptedProvider } from '../ai/scripted-provider';
 import { Profile } from '../profiles/profile';
-import { FLOOD, OF, PLANNER } from './letter.fixture';
+import { FLOOD, OF, PLANNER, story } from './letter.fixture';
 import { writeAgain, writeLetter } from './letter';
 import type { LetterOf, ModelLetter } from './request';
 
@@ -108,6 +108,25 @@ describe('a cover letter written by their AI (SPEC 4.6)', () => {
   it('names a fact they haven’t confirmed where a sentence rests on it', async () => {
     expect(await flagged('T1', 'At Northwind Freight I saved 200 hours a year.')).toEqual([
       { kind: 'unconfirmed', what: '200', fact: 'saved 200 hours a year' },
+    ]);
+  });
+
+  it('holds a paragraph to neither of two facts that disagree until one is settled', async () => {
+    const of = {
+      ...OF,
+      entries: [
+        story([['led 4 people the night the depot flooded', true]]),
+        story([['led 6 people the night the depot flooded', true]]),
+      ],
+    };
+    const letter = await written(
+      [{ from: 'J1', words: 'At Northwind Freight I led 6 people the night the depot flooded.' }],
+      of,
+    );
+
+    expect(letter.paragraphs[0]?.flags).toEqual([
+      { kind: 'figure', what: '6' },
+      { kind: 'stronger', what: 'led' },
     ]);
   });
 

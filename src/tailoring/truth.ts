@@ -1,4 +1,5 @@
 import { compared, flat } from '../ai/backed';
+import { settledOf } from '../bank/disagreements';
 import type { BankEntry } from '../bank/entry';
 import { monthsWith } from '../engine/years';
 import { span } from '../jobs/fit/profile-text';
@@ -199,8 +200,10 @@ function truthOfAll(known: Known): Truth {
 /**
  * What a line is held to where it sits: the summary to everything known; a job's or project's line
  * to that job or project in every profile (by employer and title, or by name) and what the bank
- * tells of it, so a story's line holds only under the job or project the story happened at.
+ * tells of it, so a story's line holds only under the job or project the story happened at. Two
+ * facts that disagree hold nowhere until the person settles which is right (`settledOf`).
  */
 export function truthAt(place: Place, known: Known): Truth {
-  return place.part === 'summary' ? truthOfAll(known) : truthOf(place.part, place.id, known);
+  const settled = { ...known, entries: settledOf(known.entries) };
+  return place.part === 'summary' ? truthOfAll(settled) : truthOf(place.part, place.id, settled);
 }

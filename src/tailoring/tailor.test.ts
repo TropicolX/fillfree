@@ -164,11 +164,15 @@ describe('tailoring a resume to a job (SPEC 4.5)', () => {
         },
       ],
     });
+    // Each in a year of its own, as stories that differ only in a number at one time disagree.
     const many = Array.from({ length: 30 }, (_, n) =>
-      story([
-        [`moved route ${String(n + 1)} ${'onto the night run, no van late, '.repeat(4)}`, true],
-        [`kept route ${String(n + 1)} ${'on the river run all winter, '.repeat(4)}`, true],
-      ]),
+      story(
+        [
+          [`moved route ${String(n + 1)} ${'onto the night run, no van late, '.repeat(4)}`, true],
+          [`kept route ${String(n + 1)} ${'on the river run all winter, '.repeat(4)}`, true],
+        ],
+        { when: { start: String(1990 + n), end: String(1990 + n) } },
+      ),
     );
     const told = (tag: string) => ({
       story: tag,
@@ -263,6 +267,31 @@ describe('tailoring a resume to a job (SPEC 4.5)', () => {
         { kind: 'stronger', what: 'led' },
       ],
       [{ kind: 'unsaid', what: 'Northwind' }],
+    ]);
+  });
+
+  it('sends neither of two facts that disagree, and holds a line to neither', async () => {
+    const seven = story([
+      ['led 7 people the night the depot flooded', true],
+      ['cut late deliveries by 30%', true],
+    ]);
+    const nine = story([['led 9 people the night the depot flooded', true]]);
+    const { asked, changes } = await tailoring(
+      {
+        lines: [line('S', 'Route planner who led 9 people the night the depot flooded.')],
+        stories: [],
+      },
+      [seven, nine],
+    );
+
+    expect(asked).toContain('[T1] At Northwind Freight (J1): cut late deliveries by 30%\n');
+    expect(asked).not.toContain('7 people');
+    expect(asked).not.toContain('9 people');
+    expect(changes.flatMap((change) => (change.kind === 'order' ? [] : [change.flags]))).toEqual([
+      [
+        { kind: 'figure', what: '9' },
+        { kind: 'stronger', what: 'led' },
+      ],
     ]);
   });
 

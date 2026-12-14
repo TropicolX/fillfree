@@ -77,3 +77,23 @@ export function disagreementsIn(entries: readonly BankEntry[]): Disagreement[] {
   }
   return found;
 }
+
+/** A fact's key in the whole bank: its entry's id with its own, as a fact's is only its entry's. */
+const factKey = ({ entryId, fact }: FactAt) => `${entryId} ${fact.id}`;
+
+/**
+ * The bank as fillfree writes from it: without either fact of a disagreement until the person says
+ * which is right, as it never picks one (SPEC 4.14). An entry left with no facts is left out too,
+ * as its words would say what its facts did.
+ */
+export function settledOf(entries: readonly BankEntry[]): readonly BankEntry[] {
+  const open = new Set(
+    disagreementsIn(entries).flatMap(({ first, second }) => [factKey(first), factKey(second)]),
+  );
+  if (open.size === 0) return entries;
+  return entries.flatMap((entry) => {
+    const facts = entry.facts.filter((fact) => !open.has(factKey({ entryId: entry.id, fact })));
+    if (facts.length === entry.facts.length) return [entry];
+    return facts.length === 0 ? [] : [{ ...entry, facts }];
+  });
+}

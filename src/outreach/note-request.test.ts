@@ -78,6 +78,19 @@ describe('the request that writes a note to someone at the company (SPEC 4.10)',
     expect(asked).toContain('My manager told me about it.');
   });
 
+  it('sends neither of two facts that disagree until the person says which is right', async () => {
+    const four = story([
+      ['led 4 people the night the depot flooded', true],
+      ['moved every route to the other two depots', true],
+    ]);
+    const six = story([['led 6 people the night the depot flooded', true]]);
+    const { asked } = await sent({ ...NOTE, entries: [four, six] });
+
+    expect(asked).toContain('(J1): moved every route to the other two depots\n');
+    expect(asked).not.toContain('4 people');
+    expect(asked).not.toContain('6 people');
+  });
+
   it('chooses the story by the role’s name where there’s no posting', async () => {
     const rota = story([['planned every transport rota for the winter', true]]);
     const { asked } = await sent({ ...NOTE, parts: [], entries: [QUIZ, rota] });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { buildMessages, type PageText } from '../ai/prompt';
 import type { Task } from '../ai/run-task';
+import { settledOf } from '../bank/disagreements';
 import type { BankEntry } from '../bank/entry';
 import type { PostingPart } from '../boards/description';
 import { joined, span } from '../jobs/fit/profile-text';
@@ -173,7 +174,7 @@ export const confirmedOf = (entry: BankEntry): string[] =>
  * this profile, not kept private, with a fact confirmed, told at one of its jobs or projects.
  * Best is the one whose confirmed facts share most of the posting's words, newest first among
  * those that share as many, after `first` where it's one of them: never a story's own words, nor
- * a fact not confirmed (SPEC 4.14).
+ * a fact not confirmed, nor one of two that disagree until it's settled (SPEC 4.14).
  */
 export function storiesFor(
   profile: Profile,
@@ -181,7 +182,7 @@ export function storiesFor(
   posting: string,
   first?: string,
 ): { entry: BankEntry; under: Item; placed: string }[] {
-  const told = entries.flatMap((entry) => {
+  const told = settledOf(entries).flatMap((entry) => {
     const { where } = entry;
     if (entry.shelf !== 'stories' || entry.private || where === null) return [];
     if (entry.profileId !== null && entry.profileId !== profile.id) return [];
