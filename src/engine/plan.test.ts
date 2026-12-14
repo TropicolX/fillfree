@@ -443,6 +443,49 @@ describe('planning a form', () => {
       expect(outcomes(steps)).toEqual({ [without]: 'code: 1-2 years', [all]: 'code: 3-4 years' });
     });
 
+    it('counts the years every profile gives, though the one in use leaves the skill out', () => {
+      // SPEC 4.14's shared box: one profile leaves Python out, another says 3 years.
+      const ferries = profileOf({
+        name: 'Ferries',
+        experience: [
+          {
+            id: 'j1',
+            company: 'Harbour Ferries',
+            title: 'Deck officer',
+            start: '2022-01',
+            end: null,
+            current: true,
+          },
+        ],
+      });
+      const software = profileOf({
+        name: 'Software',
+        experience: [
+          {
+            id: 'j2',
+            company: 'Northwind Freight',
+            title: 'Developer',
+            start: '2018-01',
+            end: '2021-01',
+            highlights: ['Wrote the routing service in Python'],
+          },
+        ],
+      });
+      const both = [
+        { ...ferries, id: 'p1' },
+        { ...software, id: 'p2' },
+      ];
+      const asked = 'How many years of Python do you have?';
+      const today = new Date(Date.UTC(2026, 11, 3));
+
+      for (const profile of both) {
+        const steps = plan([field(asked)], answers({ profile, profiles: both, today }));
+        expect(outcomes(steps), profile.name).toEqual({ [asked]: 'code: 3' });
+      }
+      const alone = plan([field(asked)], answers({ profile: both[0], today }));
+      expect(outcomes(alone)).toEqual({ [asked]: 'person (missing)' });
+    });
+
     it('leaves to them a yes they haven’t the years for, and what the resume can’t date, never to a model', () => {
       const steps = plan(
         [

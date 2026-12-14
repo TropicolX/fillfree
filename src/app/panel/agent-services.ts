@@ -13,6 +13,7 @@ import type { Answers } from '../../engine/plan';
 import { companyKey } from '../../jobs/match';
 import { createClient } from '../../messaging/protocol';
 import { PageContract } from '../../page/contract';
+import { withEveryJob } from '../../profiles/every-job';
 import { formLocator, navigator, toFront } from './agent-tab';
 import { recordOf, standsForForm, type LastSeen } from './agent-record';
 import type { PanelServices } from './agent-panel';
@@ -173,8 +174,9 @@ export function agentServices({
     const resume = () => Promise.resolve(given.profile);
     return {
       picks: runPicks({ profile: resume, job: title, run }),
+      // Their AI names jobs from all their resumes, as code counts years from all of them.
       jobsLike: runJobsLike({
-        profile: resume,
+        profile: () => Promise.resolve(withEveryJob(given.profile, given.profiles)),
         job: title,
         company: async (address) => (await companyAt?.(address))?.name,
         run,

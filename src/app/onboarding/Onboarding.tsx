@@ -97,7 +97,7 @@ export function Onboarding({
    */
   fillResume: (onSending: () => void) => Promise<number>;
   /** The profiles, for "check your profile" to show the one the resume filled. */
-  profiles: Pick<ProfilesRepository, 'get' | 'update'>;
+  profiles: Pick<ProfilesRepository, 'get' | 'list' | 'update'>;
   /** The answer bank, for "answer once" to save its answers on the first shelf, and "you're set" to
    * count them. */
   bank: Pick<

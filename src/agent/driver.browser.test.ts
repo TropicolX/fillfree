@@ -227,13 +227,13 @@ function showRoleYears() {
 }
 
 /** The driver on a page, with their AI naming `like` as the jobs like the role, counted. */
-function namingJobs(shown: () => void, like: readonly string[] | undefined) {
+function namingJobs(shown: () => void, like: readonly string[] | undefined, answers = SAILOR) {
   shown();
   const where = lineTo(FRAME);
   let asked = 0;
   const driver = drivenPage({
     locate: () => Promise.resolve(where),
-    answers: SAILOR,
+    answers,
     wait: () => Promise.resolve(),
     jobsLike: () => {
       asked += 1;
@@ -958,6 +958,28 @@ describe('the agent’s loop on a real page', () => {
     // Asked once a run.
     expect(await driver.pickFirst?.()).toEqual({ filled: 0, left: 0 });
     expect(asked()).toBe(1);
+  });
+
+  it('counts the jobs it names from all their resumes, though the one in use leaves one out', async () => {
+    const [officer, deckhand, barista] = SAILOR.profile?.experience ?? [];
+    const inUse = Profile.parse({ ...SAILOR.profile, experience: [officer, barista] });
+    const crossings = Profile.parse({
+      ...inUse,
+      id: 'p2',
+      name: 'Crossings',
+      experience: [deckhand],
+    });
+    const { driver } = namingJobs(showRoleYears, ['x1', 'x2'], {
+      ...SAILOR,
+      profile: inUse,
+      profiles: [inUse, crossings],
+    });
+    await driver.read();
+
+    // The officer's two years here and the deckhand's two on the other resume: four.
+    expect(await driver.pickFirst?.()).toEqual({ filled: 2, left: 0 });
+    expect(document.querySelector<HTMLSelectElement>('#years')?.value).toBe('3-5 years');
+    expect(document.querySelector<HTMLInputElement>('#relevant')?.value).toBe('4');
   });
 
   it.each([

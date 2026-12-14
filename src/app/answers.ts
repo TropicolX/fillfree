@@ -12,7 +12,7 @@ import type { SettingsRepository } from '../storage/settings';
 /** Where what the person has told fillfree is kept. */
 export interface AnswerSources {
   settings: Pick<SettingsRepository, 'get'>;
-  profiles: Pick<ProfilesRepository, 'get'>;
+  profiles: Pick<ProfilesRepository, 'get' | 'list'>;
   bank: Pick<BankRepository, 'standingAnswers'>;
   /** The files kept to attach to applications; left out where nothing is attached. */
   files?: Pick<FilesRepository, 'resumeOf'>;
@@ -22,7 +22,10 @@ export interface AnswerSources {
 export const profileInUse = ({
   settings,
   profiles,
-}: Pick<AnswerSources, 'settings' | 'profiles'>): Promise<Profile | undefined> =>
+}: {
+  settings: AnswerSources['settings'];
+  profiles: Pick<ProfilesRepository, 'get'>;
+}): Promise<Profile | undefined> =>
   settings
     .get('profileInUse')
     .then((id) => (id === null ? undefined : profiles.get(id)))
@@ -30,9 +33,9 @@ export const profileInUse = ({
 
 /**
  * What the person has told fillfree, for the engine to fill a form with: the profile their resume
- * was read into, that resume's own file where it was kept, the answers they saved on "answer
- * once", and where they can already work. What can't be read is left out, so a form still gets
- * whatever there is.
+ * was read into, that resume's own file where it was kept, every profile they have (what a years
+ * question counts from), the answers they saved on "answer once", and where they can already
+ * work. What can't be read is left out, so a form still gets whatever there is.
  */
 export async function answersOf({
   settings,
@@ -40,8 +43,9 @@ export async function answersOf({
   bank,
   files,
 }: AnswerSources): Promise<Answers> {
-  const [profile, saved, workIn] = await Promise.all([
+  const [profile, every, saved, workIn] = await Promise.all([
     profileInUse({ settings, profiles }),
+    profiles.list().catch(() => []),
     bank.standingAnswers().catch(() => []),
     settings.get('workIn').catch(() => null),
   ]);
@@ -50,7 +54,7 @@ export async function answersOf({
     profile === undefined ? undefined : await files?.resumeOf(profile.id).catch(() => undefined);
   const resume =
     kept === undefined ? {} : { resume: { name: kept.name, type: kept.type, data: kept.data } };
-  return { profile, saved, workIn, ...resume };
+  return { profile, profiles: every, saved, workIn, ...resume };
 }
 
 /**

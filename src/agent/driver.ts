@@ -8,6 +8,7 @@ import { createClient, MessageError, type Transport } from '../messaging/protoco
 import { PageContract } from '../page/contract';
 import type { FillResult } from '../page/fill/basics';
 import type { Field } from '../page/snapshot/fields';
+import { withEveryJob } from '../profiles/every-job';
 import { assessmentIn, assessmentStartedBy } from '../questions/assessment';
 import { agrees, isAgreement } from '../questions/agreement';
 import { noAiAsked } from '../research/no-ai';
@@ -635,6 +636,8 @@ export function drivenPage({
               // puts the total in as a pick goes in. Where it names none or couldn't be asked, or
               // the total doesn't fit, the question stays the person's.
               if (jobsLike !== undefined) {
+                // The jobs on all their resumes, as their AI is given them (`withEveryJob`).
+                const every = withEveryJob(known.profile, known.profiles);
                 const { fields } = await send('readPage', {});
                 for (const { field, topic, by } of plan(fields, known)) {
                   if (stopped()) break;
@@ -646,7 +649,7 @@ export function drivenPage({
                   const like = await likeTheRole;
                   if (stopped() || like === undefined || like.length === 0) break;
                   asked.add(words);
-                  const months = monthsWith(known.profile, role, known.today ?? new Date(), like);
+                  const months = monthsWith(every, role, known.today ?? new Date(), like);
                   if (months === undefined) continue;
                   const read = closed(field)
                     ? { ...field, options: (await send('readChoices', { id: field.id })).options }

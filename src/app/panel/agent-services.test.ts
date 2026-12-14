@@ -578,6 +578,42 @@ describe('what the run asks the person’s AI before the model’s turn', () => 
     const application = { address: HERE, title: 'Fleet Planner' };
     expect(entries.map((entry) => entry.application)).toEqual([application, application]);
   });
+
+  it('names the jobs like the role from all their resumes, as code counts from all of them', async () => {
+    const { deps } = servicesFor([]);
+    const provider = scriptedProvider([{ value: { jobs: [2] } }], { id: 'google' });
+    const given: Driving[] = [];
+    const crossings = Profile.parse({
+      id: 'p2',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Crossings',
+      experience: [
+        { id: 'x2', title: 'Deckhand', company: 'Coastal Crossings', start: '2016', end: '2019' },
+      ],
+    });
+    const services = agentServices({
+      ...deps,
+      title: 'Fleet Planner',
+      connections: {
+        ...deps.connections,
+        list: () => Promise.resolve([connection('google', true)]),
+      },
+      build: () => Promise.resolve(provider),
+      drive: (driving) => {
+        given.push(driving);
+        return {
+          read: () => Promise.resolve({ address: HERE, elements: [] }),
+        } as unknown as AgentPage;
+      },
+    });
+    await services.page({ ...SAILOR, profiles: [SAILOR.profile, crossings] }).read();
+
+    expect(await given[0]?.jobsLike?.(HERE)).toEqual(['x2']);
+    const [naming] = provider.requests.map(({ messages }) => JSON.stringify(messages));
+    expect(naming).toContain('1. Deck Officer at Harbour Ferries');
+    expect(naming).toContain('2. Deckhand at Coastal Crossings');
+  });
 });
 
 describe('where the job is, for code’s fill', () => {
