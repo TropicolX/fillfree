@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BROWSERS, SYSTEMS } from '../../worker/src/report';
+import { BROWSERS, readReport, SYSTEMS } from '../../worker/src/report';
 import { AppDb } from '../storage/db';
 import { sendTotals } from './send';
 import { COUNTED, Totals } from './totals';
@@ -106,6 +106,8 @@ describe('TELEMETRY.md', () => {
       undocumented: [],
       notCounts: [],
     });
+    // And the Worker takes it whole: nothing refused, no name dropped.
+    expect(readReport(JSON.parse(example))).toMatchObject({ dropped: 0 });
   });
 
   it('lists every name the extension counts, and no other', () => {
