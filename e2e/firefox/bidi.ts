@@ -136,6 +136,20 @@ export class FirefoxBidi {
     return JSON.parse(result.result.value) as T;
   }
 
+  /** Gives the file input `selector` finds these files, by their paths, as choosing them would. */
+  async setFiles(context: string, selector: string, files: readonly string[]): Promise<void> {
+    const found = (await this.send('script.evaluate', {
+      expression: `document.querySelector(${JSON.stringify(selector)})`,
+      target: { context },
+      awaitPromise: false,
+    })) as { type: string; result?: { type?: string; sharedId?: string } };
+    const sharedId = found.result?.sharedId;
+    if (found.type !== 'success' || found.result?.type !== 'node' || sharedId === undefined) {
+      throw new Error(`setFiles failed: nothing on the page is ${selector}`);
+    }
+    await this.send('input.setFiles', { context, element: { sharedId }, files });
+  }
+
   /** The open tabs, each with its address. */
   async tabs(): Promise<{ context: string; url: string }[]> {
     const { contexts } = (await this.send('browsingContext.getTree', { maxDepth: 0 })) as {
