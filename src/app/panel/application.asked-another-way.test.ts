@@ -179,6 +179,26 @@ describe('an answer kept from a question an earlier form asked another way', () 
     expect(card(app)).toMatchObject({ id: 'e5', last: { words: SWAPPED, asked: THEN } });
   });
 
+  it('is put on its card after a run pressed for while the look it asked for was under way', async () => {
+    const { app, world } = await looked(CHOICE_FIRST(), (each) => {
+      each.matchesHeld = [];
+    });
+    // Their AI's answer asks for a look, and "Fill it" is pressed before the page answers it.
+    const page = Promise.withResolvers<typeof world.beside>();
+    world.pending.push(page.promise);
+    world.matchesHeld?.[0]?.();
+    await settled();
+    const filling = app.fill();
+    page.resolve(world.beside);
+    await filling;
+    await settled();
+
+    // Nothing changed on the page: no look again after the run, to begin the form afresh.
+    expect(application(app.seen()).run).toMatchObject({ state: 'filled', filled: 1 });
+    app.skip('e3');
+    expect(card(app)).toMatchObject({ id: 'e5', last: { words: SWAPPED, asked: THEN } });
+  });
+
   it('offers nothing where the request fails, and the question is asked as it would be', async () => {
     const { app } = await looked(FORM(), (each) => {
       each.matches = 'fails';

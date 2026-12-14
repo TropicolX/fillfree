@@ -323,21 +323,29 @@ export function createApplication({
     return false;
   }
 
-  /** Looks at what's beside the panel; `sooner` is how many of its own looks came just before. */
-  async function lookNow(sooner = 0): Promise<void> {
-    if (busy()) {
+  /**
+   * Looks at what's beside the panel; `sooner` is how many of its own looks came just before.
+   * One a run or an answer overtook is made again once it's over, unless `overtaken` says what
+   * to do in its place.
+   */
+  async function lookNow(
+    sooner = 0,
+    overtaken = () => {
       changedMeanwhile = true;
+    },
+  ): Promise<void> {
+    if (busy()) {
+      overtaken();
       return;
     }
     const mine = ++looks;
     /**
      * Whether this look's answer is still wanted: it's the latest, and no run began while it
-     * waited. One a run overtook says nothing over the run, a failure included, and is made
-     * again once the run is over.
+     * waited. One a run overtook says nothing over the run, a failure included.
      */
     const wanted = () => {
       if (mine !== looks) return false;
-      if (busy()) changedMeanwhile = true;
+      if (busy()) overtaken();
       return !busy();
     };
     try {
@@ -572,7 +580,13 @@ export function createApplication({
     if (seen.is !== 'application' || read === undefined) return;
     if (seen.tabId !== where.tabId || seen.title !== where.title) return;
     if (!desk.began) {
-      void lookNow();
+      // Nothing changed on the page: one a press overtook deals them once it's over, as a look
+      // made again would begin the form afresh.
+      void lookNow(0, () => {
+        void whenFree(() => {
+          dealMatched(where);
+        });
+      });
       return;
     }
     // Not under a card they've gone back to change.
