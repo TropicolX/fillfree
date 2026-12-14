@@ -69,6 +69,33 @@ describe('the tap card in the side panel', () => {
     expect(world.tapsKept.map(({ words, taps }) => [words, taps])).toEqual([[DRAFT, ['A habit']]]);
   });
 
+  it('offers to keep the answer for every profile where they keep two, and to keep it for this one again', async () => {
+    const ferryCrew = Profile.parse({ ...PERSON.profile, id: 'p2', name: 'Ferry crew' });
+    const { world } = await besideAForm(PRIORITISE, {
+      ...PERSON,
+      profiles: [PERSON.profile ?? ferryCrew, ferryCrew],
+    });
+
+    await userEvent.click(page.getByRole('radio', { name: 'A habit' }));
+    await userEvent.fill(page.getByLabelText('In a line, how you do it'), LINE);
+    await userEvent.click(page.getByRole('button', { name: 'Write it' }));
+    await userEvent.click(page.getByRole('button', { name: 'Use this' }));
+
+    await expect
+      .element(page.getByText('Your answer on how you work is kept for Harbour work.'))
+      .toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Keep it for every profile' }));
+    await expect.element(page.getByText('Kept for every profile.')).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: 'Keep it for Harbour work only' }));
+    await expect
+      .element(page.getByText('Your answer on how you work is kept for Harbour work.'))
+      .toBeVisible();
+    expect(world.shares).toEqual([
+      ['kept-1', null],
+      ['kept-1', 'p1'],
+    ]);
+  });
+
   it('lets them say the line where the browser can hear, and puts the draft into the form', async () => {
     // The browser's recognition, as the side panel finds it for itself.
     const { Class, hears } = fakeRecognition();

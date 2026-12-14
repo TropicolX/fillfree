@@ -388,6 +388,11 @@ export function tapping(
           ? { byAi: true as const }
           : {}),
         profileId: answers.profile?.id ?? null,
+        ...(kind === 'how-you-work' &&
+        answers.profile !== undefined &&
+        (answers.profiles?.length ?? 0) > 1
+          ? { profileName: answers.profile.name }
+          : {}),
         closed: closed.has(placeOf(tabId, title, card.question)),
       };
     },
@@ -460,7 +465,7 @@ export function tapping(
       // question, as any card's is (`KeptTapKind`).
       const { kind } = now.tap;
       if (kind === 'opinion' || kind === 'skill-check' || kind === 'why') return;
-      await taps
+      const kept = await taps
         ?.keep({
           kind,
           words,
@@ -468,6 +473,39 @@ export function tapping(
           profileId: now.tap.profileId,
         })
         .catch(() => undefined);
+      // Kept for the profile forms get alone, where there are others: offered for every one.
+      const name = now.tap.profileName;
+      if (kept === undefined || name === undefined || taps?.share === undefined) return;
+      const later = desk.seen();
+      if (later.is !== 'application' || later.tabId !== now.seen.tabId) return;
+      if (later.title !== now.seen.title) return;
+      desk.show({
+        ...later,
+        shared: { id: kept.id, name, profileId: now.tap.profileId, every: false, state: 'done' },
+      });
+    },
+
+    /**
+     * "Keep it for every profile" under the last how-you-work answer kept, or "Keep it for <name>
+     * only" once it is: saved, then said; where it can't be, it stays as it was and says so.
+     */
+    share: async (every: boolean): Promise<void> => {
+      const seen = desk.seen();
+      if (seen.is !== 'application' || seen.shared === undefined || taps?.share === undefined)
+        return;
+      const was = seen.shared;
+      if (was.state === 'saving') return;
+      desk.show({ ...seen, shared: { ...was, state: 'saving' } });
+      const saved = await taps.share(was.id, every ? null : was.profileId).then(
+        () => true,
+        () => false,
+      );
+      const after = desk.seen();
+      if (after.is !== 'application' || after.shared?.id !== was.id) return;
+      desk.show({
+        ...after,
+        shared: saved ? { ...was, every, state: 'done' } : { ...was, state: 'failed' },
+      });
     },
 
     /**

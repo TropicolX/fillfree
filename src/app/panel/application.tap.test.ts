@@ -61,6 +61,90 @@ describe('the tap card in the side panel', () => {
     ]);
   });
 
+  it('offers to keep a how-you-work answer for every profile, where they keep more than one, and back again', async () => {
+    const ferryCrew = Profile.parse({ ...PERSON.profile, id: 'p2', name: 'Ferry crew' });
+    const made = panel(howForm(), {
+      ...PERSON,
+      profiles: [PERSON.profile ?? ferryCrew, ferryCrew],
+    });
+    made.app.start();
+    await settled();
+    await made.app.fill();
+    await made.app.useTaps({
+      words: WORDS,
+      tapped: { treat: ['A habit'] },
+      line: '',
+      drafted: WORDS,
+    });
+
+    const shared = () => application(made.app.seen()).shared;
+    expect(shared()).toEqual({
+      id: 'kept-1',
+      name: 'Harbour work',
+      profileId: 'p1',
+      every: false,
+      state: 'done',
+    });
+
+    await made.app.shareKept(true);
+    expect(shared()).toMatchObject({ every: true, state: 'done' });
+    await made.app.shareKept(false);
+    expect(shared()).toMatchObject({ every: false, state: 'done' });
+    expect(made.world.shares).toEqual([
+      ['kept-1', null],
+      ['kept-1', 'p1'],
+    ]);
+  });
+
+  it('says so, and changes nothing, where keeping it for every profile fails', async () => {
+    const ferryCrew = Profile.parse({ ...PERSON.profile, id: 'p2', name: 'Ferry crew' });
+    const made = panel(howForm(), {
+      ...PERSON,
+      profiles: [PERSON.profile ?? ferryCrew, ferryCrew],
+    });
+    made.world.shareFails = true;
+    made.app.start();
+    await settled();
+    await made.app.fill();
+    await made.app.useTaps({
+      words: WORDS,
+      tapped: { treat: ['A habit'] },
+      line: '',
+      drafted: WORDS,
+    });
+
+    await made.app.shareKept(true);
+
+    expect(application(made.app.seen()).shared).toMatchObject({ every: false, state: 'failed' });
+  });
+
+  it('offers nothing to share with one profile, or for an answer every profile has already', async () => {
+    const { app } = await filled(howForm());
+    await app.useTaps({ words: WORDS, tapped: { treat: ['A habit'] }, line: '', drafted: WORDS });
+    expect(application(app.seen()).shared).toBeUndefined();
+
+    const ferryCrew = Profile.parse({ ...PERSON.profile, id: 'p2', name: 'Ferry crew' });
+    const about = panel(
+      [
+        field('e1', 'First name'),
+        field('e5', 'Tell us a little about yourself.', { kind: 'longText', required: true }),
+      ],
+      { ...PERSON, profiles: [PERSON.profile ?? ferryCrew, ferryCrew] },
+    );
+    about.app.start();
+    await settled();
+    await about.app.fill();
+    const words = 'I row on weekends.';
+    await about.app.useTaps({
+      words,
+      tapped: { about: ['Something outside work'] },
+      line: '',
+      drafted: words,
+    });
+    expect(about.world.tapsKept.map(({ kind }) => kind)).toEqual(['about-you']);
+    expect(application(about.app.seen()).shared).toBeUndefined();
+  });
+
   it('keeps nothing, and leaves the card, where the page doesn’t take the answer', async () => {
     const { app, world, fields } = await filled(howForm());
     world.refuses.push('e5');

@@ -204,7 +204,15 @@ export class BankRepository extends EntityRepository<BankEntry, BankEntryInput> 
 
   /** The one tap that offers an entry under every profile. */
   shareWithAll(id: string): Promise<BankEntry> {
-    return this.update(id, { profileId: null });
+    return this.keepFor(id, null);
+  }
+
+  /**
+   * Offers an entry under one profile alone, or under every profile (null): how "Keep it for
+   * every profile" and "Keep it for <name> only" are kept (DESIGN 6, "For every profile").
+   */
+  keepFor(id: string, profileId: string | null): Promise<BankEntry> {
+    return this.update(id, { profileId });
   }
 
   /**

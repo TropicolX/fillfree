@@ -835,6 +835,8 @@ export function createApplication({
     searchWeb: tap.searchWeb,
     /** "Don't ask me this kind again" on the tap card. */
     turnOffTaps: tap.turnOff,
+    /** "Keep it for every profile" under a how-you-work answer kept, or for its profile again. */
+    shareKept: tap.share,
     /**
      * "Tell a story" or "Ask me a few questions" on a question's card (DESIGN 6, "Other ways to
      * answer"): its capture card, in the card's place. A press while the page is busy (an answer

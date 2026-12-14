@@ -327,6 +327,7 @@ export function SidePanel({
               onReadSite={application.readSite}
               onSearchWeb={application.searchWeb}
               onTurnOffTaps={application.turnOffTaps}
+              onShareKept={application.shareKept}
               onKeepOffer={application.keepOffer}
               onDropOffer={application.dropOffer}
               onChooseNoAi={application.chooseNoAi}

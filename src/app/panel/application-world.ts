@@ -125,6 +125,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     heardWho: [],
     heardFor: [],
     tapsKept: [],
+    shares: [],
+    shareFails: false,
     turnedOff: [],
     views: [],
     viewsAsked: [],
@@ -413,7 +415,11 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     taps: {
       keep: (given) => {
         world.tapsKept.push(given);
-        return Promise.resolve();
+        return Promise.resolve({ id: `kept-${String(world.tapsKept.length)}` });
+      },
+      share: (id, profileId) => {
+        world.shares.push([id, profileId]);
+        return world.shareFails ? Promise.reject(new Error('Not saved.')) : Promise.resolve();
       },
     },
     turnOffKind: (kind) => {
