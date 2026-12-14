@@ -79,6 +79,112 @@ function clippedAway(element: Element): boolean {
   return shape !== null && shapeLeavesNothing(shape[1] ?? '', shape[2] ?? '', width, height);
 }
 
+/** A colour's red, green and blue (0 to 255) and its opacity (0 to 1). */
+interface Colour {
+  red: number;
+  green: number;
+  blue: number;
+  alpha: number;
+}
+
+/** A computed colour, where it's given as `rgb()` or `rgba()`, as a page's own colours are. */
+function colourOf(value: string): Colour | undefined {
+  const numbers = /^rgba?\(([^)]*)\)$/u
+    .exec(value.trim())?.[1]
+    ?.split(/[\s,/]+/u)
+    .filter((part) => part !== '')
+    .map(Number);
+  if (numbers === undefined || numbers.length < 3 || numbers.some(Number.isNaN)) return undefined;
+  const [red = 0, green = 0, blue = 0, alpha = 1] = numbers;
+  return { red, green, blue, alpha };
+}
+
+/** How light a colour looks, from 0 for black to 1 for white (WCAG's relative luminance). */
+function lightness({ red, green, blue }: Colour): number {
+  const [r = 0, g = 0, b = 0] = [red, green, blue].map((channel) => {
+    const share = channel / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Words in `ink` as drawn over `paint`: under 1.1 to 1 apart, no one reads them. */
+function unreadableOn(ink: Colour, paint: Colour): boolean {
+  const drawn = {
+    red: ink.red * ink.alpha + paint.red * (1 - ink.alpha),
+    green: ink.green * ink.alpha + paint.green * (1 - ink.alpha),
+    blue: ink.blue * ink.alpha + paint.blue * (1 - ink.alpha),
+    alpha: 1,
+  };
+  const [light = 0, dark = 0] = [lightness(drawn), lightness(paint)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05) < 1.1;
+}
+
+const WHITE: Colour = { red: 255, green: 255, blue: 255, alpha: 1 };
+
+/**
+ * Whether an element's own words are coloured as what's behind them, so no one sees them
+ * (SPEC 2.4: hidden text never reaches a model): everything that draws them, their fill, an
+ * outline and each shadow they cast, with no colour at all or within a hair of the first
+ * background drawn behind them, their own or a box's above them, or the page's white where none
+ * is. Where a picture or a gradient is behind them, or they're cut out of one
+ * (`background-clip: text`), or the first background behind them is one that can't be weighed
+ * here, or a colour drawing them is, they may well show, so they count as seen, as they do where a
+ * dark page has drawn no background of its own. A box set behind them from elsewhere in the page
+ * isn't known: the boxes they sit in are what's behind them here.
+ */
+export function colouredAway(element: Element): boolean {
+  const style = getComputedStyle(element);
+  const outlined = Number.parseFloat(style.getPropertyValue('-webkit-text-stroke-width')) > 0;
+  // A computed shadow starts with its colour: `rgb(17, 17, 17) 0px 0px 2px, …`.
+  const shadows = style.textShadow === 'none' ? [] : style.textShadow.split(/,(?![^(]*\))/u);
+  const inks = [
+    colourOf(style.getPropertyValue('-webkit-text-fill-color') || style.color),
+    ...(outlined ? [colourOf(style.getPropertyValue('-webkit-text-stroke-color'))] : []),
+    ...shadows.map((shadow) => colourOf(/^\s*[a-z-]+\([^)]*\)/u.exec(shadow)?.[0] ?? '')),
+  ];
+  const lostOn = (paint: Colour | undefined) =>
+    inks.every(
+      (ink) =>
+        ink !== undefined &&
+        (ink.alpha < 0.05 || (paint !== undefined && unreadableOn(ink, paint))),
+    );
+  for (let at: Element | null = element; at !== null; at = above(at)) {
+    const behind = getComputedStyle(at);
+    if (
+      behind.backgroundClip === 'text' ||
+      behind.getPropertyValue('-webkit-background-clip') === 'text'
+    ) {
+      return false;
+    }
+    if (behind.backgroundImage !== 'none') return lostOn(undefined);
+    const paint = colourOf(behind.backgroundColor);
+    // A box that draws no background shows what's behind it. One drawn in a colour that can't be
+    // weighed here (`oklch()`, `lab()`), or that lets some through, can't be told.
+    if (paint?.alpha === 0) continue;
+    return lostOn(paint !== undefined && paint.alpha > 0.95 ? paint : undefined);
+  }
+  return lostOn(darkPage(element.ownerDocument) ? undefined : WHITE);
+}
+
+/**
+ * Whether a page is drawn dark where it draws no background of its own: it asks for a dark scheme,
+ * in its root's style or a `<meta name="color-scheme">`, and the person's is dark or it offers no
+ * light one.
+ */
+function darkPage(page: Document): boolean {
+  const styled = getComputedStyle(page.documentElement).colorScheme;
+  const scheme = (
+    styled === 'normal'
+      ? (page.querySelector('meta[name="color-scheme" i]')?.getAttribute('content') ?? '')
+      : styled
+  )
+    .toLowerCase()
+    .split(/[\s,]+/u);
+  const prefersDark = page.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches === true;
+  return scheme.includes('dark') && (prefersDark || !scheme.includes('light'));
+}
+
 /** Inside something the page took out of reach: `inert`, or hidden from assistive technology. */
 function outOfReach(element: Element): boolean {
   for (let at: Element | null = element; at !== null; at = above(at)) {
@@ -134,7 +240,8 @@ export function seen(element: Element): boolean {
  * posting folded under "See more" is there to be read. An element laid out only through its
  * children (`display: contents`) is theirs to say. A box under 2px that lets its overflow show
  * (a wrapper of floats, or one set to no height) holds no words a person reads itself, but the
- * elements in it are theirs to say; one that hides its overflow hides them all.
+ * elements in it are theirs to say; one that hides its overflow hides them all. Words coloured as
+ * what's behind them (`colouredAway`) aren't read, but the elements in it are each theirs to say.
  */
 export function readingOf(element: Element): 'all' | 'inner' | 'none' {
   if (outOfReach(element) || !drawn(element)) return 'none';
@@ -147,12 +254,10 @@ export function readingOf(element: Element): 'all' | 'inner' | 'none' {
     return 'none';
   }
   if (clippedAway(element)) return 'none';
-  if (box.width >= 2 && box.height >= 2) return 'all';
+  // Words coloured as what's behind them go, and words in it with a colour of their own may show.
+  if (box.width >= 2 && box.height >= 2) return colouredAway(element) ? 'inner' : 'all';
   return style.overflowX === 'visible' && style.overflowY === 'visible' ? 'inner' : 'none';
 }
-
-/** Whether a person can read all of an element's words (`readingOf`). */
-export const readable = (element: Element): boolean => readingOf(element) === 'all';
 
 /**
  * A control a person acts on through something else they see: a checkbox or a radio button styled

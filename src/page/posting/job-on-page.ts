@@ -1,5 +1,5 @@
 import { partsOf } from '../../boards/description';
-import { readable, readingOf } from '../snapshot/shown';
+import { readingOf } from '../snapshot/shown';
 import type { JobOnPage } from './job';
 import { postingIn, siteNameIn } from './posting-data';
 
@@ -142,9 +142,14 @@ export function shownMarkup(main: Element, title: Element | undefined): string {
  * only what they can. Its `innerText` would keep words set in a 1px box or clipped away.
  */
 export function shownWords(element: Element): string {
-  return readable(element)
-    ? wordsOf(shownCopy(element, () => false, { spaced: true }).textContent)
-    : '';
+  const reading = readingOf(element);
+  if (reading === 'none') return '';
+  const copy = shownCopy(element, () => false, { spaced: true });
+  // Its own words go, and the elements in it are each read for themselves.
+  if (reading === 'inner') {
+    for (const node of [...copy.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
+  }
+  return wordsOf(copy.textContent);
 }
 
 /** The job a page's own data names, its description in parts; none where its data names none. */

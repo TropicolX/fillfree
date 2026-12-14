@@ -1,5 +1,5 @@
 import { isControl } from './controls';
-import { seen } from './shown';
+import { colouredAway, seen } from './shown';
 
 /** Whether an element sits in the flow of its block's text, so its words run on from the text before. */
 const inline = (element: Element) => getComputedStyle(element).display.startsWith('inline');
@@ -14,9 +14,10 @@ function blockOf(node: Node): Element | null {
 /**
  * The text a person reads in an element, in order: each run of words in its own markup whose
  * element they can see (shown.ts), a space between blocks, and each run of spaces made one. (The
- * shadow content of a custom element inside it isn't read: labels and questions don't use it.) Text the page doesn't show
- * is left out (SPEC 2.4: hidden text never reaches a model), and so is everything inside a control:
- * a list's options, a field's own text. With `apart`, so is everything inside that element.
+ * shadow content of a custom element inside it isn't read: labels and questions don't use it.)
+ * Text the page doesn't show, or colours as what's behind it, is left out (SPEC 2.4: hidden text
+ * never reaches a model), and so is everything inside a control: a list's options, a field's own
+ * text. With `apart`, so is everything inside that element.
  */
 export function seenText(element: Element, apart?: Element): string {
   const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -29,7 +30,7 @@ export function seenText(element: Element, apart?: Element): string {
     if (apart?.contains(parent) === true) continue;
     let shows = seenHere.get(parent);
     if (shows === undefined) {
-      shows = seen(parent);
+      shows = seen(parent) && !colouredAway(parent);
       seenHere.set(parent, shows);
     }
     if (!shows) continue;
