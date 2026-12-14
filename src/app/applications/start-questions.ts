@@ -247,6 +247,8 @@ export function toldAsksOf(
    * why card opens with it, as the side panel's does.
    */
   whys: ReadonlyMap<string, Why> = new Map(),
+  /** Every profile they have, where they can be read: a skill check counts months from all. */
+  profiles: readonly Profile[] = [],
 ): Pick<StartAsks, 'pieces' | 'captures'> {
   const profileId = profile?.id ?? null;
   const jobs = new Map(waiting.map(({ id, jobId }) => [id, jobId]));
@@ -285,6 +287,7 @@ export function toldAsksOf(
         ? undefined
         : tapFacts(question, kind, {
             profile,
+            profiles,
             entries,
             wants: wantsOf(entries, profile),
             today,
@@ -412,7 +415,7 @@ export function startQuestions({
       ...asksOf(asked, waiting, topics),
       ...(theirs === undefined
         ? { pieces: [], captures: [] }
-        : toldAsksOf(planned, waiting, theirs, profile, read?.today, whys)),
+        : toldAsksOf(planned, waiting, theirs, profile, read?.today, whys, read?.profiles)),
       ...(profile === undefined ? {} : { profile }),
       ...(theirs?.canHear === true ? { canHear: true as const } : {}),
     };
