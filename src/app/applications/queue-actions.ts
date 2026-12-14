@@ -27,6 +27,7 @@ export interface QueueActions {
    * Asks the browser to let fillfree work on the site it paused at, and carries it on where the
    * person says yes; where they say no, it's skipped as `not-allowed`, keeping the site, its tab
    * closed as a skip's is (SPEC 2.7). Says whether they said yes. Called straight from the press.
+   * Where that skip isn't kept, it fails with `SkipUnkept`, so the row says the skip didn't take.
    */
   allow: (item: QueueItem) => Promise<boolean>;
   /**
@@ -40,6 +41,14 @@ export interface QueueActions {
    * own answers, and it's theirs to finish in its tab.
    */
   chooseNoAi: (item: QueueItem, choice: NoAiChoice) => Promise<unknown>;
+}
+
+/** Where the person said no to a site and the skip that follows wasn't kept: it still asks. */
+export class SkipUnkept extends Error {
+  override name = 'SkipUnkept';
+  constructor(cause: unknown) {
+    super('The skip after a no to a site couldn’t be kept.', { cause });
+  }
 }
 
 /** The browser's windows and tabs, as far as these go. */
@@ -114,7 +123,12 @@ export function queueActions(
     allow: (item) =>
       request(item.site ?? item.address).then(async (allowed) => {
         if (allowed) await carryOn(item);
-        else await skipped(item, 'not-allowed', { site: item.site ?? item.address });
+        else
+          await skipped(item, 'not-allowed', { site: item.site ?? item.address }).catch(
+            (cause: unknown) => {
+              throw new SkipUnkept(cause);
+            },
+          );
         return allowed;
       }),
     skip: (item) => skipped(item, 'skipped'),

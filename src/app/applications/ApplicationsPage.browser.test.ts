@@ -17,7 +17,7 @@ import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
 import type { Standing } from '../../bank/standing';
 import type { StartAsking } from './BeforeStart';
-import type { QueueActions } from './queue-actions';
+import { SkipUnkept, type QueueActions } from './queue-actions';
 import type { Field } from '../../page/snapshot/fields';
 import type { OwnAsked, StartAsks } from './start-questions';
 import type { QueueControl } from './queue-control';
@@ -79,7 +79,7 @@ function goingOn({
 }: {
   tabThere?: boolean | 'fails';
   tabCloses?: boolean;
-  allowed?: boolean;
+  allowed?: boolean | 'skip-fails';
   choosing?: 'kept' | 'fails';
 } = {}) {
   const asked: string[] = [];
@@ -97,7 +97,10 @@ function goingOn({
     sent: (item) => Promise.resolve(asked.push(`sent ${item.title}`)),
     allow: (item) => {
       asked.push(`allow ${item.title}`);
-      return Promise.resolve(allowed);
+      // A no, and the skip after it not kept.
+      return allowed === 'skip-fails'
+        ? Promise.reject(new SkipUnkept(new Error('The database is closed.')))
+        : Promise.resolve(allowed);
     },
     chooseNoAi: (item, choice) => {
       asked.push(`${choice} at ${item.title}`);
@@ -545,6 +548,28 @@ describe('the Applications page', () => {
     expect(page.getByRole('button', { name: 'Allow it: Harbour Pilot' }).elements()).toHaveLength(
       0,
     );
+  });
+
+  it('says the skip didn’t take where the person says no to a site and it couldn’t be kept, asking again', async () => {
+    show(
+      [
+        queued('1', 'Harbour Pilot', {
+          state: 'paused',
+          why: 'site-access',
+          site: 'https://apply.harbourworks.example/form',
+        }),
+      ],
+      undefined,
+      goingOn({ allowed: 'skip-fails' }).actions,
+    );
+
+    await page.getByRole('button', { name: 'Allow it: Harbour Pilot' }).click();
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Couldn’t skip it. Try again.');
+    await expectReportIt('E123', 'applications');
+    await expect
+      .element(page.getByRole('button', { name: 'Allow it: Harbour Pilot' }))
+      .toBeEnabled();
   });
 
   it('lets the person say they sent one that was ready for them, and offers it on no other', async () => {
