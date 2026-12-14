@@ -15,6 +15,10 @@ declare global {
   interface ImportMetaEnv {
     /** Vite's build mode, which WXT's types leave out: `release` for the builds that ship. */
     MODE: string;
+    /** Where a build that isn't a release sends its totals, where it's given one when it's built. */
+    WXT_TOTALS_ADDRESS?: string;
+    /** `true` in a build whose totals are off in Chrome and Edge until the person turns them on. */
+    WXT_TOTALS_OFF?: string;
   }
 }
 
@@ -22,11 +26,18 @@ declare global {
 export const LIVE_ADDRESS = 'https://totals.fillfree.app/report';
 
 /**
- * Where this build sends its totals: the Worker in a release build, and nowhere in any other, so
- * a build made to work on fillfree or test it never adds to the public totals.
+ * Where this build sends its totals: the Worker in a release build. Any other build sends only
+ * where it's given an address as it's built (`WXT_TOTALS_ADDRESS`, as the end-to-end test gives
+ * its stand-in), and otherwise nowhere, so a build made to work on fillfree or test it never adds
+ * to the public totals.
  */
-export const totalsAddress = (mode: string = import.meta.env.MODE): string | undefined =>
-  mode === 'release' ? LIVE_ADDRESS : undefined;
+export const totalsAddress = (
+  mode: string = import.meta.env.MODE,
+  given: string | undefined = import.meta.env.WXT_TOTALS_ADDRESS,
+): string | undefined => {
+  if (mode === 'release') return LIVE_ADDRESS;
+  return given === '' ? undefined : given;
+};
 
 /** How long a report sent is kept for settings to show: SPEC 2.9's 30 days. */
 const KEPT_FOR = 30 * 24 * 60 * 60 * 1000;

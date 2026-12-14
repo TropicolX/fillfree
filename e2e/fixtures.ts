@@ -37,6 +37,8 @@ interface ExtensionFixtures {
    * --load-extension, such as Microsoft Edge (`msedge`). Branded Chrome ignores it.
    */
   browserChannel: string;
+  /** The fillfree build to load: the production Chrome build, or one a spec makes of its own. */
+  extensionPath: string;
   /** More unpacked extensions to load next to fillfree. */
   extraExtensions: string[];
   /**
@@ -64,6 +66,7 @@ interface ExtensionFixtures {
 
 export const test = base.extend<ExtensionFixtures>({
   browserChannel: ['chromium', { option: true }],
+  extensionPath: [EXTENSION_PATH, { option: true }],
   extraExtensions: [[], { option: true }],
   grantedSites: [[], { option: true }],
   browserArgs: [[], { option: true }],
@@ -76,6 +79,7 @@ export const test = base.extend<ExtensionFixtures>({
     async (
       {
         browserChannel,
+        extensionPath,
         extraExtensions,
         grantedSites,
         browserArgs,
@@ -87,7 +91,8 @@ export const test = base.extend<ExtensionFixtures>({
       },
       use,
     ) => {
-      const fillfree = grantedSites.length === 0 ? EXTENSION_PATH : await granting(grantedSites);
+      const fillfree =
+        grantedSites.length === 0 ? extensionPath : await granting(extensionPath, grantedSites);
       const paths = [fillfree, ...extraExtensions].join(',');
       const context = await launchWithRetry((timeout) =>
         chromium.launchPersistentContext('', {
@@ -122,7 +127,7 @@ export const test = base.extend<ExtensionFixtures>({
       }
       await use(context);
       await context.close();
-      if (fillfree !== EXTENSION_PATH) await rm(fillfree, { recursive: true, force: true });
+      if (fillfree !== extensionPath) await rm(fillfree, { recursive: true, force: true });
     },
     { scope: 'test', timeout: 90_000 },
   ],
@@ -174,9 +179,9 @@ export async function firstRunTab(
 }
 
 /** A copy of the build whose manifest grants `sites` at install. */
-async function granting(sites: readonly string[]): Promise<string> {
+async function granting(build: string, sites: readonly string[]): Promise<string> {
   const copy = await mkdtemp(join(tmpdir(), 'fillfree-granted-'));
-  await cp(EXTENSION_PATH, copy, { recursive: true });
+  await cp(build, copy, { recursive: true });
   const manifestPath = join(copy, 'manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
     host_permissions: string[];

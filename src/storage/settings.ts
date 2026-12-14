@@ -21,10 +21,17 @@ import type { AppDb } from './db';
 const SETTINGS = {
   theme: { schema: z.enum(['system', 'light', 'dark']), fallback: 'system' },
   /**
-   * Whether the person keeps the anonymous daily totals on (SPEC 2.9), as they are from install;
-   * in Firefox they also wait for the person to allow them there.
+   * Whether the anonymous daily totals are on in Chrome and Edge (SPEC 2.9): on from install, or,
+   * in a build made with `WXT_TOTALS_OFF=true`, off until the person turns them on. Firefox's are
+   * Firefox's own permission, and this isn't read there.
    */
-  totalsOn: { schema: z.boolean(), fallback: true },
+  totalsOn: {
+    schema: z.boolean(),
+    // Read as it's asked for, never as the module loads, so a script outside a build can load it.
+    get fallback() {
+      return import.meta.env.WXT_TOTALS_OFF !== 'true';
+    },
+  },
   onboardingCompletedAt: { schema: z.number().int().nonnegative().nullable(), fallback: null },
   /** The onboarding step on screen, so leaving and coming back picks up there (SPEC 4.1). */
   onboardingStep: { schema: z.string().nullable(), fallback: null },

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import { STARTER_EMPLOYERS } from '../feed/starter';
 import { AppDb } from './db';
@@ -14,6 +14,7 @@ beforeEach(() => {
   settings = new SettingsRepository(db);
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   db.close();
   await Dexie.delete(db.name);
 });
@@ -26,6 +27,15 @@ describe('SettingsRepository', () => {
   it('returns the defaults before anything is saved', async () => {
     expect(await settings.get('theme')).toBe('system');
     expect(await settings.get('onboardingCompletedAt')).toBeNull();
+  });
+
+  it('has the totals on from install, and off in a build made with the setting until turned on', async () => {
+    expect(await settings.get('totalsOn')).toBe(true);
+
+    vi.stubEnv('WXT_TOTALS_OFF', 'true');
+    expect(await settings.get('totalsOn')).toBe(false);
+    await settings.set('totalsOn', true);
+    expect(await settings.get('totalsOn')).toBe(true);
   });
 
   it('remembers the kinds of question not to ask about again, after a restart too', async () => {
