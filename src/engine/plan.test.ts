@@ -606,6 +606,7 @@ describe('planning a form', () => {
           question: 'Why do you want to work here?',
           words: 'Harbour Ferries runs the routes I grew up on, and I want to keep them running.',
           company: 'Harbour Ferries',
+          entryId: 'answer-why',
         },
       ];
       const coastal = { name: 'Coastal Crossings', names: ['Coastal Crossings'] };
@@ -617,11 +618,11 @@ describe('planning a form', () => {
           'code: Coastal Crossings runs the routes I grew up on, and I want to keep them running.',
         'Describe a crossing you planned.': 'model',
       });
-      // Kept from a form, for the company its words named.
+      // Kept from a form, for the company its words named, by the entry that keeps it.
       expect(steps[0]).toMatchObject({
         by: 'code',
         from: 'saved',
-        kept: { company: 'Harbour Ferries' },
+        kept: { company: 'Harbour Ferries', entryId: 'answer-why' },
       });
       // Where the fill doesn't use them, as the side panel's doesn't, the model drafts it.
       expect(plan([why], answers({ company: coastal }))[0]).toMatchObject({ by: 'model' });

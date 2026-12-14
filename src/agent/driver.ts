@@ -78,8 +78,8 @@ export interface Driving {
     signal?: AbortSignal,
   ) => Promise<readonly Drafted[]>;
   /**
-   * Notes the bank entry a draft code put on the page was written from, by the question it
-   * answers: so the entry can name the application once its record is kept (SPEC 4.14). A draft
+   * Notes the bank entry a draft or a kept answer code put on the page came from, by the question
+   * it answers: so the entry can name the application once its record is kept (SPEC 4.14). One
    * that didn't go in notes nothing.
    */
   filledFrom?: (filled: { question: string; entryId: string }) => Promise<unknown>;
@@ -144,9 +144,11 @@ const questionOf = (field: Field) => oneLine(elementOf(field).label).slice(0, 10
 /** A list that shows its choices only once opened, read closed: none of its choices are known. */
 const closed = ({ kind, options }: Field) => kind === 'combobox' && options.length === 0;
 
-/** Where a code step's words came from. */
-const cameFrom = (step: CodeStep): Came =>
-  step.kept === undefined ? { from: step.from } : { from: 'kept', ...step.kept };
+/** Where a code step's words came from: for one kept from a form, the company it was for. */
+const cameFrom = ({ from, kept }: CodeStep): Came =>
+  kept === undefined
+    ? { from }
+    : { from: 'kept', ...(kept.company === undefined ? {} : { company: kept.company }) };
 
 /** The company an application is for, and whose names count but its own, where they're known. */
 export type Names = Pick<Answers, 'company' | 'theirs'>;
@@ -610,15 +612,26 @@ export function drivenPage({
       // code fills it, is filled next turn, if anything, from a fresh read.
       let filled = 0;
       const known = await answersAt(readAt);
-      await acting(async (_, { form }) => {
-        const run = await runOn(form, known);
-        filled = run.filled.length + (run.attached !== undefined && 'name' in run.attached ? 1 : 0);
-        const chosen = await chosenAt(readAt);
-        for (const { step, value } of run.filled) {
-          chosen.set(questionOf(step.field), { value, came: cameFrom(step) });
-        }
-        return { done: true };
-      });
+      // Each answer kept from a form that went in, by its question: its entry names the
+      // application, once the page is done with.
+      const keptIn: { question: string; entryId: string }[] = [];
+      try {
+        await acting(async (_, { form }) => {
+          const run = await runOn(form, known);
+          filled =
+            run.filled.length + (run.attached !== undefined && 'name' in run.attached ? 1 : 0);
+          const chosen = await chosenAt(readAt);
+          for (const { step, value } of run.filled) {
+            chosen.set(questionOf(step.field), { value, came: cameFrom(step) });
+            const entryId = step.kept?.entryId;
+            if (entryId !== undefined) keptIn.push({ question: questionOf(step.field), entryId });
+          }
+          return { done: true };
+        });
+      } finally {
+        // As well where the page moved on after they went in.
+        for (const one of keptIn) await filledFrom?.(one).catch(() => undefined);
+      }
       return filled;
     },
     ...(picks === undefined && jobsLike === undefined
