@@ -52,12 +52,30 @@ describe('what a page wouldn’t show', () => {
         <div style="background: #fff; color: #fff"><p style="color: oklch(0.2 0 0)">Ink it can’t weigh, shown</p></div>
         <div style="background: #fff"><p style="color: #fff; background: oklch(0.3 0.1 250)">On a box it can’t weigh, shown</p></div>
         <div style="background: #fff; -webkit-text-fill-color: #fff"><p style="-webkit-text-fill-color: currentcolor; color: #222">Filled in its ink, shown</p></div>
-        <div style="background: #fff; text-shadow: 0 0 2px #111"><p style="color: #fff">Shadowed, shown</p></div>`),
+        <div style="background: #fff; text-shadow: 0 0 2px #111"><p style="color: #fff">Shadowed, shown</p></div>
+        <div style="background: #fff"><p style="background: var(--navy); color: #fff">On a box the page works out, shown</p></div>`),
     ).toEqual([
       'Ink it can’t weigh, shown',
       'On a box it can’t weigh, shown',
       'Filled in its ink, shown',
       'Shadowed, shown',
+      'On a box the page works out, shown',
+    ]);
+  });
+
+  it('reads the boxes a table’s old attributes draw', () => {
+    expect(
+      shown(`
+        <div style="background: #fff">
+          <table bgcolor="#0a2540"><tr><td style="color: #fff">On a navy table, shown</td></tr></table>
+          <table><tr><td bgcolor="white" style="color: #fff">White on a white cell</td></tr></table>
+          <table><tr><td bgcolor="0a2540" style="color: #fff">On a colour only old rules read, shown</td></tr></table>
+          <table background="sea.png"><tr><td style="color: #fff">Over a table’s picture, shown</td></tr></table>
+        </div>`),
+    ).toEqual([
+      'On a navy table, shown',
+      'On a colour only old rules read, shown',
+      'Over a table’s picture, shown',
     ]);
   });
 

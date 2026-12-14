@@ -514,7 +514,9 @@ function seenAs(styles: readonly CSSStyleDeclaration[], from: Seen, root: Seen):
     : known(colours('-webkit-text-fill-color'), from.fills);
   // A box's own background is what's behind its words; a clear one shows the box's behind it.
   const backgrounds = colours('background-color')?.filter((colour) => colour.alpha !== 0);
+  // A background a page works out (`background: var(--navy)`) leaves each part of it unset.
   const pictured =
+    values('background').some((value) => WORKED_OUT_LATER.test(value)) ||
     values('background-image').some((image) => !UNSET.has(image)) ||
     values('background-clip').some((clip) => clip.includes('text')) ||
     values('-webkit-background-clip').some((clip) => clip.includes('text'));
@@ -614,6 +616,24 @@ const folded = (node: Node): boolean => {
 };
 
 /**
+ * What a table's old `bgcolor` and `background` attributes draw behind an element, as a style: a
+ * page's own rules come after it. A colour CSS can't read is one a page works out by older rules,
+ * and a picture is a picture whichever it is.
+ */
+function drawnBy(element: Element): CSSStyleDeclaration[] {
+  const colour = element.getAttribute('bgcolor')?.trim() ?? '';
+  const picture = element.getAttribute('background')?.trim() ?? '';
+  if (colour === '' && picture === '') return [];
+  const drawn = element.ownerDocument.createElement('i').style;
+  if (colour !== '') drawn.backgroundColor = colour;
+  if (colour !== '' && drawn.backgroundColor === '') {
+    drawn.setProperty('background-color', 'var(--bgcolor)');
+  }
+  if (picture !== '') drawn.backgroundImage = 'url(about:blank)';
+  return [drawn];
+}
+
+/**
  * Which nodes of a parsed page a person wouldn't see. An element by what it is, its attributes,
  * and what its own style and the page's rules do to everything in it; where it's unseen, so is
  * all of it. Text by what the elements around it make of it, as one inside can start its size,
@@ -623,6 +643,7 @@ export function unseenIn(page: Document): (node: Node) => boolean {
   const ruled = rulesOf(page);
   const known = new WeakMap<Element, Seen>();
   const stylesOf = (element: Element) => [
+    ...drawnBy(element),
     ...(ruled.get(element) ?? []),
     ...(element instanceof HTMLElement ? [element.style] : []),
   ];
