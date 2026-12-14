@@ -137,6 +137,21 @@ describe('reading what a control asks', () => {
     expect(questionOf(control(root, '[name=notice]')).label).toBe('Notice period');
   });
 
+  it('keeps white words where the page asks to be drawn dark and draws no background', () => {
+    const scheme = document.createElement('meta');
+    scheme.name = 'color-scheme';
+    scheme.content = 'dark';
+    document.head.append(scheme);
+    try {
+      const root = page(
+        '<label>Notice period <span style="color: white">in weeks</span><input name="notice"></label>',
+      );
+      expect(questionOf(control(root, '[name=notice]')).label).toBe('Notice period in weeks');
+    } finally {
+      scheme.remove();
+    }
+  });
+
   it('keeps words on a box it can’t weigh, drawn in a colour it can’t read or one that lets some through', () => {
     const root = page(`
       <label style="background: rgb(250, 250, 250)">Years

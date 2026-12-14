@@ -164,11 +164,25 @@ export function colouredAway(element: Element): boolean {
     if (paint?.alpha === 0) continue;
     return lostOn(paint !== undefined && paint.alpha > 0.95 ? paint : undefined);
   }
-  const view = element.ownerDocument.defaultView;
-  const dark =
-    getComputedStyle(element.ownerDocument.documentElement).colorScheme.includes('dark') &&
-    view?.matchMedia('(prefers-color-scheme: dark)').matches === true;
-  return lostOn(dark ? undefined : WHITE);
+  return lostOn(darkPage(element.ownerDocument) ? undefined : WHITE);
+}
+
+/**
+ * Whether a page is drawn dark where it draws no background of its own: it asks for a dark scheme,
+ * in its root's style or a `<meta name="color-scheme">`, and the person's is dark or it offers no
+ * light one.
+ */
+function darkPage(page: Document): boolean {
+  const styled = getComputedStyle(page.documentElement).colorScheme;
+  const scheme = (
+    styled === 'normal'
+      ? (page.querySelector('meta[name="color-scheme" i]')?.getAttribute('content') ?? '')
+      : styled
+  )
+    .toLowerCase()
+    .split(/[\s,]+/u);
+  const prefersDark = page.defaultView?.matchMedia('(prefers-color-scheme: dark)').matches === true;
+  return scheme.includes('dark') && (prefersDark || !scheme.includes('light'));
 }
 
 /** Inside something the page took out of reach: `inert`, or hidden from assistive technology. */
