@@ -29,6 +29,8 @@ interface Pending {
 interface LaunchOptions {
   /** about:config preferences written to the fresh profile before Firefox starts. */
   prefs: Readonly<Record<string, string | number | boolean>>;
+  /** The session's WebDriver capabilities. */
+  capabilities?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -59,7 +61,7 @@ export class FirefoxBidi {
     });
   }
 
-  static async launch({ prefs }: LaunchOptions): Promise<FirefoxBidi> {
+  static async launch({ prefs, capabilities = {} }: LaunchOptions): Promise<FirefoxBidi> {
     const profileDir = await mkdtemp(join(tmpdir(), 'fillfree-firefox-'));
     const userJs = Object.entries(prefs)
       .map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});`)
@@ -73,7 +75,7 @@ export class FirefoxBidi {
     try {
       const socket = await openSocket(`${await bidiUrl(firefox)}/session`);
       const session = new FirefoxBidi(firefox, socket, profileDir);
-      await session.send('session.new', { capabilities: {} });
+      await session.send('session.new', { capabilities: { alwaysMatch: capabilities } });
       return session;
     } catch (error) {
       await stop(firefox, profileDir);
@@ -192,6 +194,25 @@ export class FirefoxBidi {
         },
       ],
     });
+  }
+
+  /**
+   * Presses the button with exactly these words in a tab left where it is, behind the one showing,
+   * as the side panel is pressed beside a page: the panel follows the tab that's showing, so
+   * bringing its own tab to the front would take the page away from it.
+   */
+  async click(context: string, words: string): Promise<void> {
+    await this.evaluate(
+      context,
+      `(() => {
+        const button = [...document.querySelectorAll('button')].find(
+          (each) => each.textContent.trim() === ${JSON.stringify(words)},
+        );
+        if (!button) throw new Error('no button says ' + ${JSON.stringify(words)});
+        button.click();
+        return true;
+      })()`,
+    );
   }
 
   async close(): Promise<void> {
