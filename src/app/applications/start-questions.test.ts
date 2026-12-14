@@ -259,6 +259,44 @@ describe('what a queue asks before it starts', () => {
     expect(captures.map(({ tap }) => tap?.asks[0]?.picked)).toEqual([['Remote'], undefined]);
   });
 
+  it('gives a skill check the months every profile the answers hold gives it', async () => {
+    const ashore = Profile.parse({ id: 'p1', createdAt: 1, updatedAt: 1, name: 'Ashore' });
+    const crossings = Profile.parse({
+      id: 'p2',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Crossings',
+      experience: [
+        {
+          id: 'j1',
+          company: 'Harbour Ferries',
+          title: 'Deck officer',
+          start: '2019-09',
+          current: true,
+          highlights: ['Kept the radar plotting watch on the night crossings.'],
+        },
+      ],
+    });
+    const read = startQuestions({
+      formOf: () =>
+        Promise.resolve([field('How proficient are you in radar plotting?', { kind: 'longText' })]),
+      answers: () =>
+        Promise.resolve({
+          ...NOTHING_SAID,
+          profile: ashore,
+          profiles: [ashore, crossings],
+          today: new Date('2026-12-10T12:00:00Z'),
+        }),
+      whereIs: () => Promise.resolve(undefined),
+      saved: () => Promise.resolve([]),
+      told: () => Promise.resolve({ entries: [], notAsked: [] }),
+    });
+
+    const { captures } = await read([waiting('1')]);
+
+    expect(captures[0]?.tap?.skill).toMatchObject({ months: 87, fromOthers: true });
+  });
+
   it('asks no one how they heard of a job fillfree found, as its run says so itself', async () => {
     const heard = heardOn('greenhouse');
     const read = (heardOf?: (item: QueueItem) => Promise<Heard | undefined>) =>
@@ -478,6 +516,42 @@ describe('what a queue’s open questions ask before it starts', () => {
     // The resume's span of the skill, to the day it's read.
     expect(asks.captures[1]?.tap?.skill?.months).toBe(87);
     expect(asks.captures[0]?.tap?.about.wants).toBe('A mate’s ticket on the night crossings.');
+  });
+
+  it('counts a skill check’s months from the jobs on all their profiles, as the side panel does', () => {
+    const RADAR = 'How proficient are you in radar plotting?';
+    const today = new Date('2026-12-10T12:00:00Z');
+    const ashore = Profile.parse({ id: 'p1', createdAt: 1, updatedAt: 1, name: 'Ashore' });
+    const crossings = Profile.parse({
+      id: 'p2',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Crossings',
+      experience: [
+        {
+          id: 'j1',
+          company: 'Harbour Ferries',
+          title: 'Deck officer',
+          start: '2019-09',
+          current: true,
+          highlights: ['Kept the radar plotting watch on the night crossings.'],
+        },
+      ],
+    });
+    const told = { entries: [], notAsked: [] };
+    const asked = (profiles?: Profile[]) =>
+      toldAsksOf(
+        [{ id: '1', steps: [open(RADAR)] }],
+        [waiting('1')],
+        told,
+        ashore,
+        today,
+        undefined,
+        profiles,
+      ).captures[0]?.tap?.skill;
+
+    expect(asked([ashore, crossings])).toMatchObject({ months: 87, fromOthers: true });
+    expect(asked()).not.toHaveProperty('months');
   });
 
   it('opens no capture card for a question the form doesn’t require, which takes no application’s one card', () => {

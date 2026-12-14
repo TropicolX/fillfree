@@ -53,6 +53,7 @@ export function tapFacts(
   kind: TapKind,
   {
     profile,
+    profiles,
     entries,
     wants,
     today,
@@ -61,6 +62,8 @@ export function tapFacts(
     why,
   }: {
     profile: Profile | undefined;
+    /** Every profile they have, where they can be read: a skill check counts months from all. */
+    profiles?: readonly Profile[] | undefined;
     /** The answer bank's entries: a skill check offers the stories among them that show it. */
     entries: readonly BankEntry[];
     /** What they want next, in their own words, where the bank has it: for about you. */
@@ -75,7 +78,8 @@ export function tapFacts(
   },
 ): TapFacts | undefined {
   const about = aboutFacts(profile, wants);
-  const skill = kind === 'skill-check' ? skillFacts(question, profile, entries, today) : undefined;
+  const skill =
+    kind === 'skill-check' ? skillFacts(question, profile, entries, today, profiles) : undefined;
   if (kind === 'skill-check' && skill === undefined) return undefined;
   const { asks, lineLabel, emptyWords } =
     kind === 'about-you'

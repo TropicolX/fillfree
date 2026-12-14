@@ -205,6 +205,40 @@ describe('the tap card in the side panel', () => {
     expect(made.world.tapsKept).toEqual([]);
   });
 
+  it('counts the skill check’s span from all their resumes, saying so where another gives it', async () => {
+    const LEVEL = 'What is your level of experience with radar?';
+    // The resume in use leaves radar out; another gives two whole years of it, 2018 to 2020.
+    const ashore = Profile.parse({ ...PERSON.profile, experience: [] });
+    const crossings = Profile.parse({
+      ...ashore,
+      id: 'p2',
+      name: 'Crossings',
+      experience: [
+        {
+          id: 'j1',
+          company: 'Harbour Ferries',
+          title: 'Deck officer',
+          start: '2018-01',
+          end: '2020-01',
+          highlights: ['Plotted every crossing on the radar'],
+        },
+      ],
+    });
+    const made = panel(
+      [field('e1', 'First name'), field('e5', LEVEL, { kind: 'longText', required: true })],
+      { ...PERSON, profile: ashore, profiles: [ashore, crossings] },
+    );
+    made.app.start();
+    await settled();
+    await made.app.fill();
+
+    const tap = application(made.app.seen()).tap;
+    expect(tap?.asks.find(({ id }) => id === 'long')).toMatchObject({
+      picked: ['1 to 2 years'],
+      note: '2 years on your resumes',
+    });
+  });
+
   it('opens no skill check for a knowledge test, which is theirs as an assessment', async () => {
     const { app } = await filled([
       field('e1', 'First name'),

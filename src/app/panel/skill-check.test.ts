@@ -67,6 +67,45 @@ describe('what the skill check knows and asks', () => {
     );
   });
 
+  it('counts the months from the jobs on all their profiles, and says where others add to them', () => {
+    // A resume that leaves radar out, and another with three years of it, from 2018 to 2021.
+    const ashore = Profile.parse({ ...profile, experience: [] });
+    const crossings = Profile.parse({
+      ...profile,
+      id: 'p2',
+      name: 'Crossings',
+      experience: [
+        {
+          id: 'j2',
+          company: 'Coastal Crossings',
+          title: 'Mate',
+          start: '2018-01',
+          end: '2021-01',
+          highlights: ['Kept the radar watch'],
+        },
+      ],
+    });
+
+    expect(skillFacts(QUESTION, ashore, [], NOW, [ashore, crossings])).toEqual({
+      skill: 'radar',
+      months: 36,
+      fromOthers: true,
+      stories: [],
+    });
+    // Its own two years and the other's three, apart; where the profile in use gives them all,
+    // there's no other to name.
+    expect(skillFacts(QUESTION, profile, [], NOW, [profile, crossings])).toMatchObject({
+      months: 60,
+      fromOthers: true,
+    });
+    expect(skillFacts(QUESTION, crossings, [], NOW, [crossings])).not.toHaveProperty('fromOthers');
+    const how = skillAsks({ skill: 'radar', months: 36, fromOthers: true, stories: [] });
+    expect(how.asks[1]).toMatchObject({
+      picked: ['3 to 5 years'],
+      note: '3 years on your resumes',
+    });
+  });
+
   it('offers a story named by a fact as the Stories page shows it, with a capital', () => {
     const named = story('b7', { label: 'steered by radar through the fog', updatedAt: 12 });
     expect(skillFacts(QUESTION, profile, [named, ...stories], NOW)?.stories).toEqual([

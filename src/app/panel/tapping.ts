@@ -298,6 +298,7 @@ export function tapping(
       if (taps === undefined) return null;
       const facts = tapFacts(card.question, kind, {
         profile: answers.profile,
+        profiles: answers.profiles,
         entries: bank.entries,
         wants: bank.wants,
         today: answers.today ?? new Date(),

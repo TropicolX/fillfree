@@ -1,6 +1,7 @@
 import type { BankEntry } from '../../bank/entry';
 import { asName } from '../../bank/label';
 import { monthsWith, namesSkill } from '../../engine/years';
+import { withEveryJob } from '../../profiles/every-job';
 import type { Profile } from '../../profiles/profile';
 import { levelAsked } from '../../questions/level';
 import { inSentence, sentence, type HowAsks } from './how-you-work';
@@ -40,8 +41,10 @@ const MOST_STORIES = 3;
 export interface SkillFacts {
   /** The skill, in the question's own words. */
   skill: string;
-  /** The months the resume gives it (`monthsWith`), where it can date it. */
+  /** The months their resumes give it (`monthsWith`, from every profile), where they date it. */
   months?: number;
+  /** Where their other profiles add months the profile in use doesn't give, so its note says so. */
+  fromOthers?: true;
   /** The labels of the stories they've told that show it, the latest first. */
   stories: readonly string[];
 }
@@ -97,29 +100,38 @@ export function storiesShowing(
   );
 }
 
-/** What the card knows for a question asking their level with a skill, or nothing for another. */
+/**
+ * What the card knows for a question asking their level with a skill, or nothing for another: the
+ * months counted from the jobs on all their profiles (`withEveryJob`), as code's years answers
+ * are, and the stories offered under the profile in use.
+ */
 export function skillFacts(
   question: string,
   profile: Profile | undefined,
   entries: readonly BankEntry[],
   now: Date,
+  profiles: readonly Profile[] = [],
 ): SkillFacts | undefined {
   const skill = levelAsked(question);
   if (skill === undefined) return undefined;
-  const months = monthsWith(profile, { of: 'skill', skill }, now);
+  const asked = { of: 'skill', skill } as const;
+  const months = monthsWith(withEveryJob(profile, profiles), asked, now);
+  const own = monthsWith(profile, asked, now);
   return {
     skill,
     ...(months === undefined ? {} : { months }),
+    ...(months !== undefined && months !== own ? { fromOthers: true as const } : {}),
     stories: storiesShowing(skill, entries, profile?.id ?? null),
   };
 }
 
 /**
- * The skill check's tap questions (DESIGN 6): how well they know it; how long, where the resume
- * dates it, offering only the spans up to the resume's, which is picked already and said under
- * it; and a story that shows it, where one does, or none.
+ * The skill check's tap questions (DESIGN 6): how well they know it; how long, where their resumes
+ * date it, offering only the spans up to theirs, which is picked already and said under it ("on
+ * your resumes" where other profiles add to it); and a story that shows it, where one does, or
+ * none.
  */
-export function skillAsks({ months, stories }: SkillFacts): HowAsks {
+export function skillAsks({ months, fromOthers, stories }: SkillFacts): HowAsks {
   const choices = (words: readonly string[]) => words.map((each) => ({ id: each, words: each }));
   const asks: HowAsks['asks'] = [
     {
@@ -137,7 +149,7 @@ export function skillAsks({ months, stories }: SkillFacts): HowAsks {
       choices: choices(spans),
       many: false,
       picked: spans.slice(-1),
-      note: `${yearsWords(months)} on your resume`,
+      note: `${yearsWords(months)} on your ${fromOthers === true ? 'resumes' : 'resume'}`,
     });
   }
   if (stories.length > 0) {
