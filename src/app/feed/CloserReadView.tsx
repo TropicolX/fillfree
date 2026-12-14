@@ -8,7 +8,7 @@ import { hrefOf } from '../router';
 import { OfferChanged, type Offer } from '../../ai/offer';
 import type { CloserReads } from './closer-reads';
 import styles from './fit.module.css';
-import { askButton, askWords, plantedWords } from './read-words';
+import { askButton, askWords } from './read-words';
 
 /*
  * An AI's closer read of a job, under its fit, in a card of its own as their AI's words and not
@@ -117,10 +117,12 @@ export function CloserReadView({
     );
   };
 
+  // Each read is keyed so it's drawn new, not in the nodes shown while it read: Firefox leaves
+  // focus on a reused paragraph, and its heading would never take it.
   if (step.step === 'read' && !nothingHeld(step.read)) {
-    const { sentences, fits, needs, planted } = step.read;
+    const { sentences, fits, needs } = step.read;
     return (
-      <section className={styles['closer']} aria-labelledby={heading}>
+      <section key="read" className={styles['closer']} aria-labelledby={heading}>
         <h3 id={heading} ref={title} tabIndex={-1} className={styles['heading']}>
           Your AI’s read
         </h3>
@@ -148,16 +150,6 @@ export function CloserReadView({
             </ul>
           </div>
         )}
-        {planted.length > 0 && (
-          <div className={styles['group']}>
-            <p className={styles['whence']}>{plantedWords(planted.length)}</p>
-            {planted.map(({ sentence }) => (
-              <p key={sentence} className={styles['whence']}>
-                “{sentence}”
-              </p>
-            ))}
-          </div>
-        )}
         <p className={styles['whence']}>
           Your AI’s words, checked against the posting and your profile. The score stays fillfree’s,
           worked out the same way for every job.
@@ -170,7 +162,7 @@ export function CloserReadView({
   if (step.step === 'read') {
     const { offer } = step;
     return (
-      <section className={styles['closer']} aria-labelledby={heading}>
+      <section key="unheld" className={styles['closer']} aria-labelledby={heading}>
         <h3 id={heading} ref={title} tabIndex={-1} className={styles['heading']}>
           A closer read
         </h3>

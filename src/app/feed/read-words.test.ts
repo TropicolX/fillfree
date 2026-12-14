@@ -58,4 +58,13 @@ describe('what asking for a closer read says', () => {
       'Lines in the posting are written for an AI. fillfree didn’t follow them:',
     );
   });
+
+  it('says it won’t follow them where nothing has gone to their AI yet', () => {
+    expect(plantedWords(1, { read: false })).toBe(
+      'A line in the posting is written for an AI. fillfree won’t follow it:',
+    );
+    expect(plantedWords(2, { read: false })).toBe(
+      'Lines in the posting are written for an AI. fillfree won’t follow them:',
+    );
+  });
 });

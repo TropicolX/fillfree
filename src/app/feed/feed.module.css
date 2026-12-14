@@ -346,6 +346,9 @@
 
 /* The posting, under a rule that ends the job's heading and its ways on. */
 .detailPosting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
   padding-top: var(--space-6);
   border-top: var(--border-hairline) solid var(--panel-divider);
 }
