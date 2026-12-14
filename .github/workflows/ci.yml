@@ -164,9 +164,10 @@ jobs:
       - uses: ./.github/actions/browsers
         with:
           browsers: chromium
-      # Both builds: some of the Chromium project's specs read Firefox's too (its manifest, its
-      # packages for the notices).
+      # Every browser's build: some of the Chromium project's specs read Edge's and Firefox's too
+      # (their manifests, the licence they carry, their packages for the notices).
       - run: pnpm exec wxt build
+      - run: pnpm exec wxt build -b edge
       - run: pnpm exec wxt build -b firefox
       # Four workers, one a core: Playwright's default is half the cores, and the tests mostly wait
       # on the browser and the stand-in servers. E2E_SHARD names this runner's files, split by

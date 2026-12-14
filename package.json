@@ -22,7 +22,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm lint:css && pnpm typecheck && pnpm test",
     "postinstall": "wxt prepare",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
-    "e2e": "wxt build && wxt build -b firefox && pnpm lint:firefox && playwright test --project=timed --workers=1 && playwright test --project=chromium --project=firefox",
+    "e2e": "wxt build && wxt build -b edge && wxt build -b firefox && pnpm lint:firefox && playwright test --project=timed --workers=1 && playwright test --project=chromium --project=firefox",
     "verify": "pnpm check && pnpm e2e",
     "lint:firefox": "addons-linter .output/firefox-mv3 --warnings-as-errors --disable-linter-rules no-unsanitized/property",
     "build:edge": "wxt build -b edge -m release",
@@ -33,7 +33,7 @@
     "ci:changed": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/changed.ts",
     "ci:e2e-durations": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/e2e-durations.ts",
     "ci:memory": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/memory.ts",
-    "notices": "wxt build && wxt build -b firefox && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/notices/notices.ts"
+    "notices": "wxt build && wxt build -b edge && wxt build -b firefox && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/notices/notices.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

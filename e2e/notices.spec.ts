@@ -23,7 +23,7 @@ test('THIRD_PARTY_NOTICES.md is up to date with what the builds ship (pnpm notic
 });
 
 test('every build carries the licence and the notices', () => {
-  for (const build of ['chrome-mv3', 'firefox-mv3']) {
+  for (const build of ['chrome-mv3', 'edge-mv3', 'firefox-mv3']) {
     for (const [file, shipped] of SHIPPED_LICENCES) {
       expect(read(`.output/${build}/${shipped}`), `${build}/${shipped}`).toBe(read(file));
     }

@@ -8,7 +8,7 @@ import type { BundledPackage } from '../build/bundled-packages';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 /** The builds whose contents the notices cover (release builds ship the same packages). */
-const BUILDS = ['chrome-mv3', 'firefox-mv3'];
+const BUILDS = ['chrome-mv3', 'edge-mv3', 'firefox-mv3'];
 
 /**
  * Licences whose code may ship inside fillfree under AGPL-3.0-or-later: permissive ones, and the SIL
