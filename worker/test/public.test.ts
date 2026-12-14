@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { handle } from '../src/index';
+import { handle } from '../src/handle';
 import { KEPT_SECONDS } from '../src/public';
 
 /* The running totals, as anyone reads them: what they hold, which days, and kept at the edge. */
