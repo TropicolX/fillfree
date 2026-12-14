@@ -131,8 +131,13 @@ export default defineConfig({
         gecko: {
           id: FIREFOX_ADDON_ID,
           strict_min_version: '142.0',
-          // SPEC 2.2: no analytics or telemetry, so fillfree collects nothing.
-          data_collection_permissions: { required: ['none'] },
+          // SPEC 2.9: nothing is required. The anonymous daily totals are Firefox's optional
+          // "technical and interaction data", which settings' switch asks for and removes, and
+          // which Firefox's install dialog and add-ons manager show too.
+          data_collection_permissions: {
+            required: ['none'],
+            optional: ['technicalAndInteraction'],
+          },
         },
       },
     }),

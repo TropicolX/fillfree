@@ -9,7 +9,7 @@ import { logger } from '../lib/logger';
 import { SITE_NAMES } from '../report/report';
 import type { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
-import { countedHere } from './on';
+import { asksFirefox, FIREFOX_TOTALS, firefoxPermissions } from './on';
 
 /**
  * The anonymous daily totals (SPEC 2.9), counted on the device a day at a time. What's counted is
@@ -66,25 +66,32 @@ export interface TotalsOptions {
   now?: () => number;
   /** The browser fillfree was built for; its own build's where it isn't said. */
   build?: string;
+  /** Whether Firefox allows the totals, in its build; asked of Firefox where it isn't said. */
+  allowed?: () => Promise<boolean>;
 }
 
 export class Totals {
   private readonly now: () => number;
   private readonly build: string | undefined;
+  private readonly allowed: () => Promise<boolean>;
 
   constructor(
     private readonly db: AppDb,
-    { now = Date.now, build }: TotalsOptions = {},
+    {
+      now = Date.now,
+      build,
+      allowed = () => firefoxPermissions().contains(FIREFOX_TOTALS),
+    }: TotalsOptions = {},
   ) {
     this.now = now;
     this.build = build;
+    this.allowed = allowed;
   }
 
   /**
-   * Adds `by` to what's counted today, while the totals are on; nothing while they're off, or in
-   * a build that doesn't count them. Made inside a wider change, it's counted once that change is
-   * kept, and not where it isn't. A count that can't be kept is logged and never thrown, so what
-   * it counts goes on as it would.
+   * Adds `by` to what's counted today, while the totals are on, and nothing while they're off.
+   * Made inside a wider change, it's counted once that change is kept, and not where it isn't. A
+   * count that can't be kept is logged and never thrown, so what it counts goes on as it would.
    */
   count(counted: Counted, by = 1): Promise<void> {
     return this.whenKept(() =>
@@ -129,8 +136,9 @@ export class Totals {
   }
 
   /**
-   * Turns the totals on or off, as settings' switch does. Off, the days counted and not sent go
-   * with it, in one change; the reports already sent stay, as they're what went.
+   * Turns the totals on or off, as settings' switch does in Chrome and Edge. Off, the days
+   * counted and not sent go with it, in one change; the reports already sent stay, as they're
+   * what went.
    */
   async turn(on: boolean): Promise<void> {
     const { settings, totals } = this.db;
@@ -140,9 +148,21 @@ export class Totals {
     });
   }
 
-  /** Whether the totals are counted, and so sent: in a build that counts them, while they're on. */
+  /**
+   * Deletes the days counted and not sent, as Firefox's permission for the totals goes; the
+   * reports already sent stay.
+   */
+  async forgetUnsent(): Promise<void> {
+    await this.db.totals.clear();
+  }
+
+  /**
+   * Whether the totals are counted, and so sent: in Firefox while Firefox allows them, and
+   * elsewhere while fillfree's setting has them on.
+   */
   async on(): Promise<boolean> {
-    return countedHere(this.build) && (await new SettingsRepository(this.db).get('totalsOn'));
+    if (asksFirefox(this.build)) return this.allowed();
+    return new SettingsRepository(this.db).get('totalsOn');
   }
 
   /** Runs a count, and logs it if it can't be kept rather than throwing. */

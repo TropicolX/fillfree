@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
-import { countedHere } from '../../totals/on';
 import { reportsKept } from '../../totals/send';
+import { totalsSwitch } from '../../totals/switch';
 import { CountedIn } from '../../totals/shown';
 import { Totals } from '../../totals/totals';
 import { browser } from 'wxt/browser';
@@ -682,14 +682,9 @@ async function start() {
       read: () => settings.get('remindersOn'),
       keep: (on) => settings.set('remindersOn', on),
     },
-    // The anonymous daily totals (SPEC 2.9), where this build counts them.
-    ...(countedHere() && {
-      totals: {
-        read: () => settings.get('totalsOn'),
-        keep: (on: boolean) => new Totals(getDb()).turn(on),
-        sent: () => reportsKept(getDb(), Date.now()),
-      },
-    }),
+    // The anonymous daily totals (SPEC 2.9): fillfree's setting in Chrome and Edge, and Firefox's
+    // permission in Firefox.
+    totals: { ...totalsSwitch(getDb()), sent: () => reportsKept(getDb(), Date.now()) },
     calendars: calendarsHere,
     notAsked: {
       read: () => settings.get('notAskedKinds'),

@@ -18,6 +18,7 @@ test('its files load from the pinned moz-extension origin as Manifest V3', async
   expect(manifest.name).toBe('fillfree');
   expect(manifest.browser_specific_settings.gecko.data_collection_permissions).toEqual({
     required: ['none'],
+    optional: ['technicalAndInteraction'],
   });
 });
 

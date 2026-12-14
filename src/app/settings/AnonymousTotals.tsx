@@ -4,6 +4,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import type { SentReport, TotalsReport } from '../../totals/send';
+import type { TotalsSwitch } from '../../totals/switch';
 import { Button } from '../../ui/components/Button';
 import { Switch } from '../../ui/components/Choice';
 import shell from '../shell.module.css';
@@ -16,11 +17,7 @@ import { whenWords } from './Usage';
  * as it went.
  */
 
-export interface AnonymousTotalsServices {
-  /** Whether the totals are on. */
-  read: () => Promise<boolean>;
-  /** Turns them on, or off, dropping what wasn't sent. */
-  keep: (on: boolean) => Promise<unknown>;
+export interface AnonymousTotalsServices extends TotalsSwitch {
   /** The reports this browser sent, kept 30 days. */
   sent: () => Promise<readonly SentReport[]>;
   now?: () => number;
@@ -43,7 +40,13 @@ const COUNTED = [
 
 type Read = { on: boolean; sent: readonly SentReport[] } | 'unread';
 
-export function AnonymousTotals({ read, keep, sent, now = Date.now }: AnonymousTotalsServices) {
+export function AnonymousTotals({
+  read,
+  keep,
+  watch,
+  sent,
+  now = Date.now,
+}: AnonymousTotalsServices) {
   const [shown, setShown] = useState<Read>();
   const [unsaved, setUnsaved] = useState(false);
   const [all, setAll] = useState(false);
@@ -70,13 +73,28 @@ export function AnonymousTotals({ read, keep, sent, now = Date.now }: AnonymousT
     };
   }, [read, sent]);
 
+  // Turned on or off from outside fillfree, as in Firefox's add-ons manager, the switch follows.
+  useEffect(
+    () =>
+      watch?.((on) => {
+        kept.current = on;
+        setShown((was) => (typeof was === 'object' ? { ...was, on } : was));
+      }),
+    [watch],
+  );
+
   const flip = (next: boolean) => {
     const mine = ++latest.current;
     setShown((was) => (typeof was === 'object' ? { ...was, on: next } : was));
     setUnsaved(false);
+    // Called in the press itself, as Firefox asks for its permission only then.
     keep(next).then(
-      () => {
-        kept.current = next;
+      (on) => {
+        kept.current = on;
+        // Refused by Firefox, the switch goes back with nothing said: the person said no.
+        if (on !== next && latest.current === mine) {
+          setShown((was) => (typeof was === 'object' ? { ...was, on } : was));
+        }
       },
       (error: unknown) => {
         logger.error('Settings: the anonymous totals couldn’t be turned on or off', error);

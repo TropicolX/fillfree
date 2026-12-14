@@ -88,12 +88,57 @@ describe('the day’s totals', () => {
     expect(await db.totals.toArray()).toEqual([{ day: '2026-12-13', counts: { offers: 1 } }]);
   });
 
-  it('count from install in Chrome’s and Edge’s builds, and nothing in Firefox’s', async () => {
+  it('count from install in Chrome’s and Edge’s builds, by fillfree’s setting', async () => {
     const db = fresh();
-    for (const build of ['chrome', 'edge', 'firefox']) {
-      await new Totals(db, { now: () => LATE, build }).count('offers');
+    const refused = vi.fn(() => Promise.resolve(false));
+    for (const build of ['chrome', 'edge']) {
+      await new Totals(db, { now: () => LATE, build, allowed: refused }).count('offers');
     }
     expect(await db.totals.get('2026-12-13')).toEqual({ day: '2026-12-13', counts: { offers: 2 } });
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it('count in Firefox’s build only while Firefox allows them, whatever the setting says', async () => {
+    const db = fresh();
+    let allowed = false;
+    const totals = new Totals(db, {
+      now: () => LATE,
+      build: 'firefox',
+      allowed: () => Promise.resolve(allowed),
+    });
+
+    await totals.count('offers');
+    await totals.countOnce('setup reached: resume');
+    expect(await db.totals.count()).toBe(0);
+
+    allowed = true;
+    await new SettingsRepository(db).set('totalsOn', false);
+    await totals.count('offers');
+    await totals.countOnce('setup reached: resume');
+    expect(await db.totals.toArray()).toEqual([
+      { day: '2026-12-13', counts: { offers: 1, 'setup reached: resume': 1 } },
+    ]);
+  });
+
+  it('as Firefox’s permission goes, drop the days not sent and keep the reports sent', async () => {
+    const db = fresh();
+    const sent = {
+      sentAt: LATE - 60_000,
+      report: { version: '0.1.0', browser: 'firefox', os: 'linux', counts: { offers: 1 } },
+    };
+    await db.sentReports.put(sent);
+    await db.totals.bulkPut([
+      { day: '2026-12-12', counts: { interviews: 2 } },
+      { day: '2026-12-13', counts: { offers: 1 } },
+    ]);
+
+    await new Totals(db, {
+      build: 'firefox',
+      allowed: () => Promise.resolve(false),
+    }).forgetUnsent();
+
+    expect(await db.totals.count()).toBe(0);
+    expect(await db.sentReports.toArray()).toEqual([sent]);
   });
 
   it('count a name once on this browser, however often and on whatever day it happens', async () => {

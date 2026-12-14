@@ -35,11 +35,18 @@ const sentAgo = (hoursAgo: number, counts: Record<string, number> = { offers: 1 
 
 /**
  * The section over the setting as `on` says, or failing to read, and the reports as `sent` lists
- * them; each flip kept, or, `failing`, held until `fail` lets it fail.
+ * them; each flip kept, or, `failing`, held until `fail` lets it fail, or, `refused`, answered with
+ * the totals still off, as Firefox gives where the person says no. `heard` tells it of a change
+ * made outside fillfree, as Firefox's add-ons manager makes.
  */
-function show(on: boolean | Error, sent: readonly SentReport[] = [], { failing = false } = {}) {
+function show(
+  on: boolean | Error,
+  sent: readonly SentReport[] = [],
+  { failing = false, refused = false } = {},
+) {
   const keeps: boolean[] = [];
   const held: (() => void)[] = [];
+  const watching: ((on: boolean) => void)[] = [];
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -49,19 +56,30 @@ function show(on: boolean | Error, sent: readonly SentReport[] = [], { failing =
         read: () => (on instanceof Error ? Promise.reject(on) : Promise.resolve(on)),
         keep: (next) => {
           keeps.push(next);
-          if (!failing) return Promise.resolve();
+          if (!failing) return Promise.resolve(next && !refused);
           return new Promise((_, reject) => {
             held.push(() => {
               reject(new Error('DatabaseClosedError: the database is closed'));
             });
           });
         },
+        watch: (changed) => {
+          watching.push(changed);
+          return () => watching.splice(watching.indexOf(changed), 1);
+        },
         sent: () => Promise.resolve(sent),
         now: () => NOW,
       }),
     );
   });
-  return { keeps, fail: () => held.shift()?.() };
+  return {
+    keeps,
+    fail: () => held.shift()?.(),
+    heard: (now: boolean) => {
+      for (const changed of watching) changed(now);
+    },
+    watching,
+  };
 }
 
 const SWITCH = 'Send anonymous totals once a day';
@@ -124,6 +142,36 @@ describe('settings’ anonymous totals', () => {
       ['error', 'Settings: the anonymous totals couldn’t be turned on or off'],
     ]);
     expect(JSON.stringify(logged[0]?.details)).toMatch(/DatabaseClosed/);
+  });
+
+  it('goes back off with nothing said where Firefox is asked and the person says no', async () => {
+    const logged: string[] = [];
+    restore = setLogSink((_level, message) => logged.push(message));
+    const { keeps } = show(false, [], { refused: true });
+
+    await userEvent.click(page.getByText(SWITCH));
+
+    await expect.element(toggle()).not.toBeChecked();
+    expect(keeps).toEqual([true]);
+    expect(page.getByRole('alert').elements()).toHaveLength(0);
+    expect(logged).toEqual([]);
+    await expect.element(page.getByText('Nothing sent in the last 30 days.')).toBeVisible();
+  });
+
+  it('follows the totals turned on or off outside fillfree, and stops listening as it goes', async () => {
+    const { heard, keeps, watching } = show(true);
+    await expect.element(toggle()).toBeChecked();
+
+    heard(false);
+    await expect.element(toggle()).not.toBeChecked();
+    await expect.element(page.getByText('Nothing sent in the last 30 days.')).toBeVisible();
+    heard(true);
+    await expect.element(toggle()).toBeChecked();
+    expect(keeps).toEqual([]);
+
+    root?.unmount();
+    root = undefined;
+    expect(watching).toHaveLength(0);
   });
 
   it('says where it can’t be read, with no switch and no reports', async () => {
