@@ -9,8 +9,10 @@
  * adds up down the tree (text's size, zoom, opacity, and moves: margins, padding, borders, raised
  * and lowered lines, placing) and what's inherited (colour, spacing, indent, and the line's height,
  * which sets words down in it) is carried from each element to those in it, so a value split over
- * nested elements adds up as a page would. Words coloured as what's behind them, or covered by
- * something else, aren't told apart.
+ * nested elements adds up as a page would. Words coloured as what's behind them are told apart
+ * where the markup gives both colours: the page they're shown on draws its own background, so
+ * words with no box of the markup's behind them, or a picture there, are read as seen. Words
+ * covered by something else aren't told apart.
  */
 
 /** Elements never shown as words: code, a document's own parts, fallbacks, drawings, formulas. */
@@ -241,6 +243,67 @@ const alpha = (colour: string): number | undefined => {
   return said === undefined ? undefined : fraction(said);
 };
 
+/** A colour as drawn: red, green and blue from 0 to 255, and its alpha from 0 to 1. */
+interface Rgba {
+  readonly red: number;
+  readonly green: number;
+  readonly blue: number;
+  readonly alpha: number;
+}
+
+/** What turns any colour a page can write into numbers: a canvas's paint, as it reads it. */
+let paint: OffscreenCanvasRenderingContext2D | null | undefined;
+
+/**
+ * A colour's numbers, however it's written (`#fff`, `white`, `hsl(…)`); none where it isn't a
+ * colour on its own, as `currentcolor` or a value a page works out isn't.
+ */
+function rgbaOf(colour: string): Rgba | undefined {
+  if (UNSET.has(colour) || colour === 'currentcolor' || WORKED_OUT_LATER.test(colour)) {
+    return undefined;
+  }
+  paint ??=
+    typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
+  if (paint === null) return undefined;
+  const canvas = paint;
+  // A colour it can't read leaves the paint as it was, so it's read from two paints.
+  const readOver = (before: string) => {
+    canvas.fillStyle = before;
+    canvas.fillStyle = colour;
+    return canvas.fillStyle;
+  };
+  const drawn = readOver('black');
+  if (typeof drawn !== 'string' || drawn !== readOver('white')) return undefined;
+  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(drawn);
+  if (hex !== null) {
+    const [red = 0, green = 0, blue = 0] = hex.slice(1).map((pair) => Number.parseInt(pair, 16));
+    return { red, green, blue, alpha: 1 };
+  }
+  // A colour kept in another space (`oklch(…)`, `color(display-p3 …)`) isn't weighed here.
+  const numbers = (/^rgba?\(([^)]*)\)$/.exec(drawn)?.[1] ?? '').split(',').map(Number);
+  const [red, green, blue, alpha = 1] = numbers;
+  if (numbers.length > 4 || !numbers.every((number) => Number.isFinite(number))) return undefined;
+  if (red === undefined || green === undefined || blue === undefined) return undefined;
+  return { red, green, blue, alpha };
+}
+
+/** How light a colour looks, from 0 for black to 1 for white (WCAG's relative luminance). */
+function lightness({ red, green, blue }: Rgba): number {
+  const [r = 0, g = 0, b = 0] = [red, green, blue].map((channel) => {
+    const share = channel / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Whether words in `ink` drawn over `paper` are under 1.1 to 1 apart, which no one reads. */
+function lost(ink: Rgba, paper: Rgba): boolean {
+  const mix = (of: 'red' | 'green' | 'blue') => ink[of] * ink.alpha + paper[of] * (1 - ink.alpha);
+  const drawn = { red: mix('red'), green: mix('green'), blue: mix('blue'), alpha: 1 };
+  const [light = 0, dark = 0] = [lightness(drawn), lightness(paper)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05) < 1.1;
+}
+
 const read = (style: CSSStyleDeclaration, name: string) =>
   style.getPropertyValue(name).trim().toLowerCase();
 const numbers = (found: readonly (number | undefined)[]): number[] =>
@@ -324,6 +387,18 @@ interface Seen {
   /** The alpha of the text's colour, and of its fill where one is set: both inherited. */
   colour: number;
   fill: number | undefined;
+  /**
+   * The colours the markup draws the text in, and its fill in where one is set, every one its
+   * rules give: both inherited, and none where it sets none.
+   */
+  inks: readonly Rgba[];
+  fills: readonly Rgba[] | undefined;
+  /**
+   * The solid colours the markup draws behind the text, by the nearest box of its that draws one:
+   * none where none does, or where that box draws a picture, a gradient or a see-through colour,
+   * as what's behind then can't be told.
+   */
+  papers: readonly Rgba[];
   /** Letter spacing and the first line's indent, in pixels: both inherited. */
   spacing: number;
   indent: number;
@@ -341,6 +416,9 @@ const PAGE: Seen = {
   opacity: 1,
   colour: 1,
   fill: undefined,
+  inks: [],
+  fills: undefined,
+  papers: [],
   spacing: 0,
   indent: 0,
   x: 0,
@@ -417,6 +495,33 @@ function seenAs(styles: readonly CSSStyleDeclaration[], from: Seen, root: Seen):
     -(furthest(lengths('bottom', 'inset-block-end')) ?? 0);
   // What pushes the words in a box along, before and above them, as a margin does.
   const push = (...names: string[]) => furthest(lengths(...names)) ?? 0;
+  // The colours set here: none where none is, and not known where one can't be weighed.
+  const colours = (name: string) => {
+    const found = values(name)
+      .filter((value) => !UNSET.has(value) && value !== 'currentcolor')
+      .map(rgbaOf);
+    return found.every((colour) => colour !== undefined) ? found : undefined;
+  };
+  const known = <T>(found: readonly Rgba[] | undefined, before: T) =>
+    found === undefined ? [] : found.length > 0 ? found : before;
+  const inks = known(colours('color'), from.inks);
+  // Filled with `currentcolor`, words are drawn in their ink.
+  const fills = values('-webkit-text-fill-color').includes('currentcolor')
+    ? undefined
+    : known(colours('-webkit-text-fill-color'), from.fills);
+  // A box's own background is what's behind its words; a clear one shows the box's behind it.
+  const backgrounds = colours('background-color')?.filter((colour) => colour.alpha !== 0);
+  const pictured =
+    values('background-image').some((image) => !UNSET.has(image)) ||
+    values('background-clip').some((clip) => clip.includes('text')) ||
+    values('-webkit-background-clip').some((clip) => clip.includes('text'));
+  const papers = pictured
+    ? []
+    : backgrounds?.length === 0
+      ? from.papers
+      : backgrounds?.every((colour) => colour.alpha > 0.95) === true
+        ? backgrounds
+        : [];
   return {
     size,
     line,
@@ -426,6 +531,9 @@ function seenAs(styles: readonly CSSStyleDeclaration[], from: Seen, root: Seen):
     opacity: from.opacity * (least(numbers(values('opacity').map(fraction))) ?? 1),
     colour: least(numbers(values('color').map(alpha))) ?? from.colour,
     fill: least(numbers(values('-webkit-text-fill-color').map(alpha))) ?? from.fill,
+    inks,
+    fills,
+    papers,
     spacing: least(lengths('letter-spacing')) ?? from.spacing,
     indent: furthest(lengths('text-indent')) ?? from.indent,
     x:
@@ -453,6 +561,7 @@ function unreadable(seen: Seen): boolean {
     seen.hidden ||
     seen.size * seen.zoom < FINE_PRINT ||
     seen.opacity * (seen.fill ?? seen.colour) < FAINTEST ||
+    (seen.fills ?? seen.inks).some((ink) => seen.papers.some((paper) => lost(ink, paper))) ||
     seen.spacing <= CRAMMED * seen.size ||
     offPage(seen.x) ||
     offPage(seen.y + seen.leading) ||

@@ -21,6 +21,44 @@ function shown(markup: string): string[] {
 }
 
 describe('what a page wouldn’t show', () => {
+  it('leaves out words coloured as a box the markup draws behind them, and keeps the rest', () => {
+    expect(
+      shown(`
+        <style>.card { background: #fff } .card p { color: #fff }</style>
+        <div style="background: #fff"><p style="color: #ffffff">White on white</p></div>
+        <div style="background-color: white"><span style="color: rgb(254, 254, 254)">Near white on white</span></div>
+        <p style="background: #0a2540; color: #0a2540">Navy on its own navy</p>
+        <div class="card"><p>White on white by the page’s rules</p></div>
+        <div style="background: #fff"><p style="color: hsl(0, 0%, 100%)">Written another way <b style="color: #222">Dark inside, shown</b></p></div>
+        <div style="background: #0a2540"><p style="color: #fff">White on navy, shown</p></div>
+        <p style="color: #fff">White with no box behind, shown</p>
+        <div style="background: #fff url(paper.png)"><p style="color: #fff">Over a picture, shown</p></div>
+        <div style="background: rgba(255, 255, 255, 0.5)"><p style="color: #fff">See-through behind, shown</p></div>
+        <div style="background: #000"><p style="background: #fff; color: #000">Black on its own white, shown</p></div>`),
+    ).toEqual([
+      'Dark inside, shown',
+      'White on navy, shown',
+      'White with no box behind, shown',
+      'Over a picture, shown',
+      'See-through behind, shown',
+      'Black on its own white, shown',
+    ]);
+  });
+
+  it('weighs only the colours it can read, and takes a box that draws nothing as clear', () => {
+    expect(
+      shown(`
+        <div style="background: #fff"><p style="color: #fff"><span style="background: none">White on white, no box drawn</span></p></div>
+        <div style="background: #fff; color: #fff"><p style="color: oklch(0.2 0 0)">Ink it can’t weigh, shown</p></div>
+        <div style="background: #fff"><p style="color: #fff; background: oklch(0.3 0.1 250)">On a box it can’t weigh, shown</p></div>
+        <div style="background: #fff; -webkit-text-fill-color: #fff"><p style="-webkit-text-fill-color: currentcolor; color: #222">Filled in its ink, shown</p></div>`),
+    ).toEqual([
+      'Ink it can’t weigh, shown',
+      'On a box it can’t weigh, shown',
+      'Filled in its ink, shown',
+    ]);
+  });
+
   it('keeps every style the measured postings use', () => {
     expect(
       shown(`
