@@ -76,6 +76,12 @@ export interface MockOpenRouter {
    */
   agentUsedUpUntil?: number;
   /**
+   * Where set, the answer to a request for a posting's or a site's hooks (`company_hooks`): these,
+   * each a few words and the passage they're from. Where not, the request isn't answered as one,
+   * and the hooks are code's.
+   */
+  companyHooks?: { words: string; passage: string }[];
+  /**
    * What fillfree sent: the sign-in pages it opened, its key exchanges, its chat requests, and the
    * messages of each request to fill in a resume.
    */
@@ -83,6 +89,8 @@ export interface MockOpenRouter {
     signIns: URLSearchParams[];
     exchanges: number;
     chats: string[];
+    /** The messages of every chat request, whatever it asked. */
+    requests: { role: string; content: string }[][];
     fillRequests: { role: string; content: string }[][];
     /** The messages of each request to write the why card's draft. */
     whyRequests: { role: string; content: string }[][];
@@ -162,6 +170,7 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       signIns: [],
       exchanges: 0,
       chats: [],
+      requests: [],
       fillRequests: [],
       whyRequests: [],
       agentRequests: [],
@@ -237,6 +246,7 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       const format = body['response_format'] as { json_schema?: { name?: string } } | undefined;
       const fill = format?.json_schema?.name === 'resume_fills';
       const messages = body['messages'] as { role: string; content: string }[];
+      mock.seen.requests.push(messages);
       if (fill) mock.seen.fillRequests.push(messages);
       // The agent's turn: its next step, as the test plays them, then a stop.
       if (format?.json_schema?.name === 'next_step') {
@@ -311,6 +321,14 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
               finish_reason: 'stop',
             },
           ],
+        });
+      }
+      // A posting's or a site's hooks, as the test gives them.
+      if (format?.json_schema?.name === 'company_hooks' && mock.companyHooks !== undefined) {
+        const content = JSON.stringify({ hooks: mock.companyHooks });
+        return json(200, {
+          model,
+          choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],
         });
       }
       // An answer written from one of their entries, as one passage that fits.
