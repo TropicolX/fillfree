@@ -427,6 +427,12 @@ describe('the request that writes an answer', () => {
       'Why do you want to join Berth 7 Ferries? How does your work so far fit the role?';
     const fit = 'How does your work so far fit the role?';
     const why = entry({ shelf: 'why', words: 'I grew up on the islands.', taps: ['Growth'] });
+    /** What the request says outside the page text: its task, and each block's source. */
+    const unmarked = (user: string) =>
+      [
+        user.split('</page_content>').at(-1) ?? '',
+        ...[...user.matchAll(/<page_content source="([^"]*)">/gu)].map(([, source]) => source),
+      ].join('\n');
 
     it('writes that part from what they said for it alone, as their own words', async () => {
       const { user } = await asked({
@@ -436,23 +442,30 @@ describe('the request that writes an answer', () => {
       });
       expect(user).toContain(
         block(
-          `what they said for “${fit}”, in their own words`,
+          'what they said for part 2, in their own words',
           'My manager gave me the night crossings.',
         ),
       );
       expect(user).not.toContain('Priya');
       const task = user.split('</page_content>').at(-1) ?? '';
-      expect(task).toContain(`Write the passage for “${fit}” from what they said for it alone.`);
+      expect(task).toContain('Write the passage for part 2 from what they said for it alone.');
       expect(task).toContain('The question has 2 parts');
+      // The form's words go only in its marked text: the parts, numbered as the task names them.
+      expect(user).toContain(`2. ${fit}`);
+      expect(unmarked(user)).not.toContain('fit the role');
     });
 
     it('asks no passage for a part left to them', async () => {
       const { user } = await asked({ question, entry: why, leftToThem: [fit] });
       const task = user.split('</page_content>').at(-1) ?? '';
       expect(task).toContain('The question asks one thing: write one passage.');
-      expect(task).toContain(`Leave out “${fit}”: they’ll answer it themselves.`);
+      expect(task).toContain(
+        'Write nothing for the parts of the question they’ll answer themselves.',
+      );
+      expect(user).toContain(block('the parts of the question they’ll answer themselves', fit));
       expect(user).not.toContain('the question, split into its parts');
       expect(user).toContain(block('the question on the application form', question));
+      expect(unmarked(user)).not.toContain('fit the role');
     });
   });
 
