@@ -35,16 +35,16 @@ interface Where {
 }
 
 /**
- * Each question is sent once for the panel's life, by its form, in one request a look, and a look
- * made again once it's answered, for their cards (and the capture card held off them) to be dealt
- * again. What comes for a question whose card is on screen by then is set aside, and its card
- * stays as it is, with no capture card in its place: the person may be writing in its box. A
- * failed request says so in the log and offers nothing.
+ * Each question is sent once for the panel's life, by its form, in one request a look. As it's
+ * answered, `again` is told the form, for its cards (and the capture card held off them) to be
+ * dealt again. What comes for a question whose card is on screen by then is set aside, and its
+ * card stays as it is, with no capture card in its place: the person may be writing in its box.
+ * A failed request says so in the log and offers nothing.
  */
 export function matching(
   match: PanelServices['match'],
-  /** Looks at the page again. */
-  again: () => void,
+  /** Their AI has said what it matched at a form. */
+  again: (where: Where) => void,
   /** The question whose card the panel shows now at an application, by its field's ID. */
   shown: (tabId: number, title: string) => string | undefined,
 ) {
@@ -53,17 +53,10 @@ export function matching(
     JSON.stringify([where.tabId, where.title, question]);
 
   /**
-   * At a look: the earlier answers offered to questions here, each to one question in the form's
-   * order, under its words; and the questions no capture card or one-tap question may take, by
-   * their cards' IDs: those still waiting on their AI, and those set aside. Asks their AI about
-   * the questions not yet asked, where it can hear.
+   * The answers kept before whose questions may be matched at a form, the 40 kept most recently,
+   * and its open questions with no answer kept in their words, by their cards' IDs.
    */
-  return function likeAt(
-    where: Where,
-    steps: readonly Step[],
-    kept: readonly Kept[],
-    canHear: boolean,
-  ): { offers: KeptOffer[]; held: string[] } {
+  const askable = (steps: readonly Step[], kept: readonly Kept[]) => {
     const askedHere = steps.flatMap((step) => keptUnder(step, steps) ?? []);
     // Never one this form asks in its own words: that one is put in, or offered, as it is.
     const earlier = kept
@@ -78,45 +71,79 @@ export function matching(
         ? []
         : [{ id: step.field.id, question }];
     });
-    const fresh = open.filter(({ question }) => !said.has(at(where, question)));
-    if (match !== undefined && canHear && fresh.length > 0 && earlier.length > 0) {
-      for (const { question } of fresh) said.set(at(where, question), { is: 'waiting' });
-      const now = fresh.map(({ question }) => question);
-      void match(
-        now,
-        earlier.map(({ question }) => question),
-        applicationAt(where.address, where.title),
-      )
-        .catch((error: unknown) => {
-          logger.warn('Panel: their AI couldn’t match questions to answers kept before', error);
-          return new Map<string, string>();
-        })
-        .then((pairs) => {
-          const onScreen = shown(where.tabId, where.title);
-          for (const { id, question } of fresh) {
-            const before = pairs.get(question);
-            said.set(
-              at(where, question),
-              id === onScreen
-                ? { is: 'aside' }
-                : before === undefined
-                  ? { is: 'none' }
-                  : { is: 'same', earlier: before },
-            );
-          }
-          again();
-        });
-    }
+    return { earlier, open };
+  };
+
+  /**
+   * The earlier answers offered at a form as their AI has matched them so far, each to one
+   * question in the form's order, under its words.
+   */
+  const offersIn = (where: Where, { earlier, open }: ReturnType<typeof askable>): KeptOffer[] => {
     const offers: KeptOffer[] = [];
-    const held: string[] = [];
-    for (const { id, question } of open) {
+    for (const { question } of open) {
       const now = said.get(at(where, question));
-      if (now?.is === 'waiting' || now?.is === 'aside') held.push(id);
       if (now?.is !== 'same') continue;
       const before = keptFor(now.earlier, earlier);
       if (before === undefined || offers.some((each) => each.asked === before.question)) continue;
       offers.push({ ...before, question, asked: before.question });
     }
-    return { offers, held };
+    return offers;
+  };
+
+  return {
+    /**
+     * At a look: the earlier answers offered to questions here; and the questions no capture card
+     * or one-tap question may take, by their cards' IDs: those still waiting on their AI, and
+     * those set aside. Asks their AI about the questions not yet asked, where it can hear.
+     */
+    look(
+      where: Where,
+      steps: readonly Step[],
+      kept: readonly Kept[],
+      canHear: boolean,
+    ): { offers: KeptOffer[]; held: string[] } {
+      const here = askable(steps, kept);
+      const { earlier, open } = here;
+      const fresh = open.filter(({ question }) => !said.has(at(where, question)));
+      if (match !== undefined && canHear && fresh.length > 0 && earlier.length > 0) {
+        for (const { question } of fresh) said.set(at(where, question), { is: 'waiting' });
+        const now = fresh.map(({ question }) => question);
+        void match(
+          now,
+          earlier.map(({ question }) => question),
+          applicationAt(where.address, where.title),
+        )
+          .catch((error: unknown) => {
+            logger.warn('Panel: their AI couldn’t match questions to answers kept before', error);
+            return new Map<string, string>();
+          })
+          .then((pairs) => {
+            const onScreen = shown(where.tabId, where.title);
+            for (const { id, question } of fresh) {
+              const before = pairs.get(question);
+              said.set(
+                at(where, question),
+                id === onScreen
+                  ? { is: 'aside' }
+                  : before === undefined
+                    ? { is: 'none' }
+                    : { is: 'same', earlier: before },
+              );
+            }
+            again(where);
+          });
+      }
+      const held = open.flatMap(({ id, question }) => {
+        const now = said.get(at(where, question));
+        return now?.is === 'waiting' || now?.is === 'aside' ? [id] : [];
+      });
+      return { offers: offersIn(where, here), held };
+    },
+    /**
+     * The earlier answers offered at a form as their AI has matched them so far, asking it
+     * nothing: for a form the person has begun on, which a look would begin afresh.
+     */
+    offers: (where: Where, steps: readonly Step[], kept: readonly Kept[]): KeptOffer[] =>
+      offersIn(where, askable(steps, kept)),
   };
 }

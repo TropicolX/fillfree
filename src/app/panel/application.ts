@@ -4,7 +4,7 @@ import { wordsFor } from '../../companies/here';
 import { trackOf } from '../../questions/best-fit';
 import { namedOn } from '../../writing/people';
 import { jobsOf } from '../../writing/tense';
-import { plan, type Step } from '../../engine/plan';
+import { plan, type Answers, type Step } from '../../engine/plan';
 import { runOn, stepsLeft } from '../../engine/run';
 import { answering } from './answering';
 import type { Desk } from './desk';
@@ -55,6 +55,18 @@ export type { PanelServices, Seen } from './seen';
  */
 const LOOKS_FOR_A_FORM = 5;
 const BETWEEN_LOOKS = 600;
+
+/**
+ * The answers kept before as their cards offer them: each with this company's name in place of
+ * another's it names, where that's known and isn't one they've worked at, else as it was, for
+ * them to put right on its card (SPEC 4.14's company names).
+ */
+const keptShown = (offered: readonly KeptOffer[], read: Answers) =>
+  offered.map((each) => ({
+    question: each.question,
+    words: wordsFor(each, read.company, workedFor(read)) ?? each.words,
+    ...(each.asked === undefined ? {} : { asked: each.asked }),
+  }));
 
 /**
  * The panel's side of an application (SPEC 4.7): what's beside it, the form planned, and a run
@@ -234,10 +246,13 @@ export function createApplication({
     },
     cardShown,
   );
-  const likeAt = matching(
+  // Their AI's matches for a form as they come: what comes while a run is on waits for its end.
+  const likes = matching(
     ai.match,
-    () => {
-      void lookNow();
+    (where) => {
+      void whenFree(() => {
+        dealMatched(where);
+      });
     },
     cardShown,
   );
@@ -445,7 +460,7 @@ export function createApplication({
       // their cards as an answer kept in the same words is; and the questions no capture card or
       // one-tap question takes: those still waiting on it, and those whose card was on screen as
       // it came (DESIGN 7, "Earlier answers to a question asked another way").
-      const like = likeAt(
+      const like = likes.look(
         { tabId, title, address: beside.address },
         steps,
         earlier,
@@ -514,14 +529,7 @@ export function createApplication({
         typed: [],
         found: null,
         resumeKept: read.resume !== undefined,
-        // Each with this company's name in place of another's it names, where that's known and
-        // isn't one they've worked at, else as it was, for them to put right on its card (SPEC
-        // 4.14's company names).
-        kept: offered.map((each) => ({
-          question: each.question,
-          words: wordsFor(each, company, workedFor(read)) ?? each.words,
-          ...(each.asked === undefined ? {} : { asked: each.asked }),
-        })),
+        kept: keptShown(offered, read),
         leftover: leftoverFor(read) ?? null,
         undoable: false,
         undone: null,
@@ -550,6 +558,29 @@ export function createApplication({
     } catch {
       if (wanted()) show({ is: 'failed' });
     }
+  }
+
+  /**
+   * Their AI's matches for a form, offered on its cards (DESIGN 7, "Earlier answers to a question
+   * asked another way"). Before the person has pressed anything there, a look deals its cards
+   * again, the capture card held off them too. After, each goes on its card as the panel stands:
+   * a look would begin the form afresh, and what they did there, a run's fills and its status
+   * among it, would be gone.
+   */
+  function dealMatched(where: { tabId: number; title: string }): void {
+    const read = desk.held;
+    if (seen.is !== 'application' || read === undefined) return;
+    if (seen.tabId !== where.tabId || seen.title !== where.title) return;
+    if (!desk.began) {
+      void lookNow();
+      return;
+    }
+    // Not under a card they've gone back to change.
+    if (seen.changing !== null) return;
+    const earlier = read.kept ?? [];
+    const kept = keptShown([...earlier, ...likes.offers(where, seen.steps, earlier)], read);
+    // Shown only where something came: each show tells whoever listens.
+    if (JSON.stringify(kept) !== JSON.stringify(seen.kept)) show({ ...seen, kept });
   }
 
   async function fill(): Promise<void> {
@@ -623,7 +654,10 @@ export function createApplication({
     }).finally(() => {
       inRun = false;
     });
-    if (stands) await settle();
+    if (!stands) return;
+    // With what their AI matched while the run was on.
+    dealMatched(filling);
+    await settle();
   }
 
   /** Sets questions aside, or brings them all back, unless a run or an answer is under way. */

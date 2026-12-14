@@ -22,6 +22,17 @@ const FORM = (...more: Field[]) => [
   ...more,
 ];
 
+/** A form whose choice is asked before the question, so its card is on screen after a run. */
+const CHOICE_FIRST = () => [
+  field('e1', 'First name'),
+  field('e3', 'Which crossing?', {
+    kind: 'choice',
+    required: true,
+    options: [choice('North'), choice('South')],
+  }),
+  field('e5', NOW, { kind: 'longText', required: true }),
+];
+
 type World = ReturnType<typeof panel>['world'];
 
 /** The panel beside a form for Coastal Crossings, with an AI, as the test sets what it says. */
@@ -130,6 +141,42 @@ describe('an answer kept from a question an earlier form asked another way', () 
 
     expect(card(app)?.last).toBeUndefined();
     expect(application(app.seen()).tap).toBeNull();
+  });
+
+  it('is put on its card where their AI says after the run, and the run’s fills and status stay', async () => {
+    const { app, world, fields } = await looked(CHOICE_FIRST(), (each) => {
+      each.matchesHeld = [];
+    });
+    await app.fill();
+    const run = application(app.seen()).run;
+    expect(run).toMatchObject({ state: 'filled', filled: 1 });
+    expect(card(app)).toMatchObject({ id: 'e3' });
+
+    world.matchesHeld?.[0]?.();
+    await settled();
+
+    // A look would begin the form afresh: what the run put in, and its status, would be gone.
+    expect(application(app.seen()).run).toEqual(run);
+    expect(fields[0]?.value).not.toBe('');
+    expect(card(app)).toMatchObject({ id: 'e3' });
+    app.skip('e3');
+    expect(card(app)).toMatchObject({ id: 'e5', last: { words: SWAPPED, asked: THEN } });
+  });
+
+  it('is put on its card where their AI says while the run fills the form, after it', async () => {
+    const { app, world } = await looked(CHOICE_FIRST(), (each) => {
+      each.matchesHeld = [];
+    });
+    world.beforeFill = (id) => {
+      if (id === 'e1') world.matchesHeld?.[0]?.();
+    };
+
+    await app.fill();
+    await settled();
+
+    expect(application(app.seen()).run).toMatchObject({ state: 'filled', filled: 1 });
+    app.skip('e3');
+    expect(card(app)).toMatchObject({ id: 'e5', last: { words: SWAPPED, asked: THEN } });
   });
 
   it('offers nothing where the request fails, and the question is asked as it would be', async () => {
