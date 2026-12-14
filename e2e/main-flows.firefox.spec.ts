@@ -35,9 +35,17 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  // Firefox first, as its connections hold the proxy open.
-  await firefox.close();
-  await standIns.close();
+  // Either is unset where starting it failed. Firefox goes first, as its connections hold the proxy
+  // open, and the stand-ins close whatever Firefox did.
+  const started: Partial<{ firefox: FirefoxBidi; standIns: FirefoxStandIns }> = {
+    firefox,
+    standIns,
+  };
+  try {
+    await started.firefox?.close();
+  } finally {
+    await started.standIns?.close();
+  }
 });
 
 /** What a stored setting holds, read from fillfree's database in one of its pages. */

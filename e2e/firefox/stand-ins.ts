@@ -8,10 +8,11 @@ import { serveStandIns } from '../stand-in-server';
 
 /*
  * The stand-in job sites for stock Firefox, under their real hostnames. Firefox has nothing like
- * Chromium's `--host-resolver-rules`, so a proxy auto-config file sends every HTTPS request to a
- * small proxy here, which tunnels it to the stand-ins' server: a stand-in's host gets its page and
- * any other gets a 404, so nothing leaves the machine. The server's certificate is a throwaway,
- * which the session accepts (`acceptInsecureCerts`).
+ * Chromium's `--host-resolver-rules`, so a proxy auto-config file sends every request but those to
+ * this machine to a small proxy here. It tunnels HTTPS to the stand-ins' server, where a stand-in's
+ * host gets its page and any other gets a 404, and answers plain HTTP with a 404, so nothing leaves
+ * the machine. The server's certificate is a throwaway, which the session accepts
+ * (`acceptInsecureCerts`).
  */
 
 /** The stand-ins' server behind its proxy: the preferences that send Firefox there, and the rest. */
@@ -28,6 +29,9 @@ export async function standInsForFirefox(sites: readonly StandIn[]): Promise<Fir
   const proxy = createServer();
   // Firefox keeps its connections open, so they're ended here for the proxy to close.
   const open = new Set<Socket>();
+  proxy.on('request', (_request, response) => {
+    response.writeHead(404).end();
+  });
   proxy.on('connect', (_request, socket: Socket, head) => {
     const tunnel = connect(port, '127.0.0.1', () => {
       socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
@@ -48,8 +52,9 @@ export async function standInsForFirefox(sites: readonly StandIn[]): Promise<Fir
   const pac = join(folder, 'stand-ins.pac');
   await writeFile(
     pac,
-    `function FindProxyForURL(url) {
-  return url.startsWith('https:') ? 'PROXY 127.0.0.1:${String(proxyPort)}' : 'DIRECT';
+    `function FindProxyForURL(url, host) {
+  if (host === '127.0.0.1' || host === 'localhost') return 'DIRECT';
+  return 'PROXY 127.0.0.1:${String(proxyPort)}';
 }\n`,
   );
   return {
