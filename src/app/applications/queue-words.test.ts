@@ -53,13 +53,13 @@ describe('the queue’s words', () => {
       [
         { state: 'paused', why: 'site-access' },
         'needs-you',
-        'fillfree can’t work on careers.northwind.example yet. That’s your call.',
+        'Allow fillfree on careers.northwind.example?',
       ],
       // Where the run went on to another site's page, that's the site it names.
       [
         { state: 'paused', why: 'site-access', site: 'https://apply.harbourworks.example/form' },
         'needs-you',
-        'fillfree can’t work on apply.harbourworks.example yet. That’s your call.',
+        'Allow fillfree on apply.harbourworks.example?',
       ],
       [
         {
@@ -147,6 +147,22 @@ describe('the queue’s words', () => {
       [{ state: 'ended', why: 'sent' }, 'done', 'Sent.'],
       [{ state: 'ended', why: 'refused' }, 'done', 'Skipped. LinkedIn jobs stay hands-on.'],
       [{ state: 'ended', why: 'skipped' }, 'done', 'Skipped.'],
+      // Skipped where the person didn't allow its site, naming the site: its own, or the one the
+      // run went on to (SPEC 2.7).
+      [
+        { state: 'ended', why: 'not-allowed' },
+        'done',
+        'Skipped. You didn’t allow fillfree on careers.northwind.example.',
+      ],
+      [
+        {
+          state: 'ended',
+          why: 'not-allowed',
+          site: 'https://apply.harbourworks.example:8443/form',
+        },
+        'done',
+        'Skipped. You didn’t allow fillfree on apply.harbourworks.example:8443.',
+      ],
       [{ state: 'ended', why: 'you-sent' }, 'done', 'You sent it.'],
       [{ state: 'ended', why: 'cancelled' }, 'done', 'Over.'],
     ];

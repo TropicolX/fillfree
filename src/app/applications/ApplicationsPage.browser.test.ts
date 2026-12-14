@@ -17,7 +17,7 @@ import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
 import type { Standing } from '../../bank/standing';
 import type { StartAsking } from './BeforeStart';
-import type { QueueActions } from './queue-actions';
+import { SkipUnkept, type QueueActions } from './queue-actions';
 import type { Field } from '../../page/snapshot/fields';
 import type { OwnAsked, StartAsks } from './start-questions';
 import type { QueueControl } from './queue-control';
@@ -79,7 +79,7 @@ function goingOn({
 }: {
   tabThere?: boolean | 'fails';
   tabCloses?: boolean;
-  allowed?: boolean;
+  allowed?: boolean | 'skip-fails';
   choosing?: 'kept' | 'fails';
 } = {}) {
   const asked: string[] = [];
@@ -97,7 +97,10 @@ function goingOn({
     sent: (item) => Promise.resolve(asked.push(`sent ${item.title}`)),
     allow: (item) => {
       asked.push(`allow ${item.title}`);
-      return Promise.resolve(allowed);
+      // A no, and the skip after it not kept.
+      return allowed === 'skip-fails'
+        ? Promise.reject(new SkipUnkept(new Error('The database is closed.')))
+        : Promise.resolve(allowed);
     },
     chooseNoAi: (item, choice) => {
       asked.push(`${choice} at ${item.title}`);
@@ -495,8 +498,59 @@ describe('the Applications page', () => {
     await expect.element(carryOn).toBeEnabled();
   });
 
-  it('asks to allow the site an application paused at, and offers it again where the person says no', async () => {
+  // SPEC 2.7: "If the user says no, fillfree skips that job and logs why in plain words."
+  it('asks to allow the site an application paused at by its name, and shows it skipped under Done, naming it, where the person says no', async () => {
     const { actions, asked } = goingOn({ allowed: false });
+    const site = 'https://apply.harbourworks.example/form';
+    let lined = [queued('1', 'Harbour Pilot', { state: 'paused', why: 'site-access', site })];
+    const told = new Set<() => void>();
+    const queue: Live<readonly Lined[] | undefined> = {
+      subscribe: (tell) => {
+        told.add(tell);
+        return () => told.delete(tell);
+      },
+      value: () => lined,
+    };
+    const host = document.createElement('main');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(ApplicationsPage, {
+          queue,
+          board: fixed<readonly Card[]>([]),
+          application: () => fixed<Reading>(undefined),
+          moving: unmoved,
+          changes: unchanged,
+          control: switching({ on: true }).control,
+          actions,
+          asking: askingOf().asking,
+          now: () => NOW,
+        }),
+      );
+    });
+    await expect
+      .element(page.getByText('Allow fillfree on apply.harbourworks.example?'))
+      .toBeVisible();
+
+    await page.getByRole('button', { name: 'Allow it: Harbour Pilot' }).click();
+    expect(asked).toEqual(['allow Harbour Pilot']);
+
+    // The queue, read again, has it skipped there.
+    lined = [
+      queued('1', 'Harbour Pilot', { state: 'ended', why: 'not-allowed', site, updatedAt: 2 }),
+    ];
+    for (const tell of told) tell();
+    const done = page.getByRole('region', { name: /^Done/ });
+    await expect
+      .element(done.getByText('Skipped. You didn’t allow fillfree on apply.harbourworks.example.'))
+      .toBeVisible();
+    expect(page.getByRole('button', { name: 'Allow it: Harbour Pilot' }).elements()).toHaveLength(
+      0,
+    );
+  });
+
+  it('says the skip didn’t take where the person says no to a site and it couldn’t be kept, asking again', async () => {
     show(
       [
         queued('1', 'Harbour Pilot', {
@@ -506,24 +560,16 @@ describe('the Applications page', () => {
         }),
       ],
       undefined,
-      actions,
+      goingOn({ allowed: 'skip-fails' }).actions,
     );
-    await expect
-      .element(
-        page.getByText('fillfree can’t work on apply.harbourworks.example yet. That’s your call.'),
-      )
-      .toBeVisible();
 
     await page.getByRole('button', { name: 'Allow it: Harbour Pilot' }).click();
 
-    expect(asked).toEqual(['allow Harbour Pilot']);
-    // Not allowed, it's as it was: to allow, or to skip.
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Couldn’t skip it. Try again.');
+    await expectReportIt('E123', 'applications');
     await expect
       .element(page.getByRole('button', { name: 'Allow it: Harbour Pilot' }))
       .toBeEnabled();
-    await expect
-      .element(page.getByRole('button', { name: 'Skip it: Harbour Pilot' }))
-      .toBeVisible();
   });
 
   it('lets the person say they sent one that was ready for them, and offers it on no other', async () => {

@@ -112,6 +112,10 @@ const NOT_ERRORS = new Map([
     'the agent’s run after they said no when the browser asked to allow its site: their call',
   ],
   [
+    'Skipped. You didn’t allow fillfree on ….',
+    'a skipped job’s line after they said no when the browser asked to allow its site: their call',
+  ],
+  [
     'It’s fine if it went wrong. How you handled it is the point.',
     'the story card’s nudge to tell a story that went wrong',
   ],

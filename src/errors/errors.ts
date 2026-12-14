@@ -139,7 +139,8 @@ export const ERRORS = {
   },
   skipUnkept: {
     code: 'E123',
-    cause: 'Skipping a queued application couldn’t be saved to the queue.',
+    cause:
+      'Skipping a queued application couldn’t be saved to the queue, from “Skip it” or after a no from “Allow it”.',
     words: 'Couldn’t skip it. Try again.',
   },
   noAiChoiceUnkept: {

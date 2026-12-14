@@ -5,7 +5,7 @@ import type { QueueItem } from '../../queue/item';
 import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import styles from './applications.module.css';
-import type { QueueActions } from './queue-actions';
+import { SkipUnkept, type QueueActions } from './queue-actions';
 import { readyToSend, wayOn } from './queue-words';
 
 /*
@@ -91,16 +91,16 @@ export function QueueWays({ item, actions }: { item: QueueItem; actions: QueueAc
           onClick={() => {
             setFailed(undefined);
             setCarrying(true);
-            // Done, the row moves on to "Up next" as the queue is read again. A site the person
-            // didn't allow leaves it as it was, to allow or skip.
+            // Done, the row moves on to "Up next" as the queue is read again; at a site the person
+            // didn't allow, to "Done", skipped.
             const going = on === 'Allow it' ? actions.allow(item) : actions.carryOn(item);
             going.then(
               (went) => {
                 if (went === false) setCarrying(false);
               },
-              () => {
+              (error: unknown) => {
                 setCarrying(false);
-                setFailed('carry-on');
+                setFailed(error instanceof SkipUnkept ? 'skip' : 'carry-on');
               },
             );
           }}

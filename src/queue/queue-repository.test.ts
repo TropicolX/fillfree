@@ -83,6 +83,26 @@ describe('the agent’s queue', () => {
     expect(ended).not.toHaveProperty('windowId');
   });
 
+  it('ends one paused at a site, skipped where it wasn’t allowed, with that site kept and no other', async () => {
+    const { queue: kept } = queue();
+    const [first, second] = await kept.add([application(1), application(2)]);
+    if (first === undefined || second === undefined) throw new Error('Nothing was added.');
+    const site = 'https://apply.harbourworks.example/form';
+    await kept.start(first.id, { tabId: 41, windowId: 7 }, 5_000);
+    await kept.pause(first.id, 'site-access', { site });
+    await kept.start(second.id, { tabId: 42, windowId: 7 }, 5_001);
+    await kept.pause(second.id, 'site-access', { site });
+
+    await kept.end(first.id, 'not-allowed', { site });
+    await kept.end(second.id, 'skipped');
+
+    const ended = await kept.inState('ended');
+    expect(ended.find(({ id }) => id === first.id)).toMatchObject({ why: 'not-allowed', site });
+    const skipped = ended.find(({ id }) => id === second.id);
+    expect(skipped).toMatchObject({ why: 'skipped' });
+    expect(skipped).not.toHaveProperty('site');
+  });
+
   it('runs a paused one again with why it paused gone, and when it first started kept', async () => {
     const { queue: kept } = queue();
     const [only] = await kept.add([application(1)]);

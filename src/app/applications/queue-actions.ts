@@ -25,7 +25,9 @@ export interface QueueActions {
   carryOn: (item: QueueItem) => Promise<unknown>;
   /**
    * Asks the browser to let fillfree work on the site it paused at, and carries it on where the
-   * person says yes. Says whether they did. Called straight from the press (SPEC 2.7).
+   * person says yes; where they say no, it's skipped as `not-allowed`, keeping the site, its tab
+   * closed as a skip's is (SPEC 2.7). Says whether they said yes. Called straight from the press.
+   * Where that skip isn't kept, it fails with `SkipUnkept`, so the row says the skip didn't take.
    */
   allow: (item: QueueItem) => Promise<boolean>;
   /**
@@ -39,6 +41,14 @@ export interface QueueActions {
    * own answers, and it's theirs to finish in its tab.
    */
   chooseNoAi: (item: QueueItem, choice: NoAiChoice) => Promise<unknown>;
+}
+
+/** Where the person said no to a site and the skip that follows wasn't kept: it still asks. */
+export class SkipUnkept extends Error {
+  override name = 'SkipUnkept';
+  constructor(cause: unknown) {
+    super('The skip after a no to a site couldn’t be kept.', { cause });
+  }
 }
 
 /** The browser's windows and tabs, as far as these go. */
@@ -72,6 +82,12 @@ export function queueActions(
   const closing = async (item: QueueItem) => {
     const place = await placeOf(item);
     return place === undefined || place.moved ? undefined : place.tabId;
+  };
+  /** Over as skipped, for that reason, its tab closed where it's the queue's. */
+  const skipped = async (item: QueueItem, why: string, kept: { site?: string } = {}) => {
+    const tabId = await closing(item);
+    await queue.end(item.id, why, kept);
+    if (tabId !== undefined) await browser.close(tabId).catch(() => undefined);
   };
   const carryOn = (item: QueueItem) => {
     const waiting = queue.carryOn(item.id);
@@ -107,12 +123,14 @@ export function queueActions(
     allow: (item) =>
       request(item.site ?? item.address).then(async (allowed) => {
         if (allowed) await carryOn(item);
+        else
+          await skipped(item, 'not-allowed', { site: item.site ?? item.address }).catch(
+            (cause: unknown) => {
+              throw new SkipUnkept(cause);
+            },
+          );
         return allowed;
       }),
-    skip: async (item) => {
-      const tabId = await closing(item);
-      await queue.end(item.id, 'skipped');
-      if (tabId !== undefined) await browser.close(tabId).catch(() => undefined);
-    },
+    skip: (item) => skipped(item, 'skipped'),
   };
 }

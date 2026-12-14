@@ -53,7 +53,10 @@ export function doneNotice(items: readonly QueueItem[]): Notice | undefined {
     (item) => item.state === 'paused' && queueWords(item, 0).group === 'needs-you',
   );
   const linkedIn = count(({ state, why }) => state === 'ended' && why === 'refused');
-  const skipped = count(({ state, why }) => state === 'ended' && why === 'skipped');
+  // A site they didn't allow skips it too (SPEC 2.7).
+  const skipped = count(
+    ({ state, why }) => state === 'ended' && (why === 'skipped' || why === 'not-allowed'),
+  );
   const said = [
     sent > 0 ? `${sent.toLocaleString()} sent.` : '',
     ready > 0 ? `${counted(ready, 'is', 'are')} ready for you to submit.` : '',

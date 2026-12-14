@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { QueueItem } from '../../queue/item';
-import { queueActions, type ActionsBrowser } from './queue-actions';
+import { queueActions, SkipUnkept, type ActionsBrowser } from './queue-actions';
 
 /* The person's ways on with a queued application, over stand-ins for the queue and the browser. */
 
@@ -23,7 +23,8 @@ const paused = (tabId: number | undefined) =>
 function standIns({
   allowed = true,
   marking = 'kept',
-}: { allowed?: boolean; marking?: 'kept' | 'fails' } = {}) {
+  ending = 'kept',
+}: { allowed?: boolean; marking?: 'kept' | 'fails'; ending?: 'kept' | 'fails' } = {}) {
   const did: string[] = [];
   const tabs = new Map([
     [41, 7],
@@ -37,7 +38,12 @@ function standIns({
     close: (tabId) => Promise.resolve(did.push(`closed tab ${String(tabId)}`)),
   };
   const queue = {
-    end: (id: string, why: string) => Promise.resolve(did.push(`${id} ${why}`)),
+    end: (id: string, why: string, kept: { site?: string } = {}) =>
+      ending === 'fails'
+        ? Promise.reject(new Error('The database is closed.'))
+        : Promise.resolve(
+            did.push(`${id} ${why}${kept.site === undefined ? '' : ` at ${kept.site}`}`),
+          ),
     carryOn: (id: string) => Promise.resolve(did.push(`${id} carried on`)),
     chooseNoAi: (id: string, choice: string) => Promise.resolve(did.push(`${id} chose ${choice}`)),
   };
@@ -123,12 +129,49 @@ describe('the ways on with a queued application', () => {
     });
   });
 
-  it('leaves it as it was where the person doesn’t allow the site, asking for its own page where it names none', async () => {
+  // SPEC 2.7: "If the user says no, fillfree skips that job and logs why in plain words."
+  it('skips it where the person doesn’t allow the site, keeping which, and closes its tab as a skip does', async () => {
+    const { actions, did } = standIns({ allowed: false });
+    const atSite = QueueItem.parse({
+      ...paused(41),
+      why: 'site-access',
+      site: 'https://apply.harbourworks.example/form',
+    });
+
+    expect(await actions.allow(atSite)).toBe(false);
+
+    expect(did).toEqual([
+      'asked to allow apply.harbourworks.example',
+      'q1 not-allowed at https://apply.harbourworks.example/form',
+      'closed tab 41',
+    ]);
+  });
+
+  it('fails as a skip that didn’t take where the person says no and the queue can’t keep it', async () => {
+    const { actions, did } = standIns({ allowed: false, ending: 'fails' });
+    const atSite = QueueItem.parse({
+      ...paused(41),
+      why: 'site-access',
+      site: 'https://apply.harbourworks.example/form',
+    });
+
+    await expect(actions.allow(atSite)).rejects.toBeInstanceOf(SkipUnkept);
+
+    // Still the queue's, paused at the site: its tab stays.
+    expect(did).toEqual(['asked to allow apply.harbourworks.example']);
+  });
+
+  it('asks for its own page where it names no other site, and keeps that where it’s not allowed', async () => {
     const { actions, did } = standIns({ allowed: false });
 
-    expect(await actions.allow(QueueItem.parse({ ...paused(41), why: 'site-access' }))).toBe(false);
+    expect(await actions.allow(QueueItem.parse({ ...paused(undefined), why: 'site-access' }))).toBe(
+      false,
+    );
 
-    expect(did).toEqual(['asked to allow job-boards.greenhouse.io']);
+    expect(did).toEqual([
+      'asked to allow job-boards.greenhouse.io',
+      'q1 not-allowed at https://job-boards.greenhouse.io/northwind/jobs/7',
+    ]);
   });
 
   it('keeps a choice where an employer asks for no AI for its company first, and goes on only with their AI', async () => {

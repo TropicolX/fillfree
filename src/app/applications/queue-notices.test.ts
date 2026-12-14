@@ -58,6 +58,19 @@ describe('the queue’s notifications', () => {
     });
   });
 
+  it('counts one skipped at a site the person didn’t allow with the ones they skipped', () => {
+    const notice = doneNotice([
+      row('Cargo Lead', { state: 'ended', why: 'skipped' }),
+      row('Quay Supervisor', {
+        state: 'ended',
+        why: 'not-allowed',
+        site: 'https://apply.harbourworks.example/form',
+      }),
+    ]);
+
+    expect(notice?.message).toBe('You skipped 2.');
+  });
+
   it('tells once the queue is held, every free AI’s allowance used up, and when it carries on', () => {
     expect(heldNotice(new Date(2026, 11, 3, 1, 0).getTime())).toEqual({
       title: 'Your queue is waiting',
