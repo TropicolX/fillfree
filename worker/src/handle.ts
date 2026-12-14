@@ -1,11 +1,13 @@
+import { answerFont, FONTS } from './fonts';
 import { versionName } from './names';
+import { answerPage } from './page';
 import { answerTotals } from './public';
 import { readReport } from './report';
 
 /*
  * fillfree's one server (SPEC 2.9). It takes an install's report and adds it to the day's totals,
  * and keeps nothing else: no report, and no address. It reads no header but the body's type, and
- * logs nothing. It serves the running totals for anyone to read.
+ * logs nothing. It serves the running totals for anyone to read, as JSON and as a page.
  */
 
 export interface Env {
@@ -85,6 +87,18 @@ async function atReport(request: Request, env: Env, now: Date): Promise<Response
   return take(request, env, now);
 }
 
+type Read = (request: Request, env: Env, now: Date) => Promise<Response>;
+
+/** What's read at each address, with GET or HEAD: the page, the totals as JSON, and the fonts. */
+const READS = new Map<string, Read>([
+  ['/', (request, env, now) => answerPage(request, env.TOTALS, now)],
+  ['/totals.json', (request, env, now) => answerTotals(request, env.TOTALS, now, CORS)],
+  ...[...FONTS].map(([path, bytes]): [string, Read] => [
+    path,
+    () => Promise.resolve(answerFont(bytes)),
+  ]),
+]);
+
 /**
  * Answers a request at `now`: the day a report is added to, and the days the totals show, come
  * from it.
@@ -92,12 +106,11 @@ async function atReport(request: Request, env: Env, now: Date): Promise<Response
 export async function handle(request: Request, env: Env, now: Date): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === '/report') return atReport(request, env, now);
-  if (pathname === '/totals.json') {
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return answer(405, 'Read the totals with GET.', { Allow: 'GET, HEAD' });
-    }
-    const response = await answerTotals(request, env.TOTALS, now, CORS);
-    return request.method === 'HEAD' ? new Response(null, response) : response;
+  const read = READS.get(pathname);
+  if (read === undefined) return answer(404, 'Not found.');
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return answer(405, 'Read this with GET.', { Allow: 'GET, HEAD' });
   }
-  return answer(404, 'Not found.');
+  const response = await read(request, env, now);
+  return request.method === 'HEAD' ? new Response(null, response) : response;
 }

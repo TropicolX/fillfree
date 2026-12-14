@@ -36,6 +36,10 @@ The one server fillfree has: a Cloudflare Worker that takes an install's anonymo
 
 Every answer carries `Access-Control-Allow-Origin: *`, as the extension's pages send without a host permission and the totals are for anyone.
 
+## The page
+
+`GET /` serves the same totals as a page: what was counted since the first report, each of the last 30 days, and the counts by site, setup step, error code, browser, system and version. It says the numbers are as installs reported them. The page is drawn whole by the Worker, runs no script, and follows the system's light or dark mode. It uses the extension's design tokens (`src/ui/tokens.css` and `src/ui/base.css`, read as text) and its two typefaces, Bricolage Grotesque and Inter under the SIL Open Font License 1.1, which the Worker serves at `/fonts/display.woff2` and `/fonts/text.woff2`. Like the JSON, the page is kept in the edge's cache for five minutes.
+
 ## Checks
 
 The Worker is a package of its own, so the extension's install doesn't carry the Workers runtime. From this folder:
@@ -47,3 +51,12 @@ pnpm test        # in the Workers runtime, over a local D1 database
 ```
 
 The extension's unit tests check that every name it counts is one `src/names.ts` takes.
+
+To see the page, run the Worker locally over a local database. Wrangler needs Node.js 22.19 or later:
+
+```sh
+pnpm exec wrangler d1 migrations apply fillfree-totals --local
+pnpm exec wrangler dev --local   # then open http://localhost:8787/
+```
+
+The local database and cache are kept in `.wrangler/`, which git ignores.

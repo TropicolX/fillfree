@@ -5,6 +5,12 @@
   "compatibility_date": "2026-12-01",
   // Logs stay off: nothing about a request is kept, here or in Cloudflare.
   "observability": { "enabled": false },
+  // The page's stylesheets and font files, taken in whole: the text of each stylesheet, and the
+  // bytes of each font (src/modules.d.ts).
+  "rules": [
+    { "type": "Text", "globs": ["**/*.css"], "fallthrough": false },
+    { "type": "Data", "globs": ["**/*.woff2"], "fallthrough": false },
+  ],
   "d1_databases": [
     {
       "binding": "TOTALS",
