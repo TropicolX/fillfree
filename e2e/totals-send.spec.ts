@@ -22,7 +22,9 @@ const builtAs = (name: string) => resolve(ROOT, `.output/${name}/chrome-mv3`);
 
 /**
  * Builds fillfree for Chrome as `name`, in `.output/<name>`, sending to the stand-in, and with
- * the totals off from install where `off`.
+ * the totals off from install where `off`. Both are set here, over anything in this shell or an
+ * env file, and so is a production build: WXT sets `NODE_ENV` to the mode where nothing has, and
+ * React builds as production only for "production".
  */
 async function build(name: string, off: boolean): Promise<void> {
   const script = `const { build } = await import('wxt');
@@ -32,8 +34,9 @@ async function build(name: string, off: boolean): Promise<void> {
     maxBuffer: 16 * 1024 * 1024,
     env: {
       ...process.env,
+      NODE_ENV: 'production',
       WXT_TOTALS_ADDRESS: STAND_IN,
-      ...(off ? { WXT_TOTALS_OFF: 'true' } : {}),
+      WXT_TOTALS_OFF: off ? 'true' : 'false',
     },
   });
 }
