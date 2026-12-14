@@ -160,7 +160,7 @@ describe('settings’ “Sites fillfree may use”', () => {
       .element(cameWith().nth(9))
       .toHaveTextContent('myworkdayjobs.comApplying on Workday');
     await expect
-      .element(page.getByRole('button', { name: /^Allow .* again$/ }))
+      .element(page.getByRole('button', { name: /^Allow again: / }))
       .not.toBeInTheDocument();
 
     await userEvent.click(page.getByRole('button', { name: 'Hide them' }));

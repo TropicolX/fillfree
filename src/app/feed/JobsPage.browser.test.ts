@@ -287,7 +287,7 @@ describe('the feed’s page', () => {
     await expect.element(rows().nth(1)).toMatchTextContent(/In your queue/);
     for (const row of [rows().nth(2), rows().nth(3)]) {
       await expect
-        .element(row.getByRole('button', { name: /to your queue/ }))
+        .element(row.getByRole('button', { name: /^Add to queue: / }))
         .not.toBeInTheDocument();
       await expect.element(row).not.toMatchTextContent(/In your queue/);
     }
