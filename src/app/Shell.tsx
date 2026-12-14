@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { AskCard } from '../asks/AskCard';
 import type { RailAsk } from '../asks/rail-ask';
 import { ShownAt } from '../errors/Failure';
@@ -70,15 +71,15 @@ export function Shell({
                     href={hrefOf(page)}
                     className={styles['link']}
                     aria-current={page === route ? 'page' : undefined}
-                    {...(count > 0
-                      ? { 'aria-label': `${TITLES[page]}, ${count.toLocaleString()} new` }
-                      : {})}
                   >
                     {TITLES[page]}
+                    {/* Named from what it shows, count and all, so a voice press of the
+                        words on screen finds it (WCAG 2.5.3): "Jobs 12 new", "Jobs 99+ new". */}
                     {count > 0 && (
-                      <span className={styles['count']} aria-hidden="true">
-                        {shownCount(count)}
-                      </span>
+                      <>
+                        <span className={styles['count']}>{shownCount(count)}</span>
+                        <VisuallyHidden elementType="span">new</VisuallyHidden>
+                      </>
                     )}
                   </a>
                 </li>

@@ -66,17 +66,21 @@ function show(fresh: NewJobs, at: Route = 'applications', coded = false) {
 }
 
 const jobs = () => page.getByRole('navigation').getByRole('link', { name: /^Jobs/ });
+/** The count shown beside "Jobs": the pill, the link's first element. */
+const shownBeside = () => jobs().element().firstElementChild?.textContent;
 
 describe('the rail’s new jobs', () => {
   it('counts them beside “Jobs”, and says so in its name', async () => {
     const { fresh, set } = counting(12);
     show(fresh);
 
-    await expect.element(jobs()).toHaveAccessibleName('Jobs, 12 new');
-    await expect.element(jobs()).toHaveTextContent('Jobs12');
+    await expect.element(jobs()).toHaveAccessibleName('Jobs 12 new');
+    await expect.poll(shownBeside).toBe('12');
+    // Named from what it shows, so its name holds the words on screen (WCAG 2.5.3).
+    expect(jobs().element().hasAttribute('aria-label')).toBe(false);
     set(1_204);
-    await expect.element(jobs()).toHaveAccessibleName('Jobs, 1,204 new');
-    await expect.element(jobs()).toHaveTextContent('Jobs99+');
+    await expect.element(jobs()).toHaveAccessibleName('Jobs 99+ new');
+    await expect.poll(shownBeside).toBe('99+');
     set(0);
     await expect.element(jobs()).toHaveAccessibleName('Jobs');
     expect(jobs().element().textContent).toBe('Jobs');
