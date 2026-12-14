@@ -65,7 +65,7 @@ function drafts(
 }
 
 describe('a queued run’s drafts', () => {
-  it('writes an open question from the entry that fits it, as the side panel’s draft is', async () => {
+  it('writes an open question from the entry that fits it, as the side panel’s draft is, naming it', async () => {
     const rota = story('I swapped the ferry rota round in a day when two crews were off sick.');
     const { write, asked } = drafts([rota]);
 
@@ -77,7 +77,8 @@ describe('a queued run’s drafts', () => {
       AT,
     );
 
-    expect(written).toEqual([{ id: 'q1', words: `Written: ${rota.words}` }]);
+    // With the story it told, for the bank to note the application on once it's in the page.
+    expect(written).toEqual([{ id: 'q1', words: `Written: ${rota.words}`, from: rota.id }]);
     // Nothing covers the salary, and nothing is asked of their AI for it.
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({
@@ -102,8 +103,8 @@ describe('a queued run’s drafts', () => {
         AT,
       ),
     ).toEqual([
-      { id: 'q1', words: `Written: ${howIWork.words}` },
-      { id: 'q2', words: `Written: ${howIWork.words}` },
+      { id: 'q1', words: `Written: ${howIWork.words}`, from: howIWork.id },
+      { id: 'q2', words: `Written: ${howIWork.words}`, from: howIWork.id },
     ]);
   });
 
@@ -160,7 +161,7 @@ describe('a queued run’s drafts', () => {
     });
 
     expect(await write([{ id: 'q1', question: ADAPT }], `${AT}/step-2`)).toEqual([
-      { id: 'q1', words: `Written: ${fog.words}` },
+      { id: 'q1', words: `Written: ${fog.words}`, from: fog.id },
     ]);
     expect(asked.map(({ entry }) => entry.id)).toEqual([fog.id]);
     expect(kept).toEqual([{ question: ADAPT, entryId: fog.id }]);

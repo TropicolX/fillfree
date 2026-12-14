@@ -78,6 +78,12 @@ export interface Driving {
     signal?: AbortSignal,
   ) => Promise<readonly Drafted[]>;
   /**
+   * Notes the bank entry a draft code put on the page was written from, by the question it
+   * answers: so the entry can name the application once its record is kept (SPEC 4.14). A draft
+   * that didn't go in notes nothing.
+   */
+  filledFrom?: (filled: { question: string; entryId: string }) => Promise<unknown>;
+  /**
    * Picks the closed questions on the page at an address that the person's resume answers, on
    * their AI, for code to fill before the model's turn: the choices for each, by its field. A
    * question it leaves is the person's, never the model's. Nothing where their AI couldn't be
@@ -115,10 +121,11 @@ export interface OpenAsked {
   hint?: string;
 }
 
-/** The words written for an open question, by its field. */
+/** The words written for an open question, by its field, and the bank entry they told. */
 export interface Drafted {
   id: string;
   words: string;
+  from?: string;
 }
 
 /** A question the form asked, the answer it held, and where that came from, where it's known. */
@@ -378,6 +385,7 @@ export function drivenPage({
   navigate,
   answeredAt,
   drafts,
+  filledFrom,
   picks,
   jobsLike,
   asks,
@@ -748,14 +756,19 @@ export function drivenPage({
               });
               if (open.length === 0) return { done: true };
               const leftover = leftoverFor(known);
-              for (const { id, words } of await drafts(open, readAt, signal)) {
+              for (const { id, words, from } of await drafts(open, readAt, signal)) {
                 if (signal?.aborted === true) break;
                 const field = fields.find((each) => each.id === id);
                 if (field === undefined) continue;
                 const fit: Fit = { kind: 'text', text: words, sure: false };
                 // Never another company they're applying to, in words typed as theirs (SPEC 4.14).
                 if (leftoverTyped(field, fit, leftover).length > 0) continue;
-                if ((await form.fill(id, fit)).done) filled += 1;
+                if (!(await form.fill(id, fit)).done) continue;
+                filled += 1;
+                const question = open.find((each) => each.id === id)?.question;
+                if (from !== undefined && question !== undefined) {
+                  await filledFrom?.({ question, entryId: from }).catch(() => undefined);
+                }
               }
               return { done: true };
             });

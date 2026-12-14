@@ -340,6 +340,34 @@ describe('the agent’s queue', () => {
     expect((await kept.get(second.id))?.storiesUsed).toBeUndefined();
   });
 
+  it('keeps the entry each draft put in was written from, one to a question, as it carries on and ends', async () => {
+    const { queue: kept } = queue();
+    const [first, second] = await kept.add([application(1), application(2)]);
+    if (first === undefined || second === undefined) throw new Error('Nothing was added.');
+    const ADAPT = 'Tell us about a time you had to adapt quickly.';
+
+    await kept.entryUsed(first.id, { question: ADAPT, entryId: 'story-rota' });
+    await kept.entryUsed(first.id, {
+      question: 'What’s your working style?',
+      entryId: 'note-plan',
+    });
+    await kept.entryUsed(first.id, {
+      question: 'tell us about a time you had to adapt quickly',
+      entryId: 'story-drill',
+    });
+    await kept.start(first.id, { tabId: 41, windowId: 7 }, 5_000);
+    await kept.pause(first.id, 'ready-to-submit');
+    await kept.carryOn(first.id);
+    await kept.end(first.id, 'sent');
+
+    // The latest for a question, whatever its shelf, kept till its record names them.
+    expect((await kept.get(first.id))?.entriesUsed).toEqual([
+      { question: 'What’s your working style?', entryId: 'note-plan' },
+      { question: 'tell us about a time you had to adapt quickly', entryId: 'story-drill' },
+    ]);
+    expect((await kept.get(second.id))?.entriesUsed).toBeUndefined();
+  });
+
   it('keeps a rate-limited one in its tab to run later, counting the times, and forgets it once over', async () => {
     const { queue: kept } = queue();
     const [only] = await kept.add([application(1)]);

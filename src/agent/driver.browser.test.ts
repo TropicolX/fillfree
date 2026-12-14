@@ -700,12 +700,13 @@ describe('the agent’s loop on a real page', () => {
     }
   });
 
-  it('fills the open questions written from what they told fillfree, as new words', async () => {
+  it('fills the open questions written from what they told fillfree, as new words, noting the entry each one put in told', async () => {
     const theirs = { applying: ['Harbour Ferries', 'Practice Studio'], worked: [] };
     const company = { name: 'Practice Studio', names: ['Practice Studio', 'practice-studio'] };
     show(lever);
     const where = lineTo(FRAME);
     const open: OpenAsked[] = [];
+    const noted: { question: string; entryId: string }[] = [];
     const driver = drivenPage({
       locate: () => Promise.resolve(where),
       answers: { ...PERSON, company, theirs },
@@ -714,11 +715,16 @@ describe('the agent’s loop on a real page', () => {
         open.push(...asked);
         const [water, more] = asked;
         return Promise.resolve([
-          { id: water?.id ?? '', words: 'I grew up on the crossing and swapped the rota there.' },
+          {
+            id: water?.id ?? '',
+            words: 'I grew up on the crossing and swapped the rota there.',
+            from: 'story-rota',
+          },
           // Words naming another company they're applying to never go in.
-          { id: more?.id ?? '', words: 'Harbour Ferries taught me the tides.' },
+          { id: more?.id ?? '', words: 'Harbour Ferries taught me the tides.', from: 'note-tides' },
         ]);
       },
+      filledFrom: (filled) => Promise.resolve(noted.push(filled)),
     });
     await driver.read();
     await driver.codeFirst();
@@ -734,6 +740,10 @@ describe('the agent’s loop on a real page', () => {
       newWords: true,
     });
     expect(elements.find(({ label }) => label === 'Additional information')?.value).toBeUndefined();
+    // Only the story that went in, for its entry to name the application: not the note left out.
+    expect(noted).toEqual([
+      { question: 'What draws you to working on the water?', entryId: 'story-rota' },
+    ]);
   });
 
   it('picks the page’s closed questions from the resume, as answers new to the form, each asked once a run', async () => {

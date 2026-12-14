@@ -96,6 +96,8 @@ export interface AgentDeps {
    * model's turn (`Driving.drafts`): a queued run's, as nobody's at the side panel to see a draft.
    */
   drafts?: Driving['drafts'];
+  /** Notes the bank entry each draft code put in was written from (`Driving.filledFrom`). */
+  filledFrom?: Driving['filledFrom'];
   /** The questions a queued run stops for, as nothing asked them before the start (`Driving`). */
   asks?: Driving['asks'];
   /**
@@ -132,6 +134,7 @@ export function agentServices({
   namesAt,
   answeredAt,
   drafts,
+  filledFrom,
   asks,
   noAi,
   log,
@@ -205,6 +208,7 @@ export function agentServices({
         ...(namesAt === undefined ? {} : { namesAt }),
         ...(answeredAt === undefined ? {} : { answeredAt }),
         ...(drafts === undefined ? {} : { drafts }),
+        ...(filledFrom === undefined ? {} : { filledFrom }),
         ...askedOfYourAi(given),
         ...(asks === undefined ? {} : { asks }),
         navigate: navigator(tabId),
