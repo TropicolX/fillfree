@@ -340,9 +340,12 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       world.earlier === 'unreadable'
         ? Promise.reject(new Error('The store can’t be read.'))
         : Promise.resolve(
-            world.earlier.map(([question, words, company]) =>
-              company === undefined ? { question, words } : { question, words, company },
-            ),
+            world.earlier.map(([question, words, company], index) => {
+              const entryId = `kept-${String(index + 1)}`;
+              return company === undefined
+                ? { question, words, entryId }
+                : { question, words, company, entryId };
+            }),
           ),
     stories: {
       asking: () =>

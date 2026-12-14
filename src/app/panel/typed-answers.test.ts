@@ -74,7 +74,9 @@ describe('the questions that were the person’s on a form', () => {
     };
 
     // Changed on the page, it's offered in place of the one kept.
-    expect(theirsIn([kept, saved])).toEqual([{ question: SPONSOR, topic: 'visa-sponsorship' }]);
+    expect(theirsIn([kept, saved])).toEqual([
+      { question: SPONSOR, topic: 'visa-sponsorship', put: 'No' },
+    ]);
   });
 
   it('leave out what a card’s answer wouldn’t be kept under: an assessment, a file, a tick, shared words', () => {
@@ -99,6 +101,25 @@ describe('the questions that were the person’s on a form', () => {
 
 describe('what’s offered of an application sent by hand', () => {
   const theirs = theirsIn([sponsor, why, start]);
+
+  it('leaves out what a kept answer put in, with this company’s name, and offers it changed', () => {
+    const swapped = 'I want to crew Harbourline’s night crossings.';
+    const kept: Step = {
+      field: field(WHY, { kind: 'longText' }),
+      topic: 'question',
+      by: 'code',
+      from: 'saved',
+      fit: { kind: 'text', text: swapped, sure: true },
+      kept: { company: 'Harbour Ferries' },
+    };
+    const before = [{ question: WHY, words: 'I want to crew Harbour Ferries’ night crossings.' }];
+
+    expect(typedIn(theirsIn([kept]), [{ question: WHY, answer: swapped }], before)).toEqual([]);
+    const changed = 'I want to crew the night crossings to the islands.';
+    expect(typedIn(theirsIn([kept]), [{ question: WHY, answer: changed }], before)).toEqual([
+      { question: WHY, topic: 'question', words: changed, last: before[0]?.words },
+    ]);
+  });
 
   it('is each answer it was sent with to a question of theirs, in the form’s order, trimmed', () => {
     const sent = [

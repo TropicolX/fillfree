@@ -4,7 +4,7 @@ import { wordsFor } from '../../companies/here';
 import { trackOf } from '../../questions/best-fit';
 import { namedOn } from '../../writing/people';
 import { jobsOf } from '../../writing/tense';
-import { plan } from '../../engine/plan';
+import { plan, type Step } from '../../engine/plan';
 import { runOn, stepsLeft } from '../../engine/run';
 import { answering } from './answering';
 import type { Desk } from './desk';
@@ -16,6 +16,7 @@ import { holding } from './holding';
 import { opening } from './opening';
 import { offering, type Typed } from './offering';
 import { placing } from './places';
+import { noteKeptFills } from './kept-fills';
 import { proposedOf } from './proposed';
 import type { Applying, NoAiHere, PanelServices, Seen, ToldHere } from './seen';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
@@ -534,12 +535,15 @@ export function createApplication({
     stopping = false;
     // The application as the run leaves it, step by step: while a run is on, nothing else is shown.
     let filling: Applying = { ...seen, run: { state: 'filling' }, undone: null };
+    const planned = filling.steps;
     // Counted by its site, as a report names it: one whose address isn't known is another site.
     const site = seen.site ?? 'another site';
     void totals?.count(`fills started: ${site}`);
     // What's filled on this visit already, by an earlier run stopped part way, say: not this run's.
     const earlier = seen.filled.length;
     inRun = true;
+    // What answers kept from earlier forms put in, to note in the application's record after.
+    const keptIn: Step[] = [];
     const stands = await alone(async () => {
       show(filling);
       const result = await runOn(formIn(filling.tabId, filling.frame), answers, {
@@ -558,6 +562,7 @@ export function createApplication({
         },
         onFilled: (step, value) => {
           desk.put.push([step.field.id, value]);
+          if (step.kept !== undefined) keptIn.push(step);
           filling = {
             ...filling,
             steps: filling.steps.map((each) =>
@@ -590,6 +595,7 @@ export function createApplication({
           ? { state: 'stopped', filled, total }
           : { state: 'filled', filled, total, yours },
       });
+      await noteKeptFills(desk.records, filling, keptIn, planned);
     }).finally(() => {
       inRun = false;
     });

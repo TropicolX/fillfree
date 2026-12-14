@@ -1,6 +1,7 @@
 import { sameAsked, type Kept } from '../../bank/kept';
 import type { CompanyHere } from '../../companies/here';
 import type { Topic } from '../../engine/classify';
+import { fitWords } from '../../engine/fit';
 import type { Step } from '../../engine/plan';
 import type { Answered } from '../../tracker/record';
 import { keptUnder } from './cards';
@@ -16,6 +17,11 @@ import { keptUnder } from './cards';
 export interface Theirs {
   question: string;
   topic: Topic;
+  /**
+   * What "Fill it" puts in from an answer they kept from an earlier form, where one fills it: the
+   * kept words, with this company's name in place of the one they named.
+   */
+  put?: string;
 }
 
 /**
@@ -43,14 +49,19 @@ export function theirsIn(steps: readonly Step[]): Theirs[] {
       (step.by === 'code' && step.kept !== undefined);
     if (!theirs || step.field.kind === 'file') return [];
     const question = keptUnder(step, steps);
-    return question === undefined ? [] : [{ question, topic: step.topic }];
+    if (question === undefined) return [];
+    const { topic } = step;
+    return [
+      step.by === 'code' ? { question, topic, put: fitWords(step.fit) } : { question, topic },
+    ];
   });
 }
 
 /**
  * What's offered of an application sent by hand: each answer it held to a question of theirs, in
  * the form's order, once a question. Not one kept already in the same words, case, accents and
- * punctuation aside, as a card's answer is as it goes in.
+ * punctuation aside, as a card's answer is as it goes in, nor one that's what a kept answer put
+ * in here, this company's name and all.
  */
 export function typedIn(
   theirs: readonly Theirs[],
@@ -63,9 +74,11 @@ export function typedIn(
     const asked = theirs.find((each) => sameAsked(each.question, question));
     if (asked === undefined || words === '') continue;
     if (offered.some((each) => each.question === asked.question)) continue;
+    if (asked.put !== undefined && sameAsked(asked.put, words)) continue;
     const last = kept.find((each) => sameAsked(each.question, asked.question))?.words;
     if (last !== undefined && sameAsked(last, words)) continue;
-    offered.push({ ...asked, words, ...(last === undefined ? {} : { last }) });
+    const { question: under, topic } = asked;
+    offered.push({ question: under, topic, words, ...(last === undefined ? {} : { last }) });
   }
   return offered;
 }

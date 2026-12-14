@@ -94,9 +94,11 @@ test('with AI turned off, a why card’s taps make a sentence, the story card wo
   await first.panel.close();
   await first.job.close();
 
-  // Another posting: a story told on the story card, typed, with no facts for an AI to hear, and
-  // its question's card offering it as they told it.
+  // Another posting: the question the first asked too, put in by "Fill it" with what was answered
+  // there; then a story told on the story card, typed, with no facts for an AI to hear, and its
+  // question's card offering it as they told it.
   const second = await atTheCard(context, extensionId, GREENHOUSE_STORY, LED);
+  await expect(second.job.getByLabel(WHY)).toHaveValue(written);
   const { card } = second;
   await card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
   await card.getByRole('button', { name: 'Parcel' }).click();
@@ -109,12 +111,6 @@ test('with AI turned off, a why card’s taps make a sentence, the story card wo
   await expect(card.getByRole('textbox', { name: LED })).toHaveValue(told);
   await card.getByRole('button', { name: 'Fill it in' }).click();
   await expect(second.job.getByLabel(LED)).toHaveValue(told);
-
-  // The question the first posting asked too, with what was answered there in its box.
-  await expect(card.getByRole('heading')).toHaveText(WHY);
-  await expect(card.getByRole('textbox', { name: WHY })).toHaveValue(written);
-  await card.getByRole('button', { name: 'Fill it in' }).click();
-  await expect(second.job.getByLabel(WHY)).toHaveValue(written);
 
   expect((await siteSaw(second.job)).submissions).toBe(0);
   expect(asked).toEqual([]);

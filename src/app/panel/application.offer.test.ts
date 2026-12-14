@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import { Profile } from '../../profiles/profile';
-import { application, field, opened, panel, PERSON, settled } from './application-world';
+import { application, field, opened, panel, PERSON, settled, TITLE } from './application-world';
 import { cardNow } from './cards';
 
 /*
@@ -126,6 +126,14 @@ describe('an answer kept from an earlier form', () => {
     });
     await app.fill();
     expect(fields[2]?.value).toBe(swapped);
+    // In the application's record as it went in, and noted as a use of the answer kept.
+    expect(world.answersKept).toEqual([
+      {
+        application: { address, title: TITLE },
+        answered: { question: WATER, answer: swapped },
+        from: 'kept-1',
+      },
+    ]);
   });
 
   it('is offered on its card as it was where the company the form is for has no name known', async () => {
