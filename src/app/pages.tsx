@@ -33,6 +33,7 @@ import type { KeyChange } from './settings/ChangeKey';
 import type { HowYouWriteServices } from './settings/HowYouWrite';
 import type { NotAskedServices } from './settings/QuestionsNotAsked';
 import type { ReminderServices } from './settings/Reminders';
+import type { AnonymousTotalsServices } from './settings/AnonymousTotals';
 import type { SavedAnswersServices } from './settings/SavedAnswersSetting';
 import type { JobFeedServices } from './settings/JobFeed';
 import type { ModelChange } from './settings/ChangeModel';
@@ -110,6 +111,11 @@ export interface PageServices {
   employers: JobFeedServices;
   /** Whether next steps are reminded on their day, as settings' "Reminders" turns it. */
   reminders: ReminderServices;
+  /**
+   * The anonymous daily totals, as settings' "Anonymous totals" turns them and lists what was
+   * sent; none in a build that doesn't count them.
+   */
+  totals?: AnonymousTotalsServices;
   /** The calendars interviews are read from, as settings' "Calendars" adds and removes them. */
   calendars: Calendars;
   /** The sites fillfree may use, as settings lists them, each allowed one removable. */

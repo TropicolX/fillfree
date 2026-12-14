@@ -66,6 +66,28 @@ describe('the day’s totals', () => {
     expect(await db.totals.count()).toBe(0);
   });
 
+  it('turned off, drop the days not sent and keep the reports sent; on again, count from then', async () => {
+    const db = fresh();
+    const totals = new Totals(db, { now: () => LATE });
+    const sent = {
+      sentAt: LATE - 60_000,
+      report: { version: '0.1.0', browser: 'chrome', os: 'mac', counts: { offers: 1 } },
+    };
+    await db.sentReports.put(sent);
+    await db.totals.put({ day: '2026-12-12', counts: { interviews: 2 } });
+    await totals.count('offers');
+
+    await totals.turn(false);
+    expect(await new SettingsRepository(db).get('totalsOn')).toBe(false);
+    expect(await db.totals.count()).toBe(0);
+    expect(await db.sentReports.toArray()).toEqual([sent]);
+
+    await totals.turn(true);
+    expect(await db.totals.count()).toBe(0);
+    await totals.count('offers');
+    expect(await db.totals.toArray()).toEqual([{ day: '2026-12-13', counts: { offers: 1 } }]);
+  });
+
   it('count from install in Chrome’s and Edge’s builds, and nothing in Firefox’s', async () => {
     const db = fresh();
     for (const build of ['chrome', 'edge', 'firefox']) {

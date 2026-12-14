@@ -63,9 +63,9 @@ export interface SendOptions {
 
 /**
  * Sends the days before today as one report, while the totals are on. Taken, those days are
- * deleted and the report kept 30 days, with any older one deleted. Refused, they're dropped, as
- * they'd be refused again; not sent for any other reason, they're kept for the next try. Logs
- * why, and never throws.
+ * deleted and the report kept 30 days. Refused, they're dropped, as they'd be refused again; not
+ * sent for any other reason, they're kept for the next try. Each check, on or off, deletes the
+ * reports sent more than 30 days ago. Logs why, and never throws.
  */
 export async function sendTotals({
   db,
@@ -76,6 +76,7 @@ export async function sendTotals({
   now = Date.now,
 }: SendOptions): Promise<void> {
   try {
+    await forgetOld(db, now());
     if (!(await on())) return;
     const days = await db.totals.where('day').below(dayOf(now())).toArray();
     if (days.length === 0) return;
@@ -88,14 +89,9 @@ export async function sendTotals({
       body: JSON.stringify(report),
     });
     if (response.ok) {
-      const sentAt = now();
       await db.transaction('rw', db.totals, db.sentReports, async () => {
         await db.totals.bulkDelete(sent);
-        await db.sentReports.put(SentReport.parse({ sentAt, report }));
-        await db.sentReports
-          .where('sentAt')
-          .below(sentAt - KEPT_FOR)
-          .delete();
+        await db.sentReports.put(SentReport.parse({ sentAt: now(), report }));
       });
       return;
     }
@@ -109,6 +105,25 @@ export async function sendTotals({
   } catch (error) {
     logger.warn('Totals: the report wasn’t sent, so its days wait for the next', error);
   }
+}
+
+/**
+ * The reports this browser sent in the last 30 days, as settings lists them; any older ones are
+ * deleted first, so they're gone whether or not anything was sent since.
+ */
+export function reportsKept(db: AppDb, now: number): Promise<SentReport[]> {
+  return db.transaction('rw', db.sentReports, async () => {
+    await forgetOld(db, now);
+    return db.sentReports.toArray();
+  });
+}
+
+/** Deletes the reports sent more than 30 days before `now`. */
+async function forgetOld(db: AppDb, now: number): Promise<void> {
+  await db.sentReports
+    .where('sentAt')
+    .below(now - KEPT_FOR)
+    .delete();
 }
 
 /**

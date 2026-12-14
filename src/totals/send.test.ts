@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mostFor } from '../../worker/src/names';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
-import { LIVE_ADDRESS, type SendOptions, sendTotals, totalsAddress } from './send';
+import { LIVE_ADDRESS, reportsKept, type SendOptions, sendTotals, totalsAddress } from './send';
 import type { DayTotals } from './totals';
 
 /* Sending the day's totals, over a database of their own, a stand-in Worker and a set clock. */
@@ -219,6 +219,41 @@ describe('sending the totals', () => {
     expect((await db.sentReports.toArray()).map(({ sentAt }) => (NOW - sentAt) / DAY)).toEqual([
       30, 29, 0,
     ]);
+  });
+
+  it.each([
+    ['the totals are off', { on: () => Promise.resolve(false) }],
+    ['there’s nothing to send', {}],
+  ])('deletes the reports sent over 30 days ago at each check, though %s', async (_, options) => {
+    const db = fresh();
+    const report = { ...ABOUT, counts: { offers: 1 } };
+    await db.sentReports.bulkPut([
+      { sentAt: NOW - 31 * DAY, report },
+      { sentAt: NOW - 29 * DAY, report },
+    ]);
+    const stand = worker();
+
+    await send(db, { fetch: stand.fetch, ...options });
+
+    expect(stand.sent).toEqual([]);
+    expect((await db.sentReports.toArray()).map(({ sentAt }) => (NOW - sentAt) / DAY)).toEqual([
+      29,
+    ]);
+  });
+});
+
+describe('the reports kept', () => {
+  it('are those sent in the last 30 days, any older deleted as they’re read', async () => {
+    const db = fresh();
+    const report = { ...ABOUT, counts: { offers: 1 } };
+    const kept = [
+      { sentAt: NOW - 30 * DAY, report },
+      { sentAt: NOW - 2 * DAY, report },
+    ];
+    await db.sentReports.bulkPut([{ sentAt: NOW - 31 * DAY, report }, ...kept]);
+
+    expect(await reportsKept(db, NOW)).toEqual(kept);
+    expect(await db.sentReports.toArray()).toEqual(kept);
   });
 });
 
