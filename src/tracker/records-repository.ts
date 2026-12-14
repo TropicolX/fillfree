@@ -323,6 +323,15 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   }
 
   /**
+   * How many applications have gone out, as the day's totals count them (SPEC 2.9): sent by
+   * fillfree, moved on from Saved, sent by hand or added as sent, and not imported. The rating
+   * ask waits for a few (SPEC 4.16).
+   */
+  sentCount(): Promise<number> {
+    return this.table.filter(({ totalled }) => totalled?.sent === true).count();
+  }
+
+  /**
    * The person sent the application at a page themselves ("I sent it"): it stands as applied,
    * from now, sent by them, with the answers it was kept with, as "what you told them" (SPEC
    * 2.4). One already sent stays as it was, and a page with no record keeps none, as fillfree

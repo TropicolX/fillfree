@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ConnectionListSchema } from '../ai/connection';
+import { ASKS } from '../asks/asks';
 import { NO_AI_CHOICES } from '../companies/no-ai-choice';
 import { DAILY_CAP, DEFAULT_POLICY, MODES } from '../agent/policy';
 import { AT_ONCE } from '../queue/at-once';
@@ -70,6 +71,8 @@ const SETTINGS = {
   },
   /** OpenAI's "You're using your ChatGPT plan" shows after the first sign-in only. */
   chatGptPlanNoticeShown: { schema: z.boolean(), fallback: false },
+  /** The asks fillfree has made for itself, each shown once ever (SPEC 4.16). */
+  asksShown: { schema: z.array(z.enum(ASKS)), fallback: [] },
   /** The resume onboarding read, if any: its profile, counts and what's unsure (SPEC 4.1). */
   resumeImport: { schema: ResumeSummary.nullable(), fallback: null },
   /**
