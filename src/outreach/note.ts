@@ -1,9 +1,11 @@
 import { flat } from '../ai/backed';
 import { ProviderError } from '../ai/errors';
+import { findPlantedInstructions, type PlantedInstruction } from '../ai/planted-instructions';
 import { askedIn, heldFor } from '../letters/letter';
 import { flagsIn } from '../letters/held';
 import { withoutTellTales } from '../letters/tell-tales';
 import type { Profile } from '../profiles/profile';
+import { MOST_PLANTED } from '../tailoring/tailor';
 import type { Flag } from '../tailoring/traced';
 import type { Ask } from '../writing/rewrite';
 import { noteRequest, type NoteOf } from './note-request';
@@ -15,11 +17,15 @@ import { noteRequest, type NoteOf } from './note-request';
  * sign-off round it, so the names in it are always right. Nothing is kept: it's theirs to send.
  */
 
-/** A note as it's shown: its subject, the message whole, and what in it isn't true. */
+/**
+ * A note as it's shown: its subject, the message whole, what in it isn't true, and the lines of
+ * the posting it was written from that are written for an AI, which weren't followed.
+ */
 export interface Note {
   subject: string;
   message: string;
   flags: Flag[];
+  planted: PlantedInstruction[];
 }
 
 /** The longest subject kept: one far past eight words isn't a subject. */
@@ -63,5 +69,8 @@ export async function writeNote(of: NoteOf, name: string, ask: Ask): Promise<Not
   const flags = [...flagsIn(subject, held), ...flagsIn(kept, held)].filter(
     (flag, at, all) => all.findIndex(({ what }) => what === flag.what) === at,
   );
-  return { subject, message: messageOf(name, kept, of.profile), flags };
+  const planted = findPlantedInstructions([
+    { source: 'job posting', text: request.sent.posting },
+  ]).slice(0, MOST_PLANTED);
+  return { subject, message: messageOf(name, kept, of.profile), flags, planted };
 }

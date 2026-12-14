@@ -18,6 +18,7 @@ import { AddStory, WayOn } from '../documents/LetterAsk';
 import { connectWords, NONE_CAN, NOTHING_SENT } from '../documents/letter-words';
 import { askButton } from '../feed/read-words';
 import { hrefOf } from '../router';
+import { WrittenForAnAI } from '../WrittenForAnAI';
 import {
   COPY_MESSAGE,
   MESSAGE_COPIED,
@@ -418,7 +419,7 @@ function Written({
   onChange: (note: Note) => void;
   onClose: () => void;
 }) {
-  const { subject, message, flags } = note;
+  const { subject, message, flags, planted } = note;
   /** Whether the browser wouldn't copy it, said until a press copies it. */
   const [refused, setRefused] = useState(false);
   const copy = () => {
@@ -454,6 +455,7 @@ function Written({
         }}
       />
       <FlagList flags={standing(flags, `${subject}\n${message}`)} />
+      <WrittenForAnAI planted={planted} />
       {refused && <Failure error={ERRORS.noteNotCopied} className={styles['problem']} {...shown} />}
       {asked.words}
       <div className={styles['noteWays']}>
