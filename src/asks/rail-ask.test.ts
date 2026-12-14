@@ -98,6 +98,25 @@ describe('the rail’s ask', () => {
     expect((await settled(later)).showing).toBeUndefined();
   });
 
+  it('shows it in one dashboard only, where two read it as due at once', async () => {
+    const db = freshDb();
+    const settings = new SettingsRepository(db);
+    const records = new RecordsRepository(db);
+    await sent(records, 3);
+    const listings = { chrome: LISTING };
+    const one = railAsk({ settings, records, browser: 'chrome', listings });
+    const two = railAsk({ settings, records, browser: 'chrome', listings });
+
+    // Opened together, each reads nothing shown before either keeps it.
+    const stops = [one.subscribe(() => undefined), two.subscribe(() => undefined)];
+    const showing = () => [one.showing(), two.showing()].filter((each) => each !== undefined);
+    await expect.poll(showing).toHaveLength(1);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(showing()).toHaveLength(1);
+    expect(await settings.get('asksShown')).toEqual(['rating']);
+    for (const stop of stops) stop();
+  });
+
   it('shows nothing where the browser has no listing', async () => {
     const db = freshDb();
     const settings = new SettingsRepository(db);

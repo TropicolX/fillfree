@@ -52,7 +52,7 @@ export function railAsk({
   browser = whichBrowser(),
   listings = LISTINGS,
 }: {
-  settings: Pick<SettingsRepository, 'get' | 'set'>;
+  settings: Pick<SettingsRepository, 'get' | 'update'>;
   records: Pick<RecordsRepository, 'sentCount'>;
   browser?: Browser;
   listings?: Readonly<Partial<Record<Browser, string>>>;
@@ -68,17 +68,33 @@ export function railAsk({
   const tell = () => {
     for (const each of listeners) each();
   };
+  const show = (due: Showing) => {
+    showing = due;
+    tell();
+  };
   const check = () => {
     const now = read.value();
     if (showing !== undefined || now === undefined) return;
     const due = ratingDue({ ...now, shown: [...now.shown, ...shownHere] }, browser, listings);
     if (due === undefined) return;
-    showing = due;
+    // Taken here before it's kept, so a check while it's being kept doesn't take it again.
     shownHere.add(due.ask);
-    settings.set('asksShown', [...now.shown, due.ask]).catch((error: unknown) => {
-      logger.error('Asks: the rating ask couldn’t be kept as shown', error);
-    });
-    tell();
+    // Kept as shown in one transaction, and shown only by the dashboard that kept it, so two
+    // dashboards open as it falls due don't both show it.
+    let claimed = false;
+    settings
+      .update('asksShown', (current) => {
+        if (current.includes(due.ask)) return current;
+        claimed = true;
+        return [...current, due.ask];
+      })
+      .then(() => {
+        if (claimed) show(due);
+      })
+      .catch((error: unknown) => {
+        logger.error('Asks: the rating ask couldn’t be kept as shown', error);
+        show(due);
+      });
   };
   return {
     subscribe: (listener) => {
