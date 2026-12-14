@@ -1,6 +1,7 @@
 import type { Drafted, OpenAsked } from '../agent/driver';
 import type { BankEntry } from '../bank/entry';
 import type { Profile } from '../profiles/profile';
+import { trackOf } from '../questions/best-fit';
 import type { QuestionKind } from '../questions/kind-names';
 import { kindFromWording } from '../questions/kinds';
 import type { Asking } from '../questions/missing';
@@ -99,6 +100,7 @@ export function runDrafts(sources: RunDrafting) {
     const asking: Asking = {
       profileId: profile?.id ?? null,
       ...(sources.jobId === undefined ? {} : { jobId: sources.jobId }),
+      ...(profile === undefined ? {} : { track: trackOf(profile) }),
     };
     const theirs = fromOpenEntries(
       await sources.changes(asking.profileId).catch(() => []),

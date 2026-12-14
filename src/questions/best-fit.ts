@@ -1,12 +1,13 @@
 import { plain } from '../engine/fit';
+import type { Profile } from '../profiles/profile';
 import { COMMON } from './language';
 
 /*
  * The order a question's entries are tried in (SPEC 4.14: "fillfree picks the best fit"): the
  * one that shares most of its words first, however each is told ("automated" meets
- * "automation"), counting none of the words said all the time. Code's own reading, with no
- * model asked, so the order is the same every time: their AI still says whether a story
- * answers the question as it writes (the fit check).
+ * "automation"), counting none of the words said all the time, then the one that shares most of
+ * the profile's track. Code's own reading, with no model asked, so the order is the same every
+ * time: their AI still says whether a story answers the question as it writes (the fit check).
  */
 
 /** How much of a word is compared: its first letters, so "automated" meets "automation". */
@@ -83,14 +84,45 @@ export const fitOf = (question: string, entry: Kept): number =>
   sharedWords(question, keptText(entry));
 
 /**
- * Entries in the order a question's draft tries them: the one whose label, words and facts share
- * most of the question's words first, and newest first among those that share as many.
+ * A profile's track, as entries are picked to fit it (SPEC 4.14): the work it's for, in its name,
+ * headline, jobs' titles and skills. Never the places they worked, which every story told there
+ * shares.
  */
-export function byFit<Entry extends Kept>(question: string, entries: readonly Entry[]): Entry[] {
+export const trackOf = ({
+  name,
+  headline,
+  experience,
+  skills,
+}: Pick<Profile, 'name' | 'headline' | 'experience' | 'skills'>): string =>
+  [name, headline, ...experience.map(({ title }) => title), ...skills.map((skill) => skill.name)]
+    .filter((words) => words !== '')
+    .join('\n');
+
+/**
+ * Entries in the order a question's draft tries them: the one whose label, words and facts share
+ * most of the question's words first; among those that share as many, the one that shares most of
+ * the profile's `track` (`trackOf`), so the engineer profile's technical story comes before a
+ * writing one; and newest first among those. The question's words come first, as they say most
+ * that an entry answers it.
+ */
+export function byFit<Entry extends Kept>(
+  question: string,
+  entries: readonly Entry[],
+  track = '',
+): Entry[] {
   const asked = telling(question);
-  const shared = new Map(entries.map((entry) => [entry, sharing(asked, keptText(entry))]));
+  const theirs = telling(track);
+  const shared = new Map(
+    entries.map((entry) => {
+      const text = keptText(entry);
+      return [entry, { asked: sharing(asked, text), track: sharing(theirs, text) }];
+    }),
+  );
+  const of = (entry: Entry) => shared.get(entry) ?? { asked: 0, track: 0 };
   return [...entries].sort(
     (one, other) =>
-      (shared.get(other) ?? 0) - (shared.get(one) ?? 0) || other.createdAt - one.createdAt,
+      of(other).asked - of(one).asked ||
+      of(other).track - of(one).track ||
+      other.createdAt - one.createdAt,
   );
 }

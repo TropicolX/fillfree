@@ -5,6 +5,7 @@ import type { Ask } from '../writing/rewrite';
 import { jobsOf } from '../writing/tense';
 import { voiceFor, voiceLines } from '../writing/voice';
 import type { Answering, Told } from '../writing/write';
+import { trackOf } from './best-fit';
 import type { MadeUpPerson } from './made-up-people';
 import { SAMPLE_QUESTIONS, type SampleQuestion } from './sample-set';
 
@@ -47,7 +48,8 @@ export async function draftedFor(
   question: SampleQuestion,
   ask: Ask,
 ): Promise<Drafted> {
-  const fit = entriesFor(question.asked, bank, { profileId: profile.id }, question.kind);
+  const asking = { profileId: profile.id, track: trackOf(profile) };
+  const fit = entriesFor(question.asked, bank, asking, question.kind);
   const voice = voiceLines(voiceFor(profile, bank));
   const tried: Told[] = [];
   let entry = fit[0];
