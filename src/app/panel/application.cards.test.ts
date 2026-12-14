@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
-import { AT, application, field, opened, panel, settled } from './application-world';
+import { AT, TITLE, application, field, opened, panel, settled } from './application-world';
 import { cardNow, cardsFor } from './cards';
 
 /* The side panel asking what a form leaves for the person, a card a question. */
@@ -158,6 +158,30 @@ describe('an answer given on a card, kept for the next form', () => {
     expect(world.keptAnswers).toEqual([
       [SPONSORSHIP, 'No'],
       [WATER, 'The tides, mostly.'],
+    ]);
+  });
+
+  it('keeps each in its application’s record too, noting the entry that keeps it', async () => {
+    const fields = ASKED();
+    const { app, world } = panel(fields);
+    const address = 'https://jobs.example.com/practice-studio/apply/3';
+    world.beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields, address };
+    app.start();
+    await settled();
+    await app.fill();
+
+    await app.answer('e3', NO);
+    await app.answer('e5', '  The tides, mostly. ');
+
+    // The entry that keeps each names the application (SPEC 4.14), as a draft's does.
+    const at = { address, title: TITLE };
+    expect(world.answersKept).toEqual([
+      { application: at, answered: { question: SPONSORSHIP, answer: 'No' }, from: 'answer-1' },
+      {
+        application: at,
+        answered: { question: WATER, answer: 'The tides, mostly.' },
+        from: 'answer-2',
+      },
     ]);
   });
 

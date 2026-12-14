@@ -112,11 +112,12 @@ describe('a draft from the resume for now', () => {
     await made.app.writeDraft('e5');
     await made.app.fillDraft('e5', 'I swapped the ferry rota round.');
     await settled();
+    const at = { address: 'https://jobs.example/harbourline/deck-officer', title: TITLE };
+    const answered = { question: ROTA_QUESTION, answer: 'I swapped the ferry rota round.' };
     expect(made.world.answersKept).toEqual([
-      {
-        application: { address: 'https://jobs.example/harbourline/deck-officer', title: TITLE },
-        answered: { question: ROTA_QUESTION, answer: 'I swapped the ferry rota round.' },
-      },
+      { application: at, answered },
+      // The answer kept from it for the next form names the application, as a card's does.
+      { application: at, answered, from: 'answer-1' },
     ]);
   });
 

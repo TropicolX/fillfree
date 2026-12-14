@@ -12,6 +12,7 @@ export interface Desk {
   formIn: PanelServices['formIn'];
   keepResume: PanelServices['keepResume'];
   keepAnswer: PanelServices['keepAnswer'];
+  records: PanelServices['records'];
   now: () => Date;
   wait: (ms: number) => Promise<void>;
 

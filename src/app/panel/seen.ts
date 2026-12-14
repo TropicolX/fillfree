@@ -103,7 +103,7 @@ export interface PanelServices {
   keepResume?: (profileId: string, file: File) => Promise<unknown>;
   /**
    * Keeps an answer given on a card, under its question as the form words it, for the next form
-   * that asks the same (SPEC 4.2); left out where nothing is kept.
+   * that asks the same (SPEC 4.2): the bank entry that keeps it. Left out where nothing is kept.
    */
   keepAnswer?: (given: {
     question: string;
@@ -111,7 +111,7 @@ export interface PanelServices {
     words: string;
     /** Where the words name the company they were for, as they write it (`markedIn`). */
     company: string | null;
-  }) => Promise<unknown>;
+  }) => Promise<{ id: string }>;
   /**
    * The answers kept from earlier forms, each for the card of the question it answers to offer;
    * left out where nothing is kept.
@@ -222,9 +222,9 @@ export interface PanelServices {
     polish: (polish: Polish) => Promise<unknown>;
   };
   /**
-   * The tracker's records (SPEC 4.11): a question's draft, as they fill it in, kept in its
-   * application's record, and the bank entry it was written from (`from`, its ID), where it's
-   * one, noting that application as one that used it (SPEC 4.14); and how their answers to
+   * The tracker's records (SPEC 4.11): a question's draft, as they fill it in, or a card's answer,
+   * kept in its application's record, and the bank entry it came from (`from`, its ID), where
+   * it's one, noting that application as one that used it (SPEC 4.14); and how their answers to
    * questions like it opened at other applications (`openingsFor`), read before its draft is
    * written, so it opens otherwise (SPEC 4.14). Left out, nothing is kept and no draft is held to
    * an opening.
