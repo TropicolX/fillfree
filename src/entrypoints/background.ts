@@ -19,6 +19,7 @@ import { QueueNews, queueAlarm, queueSession, queueWindows } from '../background
 import { allowanceBack, queueHold, resumeAlarm } from '../background/queue-allowance';
 import { notifyQueue, openQueueOnClick, sumUp } from '../background/queue-notices';
 import { notifyReminder, openReminderOnClick, startReminders } from '../background/reminders';
+import { startTotalsSend } from '../background/totals-send';
 import { queueServices } from '../background/queue-services';
 import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { feedSources } from '../feed/feed';
@@ -43,6 +44,8 @@ import { KeptInterviews } from '../calendars/kept-interviews';
 import { ProfilesRepository } from '../profiles/profiles-repository';
 import { getDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
+import { sendTotals, totalsAddress } from '../totals/send';
+import { Totals } from '../totals/totals';
 import { RecordsRepository } from '../tracker/records-repository';
 
 /**
@@ -148,6 +151,24 @@ export default defineBackground(() => {
     newId: () => crypto.randomUUID(),
   });
   void startCalendarReads(browser.alarms, () => reading.readEach());
+  // The day's totals, sent once a day by a release build (SPEC 2.9).
+  const address = totalsAddress();
+  if (address !== undefined) {
+    const totals = new Totals(getDb());
+    void startTotalsSend(browser.alarms, () =>
+      sendTotals({
+        db: getDb(),
+        address,
+        on: () => totals.on(),
+        about: async () => ({
+          version: browser.runtime.getManifest().version,
+          browser: import.meta.env.BROWSER,
+          os: (await browser.runtime.getPlatformInfo()).os,
+        }),
+        fetch: (url, init) => fetch(url, init),
+      }),
+    );
+  }
   // The agent's queue (SPEC 4.9): run from here, in a window of its own, two at a time. It
   // looks at the queue as the background starts, carrying on what was running, as a page says
   // it's changed, and at the alarm each minute while it has work.

@@ -128,8 +128,8 @@ export class Totals {
     await run();
   }
 
-  /** Whether the totals are counted: in a build that counts them, while they're on. */
-  private async on(): Promise<boolean> {
+  /** Whether the totals are counted, and so sent: in a build that counts them, while they're on. */
+  async on(): Promise<boolean> {
     return countedHere(this.build) && (await new SettingsRepository(this.db).get('totalsOn'));
   }
 

@@ -204,6 +204,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 25, stores: { totals: 'day' } },
   // What the totals count once on a browser (SPEC 2.9), by its name: a setup step reached, say.
   { version: 26, stores: { countedOnce: 'name' } },
+  // The reports of the totals this browser sent (SPEC 2.9), by when, kept 30 days for settings.
+  { version: 27, stores: { sentReports: 'sentAt' } },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */
