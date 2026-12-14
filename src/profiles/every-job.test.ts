@@ -39,6 +39,23 @@ describe('every job they hold', () => {
     expect(every).toMatchObject({ id: 'p1', name: 'Ferries' });
   });
 
+  it('counts a job a copied profile keeps by its id as the profile in use has it, whatever either changed', () => {
+    // Copied with its jobs' ids; then the start put right on the one in use, or the title changed
+    // on the copy.
+    const copy = Profile.parse({ ...ferries, id: 'p3', name: 'Ferries (copy)' });
+    const corrected = Profile.parse({
+      ...ferries,
+      experience: [job('j1', 'Deck officer', 'Harbour Ferries', '2023-06', null)],
+    });
+    const renamed = Profile.parse({
+      ...copy,
+      experience: [job('j1', 'Second officer', 'Harbour Ferries', '2022-01', null)],
+    });
+
+    expect(withEveryJob(corrected, [corrected, copy])).toBe(corrected);
+    expect(withEveryJob(ferries, [ferries, renamed])).toBe(ferries);
+  });
+
   it('is the profile in use itself where it holds every job', () => {
     expect(withEveryJob(software, [ferries, software])).toBe(software);
     expect(withEveryJob(ferries)).toBe(ferries);

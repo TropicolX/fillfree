@@ -13,9 +13,17 @@ type Job = Profile['experience'][number];
 /** A job's name as compared: one case, one space, one kind of quote and of dash. */
 const named = (words: string) => compared(flat(words));
 
-/** One job held by two profiles: the same title at the same company, from the same start. */
+/**
+ * One job held by two profiles: one id, as a copied profile's jobs keep theirs whatever was
+ * edited in either since; or the same title at the same company, from the same start, as two
+ * resumes read apart give it. The first held is the one counted, so a copy's older dates never
+ * add years to the profile in use's.
+ */
 const sameJob = (a: Job, b: Job) =>
-  a.start === b.start && named(a.title) === named(b.title) && named(a.company) === named(b.company);
+  a.id === b.id ||
+  (a.start === b.start &&
+    named(a.title) === named(b.title) &&
+    named(a.company) === named(b.company));
 
 /**
  * The profile in use, holding every job on their other profiles that it doesn't, each once, its
