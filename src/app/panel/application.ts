@@ -387,8 +387,12 @@ export function createApplication({
       noAiAt = here === null ? undefined : at;
       aiHeld = here !== null && here.chose !== 'their-ai';
       const asking = aiHeld && theirAi !== undefined ? { ...theirAi, canHear: false } : theirAi;
+      // With the answers they kept from earlier forms, for "Fill it" to put in where this form
+      // asks the same, each shown in "What goes in" first (SPEC 4.2; DESIGN 7, "Kept answers at
+      // 'Fill it'"); the rest are offered on their cards.
       const read = {
         ...answered,
+        kept: earlier,
         ...(jobIn === undefined ? {} : { jobIn }),
         ...(company === undefined ? {} : { company }),
         ...(named === undefined ? {} : { theirs: named }),

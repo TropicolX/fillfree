@@ -56,6 +56,27 @@ describe('the questions that were the person’s on a form', () => {
     ]);
   });
 
+  it('take in one an answer kept from an earlier form fills, not one the saved answers fill', () => {
+    const kept: Step = {
+      field: field(SPONSOR),
+      topic: 'visa-sponsorship',
+      by: 'code',
+      from: 'saved',
+      fit: { kind: 'text', text: 'No', sure: true },
+      kept: {},
+    };
+    const saved: Step = {
+      field: field('Are you legally allowed to work here?'),
+      topic: 'work-authorization',
+      by: 'code',
+      from: 'saved',
+      fit: { kind: 'text', text: 'Yes', sure: true },
+    };
+
+    // Changed on the page, it's offered in place of the one kept.
+    expect(theirsIn([kept, saved])).toEqual([{ question: SPONSOR, topic: 'visa-sponsorship' }]);
+  });
+
   it('leave out what a card’s answer wouldn’t be kept under: an assessment, a file, a tick, shared words', () => {
     const steps: Step[] = [
       {

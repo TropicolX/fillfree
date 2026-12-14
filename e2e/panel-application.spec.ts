@@ -228,7 +228,7 @@ test('a form that asks only what fillfree never answers is all the person’s: a
   await expect(left).toHaveCount(0);
 });
 
-test('a question an earlier form asked comes with what was answered then, and goes in only at a press', async ({
+test('a question an earlier form asked is put in with what was answered then, shown first and only at “Fill it”', async ({
   context,
   page,
   extensionId,
@@ -243,23 +243,19 @@ test('a question an earlier form asked comes with what was answered then, and go
   await card(panel).getByRole('button', { name: 'Fill it in' }).click();
   await expect(job.getByLabel(WHY)).toHaveValue('The tides, mostly.');
 
-  // Another job's form asks the same two. Nothing is put in: the page is as it loaded.
+  // Another job's form asks the same two: both are shown in what goes in as their answers from
+  // the form before, and nothing is put in until "Fill it". The page is as it loaded.
   await job.goto(`${BOARD}/practice-studio/jobs/4101/questions`);
-  await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 2 for you.');
-  await expect(card(panel).getByRole('heading')).toHaveText(SPONSORSHIP);
-  await expect(card(panel)).toContainText('Last time you answered “No”.');
+  await expect(runStatus(panel)).toHaveText('Ready to fill 2 of 2 fields.');
+  const goesIn = panel.getByRole('region', { name: 'What goes in' });
+  await expect(goesIn.getByRole('listitem')).toHaveCount(2);
+  await expect(goesIn.getByText('From your answer on an earlier form.')).toHaveCount(2);
+  await expect(card(panel)).toHaveCount(0);
   await expect(job.getByLabel(SPONSORSHIP)).toHaveValue('');
   await expect(job.getByLabel(WHY)).toHaveValue('');
-  await card(panel).getByRole('button', { name: 'No' }).click();
-  await expect(job.getByLabel(SPONSORSHIP)).toHaveValue('0');
 
-  // Words typed then are in the card's box, to change first or to fill in as they are.
-  await expect(card(panel).getByRole('textbox', { name: WHY })).toHaveValue('The tides, mostly.');
-  await expect(card(panel)).toContainText(
-    'What you answered last time is in the box. Change it, or fill it in as it is.',
-  );
-  await expect(job.getByLabel(WHY)).toHaveValue('');
-  await card(panel).getByRole('button', { name: 'Fill it in' }).click();
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(job.getByLabel(SPONSORSHIP)).toHaveValue('0');
   await expect(job.getByLabel(WHY)).toHaveValue('The tides, mostly.');
   await expect(card(panel)).toHaveCount(0);
 });

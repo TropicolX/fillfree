@@ -20,8 +20,13 @@ export interface Proposed {
   asked: string;
   /** What goes in: words, a choice, the resume's file name, or the saved answer a list is chosen by. */
   value: string;
-  /** Where it's from: the profile, a saved answer, or the resume's own file. */
-  from: 'profile' | 'saved' | 'file' | 'job';
+  /**
+   * Where it's from: the profile, a saved answer, an answer kept from an earlier form, or the
+   * resume's own file.
+   */
+  from: 'profile' | 'saved' | 'kept' | 'file' | 'job';
+  /** The company a kept answer's words named as the one it was for, where they named one. */
+  company?: string;
   /** Whether fillfree is sure of it. One bent to fit (a year written as a whole date) isn't. */
   sure: boolean;
 }
@@ -73,7 +78,12 @@ function fieldRows(steps: readonly Step[], answers: Answers): Proposed[] {
     const asked = askedBy(step.field);
     if (step.by === 'code') {
       const value = fitWords(step.fit);
-      return [{ id, asked, value, from: step.from, sure: step.fit.sure }];
+      const sure = step.fit.sure;
+      if (step.kept === undefined) return [{ id, asked, value, from: step.from, sure }];
+      const { company } = step.kept;
+      return [
+        { id, asked, value, from: 'kept', ...(company === undefined ? {} : { company }), sure },
+      ];
     }
     const { resume } = answers;
     if (!attached && resume !== undefined && mayAttach(step, answers)) {

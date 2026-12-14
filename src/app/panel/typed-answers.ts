@@ -29,13 +29,18 @@ export interface TypedAnswer extends Theirs {
 
 /**
  * The questions on a form that are the person's, as the panel's cards are: one fillfree never
- * guesses, one their profile doesn't hold or doesn't fit, or an open question. Never an
+ * guesses, one their profile doesn't hold or doesn't fit, or an open question, whether or not an
+ * answer they kept from an earlier form fills it. Never an
  * assessment, a file, or one whose answer a card wouldn't keep (`keptUnder`: a tick, a part of a
  * past job or school, or words another question on the form shares).
  */
 export function theirsIn(steps: readonly Step[]): Theirs[] {
   return steps.flatMap((step) => {
-    const theirs = step.by === 'model' || (step.by === 'person' && step.why !== 'assessment');
+    // One a kept answer fills is still theirs: changed on the page, it's offered in its place.
+    const theirs =
+      step.by === 'model' ||
+      (step.by === 'person' && step.why !== 'assessment') ||
+      (step.by === 'code' && step.kept !== undefined);
     if (!theirs || step.field.kind === 'file') return [];
     const question = keptUnder(step, steps);
     return question === undefined ? [] : [{ question, topic: step.topic }];

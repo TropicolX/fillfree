@@ -60,8 +60,8 @@ export async function answersOf({
 /**
  * What the person has told fillfree, with the answers they kept from forms, for a queue's runs:
  * the person answers what a queue will ask before it starts (SPEC 4.9), and a run fills those as
- * their own rather than stopping to ask again (`Answers.kept`). The side panel leaves them out,
- * to offer each on its question's card. What can't be read is left out.
+ * their own rather than stopping to ask again (`Answers.kept`). The side panel reads them afresh
+ * at each look, as it reads them for its cards. What can't be read is left out.
  */
 export async function queueAnswersOf(
   sources: AnswerSources & { bank: Pick<BankRepository, 'standingAnswers' | 'keptAnswers'> },

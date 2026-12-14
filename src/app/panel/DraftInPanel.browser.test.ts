@@ -146,10 +146,17 @@ describe('the draft on a question’s card in the side panel', () => {
     await expect.element(page.getByText('Keep this as a story?')).not.toBeInTheDocument();
   });
 
-  it('offers an earlier form’s answer to the question word for word, and writes nothing', async () => {
+  it('offers an earlier form’s answer “Fill it” couldn’t put in word for word, and writes nothing', async () => {
     const { world } = await besideAForm((each) => {
       each.heard = [];
-      each.earlier = [[DISAGREED, 'I asked for the night shifts to be swapped.']];
+      // It names the company it was for, and this form's company has no name fillfree knows.
+      each.earlier = [
+        [
+          DISAGREED,
+          'At Harbour Ferries I asked for the night shifts to be swapped.',
+          'Harbour Ferries',
+        ],
+      ];
     });
 
     await expect
