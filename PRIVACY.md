@@ -20,7 +20,7 @@ text, or your resume's text where fillfree can't read part of it by itself. Befo
 stories goes, the people in it are named by who they are to you ("my manager"), not by name, and
 sums of money by how big they are, unless you choose to send them exactly. A story you keep private
 is never sent. Settings, "Usage", lists what fillfree has asked your AI to do. With Chrome's
-built-in AI, or a model server on your own computer, nothing leaves your device.
+built-in AI, or a model server on your own computer, what your AI is sent never leaves your device.
 
 **Signing in to your AI.** "Continue with ChatGPT" signs in on OpenAI's own site, and "Connect with
 OpenRouter" on OpenRouter's. What they give back is kept with your other keys.
