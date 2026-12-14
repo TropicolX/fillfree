@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FEED_ALARM } from '../background/feed';
 import { QUEUE_ALARM } from '../background/queue';
 import { RESUME_ALARM } from '../background/queue-allowance';
+import { Shelf } from '../bank/entry';
+import { everyShelf } from '../bank/every-shelf.fixture';
 import { BankRepository } from '../bank/repository';
 import { setLogSink } from '../lib/logger';
 import { ProfilesRepository } from '../profiles/profiles-repository';
@@ -35,13 +37,12 @@ describe('deleteAllData', () => {
   it('removes every record, key, token and stored value, and fillfree keeps working', async () => {
     await new SettingsRepository(db).set('theme', 'dark');
     const profile = await new ProfilesRepository(db).create({ name: 'Product designer' });
-    await new BankRepository(db).create({
-      shelf: 'answers',
-      profileId: profile.id,
-      question: 'Expected salary',
-      words: '£85,000',
-      category: 'salary',
-    });
+    // One entry on each shelf of the answer bank (SPEC 4.14).
+    const bank = new BankRepository(db);
+    for (const entry of everyShelf(profile.id, 'record-1')) await bank.create(entry);
+    expect(new Set((await db.bank.toArray()).map(({ shelf }) => shelf))).toEqual(
+      new Set(Shelf.options),
+    );
     await secrets.set('provider:gemini:api-key', 'gemini-test-value-not-a-real-key');
     await browser.storage.local.set({ lastFeedRefresh: 1 });
     await browser.storage.session.set({ agentRun: 'r1' });

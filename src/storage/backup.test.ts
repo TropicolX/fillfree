@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UsageLog } from '../ai/usage-log';
+import { Shelf } from '../bank/entry';
+import { everyShelf } from '../bank/every-shelf.fixture';
 import { BankRepository } from '../bank/repository';
 import { asFile as keptAsFile } from '../files/kept-file';
 import { FilesRepository } from '../files/files-repository';
@@ -57,13 +59,9 @@ async function seed(db: AppDb) {
       },
     ],
   });
-  await new BankRepository(db).create({
-    shelf: 'answers',
-    profileId: null,
-    question: 'Will you need visa sponsorship?',
-    words: 'No',
-    category: 'visa-sponsorship',
-  });
+  // One entry on each shelf of the answer bank, every field set (SPEC 4.14).
+  const bank = new BankRepository(db);
+  for (const entry of everyShelf(profile.id, 'record-1')) await bank.create(entry);
   // The resume's own file, kept to attach to applications: bytes, not text.
   await new FilesRepository(db).keepResume(
     profile.id,
@@ -177,7 +175,7 @@ describe('export and import', () => {
     expect(counts).toEqual({
       settings: 1,
       profiles: 1,
-      bank: 1,
+      bank: Shelf.options.length,
       files: 1,
       jobs: 1,
       records: 1,
@@ -193,6 +191,9 @@ describe('export and import', () => {
       countedOnce: 0,
     });
     expect(await exportData(target, new Date('2026-11-27T12:00:00Z'))).toEqual(exported);
+    // Every shelf of the answer bank, every field of each entry, comes back.
+    const shelves = (await target.bank.toArray()).map(({ shelf }) => shelf);
+    expect(shelves.sort()).toEqual([...Shelf.options].sort());
     // The kept resume comes back byte for byte, with its name and type.
     const [kept] = await target.files.toArray();
     if (kept === undefined) throw new Error('No file came back.');
