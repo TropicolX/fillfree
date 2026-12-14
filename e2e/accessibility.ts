@@ -66,7 +66,10 @@ async function measured(page: Page, selector: string): Promise<string | null> {
     const element = document.querySelector(target);
     if (!(element instanceof HTMLElement)) return null;
     element.scrollIntoView({ block: 'center' });
-    // Text something else is laid over, as a checked disc over a step's number, isn't seen.
+    // Text under something solid, as a checked disc over a step's number, isn't seen: from the
+    // top down at its middle, what's clear is looked through, and the first thing with a solid
+    // ground that isn't what holds the text covers it. Everything is hit for the look, as what
+    // takes no clicks (`pointer-events: none`) is drawn all the same, and put back at once.
     const letters = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, (node) =>
       (node.textContent ?? '').trim() === '' ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT,
     );
@@ -75,11 +78,19 @@ async function measured(page: Page, selector: string): Promise<string | null> {
       const words = document.createRange();
       words.selectNodeContents(first);
       const middle = words.getBoundingClientRect();
-      const on = document.elementFromPoint(
+      const hittable = document.createElement('style');
+      hittable.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+      document.head.append(hittable);
+      const stack = document.elementsFromPoint(
         middle.left + middle.width / 2,
         middle.top + middle.height / 2,
       );
-      if (on !== null && !on.contains(first)) return null;
+      hittable.remove();
+      for (const on of stack) {
+        if (on.contains(first)) break;
+        const [, , , alpha = '1'] = getComputedStyle(on).backgroundColor.match(/[\d.]+/gu) ?? [];
+        if (Number(alpha) >= 1) return null;
+      }
     }
     const { left, top, right, bottom } = element.getBoundingClientRect();
     const x = Math.max(0, Math.floor(left));
@@ -282,8 +293,9 @@ function readStop(start: boolean): Stop | null {
       };
     }
 
-    // Seen where a point inside it is on it, a part of it, or what holds it, not on something
-    // over it.
+    // Seen where, at a point inside it, what's over it is clear: from the top down, it, a part
+    // of it or what holds it comes before anything with a solid ground. Everything is hit for the
+    // look, as what takes no clicks (`pointer-events: none`) is drawn all the same.
     const box = (ring ?? at).getBoundingClientRect();
     const points = [
       [box.left + box.width / 2, box.top + box.height / 2],
@@ -292,12 +304,19 @@ function readStop(start: boolean): Stop | null {
       [box.left + 2, box.bottom - 2],
       [box.right - 2, box.bottom - 2],
     ] as const;
-    const seen = points.some(([x, y]) => {
-      const hit = document.elementFromPoint(x, y);
-      return (
-        hit !== null &&
-        (hit === at || at.contains(hit) || hit.contains(at) || (ring?.contains(hit) ?? false))
-      );
+    const hittable = document.createElement('style');
+    hittable.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+    document.head.append(hittable);
+    const stacks = points.map(([x, y]) => document.elementsFromPoint(x, y));
+    hittable.remove();
+    const seen = stacks.some((stack) => {
+      for (const hit of stack) {
+        if (hit === at || at.contains(hit) || hit.contains(at) || (ring?.contains(hit) ?? false)) {
+          return true;
+        }
+        if (channels(getComputedStyle(hit).backgroundColor).a >= 1) return false;
+      }
+      return false;
     });
     return { label, again: null, ring: colours, seen };
   } finally {
