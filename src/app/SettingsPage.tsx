@@ -96,7 +96,7 @@ export function SettingsPage({
         />
       </section>
       <YourData {...data} />
-      {totals !== undefined && <AnonymousTotals {...totals} />}
+      <AnonymousTotals {...totals} />
       <section className={styles['section']} aria-labelledby="settings-report">
         <h2 id="settings-report" className={styles['sectionTitle']}>
           Report a problem

@@ -44,7 +44,9 @@ import { KeptInterviews } from '../calendars/kept-interviews';
 import { ProfilesRepository } from '../profiles/profiles-repository';
 import { getDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
+import { asksFirefox, firefoxPermissions } from '../totals/on';
 import { sendTotals, totalsAddress } from '../totals/send';
+import { forgetAsFirefoxRemoves } from '../totals/switch';
 import { Totals } from '../totals/totals';
 import { RecordsRepository } from '../tracker/records-repository';
 
@@ -169,6 +171,9 @@ export default defineBackground(() => {
       }),
     );
   }
+  // In Firefox, its permission for the totals taken away deletes what wasn't sent, from fillfree's
+  // settings or Firefox's add-ons manager alike.
+  if (asksFirefox()) forgetAsFirefoxRemoves(new Totals(getDb()), firefoxPermissions());
   // The agent's queue (SPEC 4.9): run from here, in a window of its own, two at a time. It
   // looks at the queue as the background starts, carrying on what was running, as a page says
   // it's changed, and at the alarm each minute while it has work.

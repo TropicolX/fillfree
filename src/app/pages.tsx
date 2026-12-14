@@ -113,9 +113,9 @@ export interface PageServices {
   reminders: ReminderServices;
   /**
    * The anonymous daily totals, as settings' "Anonymous totals" turns them and lists what was
-   * sent; none in a build that doesn't count them.
+   * sent.
    */
-  totals?: AnonymousTotalsServices;
+  totals: AnonymousTotalsServices;
   /** The calendars interviews are read from, as settings' "Calendars" adds and removes them. */
   calendars: Calendars;
   /** The sites fillfree may use, as settings lists them, each allowed one removable. */
