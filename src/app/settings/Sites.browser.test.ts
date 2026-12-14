@@ -160,7 +160,7 @@ describe('settings’ “Sites fillfree may use”', () => {
       .element(cameWith().nth(9))
       .toHaveTextContent('myworkdayjobs.comApplying on Workday');
     await expect
-      .element(page.getByRole('button', { name: /^Allow .* again$/ }))
+      .element(page.getByRole('button', { name: /^Allow again: / }))
       .not.toBeInTheDocument();
 
     await userEvent.click(page.getByRole('button', { name: 'Hide them' }));
@@ -190,7 +190,7 @@ describe('settings’ “Sites fillfree may use”', () => {
         'www.linkedin.comEasy Apply, Ask AI and saving a job or person, each when you start it. Turned off in your browser’s settings',
       );
 
-    await userEvent.click(page.getByRole('button', { name: 'Allow www.linkedin.com again' }));
+    await userEvent.click(page.getByRole('button', { name: 'Allow again: www.linkedin.com' }));
 
     expect(browser.asked).toEqual([LINKEDIN]);
     await expect
@@ -206,7 +206,7 @@ describe('settings’ “Sites fillfree may use”', () => {
   it('says so where the person turns the request down, or the browser can’t ask', async () => {
     const off = CAME_WITH.filter((pattern) => pattern !== LINKEDIN);
     show(browserSites(off, { answer: 'no' }).services);
-    await userEvent.click(page.getByRole('button', { name: 'Allow www.linkedin.com again' }));
+    await userEvent.click(page.getByRole('button', { name: 'Allow again: www.linkedin.com' }));
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('www.linkedin.com is still turned off.');
@@ -214,7 +214,7 @@ describe('settings’ “Sites fillfree may use”', () => {
     root?.unmount();
     document.body.replaceChildren();
     show(browserSites(off, { answer: 'fails' }).services);
-    await userEvent.click(page.getByRole('button', { name: 'Allow www.linkedin.com again' }));
+    await userEvent.click(page.getByRole('button', { name: 'Allow again: www.linkedin.com' }));
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(

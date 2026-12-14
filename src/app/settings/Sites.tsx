@@ -190,7 +190,7 @@ export function Sites({
                     </span>
                     <Button
                       variant="link"
-                      aria-label={`Allow ${siteName(pattern)} again`}
+                      aria-label={`Allow again: ${siteName(pattern)}`}
                       onPress={() => {
                         allowAgain(pattern);
                       }}

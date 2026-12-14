@@ -34,8 +34,9 @@ export function QueueAction({
   const address = whereToApply(job);
   if (address === undefined || !queueable(address).ok || queued === 'ended') return null;
   if (queued !== undefined) return <p className={styles['queued']}>In your queue</p>;
-  const label = `${failed ? 'Try again to add' : 'Add'} to your queue: ${job.title}`;
   const words = failed ? ERRORS.queueAddUnkept.words : 'Add to queue';
+  // Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3).
+  const label = `${words}: ${job.title}`;
   const press = () => {
     setAdding(true);
     setFailed(false);

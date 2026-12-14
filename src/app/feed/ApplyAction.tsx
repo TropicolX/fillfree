@@ -48,12 +48,14 @@ export function ApplyAction({
   if (job.application.state !== 'unknown') {
     return goTo(job.listing, `Open the listing: ${job.title}`, 'Open the listing');
   }
-  const label = `${failed ? 'Try again to find' : 'Find'} where to apply: ${job.title}`;
   const words = finding
     ? 'Finding…'
     : failed
       ? ERRORS.boardsUnreached.words
       : 'Find where to apply';
+  // Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3), less the error's
+  // full stop before the job.
+  const label = `${words.replace(/\.$/u, '')}: ${job.title}`;
   const press = () => {
     setFinding(true);
     setFailed(false);
