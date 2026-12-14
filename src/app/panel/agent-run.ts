@@ -1,5 +1,6 @@
 import { ProviderError, type ProviderErrorKind } from '../../ai/errors';
 import type { Moved } from '../../ai/moving';
+import type { PlantedInstruction } from '../../ai/planted-instructions';
 import type { NoRoute, Route } from '../../ai/router';
 import type { Action } from '../../agent/action';
 import {
@@ -10,6 +11,7 @@ import {
   type RunEvent,
 } from '../../agent/loop';
 import { DEFAULT_POLICY, type NoAiHold, type Policy } from '../../agent/policy';
+import { plantedOnPage } from '../../agent/view';
 import { actingOf, lineOf, type RunLine } from '../../agent/words';
 import type { Answers } from '../../engine/plan';
 import type { LogEntry } from '../../ui/components/ActivityLog';
@@ -71,10 +73,19 @@ export type AgentState =
   | { is: 'starting' }
   /** No AI of theirs can drive a page, and why: none connected, or none strong enough. */
   | { is: 'no-ai'; why: NoRoute }
-  /** At work: what it has done, newest last, the one under way marked "Now". */
-  | { is: 'working'; lines: readonly LogEntry[] }
+  /**
+   * At work: what it has done, newest last, the one under way marked "Now", and the lines written
+   * for an AI on the page it read last (`plantedOnPage`), as each state with a log has; none where
+   * left out.
+   */
+  | { is: 'working'; lines: readonly LogEntry[]; planted?: readonly PlantedInstruction[] }
   /** Over, and how: stopped, handed over, sent, or stuck (`Ending`), with what it did. */
-  | { is: 'ended'; ending: Ending; lines: readonly LogEntry[] }
+  | {
+      is: 'ended';
+      ending: Ending;
+      lines: readonly LogEntry[];
+      planted?: readonly PlantedInstruction[];
+    }
   /**
    * Over because the AI failed, and how (a rate limit, a refused key), or something else did
    * (`unknown`), with what it says of it and what it did.
@@ -84,6 +95,7 @@ export type AgentState =
       kind: ProviderErrorKind | 'unknown';
       said: Said;
       lines: readonly LogEntry[];
+      planted?: readonly PlantedInstruction[];
     };
 
 /**
@@ -112,6 +124,14 @@ const BUDGET = { turns: 60, ms: 15 * 60_000 };
 const clock = (at: Date) =>
   `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
 
+/** Whether two pages' lines written for an AI are the same lines, from the same page. */
+const samePlanted = (one: readonly PlantedInstruction[], other: readonly PlantedInstruction[]) =>
+  one.length === other.length &&
+  one.every(({ source, sentence }, at) => {
+    const was = other[at];
+    return was?.source === source && was.sentence === sentence;
+  });
+
 /** The agent's run on one application, by its goal; `changed` hears every new state. */
 export function agentRun(
   services: AgentServices,
@@ -122,6 +142,7 @@ export function agentRun(
 ) {
   const now = services.now ?? (() => new Date());
   let lines: LogEntry[] = [];
+  let planted: PlantedInstruction[] = [];
   let made = 0;
   let stopping: AbortController | undefined;
   // The fields this run has filled, for the day's totals: code's, as it counts them, and its own
@@ -154,13 +175,13 @@ export function agentRun(
     // What was under way is done, or didn't take: its "Now" line goes either way.
     lines = lines.filter(({ time }) => time !== 'Now');
     if (line !== undefined) add(line, event.is === 'doing' ? 'Now' : clock(now()));
-    set({ is: 'working', lines });
+    set({ is: 'working', lines, planted });
   };
 
   /** The work moved to another AI as one's allowance was used up: the log says which, and why. */
   const moved: Moved = (to, from, until) => {
     add(movedLine(to, from, clock(new Date(until))), clock(now()));
-    if (state.is === 'working') set({ is: 'working', lines });
+    if (state.is === 'working') set({ is: 'working', lines, planted });
   };
 
   return {
@@ -173,6 +194,7 @@ export function agentRun(
     start: async (approved?: Action) => {
       if (state.is === 'starting' || state.is === 'working') return;
       lines = [];
+      planted = [];
       filled = 0;
       filledHere.clear();
       const site = services.site ?? 'another site';
@@ -183,7 +205,7 @@ export function agentRun(
       let worked = false;
       const stopped = () => {
         if (!stop.signal.aborted) return false;
-        set({ is: 'ended', ending: { why: 'cancelled' }, lines });
+        set({ is: 'ended', ending: { why: 'cancelled' }, lines, planted });
         return true;
       };
       set({ is: 'starting' });
@@ -209,13 +231,20 @@ export function agentRun(
           read: async () => {
             const read = await driven.read();
             at = read.address;
+            // What's written for an AI on it, said over the log while the run is on it: told only
+            // where it's changed, as each page is read again every turn.
+            const found = plantedOnPage(read.address, read.elements);
+            if (!samePlanted(found, planted)) {
+              planted = found;
+              if (state.is === 'working') set({ is: 'working', lines, planted });
+            }
             return read;
           },
         };
         worked = true;
         // One that goes on from a step the person approved in review is the same fill.
         if (approved === undefined) void services.totals?.count(`fills started: ${site}`);
-        set({ is: 'working', lines });
+        set({ is: 'working', lines, planted });
         const { ending } = await runAgent({
           goal,
           page,
@@ -235,7 +264,7 @@ export function agentRun(
         if (ending.why === 'asked' && 'fields' in ending.ask) {
           void services.totals?.count(`fields left: ${site}`, ending.ask.fields.length);
         }
-        set({ is: 'ended', ending, lines });
+        set({ is: 'ended', ending, lines, planted });
         await services.finished?.(ending).catch(() => undefined);
       } catch (error) {
         lines = lines.filter(({ time }) => time !== 'Now');
@@ -246,6 +275,7 @@ export function agentRun(
           kind: error instanceof ProviderError ? error.kind : 'unknown',
           said: failedSaid(error, provider),
           lines,
+          planted,
         });
         // A run that worked on the page before the AI failed still leaves its record.
         if (worked) await services.finished?.(undefined).catch(() => undefined);

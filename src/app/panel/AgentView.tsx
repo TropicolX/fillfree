@@ -4,6 +4,7 @@ import { ActivityLog } from '../../ui/components/ActivityLog';
 import { Button } from '../../ui/components/Button';
 import { OneForYou } from '../../ui/components/OneForYou';
 import { ErrorCode } from '../../errors/Failure';
+import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { AgentShown } from './agent-panel';
 import { agentStatus, handOverOf } from './agent-words';
 import { AskedFields } from './AskedFields';
@@ -60,6 +61,7 @@ export function AgentView({
     was.current = busy;
   }, [busy]);
   const lines = 'lines' in state ? state.lines : [];
+  const planted = 'lines' in state ? (state.planted ?? []) : [];
   // What only the person can do, asked on the card, with the way on and the way back.
   const handOver = handOverOf(state);
   const site =
@@ -109,6 +111,9 @@ export function AgentView({
           {handOver.ask !== undefined && <AskedFields ask={handOver.ask} onShow={onShow} />}
         </OneForYou>
       )}
+      {/* The page's lines written for an AI (DESIGN 6), as the form's view says them over its
+          card: over the log, for the page the run read last. */}
+      <WrittenForAnAI planted={planted} on="page" />
       {lines.length > 0 && (
         <div className={styles['log']}>
           <ActivityLog entries={lines} rise />

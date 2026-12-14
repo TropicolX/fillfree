@@ -1,3 +1,4 @@
+import { findPlantedInstructions, type PlantedInstruction } from '../ai/planted-instructions';
 import type { Field } from '../page/snapshot/fields';
 import type { AgentElement } from './action';
 
@@ -34,6 +35,21 @@ export function elementOf(field: Field): AgentElement {
       : { options: field.options.map(({ label: each }) => each) }),
     ...(field.locked ? { locked: true } : {}),
   };
+}
+
+/**
+ * The lines written for an AI in the page's words as `pageView` shows them to the model: each
+ * element's label and the choices it lists, none of an assessment's (SPEC 2.4). Each is found in
+ * its own words, without the view's IDs and quotes, to be shown to the person as the page has it.
+ */
+export function plantedOnPage(
+  address: string,
+  elements: readonly AgentElement[],
+): PlantedInstruction[] {
+  const words = elements.flatMap(({ label, options, assessment }) =>
+    assessment === true ? [] : [label, ...(options ?? []).slice(0, MOST_CHOICES)].map(shownAs),
+  );
+  return findPlantedInstructions([{ source: address, text: words.join('\n') }]);
 }
 
 /**
