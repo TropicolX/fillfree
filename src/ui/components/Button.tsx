@@ -28,19 +28,20 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
 }
 
 /**
- * React Aria says a pending button aloud by pointing its live region at the button's id, a message
- * kept seven seconds, and the region's first is put there 100 ms after it's said. A button that
- * goes once its work is done, as "Save this job" does, would leave it pointing at nothing: an image
- * with no name in the page (axe's role-img-alt). Its messages go with it, and one that comes after
- * goes as it comes, before anything reads it. A button named by another element is left alone:
- * that element may still be there.
+ * React Aria says a pending button aloud by pointing its live region at the button's id (and its
+ * progress bar's, where an aria-label names the button), a message kept seven seconds; the
+ * region's first is put there 100 ms after it's said. A button that goes once its work is done,
+ * as "Save this job" does, would leave it pointing at nothing: an image with no name in the page
+ * (axe's role-img-alt). Its messages go with it, and one that comes after goes as it comes, before
+ * anything reads it. A button named by another element is left alone: that element may still be
+ * there.
  */
 function useSaidWithButton(id: string, named: boolean) {
   useEffect(() => {
     if (named) return undefined;
     const forget = () => {
       for (const said of document.querySelectorAll(
-        `[data-live-announcer] [aria-labelledby="${id}"]`,
+        `[data-live-announcer] [aria-labelledby~="${CSS.escape(id)}"]`,
       )) {
         said.remove();
       }

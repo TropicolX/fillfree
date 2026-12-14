@@ -22,16 +22,18 @@ afterEach(() => {
   host = undefined;
 });
 
-/** For each message in the live region that names something by its id, whether that's there. */
+/** For each message in the live region that names something by ids, whether any is there. */
 const pointing = () =>
   Array.from(document.querySelectorAll('[data-live-announcer] [aria-labelledby]'), (said) =>
-    document.getElementById(said.getAttribute('aria-labelledby') ?? '') === null
-      ? 'at nothing'
-      : 'at the button',
+    (said.getAttribute('aria-labelledby') ?? '')
+      .split(' ')
+      .some((id) => document.getElementById(id) !== null)
+      ? 'at the button'
+      : 'at nothing',
   );
 
 /** Shows "Save this job", pending or not, or in its place what saving it shows. */
-function saving() {
+function saving(props: { 'aria-label'?: string } = {}) {
   host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
@@ -42,6 +44,7 @@ function saving() {
         state === 'saved'
           ? createElement('p', null, 'Saved to your applications.')
           : createElement(Button, {
+              ...props,
               variant: 'primary',
               isPending: state === 'pending',
               children: 'Save this job',
@@ -82,5 +85,20 @@ it('takes what the live region says of a pending button away with the button', a
   slow('pending');
   await expect.poll(pointing).toEqual(['at the button']);
   slow('saved');
+  expect(pointing()).toEqual([]);
+  root?.unmount();
+  host?.remove();
+
+  // Named by an aria-label, it's said by its id and its progress bar's: that goes too.
+  const labelled = saving({ 'aria-label': 'Save this job' });
+  labelled('ready');
+  labelled('pending');
+  await expect.poll(pointing).toEqual(['at the button']);
+  expect(
+    document
+      .querySelector('[data-live-announcer] [aria-labelledby]')
+      ?.getAttribute('aria-labelledby'),
+  ).toContain(' ');
+  labelled('saved');
   expect(pointing()).toEqual([]);
 });
