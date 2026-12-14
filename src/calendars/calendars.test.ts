@@ -116,6 +116,7 @@ describe('adding a calendar', () => {
         addedAt: NOW,
         readAt: NOW,
         missing: false,
+        allowed: true,
       },
       found: 0,
     });
@@ -461,6 +462,81 @@ describe('a calendar restored from a backup', () => {
     expect(await service.list()).toEqual([
       expect.objectContaining({ id: 'from-backup', missing: true }),
     ]);
+  });
+});
+
+describe('a calendar whose site’s OK was taken back in the browser’s settings', () => {
+  const HOUR = 3_600_000;
+  const GOOGLE_SITE = 'https://calendar.google.com/*';
+
+  /** Three calendars, two on Google, whose site the browser no longer allows. */
+  async function takenBack() {
+    const set = setUp();
+    for (const address of [GOOGLE, GOOGLE_TOO, OUTLOOK]) await set.service.add(at(address));
+    set.deps.permissions.contains.mockImplementation(({ origins }) =>
+      Promise.resolve(!origins.includes(GOOGLE_SITE)),
+    );
+    return set;
+  }
+
+  it('is listed as not allowed, its site checked once however many calendars are on it', async () => {
+    const { deps, service } = await takenBack();
+    deps.permissions.contains.mockClear();
+
+    expect((await service.list()).map(({ site, allowed }) => [site, allowed])).toEqual([
+      ['calendar.google.com', false],
+      ['calendar.google.com', false],
+      ['outlook.office365.com', true],
+    ]);
+    expect(deps.permissions.contains).toHaveBeenCalledTimes(2);
+  });
+
+  it('is listed as allowed where its site can’t be checked, for the hour’s read to say', async () => {
+    const { deps, service } = await takenBack();
+    deps.permissions.contains.mockRejectedValue(new Error('Extension context invalidated.'));
+
+    expect((await service.list()).map(({ allowed }) => allowed)).toEqual([true, true, true]);
+  });
+
+  it('asks for its site at the press, then reads every calendar on it and no other', async () => {
+    const { deps, settings, service } = await takenBack();
+    deps.now.mockReturnValue(NOW + HOUR);
+    await service.readEach();
+    expect((await settings.get('calendars')).map(({ failed }) => failed)).toEqual([
+      'refused',
+      'refused',
+      undefined,
+    ]);
+    deps.fetch.mockClear();
+    deps.permissions.request.mockClear();
+    deps.now.mockReturnValue(NOW + 2 * HOUR);
+    // The browser's OK, as its prompt gives it.
+    deps.permissions.request.mockImplementation(() => {
+      deps.permissions.contains.mockResolvedValue(true);
+      return Promise.resolve(true);
+    });
+
+    const allowing = service.allow('calendar.google.com');
+    // Asked before anything was awaited, while the press still lets the browser ask.
+    expect(deps.permissions.request).toHaveBeenCalledWith({ origins: [GOOGLE_SITE] });
+    expect(await allowing).toBe(true);
+
+    expect(deps.fetch.mock.calls.map(([url]) => url)).toEqual([GOOGLE, GOOGLE_TOO]);
+    const rows = await settings.get('calendars');
+    expect(rows.map(({ readAt }) => readAt)).toEqual([NOW + 2 * HOUR, NOW + 2 * HOUR, NOW + HOUR]);
+    expect(rows.map((row) => 'failed' in row)).toEqual([false, false, false]);
+    expect((await service.list()).map(({ allowed }) => allowed)).toEqual([true, true, true]);
+  });
+
+  it('reads nothing where the browser’s prompt is answered no', async () => {
+    const { deps, settings, service } = await takenBack();
+    deps.fetch.mockClear();
+    deps.permissions.request.mockResolvedValue(false);
+
+    expect(await service.allow('calendar.google.com')).toBe(false);
+
+    expect(deps.fetch).not.toHaveBeenCalled();
+    expect((await settings.get('calendars')).map(({ readAt }) => readAt)).toEqual([NOW, NOW, NOW]);
   });
 });
 

@@ -659,12 +659,6 @@ export const ERRORS = {
     cause: 'Chrome couldn’t download the speech pack that hears on this device.',
     words: 'Chrome couldn’t get its speech pack. Type it instead.',
   },
-  calendarTakenBack: {
-    code: 'E510',
-    cause:
-      'A calendar read every hour found the browser’s OK for its site taken back, so it wasn’t fetched.',
-    words: 'fillfree no longer has your OK to read it. Remove it, then add it again.',
-  },
   boardsUnreached: {
     code: 'E602',
     cause:
@@ -748,6 +742,12 @@ export const NAMED_ERRORS = {
       'Adding a calendar in Settings’ Calendars, the browser’s prompt for the calendar’s site was answered no.',
     words: (site) =>
       `fillfree can’t read it without your OK for ${site}. Add it again and allow it.`,
+  },
+  calendarStillRefused: {
+    code: 'E510',
+    cause:
+      'A calendar’s site had its OK taken back in the browser’s settings, and the prompt to allow it again, at its row’s “Allow” in Settings’ Calendars, was answered no.',
+    words: (site) => `fillfree can’t read it without your OK for ${site}.`,
   },
   siteUnread: {
     code: 'E601',

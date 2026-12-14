@@ -707,3 +707,88 @@ test('each calendar is read again at the hour’s alarm, its row saying how that
   await page.reload();
   await expect(rows).toHaveText(['Ama Mensah · calendar.harbourline.exampleRead just nowRemove']);
 });
+
+/** The browser's settings and its prompt, as they're stood in on a page (`standInFor`). */
+interface StoodIn {
+  /** The site's OK taken back in the browser's settings. */
+  taken: boolean;
+  /** What its prompt answers when asked for the site. */
+  answer: boolean;
+}
+
+/**
+ * Stands in for the browser's settings and its prompt on this page, for the calendar's site: the
+ * build asks for that site as required (`grantedSites`), so its OK can't really be taken back, and
+ * a test can't answer the browser's prompt. Kept in the page's session, so a reload keeps it.
+ */
+async function standInFor(page: Page): Promise<(state: StoodIn) => Promise<void>> {
+  await page.addInitScript((pattern) => {
+    const now = (): StoodIn =>
+      JSON.parse(sessionStorage.getItem('stood-in') ?? '{"taken":false,"answer":true}') as StoodIn;
+    const permissions = chrome.permissions as unknown as {
+      contains: (asked: { origins?: string[] }) => Promise<boolean>;
+      request: (asked: { origins?: string[] }) => Promise<boolean>;
+    };
+    const contains = permissions.contains.bind(permissions);
+    const request = permissions.request.bind(permissions);
+    const ours = (asked: { origins?: string[] }) => asked.origins?.includes(pattern) === true;
+    permissions.contains = (asked) =>
+      ours(asked) && now().taken ? Promise.resolve(false) : contains(asked);
+    permissions.request = (asked) => {
+      if (!ours(asked)) return request(asked);
+      const state = now();
+      if (state.answer)
+        sessionStorage.setItem('stood-in', JSON.stringify({ ...state, taken: false }));
+      return Promise.resolve(state.answer);
+    };
+  }, `${SITE}/*`);
+  return (state) =>
+    page.evaluate((json) => {
+      sessionStorage.setItem('stood-in', json);
+    }, JSON.stringify(state));
+}
+
+test('a calendar whose site’s OK was taken back in the browser’s settings asks for it again in its row, and “Allow” reads it', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  let reads = 0;
+  await context.route(`${SITE}/**`, (route) => {
+    reads += 1;
+    return route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR });
+  });
+  const browserSays = await standInFor(page);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  const rows = section.getByRole('list', { name: 'Your calendars' }).getByRole('listitem');
+  await expect(rows).toHaveText(['Ama Mensah · calendar.harbourline.exampleRead just nowRemove']);
+  expect(reads).toBe(1);
+
+  // Taken back, and the browser's prompt then answered no: the row asks, and says so after.
+  await browserSays({ taken: true, answer: false });
+  await page.reload();
+  await expect(rows).toHaveText([
+    'Ama Mensah · calendar.harbourline.exampleAllow fillfree on calendar.harbourline.example to read it again?AllowRemove',
+  ]);
+  const allow = rows.first().getByRole('button', { name: 'Allow' });
+  await allow.click();
+  await expect(rows).toHaveText([
+    'Ama Mensah · calendar.harbourline.examplefillfree can’t read it without your OK for calendar.harbourline.example.Code E510 · Report itAllowRemove',
+  ]);
+  await expect(allow).toBeFocused();
+  // Shown, it's in the day's totals by its code.
+  await expect.poll(() => countsToday(page)).toMatchObject({ 'error E510': 1 });
+  expect(reads).toBe(1);
+
+  // Asked again and allowed: it's read at once, and the focus is on its "Remove" as "Allow" goes.
+  await browserSays({ taken: true, answer: true });
+  await allow.click();
+  await expect(rows).toHaveText(['Ama Mensah · calendar.harbourline.exampleRead just nowRemove']);
+  await expect(
+    section.getByRole('button', { name: 'Remove Ama Mensah · calendar.harbourline.example' }),
+  ).toBeFocused();
+  expect(reads).toBe(2);
+});
