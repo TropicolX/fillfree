@@ -162,6 +162,7 @@ describe('a job saved from the page’s menu, beside a page fillfree can’t see
       again: () => undefined,
       carryOn: () => undefined,
       stop: () => undefined,
+      notAllowed: () => undefined,
       back: () => undefined,
       asked: () => undefined,
       show: () => Promise.resolve(false),

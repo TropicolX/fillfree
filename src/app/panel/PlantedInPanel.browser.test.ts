@@ -34,6 +34,7 @@ const agent: AgentPanel = {
   again: () => undefined,
   carryOn: () => undefined,
   stop: () => undefined,
+  notAllowed: () => undefined,
   back: () => undefined,
   asked: () => undefined,
   show: () => Promise.resolve(false),

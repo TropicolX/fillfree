@@ -3,12 +3,12 @@ import { ProviderError } from '../../ai/errors';
 import type { Provider } from '../../ai/provider';
 import type { ProviderRef } from '../../ai/providers';
 import type { Action, AgentElement } from '../../agent/action';
-import type { Ask, Ending } from '../../agent/loop';
+import type { Ask } from '../../agent/loop';
 import { oneLine } from '../../agent/view';
 import type { RunLine } from '../../agent/words';
 import { ERRORS } from '../../errors/errors';
 import { connectionNameInSentence } from '../settings/connection-name';
-import type { AgentState } from './agent-run';
+import type { AgentState, RunEnding } from './agent-run';
 import { stoppedFor } from './assessment-words';
 
 /*
@@ -44,7 +44,7 @@ function readyWords(held: 'not-a-board' | 'new-words' | undefined): string {
 }
 
 /** How a run ended, in a sentence or two: what happened, and what's the person's now. */
-function endingWords(ending: Ending): string {
+function endingWords(ending: RunEnding): string {
   switch (ending.why) {
     case 'stopped':
       // The model's own choice, for its own reason: nothing in code says the form is done, so
@@ -70,6 +70,8 @@ function endingWords(ending: Ending): string {
       return STOPPED;
     case 'refused':
       return 'fillfree doesn’t apply for you on LinkedIn. Fill it from here instead.';
+    case 'not-allowed':
+      return `You didn’t allow fillfree on ${ending.host}, so it stopped. Nothing was sent.`;
     case 'paused':
       switch (ending.pause.why) {
         case 'ready-to-submit':
@@ -230,7 +232,7 @@ export function handOverOf(state: AgentState): HandOver | undefined {
       };
     case 'site-access':
       return {
-        question: `Let fillfree work on ${pause.host}?`,
+        question: `Allow fillfree on ${pause.host}?`,
         go: 'Allow it',
         back: 'Skip this job',
         caption: 'fillfree asks before it works on a new site.',

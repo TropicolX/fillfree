@@ -60,6 +60,11 @@ export function AgentView({
     if (was.current && !busy) name.current?.focus();
     was.current = busy;
   }, [busy]);
+  // Where they said no to a site, the card they answered from goes, and focus with it to the name.
+  const notAllowed = state.is === 'ended' && state.ending.why === 'not-allowed';
+  useEffect(() => {
+    if (notAllowed) name.current?.focus();
+  }, [notAllowed]);
   const lines = 'lines' in state ? state.lines : [];
   const planted = 'lines' in state ? (state.planted ?? []) : [];
   // What only the person can do, asked on the card, with the way on and the way back.

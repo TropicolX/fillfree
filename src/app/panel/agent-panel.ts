@@ -45,6 +45,11 @@ export interface AgentPanel {
   carryOn: () => void;
   /** Stops the run at once. */
   stop: () => void;
+  /**
+   * Ends the run where it stopped at a site fillfree may not use yet, as the person said no to it
+   * (SPEC 2.7), saying so; nothing where it didn't stop there.
+   */
+  notAllowed: () => void;
   /** Back to the form, once the run is over. */
   back: () => void;
   /**
@@ -119,6 +124,9 @@ export function agentPanel(
     },
     stop: () => {
       run?.stop();
+    },
+    notAllowed: () => {
+      run?.notAllowed();
     },
     back: () => {
       if (busy()) return;

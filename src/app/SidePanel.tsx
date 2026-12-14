@@ -210,8 +210,10 @@ export function SidePanel({
             onCarryOn={agent.carryOn}
             onShow={agent.show}
             onAllow={(url) => {
+              // A no, or the browser's prompt closed, skips the job (SPEC 2.7).
               void onAllowSite(url).then((allowed) => {
                 if (allowed) agent.carryOn();
+                else agent.notAllowed();
               });
             }}
             onNoAi={(choice, { address, company }) => {

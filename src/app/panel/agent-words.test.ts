@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ProviderError, type ProviderErrorKind } from '../../ai/errors';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { scriptedProvider } from '../../ai/scripted-provider';
-import type { Ask, Ending } from '../../agent/loop';
-import type { AgentState } from './agent-run';
+import type { Ask } from '../../agent/loop';
+import type { AgentState, RunEnding } from './agent-run';
 import { agentStatus, failedSaid, handOverOf, movedLine } from './agent-words';
 
 /* What the side panel says of the agent's run: where it is, how it ended, and what's next. */
 
 const CLICK = { action: 'click' as const, id: 'e12' };
-const ended = (ending: Ending): AgentState => ({ is: 'ended', ending, lines: [] });
+const ended = (ending: RunEnding): AgentState => ({ is: 'ended', ending, lines: [] });
 /** A run whose AI, an Anthropic key, failed so; or, `unknown`, that failed on something else. */
 const failed = (kind: ProviderErrorKind | 'unknown'): AgentState => ({
   is: 'failed',
@@ -54,6 +54,7 @@ const EVERY: AgentState[] = [
       url: 'https://careers.northwind.example/apply',
     },
   }),
+  ended({ why: 'not-allowed', host: 'careers.northwind.example' }),
   ended({ why: 'paused', pause: { why: 'submit-unclear' } }),
   ended({
     why: 'paused',
@@ -92,6 +93,30 @@ describe('what the panel says of the agent’s run', () => {
       handOverOf(ended({ why: 'paused', pause: { why: 'asks-no-ai', said: NO_AI, address: AT } }))
         ?.caption,
     ).toBe(`“${NO_AI}”`);
+  });
+
+  // SPEC 2.7's words: "Allow fillfree on careers.example.com?"
+  it('asks to allow a site by its host, and says the run stopped where they said no to it', () => {
+    const site = ended({
+      why: 'paused',
+      pause: {
+        why: 'site-access',
+        host: 'careers.northwind.example',
+        url: 'https://careers.northwind.example/apply',
+      },
+    });
+    expect(handOverOf(site)).toEqual({
+      question: 'Allow fillfree on careers.northwind.example?',
+      go: 'Allow it',
+      back: 'Skip this job',
+      caption: 'fillfree asks before it works on a new site.',
+    });
+
+    const no = ended({ why: 'not-allowed', host: 'careers.northwind.example' });
+    expect(agentStatus(no)).toBe(
+      'You didn’t allow fillfree on careers.northwind.example, so it stopped. Nothing was sent.',
+    );
+    expect(handOverOf(no)).toBeUndefined();
   });
 
   it('says the employer asks for no AI, by its name where it’s known, and that their AI was asked nothing', () => {
