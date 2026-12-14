@@ -136,3 +136,23 @@ test("tells the person what Google's free tier does before they paste a Gemini k
   await open(page, extensionId, 'openai');
   await expect(page.getByRole('region', { name: 'Before you use a free key' })).toHaveCount(0);
 });
+
+test('tells the person where free models send what they get before an OpenRouter key is pasted, sending nothing', async ({
+  page,
+  extensionId,
+}) => {
+  const sent: string[] = [];
+  await page.route('https://openrouter.ai/**', async (route) => {
+    sent.push(route.request().url());
+    await route.abort();
+  });
+  await open(page, extensionId, 'openrouter');
+
+  await expect(page.getByRole('region', { name: 'Before you use a free model' })).toContainText(
+    'OpenRouter sends free requests only to the AI companies your OpenRouter privacy settings allow',
+  );
+  expect(sent).toEqual([]);
+  // A paid provider's own key has no free way in to warn of.
+  await open(page, extensionId, 'anthropic');
+  await expect(page.getByRole('region', { name: 'Before you use a free model' })).toHaveCount(0);
+});

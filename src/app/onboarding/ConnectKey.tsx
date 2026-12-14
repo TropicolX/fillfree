@@ -12,6 +12,28 @@ import { KEY_PROVIDERS, type KeyKind } from './key-providers';
 import styles from './onboarding.module.css';
 
 /**
+ * What a provider with a free way in may do with what's sent that way, said before the key is
+ * pasted, so before anything is sent (SPEC 2.3, "Upfront about data"): Google's free tier, and
+ * OpenRouter's free models, which go to whichever companies the account's privacy settings allow.
+ */
+const FREE_NOTICES: Partial<Record<KeyKind, { title: string; words: string }>> = {
+  gemini: {
+    title: 'Before you use a free key',
+    words:
+      'Google may use what you send on its free tier to improve its products, and human ' +
+      'reviewers may read it. Your resume is personal, so if that matters to you, use a paid ' +
+      'key or another option.',
+  },
+  openrouter: {
+    title: 'Before you use a free model',
+    words:
+      'OpenRouter sends free requests only to the AI companies your OpenRouter privacy ' +
+      'settings allow, and some of them keep what they’re sent, or learn from it. Your resume ' +
+      'is personal, so if that matters to you, choose a paid model.',
+  },
+};
+
+/**
  * Connecting an AI with the person's own key (SPEC 2.3, providers 2 and 5): the key, then the
  * models that key can use, then one small request to show it works. Nothing is saved until it does.
  */
@@ -27,6 +49,7 @@ export function ConnectKey({
   const { name } = PROVIDERS[kind];
   const { site, host, keyStart, keyFrom } = KEY_PROVIDERS[kind];
   const [key, setKey] = useState('');
+  const notice = FREE_NOTICES[kind];
   // A refused key is shown on the key field, where it's fixed; anything else below the form.
   const flow = useConnectFlow(kind, connections, (failure) =>
     failure.kind === 'auth'
@@ -43,13 +66,7 @@ export function ConnectKey({
       <p className={styles['lead']}>
         Paste a key from {keyFrom}. It stays on this computer, and fillfree sends it only to {name}.
       </p>
-      {kind === 'gemini' && (
-        <Notice title="Before you use a free key">
-          Google may use what you send on its free tier to improve its products, and human reviewers
-          may read it. Your resume is personal, so if that matters to you, use a paid key or another
-          option.
-        </Notice>
-      )}
+      {notice !== undefined && <Notice title={notice.title}>{notice.words}</Notice>}
       <Field
         label="Key"
         type="password"
