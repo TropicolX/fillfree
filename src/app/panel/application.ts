@@ -17,7 +17,7 @@ import { opening } from './opening';
 import { offering, type Typed } from './offering';
 import { placing } from './places';
 import { noteKeptFills } from './kept-fills';
-import { matching } from './matching';
+import { matching, type Matched } from './matching';
 import { proposedOf } from './proposed';
 import type { Applying, NoAiHere, PanelServices, Seen, ToldHere } from './seen';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
@@ -55,6 +55,9 @@ export type { PanelServices, Seen } from './seen';
  */
 const LOOKS_FOR_A_FORM = 5;
 const BETWEEN_LOOKS = 600;
+
+/** What a look deals on an application's cards. */
+type Dealt = Pick<Applying, 'kept' | 'story' | 'tap' | 'tellable' | 'drafts' | 'oneTaps'>;
 
 /**
  * The answers kept before as their cards offer them: each with this company's name in place of
@@ -246,6 +249,11 @@ export function createApplication({
     },
     cardShown,
   );
+  /**
+   * The last look's cards dealt again with what their AI has matched since, at its application;
+   * none where nothing has come, or the look was at another (`dealMatched`).
+   */
+  let dealAgain: ((at: { tabId: number; title: string }) => Dealt | undefined) | undefined;
   // Their AI's matches for a form as they come: what comes while a run is on waits for its end.
   const likes = matching(
     ai.match,
@@ -464,17 +472,7 @@ export function createApplication({
       // (SPEC 4.14's fit check): the capture card knows which are taken.
       // A question's kind here: its wording's, or their AI's where it sorted it.
       const kindOf = capturesOf.kindsAt({ tabId, title });
-      // Earlier answers to questions asked here another way, as their AI matched them, offered on
-      // their cards as an answer kept in the same words is; and the questions no capture card or
-      // one-tap question takes: those still waiting on it, and those whose card was on screen as
-      // it came (DESIGN 7, "Earlier answers to a question asked another way").
-      const like = likes.look(
-        { tabId, title, address: beside.address },
-        steps,
-        earlier,
-        asking?.canHear === true,
-      );
-      const offered: KeptOffer[] = [...earlier, ...like.offers];
+      const where = { tabId, title, address: beside.address };
       const notFor = draft.notFor(
         { tabId, title },
         cardsFor(steps),
@@ -482,44 +480,64 @@ export function createApplication({
         writing,
         kindOf,
       );
-      const captures = capturesOf(
-        { tabId, title, address: beside.address, why },
-        steps,
-        read,
-        asking,
-        notFor,
-        offered,
-        like.held,
-      );
-      // The questions the bank covers, each drafted on its own card from one entry (SPEC 4.14);
-      // the story card's question only from the story told there, as the card closes.
-      const drafts = draft.draftsOf(
-        { tabId, title, address: beside.address },
-        cardsFor(steps),
-        asking?.entries ?? [],
-        writing,
-        asking?.canHear === true,
-        captures.story?.id,
-        kindOf,
-      );
-      // A question an entry of theirs would answer but for one piece asks it in its box's place,
-      // where it has no draft, capture card or earlier form's answer (DESIGN 6, "One thing first").
-      const oneTaps = oneTap.of(
-        { tabId, title },
-        steps,
-        asking?.entries ?? [],
-        writing,
-        notFor,
-        kindOf,
-        [
-          ...drafts.map(({ id }) => id),
-          ...cardsFor(steps, { kept: offered }).flatMap(({ id, last }) =>
-            last === undefined ? [] : [id],
-          ),
-          ...like.held,
-          ...[captures.story?.id, captures.tap?.id].filter((id) => id !== undefined),
-        ],
-      );
+      /**
+       * The look's cards, from what their AI has matched here so far (DESIGN 7, "Earlier answers
+       * to a question asked another way"): the answers kept before offered on their questions'
+       * cards, those to questions asked here another way too; then the capture card, each
+       * question's draft and the one-tap questions, none on a question it's still matching.
+       */
+      const deal = (like: Matched): Dealt => {
+        const offered: KeptOffer[] = [...earlier, ...like.offers];
+        const captures = capturesOf(
+          { ...where, why },
+          steps,
+          read,
+          asking,
+          notFor,
+          offered,
+          like.held,
+        );
+        // The questions the bank covers, each drafted on its own card from one entry (SPEC
+        // 4.14); the story card's question only from the story told there, as the card closes.
+        const drafts = draft.draftsOf(
+          where,
+          cardsFor(steps),
+          asking?.entries ?? [],
+          writing,
+          asking?.canHear === true,
+          captures.story?.id,
+          kindOf,
+        );
+        // A question an entry of theirs would answer but for one piece asks it in its box's
+        // place, where it has no draft, capture card or earlier form's answer (DESIGN 6, "One
+        // thing first").
+        const oneTaps = oneTap.of(
+          { tabId, title },
+          steps,
+          asking?.entries ?? [],
+          writing,
+          notFor,
+          kindOf,
+          [
+            ...drafts.map(({ id }) => id),
+            ...cardsFor(steps, { kept: offered }).flatMap(({ id, last }) =>
+              last === undefined ? [] : [id],
+            ),
+            ...like.held,
+            ...[captures.story?.id, captures.tap?.id].filter((id) => id !== undefined),
+          ],
+        );
+        return { kept: keptShown(offered, read), ...captures, drafts, oneTaps };
+      };
+      const like = likes.look(where, steps, earlier, asking?.canHear === true);
+      let dealtWith = JSON.stringify(like);
+      dealAgain = (at) => {
+        if (at.tabId !== tabId || at.title !== title) return undefined;
+        const now = likes.matched(where, steps, earlier);
+        if (JSON.stringify(now) === dealtWith) return undefined;
+        dealtWith = JSON.stringify(now);
+        return deal(now);
+      };
       show({
         is: 'application',
         tabId,
@@ -537,7 +555,6 @@ export function createApplication({
         typed: [],
         found: null,
         resumeKept: read.resume !== undefined,
-        kept: keptShown(offered, read),
         leftover: leftoverFor(read) ?? null,
         undoable: false,
         undone: null,
@@ -552,9 +569,7 @@ export function createApplication({
         ...(fit === undefined ? {} : { fit }),
         changing: null,
         storyOffer: null,
-        ...captures,
-        drafts,
-        oneTaps,
+        ...deal(like),
       });
       // No form there yet is said at once, and looked at again without being asked: the look
       // counts only if nothing else has looked meanwhile, and no run is on.
@@ -571,13 +586,12 @@ export function createApplication({
   /**
    * Their AI's matches for a form, offered on its cards (DESIGN 7, "Earlier answers to a question
    * asked another way"). Before the person has pressed anything there, a look deals its cards
-   * again, the capture card held off them too. After, each goes on its card as the panel stands:
-   * a look would begin the form afresh, and what they did there, a run's fills and its status
-   * among it, would be gone.
+   * again, the capture card held off them too. After, the cards the last look dealt are dealt
+   * again with what's come, the rest of the panel as it stands: a look would begin the form
+   * afresh, and what they did there, a run's fills and its status among it, would be gone.
    */
   function dealMatched(where: { tabId: number; title: string }): void {
-    const read = desk.held;
-    if (seen.is !== 'application' || read === undefined) return;
+    if (seen.is !== 'application') return;
     if (seen.tabId !== where.tabId || seen.title !== where.title) return;
     if (!desk.began) {
       // Nothing changed on the page: one a press overtook deals them once it's over, as a look
@@ -591,10 +605,9 @@ export function createApplication({
     }
     // Not under a card they've gone back to change.
     if (seen.changing !== null) return;
-    const earlier = read.kept ?? [];
-    const kept = keptShown([...earlier, ...likes.offers(where, seen.steps, earlier)], read);
-    // Shown only where something came: each show tells whoever listens.
-    if (JSON.stringify(kept) !== JSON.stringify(seen.kept)) show({ ...seen, kept });
+    // Its cards as the look dealt them, made again with what's come: none where nothing has.
+    const again = dealAgain?.(where);
+    if (again !== undefined) show({ ...seen, ...again });
   }
 
   async function fill(): Promise<void> {

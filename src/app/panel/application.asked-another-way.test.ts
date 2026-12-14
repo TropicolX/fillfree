@@ -163,6 +163,26 @@ describe('an answer kept from a question an earlier form asked another way', () 
     expect(card(app)).toMatchObject({ id: 'e5', last: { words: SWAPPED, asked: THEN } });
   });
 
+  it('deals the capture card it held where their AI finds none after the run, or fails', async () => {
+    for (const matches of [{}, 'fails'] as const) {
+      const { app, world } = await looked(CHOICE_FIRST(), (each) => {
+        each.matches = matches;
+        each.matchesHeld = [];
+      });
+      await app.fill();
+      const run = application(app.seen()).run;
+      expect(application(app.seen()).tap).toBeNull();
+
+      world.matchesHeld?.[0]?.();
+      await settled();
+
+      // The question is asked as it would be, its card not on screen as it came.
+      expect(application(app.seen()).tap).toMatchObject({ id: 'e5' });
+      expect(application(app.seen()).run).toEqual(run);
+      expect(card(app)).toMatchObject({ id: 'e3' });
+    }
+  });
+
   it('is put on its card where their AI says while the run fills the form, after it', async () => {
     const { app, world } = await looked(CHOICE_FIRST(), (each) => {
       each.matchesHeld = [];

@@ -27,6 +27,15 @@ const OPEN = new Set<Step['field']['kind']>(['text', 'longText']);
  */
 type Said = { is: 'waiting' } | { is: 'none' } | { is: 'aside' } | { is: 'same'; earlier: string };
 
+/**
+ * What their AI has said at a form: the earlier answers offered to its questions, and the
+ * questions it holds off a capture card and a one-tap question, by their cards' IDs.
+ */
+export interface Matched {
+  offers: KeptOffer[];
+  held: string[];
+}
+
 /** Where a form is: its tab, its title, and its address where it has one. */
 interface Where {
   tabId: number;
@@ -75,33 +84,31 @@ export function matching(
   };
 
   /**
-   * The earlier answers offered at a form as their AI has matched them so far, each to one
-   * question in the form's order, under its words.
+   * What their AI has said at a form so far: the earlier answers offered to its questions, each
+   * to one question in the form's order, under its words; and the questions no capture card or
+   * one-tap question may take, by their cards' IDs: those still waiting on it, and those set
+   * aside.
    */
-  const offersIn = (where: Where, { earlier, open }: ReturnType<typeof askable>): KeptOffer[] => {
+  const saidIn = (where: Where, { earlier, open }: ReturnType<typeof askable>): Matched => {
     const offers: KeptOffer[] = [];
-    for (const { question } of open) {
+    const held: string[] = [];
+    for (const { id, question } of open) {
       const now = said.get(at(where, question));
+      if (now?.is === 'waiting' || now?.is === 'aside') held.push(id);
       if (now?.is !== 'same') continue;
       const before = keptFor(now.earlier, earlier);
       if (before === undefined || offers.some((each) => each.asked === before.question)) continue;
       offers.push({ ...before, question, asked: before.question });
     }
-    return offers;
+    return { offers, held };
   };
 
   return {
     /**
-     * At a look: the earlier answers offered to questions here; and the questions no capture card
-     * or one-tap question may take, by their cards' IDs: those still waiting on their AI, and
-     * those set aside. Asks their AI about the questions not yet asked, where it can hear.
+     * At a look: what their AI has said at the form so far (`matched`), having asked it about the
+     * questions not yet asked, where it can hear.
      */
-    look(
-      where: Where,
-      steps: readonly Step[],
-      kept: readonly Kept[],
-      canHear: boolean,
-    ): { offers: KeptOffer[]; held: string[] } {
+    look(where: Where, steps: readonly Step[], kept: readonly Kept[], canHear: boolean): Matched {
       const here = askable(steps, kept);
       const { earlier, open } = here;
       const fresh = open.filter(({ question }) => !said.has(at(where, question)));
@@ -133,17 +140,13 @@ export function matching(
             again(where);
           });
       }
-      const held = open.flatMap(({ id, question }) => {
-        const now = said.get(at(where, question));
-        return now?.is === 'waiting' || now?.is === 'aside' ? [id] : [];
-      });
-      return { offers: offersIn(where, here), held };
+      return saidIn(where, here);
     },
     /**
-     * The earlier answers offered at a form as their AI has matched them so far, asking it
-     * nothing: for a form the person has begun on, which a look would begin afresh.
+     * What their AI has said at a form so far, asking it nothing: for the cards a look dealt to be
+     * dealt again where the person has begun, which a look would begin afresh.
      */
-    offers: (where: Where, steps: readonly Step[], kept: readonly Kept[]): KeptOffer[] =>
-      offersIn(where, askable(steps, kept)),
+    matched: (where: Where, steps: readonly Step[], kept: readonly Kept[]): Matched =>
+      saidIn(where, askable(steps, kept)),
   };
 }
