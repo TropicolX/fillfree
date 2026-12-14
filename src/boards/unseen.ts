@@ -11,7 +11,7 @@
  * which sets words down in it) is carried from each element to those in it, so a value split over
  * nested elements adds up as a page would. Words coloured as what's behind them are told apart
  * where the markup gives both colours: the page they're shown on draws its own background, so
- * words with no box of the markup's behind them, or a picture there, or a shadow cast by them, are
+ * words with no box of the markup's behind them, or a picture there, or a shadow that shows, are
  * read as seen. Words covered by something else aren't told apart.
  */
 
@@ -304,6 +304,34 @@ function lost(ink: Rgba, paper: Rgba): boolean {
   return (light + 0.05) / (dark + 0.05) < 1.1;
 }
 
+/**
+ * The colours a declared `text-shadow` draws words in: none for `none`, and not known where one
+ * can't be weighed. A shadow given no colour is drawn in the words' own, so it adds none.
+ */
+function shadesOf(value: string): Rgba[] | undefined {
+  if (UNSET.has(value)) return [];
+  const found: Rgba[] = [];
+  for (const part of value.match(/[a-z-]+\([^)]*\)|[^\s(),]+/gu) ?? []) {
+    if (/^[-+]?[\d.]/u.test(part) || part === 'currentcolor') continue;
+    const colour = rgbaOf(part);
+    if (colour === undefined) return undefined;
+    found.push(colour);
+  }
+  return found;
+}
+
+/**
+ * Whether words are drawn only in colours lost against a background the markup draws behind
+ * them: their fill or ink, and every shadow they cast.
+ */
+const colouredAway = ({ fills, inks, shades, papers }: Seen): boolean =>
+  shades !== undefined &&
+  papers.some(
+    (paper) =>
+      (fills ?? inks).some((ink) => lost(ink, paper)) &&
+      shades.every((shade) => lost(shade, paper)),
+  );
+
 const read = (style: CSSStyleDeclaration, name: string) =>
   style.getPropertyValue(name).trim().toLowerCase();
 const numbers = (found: readonly (number | undefined)[]): number[] =>
@@ -393,8 +421,11 @@ interface Seen {
    */
   inks: readonly Rgba[];
   fills: readonly Rgba[] | undefined;
-  /** Whether the text casts a shadow, which shows it whatever its colour: inherited. */
-  shadowed: boolean;
+  /**
+   * The colours the text's shadows draw it in, none where it casts none or only in its own colour,
+   * and not known where one can't be weighed: inherited.
+   */
+  shades: readonly Rgba[] | undefined;
   /**
    * The solid colours the markup draws behind the text, by the nearest box of its that draws one:
    * none where none does, or where that box draws a picture, a gradient or a see-through colour,
@@ -420,7 +451,7 @@ const PAGE: Seen = {
   fill: undefined,
   inks: [],
   fills: undefined,
-  shadowed: false,
+  shades: [],
   papers: [],
   spacing: 0,
   indent: 0,
@@ -512,6 +543,16 @@ function seenAs(styles: readonly CSSStyleDeclaration[], from: Seen, root: Seen):
   const fills = values('-webkit-text-fill-color').includes('currentcolor')
     ? undefined
     : known(colours('-webkit-text-fill-color'), from.fills);
+  // A shadow shows words whatever their colour, unless it's lost as they are.
+  const shadows = values('text-shadow')
+    .filter((value) => value !== 'inherit')
+    .map(shadesOf);
+  const shades =
+    shadows.length === 0
+      ? from.shades
+      : shadows.every((each) => each !== undefined)
+        ? shadows.flat()
+        : undefined;
   // A box's own background is what's behind its words; a clear one shows the box's behind it.
   const backgrounds = colours('background-color')?.filter((colour) => colour.alpha !== 0);
   // A background a page works out (`background: var(--navy)`) leaves each part of it unset.
@@ -538,7 +579,7 @@ function seenAs(styles: readonly CSSStyleDeclaration[], from: Seen, root: Seen):
     fill: least(numbers(values('-webkit-text-fill-color').map(alpha))) ?? from.fill,
     inks,
     fills,
-    shadowed: from.shadowed || values('text-shadow').some((shadow) => !UNSET.has(shadow)),
+    shades,
     papers,
     spacing: least(lengths('letter-spacing')) ?? from.spacing,
     indent: furthest(lengths('text-indent')) ?? from.indent,
@@ -567,8 +608,7 @@ function unreadable(seen: Seen): boolean {
     seen.hidden ||
     seen.size * seen.zoom < FINE_PRINT ||
     seen.opacity * (seen.fill ?? seen.colour) < FAINTEST ||
-    (!seen.shadowed &&
-      (seen.fills ?? seen.inks).some((ink) => seen.papers.some((paper) => lost(ink, paper)))) ||
+    colouredAway(seen) ||
     seen.spacing <= CRAMMED * seen.size ||
     offPage(seen.x) ||
     offPage(seen.y + seen.leading) ||
