@@ -60,3 +60,14 @@ pnpm exec wrangler dev --local   # then open http://localhost:8787/
 ```
 
 The local database and cache are kept in `.wrangler/`, which git ignores.
+
+## Deploying
+
+The Worker runs at `totals.fillfree.app`, a custom domain on the fillfree.app zone, with its `workers.dev` and preview addresses off so every request comes through the zone. Its logs are off. With a Cloudflare API token for the account in `CLOUDFLARE_API_TOKEN`:
+
+```sh
+pnpm exec wrangler d1 migrations apply fillfree-totals --remote   # a new migration, before the code that needs it
+pnpm exec wrangler deploy
+```
+
+The zone has a rate-limiting rule on `POST /report`, set in Cloudflare rather than here.
