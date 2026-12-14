@@ -124,25 +124,31 @@ const WHITE: Colour = { red: 255, green: 255, blue: 255, alpha: 1 };
 
 /**
  * Whether an element's own words are coloured as what's behind them, so no one sees them
- * (SPEC 2.4: hidden text never reaches a model): ink with no colour at all, or ink within a hair
- * of the first background drawn behind it, its own or a box's above it, or the page's white where
- * none is. Where a picture or a gradient is behind them, or they're cut out of one
+ * (SPEC 2.4: hidden text never reaches a model): everything that draws them, their fill, an
+ * outline and each shadow they cast, with no colour at all or within a hair of the first
+ * background drawn behind them, their own or a box's above them, or the page's white where none
+ * is. Where a picture or a gradient is behind them, or they're cut out of one
  * (`background-clip: text`), or the first background behind them is one that can't be weighed
- * here, they may well show, so they count as seen, as they do where a dark page has drawn no
- * background of its own, and where they're drawn some other way too, outlined or shadowed. A box
- * set behind them from elsewhere in the page isn't known: the boxes they sit in are what's behind
- * them here.
+ * here, or a colour drawing them is, they may well show, so they count as seen, as they do where a
+ * dark page has drawn no background of its own. A box set behind them from elsewhere in the page
+ * isn't known: the boxes they sit in are what's behind them here.
  */
 export function colouredAway(element: Element): boolean {
   const style = getComputedStyle(element);
-  const ink = colourOf(style.getPropertyValue('-webkit-text-fill-color') || style.color);
-  if (ink === undefined) return false;
-  const stroke = colourOf(style.getPropertyValue('-webkit-text-stroke-color'));
-  const outlined =
-    Number.parseFloat(style.getPropertyValue('-webkit-text-stroke-width')) > 0 &&
-    (stroke === undefined || stroke.alpha > 0);
-  if (outlined || style.textShadow !== 'none') return false;
-  const clear = ink.alpha < 0.05;
+  const outlined = Number.parseFloat(style.getPropertyValue('-webkit-text-stroke-width')) > 0;
+  // A computed shadow starts with its colour: `rgb(17, 17, 17) 0px 0px 2px, …`.
+  const shadows = style.textShadow === 'none' ? [] : style.textShadow.split(/,(?![^(]*\))/u);
+  const inks = [
+    colourOf(style.getPropertyValue('-webkit-text-fill-color') || style.color),
+    ...(outlined ? [colourOf(style.getPropertyValue('-webkit-text-stroke-color'))] : []),
+    ...shadows.map((shadow) => colourOf(/^\s*[a-z-]+\([^)]*\)/u.exec(shadow)?.[0] ?? '')),
+  ];
+  const lostOn = (paint: Colour | undefined) =>
+    inks.every(
+      (ink) =>
+        ink !== undefined &&
+        (ink.alpha < 0.05 || (paint !== undefined && unreadableOn(ink, paint))),
+    );
   for (let at: Element | null = element; at !== null; at = above(at)) {
     const behind = getComputedStyle(at);
     if (
@@ -151,18 +157,18 @@ export function colouredAway(element: Element): boolean {
     ) {
       return false;
     }
-    if (behind.backgroundImage !== 'none') return clear;
+    if (behind.backgroundImage !== 'none') return lostOn(undefined);
     const paint = colourOf(behind.backgroundColor);
     // A box that draws no background shows what's behind it. One drawn in a colour that can't be
     // weighed here (`oklch()`, `lab()`), or that lets some through, can't be told.
     if (paint?.alpha === 0) continue;
-    return clear || (paint !== undefined && paint.alpha > 0.95 && unreadableOn(ink, paint));
+    return lostOn(paint !== undefined && paint.alpha > 0.95 ? paint : undefined);
   }
   const view = element.ownerDocument.defaultView;
   const dark =
     getComputedStyle(element.ownerDocument.documentElement).colorScheme.includes('dark') &&
     view?.matchMedia('(prefers-color-scheme: dark)').matches === true;
-  return clear || (!dark && unreadableOn(ink, WHITE));
+  return lostOn(dark ? undefined : WHITE);
 }
 
 /** Inside something the page took out of reach: `inert`, or hidden from assistive technology. */
