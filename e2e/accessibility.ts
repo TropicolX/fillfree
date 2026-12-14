@@ -23,16 +23,169 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
  * Run in the page itself. Otherwise axe finishes in a blank tab of its own, and the side panel,
  * which reads whichever tab is showing, takes that for the person turning to another tab and
  * starts again. What it leaves out is frames from other sites, which fillfree's pages don't hold.
+ * A text whose contrast axe can't tell is measured from what's drawn (`measured`).
  */
 export async function violations(page: Page): Promise<string[]> {
   await settled(page);
-  const { violations: found } = await new AxeBuilder({ page })
+  const { violations: found, incomplete } = await new AxeBuilder({ page })
     .withTags(WCAG)
     .setLegacyMode()
     .analyze();
-  return found.flatMap(({ id, impact, nodes }) =>
+  const lines = found.flatMap(({ id, impact, nodes }) =>
     nodes.map(({ target }) => `${id} (${impact ?? 'no impact'}): ${target.join(' ')}`),
   );
+  for (const { id, nodes } of incomplete) {
+    if (id !== 'color-contrast') continue;
+    for (const { target } of nodes) {
+      const [selector] = target;
+      const failure =
+        target.length === 1 && typeof selector === 'string'
+          ? await measured(page, selector)
+          : `color-contrast (measured): ${target.join(' ')} is in a frame or a shadow root`;
+      if (failure !== null) lines.push(failure);
+    }
+  }
+  return lines;
+}
+
+/**
+ * Where axe can't tell a text's contrast, as where its ground is drawn by a pseudo-element, its
+ * words have a shadow, its letters are copies drawn by a pseudo-element, or something is laid
+ * over it: measured from what's drawn, against WCAG 2.2's 1.4.3 (4.5:1, or 3:1 for text of 24px,
+ * or bold of 18.66px). The text's box is taken as it is, and again with its letters' fill made
+ * clear (only that, so a disc or a line drawn in the text's colour stays), so the pixels that
+ * changed are its letters and what was under them is their ground. Letters are held against each
+ * ground under a twentieth of them or more, by the contrast of their pixels at the 90th
+ * percentile: the solid middles of the strokes, not the edges smoothed into the ground. Text
+ * under something else isn't seen, so it's left, as is SVG text: fillfree's is the pages of a
+ * document, which `src/documents/templates.test.ts` holds to the bar word by word, and its brand's
+ * drawings. Says what fell short, or null.
+ */
+async function measured(page: Page, selector: string): Promise<string | null> {
+  const box = await page.evaluate((target) => {
+    const element = document.querySelector(target);
+    if (!(element instanceof HTMLElement)) return null;
+    element.scrollIntoView({ block: 'center' });
+    // Text under something solid, as a checked disc over a step's number, isn't seen: from the
+    // top down at its middle, what's clear is looked through, and the first thing with a solid
+    // ground that isn't what holds the text covers it. Everything is hit for the look, as what
+    // takes no clicks (`pointer-events: none`) is drawn all the same, and put back at once.
+    const letters = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, (node) =>
+      (node.textContent ?? '').trim() === '' ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT,
+    );
+    const first = letters.nextNode();
+    if (first !== null) {
+      const words = document.createRange();
+      words.selectNodeContents(first);
+      const middle = words.getBoundingClientRect();
+      const hittable = document.createElement('style');
+      hittable.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+      document.head.append(hittable);
+      const stack = document.elementsFromPoint(
+        middle.left + middle.width / 2,
+        middle.top + middle.height / 2,
+      );
+      hittable.remove();
+      for (const on of stack) {
+        if (on.contains(first)) break;
+        const [, , , alpha = '1'] = getComputedStyle(on).backgroundColor.match(/[\d.]+/gu) ?? [];
+        if (Number(alpha) >= 1) return null;
+      }
+    }
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    const x = Math.max(0, Math.floor(left));
+    const y = Math.max(0, Math.floor(top));
+    const style = getComputedStyle(element);
+    const size = Number.parseFloat(style.fontSize);
+    return {
+      x,
+      y,
+      width: Math.min(window.innerWidth, Math.ceil(right) + 1) - x,
+      height: Math.min(window.innerHeight, Math.ceil(bottom) + 1) - y,
+      large: size >= 24 || (Number(style.fontWeight) >= 700 && size >= 18.66),
+    };
+  }, selector);
+  if (box === null) return null;
+  const { large, ...clip } = box;
+  const nothing = `color-contrast (measured): ${selector} has nothing drawn to measure`;
+  if (clip.width <= 0 || clip.height <= 0) return nothing;
+  const drawn = await page.screenshot({ clip });
+  await page.evaluate((target) => {
+    const clear = document.createElement('style');
+    clear.dataset['measuring'] = '';
+    const parts = ['', ' *'].flatMap((under) =>
+      ['', '::before', '::after'].map((part) => `[data-measuring]${under}${part}`),
+    );
+    clear.textContent = `${parts.join(', ')} {
+      -webkit-text-fill-color: transparent !important;
+      text-shadow: none !important;
+    }`;
+    document.head.append(clear);
+    document.querySelector(target)?.setAttribute('data-measuring', '');
+  }, selector);
+  const ground = await page.screenshot({ clip });
+  await page.evaluate((target) => {
+    document.querySelector(target)?.removeAttribute('data-measuring');
+    document.querySelector('style[data-measuring]')?.remove();
+  }, selector);
+  const { letters, ratio, under } = await page.evaluate(againstTheirGround, [
+    drawn.toString('base64'),
+    ground.toString('base64'),
+  ] as const);
+  if (letters === 0) return nothing;
+  const bar = large ? 3 : 4.5;
+  return ratio >= bar
+    ? null
+    : `color-contrast (measured): ${selector} ${ratio.toFixed(2)}:1 on ${under}, needs ${String(bar)}:1`;
+}
+
+/**
+ * How a text's letters stand out from their ground, from two pictures of its box: as drawn, and
+ * with the letters clear. Each pixel that changed is a letter's, and its contrast with the same
+ * pixel clear is how far it stands out there. Run in the page, so it's whole in itself.
+ */
+async function againstTheirGround(
+  pictures: readonly [string, string],
+): Promise<{ letters: number; ratio: number; under: string }> {
+  const pixels = async (base64: string) => {
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    context?.drawImage(bitmap, 0, 0);
+    return context?.getImageData(0, 0, bitmap.width, bitmap.height).data ?? [];
+  };
+  const [withLetters = [], without = []] = await Promise.all(pictures.map(pixels));
+  const linear = (value = 0) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (from: ArrayLike<number>, at: number) =>
+    0.2126 * linear(from[at]) + 0.7152 * linear(from[at + 1]) + 0.0722 * linear(from[at + 2]);
+  const grounds = new Map<string, number[]>();
+  let letters = 0;
+  for (let at = 0; at < withLetters.length; at += 4) {
+    if ([0, 1, 2].every((channel) => withLetters[at + channel] === without[at + channel])) continue;
+    letters += 1;
+    const [high = 0, low = 0] = [luminance(withLetters, at), luminance(without, at)].sort(
+      (one, other) => other - one,
+    );
+    const key = `rgb(${String(without[at])}, ${String(without[at + 1])}, ${String(without[at + 2])})`;
+    const ratios = grounds.get(key) ?? [];
+    ratios.push((high + 0.05) / (low + 0.05));
+    grounds.set(key, ratios);
+  }
+  // A ground that changes across the letters, as a gradient, has no colour under a twentieth of
+  // them: they're taken together then.
+  const held = [...grounds].filter(([, ratios]) => ratios.length >= letters / 20);
+  const groups = held.length > 0 ? held : [['mixed', [...grounds.values()].flat()] as const];
+  const [lowest] = groups
+    .map(([under, ratios]) => {
+      const sorted = [...ratios].sort((one, other) => one - other);
+      return { under, ratio: sorted[Math.floor(sorted.length * 0.9)] ?? 0 };
+    })
+    .sort((one, other) => one.ratio - other.ratio);
+  return { letters, ratio: lowest?.ratio ?? 0, under: lowest?.under ?? '' };
 }
 
 interface Stop {
@@ -140,8 +293,9 @@ function readStop(start: boolean): Stop | null {
       };
     }
 
-    // Seen where a point inside it is on it, a part of it, or what holds it, not on something
-    // over it.
+    // Seen where, at a point inside it, what's over it is clear: from the top down, it, a part
+    // of it or what holds it comes before anything with a solid ground. Everything is hit for the
+    // look, as what takes no clicks (`pointer-events: none`) is drawn all the same.
     const box = (ring ?? at).getBoundingClientRect();
     const points = [
       [box.left + box.width / 2, box.top + box.height / 2],
@@ -150,12 +304,19 @@ function readStop(start: boolean): Stop | null {
       [box.left + 2, box.bottom - 2],
       [box.right - 2, box.bottom - 2],
     ] as const;
-    const seen = points.some(([x, y]) => {
-      const hit = document.elementFromPoint(x, y);
-      return (
-        hit !== null &&
-        (hit === at || at.contains(hit) || hit.contains(at) || (ring?.contains(hit) ?? false))
-      );
+    const hittable = document.createElement('style');
+    hittable.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+    document.head.append(hittable);
+    const stacks = points.map(([x, y]) => document.elementsFromPoint(x, y));
+    hittable.remove();
+    const seen = stacks.some((stack) => {
+      for (const hit of stack) {
+        if (hit === at || at.contains(hit) || hit.contains(at) || (ring?.contains(hit) ?? false)) {
+          return true;
+        }
+        if (channels(getComputedStyle(hit).backgroundColor).a >= 1) return false;
+      }
+      return false;
     });
     return { label, again: null, ring: colours, seen };
   } finally {
