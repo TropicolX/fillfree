@@ -23,7 +23,7 @@ import { WhyCard, type WhyAnswer } from './WhyCard';
 
 interface Sources {
   settings: Pick<SettingsRepository, 'get'>;
-  profiles: Pick<ProfilesRepository, 'get'>;
+  profiles: Pick<ProfilesRepository, 'get' | 'list'>;
   bank: Pick<BankRepository, 'standingAnswers' | 'saveNextRole'>;
 }
 

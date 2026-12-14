@@ -14,6 +14,13 @@ const profile = Profile.parse({
   name: 'Harbour work',
   contact: { fullName: 'Linnea Haverkamp' },
 });
+const another = Profile.parse({
+  id: 'p2',
+  createdAt: 2,
+  updatedAt: 2,
+  name: 'Freight work',
+  contact: { fullName: 'Linnea Haverkamp' },
+});
 const saved: Standing[] = [{ topic: 'moving', choice: 'yes' }];
 const kept: KeptFile = {
   id: 'f1',
@@ -35,12 +42,15 @@ const sources = ({ read = true } = {}) => ({
         key === 'profileInUse' ? (read ? 'p1' : null) : key === 'workIn' ? ['SE'] : null,
       )) as never,
   },
-  profiles: { get: (id: string) => Promise.resolve(id === 'p1' ? profile : undefined) },
+  profiles: {
+    get: (id: string) => Promise.resolve(id === 'p1' ? profile : undefined),
+    list: () => Promise.resolve([profile, another]),
+  },
   bank: { standingAnswers: () => Promise.resolve(saved) },
 });
 
 describe('what the person has told fillfree', () => {
-  it('is their profile, their saved answers, where they can work, and their resume’s file where it’s kept', async () => {
+  it('is their profile, every profile they have, their saved answers, where they can work, and their resume’s file where it’s kept', async () => {
     const asked: string[] = [];
     const files = {
       resumeOf: (profileId: string) => {
@@ -51,6 +61,7 @@ describe('what the person has told fillfree', () => {
 
     expect(await answersOf({ ...sources(), files })).toEqual({
       profile,
+      profiles: [profile, another],
       saved,
       workIn: ['SE'],
       resume: { name: 'linnea-haverkamp.pdf', type: 'application/pdf', data: 'JVBERgD/gAo=' },
@@ -64,7 +75,7 @@ describe('what the person has told fillfree', () => {
 
     for (const files of [none, broken, undefined]) {
       const answers = await answersOf({ ...sources(), ...(files === undefined ? {} : { files }) });
-      expect(answers).toEqual({ profile, saved, workIn: ['SE'] });
+      expect(answers).toEqual({ profile, profiles: [profile, another], saved, workIn: ['SE'] });
     }
   });
 
@@ -79,10 +90,23 @@ describe('what the person has told fillfree', () => {
 
     expect(await answersOf({ ...sources({ read: false }), files })).toEqual({
       profile: undefined,
+      profiles: [profile, another],
       saved,
       workIn: ['SE'],
     });
     expect(asked).toBe(0);
+  });
+
+  it('has no other profile where they can’t be read, and still its own', async () => {
+    const shut = () => Promise.reject(new Error('The database is shut.'));
+    const { settings, profiles, bank } = sources();
+
+    expect(await answersOf({ settings, profiles: { ...profiles, list: shut }, bank })).toEqual({
+      profile,
+      profiles: [],
+      saved,
+      workIn: ['SE'],
+    });
   });
 
   it('has the answers they kept from forms too, for a queue’s runs, and none where those can’t be read', async () => {
@@ -95,6 +119,7 @@ describe('what the person has told fillfree', () => {
 
     expect(await queueAnswersOf({ ...sources(), bank: keeping })).toEqual({
       profile,
+      profiles: [profile, another],
       saved,
       workIn: ['SE'],
       kept,

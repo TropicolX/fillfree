@@ -3,6 +3,7 @@ import { leftoverFor, leftoverTyped, workedFor, type Theirs } from '../companies
 import { wordsFor, type CompanyHere } from '../companies/here';
 import type { Standing } from '../bank/standing';
 import type { Field } from '../page/snapshot/fields';
+import { withEveryJob } from '../profiles/every-job';
 import type { Profile } from '../profiles/profile';
 import { assessmentIn, type Assessment } from '../questions/assessment';
 import { heardOption, howHeardIn, type Heard } from '../questions/heard';
@@ -34,6 +35,12 @@ export interface FileToAttach {
 export interface Answers {
   /** The resume profile this application uses, if there is one. */
   profile: Profile | undefined;
+  /**
+   * Every resume profile they have, where they can be read: what's true is shared (SPEC 4.14), so
+   * a years question counts the jobs on all of them (`withEveryJob`). Left out, only the profile
+   * in use is counted.
+   */
+  profiles?: readonly Profile[];
   /** The answers saved on "answer once" (SPEC 4.1, step 5). */
   saved: readonly Standing[];
   /** Where they can already work, as "answer once" listed it; null until they say. */
@@ -263,10 +270,11 @@ function heardStep(field: Field, { heard }: Answers): Step {
 }
 
 /**
- * A years question, answered from the resume's dates (SPEC 4.14's skill check: "never
- * overstate"): the whole years they have in a box, though the form asks for more; the range that
- * holds them; a yes only where they have the years asked for. Where the resume can't date it, or
- * the field would say more than they have, it's the person's: never a model's guess.
+ * A years question, answered from the dates of the jobs on all their resumes (SPEC 4.14's skill
+ * check: "never overstate"; what's true is shared): the whole years they have in a box, though the
+ * form asks for more; the range that holds them; a yes only where they have the years asked for.
+ * Where no resume can date it, or the field would say more than they have, it's the person's:
+ * never a model's guess.
  */
 function yearsStep(field: Field, answers: Answers): Step {
   const topic = 'years';
@@ -274,7 +282,11 @@ function yearsStep(field: Field, answers: Answers): Step {
   const months =
     asked === undefined
       ? undefined
-      : monthsWith(answers.profile, asked, answers.today ?? new Date());
+      : monthsWith(
+          withEveryJob(answers.profile, answers.profiles),
+          asked,
+          answers.today ?? new Date(),
+        );
   if (months === undefined) return { field, topic, by: 'person', why: 'missing' };
   const words = yearsWords(field, months);
   const fitted = words === undefined ? undefined : fit(field, words);
