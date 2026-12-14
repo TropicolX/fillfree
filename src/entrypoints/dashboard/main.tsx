@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
 import { countedHere } from '../../totals/on';
+import { reportsKept } from '../../totals/send';
 import { CountedIn } from '../../totals/shown';
 import { Totals } from '../../totals/totals';
 import { browser } from 'wxt/browser';
@@ -686,7 +687,7 @@ async function start() {
       totals: {
         read: () => settings.get('totalsOn'),
         keep: (on: boolean) => new Totals(getDb()).turn(on),
-        sent: () => getDb().sentReports.toArray(),
+        sent: () => reportsKept(getDb(), Date.now()),
       },
     }),
     calendars: calendarsHere,
