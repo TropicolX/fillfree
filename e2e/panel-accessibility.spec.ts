@@ -1,0 +1,171 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { expectKeyboardWalk, SCHEMES, violations } from './accessibility';
+import { expect, test } from './fixtures';
+import { giveResume } from './onboarding-steps';
+import { beside, card, SPONSORSHIP, WHY, withResume } from './panel-page';
+import {
+  cardIn,
+  GREENHOUSE,
+  GREENHOUSE_STORY,
+  LINKEDIN,
+  LINKEDIN_PERSON,
+  openStandIn,
+  runStatus,
+  skipCard,
+  type StandIn,
+} from './sites';
+
+/*
+ * The side panel against WCAG 2.2 A and AA (SPEC section 5: contrast in both themes, and a visible
+ * focus state on every control): its states from its first look to a form filled, a job saved and
+ * someone added to it, and the why and story cards, in light and dark, through axe's rules and the
+ * keyboard's walk.
+ */
+
+const LED = 'Tell us about a time you took the lead on a crossing.';
+
+/** The side panel at a side panel's width, in `colorScheme`, with `site` showing beside it. */
+async function panelIn(
+  context: BrowserContext,
+  extensionId: string,
+  colorScheme: (typeof SCHEMES)[number],
+  site: StandIn,
+): Promise<{ panel: Page; job: Page }> {
+  const panel = await context.newPage();
+  await panel.emulateMedia({ colorScheme });
+  await panel.setViewportSize({ width: 380, height: 800 });
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  const job = await context.newPage();
+  await openStandIn(job, site);
+  return { panel, job };
+}
+
+/** axe, then the keyboard's walk, on the panel as it rests. */
+async function check(panel: Page, where: string) {
+  expect.soft(await violations(panel), where).toEqual([]);
+  await expectKeyboardWalk(panel, where, 0);
+}
+
+for (const colorScheme of SCHEMES) {
+  test(`the side panel from its first look to a form filled passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await withResume(page, extensionId);
+
+    // By itself, with no job beside it.
+    const alone = await context.newPage();
+    await alone.emulateMedia({ colorScheme });
+    await alone.setViewportSize({ width: 380, height: 800 });
+    await alone.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+    await expect(alone.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+    await check(alone, `by itself, ${colorScheme}`);
+    await alone.close();
+
+    const { panel } = await beside(context, extensionId, {
+      before: (opening) => opening.emulateMedia({ colorScheme }),
+    });
+    await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
+    await check(panel, `ready to fill, ${colorScheme}`);
+
+    await panel.getByRole('button', { name: 'Fill it' }).click();
+    await expect(card(panel).getByRole('heading')).toHaveText(SPONSORSHIP);
+    await check(panel, `a question answered with the form’s choices, ${colorScheme}`);
+
+    await card(panel).getByRole('button', { name: 'No' }).click();
+    await expect(card(panel).getByRole('heading')).toHaveText(WHY);
+    await check(panel, `a question answered in words, ${colorScheme}`);
+
+    await card(panel).getByRole('textbox', { name: WHY }).fill('The tides, mostly.');
+    await card(panel).getByRole('button', { name: 'Fill it in' }).click();
+    await expect(runStatus(panel)).toHaveText('Filled all 7 fields. Check it before you go on.');
+    await check(panel, `filled, with what it did, ${colorScheme}`);
+  });
+
+  test(`the side panel saving a job and adding someone to it passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
+    context,
+    extensionId,
+  }) => {
+    const { panel, job } = await panelIn(context, extensionId, colorScheme, LINKEDIN);
+    const save = panel.getByRole('button', { name: 'Save this job' });
+    await expect(save).toBeVisible();
+    await check(panel, `a job’s page, ${colorScheme}`);
+
+    await save.click();
+    await expect(panel.getByText('Saved to your applications.')).toBeFocused();
+    await check(panel, `a job saved, ${colorScheme}`);
+    await panel.getByRole('button', { name: 'Done' }).click();
+    await expect(
+      panel.getByRole('status').filter({ hasText: 'In your applications' }),
+    ).toBeVisible();
+    await check(panel, `a job in your applications, ${colorScheme}`);
+
+    await openStandIn(job, LINKEDIN_PERSON);
+    const add = panel.getByRole('button', { name: 'Add to an application' });
+    await expect(add).toBeVisible();
+    await check(panel, `someone’s page, ${colorScheme}`);
+
+    await add.click();
+    const adding = panel.getByRole('region', { name: 'Add to an application' });
+    await expect(adding.getByRole('button', { name: 'Add to contacts' })).toBeVisible();
+    await check(panel, `adding them, ${colorScheme}`);
+
+    await adding.getByRole('button', { name: 'Add to contacts' }).click();
+    await expect(adding.getByRole('status')).toHaveText(
+      'Added to Harbour Pilot at Practice Studio.',
+    );
+    await check(panel, `them added, ${colorScheme}`);
+  });
+
+  test(`the side panel’s why and story cards pass axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    // No AI, and none in the browser, so each card's next step is the same in every run.
+    await context.addInitScript(() => {
+      Reflect.deleteProperty(globalThis, 'LanguageModel');
+    });
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+
+    /** The panel beside `site`, filled, at the card for `question`. */
+    const atTheCard = async (site: StandIn, question: string) => {
+      const { panel } = await panelIn(context, extensionId, colorScheme, site);
+      await panel.getByRole('button', { name: 'Fill it' }).click();
+      await expect(runStatus(panel)).toHaveText(/^Filled/u);
+      const heading = cardIn(panel).getByRole('heading');
+      while ((await heading.textContent()) !== question) await skipCard(panel);
+      return { panel, card: cardIn(panel) };
+    };
+
+    const why = await atTheCard(GREENHOUSE, WHY);
+    await check(why.panel, `the why card, ${colorScheme}`);
+    await why.card.getByRole('button', { name: 'The people' }).click();
+    await check(why.panel, `the why card, a reason picked, ${colorScheme}`);
+    await why.card.getByRole('button', { name: 'Write it' }).click();
+    await expect(why.card.getByRole('textbox', { name: 'The answer' })).not.toHaveValue('');
+    await check(why.panel, `the why card’s answer, ${colorScheme}`);
+    await why.panel.close();
+
+    const story = await atTheCard(GREENHOUSE_STORY, LED);
+    await check(story.panel, `the story card, ${colorScheme}`);
+    await story.card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
+    await story.card.getByRole('button', { name: 'Parcel' }).click();
+    const told = story.card.getByLabel('Tell me what happened, like you’d tell a friend.');
+    await expect(told).toBeVisible();
+    await check(story.panel, `the story card, telling it, ${colorScheme}`);
+    await told.fill('The crew was short on the night run and the skipper was stuck');
+    await story.card.getByRole('button', { name: 'Next' }).click();
+    await story.card
+      .getByRole('textbox', { name: 'What was your part?' })
+      .fill('I ran the handover');
+    await story.card.getByRole('button', { name: 'Next' }).click();
+    await expect(story.card.getByRole('button', { name: 'Shipped on time' })).toBeVisible();
+    await check(story.panel, `the story card, how it ended, ${colorScheme}`);
+    await story.card.getByRole('button', { name: 'Shipped on time' }).click();
+    await expect(story.card.getByRole('textbox', { name: LED })).not.toHaveValue('');
+    await check(story.panel, `the story card’s answer, ${colorScheme}`);
+  });
+}
