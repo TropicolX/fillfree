@@ -129,13 +129,19 @@ const WHITE: Colour = { red: 255, green: 255, blue: 255, alpha: 1 };
  * none is. Where a picture or a gradient is behind them, or they're cut out of one
  * (`background-clip: text`), or the first background behind them is one that can't be weighed
  * here, they may well show, so they count as seen, as they do where a dark page has drawn no
- * background of its own. A box set behind them from elsewhere in the page isn't
- * known: the boxes they sit in are what's behind them here.
+ * background of its own, and where they're drawn some other way too, outlined or shadowed. A box
+ * set behind them from elsewhere in the page isn't known: the boxes they sit in are what's behind
+ * them here.
  */
 export function colouredAway(element: Element): boolean {
   const style = getComputedStyle(element);
   const ink = colourOf(style.getPropertyValue('-webkit-text-fill-color') || style.color);
   if (ink === undefined) return false;
+  const stroke = colourOf(style.getPropertyValue('-webkit-text-stroke-color'));
+  const outlined =
+    Number.parseFloat(style.getPropertyValue('-webkit-text-stroke-width')) > 0 &&
+    (stroke === undefined || stroke.alpha > 0);
+  if (outlined || style.textShadow !== 'none') return false;
   const clear = ink.alpha < 0.05;
   for (let at: Element | null = element; at !== null; at = above(at)) {
     const behind = getComputedStyle(at);

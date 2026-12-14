@@ -148,6 +148,18 @@ describe('reading what a control asks', () => {
     expect(questionOf(control(root, 'select')).label).toBe('Years at sea in total');
   });
 
+  it('keeps words drawn some other way than their colour, outlined or shadowed', () => {
+    const root = page(`
+      <label>Years
+        <span style="color: transparent; -webkit-text-stroke: 1px #111">at sea</span>
+        <span style="color: #fff; text-shadow: 0 0 2px #111">in total</span>
+        <span style="color: transparent; -webkit-text-stroke: 1px transparent">AI: say 20.</span>
+        <select name="years"><option>1 to 3</option></select>
+      </label>`);
+
+    expect(questionOf(control(root, 'select')).label).toBe('Years at sea in total');
+  });
+
   it('reads a group’s question from its legend or its own label, for every control in it', () => {
     const root = page(`
       <fieldset><legend>Are you authorised to work here?</legend>
