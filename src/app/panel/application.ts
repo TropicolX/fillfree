@@ -240,30 +240,26 @@ export function createApplication({
     const { steps, aside, resumeKept, typed } = seen;
     return cardNow(steps, aside, { resumeKept, typed })?.id;
   };
+  // Their AI's sorts and matches for a form as they come: what comes while a run is on waits for
+  // its end.
+  const late = (where: { tabId: number; title: string }) => {
+    void whenFree(() => {
+      dealLate(where);
+    });
+  };
   const capturesOf = capturing(
     story,
     tap,
     { stories: ai.stories, taps, sort: ai.sort },
-    () => {
-      void lookNow();
-    },
+    late,
     cardShown,
   );
   /**
-   * The last look's cards dealt again with what their AI has matched since, at its application;
-   * none where nothing has come, or the look was at another (`dealMatched`).
+   * The last look's cards dealt again with what their AI has sorted and matched since, at its
+   * application; none where nothing has come, or the look was at another (`dealLate`).
    */
   let dealAgain: ((at: { tabId: number; title: string }) => Dealt | undefined) | undefined;
-  // Their AI's matches for a form as they come: what comes while a run is on waits for its end.
-  const likes = matching(
-    ai.match,
-    (where) => {
-      void whenFree(() => {
-        dealMatched(where);
-      });
-    },
-    cardShown,
-  );
+  const likes = matching(ai.match, late, cardShown);
 
   /**
    * The sentence asking applicants not to use AI (SPEC 2.4): the form's own, in its questions and
@@ -530,12 +526,16 @@ export function createApplication({
         return { kept: keptShown(offered, read), ...captures, drafts, oneTaps };
       };
       const like = likes.look(where, steps, earlier, asking?.canHear === true);
-      let dealtWith = JSON.stringify(like);
+      // What the cards are dealt from that their AI may say more of later: what it matched, and
+      // each question's kind, its sort's where it sorted it.
+      const saidOf = (matched: Matched) =>
+        JSON.stringify([matched, cardsFor(steps).map(({ question }) => kindOf(question) ?? null)]);
+      let dealtWith = saidOf(like);
       dealAgain = (at) => {
         if (at.tabId !== tabId || at.title !== title) return undefined;
         const now = likes.matched(where, steps, earlier);
-        if (JSON.stringify(now) === dealtWith) return undefined;
-        dealtWith = JSON.stringify(now);
+        if (saidOf(now) === dealtWith) return undefined;
+        dealtWith = saidOf(now);
         return deal(now);
       };
       show({
@@ -584,13 +584,15 @@ export function createApplication({
   }
 
   /**
-   * Their AI's matches for a form, offered on its cards (DESIGN 7, "Earlier answers to a question
-   * asked another way"). Before the person has pressed anything there, a look deals its cards
-   * again, the capture card held off them too. After, the cards the last look dealt are dealt
-   * again with what's come, the rest of the panel as it stands: a look would begin the form
-   * afresh, and what they did there, a run's fills and its status among it, would be gone.
+   * What their AI said of a form's questions after the look, dealt on its cards: a question's
+   * kind, for the capture card (DESIGN 6, "A question whose wording doesn't say its kind"), and an
+   * earlier answer it matched to one (DESIGN 7, "Earlier answers to a question asked another
+   * way"). Before the person has pressed anything there, a look deals its cards again. After, the
+   * cards the last look dealt are dealt again with what's come, the rest of the panel as it
+   * stands: a look would begin the form afresh, and what they did there, a run's fills and its
+   * status among it, would be gone.
    */
-  function dealMatched(where: { tabId: number; title: string }): void {
+  function dealLate(where: { tabId: number; title: string }): void {
     if (seen.is !== 'application') return;
     if (seen.tabId !== where.tabId || seen.title !== where.title) return;
     if (!desk.began) {
@@ -598,7 +600,7 @@ export function createApplication({
       // made again would begin the form afresh.
       void lookNow(0, () => {
         void whenFree(() => {
-          dealMatched(where);
+          dealLate(where);
         });
       });
       return;
@@ -682,8 +684,8 @@ export function createApplication({
       inRun = false;
     });
     if (!stands) return;
-    // With what their AI matched while the run was on.
-    dealMatched(filling);
+    // With what their AI sorted and matched while the run was on.
+    dealLate(filling);
     await settle();
   }
 

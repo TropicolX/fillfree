@@ -27,7 +27,7 @@ interface Where {
  * The capture card a look shows, story or tap, on the application's one capture question (SPEC
  * 4.14). It's chosen at the application's first look and kept for the panel's life by where it
  * is, so a later look never opens a second. While none is chosen, each question it could
- * be on whose wording doesn't say its kind is sorted by their AI, once (`sort`), and a look made
+ * be on whose wording doesn't say its kind is sorted by their AI, once (`sort`), and its cards dealt
  * again once one comes back with a kind that has a card, for it to take (DESIGN 6, "A question
  * whose wording doesn't say its kind"). Not where its own card is on screen by then: the person
  * may be writing in it, and a card is never swapped under them. Its `kindsAt` gives each
@@ -38,8 +38,8 @@ export function capturing(
   story: ReturnType<typeof telling>,
   tap: ReturnType<typeof tapping>,
   { stories, taps, sort }: Pick<PanelServices, 'stories' | 'taps' | 'sort'>,
-  /** Looks at the page again. */
-  again: () => void = () => undefined,
+  /** Their AI has sorted a question at a form, which a capture card may take. */
+  again: (where: { tabId: number; title: string }) => void = () => undefined,
   /** The question whose card the panel shows now at an application, by its field's ID. */
   shown: (tabId: number, title: string) => string | undefined = () => undefined,
 ) {
@@ -189,7 +189,7 @@ export function capturing(
             const onScreen = shown(where.tabId, where.title) === id;
             sorted.set(key, onScreen ? null : (said ?? null));
             const card = said !== undefined && (canShow as readonly string[]).includes(said.kind);
-            if (card && !onScreen && !captured.has(at)) again();
+            if (card && !onScreen && !captured.has(at)) again(where);
           });
       }
     }

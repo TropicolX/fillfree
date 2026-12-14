@@ -247,6 +247,69 @@ describe('a question whose wording doesn’t say its kind', () => {
     expect(world.sortsAsked).toEqual([UNCLEAR]);
   });
 
+  it('gets its capture card in place where the sort comes after a run, its fills and status kept', async () => {
+    const crossing = field('e3', 'Which crossing?', {
+      kind: 'choice',
+      required: true,
+      options: ['North', 'South'].map((label) => ({ label, value: label, chosen: false })),
+    });
+    // The choice is asked first, so the question's own card isn't on screen as the sort comes.
+    const { app, world, fields } = await looked(
+      [
+        field('e1', 'First name'),
+        crossing,
+        field('e5', UNCLEAR, { kind: 'longText', required: true }),
+      ],
+      STORY,
+      { held: true },
+    );
+    await app.fill();
+    const run = application(app.seen()).run;
+    expect(run).toMatchObject({ state: 'filled', filled: 1 });
+    expect(cardNow(application(app.seen()).steps, [])?.id).toBe('e3');
+
+    world.sortsHeld?.forEach((go) => {
+      go();
+    });
+    await settled();
+    await settled();
+
+    // A look would begin the form afresh: what the run put in, and its status, would be gone.
+    expect(application(app.seen()).run).toEqual(run);
+    expect(fields[0]?.value).not.toBe('');
+    expect(application(app.seen()).story).toMatchObject({ id: 'e5' });
+  });
+
+  it('gets its capture card once a run is over where the sort comes while it fills the form', async () => {
+    const crossing = field('e3', 'Which crossing?', {
+      kind: 'choice',
+      required: true,
+      options: ['North', 'South'].map((label) => ({ label, value: label, chosen: false })),
+    });
+    const { app, world } = await looked(
+      [
+        field('e1', 'First name'),
+        crossing,
+        field('e5', UNCLEAR, { kind: 'longText', required: true }),
+      ],
+      STORY,
+      { held: true },
+    );
+    world.beforeFill = (id) => {
+      if (id === 'e1') {
+        world.sortsHeld?.forEach((go) => {
+          go();
+        });
+      }
+    };
+
+    await app.fill();
+    await settled();
+
+    expect(application(app.seen()).run).toMatchObject({ state: 'filled', filled: 1 });
+    expect(application(app.seen()).story).toMatchObject({ id: 'e5' });
+  });
+
   it('keeps a sort for its application where another one’s card is on screen when it comes', async () => {
     const { app, world } = await looked(form(), STORY, { held: true });
     const first = world.beside;
