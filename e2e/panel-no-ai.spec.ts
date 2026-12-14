@@ -18,6 +18,7 @@ import {
  * The side panel with AI turned off, end to end (SPEC 4.14's "Without AI"): no AI connected, and
  * no model in the browser. A why card's taps made a sentence in code, a story told on the story
  * card, and an answer reused at another posting, with every AI's address watched: none is asked.
+ * The answer's bank entry names both applications it went into (SPEC 4.14).
  */
 
 const WHY = 'What draws you to working on the water?';
@@ -45,6 +46,23 @@ async function answersKept(page: Page) {
   return (entries as { shelf: string; question?: string; words: string }[])
     .filter(({ shelf }) => shelf === 'answers')
     .map(({ question, words }) => ({ question, words }));
+}
+
+/** The addresses of the applications the answer kept for `question` names as using it. */
+async function usedAt(page: Page, question: string) {
+  const ids = (await readStore(page, 'fillfree', 'bank')) as string[];
+  const entries = (await Promise.all(ids.map((id) => readStore(page, 'fillfree', 'bank', id)))) as {
+    shelf: string;
+    question?: string;
+    uses: { applicationId: string }[];
+  }[];
+  const kept = entries.find((entry) => entry.shelf === 'answers' && entry.question === question);
+  const records = await Promise.all(
+    (kept?.uses ?? []).map(({ applicationId }) =>
+      readStore(page, 'fillfree', 'records', applicationId),
+    ),
+  );
+  return (records as { address: string }[]).map(({ address }) => address);
 }
 
 /** The side panel beside a posting, filled, at the card for `question`. */
@@ -115,4 +133,9 @@ test('with AI turned off, a why card’s taps make a sentence, the story card wo
 
   expect((await siteSaw(second.job)).submissions).toBe(0);
   expect(asked).toEqual([]);
+  // The answer kept names each application it went into, the first one and the one it was
+  // reused at.
+  await expect
+    .poll(() => usedAt(page, WHY))
+    .toEqual([GREENHOUSE.address, GREENHOUSE_STORY.address]);
 });

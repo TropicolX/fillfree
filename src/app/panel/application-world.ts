@@ -326,7 +326,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
           }),
         );
       }
-      return Promise.resolve();
+      return Promise.resolve({ id: `answer-${String(world.keptAnswers.length)}` });
     },
     theirs: (address) => {
       world.theirsLeaving.push(address);

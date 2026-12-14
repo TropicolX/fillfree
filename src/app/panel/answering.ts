@@ -4,10 +4,12 @@ import { holdsValue } from '../../engine/fit';
 import { plan } from '../../engine/plan';
 import { settledRead, stepsLeft } from '../../engine/run';
 import { KEPT_FILE_LIMIT, toBase64 } from '../../files/kept-file';
+import { logger } from '../../lib/logger';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import type { Filled } from '../onboarding/narrate';
 import { fitOf, keptUnder } from './cards';
 import type { Desk } from './desk';
+import { applicationAt } from './drafts';
 import { askedBy } from './run-words';
 
 /** A page's fields, each shut list with the choices opening it showed on this visit. */
@@ -63,15 +65,24 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
       // In the form, so kept for the next one that asks the same, as its card said: in the
       // person's own words, a choice by what it's called. Nothing is kept of an answer the
       // panel says was refused, or of a question with no words of its own to keep it under.
-      // An answer that can't be kept is still in this form.
+      // An answer that can't be kept is still in this form. Kept, it's in its application's
+      // record too, and the entry notes that application as one that used it (SPEC 4.14).
       const question = keptUnder(step, asked.steps);
       if (took && question !== undefined) {
         const words = typeof given === 'string' ? given.trim() : given.label;
         // Where it names the company it's for, that's marked, to swap on reuse (SPEC 4.14).
         const company = markedIn(words, answers.company);
-        await desk
+        const entry = await desk
           .keepAnswer?.({ question, topic: step.topic, words, company })
           .catch(() => undefined);
+        const application = applicationAt(asked.address, asked.title);
+        if (entry !== undefined && application !== undefined) {
+          await desk.records
+            ?.keep(application, { question, answer: words }, entry.id)
+            .catch((error: unknown) => {
+              logger.warn('Panel: a card’s answer wasn’t kept in its application’s record', error);
+            });
+        }
       }
       if (back !== null) {
         // The same question, answered before: nothing new is counted as filled or told of.

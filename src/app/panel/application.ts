@@ -132,6 +132,7 @@ export function createApplication({
     formIn,
     keepResume,
     keepAnswer,
+    records,
     now,
     wait,
     seen: () => seen,
