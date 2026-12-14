@@ -43,14 +43,6 @@
       "usage": { "inputTokens": 1321, "outputTokens": 110 }
     },
     {
-      "sent": "5947424a4ca8416b67b41e4a40fb680640be9e30cf3be93b1bd2fd2d5d70ead0",
-      "name": "answer",
-      "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",
-      "value": { "fits": false, "parts": [""] },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1305, "outputTokens": 76 }
-    },
-    {
       "sent": "3c2ee47fc66ff134536528543dd0dc8023eaaa8758776d2ef0c93e4377ca89bf",
       "name": "answer",
       "shape": "a42ba28f7399a3c32eca8d1e6e1abac7d3177e6ed2fe2f749ac73ab47166bc08",

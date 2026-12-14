@@ -40,6 +40,8 @@ export type WhatToAsk =
 export interface Asking {
   profileId: string | null;
   jobId?: string;
+  /** The profile's track (`trackOf`), which picks between entries that fit a question as well. */
+  track?: string;
 }
 
 /**

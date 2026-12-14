@@ -240,10 +240,11 @@ const note = (id: string, createdAt: number, words: string) =>
     words,
   });
 
+// None says a word of the profile's name ("Harbour work"), so they go newest first.
 const NOTES = [
   note('note-3', 3, 'I row on weekends.'),
   note('note-2', 2, 'I run a small chess club.'),
-  note('note-1', 1, 'I sing in a harbour choir.'),
+  note('note-1', 1, 'I sing in a choir.'),
 ];
 
 describe('a note that doesn’t answer the question', () => {

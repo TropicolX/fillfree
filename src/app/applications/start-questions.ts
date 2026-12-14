@@ -8,6 +8,7 @@ import { isSelfIdAnswered, selfIdCardOf } from '../../engine/self-id';
 import { withOwn } from '../answers';
 import type { QueueItem } from '../../queue/item';
 import type { Profile } from '../../profiles/profile';
+import { trackOf } from '../../questions/best-fit';
 import type { Heard } from '../../questions/heard';
 import type { Why } from '../../tracker/record';
 import type { QuestionKind } from '../../questions/kind-names';
@@ -256,7 +257,11 @@ export function toldAsksOf(
   const captures = new Map<string, CaptureAsked>();
   for (const { id, steps } of planned) {
     const jobId = jobs.get(id);
-    const asking = { profileId, ...(jobId === undefined ? {} : { jobId }) };
+    const asking = {
+      profileId,
+      ...(jobId === undefined ? {} : { jobId }),
+      ...(profile === undefined ? {} : { track: trackOf(profile) }),
+    };
     const open = steps.filter(({ by }) => by === 'model');
     const cards = cardsFor(open);
     // The story each question would be written from, so none is used twice in one application.

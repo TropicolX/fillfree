@@ -144,6 +144,57 @@ describe('the draft on a question the bank covers', () => {
     expect(nobody).not.toHaveProperty('named');
   });
 
+  it('writes from the story that fits the profile’s track, of two that fit the question as well', async () => {
+    const hard = 'Tell us about a time you solved a hard problem.';
+    const form = [
+      field('e1', 'First name'),
+      field('e5', hard, { kind: 'longText', required: true }),
+    ];
+    const told = (id: string, createdAt: number, words: string) =>
+      BankEntry.parse({
+        id,
+        createdAt,
+        updatedAt: createdAt,
+        shelf: 'stories',
+        profileId: null,
+        where: { kind: 'job', name: 'Harbour Ferries' },
+        words,
+        questionKinds: ['a-time-when'],
+      });
+    const bank = [
+      told('technical', 1, 'The payments service kept timing out, so I rebuilt its queue in Rust.'),
+      told('writing', 2, 'The style guide confused everyone, so I rewrote it in plain words.'),
+    ];
+    const engineer: typeof PERSON = {
+      ...PERSON,
+      profile: Profile.parse({
+        ...PERSON.profile,
+        name: 'Engineering roles',
+        headline: 'Payments engineer',
+        skills: [{ id: 'k1', name: 'Rust' }],
+      }),
+    };
+    const drafted = async (answers: typeof PERSON) => {
+      const made = panel(form, answers);
+      made.world.beside = {
+        is: 'application',
+        tabId: 7,
+        frame: 'board',
+        title: TITLE,
+        fields: form,
+      };
+      made.world.bank = bank;
+      made.world.heard = [];
+      made.app.start();
+      await settled();
+      return application(made.app.seen()).drafts.find(({ id }) => id === 'e5')?.from.id;
+    };
+
+    expect(await drafted(engineer)).toBe('technical');
+    // With nothing on the profile either story says, the newer.
+    expect(await drafted(PERSON)).toBe('writing');
+  });
+
   it('writes it their way: how they write, from the profile in use and the bank as it is then', async () => {
     const form = FORM();
     const made = panel(form, WRITER());

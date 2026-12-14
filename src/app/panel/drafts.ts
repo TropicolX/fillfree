@@ -54,6 +54,7 @@ export function entriesFor(
   return byFit(
     question,
     covered.entries.filter((entry): entry is Told => entry.shelf !== 'answers'),
+    asking.track,
   );
 }
 

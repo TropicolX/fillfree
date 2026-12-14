@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BankEntry } from '../bank/entry';
+import { Profile } from '../profiles/profile';
 import type { Checked } from '../writing/checked';
 import type { Answering } from '../writing/write';
 import { runDrafts, type RunDrafting } from './run-drafts';
@@ -88,6 +89,34 @@ describe('a queued run’s drafts', () => {
       hint: 'No more than 150 words.',
       polish: 'close',
     });
+  });
+
+  it('writes from the story that fits the profile’s track, of two that fit the question as well', async () => {
+    const hard = 'Tell us about a time you solved a hard problem.';
+    const technical = story(
+      'The payments service kept timing out, so I rebuilt its queue in Rust.',
+    );
+    const writing = story('The style guide confused everyone, so I rewrote it in plain words.');
+    const engineer = Profile.parse({
+      id: 'p1',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Engineering roles',
+      contact: { fullName: 'Kofi Asante' },
+      headline: 'Payments engineer',
+      skills: [{ id: 'k1', name: 'Rust' }],
+    });
+    const from = async (profile: Profile | undefined) => {
+      const { write, asked } = drafts([technical, writing], undefined, {
+        profile: () => Promise.resolve(profile),
+      });
+      await write([{ id: 'q1', question: hard }], AT);
+      return asked.map(({ entry }) => entry.id);
+    };
+
+    expect(await from(engineer)).toEqual([technical.id]);
+    // With no profile to go by, the newer.
+    expect(await from(undefined)).toEqual([writing.id]);
   });
 
   it('writes from a note on another shelf for every question it fits', async () => {

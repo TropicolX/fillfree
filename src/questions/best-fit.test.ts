@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { byFit, sharedWords } from './best-fit';
+import { Profile } from '../profiles/profile';
+import { byFit, sharedWords, trackOf } from './best-fit';
 
 /* How many of a question's words an entry shares, and the order a question's entries go in. */
 
@@ -12,6 +13,29 @@ const told = (
   words,
   label: more.label ?? '',
   facts: (more.facts ?? []).map((text) => ({ text })),
+});
+
+describe('a profile’s track', () => {
+  it('is the work it’s for: its name, headline, jobs’ titles and skills, never where it was', () => {
+    const engineer = Profile.parse({
+      id: 'p1',
+      createdAt: 1,
+      updatedAt: 1,
+      name: 'Engineering roles',
+      contact: { fullName: 'Kofi Asante' },
+      headline: 'Payments engineer',
+      experience: [{ id: 'x1', company: 'Northwind Freight', title: 'Platform developer' }],
+      education: [{ id: 'd1', institution: 'Coastal College', degree: 'BSc' }],
+      skills: [{ id: 's1', name: 'Rust' }],
+    });
+
+    expect(trackOf(engineer)).toBe(
+      'Engineering roles\nPayments engineer\nPlatform developer\nRust',
+    );
+    expect(trackOf({ ...engineer, headline: '', experience: [], skills: [] })).toBe(
+      'Engineering roles',
+    );
+  });
 });
 
 describe('the words an entry shares with a question', () => {
@@ -55,6 +79,22 @@ describe('the order a question’s entries are tried in', () => {
       words,
       none,
     ]);
+  });
+
+  it('puts first, of those that share as many of its words, the one that fits the profile’s track', () => {
+    const technical = told(
+      1,
+      'The payments service kept timing out, so I rebuilt its queue in Rust.',
+    );
+    const writing = told(2, 'The style guide confused everyone, so I rewrote it in plain words.');
+    const track = 'Engineering roles\nPayments engineer\nRust\nDistributed systems';
+    const asked = 'Tell us about a time you solved a hard problem.';
+
+    expect(byFit(asked, [writing, technical], track)).toEqual([technical, writing]);
+    expect(byFit(asked, [writing, technical])).toEqual([writing, technical]);
+    // The question's words come first: a story that shares more of them goes before the track.
+    const solved = told(3, 'The style guide confused everyone. I solved it in plain words.');
+    expect(byFit(asked, [technical, solved], track)).toEqual([solved, technical]);
   });
 
   it('keeps those that share as many newest first', () => {
