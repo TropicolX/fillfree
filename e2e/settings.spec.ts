@@ -98,6 +98,54 @@ test('anonymous totals are on as installed; turned off, what wasn’t sent goes 
   await expect(sent).toHaveCount(1);
 });
 
+test('settings lists every report sent in the last 30 days, each field as sent, and deletes older ones', async ({
+  page,
+  extensionId,
+}) => {
+  const hour = 60 * 60 * 1000;
+  const day = 24 * hour;
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const totals = page.getByRole('region', { name: 'Anonymous totals' });
+  const sent = totals.getByRole('list', { name: 'Sent in the last 30 days' }).getByRole('listitem');
+  await expect(
+    totals.getByRole('switch', { name: 'Send anonymous totals once a day' }),
+  ).toBeChecked();
+  // A report a day for 31 days, each counting its own number; the oldest went 30 days and an
+  // hour ago.
+  const now = Date.now();
+  for (let ago = 0; ago <= 30; ago += 1) {
+    await putRecord(page, 'fillfree', 'sentReports', {
+      sentAt: now - ago * day - hour,
+      report: {
+        version: '0.1.0',
+        browser: 'chrome',
+        os: 'mac',
+        counts: { 'fills started: Greenhouse': ago + 1 },
+      },
+    });
+  }
+  await page.reload();
+
+  await expect(sent).toHaveCount(7);
+  await totals.getByRole('button', { name: 'Show all 30' }).click();
+  await expect(sent).toHaveCount(30);
+  await expect
+    .poll(async () => ((await readStore(page, 'fillfree', 'sentReports')) as number[]).length)
+    .toBe(30);
+  expect(await readStore(page, 'fillfree', 'sentReports', now - 30 * day - hour)).toBeUndefined();
+
+  // The oldest kept, sent 29 days and an hour ago, opens to each field as it went.
+  const oldest = sent.last();
+  await oldest.getByRole('button').click();
+  await expect(oldest.getByRole('term')).toHaveText([
+    'version',
+    'browser',
+    'os',
+    'fills started: Greenhouse',
+  ]);
+  await expect(oldest.getByRole('definition')).toHaveText(['0.1.0', 'chrome', 'mac', '30']);
+});
+
 test('“Your AI” lists what’s connected, the one in use marked, and switches to another', async ({
   page,
   extensionId,
