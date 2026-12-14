@@ -67,4 +67,13 @@ describe('what asking for a closer read says', () => {
       'Lines in the posting are written for an AI. fillfree won’t follow them:',
     );
   });
+
+  it('names the page where they’re in an application form’s own words', () => {
+    expect(plantedWords(1, { on: 'page' })).toBe(
+      'A line on this page is written for an AI. fillfree won’t follow it:',
+    );
+    expect(plantedWords(3, { on: 'page' })).toBe(
+      'Lines on this page are written for an AI. fillfree won’t follow them:',
+    );
+  });
 });

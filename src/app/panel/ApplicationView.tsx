@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { sectionsOf, type RunPhase } from '../../engine/sections';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import { ActivityLog } from '../../ui/components/ActivityLog';
@@ -10,6 +10,7 @@ import keptLine from '../../ui/components/tap-card.module.css';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import { narrate } from '../onboarding/narrate';
+import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { Seen } from './application';
 
 type Went = Extract<Seen, { is: 'application' }>['said'];
@@ -18,6 +19,7 @@ import { KeptTick, OpenIt } from './JobSaved';
 import { StoryCard } from './StoryCard';
 import { NoAiWarning } from './NoAiWarning';
 import { ToldThem } from './ToldThem';
+import { plantedOnForm } from './planted-on-form';
 import { StoryOffer } from './StoryOffer';
 import { longLineOf } from './tap-facts';
 import { tapDraft } from './tapping';
@@ -186,6 +188,8 @@ function Run({
 }: ApplicationActions & { seen: Extract<Seen, { is: 'application' }> }) {
   const heading = useId();
   const forYou = useId();
+  // The form's own lines written for an AI, said over the card (SPEC 2.4).
+  const planted = useMemo(() => plantedOnForm(steps), [steps]);
   const name = useRef<HTMLHeadingElement>(null);
   const rest = useRef<HTMLButtonElement>(null);
   // The button pressed goes as a run starts and ends, so focus goes to what took its place:
@@ -323,6 +327,9 @@ function Run({
           {told !== null && (
             <ToldThem key={`${String(tabId)} ${title}`} told={told} now={new Date()} />
           )}
+          {/* Lines in the form's own words written for an AI (DESIGN 6): about the whole page, so
+              over the card too, after what they told them. */}
+          <WrittenForAnAI planted={planted} on="page" />
           {/* A list is read before its card is shown: the card arrives with its choices, or the
               question stays on the page. Said as it happens, and not as a status of the run. */}
           {opening !== null && (

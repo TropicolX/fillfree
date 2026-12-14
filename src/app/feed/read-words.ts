@@ -30,11 +30,22 @@ export const askWords = (offer: Offer, named?: string): string =>
   `words. ${payWords(offer)}`;
 
 /**
- * Before lines in the posting that are written for an AI: that fillfree didn't follow them where
- * their AI has read it, or won't where it's shown before anything has gone (`read` false).
+ * Where lines written for an AI were found: in the posting, read by their AI or not yet (`read`
+ * false), or on the application's page, where nothing of it has gone yet.
  */
-export function plantedWords(count: number, { read = true }: { read?: boolean } = {}): string {
-  if (read) {
+export type PlantedAt = { on?: 'posting'; read?: boolean } | { on: 'page' };
+
+/**
+ * Before lines that are written for an AI: that fillfree didn't follow them where their AI has
+ * read them, or won't where they're shown before anything has gone.
+ */
+export function plantedWords(count: number, at: PlantedAt = {}): string {
+  if (at.on === 'page') {
+    return count === 1
+      ? 'A line on this page is written for an AI. fillfree won’t follow it:'
+      : 'Lines on this page are written for an AI. fillfree won’t follow them:';
+  }
+  if (at.read ?? true) {
     return count === 1
       ? 'A line in the posting is written for an AI. fillfree didn’t follow it:'
       : 'Lines in the posting are written for an AI. fillfree didn’t follow them:';
