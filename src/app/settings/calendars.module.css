@@ -37,6 +37,27 @@
   font: var(--type-small);
 }
 
+/* Its site asked for again, where its OK was taken back: the line, or what came of the ask. */
+.asking {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The ask, in the body colour rather than muted, as it asks something of them. */
+.asks {
+  color: var(--panel-text);
+  font: var(--type-small);
+}
+
+/* "Allow", where its site is asked for again, then "Remove". */
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-4);
+  align-items: center;
+}
+
 /* Why its last read failed, in that line's place, its code under it. */
 .failed {
   color: var(--error-text);

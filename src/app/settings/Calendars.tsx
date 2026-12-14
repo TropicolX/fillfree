@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   addressOf,
   type Added,
@@ -20,6 +20,8 @@ import {
   ADDRESS_ELSEWHERE,
   ADDRESS_HELP,
   ADDRESS_LABEL,
+  ALLOW,
+  allowAgain,
   ALREADY_ADDED,
   AT_MOST,
   CALENDARS_LEAD,
@@ -59,13 +61,15 @@ function saidOf(result: NotAdded): Said {
   }
 }
 
-/** What a row says in place of when it was read, where its last read in the background failed. */
+/**
+ * What a row says in place of when it was read, where its last read in the background failed. A
+ * row whose site's OK was taken back asks for it again instead (SPEC 2.7).
+ */
 const READ_FAILED = {
-  refused: ERRORS.calendarTakenBack,
   unreached: ERRORS.calendarUnreachedLater,
   notCalendar: ERRORS.calendarNoLonger,
   busyOnly: ERRORS.calendarBusyNow,
-} as const satisfies Record<CalendarProblem, ErrorEntry>;
+} as const satisfies Record<Exclude<CalendarProblem, 'refused'>, ErrorEntry>;
 
 /**
  * How often the rows' "Read 5 minutes ago" moves on, and each is read again, for what the
@@ -78,6 +82,7 @@ export function CalendarsSetting({
   add,
   remove,
   restore,
+  allow,
   opened = false,
 }: Calendars & {
   /**
@@ -102,6 +107,10 @@ export function CalendarsSetting({
   // A calendar Undo put back, whose "Remove" takes the focus the toast had.
   const backAgain = useRef<string | undefined>(undefined);
   const broughtIn = useRef(false);
+  // The site being asked for again and read, and those the browser's prompt said no for.
+  const [allowing, setAllowing] = useState<string>();
+  const [refusedAgain, setRefusedAgain] = useState<ReadonlySet<string>>(new Set());
+  const lines = useId();
 
   useEffect(() => {
     if (!opened || shown === undefined || broughtIn.current) return;
@@ -222,6 +231,79 @@ export function CalendarsSetting({
       },
     );
 
+  /**
+   * Asks for a calendar's site again, where its OK was taken back, and reads each calendar on it.
+   * Called straight from the press, so the browser can ask. A press while one is under way does
+   * nothing: "Allow" isn't disabled meanwhile, as a disabled button loses the focus. Allowed, its
+   * "Allow" goes, and the focus moves to its "Remove".
+   */
+  const allowSite = (calendar: CalendarShown) => {
+    if (allowing !== undefined) return;
+    const { site } = calendar;
+    const asked = allow(site);
+    setAllowing(site);
+    asked
+      .then(
+        (yes) => {
+          setRefusedAgain((was) => {
+            const now = new Set(was);
+            if (yes) now.delete(site);
+            else now.add(site);
+            return now;
+          });
+          if (!yes) return;
+          return list().then(
+            (kept) => {
+              backAgain.current = calendar.id;
+              setShown(kept);
+            },
+            () => {
+              setShown('unread');
+            },
+          );
+        },
+        (error: unknown) => {
+          logger.warn('Calendars: a site allowed again wasn’t read', site, error);
+        },
+      )
+      .finally(() => {
+        setAllowing(undefined);
+      });
+  };
+
+  /** Under a row's name: when it was read, or why not, or its site asked for again. */
+  const lineOf = (calendar: CalendarShown) => {
+    if (calendar.missing) return <span className={styles['read']}>{ADDRESS_ELSEWHERE}</span>;
+    if (!calendar.allowed) {
+      const refused = named(NAMED_ERRORS.calendarStillRefused, calendar.site);
+      return (
+        // Said as it changes, as the focus stays on "Allow".
+        <span role="status" id={`${lines}-${calendar.id}`} className={styles['asking']}>
+          {allowing === calendar.site ? (
+            <span className={styles['asks']}>{READING}</span>
+          ) : refusedAgain.has(calendar.site) ? (
+            <>
+              <span className={styles['failed']}>{refused.words}</span>
+              <ErrorCode error={refused} step="settings" />
+            </>
+          ) : (
+            <span className={styles['asks']}>{allowAgain(calendar.site)}</span>
+          )}
+        </span>
+      );
+    }
+    // Allowed again in the browser's settings since: when it was last read, till the next read.
+    if (calendar.failed === undefined || calendar.failed === 'refused') {
+      return <span className={styles['read']}>{readWords(calendar.readAt, now)}</span>;
+    }
+    return (
+      <>
+        <span className={styles['failed']}>{READ_FAILED[calendar.failed].words}</span>
+        <ErrorCode error={READ_FAILED[calendar.failed]} step="settings" />
+      </>
+    );
+  };
+
   const drop = (calendar: CalendarShown) => {
     setUnsaved(false);
     setAdded(undefined);
@@ -256,28 +338,30 @@ export function CalendarsSetting({
                 <li key={calendar.id} data-id={calendar.id} className={styles['calendar']}>
                   <div className={styles['what']}>
                     <span className={styles['name']}>{calendar.shown}</span>
-                    {calendar.failed === undefined || calendar.missing ? (
-                      <span className={styles['read']}>
-                        {calendar.missing ? ADDRESS_ELSEWHERE : readWords(calendar.readAt, now)}
-                      </span>
-                    ) : (
-                      <>
-                        <span className={styles['failed']}>
-                          {READ_FAILED[calendar.failed].words}
-                        </span>
-                        <ErrorCode error={READ_FAILED[calendar.failed]} step="settings" />
-                      </>
-                    )}
+                    {lineOf(calendar)}
                   </div>
-                  <Button
-                    variant="link"
-                    aria-label={`Remove ${calendar.shown}`}
-                    onPress={() => {
-                      drop(calendar);
-                    }}
-                  >
-                    Remove
-                  </Button>
+                  <div className={styles['actions']}>
+                    {!calendar.missing && !calendar.allowed && (
+                      <Button
+                        variant="link"
+                        aria-describedby={`${lines}-${calendar.id}`}
+                        onPress={() => {
+                          allowSite(calendar);
+                        }}
+                      >
+                        {ALLOW}
+                      </Button>
+                    )}
+                    <Button
+                      variant="link"
+                      aria-label={`Remove ${calendar.shown}`}
+                      onPress={() => {
+                        drop(calendar);
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

@@ -17,6 +17,9 @@ export const AT_MOST = 'Remove one to add another.';
 /** A calendar restored from a backup, whose address, as a key does, stays where it was added. */
 export const ADDRESS_ELSEWHERE =
   'Its address stays on the device it was added on. Remove it, then add it here.';
+/** A calendar whose site's OK was taken back in the browser's settings, asked for again. */
+export const allowAgain = (site: string) => `Allow fillfree on ${site} to read it again?`;
+export const ALLOW = 'Allow';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

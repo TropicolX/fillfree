@@ -29,6 +29,7 @@ const calendar = (id: string, shown: string, more: Partial<CalendarShown> = {}):
   addedAt: Date.now() - 60 * MINUTE,
   readAt: Date.now() - 5 * MINUTE,
   missing: false,
+  allowed: true,
   ...more,
 });
 
@@ -46,9 +47,10 @@ function show(
     add = () => Promise.resolve({ already: true }),
     removeFails = false,
     restore = () => Promise.resolve('back'),
+    allow = () => Promise.resolve(true),
     opened,
     listing,
-  }: Partial<Pick<Calendars, 'add' | 'restore'>> & {
+  }: Partial<Pick<Calendars, 'add' | 'restore' | 'allow'>> & {
     removeFails?: boolean;
     opened?: boolean;
     /** How the calendars are read, where it isn't at once. */
@@ -69,8 +71,22 @@ function show(
     }),
     restore: vi.fn(async (removed: Removed) => {
       const restored = await restore(removed);
-      if (restored === 'back') list = [...list, { ...removed.calendar, missing: false }];
+      if (restored === 'back') {
+        list = [...list, { ...removed.calendar, missing: false, allowed: true }];
+      }
       return restored;
+    }),
+    // Allowed, each calendar on the site is read just now.
+    allow: vi.fn(async (site: string) => {
+      const yes = await allow(site);
+      if (yes) {
+        list = list.map((each) => {
+          if (each.site !== site) return each;
+          const { failed: _failed, ...read } = each;
+          return { ...read, allowed: true, readAt: Date.now() };
+        });
+      }
+      return yes;
     }),
   };
   const host = document.createElement('div');
@@ -115,11 +131,6 @@ describe('settings’ “Calendars”', () => {
 
   it('says why a row’s last read failed, with its code, in place of when it was read', async () => {
     const failed = [
-      [
-        'refused',
-        'fillfree no longer has your OK to read it. Remove it, then add it again.',
-        'E510',
-      ],
       ['unreached', 'fillfree couldn’t reach it, and tries again every hour.', 'E607'],
       [
         'notCalendar',
@@ -150,9 +161,103 @@ describe('settings’ “Calendars”', () => {
             `${problem} · calendar.google.com${words}Code ${code} · Report it` + 'Remove',
         ),
       );
-    expect(page.getByText(failed[1][1]).element()).toHaveStyle({
+    expect(page.getByText(failed[0][1]).element()).toHaveStyle({
       color: getComputedStyle(document.documentElement).getPropertyValue('--error-text').trim(),
     });
+  });
+
+  it('asks for a calendar’s site again where its OK was taken back, in the body colour', async () => {
+    show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' }), WORK]);
+
+    await expect
+      .element(rows().first())
+      .toHaveTextContent(
+        'Ama Mensah · calendar.google.comAllow fillfree on calendar.google.com to read it again?AllowRemove',
+      );
+    await expect
+      .element(rows().nth(1))
+      .toHaveTextContent('Harbour Ferries · outlook.office365.comRead 5 minutes agoRemove');
+    expect(
+      page.getByText('Allow fillfree on calendar.google.com to read it again?').element(),
+    ).toHaveStyle({
+      color: getComputedStyle(document.documentElement).getPropertyValue('--panel-text').trim(),
+    });
+    await expect
+      .element(rows().first().getByRole('button', { name: 'Allow' }))
+      .toHaveAccessibleDescription('Allow fillfree on calendar.google.com to read it again?');
+  });
+
+  it('reads it at “Allow” once the browser says yes, the focus on its “Remove” as “Allow” goes', async () => {
+    let yes: (allowed: boolean) => void = () => undefined;
+    const service = show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' })], {
+      allow: () =>
+        new Promise((given) => {
+          yes = given;
+        }),
+    });
+
+    await rows().first().getByRole('button', { name: 'Allow' }).click();
+
+    expect(service.allow).toHaveBeenCalledWith('calendar.google.com');
+    await expect
+      .element(rows().first())
+      .toHaveTextContent('Ama Mensah · calendar.google.comReading it…AllowRemove');
+    // A second press while it's under way asks nothing more.
+    await rows().first().getByRole('button', { name: 'Allow' }).click();
+    expect(service.allow).toHaveBeenCalledTimes(1);
+    yes(true);
+    await expect
+      .element(rows().first())
+      .toHaveTextContent('Ama Mensah · calendar.google.comRead just nowRemove');
+    await expect.element(page.getByRole('button', { name: `Remove ${AMA.shown}` })).toHaveFocus();
+  });
+
+  it('says so with its code where the browser says no again, “Allow” there to ask once more', async () => {
+    const service = show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' })], {
+      allow: () => Promise.resolve(false),
+    });
+    const allow = rows().first().getByRole('button', { name: 'Allow' });
+
+    await allow.click();
+
+    await expect
+      .element(rows().first().getByRole('status'))
+      .toHaveTextContent(
+        'fillfree can’t read it without your OK for calendar.google.com.Code E510 · Report it',
+      );
+    expect(
+      page.getByText('fillfree can’t read it without your OK for calendar.google.com.').element(),
+    ).toHaveStyle({
+      color: getComputedStyle(document.documentElement).getPropertyValue('--error-text').trim(),
+    });
+    await expect.element(allow).toHaveFocus();
+    await allow.click();
+    expect(service.allow).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the calendars can’t be read where they can’t once its site is allowed', async () => {
+    const taken = calendar('ama', AMA.shown, { allowed: false, failed: 'refused' });
+    const listing = vi
+      .fn<Calendars['list']>()
+      .mockResolvedValueOnce([taken])
+      .mockRejectedValue(new Error('IndexedDB closed'));
+    show([taken], { listing });
+
+    await rows().first().getByRole('button', { name: 'Allow' }).click();
+
+    await expect
+      .element(
+        page.getByText('fillfree couldn’t read these settings. Reload the page to try again.'),
+      )
+      .toBeVisible();
+  });
+
+  it('says when it was last read where its site was allowed again in the browser’s settings', async () => {
+    show([calendar('ama', AMA.shown, { failed: 'refused' })]);
+
+    await expect
+      .element(rows().first())
+      .toHaveTextContent('Ama Mensah · calendar.google.comRead 5 minutes agoRemove');
   });
 
   it('shows what the hour’s read made of each row within the minute, leaving out one removed', async () => {
