@@ -3,8 +3,14 @@
   "name": "fillfree-totals",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // Its one address. Cloudflare's own (workers.dev and preview addresses) are off, so every
+  // request comes through the zone, and its rate limit on reports.
+  "routes": [{ "pattern": "totals.fillfree.app", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   // Logs stay off: nothing about a request is kept, here or in Cloudflare.
   "observability": { "enabled": false },
+  "logpush": false,
   // The page's stylesheets and font files, taken in whole: the text of each stylesheet, and the
   // bytes of each font (src/modules.d.ts).
   "rules": [
@@ -15,7 +21,7 @@
     {
       "binding": "TOTALS",
       "database_name": "fillfree-totals",
-      "database_id": "fillfree-totals",
+      "database_id": "c16160ea-b8ec-4ba1-9684-07d7bfae41b2",
       "migrations_dir": "migrations",
     },
   ],
