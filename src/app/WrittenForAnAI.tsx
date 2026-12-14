@@ -1,5 +1,5 @@
 import type { PlantedInstruction } from '../ai/planted-instructions';
-import { plantedWords, type PlantedAt } from './feed/read-words';
+import { plantedWords } from './feed/read-words';
 import styles from './written-for-an-ai.module.css';
 
 /** The most lines shown, as many as each place keeps. */
@@ -10,15 +10,12 @@ const MOST = 3;
  * an AI"): a lead line, then each line once in curly quotes, in the muted small type. Nothing where
  * none was found.
  */
-export function WrittenForAnAI({
-  planted,
-  ...at
-}: { planted: readonly PlantedInstruction[] } & PlantedAt) {
+export function WrittenForAnAI({ planted }: { planted: readonly PlantedInstruction[] }) {
   const sentences = [...new Set(planted.map(({ sentence }) => sentence))].slice(0, MOST);
   if (sentences.length === 0) return null;
   return (
     <div className={styles['planted']}>
-      <p className={styles['line']}>{plantedWords(sentences.length, at)}</p>
+      <p className={styles['line']}>{plantedWords(sentences.length)}</p>
       {sentences.map((sentence) => (
         <p key={sentence} className={styles['line']}>
           “{sentence}”
