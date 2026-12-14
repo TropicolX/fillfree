@@ -284,7 +284,10 @@ export function SidePanel({
                 : {
                     typedOffer: {
                       offers: typed.offers,
-                      onKeep: (chosen) => application.keepTyped(tabHere, sentHere.id, chosen),
+                      onKeep: async (chosen) => {
+                        await application.keepTyped(tabHere, sentHere.id, chosen);
+                        typed.settle(sentHere.id);
+                      },
                       onDrop: typed.drop,
                     },
                   })}

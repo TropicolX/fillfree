@@ -241,6 +241,36 @@ describe('the answers typed on the page, offered once it’s sent', () => {
     expect(made.world.keptAnswers).toEqual([]);
   });
 
+  it('isn’t offered again for that send once answered, after the panel goes to another tab and back', async () => {
+    for (const answer of ['No thanks', 'Keep them'] as const) {
+      const made = await sentFrom();
+      await offer().getByRole('button', { name: answer }).click();
+      if (answer === 'Keep them') {
+        await expect
+          .element(page.getByRole('heading', { name: 'Kept for next time' }))
+          .toHaveFocus();
+      }
+      const here = made.world.beside;
+      if (here.is !== 'application') throw new Error('The panel is beside the sent page.');
+
+      // Another tab, with no form, then this one again.
+      made.world.beside = { ...here, tabId: 8, title: 'Ferry timetable' };
+      await made.app.again();
+      await expect.element(page.getByRole('heading', { name: 'Ferry timetable' })).toBeVisible();
+      made.world.beside = here;
+      await made.app.again();
+      await expect
+        .element(page.getByRole('status').filter({ hasText: 'Added to your applications' }))
+        .toBeVisible();
+      await settled();
+
+      expect(offer().elements()).toHaveLength(0);
+      root?.unmount();
+      root = undefined;
+      document.body.replaceChildren();
+    }
+  });
+
   it('says so where they couldn’t be kept, with the buttons still there to try again', async () => {
     await sentFrom({ cannotKeep: true });
 
