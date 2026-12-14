@@ -95,8 +95,10 @@ function held(taps: readonly string[], question: string, keep: (tap: string) => 
 /**
  * The things to do and the uses the card offers, held so the draft's sentence reads: a thing to
  * do follows "I", so a leading "I" is taken off, and one whose first word ends in "ing" is left
- * out ("Sorting by deadline" would say "I sorting…"). None to do where fewer than two are left:
- * the card then asks about the way of working as it does without them.
+ * out ("Sorting by deadline" would say "I sorting…"). A use follows ", for", so a leading "For" is
+ * taken off, and only one whose first word ends in "ing" is kept ("To keep the crew calm" would
+ * say "for to keep…"). None to do where fewer than two are left: the card then asks about the way
+ * of working as it does without them.
  */
 export function waysHeld(
   { does, uses }: ModelWays,
@@ -108,9 +110,14 @@ export function waysHeld(
     (tap) => !GOING_ON.test(tap),
   );
   if (kept.length < FEWEST_DOES) return { does: [], uses: [] };
+  const capital = (tap: string) => tap.charAt(0).toUpperCase() + tap.slice(1);
   return {
-    does: kept.map((tap) => tap.charAt(0).toUpperCase() + tap.slice(1)),
-    uses: held(uses, question, () => true),
+    does: kept.map(capital),
+    uses: held(
+      uses.map((tap) => tap.trim().replace(/^for\s+/i, '')),
+      question,
+      (tap) => GOING_ON.test(tap),
+    ).map(capital),
   };
 }
 

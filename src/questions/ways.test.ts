@@ -90,6 +90,24 @@ describe('what of the ways the card offers', () => {
     ).toEqual(['Bring the crew in early', 'String the jobs into one list']);
   });
 
+  it('keeps only uses that read after “for”: a leading “For” taken off, each starting with an “ing” word', () => {
+    expect(
+      waysHeld(
+        {
+          does: DOES,
+          uses: [
+            'To keep the crew calm',
+            'For keeping a crossing on time',
+            'so nothing is missed',
+            'meeting the tide',
+            'Bring the ferry in on time',
+          ],
+        },
+        URGENT,
+      ).uses,
+    ).toEqual(['Keeping a crossing on time', 'Meeting the tide']);
+  });
+
   it('offers nothing where fewer than two things to do are left, its uses neither', () => {
     expect(
       waysHeld({ does: ['Sorting by deadline', 'Ask what matters most'], uses: USES }, URGENT),
