@@ -2,9 +2,10 @@ import { defaultScope, type BankEntry, type BankEntryInput } from '../../bank/en
 import type { Profile } from '../../profiles/profile';
 import type { Why } from '../../tracker/record';
 import { aboutAsks, aboutFacts, type AboutFacts } from './about-you';
-import { howAsks, toolsAsked, type HowAsks } from './how-you-work';
+import { howAsks, toolsAsked, type HowAsks, type Ways } from './how-you-work';
 import { opinionAsks } from './opinion';
 import type { KeptTapKind, TapKind } from './seen';
+import type { TapQuestion } from './TapCard';
 import { skillAsks, skillFacts, type SkillFacts } from './skill-check';
 import { whyAsks, whyParts, type WhyParts } from './why-here';
 
@@ -59,6 +60,7 @@ export function tapFacts(
     today,
     views,
     taps,
+    ways,
     why,
   }: {
     profile: Profile | undefined;
@@ -73,6 +75,8 @@ export function tapFacts(
     views?: readonly string[] | undefined;
     /** Their AI's taps for the question, where it sorted it: a tool's uses. */
     taps?: readonly string[] | undefined;
+    /** What their AI suggests a person might do on a way-of-working question, and what for. */
+    ways?: Ways | undefined;
     /** What drew them to the job, where they said as they saved it: a why card opens with it. */
     why?: Why | undefined;
   },
@@ -94,6 +98,7 @@ export function tapFacts(
                 question,
                 profile,
                 taps === undefined || taps.length === 0 ? undefined : taps,
+                ways,
               );
   return {
     asks,
@@ -109,10 +114,17 @@ export function tapFacts(
 
 /**
  * Whether a tap card's line is the answer's heart, in a box of two lines that grows: about you, an
- * opinion, and how they work where no tool on the resume is asked about.
+ * opinion, and how they work where no tool on the resume is asked about and nothing to do is
+ * offered either, as the line then says how they do it.
  */
-export const longLineOf = (kind: TapKind, offered: readonly string[]): boolean =>
-  kind === 'about-you' || kind === 'opinion' || (kind === 'how-you-work' && offered.length === 0);
+export const longLineOf = (
+  kind: TapKind,
+  offered: readonly string[],
+  asks: readonly TapQuestion[],
+): boolean =>
+  kind === 'about-you' ||
+  kind === 'opinion' ||
+  (kind === 'how-you-work' && offered.length === 0 && !asks.some(({ id }) => id === 'what'));
 
 /**
  * A tap card's answer as the bank keeps it on its kind's shelf (SPEC 4.14): how they work under the

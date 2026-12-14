@@ -72,7 +72,7 @@ export function StartTap({
       lineLabel={tap.lineLabel}
       {...(tap.line === undefined ? {} : { startLine: tap.line })}
       {...(tap.emptyWords === undefined ? {} : { emptyWords: tap.emptyWords })}
-      longLine={longLineOf(kind, tap.offered)}
+      longLine={longLineOf(kind, tap.offered, tap.asks)}
       write={(tapped, line, said) =>
         tapDraft({ kind, ...tap, ...(hooks === undefined ? {} : { hooks }) }, tapped, line, said)
       }

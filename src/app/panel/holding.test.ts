@@ -17,6 +17,7 @@ const CHECKED: Checked = { ok: true, words: 'I kept the ferry running.', broken:
 const SORTED: Sorted = { kind: 'about-you', asked: true, taps: ['Teaching the crew'] };
 const NOW = 'What draws you to Coastal Crossings?';
 const THEN = 'Why do you want to work at Harbour Ferries?';
+const WAYS = { does: ['Sort by deadline', 'Ask the skipper'], uses: [] };
 
 /** Every AI service, each a fake that answers as an AI would, and the hold over them. */
 function services() {
@@ -33,6 +34,7 @@ function services() {
     keep: vi.fn(() => Promise.resolve({ id: 'story-1' })),
     hear: vi.fn(() => Promise.resolve(['They kept the ferry running.'])),
     views: vi.fn(() => Promise.resolve(['The crew comes first.'])),
+    ways: vi.fn(() => Promise.resolve(WAYS)),
     sort: vi.fn(() => Promise.resolve(SORTED)),
     match: vi.fn(() => Promise.resolve(new Map([[NOW, THEN]]))),
     hooks: vi.fn(() => Promise.resolve({ hooks: [], planted: [] })),
@@ -49,6 +51,7 @@ function services() {
   const held = holding(() => hold.now, {
     stories: { asking: ai.asking, keep: ai.keep, hear: ai.hear },
     views: ai.views,
+    ways: ai.ways,
     sort: ai.sort,
     match: ai.match,
     hooks: ai.hooks,
@@ -66,6 +69,7 @@ async function everyOne(held: AiServices) {
     canHear: (await held.stories?.asking())?.canHear,
     heard: await held.stories?.hear?.('I ran the night ferry.', [], APPLICATION),
     views: await held.views?.('What matters most at sea?', APPLICATION),
+    ways: await held.ways?.('How do you prioritise at sea?', APPLICATION),
     sorted: await held.sort?.('What will the crew learn from you?', APPLICATION),
     matched: [...((await held.match?.([NOW], [THEN], APPLICATION)) ?? [])],
     site: await held.site?.find(ADDRESS),
@@ -85,6 +89,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       canHear: false,
       heard: [],
       views: [],
+      ways: { does: [], uses: [] },
       sorted: undefined,
       matched: [],
       site: undefined,
@@ -97,6 +102,7 @@ describe('holding their AI (SPEC 2.4)', () => {
     for (const service of [
       ai.hear,
       ai.views,
+      ai.ways,
       ai.sort,
       ai.match,
       ai.find,
@@ -130,6 +136,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       canHear: true,
       heard: ['They kept the ferry running.'],
       views: ['The crew comes first.'],
+      ways: WAYS,
       sorted: SORTED,
       matched: [[NOW, THEN]],
       site: { domain: 'harbourferries.example', allowed: true },
@@ -142,6 +149,7 @@ describe('holding their AI (SPEC 2.4)', () => {
     for (const service of [
       ai.hear,
       ai.views,
+      ai.ways,
       ai.sort,
       ai.match,
       ai.find,

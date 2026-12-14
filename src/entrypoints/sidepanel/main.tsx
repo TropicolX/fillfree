@@ -17,6 +17,7 @@ import { hearStory } from '../../questions/facts';
 import { matchKept } from '../../questions/match-kept';
 import { sortQuestion } from '../../questions/sort';
 import { viewsFor } from '../../questions/views';
+import { waysFor } from '../../questions/ways';
 import { followAgent } from '../../app/panel/agent-notice';
 import { agentPanel } from '../../app/panel/agent-panel';
 import { agentPolicy } from '../../app/panel/agent-policy';
@@ -236,6 +237,20 @@ async function start() {
           log: usage,
           ...(application === undefined ? {} : { application }),
           // As hearing a story: the card asks for their view in a line meanwhile, and after.
+          signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
+        }),
+      ),
+    // What a person might do on a way-of-working question, and what for, for the how-you-work
+    // card to offer (DESIGN 6, "What they do, from their AI"), logged as the views are.
+    ways: (question, application) =>
+      waysFor(question, (task) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          ...(application === undefined ? {} : { application }),
+          // As the views: the card asks how they do it in a line meanwhile, and after.
           signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
         }),
       ),
