@@ -8,6 +8,7 @@ import { ERRORS, withCode } from '../../errors/errors';
 import type { KeptLetter, KeptParagraph } from '../../letters/kept-letters';
 import { logger } from '../../lib/logger';
 import { showToast } from '../../ui/components/Toast';
+import { WrittenForAnAI } from '../WrittenForAnAI';
 import styles from './documents-page.module.css';
 import { isUnder, LetterAsk, type Step } from './LetterAsk';
 import { type LetterHandle, LetterEditor, type Words } from './LetterEditor';
@@ -288,6 +289,7 @@ export function LetterView({
       {running === undefined && anyAgain && can.again !== undefined && (
         <p className={editorStyles['price']}>{againPriceWords(can.again)}</p>
       )}
+      <WrittenForAnAI planted={letter.planted} />
       <LetterEditor
         key={drawn}
         ref={editor}

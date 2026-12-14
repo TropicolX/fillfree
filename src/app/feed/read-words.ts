@@ -29,8 +29,20 @@ export const askWords = (offer: Offer, named?: string): string =>
   `Your AI reads the posting and ${named ?? 'your profile'} and says how you fit, in its own ` +
   `words. ${payWords(offer)}`;
 
-/** Before lines in the posting that are written for an AI. */
-export const plantedWords = (count: number): string =>
-  count === 1
-    ? 'A line in the posting is written for an AI. fillfree didn’t follow it:'
-    : 'Lines in the posting are written for an AI. fillfree didn’t follow them:';
+/** Where lines written for an AI were found, and whether their AI has read them yet. */
+export interface PlantedAt {
+  on?: 'posting' | 'page';
+  read?: boolean;
+}
+
+/** Before lines written for an AI: in the posting, or on the application's page. */
+export function plantedWords(
+  count: number,
+  { on = 'posting', read = true }: PlantedAt = {},
+): string {
+  const where = on === 'posting' ? 'in the posting' : 'on this page';
+  const follow = read ? 'didn’t follow' : 'won’t follow';
+  return count === 1
+    ? `A line ${where} is written for an AI. fillfree ${follow} it:`
+    : `Lines ${where} are written for an AI. fillfree ${follow} them:`;
+}
