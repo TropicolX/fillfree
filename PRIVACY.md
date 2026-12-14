@@ -1,8 +1,9 @@
 # Privacy
 
-fillfree keeps your job search in your browser. It has no account, it has no server of mine, and it
-sends me nothing. This page says what stays on your device, what goes where and why, and what you
-can do about it. It describes fillfree as it's built now, and changes with it.
+fillfree keeps your job search in your browser. It has no account, and the one thing it sends me is
+anonymous daily totals: counts of what it did, with nothing that says who you are or where you're
+applying, which you can turn off. This page says what stays on your device, what goes where and
+why, and what you can do about it. It describes fillfree as it's built now, and changes with it.
 
 ## What stays on your device
 
@@ -45,6 +46,17 @@ on your device, and so does Chrome where it can, after a one-time download it as
 Where it can't, Google's servers do it, or Microsoft's in Edge, and fillfree says so before it
 listens.
 
+**Anonymous daily totals.** Once a day, fillfree sends counts of what it did to its one server, at
+totals.fillfree.app: how far setup got, the forms it filled and the fields it filled and left on
+each kind of application site, the errors you saw by their code, how many applications, interviews
+and offers you marked, and fillfree's version, your browser and your computer's system. Never your
+name or email, anything you typed, a job title, a company, a page's address, or an ID. Every
+install's counts are added up there, where anyone can see them. The server keeps only those totals,
+no report and no IP address, and its logs are off. Cloudflare, which runs it, sees your address to
+deliver the request, as it does for any site it serves. In Chrome and Edge they're on from install;
+in Firefox they're sent only while Firefox's permission for "technical and interaction data"
+allows them. [TELEMETRY.md](TELEMETRY.md) lists every field.
+
 ## Your AI provider's policy
 
 What you send your AI is handled under its provider's policy:
@@ -68,6 +80,9 @@ or another kind of AI.
 ## What you can do
 
 - **Settings, "Your AI"**: remove a connection, and its key or sign-in goes with it.
+- **Settings, "Anonymous totals"**: turn them off, which deletes what's counted and not sent yet,
+  and see each report this browser sent in the last 30 days. In Firefox, its add-ons manager turns
+  them off too.
 - **Settings, "Your data"**: download a backup (without your keys), restore one, or "Delete all my
   data", which deletes everything fillfree keeps, keys and sign-ins included.
 - **Settings, "Sites fillfree may use"**: take back a site you allowed.
