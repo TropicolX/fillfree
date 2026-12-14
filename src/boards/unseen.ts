@@ -11,8 +11,8 @@
  * which sets words down in it) is carried from each element to those in it, so a value split over
  * nested elements adds up as a page would. Words coloured as what's behind them are told apart
  * where the markup gives both colours: the page they're shown on draws its own background, so
- * words with no box of the markup's behind them, or a picture there, are read as seen. Words
- * covered by something else aren't told apart.
+ * words with no box of the markup's behind them, or a picture there, or a shadow cast by them, are
+ * read as seen. Words covered by something else aren't told apart.
  */
 
 /** Elements never shown as words: code, a document's own parts, fallbacks, drawings, formulas. */
@@ -393,6 +393,8 @@ interface Seen {
    */
   inks: readonly Rgba[];
   fills: readonly Rgba[] | undefined;
+  /** Whether the text casts a shadow, which shows it whatever its colour: inherited. */
+  shadowed: boolean;
   /**
    * The solid colours the markup draws behind the text, by the nearest box of its that draws one:
    * none where none does, or where that box draws a picture, a gradient or a see-through colour,
@@ -418,6 +420,7 @@ const PAGE: Seen = {
   fill: undefined,
   inks: [],
   fills: undefined,
+  shadowed: false,
   papers: [],
   spacing: 0,
   indent: 0,
@@ -533,6 +536,7 @@ function seenAs(styles: readonly CSSStyleDeclaration[], from: Seen, root: Seen):
     fill: least(numbers(values('-webkit-text-fill-color').map(alpha))) ?? from.fill,
     inks,
     fills,
+    shadowed: from.shadowed || values('text-shadow').some((shadow) => !UNSET.has(shadow)),
     papers,
     spacing: least(lengths('letter-spacing')) ?? from.spacing,
     indent: furthest(lengths('text-indent')) ?? from.indent,
@@ -561,7 +565,8 @@ function unreadable(seen: Seen): boolean {
     seen.hidden ||
     seen.size * seen.zoom < FINE_PRINT ||
     seen.opacity * (seen.fill ?? seen.colour) < FAINTEST ||
-    (seen.fills ?? seen.inks).some((ink) => seen.papers.some((paper) => lost(ink, paper))) ||
+    (!seen.shadowed &&
+      (seen.fills ?? seen.inks).some((ink) => seen.papers.some((paper) => lost(ink, paper)))) ||
     seen.spacing <= CRAMMED * seen.size ||
     offPage(seen.x) ||
     offPage(seen.y + seen.leading) ||

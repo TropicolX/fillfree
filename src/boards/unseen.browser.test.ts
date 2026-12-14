@@ -45,17 +45,19 @@ describe('what a page wouldn’t show', () => {
     ]);
   });
 
-  it('weighs only the colours it can read, and takes a box that draws nothing as clear', () => {
+  it('weighs only the colours it can read, takes a box that draws nothing as clear, and keeps shadowed words', () => {
     expect(
       shown(`
         <div style="background: #fff"><p style="color: #fff"><span style="background: none">White on white, no box drawn</span></p></div>
         <div style="background: #fff; color: #fff"><p style="color: oklch(0.2 0 0)">Ink it can’t weigh, shown</p></div>
         <div style="background: #fff"><p style="color: #fff; background: oklch(0.3 0.1 250)">On a box it can’t weigh, shown</p></div>
-        <div style="background: #fff; -webkit-text-fill-color: #fff"><p style="-webkit-text-fill-color: currentcolor; color: #222">Filled in its ink, shown</p></div>`),
+        <div style="background: #fff; -webkit-text-fill-color: #fff"><p style="-webkit-text-fill-color: currentcolor; color: #222">Filled in its ink, shown</p></div>
+        <div style="background: #fff; text-shadow: 0 0 2px #111"><p style="color: #fff">Shadowed, shown</p></div>`),
     ).toEqual([
       'Ink it can’t weigh, shown',
       'On a box it can’t weigh, shown',
       'Filled in its ink, shown',
+      'Shadowed, shown',
     ]);
   });
 
