@@ -90,7 +90,7 @@ function pausedWords(
     case 'verify-email':
       return 'This site wants you to confirm your email first.';
     case 'site-access':
-      return `fillfree can’t work on ${new URL(site ?? address).hostname} yet. That’s your call.`;
+      return `Allow fillfree on ${new URL(site ?? address).host}?`;
     case 'submit-unclear':
       return 'fillfree pressed submit but can’t tell if it went. Check the page before you do anything else.';
     case 'stopped-before-submit':
@@ -167,7 +167,11 @@ export function queueWords(item: QueueItem, now: number): { group: Group; words?
     case 'ended':
       return {
         group: 'done',
-        words: ENDED.get(item.why ?? '') ?? 'Over.',
+        // Which site, where it was skipped as the person didn't allow it (SPEC 2.7).
+        words:
+          item.why === 'not-allowed'
+            ? `Skipped. You didn’t allow fillfree on ${new URL(item.site ?? item.address).host}.`
+            : (ENDED.get(item.why ?? '') ?? 'Over.'),
       };
   }
 }

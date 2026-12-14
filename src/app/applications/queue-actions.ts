@@ -25,7 +25,8 @@ export interface QueueActions {
   carryOn: (item: QueueItem) => Promise<unknown>;
   /**
    * Asks the browser to let fillfree work on the site it paused at, and carries it on where the
-   * person says yes. Says whether they did. Called straight from the press (SPEC 2.7).
+   * person says yes; where they say no, it's skipped as `not-allowed`, keeping the site, its tab
+   * closed as a skip's is (SPEC 2.7). Says whether they said yes. Called straight from the press.
    */
   allow: (item: QueueItem) => Promise<boolean>;
   /**
@@ -73,6 +74,12 @@ export function queueActions(
     const place = await placeOf(item);
     return place === undefined || place.moved ? undefined : place.tabId;
   };
+  /** Over as skipped, for that reason, its tab closed where it's the queue's. */
+  const skipped = async (item: QueueItem, why: string, kept: { site?: string } = {}) => {
+    const tabId = await closing(item);
+    await queue.end(item.id, why, kept);
+    if (tabId !== undefined) await browser.close(tabId).catch(() => undefined);
+  };
   const carryOn = (item: QueueItem) => {
     const waiting = queue.carryOn(item.id);
     // On once it waits its turn, so the runner's look finds it.
@@ -107,12 +114,9 @@ export function queueActions(
     allow: (item) =>
       request(item.site ?? item.address).then(async (allowed) => {
         if (allowed) await carryOn(item);
+        else await skipped(item, 'not-allowed', { site: item.site ?? item.address });
         return allowed;
       }),
-    skip: async (item) => {
-      const tabId = await closing(item);
-      await queue.end(item.id, 'skipped');
-      if (tabId !== undefined) await browser.close(tabId).catch(() => undefined);
-    },
+    skip: (item) => skipped(item, 'skipped'),
   };
 }

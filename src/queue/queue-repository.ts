@@ -231,8 +231,11 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
     });
   }
 
-  /** An application is over, and how: its tab is closed. */
-  end(id: string, why: string): Promise<QueueItem> {
+  /**
+   * An application is over, and how: its tab is closed. A skip at a site the person didn't allow
+   * keeps that site (`kept`), for the page to say which.
+   */
+  end(id: string, why: string, kept: Pick<Paused, 'site'> = {}): Promise<QueueItem> {
     return this.update(id, (item) => {
       const {
         tabId: _closed,
@@ -241,7 +244,7 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
         limited: _times,
         ...rest
       } = settled(item);
-      return { ...rest, state: 'ended', why };
+      return { ...rest, state: 'ended', why, ...kept };
     });
   }
 }

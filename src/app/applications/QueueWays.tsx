@@ -91,8 +91,8 @@ export function QueueWays({ item, actions }: { item: QueueItem; actions: QueueAc
           onClick={() => {
             setFailed(undefined);
             setCarrying(true);
-            // Done, the row moves on to "Up next" as the queue is read again. A site the person
-            // didn't allow leaves it as it was, to allow or skip.
+            // Done, the row moves on to "Up next" as the queue is read again; at a site the person
+            // didn't allow, to "Done", skipped.
             const going = on === 'Allow it' ? actions.allow(item) : actions.carryOn(item);
             going.then(
               (went) => {
