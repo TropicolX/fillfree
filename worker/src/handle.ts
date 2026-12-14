@@ -1,3 +1,4 @@
+import { dayOf } from './day';
 import { answerFont, FONTS } from './fonts';
 import { versionName } from './names';
 import { answerPage } from './page';
@@ -33,9 +34,6 @@ const answer = (status: number, words?: string, headers: Record<string, string> 
     },
   });
 
-/** The day a report is added to: the Worker's, in UTC, never one the report says. */
-const dayOf = (now: Date) => now.toISOString().slice(0, 10);
-
 const ADD = `INSERT INTO totals (day, name, n) VALUES (?1, ?2, ?3)
   ON CONFLICT (day, name) DO UPDATE SET n = n + excluded.n`;
 
@@ -59,6 +57,7 @@ async function take(request: Request, env: Env, now: Date): Promise<Response> {
   if ('refused' in read) return answer(400, read.refused);
 
   const { version, browser, os, counts } = read.report;
+  // The day a report is added to: the Worker's, in UTC, never one the report says.
   const day = dayOf(now);
   const added: [string, number][] = [
     ['reports', 1],

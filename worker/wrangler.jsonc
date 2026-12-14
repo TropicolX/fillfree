@@ -6,6 +6,9 @@
   // Its one address. Cloudflare's own (workers.dev and preview addresses) are off, so every
   // request comes through the zone, and its rate limit on reports.
   "routes": [{ "pattern": "totals.fillfree.app", "custom_domain": true }],
+  // Folds the days before today into the running totals (src/fold.ts), five minutes past
+  // midnight in UTC, when the day before has ended.
+  "triggers": { "crons": ["5 0 * * *"] },
   "workers_dev": false,
   "preview_urls": false,
   // Logs stay off: nothing about a request is kept, here or in Cloudflare.

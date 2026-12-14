@@ -1,3 +1,6 @@
+import { DAY_MS, dayOf } from './day';
+import { FOLDED } from './fold';
+
 /*
  * The running totals, for anyone to read (SPEC 2.9), so any number quoted from them can be
  * checked: everything added since the first report, and each of the last 30 days. They're as
@@ -14,12 +17,9 @@ export interface PublicTotals {
 
 /** The days shown one by one. */
 export const DAYS_SHOWN = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How long an answer is kept at the edge, so reading the totals rarely reaches the database. */
 export const KEPT_SECONDS = 300;
-
-const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 
 /** The days shown one by one at `now`, oldest first, as `2026-12-13`: today is the last. */
 export const daysShownAt = (now: Date): string[] =>
@@ -31,7 +31,13 @@ export const daysShownAt = (now: Date): string[] =>
 export async function readTotals(db: D1Database, now: Date): Promise<PublicTotals> {
   const [since = dayOf(now)] = daysShownAt(now);
   const [all, recent] = await db.batch<{ day?: string; name: string; n: number }>([
-    db.prepare('SELECT name, SUM(n) AS n FROM totals GROUP BY name ORDER BY name'),
+    // The running totals and the days not yet folded into them (fold.ts), in one statement, so
+    // a fold can't land between reading the two and count a day twice.
+    db.prepare(
+      `SELECT name, SUM(n) AS n FROM (
+        SELECT name, n FROM running UNION ALL SELECT name, n FROM totals WHERE day > ${FOLDED}
+      ) GROUP BY name ORDER BY name`,
+    ),
     db.prepare('SELECT day, name, n FROM totals WHERE day >= ?1 ORDER BY day, name').bind(since),
   ]);
   const total: Record<string, number> = {};

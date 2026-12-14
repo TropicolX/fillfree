@@ -1,3 +1,4 @@
+import { fold } from './fold';
 import { handle, type Env } from './handle';
 
 /*
@@ -9,4 +10,6 @@ export type { Env } from './handle';
 
 export default {
   fetch: (request, env) => handle(request, env, new Date()),
+  // Once a day, just after midnight in UTC (`wrangler.jsonc`), the finished days are folded in.
+  scheduled: (controller, env) => fold(env.TOTALS, new Date(controller.scheduledTime)),
 } satisfies ExportedHandler<Env>;
