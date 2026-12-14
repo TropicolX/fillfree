@@ -19,10 +19,17 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
  * What axe finds against WCAG 2.2 A and AA, a line for each place: rule, impact and where. Read
  * once nothing is moving, as even with reduced motion a menu fades in, and its words read halfway
  * through the fade are fainter than the menu's.
+ *
+ * Run in the page itself. Otherwise axe finishes in a blank tab of its own, and the side panel,
+ * which reads whichever tab is showing, takes that for the person turning to another tab and
+ * starts again. What it leaves out is frames from other sites, which fillfree's pages don't hold.
  */
 export async function violations(page: Page): Promise<string[]> {
   await settled(page);
-  const { violations: found } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  const { violations: found } = await new AxeBuilder({ page })
+    .withTags(WCAG)
+    .setLegacyMode()
+    .analyze();
   return found.flatMap(({ id, impact, nodes }) =>
     nodes.map(({ target }) => `${id} (${impact ?? 'no impact'}): ${target.join(' ')}`),
   );
