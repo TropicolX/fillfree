@@ -3,30 +3,41 @@ import { resolve } from 'node:path';
 import { FIREFOX_ADDON_ID } from '../wxt.config';
 import { FirefoxBidi } from './firefox/bidi';
 import { ADDON_UUID, EXTENSION_ORIGIN, FIREFOX_EXTENSION_PATH } from './firefox/fixtures';
+import { standInsForFirefox, type FirefoxStandIns } from './firefox/stand-ins';
+import { GREENHOUSE } from './sites';
 
 /*
  * The flows a person comes to fillfree for, in stock Firefox (SPEC 6's smoke test), one after
- * another in one Firefox of their own, as one person's first time: the resume read on this device.
+ * another in one Firefox of their own, as one person's first time: the resume read on this device,
+ * then an application filled from the side panel. Job sites are stand-ins under their real
+ * hostnames (`standInsForFirefox`); nothing reaches a real site, and nothing is ever submitted.
  */
 
 const RESUME = resolve(import.meta.dirname, '../src/resume/fixtures/alex-rivera.pdf');
 
 let firefox: FirefoxBidi;
+let standIns: FirefoxStandIns;
 
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
+  standIns = await standInsForFirefox([GREENHOUSE]);
   firefox = await FirefoxBidi.launch({
     prefs: {
       'extensions.webextensions.uuids': JSON.stringify({ [FIREFOX_ADDON_ID]: ADDON_UUID }),
       'devtools.jsonview.enabled': false,
+      ...standIns.prefs,
     },
+    // The stand-ins' certificate is a throwaway.
+    capabilities: { acceptInsecureCerts: true },
   });
   await firefox.installTemporaryAddon(FIREFOX_EXTENSION_PATH);
 });
 
 test.afterAll(async () => {
+  // Firefox first, as its connections hold the proxy open.
   await firefox.close();
+  await standIns.close();
 });
 
 /** What a stored setting holds, read from fillfree's database in one of its pages. */
@@ -75,4 +86,43 @@ test('reads a resume on this device, says what it found, and goes on', async () 
   expect(await said(tab)).toContain(`${String(stored.counts.skills)} skills`);
   await firefox.press(tab, 'Continue');
   await expect.poll(() => firefox.evaluate<string>(tab, 'location.hash')).toBe('#/ai');
+});
+
+/** What the side panel says of the page it's beside: its first status line. */
+const runStatus = (panel: string) =>
+  firefox.evaluate<string>(panel, "document.querySelector('[role=status]')?.textContent ?? ''");
+
+test('fills an application from the side panel beside it, with no AI, and submits nothing', async () => {
+  const panel = await firefox.open(`${EXTENSION_ORIGIN}/sidepanel.html`);
+  // Opened after the panel, the job's page is the tab showing, so it's the one the panel is beside.
+  const job = await firefox.open(GREENHOUSE.address);
+  await expect
+    .poll(() => runStatus(panel), { timeout: 15_000 })
+    .toBe('Ready to fill 7 of 16 fields.');
+
+  await firefox.click(panel, 'Fill it');
+
+  await expect
+    .poll(() => runStatus(panel), { timeout: 15_000 })
+    .toBe('Filled 7 of 16 fields. 9 for you.');
+  // The site's own state has each fill, the resume's file is attached, and nothing was sent.
+  const saw = await firefox.evaluate<{ submissions: number; state: Record<string, string> }>(
+    job,
+    'window.practiceStudio',
+  );
+  expect(saw.submissions).toBe(0);
+  expect(saw.state).toMatchObject({
+    first_name: 'Alex',
+    last_name: 'Rivera',
+    email: 'alex.rivera@example.com',
+    country: 'United States',
+  });
+  expect(
+    await firefox.evaluate<string[]>(
+      job,
+      "[...document.querySelector('#resume').files].map(({ name }) => name)",
+    ),
+  ).toEqual(['alex-rivera.pdf']);
+  // The page came from the stand-in, under the board's own hostname.
+  expect(standIns.asked).toContain(GREENHOUSE.address);
 });
