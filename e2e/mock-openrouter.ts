@@ -48,6 +48,12 @@ export interface MockOpenRouter {
    */
   jobsLike?: number[];
   /**
+   * Where set, the answer to a request to write an answer from one of the person's entries
+   * (`answer`): these words, as one passage, said to fit. Where not, the request isn't answered
+   * as one, and the question stays the model's.
+   */
+  written?: string;
+  /**
    * The auto-apply agent's answers, one a turn, each its next step (`next_step`), played in
    * order; once they're played, it stops. A step can name its element by its words (`on`) in
    * place of its ID, for a page whose IDs aren't known beforehand: the ID is the one the turn's
@@ -86,6 +92,8 @@ export interface MockOpenRouter {
     pickRequests: { role: string; content: string }[][];
     /** The messages of each request to name the resume's jobs like the role. */
     jobsLikeRequests: { role: string; content: string }[][];
+    /** The messages of each request to write an answer from an entry. */
+    writeRequests: { role: string; content: string }[][];
   };
   /** Chromium flags that send openrouter.ai here and accept the throwaway certificate. */
   browserArgs: string[];
@@ -159,6 +167,7 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       agentRequests: [],
       pickRequests: [],
       jobsLikeRequests: [],
+      writeRequests: [],
     },
   };
 
@@ -302,6 +311,15 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
               finish_reason: 'stop',
             },
           ],
+        });
+      }
+      // An answer written from one of their entries, as one passage that fits.
+      if (format?.json_schema?.name === 'answer' && mock.written !== undefined) {
+        mock.seen.writeRequests.push(messages);
+        const content = JSON.stringify({ fits: true, parts: [mock.written] });
+        return json(200, {
+          model,
+          choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],
         });
       }
       // The why card's draft, told by fillfree's instructions for it.

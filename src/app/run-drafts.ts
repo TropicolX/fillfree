@@ -16,8 +16,9 @@ import { entriesFor, storyEach } from './panel/drafts';
  * A queued run's drafts (SPEC 4.14, "Ask only what's missing"): an open question on its page that
  * the person's stories and notes cover is written from the entry that fits it best, on their AI,
  * with the side panel's request and checks (`writeAnswer`), for code to fill before the model's
- * turn on the page. One version, never two, as there's no card to pick on; no story twice in one
- * application; and each question asked of their AI once a run, whatever came of it.
+ * turn on the page, naming the entry for the bank to note the application on. One version, never
+ * two, as there's no card to pick on; no story twice in one application; and each question asked
+ * of their AI once a run, whatever came of it.
  */
 
 /** At most this many entries are written from on a question their AI says one doesn't answer. */
@@ -155,7 +156,7 @@ export function runDrafts(sources: RunDrafting) {
         if (stoppedBy(signal)) break;
         if (notAnAnswer(checked)) continue;
         if (checked?.ok === true && checked.broken.length === 0) {
-          drafted.push({ id: one.id, words: checked.words });
+          drafted.push({ id: one.id, words: checked.words, from: entry.id });
           if (entry.shelf === 'stories') {
             stories.set(one.question, entry.id);
             await sources.stories

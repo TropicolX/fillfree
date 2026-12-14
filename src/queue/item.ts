@@ -155,6 +155,21 @@ export const QueueItem = z.object({
     )
     .max(ANSWERS_MOST)
     .optional(),
+  /**
+   * The bank entry each draft its runs put on a page was written from, any shelf's, by the
+   * question as its form words it: each entry names the application once its record is kept
+   * (SPEC 4.14, "which applications used it"), as a run's end and its record can come after the
+   * background slept.
+   */
+  entriesUsed: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1).max(1000),
+        entryId: z.string().min(1).max(200),
+      }),
+    )
+    .max(ANSWERS_MOST)
+    .optional(),
 });
 export type QueueItem = z.infer<typeof QueueItem>;
 export type QueueInput = Omit<z.input<typeof QueueItem>, 'id' | 'createdAt' | 'updatedAt'>;

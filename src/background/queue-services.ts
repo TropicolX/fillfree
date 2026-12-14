@@ -20,6 +20,7 @@ import { whereIsJob } from '../boards/where';
 import type { Answers } from '../engine/plan';
 import { FilesRepository } from '../files/files-repository';
 import { JobsRepository } from '../jobs/jobs-repository';
+import { logger } from '../lib/logger';
 import { createSiteAccess } from '../permissions/access';
 import { ProfilesRepository } from '../profiles/profiles-repository';
 import type { QueueItem } from '../queue/item';
@@ -163,10 +164,28 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       answers: () => answersFor(item),
       mayUse: access.has,
       ring: () => undefined,
-      keepRecord: (input) => records.keep(input),
+      // Each bank entry its runs' drafts were written from names the application (SPEC 4.14),
+      // once its record is kept. One deleted meanwhile has nothing to note it on.
+      keepRecord: async (input) => {
+        const record = await records.keep(input);
+        const row = await queue.get(item.id).catch((error: unknown) => {
+          logger.warn('Queue: the entries an application’s drafts told weren’t read', error);
+          return undefined;
+        });
+        for (const entryId of new Set((row?.entriesUsed ?? []).map(({ entryId }) => entryId))) {
+          await sources.bank.recordUse(entryId, record.id).catch((error: unknown) => {
+            logger.warn('Queue: an entry’s use in an application wasn’t kept', error);
+          });
+        }
+        return record;
+      },
       companyAt: reads.companyAt,
       answeredAt: async (address) => (await records.at(address))?.answers,
       drafts: draftsFor(item),
+      filledFrom: (used) =>
+        queue.entryUsed(item.id, used).catch((error: unknown) => {
+          logger.warn('Queue: the entry a draft was written from wasn’t kept', error);
+        }),
       asks: asksFor(item),
       log: usage,
       startsAt: item.address,

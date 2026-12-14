@@ -171,6 +171,20 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
   }
 
   /**
+   * Keeps the bank entry a draft a run put on a page was written from (`QueueItem.entriesUsed`),
+   * in place of one kept for the same question, the latest kept where there are too many.
+   */
+  entryUsed(id: string, used: { question: string; entryId: string }): Promise<QueueItem> {
+    return this.update(id, (item) => ({
+      ...item,
+      entriesUsed: [
+        ...(item.entriesUsed ?? []).filter(({ question }) => !sameAsked(question, used.question)),
+        used,
+      ].slice(-ANSWERS_MOST),
+    }));
+  }
+
+  /**
    * Keeps what an application's run has learned: new words on a page, a submit pressed, or that it
    * stopped for the application's capture card.
    */
