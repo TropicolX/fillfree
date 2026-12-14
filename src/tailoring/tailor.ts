@@ -3,6 +3,7 @@ import { compared, flat, foundIn } from '../ai/backed';
 import { findPlantedInstructions, type PlantedInstruction } from '../ai/planted-instructions';
 import { buildMessages, type PageText } from '../ai/prompt';
 import type { Task } from '../ai/run-task';
+import { settledOf } from '../bank/disagreements';
 import type { BankEntry, Where } from '../bank/entry';
 import type { PostingPart } from '../boards/description';
 import { asksOf, type Term } from '../jobs/fit/asks';
@@ -185,7 +186,8 @@ export function placeOf(profile: Profile, where: Where): { item: Item; tag: stri
  * The stories a tailoring may make a line of, each after its tag with where it happened and its
  * confirmed facts, up to `most` characters in whole lines: those on the stories shelf for this
  * profile, not kept private, with a fact confirmed, that happened at one of its jobs (the first by
- * that employer) or projects. Never a story's own words, nor a fact not confirmed (SPEC 4.14).
+ * that employer) or projects. Never a story's own words, nor a fact not confirmed, nor one of two
+ * that disagree until it's settled (SPEC 4.14).
  */
 export function storiesText(
   profile: Profile,
@@ -193,7 +195,7 @@ export function storiesText(
   most = MOST_STORIES_TEXT,
 ): { text: string; stories: Stories } {
   let named = 0;
-  const lines = entries.flatMap((entry): ToSend<{ entry: BankEntry; under: Item }>[] => {
+  const lines = settledOf(entries).flatMap((entry): ToSend<{ entry: BankEntry; under: Item }>[] => {
     const facts = entry.facts.filter(({ confirmed }) => confirmed).map(({ text }) => text);
     const { where } = entry;
     if (entry.shelf !== 'stories' || entry.private || facts.length === 0 || where === null) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { disagreementsIn } from './disagreements';
+import { disagreementsIn, settledOf } from './disagreements';
 import { BankEntry } from './entry';
 
 let next = 0;
@@ -82,5 +82,27 @@ describe('finding entries that disagree', () => {
       ['led 4 people', 'led 5 people'],
       ['led 6 people', 'led 5 people'],
     ]);
+  });
+});
+
+describe('the bank as fillfree writes from it', () => {
+  const facts = (entries: readonly BankEntry[]) =>
+    entries.map(({ id, facts: theirs }) => [id, theirs.map(({ text }) => text)]);
+
+  it('leaves out both facts of a disagreement, and an entry left with none', () => {
+    const four = story(['led 4 people', 'shipped two weeks early']);
+    const six = story(['led 6 people']);
+    const other = story(['led 9 people'], { where: 'Bolu Stores' });
+
+    expect(facts(settledOf([four, six, other]))).toEqual([
+      [four.id, ['shipped two weeks early']],
+      [other.id, ['led 9 people']],
+    ]);
+  });
+
+  it('keeps the bank as it is where nothing disagrees, as once the person has said which', () => {
+    const bank = [story(['led 4 people']), story(['led 4 people', 'shipped early'])];
+
+    expect(settledOf(bank)).toBe(bank);
   });
 });

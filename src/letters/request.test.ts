@@ -76,6 +76,19 @@ describe('the request that writes a cover letter (SPEC 4.6)', () => {
     expect(asked).not.toContain('Ada');
   });
 
+  it('sends neither of two facts that disagree until the person says which is right', async () => {
+    const four = story([
+      ['led 4 people the night the depot flooded', true],
+      ['moved every route to the other two depots', true],
+    ]);
+    const six = story([['led 6 people the night the depot flooded', true]]);
+    const { asked } = await sent({ ...OF, entries: [four, six] });
+
+    expect(asked).toContain('(J1): moved every route to the other two depots\n');
+    expect(asked).not.toContain('4 people');
+    expect(asked).not.toContain('6 people');
+  });
+
   it('says other people by who they are, and sums by how big unless kept as told', async () => {
     const people = [{ name: 'Tunde Bakare', as: 'a colleague' }];
     const covered = story([['covered for Tunde Bakare and saved £40,000 on fuel', true]], {
