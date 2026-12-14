@@ -33,7 +33,7 @@ const PASS_MARK = 0.8;
  */
 const RIGHT: Readonly<Record<string, readonly [number, number]>> = {
   Nell: [13, 13],
-  Dana: [8, 11],
+  Dana: [7, 11],
   Ines: [11, 12],
   Tomás: [12, 12],
 };

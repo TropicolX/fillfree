@@ -36,6 +36,7 @@ const JUDGED = read('fixtures/shared-wording.json') as readonly Recorded[];
  */
 const FOUND: readonly Pick<Shared, 'between' | 'wording'>[] = [
   { between: ['Dana', 'Tomás'], wording: 'first instead of waiting for' },
+  { between: ['Ines', 'Tomás'], wording: 'me atraen' },
 ];
 
 describe.runIf(RECORDED_ON_THIS_WORDING)('the blind judge of wording the answers share', () => {

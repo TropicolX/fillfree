@@ -16,19 +16,6 @@
       "usage": { "inputTokens": 506, "outputTokens": 80 }
     },
     {
-      "sent": "0c52b82a6f862503045fbfef4a0806bf4202208ccde05b6a6a0d9b8bd5abf6ee",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "Sé mantener el trabajo en marcha cuando fallan las herramientas. Me atrae poder crecer en este puesto. También me interesan las herramientas con las que trabajaríais.",
-          "Los escáneres se cayeron dos noches seguidas. Fue justo el mes en que habíamos prometido no perder ningún tráiler. Volví a las listas en papel. Aun así, no perdimos ni uno."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1468, "outputTokens": 713 }
-    },
-    {
       "sent": "e3975d3c8bdb5c9ebccccf2cc695e74050bb4818a44a2f826f51eca798025a3f",
       "name": "answer",
       "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
@@ -49,17 +36,30 @@
       "usage": { "inputTokens": 1245, "outputTokens": 329 }
     },
     {
-      "sent": "8bf61ed341a566e422e050c159970bd956168bc0f55f28c6f0475cbe3f01049b",
+      "sent": "85f5561eb1af5e0f4e2631b9858031a631f4fd0fce4166dc28db8b23dfd50c1a",
       "name": "answer",
       "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
-          "I want to see how the routes get planned. I've run the floor, and now I'd like to learn the planning side.",
-          "My diploma's in logistics. I've also led the night shift for three years. So I know how a plan holds up on the floor."
+          "I want to see how the routes get planned. I've run the floor, so now I'd like to learn that side of it.",
+          "My diploma's in logistics, and I've led the night shift for three years. So I know how a plan holds up on the floor."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1455, "outputTokens": 361 }
+      "usage": { "inputTokens": 1428, "outputTokens": 576 }
+    },
+    {
+      "sent": "21c9752c226433c3d850128e82936261f0619083b4039debd7b7136257670b95",
+      "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
+      "value": {
+        "parts": [
+          "Quiero crecer, y las herramientas con las que se trabaja en este puesto me interesan.",
+          "Una vez, los escáneres se cayeron dos noches en un mes en el que habíamos prometido no perder ni un solo tráiler. Volví a las listas en papel. Aun así, no perdimos ninguno."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1417, "outputTokens": 558 }
     }
   ],
   "Dana": [
@@ -77,19 +77,6 @@
       },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 506, "outputTokens": 73 }
-    },
-    {
-      "sent": "94032e7a1c38f7093cd57080d787d5027d6886d39501d2aa00aaa6090aaffbce",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "El producto en sí es lo que de verdad me interesa, y que el puesto sea en remoto encaja muy bien con lo que estoy buscando ahora mismo.",
-          "Llevar tres productos a un solo conjunto de tokens de color fue un reto bastante grande, porque cada equipo tenía su propia idea de lo que era el azul y nadie quería retrasar un lanzamiento mientras lo resolvíamos, así que tuvimos que ir poniéndonos de acuerdo sin frenar el trabajo de nadie."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1467, "outputTokens": 676 }
     },
     {
       "sent": "8499c3fc0e36ce1fe3a51730426b43b67029dcc6c9f1338e7387fa4721fee9c4",
@@ -116,17 +103,30 @@
       "usage": { "inputTokens": 1256, "outputTokens": 470 }
     },
     {
-      "sent": "15ec92a29748a096f1bdbb701a6b236a15a51d8c177dee0c9c6ec4c9a10b773a",
+      "sent": "9f2d3fcbc6c33c8f2f1bb14cf6f1ef3507e7eaf7accd19bf39a8039a250ab4f0",
       "name": "answer",
       "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
-          "I'm curious about the operations side of Harbour Ferries, and an internship feels like a pretty honest way for me to actually learn it.",
+          "I'm curious about the operations side of what Harbour Ferries does, and an internship feels like a pretty honest way to learn it.",
           "My degree is in graphic design, which I know doesn't sound much like ferries, but most of what we do at Lumen Ledger is untangling messy processes and turning them into screens people can follow without having to call anyone."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1482, "outputTokens": 555 }
+      "usage": { "inputTokens": 1455, "outputTokens": 517 }
+    },
+    {
+      "sent": "1f615ba7cc77aaa776c66b791f716a4fb8e2c0c2eb69507b81af8ac1e4c351d5",
+      "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
+      "value": {
+        "parts": [
+          "Creo que encajaría porque el producto es algo que de verdad me interesa, y además el puesto es en remoto.",
+          "Un reto que me parece relevante fue conseguir que tres productos usaran un único conjunto de tokens de color, cuando cada equipo tenía su propia idea de lo que era el azul y nadie quería retrasar un lanzamiento mientras lo resolvíamos."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1416, "outputTokens": 527 }
     }
   ],
   "Ines": [
@@ -170,30 +170,30 @@
       "usage": { "inputTokens": 1257, "outputTokens": 352 }
     },
     {
-      "sent": "9ad09ef6fcd9f05c68aaa0328881d24dfaa9c93dade86924bef191c48938e670",
+      "sent": "96b2176a2ff455b884ce6305b73d0c07e3e62948fe6787e9bb7afddb6d4f93df",
       "name": "answer",
       "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
-          "The internship at Harbour Ferries would allow me to apply my research methods to operational problems, and that is the direction in which I wish to grow.",
-          "My doctorate was on evaluation methods, and my work since then has taught me to make a measure hold up outside the laboratory. At Tarnwell Labs, I standardised one evaluation suite across four research teams."
+          "This internship would allow me to apply my research methods to operational problems, which is the kind of growth I am seeking at this stage.",
+          "My doctorate was on evaluation methods, and at Tarnwell Labs I put that training to work. There I standardised one evaluation suite across four research teams, which taught me how to make a measure hold up outside the laboratory."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1477, "outputTokens": 511 }
+      "usage": { "inputTokens": 1450, "outputTokens": 722 }
     },
     {
-      "sent": "e87c33cbc2abf6389d10d8da57754195f9e73d2681f4d0a4fbaace186d96faa3",
+      "sent": "eb662fb8c1f265840dd4972649eaa41d13a07084d4f3695238cad6be2778d512",
       "name": "answer",
       "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
-          "Valoro el trabajo en el que es la evidencia la que decide, y tanto la misión como el producto son lo que me ha atraído de este puesto.",
-          "Reducir en una quinta parte el coste de cómputo de nuestras ejecuciones de entrenamiento. Cada equipo aceptaba un cambio únicamente después de que yo hubiera demostrado que sus resultados no se veían perjudicados."
+          "Valoro el trabajo en el que son las pruebas las que deciden, y me atraen tanto la misión como el producto de la empresa.",
+          "Reduje en una quinta parte el coste de cómputo de nuestras ejecuciones de entrenamiento. Cada equipo aceptaba un cambio únicamente después de que yo hubiera demostrado que sus resultados no se veían perjudicados."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1566, "outputTokens": 602 }
+      "usage": { "inputTokens": 1515, "outputTokens": 647 }
     }
   ],
   "Tomás": [
@@ -211,19 +211,6 @@
       },
       "model": "claude-opus-5-5",
       "usage": { "inputTokens": 506, "outputTokens": 80 }
-    },
-    {
-      "sent": "ad25e4937c8f854b0c3b88adf827a9838dcead94331016588c9498ce9bdcc23c",
-      "name": "answer",
-      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
-      "value": {
-        "parts": [
-          "I want to join Harbour Ferries and this internship because I am looking for a place where I can really grow.",
-          "I studied business administration, and in my work in games we plan everything from the numbers, like we did for our launch in Mexico."
-        ]
-      },
-      "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1337, "outputTokens": 469 }
     },
     {
       "sent": "625ad6197cc7634d54f642211bf1dd611ed87e77a004b1043991f403f1738664",
@@ -262,17 +249,30 @@
       "usage": { "inputTokens": 1246, "outputTokens": 360 }
     },
     {
-      "sent": "94ac38fd16babc22993b4c3eaf00e0a25384d28c5b4d651e3eada676078081f5",
+      "sent": "77c85492daae246aedde0015bced325d0311e102bbe126bf3bc99050f68a6399",
       "name": "answer",
       "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
       "value": {
         "parts": [
-          "Me gusta trabajar con datos claros y pruebas pequeñas. También me atraen mucho el producto y el trabajo de crecimiento.",
-          "Cuando el costo por instalación se duplicó en dos meses, juntamos a los equipos de marketing, producto y datos. En seis semanas logramos bajarlo un 40%."
+          "Growth is the main reason, and it is really what I am looking for in an internship at Harbour Ferries.",
+          "I studied business administration, and in my work in games we plan everything from the numbers. Our launch in Mexico is one example of that, since we planned it from the numbers as well."
         ]
       },
       "model": "claude-opus-5-5",
-      "usage": { "inputTokens": 1587, "outputTokens": 671 }
+      "usage": { "inputTokens": 1310, "outputTokens": 352 }
+    },
+    {
+      "sent": "91affb314bf0a1e0af596f0c13bb49566052fe865573230c4f3491592da468f4",
+      "name": "answer",
+      "shape": "8ca696f9e3c24b26d13775ac8f664ea609eb896f1d90eaf128b340ee53291e9a",
+      "value": {
+        "parts": [
+          "Me gusta trabajar con datos claros y pruebas pequeñas. Además, me atraen mucho el producto y la parte de crecimiento de este puesto.",
+          "Un reto que me parece relevante fue cuando el costo por instalación se duplicó en dos meses. Juntamos a marketing, producto y datos, y en seis semanas lo bajamos un 40%."
+        ]
+      },
+      "model": "claude-opus-5-5",
+      "usage": { "inputTokens": 1536, "outputTokens": 618 }
     }
   ]
 }
