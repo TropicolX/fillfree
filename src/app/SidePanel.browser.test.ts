@@ -126,7 +126,8 @@ describe('the side panel while the agent’s run shows', () => {
       .toEqual([`myself for Harbour Ferries at ${address}`, 'back']);
   });
 
-  it('goes on where the browser allows the site the run stopped at, and ends the run where it says no (SPEC 2.7)', async () => {
+  // SPEC 2.7: allowed, the run resumes; a no skips the job.
+  it('goes on where the browser allows the site the run stopped at, and ends the run where it says no', async () => {
     const url = 'https://careers.northwind.example/apply';
     const { agent } = agentShowing({
       title: 'Harbour Pilot',

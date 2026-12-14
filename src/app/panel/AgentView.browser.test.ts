@@ -174,7 +174,8 @@ describe('the agent’s run in the side panel', () => {
     expect(pressed).toEqual(['connect', 'again']);
   });
 
-  it('says the run stopped where they said no to a site, naming it, focus on the application, with no card and the way back to the form (SPEC 2.7)', async () => {
+  // SPEC 2.7: a no to the site skips the job and says why.
+  it('says the run stopped where they said no to a site, naming it, focus on the application, with no card and the way back to the form', async () => {
     const site = {
       why: 'paused',
       pause: {

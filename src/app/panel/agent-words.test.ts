@@ -95,7 +95,8 @@ describe('what the panel says of the agent’s run', () => {
     ).toBe(`“${NO_AI}”`);
   });
 
-  it('asks to allow a site in SPEC 2.7’s words, and says the run stopped where they said no to it', () => {
+  // SPEC 2.7's words: "Allow fillfree on careers.example.com?"
+  it('asks to allow a site by its host, and says the run stopped where they said no to it', () => {
     const site = ended({
       why: 'paused',
       pause: {

@@ -296,7 +296,8 @@ describe('the agent’s run in the panel', () => {
     });
   });
 
-  it('ends where it stopped at a site the person said no to, naming it, with what it did, and nowhere else (SPEC 2.7)', async () => {
+  // SPEC 2.7: "If the user says no, fillfree skips that job and logs why in plain words."
+  it('ends where it stopped at a site the person said no to, naming it, with what it did, and nowhere else', async () => {
     const url = 'https://careers.northwind.example/apply';
     const model = scriptedProvider([step({ action: 'go_to', url })]);
     const { given, states, changed } = services(model);

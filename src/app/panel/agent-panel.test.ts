@@ -51,7 +51,8 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.shown()).toEqual({ state: { is: 'ready' }, title: '' });
   });
 
-  it('ends the run where it stopped at a site the person said no to (SPEC 2.7)', async () => {
+  // SPEC 2.7: a no to the site skips the job.
+  it('ends the run where it stopped at a site the person said no to', async () => {
     const url = 'https://careers.northwind.example/apply';
     const given = servicesFor([step({ action: 'go_to', url })], []);
     const panel = agentPanel((tabId, title) => ({
