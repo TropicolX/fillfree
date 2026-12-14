@@ -69,7 +69,7 @@ function pngSize(file: string): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-for (const build of ['chrome-mv3', 'firefox-mv3']) {
+for (const build of ['chrome-mv3', 'edge-mv3', 'firefox-mv3']) {
   test.describe(`the ${build} manifest`, () => {
     const dir = resolve(import.meta.dirname, '../.output', build);
     const manifest = JSON.parse(readFileSync(resolve(dir, 'manifest.json'), 'utf8')) as Manifest;
