@@ -261,7 +261,14 @@ describe('where the totals go', () => {
   it('is fillfree’s Worker from a release build, and nowhere from any other', () => {
     expect(totalsAddress('release')).toBe(LIVE_ADDRESS);
     expect(LIVE_ADDRESS).toBe('https://totals.fillfree.app/report');
-    expect(totalsAddress('production')).toBeUndefined();
-    expect(totalsAddress('development')).toBeUndefined();
+    expect(totalsAddress('production', undefined)).toBeUndefined();
+    expect(totalsAddress('development', '')).toBeUndefined();
+  });
+
+  it('is a stand-in given as another build is made, and never in place of the Worker', () => {
+    const standIn = 'https://totals.example.test/report';
+    expect(totalsAddress('production', standIn)).toBe(standIn);
+    expect(totalsAddress('totals-off', standIn)).toBe(standIn);
+    expect(totalsAddress('release', standIn)).toBe(LIVE_ADDRESS);
   });
 });
