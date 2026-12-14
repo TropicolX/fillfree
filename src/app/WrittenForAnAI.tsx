@@ -3,7 +3,7 @@ import { plantedWords } from './feed/read-words';
 import styles from './written-for-an-ai.module.css';
 
 /** The most lines shown, as many as each place keeps. */
-const MOST = 3;
+export const MOST_SHOWN = 3;
 
 /**
  * Lines found written for an AI, shown and never followed (SPEC 2.4; DESIGN 6, "Lines written for
@@ -11,7 +11,7 @@ const MOST = 3;
  * none was found.
  */
 export function WrittenForAnAI({ planted }: { planted: readonly PlantedInstruction[] }) {
-  const sentences = [...new Set(planted.map(({ sentence }) => sentence))].slice(0, MOST);
+  const sentences = [...new Set(planted.map(({ sentence }) => sentence))].slice(0, MOST_SHOWN);
   if (sentences.length === 0) return null;
   return (
     <div className={styles['planted']}>

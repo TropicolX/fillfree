@@ -256,7 +256,7 @@ async function start() {
     // AI finds in it, checked, or with none, or where it fails, the posting's own words.
     hooks: async (address, application, { withAi } = { withAi: true }) => {
       const posting = await postingFor(address);
-      if (posting === undefined) return [];
+      if (posting === undefined) return { hooks: [], planted: [] };
       return hooksFor(posting.parts, posting.company, (task) =>
         // Held where the employer asks for no AI (SPEC 2.4): the posting's own hooks, in code.
         !withAi

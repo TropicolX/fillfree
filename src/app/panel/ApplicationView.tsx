@@ -350,6 +350,7 @@ function Run({
                     tap.parts === undefined ? '' : leftLine(tap.parts, tapped, line, said)
                   }
                   hooks={tap.hooks}
+                  planted={tap.planted}
                   site={tap.site}
                   onSite={onReadSite}
                   search={tap.search}

@@ -2,12 +2,13 @@ import type { UsageApplication } from '../../ai/usage-log';
 import type { BankEntry } from '../../bank/entry';
 import { typedOf } from '../../bank/new-facts';
 import type { Answers } from '../../engine/plan';
+import type { PostingHooks } from '../../research/ai-hooks';
 import type { Hook } from '../../research/hooks';
 import type { Why } from '../../tracker/record';
 import { stepsLeft } from '../../engine/run';
 import type { Card } from './cards';
 import type { Desk } from './desk';
-import { searchHooks, siteHooks, type Hooks, type SearchStep, type SiteStep } from './HookTicks';
+import { searchHooks, siteHooks, type SearchStep, type SiteStep } from './HookTicks';
 import { aboutDraft } from './about-you';
 import { howDraft } from './how-you-work';
 import { opinionAsks, opinionDraft } from './opinion';
@@ -127,7 +128,7 @@ export function tapping(
 
   // A why card's hooks, asked once by its job posting's address: read until they come. Each
   // why card's posting is kept by where the card is, so hooks only ever go on their own job's.
-  const hooked = new Map<string, readonly Hook[]>();
+  const hooked = new Map<string, PostingHooks>();
   const reading = new Set<string>();
   const postingOf = new Map<string, string>();
 
@@ -155,12 +156,12 @@ export function tapping(
     if (hooks === undefined || reading.has(at)) return;
     reading.add(at);
     void hooks(address, application)
-      .catch((): readonly Hook[] => [])
+      .catch((): PostingHooks => ({ hooks: [], planted: [] }))
       .then((found) => {
         hooked.set(at, found);
         const now = shownFor(address);
         if (now === undefined || slot(address) !== at) return;
-        desk.show({ ...now.seen, tap: { ...now.tap, hooks: found } });
+        desk.show({ ...now.seen, tap: { ...now.tap, ...found } });
       });
   };
   /**
@@ -222,8 +223,8 @@ export function tapping(
     const searchStep = posting === undefined ? undefined : searches.get(slot(posting));
     const views = viewed.get(slot(place));
     let next = tap;
-    if (tap.kind === 'why' && found !== undefined && tap.hooks !== found) {
-      next = { ...next, hooks: found };
+    if (tap.kind === 'why' && found !== undefined && tap.hooks !== found.hooks) {
+      next = { ...next, ...found };
     }
     if (
       tap.kind === 'why' &&
@@ -313,12 +314,12 @@ export function tapping(
         askViews(placeOf(tabId, title, card.question), card.question, application);
       }
       // A why card's hooks, its company's site and a web search, where there's a posting to read.
-      let offering: Hooks | undefined;
+      let offering: PostingHooks | { hooks: 'reading' } | undefined;
       let siteStep: SiteStep | undefined;
       let searchStep: SearchStep | undefined;
       if (kind === 'why' && hooks !== undefined && address !== undefined) {
         postingOf.set(placeOf(tabId, title, card.question), address);
-        offering = hooked.get(slot(address)) ?? 'reading';
+        offering = hooked.get(slot(address)) ?? { hooks: 'reading' };
         askHooks(address, application);
         // The site's and the search's questions are the hooks' too, so they come only with them.
         siteStep = sites.get(slot(address)) ?? undefined;
@@ -331,7 +332,7 @@ export function tapping(
         question: card.question,
         kind,
         ...facts,
-        ...(offering === undefined ? {} : { hooks: offering }),
+        ...offering,
         ...(siteStep === undefined ? {} : { site: siteStep }),
         ...(searchStep === undefined ? {} : { search: searchStep }),
         ...(kind === 'why' && note !== undefined && bank.canWrite === true

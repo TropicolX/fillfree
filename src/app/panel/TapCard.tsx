@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
 import { hookKey } from '../../research/ai-hooks';
 import { Button } from '../../ui/components/Button';
@@ -69,6 +70,7 @@ export function TapCard({
   onNotAsked,
   speech,
   hooks,
+  planted,
   site,
   onSite,
   search,
@@ -127,6 +129,8 @@ export function TapCard({
    * in what was tapped under `HOOKS`. Left out on every other kind.
    */
   hooks?: Hooks | undefined;
+  /** The lines in the job's posting written for an AI, shown under its hooks, never followed. */
+  planted?: readonly PlantedInstruction[] | undefined;
   /**
    * Reading the company's own site for more hooks, on a why card where fillfree knows the site and
    * an AI is connected (DESIGN 6); its hooks are ticked as the posting's are, after them.
@@ -411,6 +415,7 @@ export function TapCard({
         {hooks !== undefined && (
           <HookTicks
             hooks={hooks}
+            planted={planted}
             site={site}
             onSite={onSite}
             search={search}

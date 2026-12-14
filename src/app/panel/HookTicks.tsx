@@ -6,7 +6,7 @@ import { hookKey } from '../../research/ai-hooks';
 import type { Hook } from '../../research/hooks';
 import { Button } from '../../ui/components/Button';
 import styles from '../../ui/components/tap-card.module.css';
-import { HookList, NOTE, PlantedLines, useLineAfterPress } from './HookParts';
+import { HookList, NOTE, PlantedLines, PostingPlanted, useLineAfterPress } from './HookParts';
 import { SearchSource, type SearchStep } from './SearchSource';
 
 export type { SearchStep } from './SearchSource';
@@ -158,15 +158,17 @@ function SiteSource({
  * The company's hooks on the why card (SPEC 4.14, "Company research for "why us""; DESIGN 6):
  * each to tick where it's true for them, none ticked to start, with where it came from. A hook
  * their AI found is its few words over the passage they rest on; a hook in the posting's own
- * words is that sentence, in quotes, as it's the company speaking. While the posting is read, one
- * line says so. Then, where an AI is connected, a question for each other source: the company's
+ * words is that sentence, in quotes, as it's the company speaking. Under where they're from, or
+ * alone where it gave none, the lines in the posting written for an AI that their AI read. While
+ * the posting is read, one line says so. Then, where an AI is connected, a question for each other source: the company's
  * site where fillfree knows it, then a web search where their AI's search quotes its pages.
  * "Which of these matter to you?" is over the first list, or the posting's reading line: where
- * the posting gave nothing, the questions stand alone until a list comes. With no hooks and no
- * question, nothing.
+ * the posting gave nothing, the questions stand alone until a list comes. With no hooks, no line
+ * written for an AI and no question, nothing.
  */
 export function HookTicks({
   hooks,
+  planted = [],
   site,
   onSite,
   search,
@@ -175,6 +177,8 @@ export function HookTicks({
   onTick,
 }: {
   hooks: Hooks;
+  /** The lines in the posting written for an AI, under where its hooks are from. */
+  planted?: readonly PlantedInstruction[] | undefined;
   site?: SiteStep | undefined;
   /** Pressed on the site's question: asks the browser where needed, then reads the site. */
   onSite?: (() => void) | undefined;
@@ -196,7 +200,8 @@ export function HookTicks({
   if (hooks === 'reading' && !reading && !searching) {
     return <p className={styles['from']}>Reading their job posting…</p>;
   }
-  if (hooks !== 'reading' && hooks.length === 0 && !reading && !searching) return null;
+  const nothing = hooks !== 'reading' && hooks.length === 0 && planted.length === 0;
+  if (nothing && !reading && !searching) return null;
   const listed = hooks !== 'reading' && hooks.length > 0;
   const titled = hooks === 'reading' || listed;
   const fromSite = reading ? siteHooks(hooks, site) : [];
@@ -222,6 +227,7 @@ export function HookTicks({
           </p>
         </>
       )}
+      <PostingPlanted planted={planted} />
       {reading && (
         <SiteSource
           site={site}
