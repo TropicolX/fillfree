@@ -21,6 +21,12 @@ const profile = Profile.parse({
 });
 
 const PLOTTER = 'How do you use the Chart plotter on a crossing?';
+const URGENT = 'How do you prioritise when everything is urgent?';
+/** What their AI suggests a person might do on a way of working, and what for. */
+const WAYS = {
+  does: ['Sort by deadline', 'Ask what matters most'],
+  uses: ['Keeping a crossing on time', 'Keeping the crew calm'],
+};
 const OFFERED = ['Chart plotter', 'Radar', 'Tide tables'];
 
 describe('what the how-you-work card asks about a tool', () => {
@@ -104,6 +110,38 @@ describe('what the how-you-work card asks about a way of working', () => {
     ]);
     expect(lineLabel).toBe('In a line, how you do it');
   });
+
+  it('asks what they do and what for, from their AI, then how they treat it and for an example', () => {
+    const { asks, lineLabel } = howAsks(URGENT, profile, undefined, WAYS);
+
+    expect(asks.map(({ prompt }) => prompt)).toEqual([
+      'What do you do?',
+      'What for?',
+      'How do you treat it?',
+    ]);
+    expect(asks.map(({ choices }) => choices.map(({ words }) => words))).toEqual([
+      [...WAYS.does, NOT_REALLY],
+      [...WAYS.uses, NOT_REALLY],
+      ['A firm rule', 'A habit', 'A starting point', NOT_REALLY],
+    ]);
+    expect(asks.map(({ many }) => many)).toEqual([true, true, false]);
+    expect(lineLabel).toBe('A real example (optional)');
+  });
+
+  it('asks no “What for?” where their AI gave no uses, and as it does without it where it gave nothing to do', () => {
+    expect(
+      howAsks(URGENT, profile, undefined, { does: WAYS.does, uses: [] }).asks.map(
+        ({ prompt }) => prompt,
+      ),
+    ).toEqual(['What do you do?', 'How do you treat it?']);
+    expect(howAsks(URGENT, profile, undefined, { does: [], uses: [] })).toEqual(
+      howAsks(URGENT, profile),
+    );
+  });
+
+  it('asks about a tool on the resume as it does, whatever their AI suggested', () => {
+    expect(howAsks(PLOTTER, profile, undefined, WAYS)).toEqual(howAsks(PLOTTER, profile));
+  });
 });
 
 describe('the how-you-work draft', () => {
@@ -140,6 +178,47 @@ describe('the how-you-work draft', () => {
     expect(howDraft({ treat: ['A habit'] }, 'i list everything first', [])).toBe(
       'I list everything first. It’s a habit for me.',
     );
+  });
+
+  it('says what they do and what for, then how they treat it, then their example', () => {
+    expect(
+      howDraft(
+        {
+          what: ['Sort by deadline', 'Ask what matters most'],
+          for: ['Keeping a crossing on time'],
+          treat: ['A habit'],
+        },
+        'Last winter I moved the refit so the morning run kept going',
+        [],
+      ),
+    ).toBe(
+      'I sort by deadline and ask what matters most, for keeping a crossing on time. It’s a habit for me. Last winter I moved the refit so the morning run kept going.',
+    );
+    // With nothing they do tapped, their line says how, as on a card with nothing to tap.
+    expect(howDraft({ treat: ['A habit'] }, 'I ask the skipper first', [])).toBe(
+      'I ask the skipper first. It’s a habit for me.',
+    );
+  });
+
+  it('says so plainly where they pick “Not really” for what they do, and claims nothing more', () => {
+    // The SPEC's test, for a way of working: never "used", nor a thing they do they didn't tap.
+    expect(howDraft({ what: [NOT_REALLY], for: ['Keeping a crossing on time'] }, '', [])).toBe(
+      'I haven’t done that much yet.',
+    );
+    expect(
+      howDraft({ what: ['Sort by deadline', NOT_REALLY], treat: ['A firm rule'] }, '', []),
+    ).toBe('I haven’t done that much yet.');
+    expect(howDraft({ what: [NOT_REALLY] }, 'I’m learning it on the night run', [])).toBe(
+      'I haven’t done that much yet. I’m learning it on the night run.',
+    );
+    // As it does for how they treat it, though they tapped what they do.
+    expect(howDraft({ what: ['Sort by deadline'], treat: [NOT_REALLY] }, '', [])).toBe(
+      'I haven’t done that much yet.',
+    );
+    // "Not really" for what it's for leaves the use out, and nothing else.
+    expect(
+      howDraft({ what: ['Sort by deadline'], for: [NOT_REALLY], treat: ['A habit'] }, '', []),
+    ).toBe('I sort by deadline. It’s a habit for me.');
   });
 
   it('says so plainly where they pick “Not really”, and claims nothing more', () => {

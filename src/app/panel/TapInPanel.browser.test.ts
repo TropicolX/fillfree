@@ -313,4 +313,31 @@ describe('the tap card in the side panel', () => {
     await userEvent.click(page.getByRole('button', { name: 'Use this' }));
     await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(draft);
   });
+
+  it('offers what their AI suggests they do on a way of working, and writes only what they tapped and their example', async () => {
+    const { fields } = await besideAForm(PRIORITISE, PERSON, (world) => {
+      world.heard = [];
+      world.ways = {
+        does: ['Sort by deadline', 'Ask the skipper first'],
+        uses: ['Keeping a crossing on time', 'Keeping the crew calm'],
+      };
+    });
+
+    await expect.element(page.getByText('What do you do?')).toBeVisible();
+    await expect.element(page.getByText('What for?')).toBeVisible();
+    // The taps say how, so the example is a line of one row, not the answer's heart.
+    const example = page.getByLabelText('A real example (optional)');
+    expect(example.element().tagName).toBe('INPUT');
+
+    await userEvent.click(page.getByRole('button', { name: 'Sort by deadline' }));
+    await userEvent.click(page.getByRole('button', { name: 'Keeping a crossing on time' }));
+    await userEvent.click(page.getByRole('radio', { name: 'A habit' }));
+    await userEvent.fill(example, 'Last winter I moved the refit so the morning run kept going');
+    await userEvent.click(page.getByRole('button', { name: 'Write it' }));
+    const draft =
+      'I sort by deadline, for keeping a crossing on time. It’s a habit for me. Last winter I moved the refit so the morning run kept going.';
+    await expect.element(page.getByLabelText('The answer')).toHaveValue(draft);
+    await userEvent.click(page.getByRole('button', { name: 'Use this' }));
+    await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(draft);
+  });
 });

@@ -203,6 +203,22 @@ export const OPINION = `<!doctype html>
   </body>
 </html>`;
 
+export const URGENT = 'How do you prioritise when everything is urgent?';
+
+/** An application with one question asking how they work, which gets the how-you-work card. */
+export const HOW = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${TITLE}</title></head>
+  <body>
+    <form>
+      <label for="first_name">First Name*</label>
+      <input id="first_name" type="text" aria-required="true" />
+      <label for="question_1">${URGENT}*</label>
+      <textarea id="question_1" aria-required="true"></textarea>
+    </form>
+  </body>
+</html>`;
+
 /**
  * SPEC 2.4's wider list of questions fillfree never guesses, one each, in words forms ask them
  * in: the ones answered yes or no as lists, the ones that ask for an account as boxes to write in.
@@ -243,6 +259,7 @@ ${NEVER_GUESSED.map(([question, asks], index) => {
 const PAGES: Readonly<Partial<Record<string, string>>> = {
   posting: POSTING,
   opinion: OPINION,
+  how: HOW,
   never: NEVER_ASKED,
   questions: QUESTIONS_ONLY,
   boxes: BOXES,

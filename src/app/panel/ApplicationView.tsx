@@ -365,7 +365,7 @@ function Run({
                   lineLabel={tap.lineLabel}
                   {...(tap.line === undefined ? {} : { startLine: tap.line })}
                   {...(tap.emptyWords === undefined ? {} : { emptyWords: tap.emptyWords })}
-                  longLine={longLineOf(tap.kind, tap.offered)}
+                  longLine={longLineOf(tap.kind, tap.offered, tap.asks)}
                   write={(tapped, line, said) => tapDraft(tap, tapped, line, said)}
                   writeByAi={tap.byAi === true ? onWriteTaps : undefined}
                   parts={tap.parts === undefined ? [] : boxesOf(tap.parts)}

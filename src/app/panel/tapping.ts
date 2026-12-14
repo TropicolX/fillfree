@@ -10,7 +10,7 @@ import type { Card } from './cards';
 import type { Desk } from './desk';
 import { searchHooks, siteHooks, type SearchStep, type SiteStep } from './HookTicks';
 import { aboutDraft } from './about-you';
-import { howDraft } from './how-you-work';
+import { howAsks, howDraft, type Ways } from './how-you-work';
 import { opinionAsks, opinionDraft } from './opinion';
 import { skillDraft } from './skill-check';
 import { tapFacts } from './tap-facts';
@@ -74,6 +74,7 @@ export function tapping(
   answer: (id: string, words: string, typed: string, source: Typed) => Promise<void>,
   turnOffKind: PanelServices['turnOffKind'],
   views?: PanelServices['views'],
+  ways?: PanelServices['ways'],
   hooks?: PanelServices['hooks'],
   site?: PanelServices['site'],
   webSearch?: PanelServices['webSearch'],
@@ -119,6 +120,37 @@ export function tapping(
         desk.show({ ...seen, tap: withViews(seen.tap, found) });
       });
   };
+  // A how-you-work card's ways of working from their AI, where it asks about one, asked once by
+  // where the card is: none until they come (DESIGN 6, "What they do, from their AI").
+  const wayed = new Map<string, Ways>();
+
+  /** A how-you-work card about a way of working, with what their AI suggests they do to offer. */
+  const withWays = (tap: Tap, found: Ways): Tap => {
+    // No tool is offered on a card about a way of working, so none is looked for on the resume.
+    const { asks, lineLabel } = howAsks(tap.question, undefined, undefined, found);
+    return { ...tap, asks, lineLabel };
+  };
+
+  /**
+   * Asks their AI what a person might do on a how-you-work card's way of working, once, for the
+   * application it's at, and offers it where the card still is.
+   */
+  const askWays = (place: string, question: string, application?: UsageApplication) => {
+    const at = slot(place);
+    if (ways === undefined || wayed.has(at)) return;
+    wayed.set(at, { does: [], uses: [] });
+    void ways(question, application)
+      .catch((): Ways => ({ does: [], uses: [] }))
+      .then((found) => {
+        wayed.set(at, found);
+        const seen = desk.seen();
+        if (found.does.length === 0 || seen.is !== 'application' || seen.tap === null) return;
+        if (placeOf(seen.tabId, seen.title, seen.tap.question) !== place || seen.tap.closed) return;
+        if (slot(place) !== at) return;
+        desk.show({ ...seen, tap: withWays(seen.tap, found) });
+      });
+  };
+
   /** The tap card the panel shows now, and where. */
   const shown = () => {
     const seen = desk.seen();
@@ -242,6 +274,18 @@ export function tapping(
     ) {
       next = { ...next, search: searchStep };
     }
+    // Ways of working come once a card, so a card asking what they do has them already.
+    const doing = wayed.get(slot(place));
+    if (
+      tap.kind === 'how-you-work' &&
+      !tap.closed &&
+      tap.offered.length === 0 &&
+      doing !== undefined &&
+      doing.does.length > 0 &&
+      !tap.asks.some(({ id }) => id === 'what')
+    ) {
+      next = withWays(next, doing);
+    }
     // Views come once a card, so a card asking which is closest has them already.
     if (
       tap.kind === 'opinion' &&
@@ -305,6 +349,7 @@ export function tapping(
         today: answers.today ?? new Date(),
         views: viewed.get(slot(placeOf(tabId, title, card.question))),
         taps: bank.taps,
+        ways: wayed.get(slot(placeOf(tabId, title, card.question))),
         why,
       });
       if (facts === undefined) return null;
@@ -312,6 +357,10 @@ export function tapping(
       const application = applicationAt(address, title);
       if (kind === 'opinion') {
         askViews(placeOf(tabId, title, card.question), card.question, application);
+      }
+      // A way of working: what they might do, where no tool on the resume is asked about.
+      if (kind === 'how-you-work' && facts.offered.length === 0 && bank.canWrite === true) {
+        askWays(placeOf(tabId, title, card.question), card.question, application);
       }
       // A why card's hooks, its company's site and a web search, where there's a posting to read.
       let offering: PostingHooks | { hooks: 'reading' } | undefined;

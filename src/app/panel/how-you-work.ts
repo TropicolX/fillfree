@@ -86,29 +86,45 @@ export interface HowAsks {
   emptyWords?: string;
 }
 
+/** What their AI suggests a person might do on a way-of-working question, and what for. */
+export interface Ways {
+  does: readonly string[];
+  uses: readonly string[];
+}
+
 /**
  * The how-you-work card's tap questions (SPEC 4.14; DESIGN 6), which depend on what's asked about.
  * A tool on the resume: what they use, what for (their AI's taps for the question where it gave
- * some), and how often, then an example. A way of working: how they treat it, and the line, which
- * says how they do it. Every list ends with "Not really".
+ * some), and how often, then an example. A way of working: what they do and what for, where their
+ * AI suggested them (`ways`), and how they treat it, then an example; without them, how they treat
+ * it and the line, which says how they do it. Every list ends with "Not really".
  */
 export function howAsks(
   question: string,
   profile: Profile | undefined,
   uses: readonly string[] = USES,
+  ways?: Ways,
 ): HowAsks {
   const tools = toolsAsked(question, profile);
   if (tools.length === 0) {
+    const treat: TapQuestion = {
+      id: 'treat',
+      prompt: 'How do you treat it?',
+      choices: choicesOf(Object.keys(TREATED)),
+      many: false,
+    };
+    if (ways === undefined || ways.does.length === 0) {
+      return { asks: [treat], lineLabel: 'In a line, how you do it' };
+    }
     return {
       asks: [
-        {
-          id: 'treat',
-          prompt: 'How do you treat it?',
-          choices: choicesOf(Object.keys(TREATED)),
-          many: false,
-        },
+        { id: 'what', prompt: 'What do you do?', choices: choicesOf(ways.does), many: true },
+        ...(ways.uses.length === 0
+          ? []
+          : [{ id: 'for', prompt: 'What for?', choices: choicesOf(ways.uses), many: true }]),
+        treat,
       ],
-      lineLabel: 'In a line, how you do it',
+      lineLabel: 'A real example (optional)',
     };
   }
   return {
@@ -156,11 +172,12 @@ const isTreated = (words: string): words is keyof typeof TREATED => words in TRE
 
 /**
  * The how-you-work draft, in code (SPEC 4.14). For a tool: what they use, how often and what for,
- * then their example. For a way of working: their line, then how they treat it. "Not really" for
- * what they use, how often or how they treat it says so plainly and claims nothing more than
- * their own line; for what for, it leaves the use out. Empty where nothing was tapped or said.
- * `offered` is the tools the card offered, the first the question's own, for a "Not really" to
- * name.
+ * then their example. For a way of working: what they do and what for, then how they treat it,
+ * then their example; with nothing they do tapped, their line, then how they treat it. "Not
+ * really" for what they use or do, how often or how they treat it says so plainly and claims
+ * nothing more than their own line; for what for, it leaves the use out. Empty where nothing was
+ * tapped or said. `offered` is the tools the card offered, the first the question's own, for a
+ * "Not really" to name: none for a way of working, whose taps are things done, not used.
  */
 export function howDraft(tapped: Tapped, line: string, offered: readonly string[]): string {
   const pick = (id: string) => tapped[id] ?? [];
@@ -169,15 +186,20 @@ export function howDraft(tapped: Tapped, line: string, offered: readonly string[
   const often = pick('often').filter((each) => each !== NOT_REALLY);
   const treat = pick('treat').find(isTreated);
   const said = line.trim() === '' ? [] : [sentence(line.trim())];
-  const named = tools.length > 0 ? listed(tools) : offered[0];
+  const way = offered.length === 0;
+  const named = way ? undefined : tools.length > 0 ? listed(tools) : offered[0];
   if ([pick('what'), pick('often'), pick('treat')].some((each) => each.includes(NOT_REALLY))) {
     // A way of working, not a tool, is something done rather than used.
     const plainly =
       named === undefined ? 'I haven’t done that much yet.' : `I haven’t used ${named} much yet.`;
     return [plainly, ...said].join(' ');
   }
-  if (offered.length === 0) {
-    return [...said, ...(treat === undefined ? [] : [TREATED[treat]])].join(' ');
+  const treated = treat === undefined ? [] : [TREATED[treat]];
+  if (way && tools.length === 0) return [...said, ...treated].join(' ');
+  if (way) {
+    // What they do, tapped under "what" as a tool they use is.
+    const what = uses.length === 0 ? '' : `, for ${listed(uses.map(inSentence))}`;
+    return [`I ${listed(tools.map(inSentence))}${what}.`, ...treated, ...said].join(' ');
   }
   if (tools.length + uses.length + often.length === 0) return said.join(' ');
   const how = often.length === 0 ? '' : ` ${inSentence(often[0] ?? '')}`;

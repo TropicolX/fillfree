@@ -96,6 +96,7 @@ export function createApplication({
   taps,
   turnOffKind,
   views,
+  ways,
   sort,
   match,
   hooks,
@@ -177,6 +178,7 @@ export function createApplication({
   const ai = holding(() => aiHeld, {
     stories,
     views,
+    ways,
     sort,
     match,
     hooks,
@@ -222,6 +224,7 @@ export function createApplication({
     answerThen,
     turnOffKind,
     ai.views,
+    ai.ways,
     ai.hooks,
     ai.site,
     ai.webSearch,

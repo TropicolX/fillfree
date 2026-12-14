@@ -39,6 +39,7 @@ import type { Hooks, SearchStep, SiteStep } from './HookTicks';
 import type { TapQuestion } from './TapCard';
 import type { OfferState } from './StoryOffer';
 import type { Typed } from './offering';
+import type { Ways } from './how-you-work';
 
 /** The kinds of question a tap card asks. */
 export type TapKind = 'how-you-work' | 'about-you' | 'opinion' | 'skill-check' | 'why';
@@ -256,6 +257,13 @@ export interface PanelServices {
    * where there's one (SPEC 4.14's request budget), as are the why card's below.
    */
   views?: (question: string, application?: UsageApplication) => Promise<readonly string[]>;
+  /**
+   * What a person might do on a way-of-working question, and what for, from their AI (`waysFor`),
+   * for the how-you-work card to offer (DESIGN 6, "What they do, from their AI"); none where
+   * there's no AI or it fails, and the card asks how they do it in a line. Left out, it always
+   * does. Its request is logged against the application the card is at, as the views' is.
+   */
+  ways?: (question: string, application?: UsageApplication) => Promise<Ways>;
   /**
    * The kind of a question whose wording doesn't say it, and its taps, from their AI in one request
    * (SPEC 4.14; `sortQuestion`): nothing where there's no AI, it's held, or the request fails, and

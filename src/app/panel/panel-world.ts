@@ -20,6 +20,7 @@ import type { Polish, VoiceChoice } from '../../writing/voice';
 import type { Answering, Versions } from '../../writing/write';
 import type { Beside, Turned } from './beside';
 import type { Said } from '../../bank/entry';
+import type { Ways } from './how-you-work';
 
 /** What a test's stand-ins hold and were asked. */
 export interface World {
@@ -153,6 +154,10 @@ export interface World {
   viewsAsked: string[];
   /** Where a test holds the views back: how to let each go, in the order they were asked. */
   viewsHeld: (() => void)[] | null;
+  /** What their AI suggests a person might do on a way-of-working question, or that it fails. */
+  ways: Ways | 'fails';
+  /** Each way-of-working question their AI was asked about. */
+  waysAsked: string[];
   /** What their AI says of each question it's asked to sort, by the question, or that it fails. */
   sorts: Record<string, Sorted | 'fails'>;
   /** Each question their AI was asked to sort. */
@@ -214,7 +219,7 @@ export interface World {
    * site read or a search, and the application, none where it wasn't known.
    */
   askedFor: [
-    'views' | 'sort' | 'match' | 'hooks' | 'site' | 'search',
+    'views' | 'ways' | 'sort' | 'match' | 'hooks' | 'site' | 'search',
     UsageApplication | undefined,
   ][];
   /** What the person's AI writes for a question's draft, checked, or that the request fails. */

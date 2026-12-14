@@ -295,6 +295,36 @@ describe('an employer that asks for no AI, on the panel (SPEC 2.4)', () => {
     expect([world.viewsAsked.length, views()]).toEqual([1, false]);
   });
 
+  it('asks for a how-you-work card’s ways of working once they choose their AI, and offers them no more once they write their own', async () => {
+    const { app, world } = await looked({
+      posting: RULE,
+      form: [
+        field('e1', 'First name'),
+        field('e5', 'How do you prioritise when everything is urgent?', {
+          kind: 'longText',
+          required: true,
+        }),
+      ],
+      set: (each) => {
+        each.ways = { does: ['Sort by deadline', 'Ask what matters most'], uses: [] };
+      },
+    });
+    await app.fill();
+    await settled();
+    const ways = () => application(app.seen()).tap?.asks.some(({ id }) => id === 'what');
+    expect([world.waysAsked.length, ways()]).toEqual([0, false]);
+
+    world.noAiChosen['Harbour Ferries'] = 'their-ai';
+    world.changed();
+    await settled();
+    expect([world.waysAsked.length, ways()]).toEqual([1, true]);
+
+    world.noAiChosen['Harbour Ferries'] = 'myself';
+    world.changed();
+    await settled();
+    expect([world.waysAsked.length, ways()]).toEqual([1, false]);
+  });
+
   it('shows nothing their AI gives once they choose to write their own while it was on its way', async () => {
     const hooks: (() => void)[] = [];
     const reads: (() => void)[] = [];

@@ -129,6 +129,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     views: [],
     viewsAsked: [],
     viewsHeld: null,
+    ways: { does: [], uses: [] },
+    waysAsked: [],
     sorts: {},
     sortsAsked: [],
     sortsHeld: null,
@@ -466,6 +468,13 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
           : Promise.resolve(world.views);
       const held = world.viewsHeld;
       return held === null ? read() : new Promise<void>((go) => held.push(go)).then(read);
+    },
+    ways: (question, application) => {
+      world.waysAsked.push(question);
+      world.askedFor.push(['ways', application]);
+      return world.ways === 'fails'
+        ? Promise.reject(new Error('The AI didn’t answer.'))
+        : Promise.resolve(world.ways);
     },
     sort: (question, application) => {
       world.sortsAsked.push(question);

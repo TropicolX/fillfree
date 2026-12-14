@@ -340,6 +340,93 @@ describe('the tap card in the side panel', () => {
       emptyWords: 'Write your view in a line.',
     });
   });
+
+  it('offers what their AI suggests they do on a way of working, once it comes, asking once', async () => {
+    const made = panel(howForm());
+    made.world.heard = [];
+    made.world.ways = {
+      does: ['Sort by deadline', 'Ask what matters most'],
+      uses: ['Keeping a crossing on time'],
+    };
+    made.app.start();
+    await settled();
+    await made.app.fill();
+    await settled();
+
+    const tap = application(made.app.seen()).tap;
+    expect(tap?.asks.map(({ prompt }) => prompt)).toEqual([
+      'What do you do?',
+      'What for?',
+      'How do you treat it?',
+    ]);
+    expect(tap?.asks[0]?.choices.map(({ words }) => words)).toEqual([
+      'Sort by deadline',
+      'Ask what matters most',
+      'Not really',
+    ]);
+    expect(tap?.lineLabel).toBe('A real example (optional)');
+    if (tap === null) return;
+    const tapped = {
+      what: ['Sort by deadline'],
+      for: ['Keeping a crossing on time'],
+      treat: ['A habit'],
+    };
+    expect(tapDraft(tap, tapped, '')).toBe(
+      'I sort by deadline, for keeping a crossing on time. It’s a habit for me.',
+    );
+
+    made.world.changed();
+    await settled();
+    expect(made.world.waysAsked).toEqual([PRIORITISE]);
+    expect(made.world.askedFor.filter(([what]) => what === 'ways')).toHaveLength(1);
+    expect(application(made.app.seen()).tap?.asks.map(({ prompt }) => prompt)).toEqual([
+      'What do you do?',
+      'What for?',
+      'How do you treat it?',
+    ]);
+  });
+
+  it('asks how they treat a way of working and how they do it in a line where their AI suggests nothing, or fails', async () => {
+    for (const ways of [{ does: [], uses: [] }, 'fails' as const]) {
+      const made = panel(howForm());
+      made.world.heard = [];
+      made.world.ways = ways;
+      made.app.start();
+      await settled();
+      await made.app.fill();
+      await settled();
+
+      expect(made.world.waysAsked).toEqual([PRIORITISE]);
+      expect(application(made.app.seen()).tap).toMatchObject({
+        asks: [{ prompt: 'How do you treat it?' }],
+        lineLabel: 'In a line, how you do it',
+      });
+    }
+  });
+
+  it('asks their AI nothing for a card about a tool on the resume, or where they have no AI', async () => {
+    const asked = async (question: string, ai: boolean) => {
+      const profile = Profile.parse({
+        ...PERSON.profile,
+        skills: [{ id: 's1', name: 'Radar', category: 'Wayfinding' }],
+      });
+      const made = panel(
+        [field('e1', 'First name'), field('e5', question, { kind: 'longText', required: true })],
+        { ...PERSON, profile },
+      );
+      if (ai) made.world.heard = [];
+      made.world.ways = { does: ['Sort by deadline', 'Ask what matters most'], uses: [] };
+      made.app.start();
+      await settled();
+      await made.app.fill();
+      await settled();
+      return made.world.waysAsked.length;
+    };
+
+    expect(await asked('How do you use the Radar on a crossing?', true)).toBe(0);
+    expect(await asked(PRIORITISE, false)).toBe(0);
+    expect(await asked(PRIORITISE, true)).toBe(1);
+  });
 });
 
 describe('the company’s hooks on the why card', () => {
