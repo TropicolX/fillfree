@@ -1,10 +1,19 @@
 # fillfree
 
 fillfree is a browser extension for the whole job search: it finds jobs, fills in applications in
-your own words, and keeps track of every one. It runs on AI you already have, with no account and no
-server, so it costs nothing to run.
+your own words, and keeps track of every one. It runs on AI you already have, with no account, so it
+costs nothing to run.
 
 It's still being built.
+
+## Privacy
+
+Your job search stays in your browser. fillfree sends what a task needs to the AI you connected,
+fills in forms on the sites you apply on, and reads public job boards; PRIVACY.md says what goes
+where. The one thing it sends me is anonymous daily totals: counts of what it did, never your name,
+anything you typed, a job, a company, a page's address or an ID. Every install's are added up at
+[totals.fillfree.app](https://totals.fillfree.app), where anyone can see them, and settings turns
+them off. TELEMETRY.md lists every field.
 
 ## Problems and ideas
 

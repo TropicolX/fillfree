@@ -72,6 +72,7 @@ describe('.gitignore', () => {
     const kept = [
       'README.md',
       'PRIVACY.md',
+      'TELEMETRY.md',
       'TRADEMARKS.md',
       'CLAUDE.md',
       'src/ui/design/tokens.ts',
