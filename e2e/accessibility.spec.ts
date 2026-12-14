@@ -3,7 +3,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { RAIL, ROUTES, type Route } from '../src/app/router';
 import { expect, test } from './fixtures';
 import { contrast } from './gallery';
-import { giveResume } from './onboarding-steps';
+import { giveResume, settled } from './onboarding-steps';
 import { putRecord } from './storage';
 
 /*
@@ -144,16 +144,14 @@ const SHOWN: Readonly<Record<Route, (page: Page) => Locator>> = {
   report: (page) => page.getByRole('heading', { level: 1 }),
 };
 
-/** Opens a page afresh, as its address does, once what it shows has loaded and its fonts too. */
+/** Opens a page afresh, as its address does, once what it shows has loaded and settled. */
 async function open(page: Page, extensionId: string, route: Route, filled: boolean) {
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/${route}`);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   if (filled) await expect(SHOWN[route](page)).toBeVisible();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-  });
+  await settled(page);
 }
 
 /**
@@ -162,9 +160,7 @@ async function open(page: Page, extensionId: string, route: Route, filled: boole
  * through the fade are fainter than the menu's.
  */
 async function violations(page: Page): Promise<string[]> {
-  await page.evaluate(async () => {
-    await Promise.all(document.getAnimations().map(async ({ finished }) => finished));
-  });
+  await settled(page);
   const { violations: found } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   return found.flatMap(({ id, impact, nodes }) =>
     nodes.map(({ target }) => `${id} (${impact ?? 'no impact'}): ${target.join(' ')}`),
