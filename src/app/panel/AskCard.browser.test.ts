@@ -394,6 +394,35 @@ describe('a card whose question an earlier form asked', () => {
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith('github.com/linnea-example');
   });
 
+  it('starts a box with an answer to a question asked another way, saying which question', async () => {
+    const then = 'Why do you want to work at Harbour Ferries?';
+    const words = 'Coastal Crossings runs the crossing I grew up on.';
+    const { onAnswer } = show(
+      asking(
+        { with: 'words', lines: 'several', type: 'text' },
+        {
+          question: 'What draws you to Coastal Crossings?',
+          why: '',
+          last: { words, asked: then },
+        },
+      ),
+    );
+    await expect
+      .element(card().getByRole('textbox', { name: 'What draws you to Coastal Crossings?' }))
+      .toHaveValue(words);
+    await expect
+      .element(
+        card().getByText(
+          `Your answer to “${then}” is in the box. Change it, or fill it in as it is.`,
+        ),
+      )
+      .toBeVisible();
+    expect(onAnswer).not.toHaveBeenCalled();
+
+    await press('Fill it in');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(words);
+  });
+
   it('starts a list on the choice that says the same, and on none where none does', async () => {
     const ports = [
       'Aberdeen',

@@ -17,13 +17,14 @@ import { opening } from './opening';
 import { offering, type Typed } from './offering';
 import { placing } from './places';
 import { noteKeptFills } from './kept-fills';
+import { matching } from './matching';
 import { proposedOf } from './proposed';
 import type { Applying, NoAiHere, PanelServices, Seen, ToldHere } from './seen';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 import { ticking } from './ticking';
 import { searching } from './searching';
 import { capturing } from './capturing';
-import { cardNow, cardsFor } from './cards';
+import { cardNow, cardsFor, type KeptOffer } from './cards';
 import { drafting } from './drafting';
 import { resumableIn } from './drafts';
 import { oneTapping } from './one-tap';
@@ -81,6 +82,7 @@ export function createApplication({
   turnOffKind,
   views,
   sort,
+  match,
   hooks,
   site,
   webSearch,
@@ -161,6 +163,7 @@ export function createApplication({
     stories,
     views,
     sort,
+    match,
     hooks,
     site,
     webSearch,
@@ -226,6 +229,13 @@ export function createApplication({
     story,
     tap,
     { stories: ai.stories, taps, sort: ai.sort },
+    () => {
+      void lookNow();
+    },
+    cardShown,
+  );
+  const likeAt = matching(
+    ai.match,
     () => {
       void lookNow();
     },
@@ -431,6 +441,17 @@ export function createApplication({
       // (SPEC 4.14's fit check): the capture card knows which are taken.
       // A question's kind here: its wording's, or their AI's where it sorted it.
       const kindOf = capturesOf.kindsAt({ tabId, title });
+      // Earlier answers to questions asked here another way, as their AI matched them, offered on
+      // their cards as an answer kept in the same words is; and the questions no capture card or
+      // one-tap question takes: those still waiting on it, and those whose card was on screen as
+      // it came (DESIGN 7, "Earlier answers to a question asked another way").
+      const like = likeAt(
+        { tabId, title, address: beside.address },
+        steps,
+        earlier,
+        asking?.canHear === true,
+      );
+      const offered: KeptOffer[] = [...earlier, ...like.offers];
       const notFor = draft.notFor(
         { tabId, title },
         cardsFor(steps),
@@ -444,7 +465,8 @@ export function createApplication({
         read,
         asking,
         notFor,
-        earlier,
+        offered,
+        like.held,
       );
       // The questions the bank covers, each drafted on its own card from one entry (SPEC 4.14);
       // the story card's question only from the story told there, as the card closes.
@@ -468,9 +490,10 @@ export function createApplication({
         kindOf,
         [
           ...drafts.map(({ id }) => id),
-          ...cardsFor(steps, { kept: earlier }).flatMap(({ id, last }) =>
+          ...cardsFor(steps, { kept: offered }).flatMap(({ id, last }) =>
             last === undefined ? [] : [id],
           ),
+          ...like.held,
           ...[captures.story?.id, captures.tap?.id].filter((id) => id !== undefined),
         ],
       );
@@ -494,9 +517,10 @@ export function createApplication({
         // Each with this company's name in place of another's it names, where that's known and
         // isn't one they've worked at, else as it was, for them to put right on its card (SPEC
         // 4.14's company names).
-        kept: earlier.map((each) => ({
+        kept: offered.map((each) => ({
           question: each.question,
           words: wordsFor(each, company, workedFor(read)) ?? each.words,
+          ...(each.asked === undefined ? {} : { asked: each.asked }),
         })),
         leftover: leftoverFor(read) ?? null,
         undoable: false,

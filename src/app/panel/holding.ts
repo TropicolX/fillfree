@@ -3,7 +3,7 @@ import type { PanelServices } from './seen';
 /** The panel's services that ask the person's AI something. */
 export type AiServices = Pick<
   PanelServices,
-  'stories' | 'views' | 'sort' | 'hooks' | 'site' | 'webSearch' | 'write' | 'two'
+  'stories' | 'views' | 'sort' | 'match' | 'hooks' | 'site' | 'webSearch' | 'write' | 'two'
 >;
 
 /**
@@ -11,12 +11,13 @@ export type AiServices = Pick<
  * application whose employer asks for no AI, until they choose to use theirs (SPEC 2.4; DESIGN 6,
  * "An employer that asks for no AI"). Held, nothing reaches their AI, and the panel works as it
  * does with none: no card drafts and the story card hears nothing, as `canHear` says; an opinion
- * card gets no views; no question is sorted; the posting's hooks are read in code alone; and
+ * card gets no views; no question is sorted or matched to an answer kept before; the posting's
+ * hooks are read in code alone; and
  * neither the company's site nor a web search is offered, nor read where one was offered before.
  */
 export function holding(
   held: () => boolean,
-  { stories, views, sort, hooks, site, webSearch, write, two }: AiServices,
+  { stories, views, sort, match, hooks, site, webSearch, write, two }: AiServices,
 ): AiServices {
   const hear = stories?.hear;
   return {
@@ -48,6 +49,12 @@ export function holding(
       : {
           sort: (question, application) =>
             held() ? Promise.resolve(undefined) : sort(question, application),
+        }),
+    ...(match === undefined
+      ? {}
+      : {
+          match: (now, earlier, application) =>
+            held() ? Promise.resolve(new Map()) : match(now, earlier, application),
         }),
     ...(hooks === undefined
       ? {}

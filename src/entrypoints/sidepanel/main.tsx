@@ -14,6 +14,7 @@ import { Connections, forWork, providerFor } from '../../ai/connections';
 import { UsageLog } from '../../ai/usage-log';
 import { runOnYourAi, yourAis } from '../../ai/your-ai';
 import { hearStory } from '../../questions/facts';
+import { matchKept } from '../../questions/match-kept';
 import { sortQuestion } from '../../questions/sort';
 import { viewsFor } from '../../questions/views';
 import { followAgent } from '../../app/panel/agent-notice';
@@ -249,6 +250,21 @@ async function start() {
           log: usage,
           ...(application === undefined ? {} : { application }),
           // Its question's own card asks it meanwhile, so it never waits on this.
+          signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
+        }),
+      ),
+    // A form's questions matched to those of answers kept before, in one request logged against
+    // the application, for their cards to offer (DESIGN 7, "Earlier answers to a question asked
+    // another way").
+    match: (now, earlier, application) =>
+      matchKept(now, earlier, (task) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          ...(application === undefined ? {} : { application }),
+          // Their cards ask meanwhile, so nothing waits on this long.
           signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
         }),
       ),

@@ -85,7 +85,17 @@ export interface Last {
   choice?: number;
   /** Where the words are a story the person just told the story card, not an earlier answer. */
   from?: 'story';
+  /** The question an earlier form asked in other words, where their AI matched this one to it. */
+  asked?: string;
 }
+
+/**
+ * An answer kept from an earlier form, to offer on a card: under the question it answered, or,
+ * where their AI matched a question here to that one, under this question's words, with the
+ * question it answered then (`asked`; DESIGN 7, "Earlier answers to a question asked another
+ * way").
+ */
+export type KeptOffer = Kept & { asked?: string };
 
 /** What cards are made with, beyond the questions themselves. */
 export interface Known {
@@ -97,7 +107,7 @@ export interface Known {
    */
   form?: readonly Step[];
   /** The answers kept from earlier forms, each offered on the card of the question it answers. */
-  kept?: readonly Kept[];
+  kept?: readonly KeptOffer[];
   /** The boxes that list only what's typed into them, by their fields' IDs: searched, not opened. */
   typed?: readonly string[];
 }
@@ -210,10 +220,13 @@ function whyFor(step: Step, resumeKept: boolean, kept: boolean): string {
  * words alone, as a question is: "No" then is "no" now, and isn't "No, never". Nothing is
  * offered where a file is asked for: a file is chosen afresh each time.
  */
-function lastFor(ask: Ask, words: string | undefined): Last | undefined {
-  if (words === undefined || ask.with === 'file') return undefined;
+function lastFor(ask: Ask, kept: KeptOffer | undefined): Last | undefined {
+  if (kept === undefined || ask.with === 'file') return undefined;
   if (ask.with === 'tick' || ask.with === 'ticks') return undefined;
-  if (ask.with !== 'buttons' && ask.with !== 'list') return { words };
+  const { words, asked } = kept;
+  if (ask.with !== 'buttons' && ask.with !== 'list') {
+    return asked === undefined ? { words } : { words, asked };
+  }
   const choice = ask.choices.findIndex(({ label }) => sameAsked(label, words));
   return choice === -1 ? { words } : { words, choice };
 }
@@ -233,7 +246,7 @@ export const cardsFor = (
     if (ask === undefined) return [];
     const { id, label, group, hint } = step.field;
     const under = keptUnder(step, form);
-    const last = under === undefined ? undefined : lastFor(ask, keptFor(under, kept)?.words);
+    const last = under === undefined ? undefined : lastFor(ask, keptFor(under, kept));
     return [
       {
         id,

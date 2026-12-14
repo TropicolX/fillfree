@@ -54,6 +54,12 @@ export interface MockOpenRouter {
    */
   written?: string;
   /**
+   * Where set, the answer to a request to match a form's questions to those of answers kept
+   * before (`question_match`): pairs of their numbers in the request. Where not, the request
+   * isn't answered as one, and nothing is matched.
+   */
+  matches?: { now: number; earlier: number }[];
+  /**
    * The auto-apply agent's answers, one a turn, each its next step (`next_step`), played in
    * order; once they're played, it stops. A step can name its element by its words (`on`) in
    * place of its ID, for a page whose IDs aren't known beforehand: the ID is the one the turn's
@@ -102,6 +108,8 @@ export interface MockOpenRouter {
     jobsLikeRequests: { role: string; content: string }[][];
     /** The messages of each request to write an answer from an entry. */
     writeRequests: { role: string; content: string }[][];
+    /** The messages of each request to match a form's questions to those of kept answers. */
+    matchRequests: { role: string; content: string }[][];
   };
   /** Chromium flags that send openrouter.ai here and accept the throwaway certificate. */
   browserArgs: string[];
@@ -177,6 +185,7 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       pickRequests: [],
       jobsLikeRequests: [],
       writeRequests: [],
+      matchRequests: [],
     },
   };
 
@@ -326,6 +335,15 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
       // A posting's or a site's hooks, as the test gives them.
       if (format?.json_schema?.name === 'company_hooks' && mock.companyHooks !== undefined) {
         const content = JSON.stringify({ hooks: mock.companyHooks });
+        return json(200, {
+          model,
+          choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],
+        });
+      }
+      // A form's questions matched to those of answers kept before, by their numbers.
+      if (format?.json_schema?.name === 'question_match' && mock.matches !== undefined) {
+        mock.seen.matchRequests.push(messages);
+        const content = JSON.stringify({ same: mock.matches });
         return json(200, {
           model,
           choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],

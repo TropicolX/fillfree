@@ -78,5 +78,5 @@ export const keptEntryFor = (question: string, entries: readonly BankEntry[]) =>
   entries.filter(isKept).find((entry) => sameAsked(entry.question, question));
 
 /** The answer kept for a question as a form words it, if there is one. */
-export const keptFor = (question: string, kept: readonly Kept[]): Kept | undefined =>
+export const keptFor = <K extends Kept>(question: string, kept: readonly K[]): K | undefined =>
   kept.find((each) => sameAsked(each.question, question));

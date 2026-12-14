@@ -15,6 +15,8 @@ const ANSWERING = {} as Answering;
 const ASKED = { signal: new AbortController().signal };
 const CHECKED: Checked = { ok: true, words: 'I kept the ferry running.', broken: [] };
 const SORTED: Sorted = { kind: 'about-you', asked: true, taps: ['Teaching the crew'] };
+const NOW = 'What draws you to Coastal Crossings?';
+const THEN = 'Why do you want to work at Harbour Ferries?';
 
 /** Every AI service, each a fake that answers as an AI would, and the hold over them. */
 function services() {
@@ -32,6 +34,7 @@ function services() {
     hear: vi.fn(() => Promise.resolve(['They kept the ferry running.'])),
     views: vi.fn(() => Promise.resolve(['The crew comes first.'])),
     sort: vi.fn(() => Promise.resolve(SORTED)),
+    match: vi.fn(() => Promise.resolve(new Map([[NOW, THEN]]))),
     hooks: vi.fn(() => Promise.resolve({ hooks: [], planted: [] })),
     find: vi.fn(() => Promise.resolve({ domain: 'harbourferries.example', allowed: true })),
     read: vi.fn(() => Promise.resolve({ read: true as const, hooks: [], planted: [] })),
@@ -47,6 +50,7 @@ function services() {
     stories: { asking: ai.asking, keep: ai.keep, hear: ai.hear },
     views: ai.views,
     sort: ai.sort,
+    match: ai.match,
     hooks: ai.hooks,
     site: { find: ai.find, read: ai.read },
     webSearch: { find: ai.search, run: ai.run },
@@ -63,6 +67,7 @@ async function everyOne(held: AiServices) {
     heard: await held.stories?.hear?.('I ran the night ferry.', [], APPLICATION),
     views: await held.views?.('What matters most at sea?', APPLICATION),
     sorted: await held.sort?.('What will the crew learn from you?', APPLICATION),
+    matched: [...((await held.match?.([NOW], [THEN], APPLICATION)) ?? [])],
     site: await held.site?.find(ADDRESS),
     siteRead: await held.site?.read(ADDRESS, APPLICATION),
     search: await held.webSearch?.find(ADDRESS),
@@ -81,6 +86,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       heard: [],
       views: [],
       sorted: undefined,
+      matched: [],
       site: undefined,
       siteRead: { read: false },
       search: undefined,
@@ -92,6 +98,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       ai.hear,
       ai.views,
       ai.sort,
+      ai.match,
       ai.find,
       ai.read,
       ai.search,
@@ -124,6 +131,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       heard: ['They kept the ferry running.'],
       views: ['The crew comes first.'],
       sorted: SORTED,
+      matched: [[NOW, THEN]],
       site: { domain: 'harbourferries.example', allowed: true },
       siteRead: { read: true, hooks: [], planted: [] },
       search: { name: 'Harbour Ferries', account: 'Anthropic' },
@@ -135,6 +143,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       ai.hear,
       ai.views,
       ai.sort,
+      ai.match,
       ai.find,
       ai.read,
       ai.search,
