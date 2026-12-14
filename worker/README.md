@@ -34,6 +34,10 @@ The one server fillfree has: a Cloudflare Worker that takes an install's anonymo
 
 `total` is everything added since the first report. `days` has each of the last 30 days, in UTC, that had a report. The answer is kept in the edge's cache for five minutes, keyed by the address without its query, so reading the totals rarely reaches the database. `HEAD` gives the headers alone.
 
+## The daily fold
+
+At five past midnight in UTC, a cron trigger folds every day before today into running totals, one row per name (`src/fold.ts`). A day's totals stop changing when it ends, as a report is added to the day it arrives. `total` is then the running totals plus the days not yet folded, usually just today, read in the same transaction as the 30 days. So a read takes the names and the last 30 days' rows, however long the totals have been kept, instead of every row since the first report. The fold reads its own marker, the last day folded, inside the transaction that moves it, so a run that repeats or overlaps adds each day once, and the days a missed run left go in with the next.
+
 Every answer carries `Access-Control-Allow-Origin: *`, as the extension's pages send without a host permission and the totals are for anyone.
 
 ## The page
@@ -70,4 +74,4 @@ pnpm exec wrangler d1 migrations apply fillfree-totals --remote   # a new migrat
 pnpm exec wrangler deploy
 ```
 
-The zone has a rate-limiting rule on `POST /report`, set in Cloudflare rather than here.
+The fold's cron trigger is in `wrangler.jsonc`, so `wrangler deploy` sets it. The zone has a rate-limiting rule on `POST /report`, set in Cloudflare rather than here.

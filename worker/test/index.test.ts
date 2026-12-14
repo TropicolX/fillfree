@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { fold } from '../src/fold';
 import { handle, MOST_BYTES } from '../src/handle';
 import * as entry from '../src/index';
 
@@ -48,7 +49,9 @@ async function totals(): Promise<Record<string, Record<string, number>>> {
 }
 
 beforeEach(async () => {
-  await env.TOTALS.prepare('DELETE FROM totals').run();
+  await env.TOTALS.batch(
+    ['totals', 'running', 'folded'].map((table) => env.TOTALS.prepare(`DELETE FROM ${table}`)),
+  );
 });
 
 describe('a report', () => {
@@ -130,11 +133,21 @@ describe('a report', () => {
       env,
       DAY,
     );
+    // Folded into the running totals too, as the next day's run does.
+    await fold(env.TOTALS, new Date(DAY.getTime() + 1000));
     const stored = await everything();
-    // The migrations' own record of what ran, and the totals.
-    expect(Object.keys(stored).sort()).toEqual(['d1_migrations', 'totals']);
-    for (const row of stored['totals'] ?? []) {
-      expect(Object.keys(row as object).sort()).toEqual(['day', 'n', 'name']);
+    // The migrations' own record of what ran, the totals by day, the running totals, and the
+    // last day folded into them.
+    expect(Object.keys(stored).sort()).toEqual(['d1_migrations', 'folded', 'running', 'totals']);
+    const columns = {
+      totals: ['day', 'n', 'name'],
+      running: ['n', 'name'],
+      folded: ['id', 'through'],
+    };
+    for (const [table, names] of Object.entries(columns)) {
+      expect(stored[table]?.length).toBeGreaterThan(0);
+      for (const row of stored[table] ?? [])
+        expect(Object.keys(row as object).sort()).toEqual(names);
     }
     const all = JSON.stringify(stored);
     for (const trace of [from, body, 'Mozilla', 'Edg/143.0']) expect(all).not.toContain(trace);
