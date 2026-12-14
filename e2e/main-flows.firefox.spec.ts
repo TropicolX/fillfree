@@ -4,13 +4,14 @@ import { FIREFOX_ADDON_ID } from '../wxt.config';
 import { FirefoxBidi } from './firefox/bidi';
 import { ADDON_UUID, EXTENSION_ORIGIN, FIREFOX_EXTENSION_PATH } from './firefox/fixtures';
 import { standInsForFirefox, type FirefoxStandIns } from './firefox/stand-ins';
-import { GREENHOUSE } from './sites';
+import { GREENHOUSE, GREENHOUSE_EDUCATION } from './sites';
 
 /*
  * The flows a person comes to fillfree for, in stock Firefox (SPEC 6's smoke test), one after
  * another in one Firefox of their own, as one person's first time: the resume read on this device,
- * then an application filled from the side panel. Job sites are stand-ins under their real
- * hostnames (`standInsForFirefox`); nothing reaches a real site, and nothing is ever submitted.
+ * then an application filled from the side panel, then a job saved from it and found on the board.
+ * Job sites are stand-ins under their real hostnames (`standInsForFirefox`); nothing reaches a
+ * real site, and nothing is ever submitted.
  */
 
 const RESUME = resolve(import.meta.dirname, '../src/resume/fixtures/alex-rivera.pdf');
@@ -133,4 +134,57 @@ test('fills an application from the side panel beside it, with no AI, and submit
   ).toEqual(['alex-rivera.pdf']);
   // The page came from the stand-in, under the board's own hostname.
   expect(standIns.asked).toContain(GREENHOUSE.address);
+});
+
+/** Each column of the board: its heading's words and what its cards say. */
+const columns = (board: string) =>
+  firefox.evaluate<{ name: string; cards: string }[]>(
+    board,
+    `[...document.querySelectorAll('[role=grid]')].map((grid) => ({
+      name: document.getElementById(grid.getAttribute('aria-labelledby'))?.textContent ?? '',
+      cards: grid.textContent,
+    }))`,
+  );
+
+/** Whether a tab has a button with exactly these words. */
+const hasButton = (tab: string, words: string) =>
+  firefox.evaluate<boolean>(
+    tab,
+    `[...document.querySelectorAll('button')].some(
+      (each) => each.textContent.trim() === ${JSON.stringify(words)},
+    )`,
+  );
+
+test('saves a job from the side panel, opens its page, and finds it on the board', async () => {
+  const panel = await firefox.open(`${EXTENSION_ORIGIN}/sidepanel.html`);
+  await firefox.open(GREENHOUSE_EDUCATION.address);
+  await expect.poll(() => hasButton(panel, 'Save this job'), { timeout: 15_000 }).toBe(true);
+
+  await firefox.click(panel, 'Save this job');
+
+  await expect
+    .poll(() => said(panel), { timeout: 15_000 })
+    .toContain('Saved to your applications.');
+  const address = await firefox.evaluate<string>(
+    panel,
+    `[...document.querySelectorAll('a')].find(
+      (each) => each.textContent.trim() === 'Open it',
+    )?.href`,
+  );
+  expect(address.startsWith(`${EXTENSION_ORIGIN}/dashboard.html#/applications/`)).toBe(true);
+
+  const page = await firefox.open(address);
+  await expect
+    .poll(() =>
+      firefox.evaluate<string[]>(
+        page,
+        "[...document.querySelectorAll('h1, h2')].map((each) => each.textContent.trim())",
+      ),
+    )
+    .toContain('Harbour Pilot');
+
+  const board = await firefox.open(`${EXTENSION_ORIGIN}/dashboard.html#/applications`);
+  await expect
+    .poll(() => columns(board))
+    .toContainEqual({ name: 'Saved 1', cards: expect.stringContaining('Harbour Pilot') });
 });
