@@ -12,7 +12,7 @@ import { Profile } from '../profiles/profile';
 import type { ClosedAsked, Picked } from '../writing/picks';
 import { heardOn } from '../questions/heard';
 import type { AgentElement } from './action';
-import { drivenPage, type Answered, type OpenAsked, type Where } from './driver';
+import { drivenPage, type Answered, type Driving, type OpenAsked, type Where } from './driver';
 import { runAgent, type AgentPage } from './loop';
 
 /*
@@ -87,13 +87,18 @@ function lineTo(frame: string, gone = () => false): Where {
 }
 
 /** The Lever stand-in as this page, and the agent's page driving it. */
-function onLever(wait?: (ms: number) => Promise<void>, answers: Answers = PERSON) {
+function onLever(
+  wait?: (ms: number) => Promise<void>,
+  answers: Answers = PERSON,
+  filledFrom?: Driving['filledFrom'],
+) {
   show(lever);
   const where = lineTo(FRAME);
   const driver = drivenPage({
     locate: () => Promise.resolve(where),
     answers,
     ...(wait === undefined ? {} : { wait }),
+    ...(filledFrom === undefined ? {} : { filledFrom }),
   });
   return { page: document, driver };
 }
@@ -1359,13 +1364,23 @@ describe('the agent’s loop on a real page', () => {
           question: 'What draws you to working on the water?',
           words: 'Harbour Ferries runs the routes I grew up on, and I want to keep them running.',
           company: 'Harbour Ferries',
+          entryId: 'answer-water',
         },
       ],
       company: { name: 'Practice Studio', names: ['Practice Studio'] },
     };
-    const { page, driver } = onLever(() => Promise.resolve(), kept);
+    const noted: { question: string; entryId: string }[] = [];
+    const { page, driver } = onLever(
+      () => Promise.resolve(),
+      kept,
+      (filled) => Promise.resolve(noted.push(filled)),
+    );
     await driver.read();
     expect(await driver.codeFirst()).toBeGreaterThan(0);
+    // The kept answer put in names its entry, for the entry to name the application.
+    expect(noted).toEqual([
+      { question: 'What draws you to working on the water?', entryId: 'answer-water' },
+    ]);
     // The person's own choices, and words typed that fillfree doesn't hold.
     answerTheirs(page);
     const org = (await driver.read()).elements.find(({ label }) => label === 'Current company');

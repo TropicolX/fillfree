@@ -2,7 +2,7 @@ import { applicationName } from '../src/tracker/record';
 import { API, IN_OSLO, setUp } from './agent-setup';
 import { expect } from './fixtures';
 import { queueTabs, rowsOf, settled, startApplying, test } from './queue-steps';
-import { KEPT, rowOf } from './reused-answers';
+import { KEPT, REUSED, rowOf } from './reused-answers';
 import { answerBoards, siteSaw } from './sites';
 import { putRecord, readStore } from './storage';
 
@@ -10,8 +10,9 @@ import { putRecord, readStore } from './storage';
  * SPEC 4.14: each entry in the bank keeps "which applications used it". A queue of one of the
  * Greenhouse stand-in's postings (job 4300), which asks about a time they took the lead and what
  * draws them to the water. A story of theirs answers the first, written on their AI's stand-in as
- * the run's draft, and what they answered at Harbour Ferries the second. The run fills both and
- * waits at the submit, as the draft is new to the form.
+ * the run's draft, and what they answered at Harbour Ferries the second, reused but for the
+ * company's name. The run fills both and waits at the submit, as the draft is new to the form.
+ * Each entry then names the application.
  */
 
 const LED = 'Tell us about a time you took the lead on a crossing.';
@@ -26,7 +27,8 @@ const STORY = {
   shelf: 'stories',
   label: 'Took the night crossing',
   words: 'The skipper was ill, so I took the crossing.',
-  where: { kind: 'job', name: 'Harbour Ferries' },
+  // Not at Harbour Ferries: words kept for a company they worked at aren't reused elsewhere.
+  where: { kind: 'job', name: 'Island Lines' },
   taps: [],
   facts: [],
   when: null,
@@ -41,7 +43,7 @@ const STORY = {
 /** What their AI's stand-in writes from it. */
 const WRITTEN = 'When the skipper was ill, I took the crossing myself.';
 
-test('a story a queued run’s draft was written from shows that application under “Used in”', async ({
+test('a story a queued run’s draft was written from shows that application under “Used in”, and an answer it reused names it too', async ({
   page,
   context,
   extensionId,
@@ -72,7 +74,7 @@ test('a story a queued run’s draft was written from shows that application und
   const [held] = queueTabs(page);
   const saw = held === undefined ? undefined : await siteSaw(held);
   expect(saw?.submissions).toBe(0);
-  expect(saw?.state).toMatchObject({ question_4106: WRITTEN });
+  expect(saw?.state).toMatchObject({ question_4106: WRITTEN, question_4105: REUSED });
 
   // The story notes the application's record, whose answer to the question is the draft.
   const story = (await readStore(page, 'fillfree', 'bank', STORY.id)) as typeof STORY;
@@ -85,6 +87,9 @@ test('a story a queued run’s draft was written from shows that application und
   };
   expect(record.address).toBe(row.address);
   expect(record.answers.find(({ question }) => question === LED)?.answer).toBe(WRITTEN);
+  // The answer kept from another form, reused here, names the same record.
+  const kept = (await readStore(page, 'fillfree', 'bank', KEPT.id)) as typeof KEPT;
+  expect(kept.uses).toEqual([{ applicationId: use?.applicationId, at: expect.any(Number) }]);
 
   // The stories page names it there, with its company, from the job, and the day.
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/stories`);

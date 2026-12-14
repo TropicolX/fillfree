@@ -164,8 +164,8 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       answers: () => answersFor(item),
       mayUse: access.has,
       ring: () => undefined,
-      // Each bank entry its runs' drafts were written from names the application (SPEC 4.14),
-      // once its record is kept. One deleted meanwhile has nothing to note it on.
+      // Each bank entry its runs' drafts and kept answers came from names the application (SPEC
+      // 4.14), once its record is kept. One deleted meanwhile has nothing to note it on.
       keepRecord: async (input) => {
         const record = await records.keep(input);
         const row = await queue.get(item.id).catch((error: unknown) => {
@@ -184,7 +184,7 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       drafts: draftsFor(item),
       filledFrom: (used) =>
         queue.entryUsed(item.id, used).catch((error: unknown) => {
-          logger.warn('Queue: the entry a draft was written from wasn’t kept', error);
+          logger.warn('Queue: the entry an answer came from wasn’t kept', error);
         }),
       asks: asksFor(item),
       log: usage,

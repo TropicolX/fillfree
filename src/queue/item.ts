@@ -156,7 +156,7 @@ export const QueueItem = z.object({
     .max(ANSWERS_MOST)
     .optional(),
   /**
-   * The bank entry each draft its runs put on a page was written from, any shelf's, by the
+   * The bank entry each draft or kept answer its runs put on a page came from, any shelf's, by the
    * question as its form words it: each entry names the application once its record is kept
    * (SPEC 4.14, "which applications used it"), as a run's end and its record can come after the
    * background slept.

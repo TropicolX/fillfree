@@ -116,6 +116,8 @@ type Outcome =
  */
 export interface KeptFrom {
   company?: string;
+  /** The bank entry that keeps it, for the entry to name the application (SPEC 4.14). */
+  entryId?: string;
 }
 
 /** What happens to one field of a form, and why. */
@@ -173,7 +175,10 @@ function keptStep(step: Step, answers: Answers, form: readonly Field[]): Step | 
         by: 'code',
         from: 'saved',
         fit: fitted,
-        kept: given?.company === undefined ? {} : { company: given.company },
+        kept: {
+          ...(given?.company === undefined ? {} : { company: given.company }),
+          ...(given?.entryId === undefined ? {} : { entryId: given.entryId }),
+        },
       };
 }
 

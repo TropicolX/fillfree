@@ -74,11 +74,13 @@ describe('keeping an answer given on a form', () => {
       company: null,
       source: 'typed',
     });
+    // With the entry that keeps it, for the entry to name the applications it goes into.
     const kept = await bank.keptAnswers();
-    expect(kept).toEqual([{ question: SPONSORSHIP, words: 'No' }]);
+    expect(kept).toEqual([{ question: SPONSORSHIP, words: 'No', entryId: entry.id }]);
     expect(keptFor(`${SPONSORSHIP} `.toLowerCase(), kept)).toEqual({
       question: SPONSORSHIP,
       words: 'No',
+      entryId: entry.id,
     });
     expect(keptFor('Will you need sponsorship later?', kept)).toBeUndefined();
   });
@@ -98,7 +100,9 @@ describe('keeping an answer given on a form', () => {
 
     expect(second.id).toBe(first.id);
     // The question stays as it was first worded; the answer is the later one.
-    expect(await bank.keptAnswers()).toEqual([{ question: 'Pronouns', words: 'they/them' }]);
+    expect(await bank.keptAnswers()).toEqual([
+      { question: 'Pronouns', words: 'they/them', entryId: first.id },
+    ]);
   });
 
   it('marks the company its words name as the one they were for, and the mark goes with them', async () => {
@@ -111,7 +115,7 @@ describe('keeping an answer given on a form', () => {
     });
     expect(first).toMatchObject({ shelf: 'answers', company: 'Harbour Ferries' });
     expect(await bank.keptAnswers()).toEqual([
-      { question: WHY, words: first.words, company: 'Harbour Ferries' },
+      { question: WHY, words: first.words, company: 'Harbour Ferries', entryId: first.id },
     ]);
 
     clock += 1000;
@@ -121,7 +125,9 @@ describe('keeping an answer given on a form', () => {
       words: 'The night crossings.',
     });
     expect(second).toMatchObject({ id: first.id, words: 'The night crossings.', company: null });
-    expect(await bank.keptAnswers()).toEqual([{ question: WHY, words: 'The night crossings.' }]);
+    expect(await bank.keptAnswers()).toEqual([
+      { question: WHY, words: 'The night crossings.', entryId: first.id },
+    ]);
   });
 
   it('keeps one answer when two to the same question come at once', async () => {
@@ -135,7 +141,7 @@ describe('keeping an answer given on a form', () => {
 
   it('is apart from the answers of “answer once”: neither replaces or lists the other', async () => {
     await bank.saveStanding({ topic: 'moving', choice: 'yes' });
-    await bank.keepAnswer({
+    const moving = await bank.keepAnswer({
       question: 'Are you open to moving?',
       category: 'relocation',
       words: 'Yes',
@@ -143,7 +149,7 @@ describe('keeping an answer given on a form', () => {
 
     expect(await bank.standingAnswers()).toEqual([{ topic: 'moving', choice: 'yes' }]);
     expect(await bank.keptAnswers()).toEqual([
-      { question: 'Are you open to moving?', words: 'Yes' },
+      { question: 'Are you open to moving?', words: 'Yes', entryId: moving.id },
     ]);
     expect(await bank.onShelf('answers')).toHaveLength(2);
   });

@@ -18,6 +18,11 @@ export interface Kept {
    * (SPEC 4.14's company names); left out where they name none.
    */
   company?: string;
+  /**
+   * The bank entry that keeps it, where it's one of the bank's: so the entry can name each
+   * application its words go into (SPEC 4.14). An answer given for one application alone has none.
+   */
+  entryId?: string;
 }
 
 /**
@@ -60,10 +65,12 @@ const isKept = (entry: BankEntry): entry is Extract<BankEntry, { shelf: 'answers
 
 /** The answers kept from forms among the bank's entries, as they come. */
 export const keptAmong = (entries: readonly BankEntry[]): Kept[] =>
-  entries.filter(isKept).map(({ question, words, company }) => {
+  entries.filter(isKept).map(({ id, question, words, company }) => {
     // As the store holds it, which isn't parsed on reading (version 16 gave older ones null).
     const mark = company ?? null;
-    return mark === null ? { question, words } : { question, words, company: mark };
+    return mark === null
+      ? { question, words, entryId: id }
+      : { question, words, company: mark, entryId: id };
   });
 
 /** The entry that keeps an answer to this question, as a form words it, if one does. */
