@@ -1,6 +1,6 @@
 /*
  * Work the background repeats on an alarm, which the browser keeps when it puts fillfree's service
- * worker to sleep: the feed's refresh, and the calendars' reads.
+ * worker to sleep: the feed's refresh, the calendars' reads and the totals' send.
  */
 
 /** What the browser's alarms give it: Chrome's and Firefox's alike. */

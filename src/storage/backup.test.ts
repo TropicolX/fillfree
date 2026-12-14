@@ -280,6 +280,22 @@ describe('export and import', () => {
     expect(await target.countedOnce.count()).toBe(0);
   });
 
+  it('leaves out the reports this browser sent, and a restore keeps them, as they were sent', async () => {
+    const sent = {
+      sentAt: Date.UTC(2026, 11, 14, 9),
+      report: { version: '0.1.0', browser: 'chrome', os: 'mac', counts: { offers: 1 } },
+    };
+    const source = freshDb();
+    await source.sentReports.put(sent);
+    const exported = await exportData(source);
+    expect(Object.keys(exported.tables)).not.toContain('sentReports');
+
+    const target = freshDb();
+    await target.sentReports.put(sent);
+    await importData(target, asFile(exported));
+    expect(await target.sentReports.toArray()).toEqual([sent]);
+  });
+
   it('keeps the posting of a job saved from a page, as nothing fetches it again', async () => {
     const source = freshDb();
     await seed(source);

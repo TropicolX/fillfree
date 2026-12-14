@@ -250,6 +250,7 @@ describe('AppDb', () => {
       'queue',
       'reads',
       'records',
+      'sentReports',
       'settings',
       'tailorings',
       'totals',

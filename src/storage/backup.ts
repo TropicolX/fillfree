@@ -56,8 +56,9 @@ export async function readBackup(file: Blob): Promise<ExportFile> {
  * Tables a backup leaves out, as fillfree fetches them again: each job's posting comes back with
  * the feed's next refresh, and their AI's closer reads and the resumes tailored to a job go with
  * the postings they're of. A restore empties them with the rest. The postings of jobs saved from
- * a page are kept, as nothing fetches them again. The day's totals, and what they've counted once,
- * are this browser's counts, not the person's, so they never go with a backup to another.
+ * a page are kept, as nothing fetches them again. The day's totals, what they've counted once and
+ * the reports this browser sent are its own, not the person's, so they never go with a backup to
+ * another.
  */
 const NOT_BACKED_UP: ReadonlySet<string> = new Set([
   'postings',
@@ -65,7 +66,14 @@ const NOT_BACKED_UP: ReadonlySet<string> = new Set([
   'tailorings',
   'totals',
   'countedOnce',
+  'sentReports',
 ]);
+
+/**
+ * Tables a restore leaves as they are: the reports this browser sent, which settings shows for 30
+ * days (SPEC 2.9), as a restore replaces the person's data and doesn't change what was sent.
+ */
+const KEPT_ON_RESTORE: ReadonlySet<string> = new Set(['sentReports']);
 
 export async function exportData(db: AppDb, now = new Date()): Promise<ExportFile> {
   const tables: Record<string, unknown[]> = {};
@@ -88,7 +96,8 @@ export async function exportData(db: AppDb, now = new Date()): Promise<ExportFil
 }
 
 /**
- * Replaces everything in `db` with the file's contents, or changes nothing and throws ImportError.
+ * Replaces everything in `db` with the file's contents, but the reports this browser sent, or
+ * changes nothing and throws ImportError.
  * Rows from an older fillfree pass through the same migrations a real upgrade would run, and every row
  * is checked against today's schemas before anything is written.
  */
@@ -107,13 +116,14 @@ export async function importData(
     );
   }
   const rows = await migrateRows(file, migrations);
-  await db.transaction('rw', db.tables, async () => {
-    for (const table of db.tables) {
+  const restored = db.tables.filter((table) => !KEPT_ON_RESTORE.has(table.name));
+  await db.transaction('rw', restored, async () => {
+    for (const table of restored) {
       await table.clear();
       await table.bulkPut(rows[table.name] ?? []);
     }
   });
-  return Object.fromEntries(db.tables.map((table) => [table.name, rows[table.name]?.length ?? 0]));
+  return Object.fromEntries(restored.map((table) => [table.name, rows[table.name]?.length ?? 0]));
 }
 
 /** Loads the file at its own schema version in a scratch database, upgrades it, then validates it. */
