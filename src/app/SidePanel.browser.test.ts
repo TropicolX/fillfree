@@ -26,6 +26,7 @@ const beside = (seen: Seen) =>
     subscribe: () => () => undefined,
     start: () => () => undefined,
     stop: () => undefined,
+    notAllowed: () => undefined,
     readHere: () => Promise.resolve(),
   }) as unknown as Application;
 
@@ -43,6 +44,7 @@ function agentShowing(first: AgentShown) {
     again: () => undefined,
     carryOn: () => undefined,
     stop: () => undefined,
+    notAllowed: () => undefined,
     back: () => undefined,
     asked: () => undefined,
     show: () => Promise.resolve(false),
@@ -122,6 +124,48 @@ describe('the side panel while the agent’s run shows', () => {
     await expect
       .poll(() => did.slice(2))
       .toEqual([`myself for Harbour Ferries at ${address}`, 'back']);
+  });
+
+  it('goes on where the browser allows the site the run stopped at, and ends the run where it says no (SPEC 2.7)', async () => {
+    const url = 'https://careers.northwind.example/apply';
+    const { agent } = agentShowing({
+      title: 'Harbour Pilot',
+      state: {
+        is: 'ended',
+        ending: {
+          why: 'paused',
+          pause: { why: 'site-access', host: 'careers.northwind.example', url },
+        },
+        lines: [],
+      },
+    });
+    const did: string[] = [];
+    const answers = [true, false];
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(SidePanel, {
+          application: beside({ is: 'elsewhere' }),
+          agent: {
+            ...agent,
+            carryOn: () => did.push('carry on'),
+            notAllowed: () => did.push('not allowed'),
+          },
+          onAddResume: () => undefined,
+          onAllowSite: (asked: string) => {
+            did.push(`asked for ${asked}`);
+            return Promise.resolve(answers.shift() ?? false);
+          },
+        }),
+      );
+    });
+
+    await page.getByRole('button', { name: 'Allow it' }).click();
+    await expect.poll(() => did).toEqual([`asked for ${url}`, 'carry on']);
+    await page.getByRole('button', { name: 'Allow it' }).click();
+    await expect.poll(() => did.slice(2)).toEqual([`asked for ${url}`, 'not allowed']);
   });
 
   it('never offers LinkedIn’s “Read this form” over the run', async () => {

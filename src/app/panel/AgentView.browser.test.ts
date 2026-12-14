@@ -174,6 +174,28 @@ describe('the agent’s run in the side panel', () => {
     expect(pressed).toEqual(['connect', 'again']);
   });
 
+  it('says the run stopped where they said no to a site, naming it, with no card and the way back to the form (SPEC 2.7)', async () => {
+    const { pressed } = show({
+      title: TITLE,
+      state: {
+        is: 'ended',
+        ending: { why: 'not-allowed', host: 'careers.northwind.example' },
+        lines: [line('a', 'Filled 6 fields for you', '14:02')],
+      },
+    });
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent(
+        'You didn’t allow fillfree on careers.northwind.example, so it stopped. Nothing was sent.',
+      );
+    await expect.element(page.getByText('Filled 6 fields for you')).toBeVisible();
+    expect(page.getByRole('region', { name: /^One for you/ }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'Allow it' }).elements()).toHaveLength(0);
+    await page.getByRole('button', { name: 'Back to the form' }).click();
+    expect(pressed).toEqual(['back']);
+  });
+
   it('asks for what only the person can do on a card, and goes on, allows the site or goes back', async () => {
     const { pressed, draw } = show(ended({ why: 'paused', pause: { why: 'bot-check' } }));
 
@@ -192,7 +214,7 @@ describe('the agent’s run in the side panel', () => {
       }),
     );
     await expect
-      .element(page.getByText('Let fillfree work on careers.northwind.example:8080?'))
+      .element(page.getByText('Allow fillfree on careers.northwind.example:8080?'))
       .toBeVisible();
     await page.getByRole('button', { name: 'Allow it' }).click();
     await page.getByRole('button', { name: 'Skip this job' }).click();

@@ -63,6 +63,7 @@ describe('following the agent’s run', () => {
       again: () => undefined,
       carryOn: () => undefined,
       stop: () => undefined,
+      notAllowed: () => undefined,
       back: () => undefined,
       asked: () => undefined,
       show: () => Promise.resolve(false),

@@ -296,6 +296,32 @@ describe('the agent’s run in the panel', () => {
     });
   });
 
+  it('ends where it stopped at a site the person said no to, naming it, with what it did, and nowhere else (SPEC 2.7)', async () => {
+    const url = 'https://careers.northwind.example/apply';
+    const model = scriptedProvider([step({ action: 'go_to', url })]);
+    const { given, states, changed } = services(model);
+    given.mayUse = (address) => Promise.resolve(!address.startsWith('https://careers.'));
+    const run = agentRun(given, GOAL, changed);
+
+    // Not stopped at a site yet: a no then does nothing.
+    run.notAllowed();
+    expect(states).toEqual([]);
+    await run.start();
+    const paused = states.at(-1);
+    expect(paused).toMatchObject({ is: 'ended', ending: { pause: { why: 'site-access', url } } });
+
+    run.notAllowed();
+    expect(states.at(-1)).toEqual({
+      is: 'ended',
+      ending: { why: 'not-allowed', host: 'careers.northwind.example' },
+      lines: paused !== undefined && 'lines' in paused ? paused.lines : [],
+      planted: [],
+    });
+    const count = states.length;
+    run.notAllowed();
+    expect(states).toHaveLength(count);
+  });
+
   it('starts nothing when stopped while it’s still starting', async () => {
     const held = Promise.withResolvers<undefined>();
     const model = scriptedProvider([step({ action: 'click', id: 'e4' })]);

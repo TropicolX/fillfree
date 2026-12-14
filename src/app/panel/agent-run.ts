@@ -65,6 +65,13 @@ export interface AgentServices {
   now?: () => Date;
 }
 
+/**
+ * How a run ended: as the loop ended it (`Ending`), or, where it stopped at a site fillfree may
+ * not use yet, at the person's no to it there (SPEC 2.7: "If the user says no, fillfree skips that
+ * job"), with the site's host.
+ */
+export type RunEnding = Ending | { why: 'not-allowed'; host: string };
+
 /** Where the agent's run is, for the panel to show. */
 export type AgentState =
   /** Not started: the person can start it. */
@@ -79,10 +86,10 @@ export type AgentState =
    * left out.
    */
   | { is: 'working'; lines: readonly LogEntry[]; planted?: readonly PlantedInstruction[] }
-  /** Over, and how: stopped, handed over, sent, or stuck (`Ending`), with what it did. */
+  /** Over, and how: stopped, handed over, sent, or stuck (`RunEnding`), with what it did. */
   | {
       is: 'ended';
-      ending: Ending;
+      ending: RunEnding;
       lines: readonly LogEntry[];
       planted?: readonly PlantedInstruction[];
     }
@@ -287,6 +294,16 @@ export function agentRun(
     /** Stops the run at once: nothing more is done, and what's under way is the last. */
     stop: () => {
       stopping?.abort();
+    },
+    /**
+     * The person said no to the site the run stopped at, as the browser asked them: the run is
+     * over there, saying so, and nothing asks for it again. Nothing where it isn't stopped there.
+     */
+    notAllowed: () => {
+      if (state.is !== 'ended' || state.ending.why !== 'paused') return;
+      const { pause } = state.ending;
+      if (pause.why !== 'site-access') return;
+      set({ is: 'ended', ending: { why: 'not-allowed', host: pause.host }, lines, planted });
     },
   };
 }

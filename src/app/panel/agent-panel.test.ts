@@ -51,6 +51,24 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.shown()).toEqual({ state: { is: 'ready' }, title: '' });
   });
 
+  it('ends the run where it stopped at a site the person said no to (SPEC 2.7)', async () => {
+    const url = 'https://careers.northwind.example/apply';
+    const given = servicesFor([step({ action: 'go_to', url })], []);
+    const panel = agentPanel((tabId, title) => ({
+      ...given(tabId, title),
+      mayUse: () => Promise.resolve(false),
+    }));
+
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    panel.notAllowed();
+
+    expect(panel.shown().state).toMatchObject({
+      is: 'ended',
+      ending: { why: 'not-allowed', host: 'careers.northwind.example' },
+    });
+  });
+
   it('keeps the site it was pressed on for a report and its runs’ counts, through a run and the next press of again', async () => {
     const tabs: number[] = [];
     const sites: (SiteName | undefined)[] = [];
