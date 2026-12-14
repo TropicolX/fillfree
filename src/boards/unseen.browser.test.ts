@@ -21,6 +21,76 @@ function shown(markup: string): string[] {
 }
 
 describe('what a page wouldn’t show', () => {
+  it('leaves out words coloured as a box the markup draws behind them, and keeps the rest', () => {
+    expect(
+      shown(`
+        <style>.card { background: #fff } .card p { color: #fff }</style>
+        <div style="background: #fff"><p style="color: #ffffff">White on white</p></div>
+        <div style="background-color: white"><span style="color: rgb(254, 254, 254)">Near white on white</span></div>
+        <p style="background: #0a2540; color: #0a2540">Navy on its own navy</p>
+        <div class="card"><p>White on white by the page’s rules</p></div>
+        <div style="background: #fff"><p style="color: hsl(0, 0%, 100%)">Written another way <b style="color: #222">Dark inside, shown</b></p></div>
+        <div style="background: #0a2540"><p style="color: #fff">White on navy, shown</p></div>
+        <p style="color: #fff">White with no box behind, shown</p>
+        <div style="background: #fff url(paper.png)"><p style="color: #fff">Over a picture, shown</p></div>
+        <div style="background: rgba(255, 255, 255, 0.5)"><p style="color: #fff">See-through behind, shown</p></div>
+        <div style="background: #000"><p style="background: #fff; color: #000">Black on its own white, shown</p></div>`),
+    ).toEqual([
+      'Dark inside, shown',
+      'White on navy, shown',
+      'White with no box behind, shown',
+      'Over a picture, shown',
+      'See-through behind, shown',
+      'Black on its own white, shown',
+    ]);
+  });
+
+  it('weighs only the colours it can read, takes a box that draws nothing as clear, and keeps words whose shadow shows', () => {
+    expect(
+      shown(`
+        <div style="background: #fff"><p style="color: #fff"><span style="background: none">White on white, no box drawn</span></p></div>
+        <div style="background: #fff; color: #fff"><p style="color: oklch(0.2 0 0)">Ink it can’t weigh, shown</p></div>
+        <div style="background: #fff"><p style="color: #fff; background: oklch(0.3 0.1 250)">On a box it can’t weigh, shown</p></div>
+        <div style="background: #fff; -webkit-text-fill-color: #fff"><p style="-webkit-text-fill-color: currentcolor; color: #222">Filled in its ink, shown</p></div>
+        <div style="background: #fff; text-shadow: 0 0 2px #111"><p style="color: #fff">Shadowed, shown</p></div>
+        <div style="background: #fff; text-shadow: 0 0 2px transparent"><p style="color: #fff">A shadow drawing nothing</p></div>
+        <p style="background: #fff; color: #fff; text-shadow: 1px 1px #fff, rgba(0, 0, 0, 0) 0 0 4px">A shadow lost as the words are</p>
+        <p style="background: #fff; color: #fff; text-shadow: 0 0 2px oklch(0.2 0 0)">A shadow it can’t weigh, shown</p>
+        <div style="text-shadow: 0 0 2px #111"><p style="background: #fff; color: #fff; text-shadow: unset">A shadow handed down, shown</p></div>
+        <p style="background: #fff; color: #111; -webkit-text-fill-color: #fff; text-shadow: 0 0 2px">A white fill glowing in its dark ink, shown</p>
+        <p style="background: #fff; color: #fff; text-shadow: 0 0 2px currentcolor">A glow in white ink on white</p>
+        <div style="text-shadow: 0 0 2px"><p style="background: #fff; -webkit-text-fill-color: #fff">A white fill glowing in the board’s ink, shown</p></div>
+        <div style="background: #fff"><p style="background: var(--navy); color: #fff">On a box the page works out, shown</p></div>`),
+    ).toEqual([
+      'Ink it can’t weigh, shown',
+      'On a box it can’t weigh, shown',
+      'Filled in its ink, shown',
+      'Shadowed, shown',
+      'A shadow it can’t weigh, shown',
+      'A shadow handed down, shown',
+      'A white fill glowing in its dark ink, shown',
+      'A white fill glowing in the board’s ink, shown',
+      'On a box the page works out, shown',
+    ]);
+  });
+
+  it('reads the boxes a table’s old attributes draw', () => {
+    expect(
+      shown(`
+        <div style="background: #fff">
+          <table bgcolor="#0a2540"><tr><td style="color: #fff">On a navy table, shown</td></tr></table>
+          <table><tr><td bgcolor="white" style="color: #fff">White on a white cell</td></tr></table>
+          <table><tr><td bgcolor="0a2540" style="color: #fff">On a colour only old rules read, shown</td></tr></table>
+          <table background="sea.png"><tr><td style="color: #fff">Over a table’s picture, shown</td></tr></table>
+          <div bgcolor="#0a2540"><p style="color: #fff">White on a box a bgcolor doesn’t draw</p></div>
+        </div>`),
+    ).toEqual([
+      'On a navy table, shown',
+      'On a colour only old rules read, shown',
+      'Over a table’s picture, shown',
+    ]);
+  });
+
   it('keeps every style the measured postings use', () => {
     expect(
       shown(`
