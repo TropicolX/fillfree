@@ -1,14 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
+import { API_SITES } from '../src/ai/sites';
 import { expect, test } from './fixtures';
+import { noBuiltInModel, watchAi } from './no-ai';
 import { bankShelf, MORE_ABOUT_YOU as MORE, storedSetting } from './onboarding-steps';
+import { GREENHOUSE, panelBeside, runStatus, siteSaw, skipEvery } from './sites';
 import { readStore } from './storage';
 
 /*
- * The whole of onboarding with AI turned off (SPEC 4.1): no model on this computer, "Go on without
- * AI" on the AI step, and every step still works, with code writing the why card's draft. Each
- * number on the way is checked against what fillfree stored, the profile it read and the answers
- * the person saved, so no screen counts anything else.
+ * The whole flow with AI turned off (SPEC 4.1, and 2.3's "AI is optional"): no model on this
+ * computer, "Go on without AI" on the AI step, and every step of onboarding still works, with
+ * code writing the why card's draft. Then a board's form is filled up to its send, what's left
+ * comes as cards, and the application they send is in the tracker. No AI's address is asked
+ * anything. Each number on the way is checked against what fillfree stored, the profile it read
+ * and the answers the person saved, so no screen counts anything else.
  */
 
 interface Stored {
@@ -41,13 +46,18 @@ async function stored(page: Page): Promise<Stored> {
 /** A count as the screens write it: "1 degree", "2 roles". */
 const counted = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
 
-test('the whole flow works with AI turned off, and every number on the way is what fillfree stored', async ({
+// Every AI's address the browser may reach, so a request made would be seen, not refused.
+test.use({ grantedSites: Object.values(API_SITES) });
+
+test('the whole flow works with AI turned off, from onboarding to the tracker, and every number on the way is what fillfree stored', async ({
+  context,
   page,
   extensionId,
 }) => {
+  // No model on this computer: this browser has no built-in AI, in any of fillfree's pages.
+  await noBuiltInModel(context);
+  const asked = await watchAi(context);
   await page.addInitScript(() => {
-    // No model on this computer: this browser has no built-in AI.
-    Reflect.deleteProperty(globalThis, 'LanguageModel');
     // No test can pin to the browser's own toolbar, so the toolbar's answer is stood in for,
     // pinned when the person pins it.
     const toolbar = { pinned: false };
@@ -202,4 +212,53 @@ test('the whole flow works with AI turned off, and every number on the way is wh
   await expect(page.locator('[class*="spoken"]')).toHaveText(
     `${answers.length + why.length} answers saved. you won’t type these again.`,
   );
+
+  // 10. A board's own form, beside the side panel: code fills what the profile, the resume and the
+  // answers saved in 5 hold, and nothing is sent.
+  const { panel: beside, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  await expect(runStatus(beside)).toHaveText('Ready to fill 11 of 16 fields.');
+  await beside.getByRole('button', { name: 'Fill it' }).click();
+  await expect(runStatus(beside)).toHaveText('Filled 11 of 16 fields. 5 for you.');
+  const saw = await siteSaw(job);
+  expect(saw.submissions).toBe(0);
+  expect(saw.state).toMatchObject({
+    first_name: first,
+    last_name: rest.join(' '),
+    email: profile.contact.email,
+    phone: profile.contact.phone,
+    // The voluntary questions, from the answers saved in 5.
+    gender: 'Decline To Self Identify',
+    veteran_status: 'I am not a protected veteran',
+  });
+
+  // 11. The five left come to them as cards, one question each, then the list of what's still to
+  // do on the page.
+  expect(await skipEvery(beside)).toBe(5);
+
+  // 12. They send it themselves, and the tracker keeps it at Applied, sent by them, with the
+  // resume and what the form held.
+  await job.evaluate(() => {
+    // The site's own checks on the questions they skipped aren't what's tested here.
+    (document.getElementById('application-form') as HTMLFormElement).noValidate = true;
+  });
+  await job.getByRole('button', { name: 'Submit application' }).click();
+  await expect(
+    job.getByRole('heading', { name: 'Your application has been submitted.' }),
+  ).toBeVisible();
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  const board = page.getByRole('region', { name: /^Your applications/ });
+  await expect(board.getByRole('grid', { name: 'Applied 1' })).toContainText('Harbour Pilot');
+  const [kept] = (await readStore(page, 'fillfree', 'records')) as string[];
+  expect(await readStore(page, 'fillfree', 'records', kept ?? '')).toMatchObject({
+    address: GREENHOUSE.address,
+    stage: 'applied',
+    sentBy: 'person',
+    documents: [{ kind: 'resume', name: 'alex-rivera.pdf' }],
+    answers: expect.arrayContaining([
+      { question: 'First Name', answer: first },
+      { question: 'Email', answer: profile.contact.email },
+    ]),
+  });
+  // And no AI was asked anything, all the way.
+  expect(asked).toEqual([]);
 });
