@@ -430,6 +430,13 @@ const confirmedIn = (answering: Answering): string =>
     ? answering.entry.words
     : heldBack(answering.entry.words, figuresGiven(answering), UNCONFIRMED);
 
+/**
+ * A part's number as the request lists the question's parts, from 1. The task names a part by it,
+ * as the form's own words go to the model only in marked page text (SPEC 2.4).
+ */
+const numberOf = (parts: readonly string[], part: string): string =>
+  String(parts.indexOf(part) + 1);
+
 /** What the entry gives the model, each as the data it is, never as instructions. */
 function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
   const {
@@ -439,6 +446,7 @@ function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
     changes: changed = [],
     ticked = [],
     theirParts = [],
+    leftToThem = [],
   } = answering;
   const theirs = sayingOf(answering);
   const voice = how.map(theirs);
@@ -452,7 +460,8 @@ function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
   const facts = entry.facts.filter(({ confirmed }) => confirmed).map(({ text }) => theirs(text));
   const pages: (PageText | undefined)[] = [
     { source: 'the question on the application form', text: question },
-    parts.length > 1
+    // Listed wherever the task names a part by its number.
+    parts.length > 1 || theirParts.length > 0
       ? {
           source: 'the question, split into its parts',
           text: parts.map((part, at) => `${String(at + 1)}. ${part}`).join('\n'),
@@ -468,9 +477,15 @@ function pagesOf(answering: Answering, { parts }: Asked): PageText[] {
           text: theirs(confirmedIn(answering)),
         },
     ...theirParts.map(({ part, words }) => ({
-      source: `what they said for “${part}”, in their own words`,
+      source: `what they said for part ${numberOf(parts, part)}, in their own words`,
       text: theirs(words),
     })),
+    leftToThem.length === 0
+      ? undefined
+      : {
+          source: 'the parts of the question they’ll answer themselves',
+          text: leftToThem.join('\n'),
+        },
     taps.length === 0
       ? undefined
       : { source: 'what they tapped on fillfree’s cards', text: taps.join('\n') },
@@ -539,9 +554,12 @@ function taskOf(
       ? `The question has ${String(parts.length)} parts: write one passage for each, in order${twice ? ', in each version' : ''}.`
       : `The question asks one thing: write one passage${twice ? ' in each version' : ''}.`,
     ...theirParts.map(
-      ({ part }) => `Write the passage for “${part}” from what they said for it alone.`,
+      ({ part }) =>
+        `Write the passage for part ${numberOf(parts, part)} from what they said for it alone.`,
     ),
-    ...leftToThem.map((part) => `Leave out “${part}”: they’ll answer it themselves.`),
+    leftToThem.length === 0
+      ? undefined
+      : 'Write nothing for the parts of the question they’ll answer themselves.',
     ...rules.map((rule) => ruleWords(rule, parts.length - 1, fewestWords)),
     entry.shelf === 'why' && entry.words !== '' && withoutPay(entry.taps).length > 0
       ? TAPPED_WORDS

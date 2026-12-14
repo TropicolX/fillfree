@@ -108,6 +108,43 @@ describe.runIf(key)('an answer written live', () => {
     },
   );
 
+  it(
+    'writes the part a why card can’t answer from what they said for it, named by its number',
+    { timeout: 180_000 },
+    async () => {
+      const why = BankEntry.parse({
+        id: 'why-1',
+        createdAt: 3,
+        updatedAt: 3,
+        profileId: null,
+        shelf: 'why',
+        words: 'I grew up watching the ferries from the harbour wall.',
+        taps: ['Growth'],
+      }) as Told;
+
+      const checked = await writeAnswer(
+        {
+          question:
+            'Why do you want to join Harbour Ferries? How does your work so far fit the role?',
+          entry: why,
+          polish: 'polish',
+          theirParts: [
+            {
+              part: 'How does your work so far fit the role?',
+              words: 'I ran the night crossings rota for two winters.',
+            },
+          ],
+        },
+        (task) => runTask(task, { connected: [claude], log: { record: () => Promise.resolve() } }),
+      );
+
+      expect(checked?.ok).toBe(true);
+      const [first = '', second = ''] = wordsOf(checked).split(/\n\s*\n/u);
+      expect(second).toMatch(/\bnight\b/i);
+      expect(first).not.toMatch(/\bnight\b/i);
+    },
+  );
+
   /** Two versions of the deckhand's story, differing in one trait, as the side panel asks. */
   const twoOf = (leaving: 'contractions' | 'sentences', versions: readonly [string, string]) =>
     writeTwo(

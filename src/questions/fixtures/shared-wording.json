@@ -110,14 +110,6 @@
     "usage": { "inputTokens": 1032, "outputTokens": 836 }
   },
   {
-    "sent": "056dfa3ac83ac0da0eb9027b98c05472c7553014fde988e43ba9a9fe8a3faa73",
-    "name": "shared",
-    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
-    "value": { "shared": [] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1058, "outputTokens": 469 }
-  },
-  {
     "sent": "1da83478269439f8837066f6d19ce3d6888289fd356a1045e6e018382a848636",
     "name": "shared",
     "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
@@ -134,14 +126,6 @@
     },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 848, "outputTokens": 308 }
-  },
-  {
-    "sent": "03d4ee448ad2c6d3829722dbb92069498e718a6e07e4486ab1573389af445ed7",
-    "name": "shared",
-    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
-    "value": { "shared": [] },
-    "model": "claude-sonnet-5-5",
-    "usage": { "inputTokens": 1270, "outputTokens": 373 }
   },
   {
     "sent": "f765a7cac7aeb4838c470d3342e5bac04cf7b5a2345464c473c6e5716129d762",
@@ -206,5 +190,31 @@
     },
     "model": "claude-sonnet-5-5",
     "usage": { "inputTokens": 1440, "outputTokens": 919 }
+  },
+  {
+    "sent": "6a1c18c6998d3850503436cf6302d7d6f99eec69d9e53b7197d668cc5e8661ac",
+    "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
+    "value": { "shared": [] },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1071, "outputTokens": 410 }
+  },
+  {
+    "sent": "761b017280522d47924fdf52f56294562cb16d50b25c617910fb5ca8c61041a0",
+    "name": "shared",
+    "shape": "685c4cc6f6befb98fa2fc59d341961586e0bb5d26da184d5efdd356be987b43b",
+    "value": {
+      "shared": [
+        {
+          "wording": "me atraen",
+          "in": [
+            { "answer": "B", "written": "me atraen" },
+            { "answer": "C", "written": "me atraen" }
+          ]
+        }
+      ]
+    },
+    "model": "claude-sonnet-5-5",
+    "usage": { "inputTokens": 1196, "outputTokens": 805 }
   }
 ]

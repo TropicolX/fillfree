@@ -184,10 +184,12 @@ describe.runIf(RECORDED_ON_THIS_WORDING)(
     // as "shipping plain-text emails first instead of waiting for the new branded templates", and
     // Tomás as "We did not wait for the full redesign, so we shipped new screenshots first": his
     // answer to the messy-problem question says it her way ("ship new screenshots first instead
-    // of waiting for the full store page redesign").
+    // of waiting for the full store page redesign"). Their Spanish answers to the challenge
+    // question both open by saying it back, as the request asks them not to.
     it('shares with another person’s answers, beyond the question’s and theirs, only what it did when recorded', () => {
       expect(sharedPhrases(said, SAMPLE_EMPLOYERS)).toEqual([
         { between: ['Dana', 'Tomás'], phrase: 'first instead of waiting for the' },
+        { between: ['Dana', 'Tomás'], phrase: 'un reto que me parece relevante fue' },
       ]);
     });
 
