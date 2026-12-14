@@ -1,4 +1,3 @@
-import type { Kept } from '../../bank/kept';
 import { isNeverGuessed } from '../../engine/classify';
 import type { Answers, Step } from '../../engine/plan';
 import type { QuestionKind } from '../../questions/kind-names';
@@ -6,7 +5,7 @@ import { kindFromWording } from '../../questions/kinds';
 import type { Sorted } from '../../questions/sort';
 import type { Why } from '../../tracker/record';
 import { capturable, captureFor, type Capture, type CaptureKind } from './capture';
-import { cardsFor, type Card } from './cards';
+import { cardsFor, type Card, type KeptOffer } from './cards';
 import { applicationAt } from './drafts';
 import type { Applying, PanelServices } from './seen';
 import { wantsOf } from './tap-facts';
@@ -130,17 +129,24 @@ export function capturing(
     asking: Awaited<ReturnType<typeof story.asking>>,
     /** What each question isn't written from: the others' stories, and what doesn't answer it. */
     notFor: (question: string) => readonly string[] = () => [],
-    /** The answers kept from earlier forms. */
-    kept: readonly Kept[] = [],
+    /** The answers kept from earlier forms, and those their AI matched to questions here. */
+    kept: readonly KeptOffer[] = [],
+    /**
+     * The questions their AI is still matching to answers kept before, or whose card was on screen
+     * as the match came, by their cards' IDs.
+     */
+    held: readonly string[] = [],
   ): Pick<Applying, 'story' | 'tap' | 'tellable'> {
     const cards = cardsFor(steps);
     // A question an earlier form asked has what they answered then offered on its own card, so it
-    // never gets a capture card in its place: it has an answer of theirs already.
-    const answered = new Set(
-      cardsFor(steps, { kept })
+    // never gets a capture card in its place: it has an answer of theirs already. Nor does one
+    // that may have, until their AI says, nor one whose own card was on screen as it said.
+    const answered = new Set([
+      ...cardsFor(steps, { kept })
         .filter(({ last }) => last !== undefined)
         .map(({ id }) => id),
-    );
+      ...held,
+    ]);
     const at = JSON.stringify([where.tabId, where.title]);
     looked.set(at, { where, steps, read, asking });
     // Only a question the form requires: a capture is work they do for an answer, and an

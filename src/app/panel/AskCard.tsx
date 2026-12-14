@@ -104,6 +104,14 @@ interface AskCardProps {
 }
 
 /**
+ * The line over a box holding their answer to a question an earlier form asked another way, as
+ * their AI matched it: which question, for them to judge whether it answers this one (DESIGN 7,
+ * "Earlier answers to a question asked another way").
+ */
+const askedLine = (asked: string) =>
+  `Your answer to “${quoted(asked)}” is in the box. Change it, or fill it in as it is.`;
+
+/**
  * One question a form leaves for the person, asked in the panel (SPEC 2.3; DESIGN 6's "One for
  * you" card): the form's own words, answered with its own choices as buttons, or from a list or
  * in a box where that's what it takes. The answer goes into the form at once, and the next
@@ -373,7 +381,9 @@ function Asking({
           : ask.with === 'words'
             ? last.from === 'story'
               ? 'Your story is in the box. Change it, or fill it in as it is.'
-              : 'What you answered last time is in the box. Change it, or fill it in as it is.'
+              : last.asked === undefined
+                ? 'What you answered last time is in the box. Change it, or fill it in as it is.'
+                : askedLine(last.asked)
             : `Last time you answered “${quoted(last.words)}”.`);
   // Where that line is an error, its code under it: their AI didn't answer the tone or the draft.
   const beforeError =

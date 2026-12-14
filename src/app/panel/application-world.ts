@@ -132,6 +132,9 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     sorts: {},
     sortsAsked: [],
     sortsHeld: null,
+    matches: {},
+    matchesAsked: [],
+    matchesHeld: null,
     postings: {},
     hooksAsked: [],
     hooksWithAi: [],
@@ -474,6 +477,25 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
           : Promise.resolve(said);
       };
       const held = world.sortsHeld;
+      return held === null ? read() : new Promise<void>((go) => held.push(go)).then(read);
+    },
+    match: (now, earlier, application) => {
+      world.matchesAsked.push([now, earlier]);
+      world.askedFor.push(['match', application]);
+      const read = () => {
+        const { matches } = world;
+        return matches === 'fails'
+          ? Promise.reject(new Error('The AI didn’t answer.'))
+          : Promise.resolve(
+              new Map(
+                now.flatMap((question) => {
+                  const earlierOne = matches[question];
+                  return earlierOne === undefined ? [] : [[question, earlierOne] as const];
+                }),
+              ),
+            );
+      };
+      const held = world.matchesHeld;
       return held === null ? read() : new Promise<void>((go) => held.push(go)).then(read);
     },
     companyAt: (address) => Promise.resolve(world.companies[address]),

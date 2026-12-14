@@ -28,6 +28,7 @@ import type { Answering, Told, Versions } from '../../writing/write';
 import type { Filled } from '../onboarding/narrate';
 import type { Totals } from '../../totals/totals';
 import type { Beside, Turned } from './beside';
+import type { KeptOffer } from './cards';
 import type { Proposed } from './proposed';
 import type { RunState } from './run-words';
 import type { Wheres } from './story';
@@ -263,6 +264,17 @@ export interface PanelServices {
    */
   sort?: (question: string, application?: UsageApplication) => Promise<Sorted | undefined>;
   /**
+   * Each of a form's questions that a question of an answer kept before asks the same as, to that
+   * question, from their AI in one request, questions only (`matchKept`; DESIGN 7, "Earlier
+   * answers to a question asked another way"). It fails where the request does. Left out, none
+   * is ever matched. Its request is logged against the application, as a sort's is.
+   */
+  match?: (
+    now: readonly string[],
+    earlier: readonly string[],
+    application?: UsageApplication,
+  ) => Promise<ReadonlyMap<string, string>>;
+  /**
    * The company's hooks in the job's posting at this address (SPEC 4.14, "Company research for
    * "why us""; `hooksFor`), for the why card to offer: its own words, or what their AI finds in
    * it, checked, with the lines in it written for an AI where their AI read it. None where the
@@ -429,9 +441,10 @@ export type Seen =
       resumeKept: boolean;
       /**
        * The answers kept from earlier forms, as they were when the page was looked at: a card
-       * offers the one to its question. A run puts none of them in.
+       * offers the one to its question where "Fill it" can't put it in, and the one to a question
+       * their AI matched its question to (`asked`).
        */
-      kept: readonly Kept[];
+      kept: readonly KeptOffer[];
       /**
        * What an answer on a card is checked against before it's put in (SPEC 4.14's company
        * names): none where whose names count can't be read.

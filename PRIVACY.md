@@ -15,7 +15,8 @@ which a backup never includes.
 ## What goes where
 
 **Your AI.** What a task needs goes to the AI you connected, and only there: for example, a form's
-questions with the parts of your profile and your saved answers that answer them, a job posting's
+questions with the parts of your profile and your saved answers that answer them, the questions you
+answered on earlier forms (not your answers) to find one a form asks in other words, a job posting's
 text, or your resume's text where fillfree can't read part of it by itself. Before one of your
 stories goes, the people in it are named by who they are to you ("my manager"), not by name, and
 sums of money by how big they are, unless you choose to send them exactly. A story you keep private

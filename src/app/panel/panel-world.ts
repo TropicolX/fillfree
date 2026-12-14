@@ -160,6 +160,15 @@ export interface World {
   /** Where a test holds the sorts back: how to let each go, in the order they were asked. */
   sortsHeld: (() => void)[] | null;
   /**
+   * The earlier question their AI matches each of a form's questions to, by the form's question,
+   * or that it fails.
+   */
+  matches: Record<string, string> | 'fails';
+  /** Each request to match: the form's questions, and the earlier questions sent with them. */
+  matchesAsked: [now: readonly string[], earlier: readonly string[]][];
+  /** Where a test holds the matches back: how to let each go, in the order they were asked. */
+  matchesHeld: (() => void)[] | null;
+  /**
    * The company's hooks in each job posting, by its address, with the lines in it written for an
    * AI where a test gives them, or that it can't be read.
    */
@@ -204,7 +213,10 @@ export interface World {
    * The application each tap card's request to their AI was for, in turn: views, a sort, hooks, a
    * site read or a search, and the application, none where it wasn't known.
    */
-  askedFor: ['views' | 'sort' | 'hooks' | 'site' | 'search', UsageApplication | undefined][];
+  askedFor: [
+    'views' | 'sort' | 'match' | 'hooks' | 'site' | 'search',
+    UsageApplication | undefined,
+  ][];
   /** What the person's AI writes for a question's draft, checked, or that the request fails. */
   written: Checked | 'fails';
   /** Each draft their AI was asked to write: what from, for which application, and its signal. */

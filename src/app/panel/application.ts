@@ -4,7 +4,7 @@ import { wordsFor } from '../../companies/here';
 import { trackOf } from '../../questions/best-fit';
 import { namedOn } from '../../writing/people';
 import { jobsOf } from '../../writing/tense';
-import { plan, type Step } from '../../engine/plan';
+import { plan, type Answers, type Step } from '../../engine/plan';
 import { runOn, stepsLeft } from '../../engine/run';
 import { answering } from './answering';
 import type { Desk } from './desk';
@@ -17,13 +17,14 @@ import { opening } from './opening';
 import { offering, type Typed } from './offering';
 import { placing } from './places';
 import { noteKeptFills } from './kept-fills';
+import { matching, type Matched } from './matching';
 import { proposedOf } from './proposed';
 import type { Applying, NoAiHere, PanelServices, Seen, ToldHere } from './seen';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 import { ticking } from './ticking';
 import { searching } from './searching';
 import { capturing } from './capturing';
-import { cardNow, cardsFor } from './cards';
+import { cardNow, cardsFor, type KeptOffer } from './cards';
 import { drafting } from './drafting';
 import { resumableIn } from './drafts';
 import { oneTapping } from './one-tap';
@@ -55,6 +56,21 @@ export type { PanelServices, Seen } from './seen';
 const LOOKS_FOR_A_FORM = 5;
 const BETWEEN_LOOKS = 600;
 
+/** What a look deals on an application's cards. */
+type Dealt = Pick<Applying, 'kept' | 'story' | 'tap' | 'tellable' | 'drafts' | 'oneTaps'>;
+
+/**
+ * The answers kept before as their cards offer them: each with this company's name in place of
+ * another's it names, where that's known and isn't one they've worked at, else as it was, for
+ * them to put right on its card (SPEC 4.14's company names).
+ */
+const keptShown = (offered: readonly KeptOffer[], read: Answers) =>
+  offered.map((each) => ({
+    question: each.question,
+    words: wordsFor(each, read.company, workedFor(read)) ?? each.words,
+    ...(each.asked === undefined ? {} : { asked: each.asked }),
+  }));
+
 /**
  * The panel's side of an application (SPEC 4.7): what's beside it, the form planned, and a run
  * when the person asks for one. A run fills only; nothing is ever submitted. While a run is on,
@@ -81,6 +97,7 @@ export function createApplication({
   turnOffKind,
   views,
   sort,
+  match,
   hooks,
   site,
   webSearch,
@@ -161,6 +178,7 @@ export function createApplication({
     stories,
     views,
     sort,
+    match,
     hooks,
     site,
     webSearch,
@@ -231,6 +249,21 @@ export function createApplication({
     },
     cardShown,
   );
+  /**
+   * The last look's cards dealt again with what their AI has matched since, at its application;
+   * none where nothing has come, or the look was at another (`dealMatched`).
+   */
+  let dealAgain: ((at: { tabId: number; title: string }) => Dealt | undefined) | undefined;
+  // Their AI's matches for a form as they come: what comes while a run is on waits for its end.
+  const likes = matching(
+    ai.match,
+    (where) => {
+      void whenFree(() => {
+        dealMatched(where);
+      });
+    },
+    cardShown,
+  );
 
   /**
    * The sentence asking applicants not to use AI (SPEC 2.4): the form's own, in its questions and
@@ -298,21 +331,29 @@ export function createApplication({
     return false;
   }
 
-  /** Looks at what's beside the panel; `sooner` is how many of its own looks came just before. */
-  async function lookNow(sooner = 0): Promise<void> {
-    if (busy()) {
+  /**
+   * Looks at what's beside the panel; `sooner` is how many of its own looks came just before.
+   * One a run or an answer overtook is made again once it's over, unless `overtaken` says what
+   * to do in its place.
+   */
+  async function lookNow(
+    sooner = 0,
+    overtaken = () => {
       changedMeanwhile = true;
+    },
+  ): Promise<void> {
+    if (busy()) {
+      overtaken();
       return;
     }
     const mine = ++looks;
     /**
      * Whether this look's answer is still wanted: it's the latest, and no run began while it
-     * waited. One a run overtook says nothing over the run, a failure included, and is made
-     * again once the run is over.
+     * waited. One a run overtook says nothing over the run, a failure included.
      */
     const wanted = () => {
       if (mine !== looks) return false;
-      if (busy()) changedMeanwhile = true;
+      if (busy()) overtaken();
       return !busy();
     };
     try {
@@ -431,6 +472,7 @@ export function createApplication({
       // (SPEC 4.14's fit check): the capture card knows which are taken.
       // A question's kind here: its wording's, or their AI's where it sorted it.
       const kindOf = capturesOf.kindsAt({ tabId, title });
+      const where = { tabId, title, address: beside.address };
       const notFor = draft.notFor(
         { tabId, title },
         cardsFor(steps),
@@ -438,42 +480,64 @@ export function createApplication({
         writing,
         kindOf,
       );
-      const captures = capturesOf(
-        { tabId, title, address: beside.address, why },
-        steps,
-        read,
-        asking,
-        notFor,
-        earlier,
-      );
-      // The questions the bank covers, each drafted on its own card from one entry (SPEC 4.14);
-      // the story card's question only from the story told there, as the card closes.
-      const drafts = draft.draftsOf(
-        { tabId, title, address: beside.address },
-        cardsFor(steps),
-        asking?.entries ?? [],
-        writing,
-        asking?.canHear === true,
-        captures.story?.id,
-        kindOf,
-      );
-      // A question an entry of theirs would answer but for one piece asks it in its box's place,
-      // where it has no draft, capture card or earlier form's answer (DESIGN 6, "One thing first").
-      const oneTaps = oneTap.of(
-        { tabId, title },
-        steps,
-        asking?.entries ?? [],
-        writing,
-        notFor,
-        kindOf,
-        [
-          ...drafts.map(({ id }) => id),
-          ...cardsFor(steps, { kept: earlier }).flatMap(({ id, last }) =>
-            last === undefined ? [] : [id],
-          ),
-          ...[captures.story?.id, captures.tap?.id].filter((id) => id !== undefined),
-        ],
-      );
+      /**
+       * The look's cards, from what their AI has matched here so far (DESIGN 7, "Earlier answers
+       * to a question asked another way"): the answers kept before offered on their questions'
+       * cards, those to questions asked here another way too; then the capture card, each
+       * question's draft and the one-tap questions, none on a question it's still matching.
+       */
+      const deal = (like: Matched): Dealt => {
+        const offered: KeptOffer[] = [...earlier, ...like.offers];
+        const captures = capturesOf(
+          { ...where, why },
+          steps,
+          read,
+          asking,
+          notFor,
+          offered,
+          like.held,
+        );
+        // The questions the bank covers, each drafted on its own card from one entry (SPEC
+        // 4.14); the story card's question only from the story told there, as the card closes.
+        const drafts = draft.draftsOf(
+          where,
+          cardsFor(steps),
+          asking?.entries ?? [],
+          writing,
+          asking?.canHear === true,
+          captures.story?.id,
+          kindOf,
+        );
+        // A question an entry of theirs would answer but for one piece asks it in its box's
+        // place, where it has no draft, capture card or earlier form's answer (DESIGN 6, "One
+        // thing first").
+        const oneTaps = oneTap.of(
+          { tabId, title },
+          steps,
+          asking?.entries ?? [],
+          writing,
+          notFor,
+          kindOf,
+          [
+            ...drafts.map(({ id }) => id),
+            ...cardsFor(steps, { kept: offered }).flatMap(({ id, last }) =>
+              last === undefined ? [] : [id],
+            ),
+            ...like.held,
+            ...[captures.story?.id, captures.tap?.id].filter((id) => id !== undefined),
+          ],
+        );
+        return { kept: keptShown(offered, read), ...captures, drafts, oneTaps };
+      };
+      const like = likes.look(where, steps, earlier, asking?.canHear === true);
+      let dealtWith = JSON.stringify(like);
+      dealAgain = (at) => {
+        if (at.tabId !== tabId || at.title !== title) return undefined;
+        const now = likes.matched(where, steps, earlier);
+        if (JSON.stringify(now) === dealtWith) return undefined;
+        dealtWith = JSON.stringify(now);
+        return deal(now);
+      };
       show({
         is: 'application',
         tabId,
@@ -491,13 +555,6 @@ export function createApplication({
         typed: [],
         found: null,
         resumeKept: read.resume !== undefined,
-        // Each with this company's name in place of another's it names, where that's known and
-        // isn't one they've worked at, else as it was, for them to put right on its card (SPEC
-        // 4.14's company names).
-        kept: earlier.map((each) => ({
-          question: each.question,
-          words: wordsFor(each, company, workedFor(read)) ?? each.words,
-        })),
         leftover: leftoverFor(read) ?? null,
         undoable: false,
         undone: null,
@@ -512,9 +569,7 @@ export function createApplication({
         ...(fit === undefined ? {} : { fit }),
         changing: null,
         storyOffer: null,
-        ...captures,
-        drafts,
-        oneTaps,
+        ...deal(like),
       });
       // No form there yet is said at once, and looked at again without being asked: the look
       // counts only if nothing else has looked meanwhile, and no run is on.
@@ -526,6 +581,33 @@ export function createApplication({
     } catch {
       if (wanted()) show({ is: 'failed' });
     }
+  }
+
+  /**
+   * Their AI's matches for a form, offered on its cards (DESIGN 7, "Earlier answers to a question
+   * asked another way"). Before the person has pressed anything there, a look deals its cards
+   * again, the capture card held off them too. After, the cards the last look dealt are dealt
+   * again with what's come, the rest of the panel as it stands: a look would begin the form
+   * afresh, and what they did there, a run's fills and its status among it, would be gone.
+   */
+  function dealMatched(where: { tabId: number; title: string }): void {
+    if (seen.is !== 'application') return;
+    if (seen.tabId !== where.tabId || seen.title !== where.title) return;
+    if (!desk.began) {
+      // Nothing changed on the page: one a press overtook deals them once it's over, as a look
+      // made again would begin the form afresh.
+      void lookNow(0, () => {
+        void whenFree(() => {
+          dealMatched(where);
+        });
+      });
+      return;
+    }
+    // Not under a card they've gone back to change.
+    if (seen.changing !== null) return;
+    // Its cards as the look dealt them, made again with what's come: none where nothing has.
+    const again = dealAgain?.(where);
+    if (again !== undefined) show({ ...seen, ...again });
   }
 
   async function fill(): Promise<void> {
@@ -599,7 +681,10 @@ export function createApplication({
     }).finally(() => {
       inRun = false;
     });
-    if (stands) await settle();
+    if (!stands) return;
+    // With what their AI matched while the run was on.
+    dealMatched(filling);
+    await settle();
   }
 
   /** Sets questions aside, or brings them all back, unless a run or an answer is under way. */
