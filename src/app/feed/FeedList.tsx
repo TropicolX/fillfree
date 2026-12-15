@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { listedName } from '../../feed/names';
-import { STRONG_FIT } from '../../jobs/fit/fit';
+import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { FitScore } from '../../ui/components/Progress';
 import { ApplyAction } from './ApplyAction';
 import type { FitScores } from './fit-scores';
+import { initialsOf } from './initials';
 import { QueueAction } from './QueueAction';
 import styles from './feed.module.css';
 import { useWindowed } from './window';
@@ -100,10 +101,18 @@ export function FeedList({
             {scores !== undefined && (
               <div className={styles['fit']}>
                 {score !== undefined && (
-                  <FitScore score={score} strong={score >= STRONG_FIT} size="row" />
+                  <FitScore
+                    score={score}
+                    strong={score >= STRONG_FIT}
+                    weak={score < WEAK_FIT}
+                    size="row"
+                  />
                 )}
               </div>
             )}
+            <span className={styles['mark']} aria-hidden="true">
+              {initialsOf(job.company)}
+            </span>
             <div className={styles['job']}>
               <p className={styles['title']}>
                 {job.createdAt > since && <span className={styles['new']}>New</span>}
@@ -116,7 +125,8 @@ export function FeedList({
                 </a>
               </p>
               <p className={styles['meta']}>
-                {job.place === '' ? job.company : `${job.company} · ${job.place}`}
+                <span className={styles['company']}>{job.company}</span>
+                {job.place !== '' && ` · ${job.place}`}
               </p>
             </div>
             <div className={styles['ways']}>

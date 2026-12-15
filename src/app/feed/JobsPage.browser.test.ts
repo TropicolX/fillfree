@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -166,6 +166,13 @@ function show(
 
 const rows = () => page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
 
+/** A colour token as the browser gives a computed colour. */
+const token = (name: string) => {
+  const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
+};
+
 describe('the feed’s page', () => {
   it('lists each job with who and where, the sources it’s on linked back, and what’s new since the last look', async () => {
     const both = job(2, 200, {
@@ -180,7 +187,7 @@ describe('the feed’s page', () => {
     const { seen } = show(() => Promise.resolve([both, job(1, 100, { place: '' })]), 150);
 
     await expect.element(page.getByText('2 jobs')).toBeVisible();
-    await expect.element(rows().first()).toMatchTextContent(/^NewSenior Fleet Planner/);
+    await expect.element(rows().first()).toMatchTextContent(/^NFNewSenior Fleet Planner/);
     await expect.element(rows().nth(1)).not.toMatchTextContent(/New/);
     await expect.element(rows().first()).toMatchTextContent(/Northwind Freight · Ystad, Sweden/);
     await expect.element(rows().nth(1)).toMatchTextContent(/Northwind Freight(?! ·)/);
@@ -246,7 +253,7 @@ describe('the feed’s page', () => {
       ...fit,
       fitAgainst: () => Promise.resolve(undefined),
     });
-    await expect.element(rows().first()).toMatchTextContent(/^NewFleet Planner 1/);
+    await expect.element(rows().first()).toMatchTextContent(/^NFNewFleet Planner 1/);
     expect(asked).toHaveLength(1);
   });
 
@@ -304,7 +311,7 @@ describe('the feed’s page', () => {
     await userEvent.click(page.getByRole('button', { name: 'Show 2 new jobs' }));
 
     await expect.element(page.getByText('3 jobs')).toBeVisible();
-    await expect.element(rows().first()).toMatchTextContent(/^NewFleet Planner 3/);
+    await expect.element(rows().first()).toMatchTextContent(/^NFNewFleet Planner 3/);
     await expect.element(page.getByRole('button', { name: /^Show/ })).not.toBeInTheDocument();
     expect(seen()).toBe(2);
     // Seen as each read found it, so one kept after either read is still new.
@@ -1274,13 +1281,6 @@ describe('the feed’s head', () => {
 });
 
 describe('the feed’s search on its head', () => {
-  /** A colour token as the browser gives a computed colour. */
-  const token = (name: string) => {
-    const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-    return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
-  };
-
   it('draws white boxes with ink in them, and its words and pills in the ground’s colours', async () => {
     show(() => Promise.resolve([job(1, 100)]));
     const head = page.getByRole('banner');
@@ -1317,5 +1317,104 @@ describe('the feed’s search on its head', () => {
     expect(getComputedStyle(remove.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(veil().backgroundColor).toBe(token('--brand-text'));
     expect(getComputedStyle(remove.element()).color).toBe(token('--brand-text'));
+  });
+});
+
+describe('the feed’s rows', () => {
+  beforeEach(() => {
+    history.replaceState(null, '', '#/jobs');
+  });
+
+  /** Three jobs whose postings fit at 82, 54 and 31. */
+  const fitting = () => {
+    const lines = ['Tidal modelling', 'Sonar mapping', 'Cargo stowage'];
+    const scores = [82, 54, 31];
+    const kept = new Map(
+      lines.map((line, at): [string, KeptPosting] => {
+        const jobId = `j${String(at + 1)}`;
+        return [
+          jobId,
+          {
+            jobId,
+            from: `remote-ok|${jobId}`,
+            stamp: '0'.repeat(64),
+            parts: [{ headings: ['Requirements'], lines: [line] }],
+          },
+        ];
+      }),
+    );
+    return {
+      ...NO_FIT,
+      fitAgainst: () =>
+        Promise.resolve<FitInUse>({
+          of: (asks) => {
+            const said = JSON.stringify(asks).toLowerCase();
+            const at = lines.findIndex((line) => said.includes(line.toLowerCase()));
+            return { score: scores[at] ?? 0, fits: [], gaps: [], words: [] };
+          },
+        }),
+      postings: (ids: readonly string[]) => Promise.resolve(ids.map((id) => kept.get(id))),
+    };
+  };
+
+  it('shows each fit over a bar of it out of 100, muted where it’s weak', async () => {
+    const three = [job(1, 300), job(2, 200), job(3, 100)];
+    show(() => Promise.resolve(three), 0, undefined, undefined, undefined, fitting());
+    await expect.element(rows().nth(2)).toMatchTextContent(/^Fit 31 of 100/);
+    const number = (row: number, score: string) =>
+      getComputedStyle(rows().nth(row).getByText(score, { exact: true }).element()).color;
+    // The bar: one box, filled in its colour as far as the fit, the track after.
+    const bar = (row: number) => {
+      const drawn = rows().nth(row).element().querySelector<HTMLElement>('[style*="--fit"]');
+      if (drawn === null) throw new Error('no bar');
+      return getComputedStyle(drawn).backgroundImage;
+    };
+    const filled = (colour: string, fit: number) =>
+      `linear-gradient(to right, ${token(colour)} ${String(fit)}%, ${token('--upcoming-segment')} ${String(fit)}%)`;
+
+    expect(bar(0)).toBe(filled('--accent', 82));
+    expect(bar(1)).toBe(filled('--accent', 54));
+    expect(bar(2)).toBe(filled('--panel-muted', 31));
+    expect(number(0, '82')).toBe(token('--on-highlighter'));
+    expect(number(1, '54')).toBe(token('--panel-text'));
+    expect(number(2, '31')).toBe(token('--panel-muted'));
+  });
+
+  it('marks each job with its company’s initials on a tile, hidden from screen readers', async () => {
+    show(() =>
+      Promise.resolve([
+        job(1, 300, { company: 'Harbour Ferries' }),
+        job(2, 200, { company: 'Harbourline' }),
+      ]),
+    );
+    const ferries = rows().first().getByText('HF', { exact: true });
+    await expect.element(ferries).toBeVisible();
+    await expect.element(rows().nth(1).getByText('H', { exact: true })).toBeVisible();
+    expect(ferries.element().closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(getComputedStyle(ferries.element()).backgroundColor).toBe(token('--upcoming-segment'));
+    expect(getComputedStyle(ferries.element()).color).toBe(token('--accent'));
+  });
+
+  it('is one target: ringed whole from the keyboard, tinted under the pointer, opened from its tile', async () => {
+    show(() => Promise.resolve([job(1, 300), job(2, 200)]));
+    const title = rows().first().getByRole('link', { name: 'Fleet Planner 1' });
+    await expect.element(title).toBeVisible();
+    title.element().focus();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}{Tab}');
+    await expect.element(title).toHaveFocus();
+    const first = rows().first().element();
+    await expect.poll(() => getComputedStyle(first).outlineStyle).toBe('solid');
+    expect(getComputedStyle(first).outlineColor).toBe(token('--focus'));
+    expect(getComputedStyle(title.element()).outlineColor).toBe('rgba(0, 0, 0, 0)');
+
+    const second = rows().nth(1);
+    await userEvent.hover(second);
+    await expect
+      .poll(() => getComputedStyle(second.element()).backgroundColor)
+      .toBe(token('--row-hover'));
+
+    await userEvent.click(second.getByText('NF', { exact: true }), { force: true });
+    await expect.element(page.getByRole('article', { name: 'Fleet Planner 2' })).toBeVisible();
+    expect(location.hash).toBe('#/jobs/j2');
   });
 });

@@ -83,7 +83,7 @@ test('the Jobs list puts each job’s fit first, against the profile in use, whe
   await page.reload();
   await expect(rows.first()).toHaveText(/^Fit (\d+) of 100.*Harbour Pilot/);
   await expect(rows.nth(1)).toHaveText(/^Fit (\d+) of 100.*Deck Officer/);
-  await expect(rows.nth(2)).toHaveText(/^(New)?Harbour Pilot Trainee/);
+  await expect(rows.nth(2)).toHaveText(/^PS(New)?Harbour Pilot Trainee/);
   const fitOf = async (row: number) =>
     Number(/^Fit (\d+)/.exec((await rows.nth(row).textContent()) ?? '')?.[1]);
   // The posting asking for what the profile has fits it better than the one asking for neither.

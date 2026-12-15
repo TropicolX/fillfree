@@ -6,8 +6,11 @@ import { useEffect, useState, type RefObject } from 'react';
  * than in a box of its own: rows of one height, worked out from where the list is in the window.
  */
 
-/** Rows drawn above and below what's on screen, so a quick scroll or a Tab finds them there. */
-const OVERSCAN = 8;
+/**
+ * Rows drawn above and below what's on screen, so a quick scroll or a Tab finds them there. Six
+ * cover a fling of nearly 600px in a frame; each one more is a row more to draw on every jump.
+ */
+const OVERSCAN = 6;
 
 /** The rows to draw, from the first to just before the last. */
 export interface Drawn {

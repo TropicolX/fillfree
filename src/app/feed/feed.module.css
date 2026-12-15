@@ -28,14 +28,29 @@
   list-style: none;
 }
 
+/* A row reaches a step past the list's words on each side, so its tint under the pointer and
+   its ring have room round them; its divider keeps to the words' width. */
 .row {
   position: absolute;
-  inset-inline: 0;
+  inset-inline: calc(var(--space-4) * -1);
   display: flex;
   gap: var(--space-4);
   align-items: center;
   height: var(--feed-row);
-  border-bottom: var(--border-hairline) solid var(--panel-divider);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-card);
+  background: linear-gradient(var(--panel-divider), var(--panel-divider)) no-repeat bottom /
+    calc(100% - 2 * var(--space-4)) var(--border-hairline);
+}
+
+.row:hover:not(.current) {
+  background-color: var(--row-hover);
+}
+
+/* The row is one target: its title's link covers it, and its ring goes round the row. */
+.row:has(.open:focus-visible) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(var(--focus-width) * -1);
 }
 
 /* The fit, first, in a column of its own, so the eye runs down the numbers: empty where a job
@@ -48,7 +63,6 @@
 }
 
 .job {
-  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -56,11 +70,15 @@
   min-width: 0;
 }
 
-/* The title opens the job's detail from anywhere on the job's words, its title and who and
-   where: at least two lines, past the 44px a target needs. */
+/* The title opens the job's detail from anywhere on its row but the ways at its end. */
 .open {
   color: inherit;
   text-decoration: none;
+}
+
+/* Its ring is the row's, round the whole target. */
+.open:focus-visible {
+  outline-color: transparent;
 }
 
 .open::after {
@@ -73,12 +91,27 @@
   text-decoration: underline;
 }
 
+/* The company's initials on a tinted tile, where a logo would be. */
+.mark {
+  flex: none;
+  inline-size: var(--feed-mark);
+  block-size: var(--feed-mark);
+  text-align: center;
+  border-radius: var(--radius-tile);
+  background: var(--upcoming-segment);
+  color: var(--accent);
+  font: var(--type-initials);
+  line-height: var(--feed-mark);
+  letter-spacing: var(--type-display-tracking);
+}
+
 /* A long title wraps to two lines, then ends in "…": the row keeps its height. */
 .title {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  font: var(--type-body-strong);
+  font: var(--type-job-title);
+  letter-spacing: var(--type-job-title-tracking);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
@@ -88,10 +121,12 @@
   margin-inline-end: var(--space-2);
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--highlighter);
-  color: var(--on-highlighter);
+  background: var(--accent);
+  color: var(--on-accent);
   font: var(--type-label);
   line-height: var(--count-height);
+  letter-spacing: normal;
+  vertical-align: var(--space-0-5);
 }
 
 .meta {
@@ -103,8 +138,15 @@
   white-space: nowrap;
 }
 
-/* The way to apply, then the sources it's on, at the row's end. */
+.company {
+  color: var(--panel-text);
+  font: var(--type-small-strong);
+}
+
+/* The way to apply, then the sources it's on, at the row's end, over the title's link. */
 .ways {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -239,7 +281,7 @@
 
 /* The job open beside the list, on the page's canvas. */
 .current {
-  background: var(--canvas);
+  background-color: var(--canvas);
 }
 
 /* "Back to jobs", a link in the muted text with a chevron, on a target's height; "Close" with a
