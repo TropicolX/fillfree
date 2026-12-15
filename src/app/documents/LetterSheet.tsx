@@ -17,8 +17,8 @@ import { lackingIn, lackingWords, nameOf } from './resume-words';
 
 /*
  * A job's cover letter as it prints, under it on its page: set in the template their resume is
- * in, its header the letterhead, with its line, "Download PDF" and "Download Word". The template
- * is chosen on the resume; the letter follows it.
+ * in, its header the letterhead, with its line, "Download PDF" and "Download Word" once it has
+ * words. The template is chosen on the resume; the letter follows it.
  */
 
 /** A letter set in a template: what's set, its pages, the faces and the characters they lack. */
@@ -69,6 +69,7 @@ export function LetterSheet({
 
   const name = nameOf(profile);
   const title = letterTitleOf(name, employer);
+  const count = wordCountOf(words.words);
   const lacking =
     set !== undefined && set.missing.length > 0 ? lackingWords(set.missing, 'letter') : undefined;
   return (
@@ -85,7 +86,9 @@ export function LetterSheet({
             set={set.letter}
             pages={set.pages}
             faces={set.faces}
-            summary={letterSummaryOf(TEMPLATES[template].name, set.pages, wordCountOf(words.words))}
+            summary={letterSummaryOf(TEMPLATES[template].name, set.pages, count)}
+            // A letter with no words is still to write, as the panel holds it back from a form.
+            held={count === 0 ? 'You can download it once it has words.' : undefined}
             title={title}
             fileName={(kind) => letterFileNameOf(title, kind)}
             failures={FAILURES}

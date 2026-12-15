@@ -8,35 +8,41 @@ import { type Downloadable, useDownloads } from './use-downloads';
 interface PrintedProps extends Downloadable {
   /** The line naming it: its template, paper and pages. */
   readonly summary: string;
+  /** Why there's nothing to download yet, said in the downloads' place until there is. */
+  readonly held?: string | undefined;
 }
 
 /**
  * A document as it prints: a line naming it with "Download PDF" and "Download Word" beside it,
- * and its pages.
+ * or why they're not offered yet, and its pages.
  */
-export function Printed({ summary, ...file }: PrintedProps) {
+export function Printed({ summary, held, ...file }: PrintedProps) {
   const { making, download } = useDownloads(file);
 
   return (
     <div className={styles['resume']}>
       <div className={styles['bar']}>
         <p className={styles['summary']}>{summary}</p>
-        <div className={styles['downloads']}>
-          <Button
-            variant="primary"
-            isPending={making.has('pdf')}
-            onPress={() => void download('pdf')}
-          >
-            Download PDF
-          </Button>
-          <Button
-            variant="secondary"
-            isPending={making.has('docx')}
-            onPress={() => void download('docx')}
-          >
-            Download Word
-          </Button>
-        </div>
+        {held !== undefined ? (
+          <p className={styles['held']}>{held}</p>
+        ) : (
+          <div className={styles['downloads']}>
+            <Button
+              variant="primary"
+              isPending={making.has('pdf')}
+              onPress={() => void download('pdf')}
+            >
+              Download PDF
+            </Button>
+            <Button
+              variant="secondary"
+              isPending={making.has('docx')}
+              onPress={() => void download('docx')}
+            >
+              Download Word
+            </Button>
+          </div>
+        )}
       </div>
       <Sheets pages={file.pages} faces={file.faces} />
     </div>
