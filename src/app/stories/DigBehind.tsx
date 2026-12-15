@@ -6,7 +6,7 @@ import { TellingSteps, type TellingStep } from './TellingSteps';
 
 /** The shape of a story behind a line, in the grey of the box before anything is typed. */
 const EXAMPLE =
-  'Two of the crew left in launch week, so I ran the handover, and we sailed on time.';
+  'For example, two of the crew left in launch week, so I ran the handover, and we sailed on time.';
 
 /**
  * "From your resume" (SPEC 4.14's "dig behind the bullets"; DESIGN 7's Stories page): the

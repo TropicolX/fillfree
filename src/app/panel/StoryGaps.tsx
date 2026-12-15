@@ -126,7 +126,7 @@ export function StoryGaps({
               aria-labelledby={asked}
               value={typed}
               onChange={setTyped}
-              placeholder="I swapped the shifts round"
+              placeholder="For example, I redid the rota"
             />
             <Button
               variant="secondary"
@@ -184,7 +184,7 @@ export function StoryGaps({
               aria-labelledby={asked}
               value={typed}
               onChange={setTyped}
-              placeholder={unit.example}
+              placeholder={`For example, ${unit.example}`}
             />
             <Button
               variant="secondary"

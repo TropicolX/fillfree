@@ -32,7 +32,7 @@ function someone(story: StoryDraft, asks: readonly Unplaced[]): StoryDraft {
 }
 
 const EXAMPLE =
-  'Two of the crew left in launch week, so I ran the handover, and we sailed on time.';
+  'For example, two of the crew left in launch week, so I ran the handover, and we sailed on time.';
 
 /**
  * The story card (SPEC 4.14; DESIGN 6), for a "time when" question the person has no story for:

@@ -7,7 +7,7 @@ import { storyPractised } from './told';
 
 /** The shape of a story told in practice, in the grey of the box before anything is typed. */
 const EXAMPLE =
-  'Our two leads wanted different launch dates, so I put both plans side by side, and we went with the later one.';
+  'For example, our two leads wanted different launch dates, so I put both plans side by side, and we went with the later one.';
 
 /**
  * Interview practice (SPEC 4.14's "tell me your stories" chat that doubles as interview practice;

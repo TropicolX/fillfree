@@ -21,29 +21,36 @@ export const isServerKind = (kind: string): kind is ServerKind =>
   (SERVER_KINDS as readonly string[]).includes(kind);
 
 const SERVERS: Readonly<
-  Record<ServerKind, { address: string; placeholder: string; lead: string; noModels: string }>
+  Record<
+    ServerKind,
+    {
+      address: string;
+      /** Where the box starts empty, an address of the shape it takes, said under it. */
+      example?: string;
+      lead: string;
+      noModels: string;
+    }
+  >
 > = {
   ollama: {
     address: 'http://localhost:11434/v1',
-    placeholder: 'http://localhost:11434/v1',
     lead: 'fillfree talks to Ollama on this computer, so nothing you send leaves it.',
     noModels: 'Pull one with ollama pull, then try again.',
   },
   'lm-studio': {
     address: 'http://localhost:1234/v1',
-    placeholder: 'http://localhost:1234/v1',
     lead: "fillfree talks to LM Studio's server on this computer, so nothing you send leaves it. Start the server in LM Studio first.",
     noModels: 'Load a model in LM Studio, then try again.',
   },
   local: {
     address: '',
-    placeholder: 'http://localhost:8080/v1',
+    example: 'http://localhost:8080/v1',
     lead: 'Any OpenAI-compatible server on this computer, such as llama.cpp or vLLM. Nothing you send leaves the computer.',
     noModels: 'Add a model to the server, then try again.',
   },
   compatible: {
     address: '',
-    placeholder: 'https://api.example.com/v1',
+    example: 'https://llm.example.com/v1',
     lead: 'Any OpenAI-compatible service. fillfree sends your key, if it needs one, only to this address.',
     noModels: 'Add a model to the service, then try again.',
   },
@@ -117,7 +124,6 @@ export function ConnectServer({
       <Field
         label="Address"
         value={address}
-        placeholder={server.placeholder}
         autoComplete="off"
         spellCheck="false"
         onChange={(value) => {
@@ -125,7 +131,13 @@ export function ConnectServer({
           setAddressError(undefined);
           flow.edited();
         }}
-        help="Up to and including /v1."
+        help={
+          // Under the box, not in it: it wraps, where the box would cut it, and an address in the
+          // box's grey reads as one already typed.
+          server.example === undefined
+            ? 'Up to and including /v1.'
+            : `Up to and including /v1, like ${server.example}.`
+        }
         {...(addressError === undefined ? {} : { error: addressError })}
         isDisabled={flow.busy}
       />

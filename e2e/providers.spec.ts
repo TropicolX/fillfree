@@ -283,6 +283,24 @@ for (const way of WAYS) {
   });
 }
 
+test('a server’s empty address box says the shape of an address under it, not in its grey', async ({
+  page,
+  extensionId,
+}) => {
+  const examples = [
+    ['local', 'http://localhost:8080/v1'],
+    ['compatible', 'https://llm.example.com/v1'],
+  ] as const;
+  for (const [kind, example] of examples) {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/${kind}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const address = page.getByLabel('Address');
+    await expect(address).toHaveValue('');
+    await expect(address).not.toHaveAttribute('placeholder');
+    await expect(address).toHaveAccessibleDescription(`Up to and including /v1, like ${example}.`);
+  }
+});
+
 test('a connection’s model is changed in settings: its list asked for with its key, the new one tried, then kept', async ({
   page,
   extensionId,

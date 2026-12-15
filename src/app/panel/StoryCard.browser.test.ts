@@ -178,6 +178,55 @@ describe('the story card', () => {
     expect(closed).toEqual([true]);
   });
 
+  it('gives each example in its box as an example, not as words already typed', async () => {
+    show();
+    // As wide as the panel's body at its narrowest, the card drawn inside it.
+    const host = document.body.firstElementChild;
+    if (!(host instanceof HTMLElement)) throw new Error('No card.');
+    host.style.width = '288px';
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    const told = page.getByLabelText('Tell me what happened, like you’d tell a friend.');
+    await expect
+      .element(told)
+      .toHaveAttribute('placeholder', expect.stringMatching(/^For example, \S/u));
+    // Said with "we" alone, so it asks for their part, then how it ended.
+    await userEvent.fill(told, 'We were short on the rota in the busy season.');
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+
+    const part = page.getByLabelText('What was your part?');
+    await expect.element(part).toHaveAttribute('placeholder', 'For example, I redid the rota');
+    // The whole example shows: a cut one reads as the start of an answer.
+    const box = part.element();
+    if (!(box instanceof HTMLInputElement)) throw new Error('No box.');
+    const style = getComputedStyle(box);
+    const pen = document.createElement('canvas').getContext('2d');
+    if (pen === null) throw new Error('No canvas.');
+    pen.font = style.font;
+    const room =
+      box.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight);
+    expect(pen.measureText(box.placeholder).width).toBeLessThanOrEqual(room);
+  });
+
+  it('gives the example of a figure as an example, in the unit picked', async () => {
+    show();
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    // Their part and how it ended, but no figure: it asks for one.
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      'I redid the rota for the busy season and we shipped on time.',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+    await userEvent.click(page.getByRole('button', { name: 'Time', exact: true }));
+
+    await expect
+      .element(page.getByLabelText('How long?'))
+      .toHaveAttribute('placeholder', 'For example, 3 weeks');
+  });
+
   it('draws what the story has as a checklist in two rows of two, not as a second meter', async () => {
     show();
     // As narrow as the card's words get, in the panel at 320.
