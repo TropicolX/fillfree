@@ -40,7 +40,7 @@ test('what opens over the pages passes axe’s WCAG 2.2 A and AA rules, in light
   for (const colorScheme of SCHEMES) {
     await page.emulateMedia({ colorScheme });
     await openPage(page, extensionId, 'applications', true);
-    await page.getByRole('button', { name: 'Add application' }).click();
+    await page.getByRole('button', { name: 'Add an application' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect.soft(await violations(page), `“Add application”, ${colorScheme}`).toEqual([]);
     await page.keyboard.press('Escape');

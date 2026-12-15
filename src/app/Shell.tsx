@@ -33,7 +33,7 @@ const NONE_WAITING: Live<Waiting> = { subscribe: () => () => undefined, value: (
  * The pages that draw their own head on the brand ground and their body under it (DESIGN 7, "The
  * working pages"); the others keep the page's name over their panel.
  */
-const HEADED: ReadonlySet<Route> = new Set<Route>(['jobs', 'stories']);
+const HEADED: ReadonlySet<Route> = new Set<Route>(['jobs', 'applications', 'stories']);
 
 /** A count as the rail shows it: past 99, "99+". */
 const shownCount = (count: number) => (count > 99 ? '99+' : String(count));

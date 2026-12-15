@@ -115,7 +115,7 @@ async function show({
 const dialog = () => page.getByRole('dialog', { name: 'Add an application' });
 const title = () => dialog().getByRole('textbox', { name: 'Job title' });
 const link = () => dialog().getByRole('textbox', { name: 'Link to the posting (optional)' });
-const addButton = () => page.getByRole('button', { name: 'Add application', exact: true });
+const addButton = () => page.getByRole('button', { name: 'Add an application' });
 const logs = () => {
   const logged: { level: LogLevel; message: string }[] = [];
   restore = setLogSink((level, message) => logged.push({ level, message }));
@@ -231,9 +231,10 @@ describe('adding an application by hand', () => {
     expect(await records.count()).toBe(1);
   });
 
-  it('adds the first from the empty state, and Undo brings it back with focus on its line', async () => {
+  it('adds the first from the empty state, and Undo brings it back with focus on “Add an application”', async () => {
     await show({ saved: false });
-    await userEvent.click(page.getByRole('button', { name: 'add an application' }));
+    await expect.element(page.getByText('no applications yet.')).toBeVisible();
+    await userEvent.click(addButton());
     await userEvent.keyboard('Deck Officer');
     await userEvent.click(dialog().getByRole('button', { name: /Stage/ }));
     await userEvent.click(page.getByRole('option', { name: 'Saved' }));
@@ -243,7 +244,9 @@ describe('adding an application by hand', () => {
     await expect.element(card).toHaveFocus();
     await expect.element(page.getByText('Added to Saved.')).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
-    await expect.element(page.getByRole('heading', { name: 'no applications yet.' })).toHaveFocus();
+    // The head keeps “Add an application” with none left, so focus goes back to it.
+    await expect.element(page.getByText('no applications yet.')).toBeVisible();
+    await expect.element(addButton()).toHaveFocus();
   });
 
   it('stays open with what was written where it can’t be kept, saying so, with its cause logged', async () => {

@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { readStore } from './storage';
 
 /*
- * "Import CSV" on the built dashboard, from a file in the shape each tool's export gives (SPEC
+ * "Import a CSV" on the built dashboard, from a file in the shape each tool's export gives (SPEC
  * 4.11; DESIGN 7, "Importing applications from a CSV"): Google Sheets' download of a template,
  * Notion's zip, and Excel's "CSV UTF-8", plain "CSV" where a comma is the decimal point, "CSV"
  * on a Mac, and "Unicode Text". Each file's text is written here as its tool writes it.

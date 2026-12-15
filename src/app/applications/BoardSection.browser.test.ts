@@ -256,7 +256,7 @@ describe('the tracker’s board', () => {
 
   it('leaves the page’s empty state with no application, and shows the queue alone without one', async () => {
     show([]);
-    await expect.element(page.getByRole('heading', { name: 'no applications yet.' })).toBeVisible();
+    await expect.element(page.getByText('no applications yet.')).toBeVisible();
     root?.unmount();
     document.body.replaceChildren();
 
@@ -285,8 +285,6 @@ describe('the tracker’s board', () => {
   it('waits on the board for whether the page is empty, while nothing is queued', async () => {
     show(undefined);
     await expect.element(page.getByLabelText('Loading your applications')).toBeVisible();
-    await expect
-      .element(page.getByRole('heading', { name: 'no applications yet.' }))
-      .not.toBeInTheDocument();
+    await expect.element(page.getByText('no applications yet.')).not.toBeInTheDocument();
   });
 });

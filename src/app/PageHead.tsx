@@ -66,6 +66,24 @@ export function PageHead({
 }
 
 /**
+ * A head's ways to start: the main one as the white pill, then "or" and the others as links. The
+ * links go to the next line together when they don't fit beside the pill, never one on its own.
+ */
+export function HeadWays({ main, others }: { main: ReactNode; others?: ReactNode }) {
+  return (
+    <div className={styles['ways']}>
+      {main}
+      {others !== undefined && (
+        <span className={styles['others']}>
+          <span className={styles['or']}>or</span>
+          {others}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
  * The page's body under its head: a calm panel, with the dashboard's notice at its top. With
  * `plain`, it has no head over it, and starts with the page's name as a plain heading instead:
  * where it shows one thing in its list's place, which the head's count and search aren't about.

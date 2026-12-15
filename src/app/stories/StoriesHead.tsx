@@ -4,7 +4,7 @@ import { STORY_THEMES, type StoryTheme } from '../../questions/themes';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandDeck } from '../../ui/components/BrandDeck';
 import { Button } from '../../ui/components/Button';
-import { PageHead } from '../PageHead';
+import { HeadWays, PageHead } from '../PageHead';
 import { coveredCount, nextToTell } from './next-to-tell';
 import { lowerFirst } from './WayIn';
 import styles from './stories.module.css';
@@ -105,32 +105,31 @@ export function StoriesHead({
 
   return (
     <PageHead title="Stories" line={line} sentence={main.sentence} picture={picture}>
-      <div className={styles['ways']}>
-        <Button
-          id={startId(base, 'main')}
-          variant="cta"
-          onPress={() => {
-            onStart(main.start, startId(base, 'main'));
-          }}
-        >
-          {main.words}
-        </Button>
-        <span className={styles['others']}>
-          <span className={styles['or']}>or</span>
-          {others.map((way) => (
-            <Button
-              key={way}
-              id={startId(base, way)}
-              variant="link"
-              onPress={() => {
-                onStart(way, startId(base, way));
-              }}
-            >
-              {WAYS[way]}
-            </Button>
-          ))}
-        </span>
-      </div>
+      <HeadWays
+        main={
+          <Button
+            id={startId(base, 'main')}
+            variant="cta"
+            onPress={() => {
+              onStart(main.start, startId(base, 'main'));
+            }}
+          >
+            {main.words}
+          </Button>
+        }
+        others={others.map((way) => (
+          <Button
+            key={way}
+            id={startId(base, way)}
+            variant="link"
+            onPress={() => {
+              onStart(way, startId(base, way));
+            }}
+          >
+            {WAYS[way]}
+          </Button>
+        ))}
+      />
       <p role="status" className={styles['keptSaid']}>
         {said}
       </p>

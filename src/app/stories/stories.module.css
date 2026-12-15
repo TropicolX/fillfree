@@ -1,23 +1,6 @@
 /* The Stories page (DESIGN 7, "The Stories head"): the ways to add a story in its head and their
    steps, the common questions, then the stories kept, a row each. */
 
-/*
- * The head's ways in: the main one as the white pill, then "or" and the others as links. Those go
- * to the next line together when they don't fit beside the pill, never one link on its own.
- */
-.ways,
-.others {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
-  align-items: center;
-}
-
-.or {
-  color: var(--brand-muted);
-  font: var(--type-body);
-}
-
 /* What the last way in kept, under them. Empty, it takes no room, and stays a live region. */
 .keptSaid {
   margin: 0;

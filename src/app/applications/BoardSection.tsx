@@ -1,5 +1,4 @@
-import { type Ref, useCallback, useContext, useId, useRef, useState } from 'react';
-import { FileTrigger } from 'react-aria-components';
+import { useCallback, useContext, useId, useRef, useState } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { STAGES, type Stage } from '../../tracker/record';
@@ -7,16 +6,16 @@ import { Button } from '../../ui/components/Button';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
 import { type Card, columnsOf, STAGE_NAMES } from './board';
-import { CSV_TYPES } from './csv-table';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
 import { StageColumn } from './StageColumn';
 import { type GoalServices, WeeklyGoal } from './WeeklyGoal';
 
 /*
- * "Your applications" on the Applications page (SPEC 4.11): "Download CSV" and "Add application"
- * at the end of its heading's line, the weekly goal under it, then the tracker's board, a column for each of SPEC's
- * seven stages, each application a card in the one it stands at.
+ * "Your applications" on the Applications page (SPEC 4.11): "Download CSV" at the end of its
+ * heading's line, the weekly goal under it, then the tracker's board, a column for each of SPEC's
+ * seven stages, each application a card in the one it stands at. Adding and importing are in the
+ * page's head.
  */
 
 /** How long Undo waits for its card to show back in place, in milliseconds. */
@@ -29,11 +28,7 @@ export function BoardSection({
   returning,
   onReturned,
   goal,
-  onAdd,
-  addButton,
   onDownload,
-  onImport,
-  importButton,
 }: {
   /** Every application as its card; nothing until they're read, "unread" where they can't be. */
   cards: readonly Card[] | 'unread' | undefined;
@@ -48,16 +43,8 @@ export function BoardSection({
   onReturned?: () => void;
   /** The weekly goal, kept as it's set. */
   goal?: GoalServices;
-  /** Opens "Add an application". */
-  onAdd?: () => void;
-  /** "Add application", for focus to go back to once one added is taken off again. */
-  addButton?: Ref<HTMLButtonElement>;
   /** Makes the CSV of every application and hands it to the browser. */
   onDownload?: () => void;
-  /** Reads the file chosen to import. */
-  onImport?: (files: FileList | null) => void;
-  /** "Import CSV", for focus to go back to once an import is on the board, or taken off. */
-  importButton?: Ref<HTMLButtonElement>;
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
@@ -101,29 +88,11 @@ export function BoardSection({
             <span className={styles['count']}>{cards.length.toLocaleString()}</span>
           )}
         </h2>
-        <span className={styles['ways']}>
-          {onImport !== undefined && (
-            <FileTrigger acceptedFileTypes={CSV_TYPES} onSelect={onImport}>
-              <Button variant="link" {...(importButton === undefined ? {} : { ref: importButton })}>
-                Import CSV
-              </Button>
-            </FileTrigger>
-          )}
-          {onDownload !== undefined && (
-            <Button variant="link" onPress={onDownload}>
-              Download CSV
-            </Button>
-          )}
-          {onAdd !== undefined && (
-            <Button
-              variant="secondary"
-              onPress={onAdd}
-              {...(addButton === undefined ? {} : { ref: addButton })}
-            >
-              Add application
-            </Button>
-          )}
-        </span>
+        {onDownload !== undefined && (
+          <Button variant="link" onPress={onDownload}>
+            Download CSV
+          </Button>
+        )}
       </div>
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}

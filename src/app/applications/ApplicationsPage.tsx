@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { FileTrigger } from 'react-aria-components';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
 import type { ApplicationRecord } from '../../tracker/record';
-import { Highlighter } from '../../ui/components/Brand';
 import { Skeleton } from '../../ui/components/Skeleton';
-import { Button } from '../../ui/components/Button';
-import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
+import { PageBody } from '../PageHead';
 import { useOpen } from '../router';
 import shell from '../shell.module.css';
 import { ApplicationDetail } from './ApplicationDetail';
@@ -18,7 +15,7 @@ import type { Opened, Reading } from './application-view';
 import type { AllowanceToday } from './allowance-words';
 import { AddApplication, type Adding } from './AddApplication';
 import { csvName } from './applications-csv';
-import { CSV_TYPES } from './csv-table';
+import { ApplicationsHead } from './ApplicationsHead';
 import { type Importing, useImport } from './ImportApplications';
 import { type Card, STAGE_NAMES } from './board';
 import { BoardSection } from './BoardSection';
@@ -177,20 +174,15 @@ export function ApplicationsPage({
   }, [lined, current]);
   const [addOpen, setAddOpen] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
-  // The empty state's line takes focus where the only application, just added, was taken off.
-  const [emptyAgain, setEmptyAgain] = useState(false);
   const openAdd = () => {
-    setEmptyAgain(false);
     setAddOpen(true);
   };
-  // Added: its card takes focus, and "Undo" takes it off again, focus going back to "Add
-  // application", or to the empty state where it was the only one.
+  // Added: its card takes focus, and "Undo" takes it off again, focus going back to "Add an
+  // application", which the head keeps with or without any.
   const added = (record: ApplicationRecord) => {
     setAddOpen(false);
     setReturning(record.id);
     const undo = async () => {
-      const all = board.value();
-      const last = typeof all === 'object' && all.every(({ id }) => id === record.id);
       try {
         await adding?.undo(record.id);
       } catch (error) {
@@ -198,8 +190,7 @@ export function ApplicationsPage({
         showToast({ text: withCode(ERRORS.addUndone), undo });
         return;
       }
-      if (last) setEmptyAgain(true);
-      else addButton.current?.focus();
+      addButton.current?.focus();
     };
     showToast({ text: `Added to ${STAGE_NAMES[record.stage]}.`, undo });
   };
@@ -229,13 +220,13 @@ export function ApplicationsPage({
       const these = new Set(ids);
       return typeof all === 'object' && all.every(({ id }) => these.has(id));
     },
+    // "Import a CSV" stays in the head with none left, so focus goes back to it as it does with some.
     onEmptied: () => {
-      setEmptyAgain(true);
+      importButton.current?.focus();
     },
     now,
   });
   const chooseFile = (files: FileList | null) => {
-    setEmptyAgain(false);
     imports.choose(files);
   };
   const opened = open !== undefined;
@@ -244,110 +235,91 @@ export function ApplicationsPage({
   const empty = !loading && lined.length === 0 && typeof cards === 'object' && cards.length === 0;
   return (
     <>
-      {opened && (
-        <ApplicationDetail
-          key={open}
-          id={open}
-          application={application}
-          interviews={interviews}
-          interviewChanges={interviewChanges}
-          heading={named}
+      {!opened && (
+        <ApplicationsHead
+          shown={loading ? 'loading' : empty ? 'empty' : (cards ?? 'loading')}
           now={current}
-          moving={moving}
-          changes={changes}
-          people={people}
-          look={look}
-          writing={writing}
+          {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}
+          {...(importing === undefined ? {} : { onImport: chooseFile, importButton })}
         />
       )}
-      {loading ? (
-        !opened && (
-          <div
-            className={styles['loading']}
-            aria-busy="true"
-            aria-label="Loading your applications"
-          >
-            <Skeleton type="body" width="long" />
-            <Skeleton type="small" width="medium" />
+      <PageBody {...(opened ? { plain: 'Applications' } : {})}>
+        {opened && (
+          <ApplicationDetail
+            key={open}
+            id={open}
+            application={application}
+            interviews={interviews}
+            interviewChanges={interviewChanges}
+            heading={named}
+            now={current}
+            moving={moving}
+            changes={changes}
+            people={people}
+            look={look}
+            writing={writing}
+          />
+        )}
+        {loading ? (
+          !opened && (
+            <div
+              className={styles['loading']}
+              aria-busy="true"
+              aria-label="Loading your applications"
+            >
+              <Skeleton type="body" width="long" />
+              <Skeleton type="small" width="medium" />
+            </div>
+          )
+        ) : empty ? null : (
+          // Kept while an application is open, so the board is as they left it when they're back.
+          <div className={shell['sections']} hidden={opened}>
+            {lined.length > 0 && (
+              <QueueSection
+                lined={lined}
+                now={current}
+                control={{ on, awake, onStart: control.start, onStop: control.stop }}
+                actions={actions}
+                asking={asking}
+                allowance={allowance}
+              />
+            )}
+            {typeof cards === 'object' && (
+              <DueSteps cards={cards} now={current} changes={changes} opensHere={stepsOpened} />
+            )}
+            {(typeof cards !== 'object' || cards.length > 0) && (
+              <BoardSection
+                cards={cards}
+                now={current}
+                moving={moving}
+                returning={returning}
+                onReturned={returned}
+                {...(goal === undefined ? {} : { goal })}
+                {...(csv === undefined
+                  ? {}
+                  : {
+                      onDownload: () => {
+                        void download(csv);
+                      },
+                    })}
+              />
+            )}
           </div>
-        )
-      ) : empty ? (
-        !opened && (
-          <EmptyState
-            title={
-              <>
-                no applications <Highlighter size="title">yet.</Highlighter>
-              </>
-            }
-            {...(adding === undefined
-              ? {}
-              : { action: { label: 'add an application', onPress: openAdd } })}
-            focus={emptyAgain}
-            {...(importing === undefined
-              ? {}
-              : {
-                  after: (
-                    <FileTrigger acceptedFileTypes={CSV_TYPES} onSelect={chooseFile}>
-                      <Button variant="link" ref={importButton}>
-                        import a CSV
-                      </Button>
-                    </FileTrigger>
-                  ),
-                })}
-          >
-            every application fillfree helps with lands here, and you can add your own.
-          </EmptyState>
-        )
-      ) : (
-        // Kept while an application is open, so the board is as they left it when they're back.
-        <div className={shell['sections']} hidden={opened}>
-          {lined.length > 0 && (
-            <QueueSection
-              lined={lined}
-              now={current}
-              control={{ on, awake, onStart: control.start, onStop: control.stop }}
-              actions={actions}
-              asking={asking}
-              allowance={allowance}
-            />
-          )}
-          {typeof cards === 'object' && (
-            <DueSteps cards={cards} now={current} changes={changes} opensHere={stepsOpened} />
-          )}
-          {(typeof cards !== 'object' || cards.length > 0) && (
-            <BoardSection
-              cards={cards}
-              now={current}
-              moving={moving}
-              returning={returning}
-              onReturned={returned}
-              {...(goal === undefined ? {} : { goal })}
-              {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}
-              {...(importing === undefined ? {} : { onImport: chooseFile, importButton })}
-              {...(csv === undefined
-                ? {}
-                : {
-                    onDownload: () => {
-                      void download(csv);
-                    },
-                  })}
-            />
-          )}
-        </div>
-      )}
-      {adding !== undefined && (
-        <AddApplication
-          isOpen={addOpen}
-          add={adding.add}
-          onAdded={added}
-          onClose={() => {
-            setAddOpen(false);
-          }}
-          now={now}
-        />
-      )}
-      {imports.sheet}
-      <Toasts />
+        )}
+        {adding !== undefined && (
+          <AddApplication
+            isOpen={addOpen}
+            add={adding.add}
+            onAdded={added}
+            onClose={() => {
+              setAddOpen(false);
+            }}
+            now={now}
+          />
+        )}
+        {imports.sheet}
+        <Toasts />
+      </PageBody>
     </>
   );
 }

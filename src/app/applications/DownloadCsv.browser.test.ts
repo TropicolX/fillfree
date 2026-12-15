@@ -158,7 +158,7 @@ describe('the CSV of applications', () => {
 
   it('isn’t offered with no applications', async () => {
     show(unused, []);
-    await expect.element(page.getByRole('heading', { name: 'no applications yet.' })).toBeVisible();
+    await expect.element(page.getByText('no applications yet.')).toBeVisible();
     expect(download().elements()).toHaveLength(0);
   });
 });
