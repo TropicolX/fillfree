@@ -68,7 +68,8 @@ async function board() {
   return { records, pilot };
 }
 
-const today = () => shortDay(Date.now(), Date.now());
+/** Today, as the text matcher reads it, which takes its no-break spaces for spaces. */
+const today = () => shortDay(Date.now(), Date.now()).replace(/\u00a0/g, ' ');
 
 /** A card in a column, as the row that takes focus. */
 const cardIn = (column: string, title: string) =>

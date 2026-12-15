@@ -12,3 +12,15 @@ export function capitalized(line: string): string {
  * doesn't break, so no line starts with the dot; where the words wrap, they wrap after it.
  */
 export const DOT = '\u00a0· ';
+
+/**
+ * Words said as one, as a date ("Tue, Dec 22") or a time ("2:00 PM"): their spaces don't break, so
+ * a line never ends inside them. A space that already doesn't break stays as it is.
+ */
+export const asOne = (words: string): string => words.replace(/ /g, '\u00a0');
+
+/**
+ * A range, said as one: "2:00 PM to 2:45 PM", "£40,000 to £50,000". Its "to" is held to both ends,
+ * so a line breaks before the range or after it, never inside.
+ */
+export const range = (from: string, to: string): string => `${from}\u00a0to\u00a0${to}`;

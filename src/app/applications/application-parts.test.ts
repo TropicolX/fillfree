@@ -10,14 +10,14 @@ const at = (daysAgo: number) => NOW - daysAgo * DAY;
 describe('who sent it, and when', () => {
   it('says fillfree sent it where its agent did, or where nothing says who', () => {
     expect(sentWords({ sentAt: at(9), sentBy: 'agent' }, NOW, 'en-GB')).toBe(
-      'fillfree sent it on 3 Dec.',
+      'fillfree sent it on 3\u00a0Dec.',
     );
-    expect(sentWords({ sentAt: at(9) }, NOW, 'en-GB')).toBe('fillfree sent it on 3 Dec.');
+    expect(sentWords({ sentAt: at(9) }, NOW, 'en-GB')).toBe('fillfree sent it on 3\u00a0Dec.');
   });
 
   it('says they sent it where they did, and nothing for one not sent', () => {
     expect(sentWords({ sentAt: at(9), sentBy: 'person' }, NOW, 'en-GB')).toBe(
-      'You sent it on 3 Dec.',
+      'You sent it on 3\u00a0Dec.',
     );
     expect(sentWords({}, NOW, 'en-GB')).toBeUndefined();
   });

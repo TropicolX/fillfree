@@ -1,5 +1,6 @@
 import type { Went } from '../../calendars/kept-interviews';
 import { WebAddress, type Contact } from '../../tracker/record';
+import { asOne, range } from '../../lib/text';
 
 /*
  * How an interview's card says it (DESIGN 7, "Interviews"): when, in their own time and format,
@@ -40,23 +41,28 @@ export function isNext(start: number, now: number): boolean {
 
 /**
  * Its day and time, in their own format: "Thu 18 Dec, 14:00 to 14:45", with the year where it
- * isn't this one, and the end's day where it ends on another.
+ * isn't this one, and the end's day where it ends on another. A day, a time and a range within a
+ * day are each said as one, so a line never ends inside them.
  */
 export function timeWords(start: number, end: number, now: number, locale?: string): string {
   const thisYear = new Date(now).getFullYear();
   const day = (at: number) =>
-    new Date(at).toLocaleDateString(locale, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      ...(new Date(at).getFullYear() === thisYear ? {} : { year: 'numeric' }),
-    });
-  const time = (at: number) => new Date(at).toLocaleTimeString(locale, { timeStyle: 'short' });
+    asOne(
+      new Date(at).toLocaleDateString(locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        ...(new Date(at).getFullYear() === thisYear ? {} : { year: 'numeric' }),
+      }),
+    );
+  const time = (at: number) =>
+    asOne(new Date(at).toLocaleTimeString(locale, { timeStyle: 'short' }));
   const starts = `${day(start)}, ${time(start)}`;
   if (end <= start) return starts;
   return midnight(end) === midnight(start)
-    ? `${starts} to ${time(end)}`
-    : `${starts} to ${day(end)}, ${time(end)}`;
+    ? `${day(start)}, ${range(time(start), time(end))}`
+    : // Across two days the whole is too long to hold on a line: "to" stays with its end.
+      `${starts} to\u00a0${day(end)}, ${time(end)}`;
 }
 
 /** The most people named; the rest are counted. */

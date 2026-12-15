@@ -17,6 +17,8 @@ import { shortDay } from '../short-day';
 import type { Applications } from './used-in';
 import { Profile } from '../../profiles/profile';
 import { expectReportIt } from '../../errors/report-it.fixture';
+/** A day as the text matcher reads it, which takes its no-break spaces for spaces. */
+const spaced = (day: string) => day.replace(/\u00a0/g, ' ');
 
 /* The Stories page, over a made-up deck officer's bank as the dashboard reads it. */
 
@@ -856,8 +858,8 @@ describe('a story seen whole', () => {
       await expect
         .element(used.getByRole('list'))
         .toHaveTextContent(
-          `Second officer, Island Lines${shortDay(later, Date.now())}` +
-            `Deck officer at Harbour Ferries${shortDay(earlier, Date.now())}`,
+          `Second officer, Island Lines${spaced(shortDay(later, Date.now()))}` +
+            `Deck officer at Harbour Ferries${spaced(shortDay(earlier, Date.now()))}`,
         );
       expect(used.getByRole('listitem').all()).toHaveLength(2);
     });

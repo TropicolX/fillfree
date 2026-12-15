@@ -25,7 +25,7 @@ import {
 } from './csv-import';
 import type { Table } from './csv-table';
 import styles from './import-applications.module.css';
-import { DOT } from '../../lib/text';
+import { asOne, DOT } from '../../lib/text';
 
 /** Importing applications from a CSV, and taking them off again with "Undo". */
 export interface Importing {
@@ -58,16 +58,18 @@ const NONE = 'none';
 const STAGE_OPTIONS = STAGES.map((id) => ({ id, label: STAGE_NAMES[id] }));
 const ORDERS = ['day', 'month'] as const;
 
-/** A day in numbers as it reads in each order, as people write one: "3 April 2026". */
+/** A day in numbers as it reads in each order, as people write one: "3 April 2026", said as one. */
 const readAs = (written: string, order: Order): string => {
   const day = dayIn(written, order);
   return day === undefined
     ? written
-    : new Date(`${day}T12:00`).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      });
+    : asOne(
+        new Date(`${day}T12:00`).toLocaleDateString(undefined, {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }),
+      );
 };
 
 /** The sheet's choices for a file, the rows they make, and the import. */

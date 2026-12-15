@@ -47,25 +47,27 @@ describe('whether an interview is next', () => {
 
 describe('when an interview is', () => {
   it('says its day and its start and end times', () => {
-    expect(timeWords(at(18, 14), at(18, 14, 45), NOW, 'en-GB')).toBe('Fri 18 Dec, 14:00 to 14:45');
+    expect(timeWords(at(18, 14), at(18, 14, 45), NOW, 'en-GB')).toBe(
+      'Fri\u00a018\u00a0Dec, 14:00\u00a0to\u00a014:45',
+    );
   });
 
   it('says the year where it isn’t this one, and the end’s day where it ends on another', () => {
     expect(timeWords(at(1, 9, 0, 0, 2027), at(1, 10, 0, 0, 2027), NOW, 'en-GB')).toBe(
-      'Fri, 1 Jan 2027, 09:00 to 10:00',
+      'Fri,\u00a01\u00a0Jan\u00a02027, 09:00\u00a0to\u00a010:00',
     );
     expect(timeWords(at(18, 23, 30), at(19, 0, 30), NOW, 'en-GB')).toBe(
-      'Fri 18 Dec, 23:30 to Sat 19 Dec, 00:30',
+      'Fri\u00a018\u00a0Dec, 23:30 to\u00a0Sat\u00a019\u00a0Dec, 00:30',
     );
   });
 
   it('says only when it starts where it has no length', () => {
-    expect(timeWords(at(18, 14), at(18, 14), NOW, 'en-GB')).toBe('Fri 18 Dec, 14:00');
+    expect(timeWords(at(18, 14), at(18, 14), NOW, 'en-GB')).toBe('Fri\u00a018\u00a0Dec, 14:00');
   });
 
   it('says it as their own language does', () => {
     expect(timeWords(at(18, 14), at(18, 14, 45), NOW, 'en-US')).toMatch(
-      /^Fri, Dec 18, 2:00\sPM to 2:45\sPM$/u,
+      /^Fri,\u00a0Dec\u00a018, 2:00\sPM\u00a0to\u00a02:45\sPM$/u,
     );
   });
 });
