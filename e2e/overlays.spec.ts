@@ -34,6 +34,11 @@ for (const theme of ['light', 'dark'] as const) {
       return value;
     });
     expect(await colour(dialog.locator('../..'), 'backgroundColor')).toBe(scrim);
+    // It dims the page without tinting it: a near-black with no hue of its own, so the highlighter
+    // and the check tile keep their colour under it.
+    const [red = 0, green = 0, blue = 0] = (scrim.match(/[\d.]+/g) ?? []).map(Number);
+    expect(Math.max(red, green, blue), scrim).toBeLessThanOrEqual(16);
+    expect(Math.max(red, green, blue) - Math.min(red, green, blue), scrim).toBeLessThanOrEqual(8);
     const panel = await colour(dialog.locator('..'), 'backgroundColor');
     const title = await colour(dialog.getByRole('heading'), 'color');
     const text = await colour(dialog.getByText('fillfree will use it'), 'color');
