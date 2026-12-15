@@ -344,37 +344,79 @@ test('gives a connection made another way a card of its own', async ({ page, ext
   await expect.poll(() => storedSetting(page, 'onboardingDone')).toContain('ai');
 });
 
-test('the AI in use has the row to itself once the others fold away, its note to the right', async ({
-  page,
-  extensionId,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openAiStep(page, extensionId);
-  await putSetting(page, 'aiConnections', [
-    {
+/** Where the first line holding `text` sits in an element: the foot of its first letter's box. */
+const lineOf = (page: Page, title: string, text: string) =>
+  card(page, title).evaluate((element, text) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(text) ?? -1;
+      if (at < 0) continue;
+      const letter = document.createRange();
+      letter.setStart(node, at);
+      letter.setEnd(node, at + 1);
+      return letter.getBoundingClientRect().bottom;
+    }
+    throw new Error(`Nothing in the card says ${text}.`);
+  }, text);
+
+const NOTED = [
+  {
+    title: 'Free AI with OpenRouter',
+    inUse: 'using its free models',
+    note: 'Free models may keep what you send.',
+    connection: {
       id: 'openrouter-free',
       kind: 'openrouter',
       model: 'heron/lark-70b:free',
       capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
     },
-  ]);
-  await page.reload();
-  const chosen = card(page, 'Free AI with OpenRouter');
-  await expect(chosen).toContainText('using its free models');
-  const [grid, box, heading, note] = await Promise.all([
-    page.locator('[data-folded]').boundingBox(),
-    chosen.boundingBox(),
-    chosen.getByRole('heading').boundingBox(),
-    chosen.getByText('Free models may keep what you send.').boundingBox(),
-  ]);
-  if (grid === null || box === null || heading === null || note === null) {
-    throw new Error('The card isn’t drawn.');
-  }
-  // Not a third of the row with the rest of it empty.
-  expect(Math.abs(box.width - grid.width)).toBeLessThanOrEqual(1);
-  // What it is on the left, what happens to what's sent on the right.
-  expect(note.x).toBeGreaterThan(heading.x + box.width / 2 - 40);
-});
+  },
+  {
+    title: 'A free Gemini key',
+    inUse: 'with your key',
+    note: 'Google may use what you send',
+    connection: {
+      id: 'gemini',
+      kind: 'gemini',
+      model: 'gemini-stand-in',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
+    },
+  },
+] as const;
+
+for (const { title, inUse, note, connection } of NOTED) {
+  test(`the AI in use has the row to itself once the others fold away, its note to the right on its “Connected” line: ${title}`, async ({
+    page,
+    extensionId,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openAiStep(page, extensionId);
+    await putSetting(page, 'aiConnections', [connection]);
+    await page.reload();
+    const chosen = card(page, title);
+    await expect(chosen).toContainText(inUse);
+    const [grid, box, heading, said] = await Promise.all([
+      page.locator('[data-folded]').boundingBox(),
+      chosen.boundingBox(),
+      chosen.getByRole('heading').boundingBox(),
+      chosen.getByText(note).boundingBox(),
+    ]);
+    if (grid === null || box === null || heading === null || said === null) {
+      throw new Error('The card isn’t drawn.');
+    }
+    // Not a third of the row with the rest of it empty.
+    expect(Math.abs(box.width - grid.width)).toBeLessThanOrEqual(1);
+    // What it is on the left, what happens to what's sent on the right.
+    expect(said.x).toBeGreaterThan(heading.x + box.width / 2 - 40);
+    // Level with "Connected", not floating between it and the line above: the same type, so the
+    // same foot.
+    const [connectedAt, noteAt] = [
+      await lineOf(page, title, inUse),
+      await lineOf(page, title, note),
+    ];
+    expect(Math.abs(noteAt - connectedAt)).toBeLessThanOrEqual(0.5);
+  });
+}
 
 test('an AI in use with no note keeps one column across its row, nothing squeezed into half', async ({
   page,
