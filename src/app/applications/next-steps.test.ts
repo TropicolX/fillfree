@@ -47,29 +47,29 @@ describe('an application’s next steps in order', () => {
 describe('when a next step is due', () => {
   it('says its day, and that it’s overdue once that day has passed and it isn’t done', () => {
     expect(dueOf({ due: '2026-12-18' }, NOW, 'en-GB')).toEqual({
-      words: 'Due 18 Dec',
+      words: 'Due 18\u00a0Dec',
       overdue: false,
       byToday: false,
     });
     expect(dueOf({ due: '2026-12-12' }, NOW, 'en-GB')).toEqual({
-      words: 'Due 12 Dec',
+      words: 'Due 12\u00a0Dec',
       overdue: false,
       byToday: true,
     });
     expect(dueOf({ due: '2026-12-11' }, NOW, 'en-GB')).toEqual({
-      words: 'Overdue since 11 Dec',
+      words: 'Overdue since 11\u00a0Dec',
       overdue: true,
       byToday: true,
     });
     expect(dueOf({ due: '2026-12-11', doneAt: NOW }, NOW, 'en-GB')).toEqual({
-      words: 'Due 11 Dec',
+      words: 'Due 11\u00a0Dec',
       overdue: false,
       byToday: false,
     });
   });
 
   it('says the year of a day in another, and nothing for a step with no day', () => {
-    expect(dueOf({ due: '2027-01-08' }, NOW, 'en-GB')?.words).toBe('Due 8 Jan 2027');
+    expect(dueOf({ due: '2027-01-08' }, NOW, 'en-GB')?.words).toBe('Due 8\u00a0Jan\u00a02027');
     expect(dueOf({}, NOW)).toBeUndefined();
   });
 

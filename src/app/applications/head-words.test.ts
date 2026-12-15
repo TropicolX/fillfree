@@ -43,7 +43,7 @@ describe('the Applications head’s words', () => {
       card('a2', [step('s2', 'Follow up about the role.', '2026-12-15')]),
     ];
     expect(nextWords(cards, NOW, 1, false, 'en-GB')).toBe(
-      'Next: Follow up about the role. Due 15 Dec.',
+      'Next: Follow up about the role. Due 15\u00a0Dec.',
     );
     expect(
       nextWords(
@@ -53,16 +53,16 @@ describe('the Applications head’s words', () => {
         false,
         'en-GB',
       ),
-    ).toBe('Next: Call the crewing office. Overdue since 12 Dec.');
+    ).toBe('Next: Call the crewing office. Overdue since 12\u00a0Dec.');
   });
 
   it('adds no stop after a step that ends in its own question or exclamation mark', () => {
     const asked = [card('a1', [step('s1', 'Ask about the salary?', '2026-12-15')])];
     expect(nextWords(asked, NOW, 1, false, 'en-GB')).toBe(
-      'Next: Ask about the salary? Due 15 Dec.',
+      'Next: Ask about the salary? Due 15\u00a0Dec.',
     );
     const said = [card('a1', [step('s1', 'Say thank you!', '2026-12-15')])];
-    expect(nextWords(said, NOW, 1, false, 'en-GB')).toBe('Next: Say thank you! Due 15 Dec.');
+    expect(nextWords(said, NOW, 1, false, 'en-GB')).toBe('Next: Say thank you! Due 15\u00a0Dec.');
   });
 
   it('cuts a long step at a word', () => {
@@ -71,7 +71,7 @@ describe('the Applications head’s words', () => {
       'they asked about';
     const said = nextWords([card('a1', [step('s1', long, '2026-12-16')])], NOW, 1, false, 'en-GB');
     expect(said).toBe(
-      'Next: Write to the crewing manager about the winter rota, the radar course and the… Due 16 Dec.',
+      'Next: Write to the crewing manager about the winter rota, the radar course and the… Due 16\u00a0Dec.',
     );
   });
 
@@ -87,7 +87,7 @@ describe('the Applications head’s words', () => {
   it('says the goal met first, before the step or what’s counted', () => {
     const cards = [card('a1', [step('s1', 'Book the medical check', '2026-12-16')])];
     expect(nextWords(cards, NOW, 1, true, 'en-GB')).toBe(
-      'Goal met. Next: Book the medical check. Due 16 Dec.',
+      'Goal met. Next: Book the medical check. Due 16\u00a0Dec.',
     );
     expect(nextWords([], NOW, 1, true, 'en-GB')).toBe(
       'Goal met. Counted from Monday, sent by fillfree or by you.',

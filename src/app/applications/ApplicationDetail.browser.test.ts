@@ -28,6 +28,8 @@ import type { Found } from './posting-people';
 import type { Site } from '../../research/site';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
+/** A day as the text matcher reads it, which takes its no-break spaces for spaces. */
+const spaced = (day: string) => day.replace(/\u00a0/g, ' ');
 
 /* An application's own page on the Applications page, over made-up applications. */
 
@@ -863,7 +865,7 @@ describe('what an application’s page says under its head', () => {
       .toHaveTextContent(
         [
           'What you told them',
-          `fillfree sent it on ${shortDay(SENT, NOW)}.`,
+          `fillfree sent it on ${spaced(shortDay(SENT, NOW))}.`,
           'Resume: Ada Okafor resume.pdf',
           'Cover letter: Ada Okafor letter.pdf',
           'Why Northwind?',
@@ -895,7 +897,7 @@ describe('what an application’s page says under its head', () => {
     await expect
       .element(part('What you told them'))
       .toHaveTextContent(
-        `What you told themYou sent it on ${shortDay(SENT, NOW)}.No answers were kept with it.`,
+        `What you told themYou sent it on ${spaced(shortDay(SENT, NOW))}.No answers were kept with it.`,
       );
   });
 

@@ -11,6 +11,8 @@ import { shortDay } from '../short-day';
 import { cardOf } from './board';
 import { DueSteps, forgetShownForAddress } from './DueSteps';
 import type { ApplicationChanges } from './application-changes';
+/** A day as the text matcher reads it, which takes its no-break spaces for spaces. */
+const spaced = (day: string) => day.replace(/\u00a0/g, ' ');
 
 /*
  * "Next steps" on the Applications page: the steps due across applications, over records kept in
@@ -141,7 +143,7 @@ describe('the next steps due across applications', () => {
 
     await expect
       .element(section().getByRole('listitem').first())
-      .toHaveTextContent(`Write to the captainOverdue since ${day(15)} · Deck Officer`);
+      .toHaveTextContent(`Write to the captainOverdue since ${spaced(day(15))} · Deck Officer`);
     expect(
       section()
         .getByRole('checkbox')

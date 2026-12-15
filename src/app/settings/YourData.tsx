@@ -14,6 +14,7 @@ import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import shell from '../shell.module.css';
 import styles from './your-data.module.css';
+import { asOne } from '../../lib/text';
 
 /** What settings' "Your data" asks of storage. */
 export interface DataServices {
@@ -58,13 +59,15 @@ const REFUSED: Readonly<Record<ImportProblem, Refused>> = {
   invalid: ERRORS.backupRead,
 };
 
-/** A backup's day, as people write one: "30 November 2026". */
+/** A backup's day, as people write one: "30 November 2026", said as one. */
 export const dayOf = (exportedAt: string, locale?: string): string =>
-  new Date(exportedAt).toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  asOne(
+    new Date(exportedAt).toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  );
 
 /**
  * A backup's file name, by the day it was made: "fillfree-backup-2026-11-30.json". The day is the

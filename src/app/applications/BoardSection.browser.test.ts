@@ -20,6 +20,8 @@ import type { Moving } from './board-moves';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
 import type { Lined } from './queue-view';
+/** A day as the text matcher reads it, which takes its no-break spaces for spaces. */
+const spaced = (day: string) => day.replace(/\u00a0/g, ' ');
 
 /* The tracker's board on the Applications page, over made-up applications. */
 
@@ -170,13 +172,15 @@ describe('the tracker’s board', () => {
     await expect
       .element(board.getByRole('grid', { name: 'Saved 1' }))
       .toHaveTextContent(
-        `BPHarbour PilotBrightwater PortsSaved ${shortDay(NOW - 11 * DAY, NOW)}Move`,
+        `BPHarbour PilotBrightwater PortsSaved ${spaced(shortDay(NOW - 11 * DAY, NOW))}Move`,
       );
     // A day of another year says its year.
     expect(shortDay(LAST_YEAR, NOW)).toContain('2025');
     await expect
       .element(board.getByRole('grid', { name: 'Screening 1' }))
-      .toHaveTextContent(`NFRoute AnalystNorthwind FreightApplied ${shortDay(LAST_YEAR, NOW)}Move`);
+      .toHaveTextContent(
+        `NFRoute AnalystNorthwind FreightApplied ${spaced(shortDay(LAST_YEAR, NOW))}Move`,
+      );
     // A stage with nothing at it is its well and its "0", and no card: it says "None yet".
     const offer = board.getByRole('grid', { name: 'Offer 0' });
     expect(offer.getByRole('link').elements()).toHaveLength(0);

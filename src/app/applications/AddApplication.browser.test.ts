@@ -22,6 +22,8 @@ import { boardView } from './board-view';
 import { dayOf } from './next-steps';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
+/** A day as the text matcher reads it, which takes its no-break spaces for spaces. */
+const spaced = (day: string) => day.replace(/\u00a0/g, ' ');
 
 /* "Add an application" on the Applications page, over a database of made-up applications. */
 
@@ -146,7 +148,7 @@ describe('adding an application by hand', () => {
     await expect
       .element(card)
       .toHaveTextContent(
-        `ILDeck OfficerIsland LinesApplied ${shortDay(Date.now(), Date.now())}Move`,
+        `ILDeck OfficerIsland LinesApplied ${spaced(shortDay(Date.now(), Date.now()))}Move`,
       );
     await expect.element(card).toHaveFocus();
     await expect.element(page.getByText('Added to Applied.')).toBeVisible();

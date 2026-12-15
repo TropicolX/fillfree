@@ -199,10 +199,10 @@ describe('settings’ “Usage”', () => {
     // Today's by its time; an earlier day's by its date too. A task with no words of its own
     // yet is shown as the log names it.
     expect(textsOf(latest())).toEqual([
-      '9:36 AMWrote what you’re looking for nextYour Gemini key\u00a0· Answered',
-      '9:35 AMWrote what you’re looking for nextYour Gemini key\u00a0· Too many requests just then',
-      'Nov 29, 9:37 AMFilled in what your resume left unclearFree AI with OpenRouter\u00a0· Out of allowance',
-      'Nov 27, 9:41 AMTailor resumeYour OpenAI key, removed\u00a0· The key or sign-in was refused',
+      '9:36\u00a0AMWrote what you’re looking for nextYour Gemini key\u00a0· Answered',
+      '9:35\u00a0AMWrote what you’re looking for nextYour Gemini key\u00a0· Too many requests just then',
+      'Nov\u00a029, 9:37\u00a0AMFilled in what your resume left unclearFree AI with OpenRouter\u00a0· Out of allowance',
+      'Nov\u00a027, 9:41\u00a0AMTailor resumeYour OpenAI key, removed\u00a0· The key or sign-in was refused',
     ]);
     // No "Show all" for a list that's all there.
     expect(section().getByRole('button').all()).toHaveLength(0);
@@ -280,7 +280,7 @@ describe('settings’ “Usage”', () => {
     expect(taskWords('fill resume gaps')).toBe('Filled in what your resume left unclear');
     expect(taskWords('apply')).toBe('Worked on an application');
     expect(taskWords('write a cover letter')).toBe('Write a cover letter');
-    expect(whenWords(NOW - 2 * MINUTE, NOW, 'en-US')).toBe('9:39 AM');
-    expect(whenWords(NOW - 10 * 60 * MINUTE, NOW, 'en-US')).toBe('Nov 29, 11:41 PM');
+    expect(whenWords(NOW - 2 * MINUTE, NOW, 'en-US')).toBe('9:39\u00a0AM');
+    expect(whenWords(NOW - 10 * 60 * MINUTE, NOW, 'en-US')).toBe('Nov\u00a029, 11:41\u00a0PM');
   });
 });

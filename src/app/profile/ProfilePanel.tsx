@@ -33,7 +33,7 @@ import {
 import { PointsField } from './PointsField';
 import { SkillsField } from './SkillsField';
 import styles from './profile-panel.module.css';
-import { DOT } from '../../lib/text';
+import { DOT, range } from '../../lib/text';
 
 /**
  * One part of an entry, such as its dates: why fillfree doubts it, the doubt's field, whether the
@@ -297,7 +297,7 @@ interface Entry {
 function whenOf(start: string | null, end: string | null, current = false): string {
   const to = current ? 'now' : end === null ? '' : dateOf(end);
   if (start === null) return to;
-  return to === '' ? dateOf(start) : `${dateOf(start)} to ${to}`;
+  return to === '' ? dateOf(start) : range(dateOf(start), to);
 }
 
 /**

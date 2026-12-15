@@ -297,7 +297,7 @@ describe('settings’ “Your data”', () => {
       .element(page.getByText('Restored the backup', { exact: false }))
       .toHaveTextContent('Restored the backup made on 28 November 2026.');
     expect(document.activeElement?.textContent).toBe('Your data');
-    expect(dayOf('2026-11-28T10:00:00.000Z', 'en-US')).toBe('November 28, 2026');
+    expect(dayOf('2026-11-28T10:00:00.000Z', 'en-US')).toBe('November\u00a028,\u00a02026');
 
     // Shown again after they've been elsewhere: not said again, and the keyboard is left alone.
     root?.unmount();

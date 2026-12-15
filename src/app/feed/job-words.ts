@@ -1,4 +1,5 @@
 import type { Pay, Workplace } from '../../jobs/facts';
+import { range } from '../../lib/text';
 
 /*
  * A job's facts as its detail says them: its pay, when it was posted and how it's worked.
@@ -33,7 +34,7 @@ function amount(value: number, currency: string): string {
 export function payWords({ currency, min, max, per }: Pay): string {
   const span = PER[per];
   if (min !== undefined && max !== undefined && min !== max) {
-    return `${amount(min, currency)} to ${amount(max, currency)} ${span}`;
+    return `${range(amount(min, currency), amount(max, currency))} ${span}`;
   }
   if (min !== undefined && max === undefined) return `From ${amount(min, currency)} ${span}`;
   if (min === undefined && max !== undefined) return `Up to ${amount(max, currency)} ${span}`;

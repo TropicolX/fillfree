@@ -8,13 +8,13 @@ describe('a job’s facts, as its detail says them', () => {
   it('says its pay with the currency plain, a range or one end of one, for its span', () => {
     expect(payWords({ currency: 'SEK', min: 42_000, max: 48_000, per: 'month' })).toBe(
       // A no-break space keeps the currency with its amount.
-      'SEK\u00a042,000 to SEK\u00a048,000 a month',
+      'SEK\u00a042,000\u00a0to\u00a0SEK\u00a048,000 a month',
     );
     expect(payWords({ currency: 'USD', min: 120_000, per: 'year' })).toBe('From US$120,000 a year');
     expect(payWords({ currency: 'GBP', max: 60_000, per: 'year' })).toBe('Up to £60,000 a year');
     expect(payWords({ currency: 'EUR', min: 45, max: 45, per: 'hour' })).toBe('€45 an hour');
     expect(payWords({ currency: 'CAD', min: 52.5, max: 60, per: 'hour' })).toBe(
-      'CA$52.50 to CA$60 an hour',
+      'CA$52.50\u00a0to\u00a0CA$60 an hour',
     );
   });
 
