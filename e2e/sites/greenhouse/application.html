@@ -18,7 +18,8 @@
       4700), after the one about the water, an open question no other posting asks; and on another
       (job 4800), two lists of the employer's own, which harbour and a licence; and on another
       (job 4900), a list asking years in this type of role; and on another (job 5100), a question
-      in German too short to tell its language. The employer,
+      in German too short to tell its language; and on another (job 5200), an open question whose
+      box takes 600 characters, with a rule in the line under it. The employer,
       the job and every question are made up, and so are the words and styles, but for the page's
       title, set out as the real one is, and the class names the page reader keys on. Tests serve it
       under the real hostname; nothing reaches the real site.
@@ -523,6 +524,21 @@
           id="question_4120"
           aria-required="true"
           aria-invalid="false"
+          data-controlled
+        ></textarea>
+      </div>
+      <!-- On one posting only (job 5200): a box with a limit, and a rule in the line under it. -->
+      <div class="field" data-posting="5200">
+        <label id="question_4122-label" for="question_4122"
+          >Tell us about a time you led a change in how your team worked.<span>*</span></label
+        >
+        <p id="question_4122-hint" class="hint">In three sentences or fewer, please.</p>
+        <textarea
+          id="question_4122"
+          maxlength="600"
+          aria-required="true"
+          aria-invalid="false"
+          aria-describedby="question_4122-hint"
           data-controlled
         ></textarea>
       </div>
