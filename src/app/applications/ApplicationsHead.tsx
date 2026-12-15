@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandBoard } from '../../ui/components/BrandBoard';
@@ -8,11 +8,13 @@ import type { Card } from './board';
 import { CSV_TYPES } from './csv-table';
 import { nextWords, sentWords } from './head-words';
 import { firstDayOf, sentInWeek } from './weekly-goal';
+import type { HeadGoal } from './WeeklyGoal';
 
 /*
  * The Applications page's head (DESIGN 7, "The Applications head"): how many applications were
- * sent this week, the soonest next step, and "Add an application" as the white pill with "Import a
- * CSV" after "or".
+ * sent this week, against the weekly goal where there's one, the soonest next step, and "Add an
+ * application" as the white pill, with "Import a CSV" and the goal's link after "or". The goal's
+ * form takes the ways' place while it's open.
  */
 
 /** What the head is about: the board while it's read, none at all, or every application. */
@@ -21,6 +23,7 @@ export type HeadShown = 'loading' | 'empty' | 'unread' | readonly Card[];
 export function ApplicationsHead({
   shown,
   now,
+  goal,
   onAdd,
   addButton,
   onImport,
@@ -28,6 +31,8 @@ export function ApplicationsHead({
 }: {
   shown: HeadShown;
   now: number;
+  /** The weekly goal, its link and its form; without it, the week is counted on its own. */
+  goal?: HeadGoal | undefined;
   /** Opens "Add an application". */
   onAdd?: (() => void) | undefined;
   /** "Add an application", for focus to go back to once one added is taken off again. */
@@ -39,10 +44,13 @@ export function ApplicationsHead({
 }) {
   const [firstDay] = useState(() => firstDayOf());
   const picture = <BrandBoard />;
-  if (shown === 'loading') return <PageHead title="Applications" counting picture={picture} />;
+  // The line waits for the goal too, so it doesn't change its words once it's read.
+  const target = goal === undefined ? 'off' : goal.goal;
+  if (shown === 'loading' || target === undefined)
+    return <PageHead title="Applications" counting picture={picture} />;
 
-  const ways =
-    onAdd === undefined && onImport === undefined ? undefined : (
+  const ways = (link?: ReactNode) =>
+    onAdd === undefined && onImport === undefined && link === undefined ? undefined : (
       <HeadWays
         main={
           onAdd !== undefined && (
@@ -55,18 +63,23 @@ export function ApplicationsHead({
             </Button>
           )
         }
-        {...(onImport === undefined
+        {...(onImport === undefined && link === undefined
           ? {}
           : {
               others: (
-                <FileTrigger acceptedFileTypes={CSV_TYPES} onSelect={onImport}>
-                  <Button
-                    variant="link"
-                    {...(importButton === undefined ? {} : { ref: importButton })}
-                  >
-                    Import a CSV
-                  </Button>
-                </FileTrigger>
+                <>
+                  {onImport !== undefined && (
+                    <FileTrigger acceptedFileTypes={CSV_TYPES} onSelect={onImport}>
+                      <Button
+                        variant="link"
+                        {...(importButton === undefined ? {} : { ref: importButton })}
+                      >
+                        Import a CSV
+                      </Button>
+                    </FileTrigger>
+                  )}
+                  {link}
+                </>
               ),
             })}
       />
@@ -84,29 +97,30 @@ export function ApplicationsHead({
         sentence="Every application fillfree helps with lands here, and you can add your own."
         picture={picture}
       >
-        {ways}
+        {ways()}
       </PageHead>
     );
   // The board can't be read: it says so in the body, and the head keeps only its ways.
   if (shown === 'unread')
     return (
       <PageHead title="Applications" picture={picture}>
-        {ways}
+        {ways()}
       </PageHead>
     );
+  const set = typeof target === 'number' ? target : null;
+  const sent = sentInWeek(shown, now, firstDay);
   return (
     <PageHead
       title="Applications"
       line={
         <>
-          <Highlighter size="step">{sentWords(sentInWeek(shown, now, firstDay))}</Highlighter> sent
-          this week.
+          <Highlighter size="step">{sentWords(sent, set)}</Highlighter> sent this week.
         </>
       }
-      sentence={nextWords(shown, now, firstDay)}
+      sentence={nextWords(shown, now, firstDay, set !== null && sent >= set)}
       picture={picture}
     >
-      {ways}
+      {goal?.form ?? ways(goal?.link)}
     </PageHead>
   );
 }

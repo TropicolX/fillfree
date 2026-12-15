@@ -388,7 +388,7 @@ test('the address a reminder of several steps opens starts the page at “Next s
   await expect(heading).toBeInViewport();
 });
 
-test('a weekly goal set at the head of the board counts this week’s sent, and is kept', async ({
+test('a weekly goal set in the page’s head counts this week’s sent, and is kept', async ({
   page,
   extensionId,
 }) => {
@@ -408,16 +408,17 @@ test('a weekly goal set at the head of the board counts this week’s sent, and 
   // Saved, not sent: not counted.
   await putRecord(page, 'fillfree', 'records', record('r6', { title: 'Harbour Pilot' }));
   await page.reload();
-  const board = page.getByRole('region', { name: /^Your applications/ });
+  const head = page.locator('main header').first();
+  await expect(head.getByText('1 sent this week.')).toBeVisible();
 
-  await board.getByRole('button', { name: 'Set a weekly goal' }).click();
+  await head.getByRole('button', { name: 'Set a weekly goal' }).click();
   await page.keyboard.type('5');
   await page.keyboard.press('Enter');
-  await expect(board.getByText('This week: 1 of 5 applications sent')).toBeVisible();
+  await expect(head.getByText('1 of 5 sent this week.')).toBeVisible();
   await expect.poll(() => storedSetting(page, 'weeklyGoal')).toBe(5);
 
   await page.reload();
-  await expect(board.getByText('This week: 1 of 5 applications sent')).toBeVisible();
+  await expect(head.getByText('1 of 5 sent this week.')).toBeVisible();
 });
 
 test('an application added by hand from the empty page is on the board, kept, and its page has its stage', async ({

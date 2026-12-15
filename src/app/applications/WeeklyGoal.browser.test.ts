@@ -8,10 +8,11 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { ApplicationsHead } from './ApplicationsHead';
 import type { Card } from './board';
-import { WeeklyGoal } from './WeeklyGoal';
+import { type GoalServices, useHeadGoal } from './WeeklyGoal';
 
-/* The weekly goal at the head of the board, over a stand-in for its setting. */
+/* The weekly goal in the Applications head, over a stand-in for its setting. */
 
 let root: Root | undefined;
 let restore: (() => void) | undefined;
@@ -46,9 +47,37 @@ const CARDS = [
   card('d', false, on(15)),
 ];
 
-/** The goal over `kept`, each keep asked kept in `keeps`, failing where `failing` says. */
-function show(kept: number | null | Error, { failing = false, cards = CARDS } = {}) {
+function Head({ services }: { services: GoalServices }) {
+  const goal = useHeadGoal(services);
+  return createElement(ApplicationsHead, {
+    shown: CARDS,
+    now: NOW,
+    goal,
+    onAdd: () => undefined,
+    onImport: () => undefined,
+  });
+}
+
+/**
+ * The head with the goal over `kept` (never read where it's "waiting"), each keep asked kept in
+ * `keeps`, failing where `failing` says.
+ */
+function show(kept: number | null | Error | 'waiting', { failing = false } = {}) {
   const keeps: (number | null)[] = [];
+  const services: GoalServices = {
+    read: () =>
+      kept === 'waiting'
+        ? new Promise(() => undefined)
+        : kept instanceof Error
+          ? Promise.reject(kept)
+          : Promise.resolve(kept),
+    keep: (goal) => {
+      keeps.push(goal);
+      return failing
+        ? Promise.reject(new Error('DatabaseClosedError: the database is closed'))
+        : Promise.resolve();
+    },
+  };
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -57,98 +86,87 @@ function show(kept: number | null | Error, { failing = false, cards = CARDS } = 
       createElement(
         ShownAt.Provider,
         { value: { step: 'applications' } },
-        createElement(WeeklyGoal, {
-          cards,
-          now: NOW,
-          read: () => (kept instanceof Error ? Promise.reject(kept) : Promise.resolve(kept)),
-          keep: (goal) => {
-            keeps.push(goal);
-            return failing
-              ? Promise.reject(new Error('DatabaseClosedError: the database is closed'))
-              : Promise.resolve();
-          },
-        }),
+        createElement(Head, { services }),
       ),
     );
   });
   return { keeps };
 }
 
-const field = () => page.getByRole('textbox', { name: 'Applications a week' });
+const head = () => page.getByRole('banner');
+const field = () => head().getByRole('textbox', { name: 'Applications a week' });
+const line = (words: string) => head().getByText(words, { exact: true });
+/** The head's sentence, the paragraph after its line. */
+const sentence = () => head().element().querySelectorAll('p')[1]?.textContent;
 const logs = () => {
   const logged: { level: LogLevel; message: string; details: unknown[] }[] = [];
   restore = setLogSink((level, message, details) => logged.push({ level, message, details }));
   return logged;
 };
 
-describe('the weekly goal', () => {
-  it('with none set, offers one, and sets it in the line’s place', async () => {
+describe('the weekly goal in the Applications head', () => {
+  it('with none set, offers one among the links, and sets it in place of the ways', async () => {
     const { keeps } = show(null);
 
-    await userEvent.click(page.getByRole('button', { name: 'Set a weekly goal' }));
+    await expect.element(line('2 sent this week.')).toBeVisible();
+    await userEvent.click(head().getByRole('button', { name: 'Set a weekly goal' }));
     await expect.element(field()).toHaveFocus();
     await expect
       .element(field())
       .toHaveAccessibleDescription('How many you’d like to send. You can change it any time.');
-    // Nothing to remove yet.
-    expect(page.getByRole('button', { name: 'Remove goal' }).elements()).toHaveLength(0);
+    // The form stands in the ways' place, with nothing to remove yet.
+    expect(head().getByRole('button', { name: 'Add an application' }).elements()).toHaveLength(0);
+    expect(head().getByRole('button', { name: 'Remove goal' }).elements()).toHaveLength(0);
     await userEvent.keyboard('10{Enter}');
 
-    await expect
-      .element(page.getByText('This week: 2 of 10 applications sent'))
-      .toBeInTheDocument();
+    await expect.element(line('2 of 10 sent this week.')).toBeVisible();
     expect(keeps).toEqual([10]);
-    await expect.element(page.getByRole('button', { name: 'Change' })).toHaveFocus();
+    await expect.element(head().getByRole('button', { name: 'Change the goal' })).toHaveFocus();
     expect(field().elements()).toHaveLength(0);
+    await expect.element(head().getByRole('button', { name: 'Add an application' })).toBeVisible();
   });
 
-  it('counts this week’s sent applications against it, the bar filled to the share', async () => {
+  it('counts this week’s sent applications against it, on the highlighter', async () => {
     show(10);
 
-    await expect
-      .element(page.getByText('This week: 2 of 10 applications sent'))
-      .toBeInTheDocument();
-    const fill = document.querySelector<HTMLElement>('[aria-hidden="true"] > div');
-    expect(fill?.style.inlineSize).toBe('20%');
-    expect(page.getByText(/Goal met/).elements()).toHaveLength(0);
+    await expect.element(line('2 of 10 sent this week.')).toBeVisible();
+    const marked = head().getByText('2 of 10', { exact: true }).element();
+    expect(getComputedStyle(marked).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(sentence()).not.toMatch(/Goal met/);
   });
 
-  it('says the goal met, with the tick, and past it, a full bar', async () => {
+  it('says the goal met at the start of the sentence, and past it', async () => {
     show(2);
 
-    await expect
-      .element(page.getByText('This week: 2 of 2 applications sent. Goal met.'))
-      .toBeInTheDocument();
-    expect(document.querySelectorAll('svg')).toHaveLength(1);
+    await expect.element(line('2 of 2 sent this week.')).toBeVisible();
+    expect(sentence()).toMatch(/^Goal met\. Counted from /);
     root?.unmount();
     show(1);
 
-    await expect
-      .element(page.getByText('This week: 2 of 1 application sent. Goal met.'))
-      .toBeInTheDocument();
-    const fill = document.querySelector<HTMLElement>('[aria-hidden="true"] > div');
-    expect(fill?.style.inlineSize).toBe('100%');
+    await expect.element(line('2 of 1 sent this week.')).toBeVisible();
+    expect(sentence()).toMatch(/^Goal met\. /);
   });
 
-  it('changes the goal, or removes it, from “Change”', async () => {
+  it('changes the goal, or removes it, from “Change the goal”', async () => {
     const { keeps } = show(10);
 
-    await userEvent.click(page.getByRole('button', { name: 'Change' }));
+    await userEvent.click(head().getByRole('button', { name: 'Change the goal' }));
     await expect.element(field()).toHaveValue('10');
     await userEvent.fill(field(), '5');
-    await userEvent.click(page.getByRole('button', { name: 'Save goal' }));
-    await expect.element(page.getByText('This week: 2 of 5 applications sent')).toBeInTheDocument();
+    await userEvent.click(head().getByRole('button', { name: 'Save goal' }));
+    await expect.element(line('2 of 5 sent this week.')).toBeVisible();
 
-    await userEvent.click(page.getByRole('button', { name: 'Change' }));
-    await userEvent.click(page.getByRole('button', { name: 'Remove goal' }));
-    await expect.element(page.getByRole('button', { name: 'Set a weekly goal' })).toHaveFocus();
+    await userEvent.click(head().getByRole('button', { name: 'Change the goal' }));
+    await userEvent.click(head().getByRole('button', { name: 'Remove goal' }));
+    await expect.element(head().getByRole('button', { name: 'Set a weekly goal' })).toHaveFocus();
+    await expect.element(line('2 sent this week.')).toBeVisible();
     expect(keeps).toEqual([5, null]);
   });
 
   it('says a number it can’t take under the field, and keeps nothing', async () => {
     const { keeps } = show(null);
 
-    await userEvent.click(page.getByRole('button', { name: 'Set a weekly goal' }));
+    await userEvent.click(head().getByRole('button', { name: 'Set a weekly goal' }));
     for (const wrong of ['0', '101', '2.5']) {
       await userEvent.fill(field(), wrong);
       await userEvent.keyboard('{Enter}');
@@ -164,20 +182,18 @@ describe('the weekly goal', () => {
       .toHaveAccessibleDescription('How many you’d like to send. You can change it any time.');
   });
 
-  it('leaves it as it was with Escape or “Cancel”, focus back on what opened it', async () => {
+  it('leaves it as it was with Escape or “Cancel”, focus back on the link', async () => {
     const { keeps } = show(10);
 
-    await userEvent.click(page.getByRole('button', { name: 'Change' }));
+    await userEvent.click(head().getByRole('button', { name: 'Change the goal' }));
     await userEvent.fill(field(), '40');
     await userEvent.keyboard('{Escape}');
-    await expect.element(page.getByRole('button', { name: 'Change' })).toHaveFocus();
-    await expect
-      .element(page.getByText('This week: 2 of 10 applications sent'))
-      .toBeInTheDocument();
+    await expect.element(head().getByRole('button', { name: 'Change the goal' })).toHaveFocus();
+    await expect.element(line('2 of 10 sent this week.')).toBeVisible();
 
-    await userEvent.click(page.getByRole('button', { name: 'Change' }));
-    await userEvent.click(page.getByRole('button', { name: 'Cancel' }));
-    await expect.element(page.getByRole('button', { name: 'Change' })).toHaveFocus();
+    await userEvent.click(head().getByRole('button', { name: 'Change the goal' }));
+    await userEvent.click(head().getByRole('button', { name: 'Cancel' }));
+    await expect.element(head().getByRole('button', { name: 'Change the goal' })).toHaveFocus();
     expect(keeps).toEqual([]);
   });
 
@@ -185,11 +201,11 @@ describe('the weekly goal', () => {
     const logged = logs();
     show(null, { failing: true });
 
-    await userEvent.click(page.getByRole('button', { name: 'Set a weekly goal' }));
+    await userEvent.click(head().getByRole('button', { name: 'Set a weekly goal' }));
     await userEvent.keyboard('10{Enter}');
 
     await expect
-      .element(page.getByRole('alert'))
+      .element(head().getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t save your goal. Try again.');
     await expectReportIt('E166', 'applications');
     await expect.element(field()).toHaveValue('10');
@@ -199,15 +215,28 @@ describe('the weekly goal', () => {
     expect(JSON.stringify(logged[0]?.details)).toMatch(/DatabaseClosed/);
   });
 
-  it('shows nothing where the goal can’t be read, with the cause logged', async () => {
+  it('counts the week on its own where the goal can’t be read, with the cause logged', async () => {
     const logged = logs();
     show(new Error('DatabaseClosedError: the database is closed'));
 
-    await expect
-      .poll(() => logged.map(({ message }) => message))
-      .toEqual(['Applications: the weekly goal couldn’t be read']);
-    // Settled: what the failed read shows is on the page by now.
+    await expect.element(line('2 sent this week.')).toBeVisible();
+    expect(logged.map(({ message }) => message)).toEqual([
+      'Applications: the weekly goal couldn’t be read',
+    ]);
+    expect(head().getByRole('button', { name: /goal/ }).elements()).toHaveLength(0);
+    await expect.element(head().getByRole('button', { name: 'Add an application' })).toBeVisible();
+  });
+
+  it('holds the line’s place while the goal is read', async () => {
+    show('waiting');
+
+    await expect.element(head().getByRole('heading', { name: 'Applications' })).toBeVisible();
+    // Settled: the line would be on the page by now.
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(document.body.textContent).toBe('');
+    expect(
+      head()
+        .getByText(/sent this week/)
+        .elements(),
+    ).toHaveLength(0);
   });
 });

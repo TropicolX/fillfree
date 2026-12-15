@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { firstDayOf, goalOf, goalShare, goalWords, sentInWeek, weekOf } from './weekly-goal';
+import { firstDayOf, goalOf, sentInWeek, weekOf } from './weekly-goal';
 
-/* The weekly goal's week, its count of applications sent, and its words. */
+/* The weekly goal's week, its count of applications sent, and the goal as typed. */
 
 const at = (date: number, hours = 12, minutes = 0, month = 11, year = 2026) =>
   new Date(year, month, date, hours, minutes).getTime();
@@ -68,19 +68,6 @@ describe('the weekly goal', () => {
     // From Sunday the 13th, the 13th's counts and the 20th's is next week's.
     expect(sentInWeek(cards, at(16), SUNDAY)).toBe(3);
     expect(sentInWeek([], at(16), MONDAY)).toBe(0);
-  });
-
-  it('says the week plainly, and the goal met once it is', () => {
-    expect(goalWords(3, 10)).toBe('This week: 3 of 10 applications sent');
-    expect(goalWords(0, 1)).toBe('This week: 0 of 1 application sent');
-    expect(goalWords(10, 10)).toBe('This week: 10 of 10 applications sent. Goal met.');
-    expect(goalWords(12, 10)).toBe('This week: 12 of 10 applications sent. Goal met.');
-  });
-
-  it('fills the bar to the share sent, and no further', () => {
-    expect(goalShare(0, 10)).toBe(0);
-    expect(goalShare(3, 10)).toBe(0.3);
-    expect(goalShare(12, 10)).toBe(1);
   });
 
   it('takes a whole number from 1 to 100 as the goal', () => {
