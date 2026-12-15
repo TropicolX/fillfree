@@ -19,6 +19,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  history.replaceState(null, '', location.pathname + location.search);
 });
 
 const story = (id: string, label: string, kinds: string[], hidden = false) =>
@@ -218,6 +219,12 @@ describe('the common questions the stories cover', () => {
     await expect
       .element(themeRow('A mistake'))
       .toHaveTextContent('A mistakeNext1 private storyTell one');
+
+    // A story opened from its card and back: that's no way in ending, so nothing fills in again.
+    await themeRow('Taking the lead').getByRole('link').click();
+    await page.getByRole('link', { name: 'Back to your stories' }).click();
+    await expect.element(covering(4)).toBeVisible();
+    expect(segments(4)).not.toContain('done filling');
   });
 
   it('keeps nothing where it’s left, with focus back on its “Tell one”', async () => {
