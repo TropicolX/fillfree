@@ -998,12 +998,12 @@ describe('an application’s interviews on its page', () => {
       )
       .toEqual(['Next steps', 'Interviews', 'Notes', 'Contacts', 'What you told them', 'History']);
     expect(cards()).toEqual([
-      `Tomorrow · ${timeWords(TOMORROW.start, TOMORROW.end, NOW)}` +
+      `Tomorrow ${timeWords(TOMORROW.start, TOMORROW.end, NOW)}` +
         'Northwind Freight: Fleet Planner interview' +
         'Northwind House, 4 Quay Street' +
         'With Ama Mensah and 1 other' +
         'Join the call',
-      `In 3 days · ${timeWords(PANEL.start, PANEL.end, NOW)}` +
+      `In 3 days ${timeWords(PANEL.start, PANEL.end, NOW)}` +
         'Panel with the planning team' +
         'With 3 people' +
         'Join the call',
@@ -1049,7 +1049,7 @@ describe('an application’s interviews on its page', () => {
 
     await expect.element(part('Interviews').getByText('Phone screen')).toBeVisible();
     expect(cards()).toEqual([
-      `Today · ${timeWords(on.start, on.end, NOW)}Second roundJoin the call`,
+      `Today ${timeWords(on.start, on.end, NOW)}Second roundJoin the call`,
       `${timeWords(over.start, over.end, NOW)}Phone screen`,
     ]);
     await expect

@@ -623,6 +623,20 @@
   font: var(--type-body-strong);
 }
 
+/* How soon, before the day: later ones quiet. */
+.soon {
+  margin-inline-end: var(--space-1);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* Today or tomorrow, on the highlighter, a little heavier, as the next thing to do. */
+.soonNext {
+  margin-inline-end: var(--space-1);
+  font: var(--type-small);
+  font-weight: 600;
+}
+
 /* On the Interviews page, the application it's on, opening its page. */
 .interviewApplication {
   color: inherit;

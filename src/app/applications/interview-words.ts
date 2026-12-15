@@ -17,14 +17,24 @@ const DAY = 86_400_000;
 
 const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 
+/** Whole days from today to its day, by their own days. */
+const daysTo = (start: number, now: number) =>
+  // Rounded, as a day the clocks change on is an hour short or long.
+  Math.round((midnight(start) - midnight(now)) / DAY);
+
 /** How soon it is, by their own days: "Today", "Tomorrow", "In 3 days"; nothing once it's past. */
 export function soonWords(start: number, now: number): string | undefined {
-  // Rounded, as a day the clocks change on is an hour short or long.
-  const days = Math.round((midnight(start) - midnight(now)) / DAY);
+  const days = daysTo(start, now);
   if (days < 0) return undefined;
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
   return `In ${days} days`;
+}
+
+/** Whether it's today or tomorrow, the next thing to get ready for. */
+export function isNext(start: number, now: number): boolean {
+  const days = daysTo(start, now);
+  return days === 0 || days === 1;
 }
 
 /**

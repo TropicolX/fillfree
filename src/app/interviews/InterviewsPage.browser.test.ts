@@ -206,15 +206,15 @@ describe('the Interviews page', () => {
         .getByRole('region')
         .elements()
         .map((each) => each.querySelector('h2')?.textContent),
-    ).toEqual(['Coming up', 'Past']);
+    ).toEqual(['Coming up 2', 'Past 2']);
     expect(cards('Coming up')).toEqual([
-      `Tomorrow · ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}` +
+      `Tomorrow ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}` +
         'Fleet Planner · Northwind Freight' +
         'Northwind Freight: Fleet Planner interview' +
         'With Ama Mensah' +
         'Join the call' +
         'Get ready',
-      `In 4 days · ${timeWords(LATER.interview.start, LATER.interview.end, NOW)}` +
+      `In 4 days ${timeWords(LATER.interview.start, LATER.interview.end, NOW)}` +
         'Harbour Pilot' +
         'Pilotage assessment' +
         'Brightwater pilot station' +
@@ -232,6 +232,34 @@ describe('the Interviews page', () => {
         'How did it go?Went wellNot sureWent badly' +
         'What to remember (optional)Saved as you type.',
     ]);
+  });
+
+  it('puts today’s and tomorrow’s day on the highlighter, later ones quiet, and counts each part', async () => {
+    show(
+      fixed({
+        listed: [LAST_WEEK, LATER, TOMORROW, YESTERDAY],
+        unplaced: [],
+        applications: [],
+        calendars: 1,
+      }),
+    );
+
+    const coming = part('Coming up');
+    await expect.element(coming).toBeVisible();
+    const clear = 'rgba(0, 0, 0, 0)';
+    const tomorrow = coming.getByText('Tomorrow', { exact: true });
+    expect(getComputedStyle(tomorrow.element()).backgroundColor).not.toBe(clear);
+    const later = coming.getByText('In 4 days', { exact: true });
+    expect(getComputedStyle(later.element()).backgroundColor).toBe(clear);
+    // Quieter than the day and time after it.
+    const when = later.element().parentElement;
+    if (when === null) throw new Error('no line');
+    expect(getComputedStyle(later.element()).color).not.toBe(getComputedStyle(when).color);
+    // Each part's count on its chip, read with its heading.
+    await expect.element(coming.getByRole('heading')).toHaveTextContent('Coming up 2');
+    await expect.element(part('Past').getByRole('heading')).toHaveTextContent('Past 2');
+    const count = coming.getByRole('heading').getByText('2', { exact: true });
+    expect(getComputedStyle(count.element()).backgroundColor).not.toBe(clear);
   });
 
   it('opens each application’s page from its name, and each call in a new tab', async () => {
@@ -490,14 +518,14 @@ describe('“Not on your board”', () => {
         .getByRole('region')
         .elements()
         .map((each) => each.querySelector('h2')?.textContent),
-    ).toEqual(['Coming up', 'Past', 'Not on your board']);
+    ).toEqual(['Coming up 1', 'Past 1', 'Not on your board 3']);
     expect(cards('Not on your board')).toEqual([
-      `In 2 days · ${timeWords(SCREEN.start, SCREEN.end, NOW)}` +
+      `In 2 days ${timeWords(SCREEN.start, SCREEN.end, NOW)}` +
         'Phone screen' +
         'With 2 people' +
         'Join the call' +
         'Not an interview',
-      `In 6 days · ${timeWords(PANEL.start, PANEL.end, NOW)}` +
+      `In 6 days ${timeWords(PANEL.start, PANEL.end, NOW)}` +
         'Panel interview' +
         'Harbourline offices' +
         'Not an interview',
@@ -544,7 +572,7 @@ describe('“Not on your board”', () => {
     await notOne('Phone screen').click();
 
     await expect.element(part('Not on your board')).not.toBeInTheDocument();
-    await expect.element(page.getByRole('heading', { name: 'Past' })).toHaveFocus();
+    await expect.element(part('Past').getByRole('heading')).toHaveFocus();
   });
 
   it('gives the focus to the head’s heading where the last thing on the page is dismissed, and only then', async () => {
@@ -983,7 +1011,7 @@ describe('“Change application”', () => {
     await changeOf('Northwind Freight: Fleet Planner interview').click();
     await page.getByRole('option', { name: 'Harbour Pilot' }).click();
 
-    await expect.element(page.getByRole('heading', { name: 'Past' })).toHaveFocus();
+    await expect.element(part('Past').getByRole('heading')).toHaveFocus();
     expect(choose).toHaveBeenCalledWith('tomorrow', 'a2');
     expect(toasts().elements()).toHaveLength(0);
   });
