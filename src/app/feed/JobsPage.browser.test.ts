@@ -194,8 +194,9 @@ describe('the feed’s page', () => {
     const greenhouse = rows().first().getByRole('link', { name: 'Greenhouse' });
     await expect.element(greenhouse).toHaveAttribute('href', both.listing);
     await expect.element(greenhouse).toHaveAttribute('target', '_blank');
+    // A board whose name alone reads as a promise of remote work says what it is.
     await expect
-      .element(rows().first().getByRole('link', { name: 'Remote OK' }))
+      .element(rows().first().getByRole('link', { name: 'Remote OK (job board)', exact: true }))
       .toHaveAttribute('href', 'https://remoteok.com/remote-jobs/9');
     // Looking at it is seeing it, as it was when read: the rail's count goes.
     expect(seen()).toBe(1);
@@ -888,7 +889,9 @@ describe('a job’s detail', () => {
       .element(article())
       .toMatchTextContent(/SEK\s42,000 to SEK\s48,000 a month · Posted 3 days ago/);
     await expect
-      .element(article().getByRole('link', { name: 'See it on Remote OK' }))
+      .element(
+        article().getByRole('link', { name: 'See it on Remote OK (job board)', exact: true }),
+      )
       .toHaveAttribute('href', 'https://remoteok.com/1200');
     await expect.element(article().getByRole('link', { name: 'See it on Lever' })).toBeVisible();
     // Nothing of the list behind it.
@@ -916,6 +919,31 @@ describe('a job’s detail', () => {
     await expect
       .element(article().getByRole('link', { name: 'See it on careers.northwind.example' }))
       .toHaveAttribute('href', 'https://careers.northwind.example/jobs/12');
+  });
+
+  it('says what a board is where its name alone reads as a promise, and the search keeps its name', async () => {
+    const found = job(1, 100, {
+      title: 'Harbour Pilot',
+      source: 'remote-ok',
+      sourceId: '7',
+      listing: 'https://remoteok.com/remote-jobs/7',
+    });
+    history.replaceState(null, '', '#/jobs/j1');
+    show(() => Promise.resolve([found]));
+
+    await expect
+      .element(article())
+      .toMatchTextContent(/^Back to jobsFound on Remote OK \(job board\)Harbour Pilot/);
+    await expect
+      .element(article().getByRole('link', { name: 'See it on Remote OK (job board)' }))
+      .toHaveAttribute('href', 'https://remoteok.com/remote-jobs/7');
+
+    // "Found on" says what its names are, so its choice is the board's own name, as saved.
+    await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
+    await userEvent.click(page.getByRole('search').getByRole('button', { name: /Found on/ }));
+    await expect
+      .element(page.getByRole('option', { name: 'Remote OK (1)', exact: true }))
+      .toBeVisible();
   });
 
   it('keeps the search in its address, and back finds the list searched', async () => {

@@ -3,7 +3,7 @@ import { findPlantedInstructions } from '../../ai/planted-instructions';
 import type { PostingPart } from '../../boards/description';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import { listedName } from '../../feed/names';
+import { foundOnName } from '../../feed/names';
 import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
@@ -151,7 +151,7 @@ export function JobDetail({
         <>
           <header className={styles['detailHeading']}>
             <div className={styles['named']}>
-              <span className={styles['eyebrow']}>Found on {listedName(job)}</span>
+              <span className={styles['eyebrow']}>Found on {foundOnName(job)}</span>
               <h2 id={named} ref={heading} tabIndex={-1} className={styles['detailTitle']}>
                 {job.title}
               </h2>
@@ -220,7 +220,7 @@ export function JobDetail({
                   rel="noreferrer"
                   className={styles['listing']}
                 >
-                  See it on {listedName(listed)}
+                  See it on {foundOnName(listed)}
                 </a>
               </li>
             ))}

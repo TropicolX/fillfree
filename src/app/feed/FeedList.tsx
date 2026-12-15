@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { listedName } from '../../feed/names';
+import { foundOnName } from '../../feed/names';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -143,7 +143,7 @@ export function FeedList({
                     rel="noreferrer"
                     className={styles['source']}
                   >
-                    {listedName(listed)}
+                    {foundOnName(listed)}
                   </a>
                 ))}
               </p>

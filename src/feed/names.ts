@@ -32,3 +32,20 @@ function siteOf(address: string): string {
  */
 export const listedName = ({ source, listing }: { source: string; listing: string }): string =>
   source === SAVED_FROM_PAGE ? siteOf(listing) : sourceName(source);
+
+/**
+ * A board's name where, beside a job, it would read as something said of the job: "Remote OK"
+ * reads as a promise that working remotely is fine. Its own name still comes first, as its terms
+ * ask it to be named.
+ */
+const SAID_AS: Readonly<Record<string, string>> = {
+  'remote-ok': 'Remote OK (job board)',
+};
+
+/**
+ * Where a listing was found, as a job says it ("Found on …", "See it on …", the row's link):
+ * `listedName`, with what the board is where its name alone could be taken for something else.
+ * The search's "Found on" keeps `listedName`, as its pill already says what the names are.
+ */
+export const foundOnName = (listed: { source: string; listing: string }): string =>
+  SAID_AS[listed.source] ?? listedName(listed);
