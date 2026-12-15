@@ -1,4 +1,3 @@
-import type { Ref } from 'react';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandMonth } from '../../ui/components/BrandMonth';
 import { Button, ButtonLink } from '../../ui/components/Button';
@@ -35,15 +34,12 @@ export function InterviewsHead({
   shown,
   now,
   onReady,
-  readyButton,
 }: {
   /** The interviews while they're read, when they can't be, or what's read. */
   shown: 'loading' | 'unread' | HeadRead;
   now: number;
   /** Opens the next one's "Get ready". */
   onReady: () => void;
-  /** "Get ready for it", for focus to come back to. */
-  readyButton?: Ref<HTMLButtonElement>;
 }) {
   const picture = <BrandMonth />;
   if (shown === 'loading') return <PageHead title="Interviews" counting picture={picture} />;
@@ -60,11 +56,7 @@ export function InterviewsHead({
     next !== undefined ? (
       <HeadWays
         main={
-          <Button
-            variant="cta"
-            onPress={onReady}
-            {...(readyButton === undefined ? {} : { ref: readyButton })}
-          >
+          <Button variant="cta" onPress={onReady}>
             Get ready for it
           </Button>
         }
