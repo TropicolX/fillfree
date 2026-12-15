@@ -237,14 +237,15 @@ export function StoriesPage({
             ) : (
               <ul ref={list} className={styles['list']}>
                 {kept.map((entry) => {
-                  const { id, title, meta } = storyRow(entry);
+                  const { id, title, meta, on } = storyRow(entry);
                   return (
-                    <li key={id} className={styles['row']}>
+                    <li key={id}>
                       <a className={styles['open']} href={hrefOf('stories', id)}>
                         <span className={styles['text']}>
                           <span className={styles['story']}>{title}</span>
                           {meta !== '' && <span className={styles['meta']}>{meta}</span>}
                         </span>
+                        {on !== '' && <span className={styles['on']}>{on}</span>}
                         <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M9.5 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
