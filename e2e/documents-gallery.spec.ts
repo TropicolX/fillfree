@@ -95,11 +95,14 @@ for (const scheme of SCHEMES) {
 
     await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents`);
     await page.reload();
-    await expect(page.getByText(/^Plain · (A4|Letter) · \d+ pages?$/u)).toBeVisible();
+    // The page's head says how many pages it runs to, and the template it's set in.
+    await expect(page.getByText(/^\d+ pages? to send\.$/u)).toBeVisible();
     await shoot('resume');
     for (const id of TEMPLATE_IDS) {
       await page.getByRole('radiogroup', { name: 'Template' }).getByText(named(id)).click();
-      await expect(page.getByText(new RegExp(`^${named(id)} · `, 'u'))).toBeVisible();
+      await expect(
+        page.getByText(new RegExp(`^Your profile as a resume, in ${named(id)} on `, 'u')),
+      ).toBeVisible();
       await shootSheet(`resume-${id}`);
     }
 
