@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAVED_FROM_PAGE } from '../jobs/job';
 import { feedSources } from './feed';
-import { listedName, sourceName } from './names';
+import { foundOnName, listedName, sourceName } from './names';
 import { STARTER_EMPLOYERS } from './starter';
 
 /* Each source's name, as the feed shows it beside a job. */
@@ -34,6 +34,29 @@ describe('where a listing was found', () => {
     ).toBe('linkedin.com');
     expect(
       listedName({ source: SAVED_FROM_PAGE, listing: 'https://careers.northwind.example/jobs/12' }),
+    ).toBe('careers.northwind.example');
+  });
+});
+
+describe('where a job says it was found', () => {
+  it('says what a board is where its name alone reads as something said of the job', () => {
+    expect(
+      foundOnName({ source: 'remote-ok', listing: 'https://remoteok.com/remote-jobs/1' }),
+    ).toBe('Remote OK (job board)');
+  });
+
+  it('is where the listing was found for every other source, and a saved job’s site', () => {
+    expect(foundOnName({ source: 'lever', listing: 'https://jobs.lever.co/practice/1' })).toBe(
+      'Lever',
+    );
+    expect(
+      foundOnName({ source: 'hacker-news', listing: 'https://news.ycombinator.com/item?id=1' }),
+    ).toBe('Hacker News');
+    expect(
+      foundOnName({
+        source: SAVED_FROM_PAGE,
+        listing: 'https://careers.northwind.example/jobs/12',
+      }),
     ).toBe('careers.northwind.example');
   });
 });
