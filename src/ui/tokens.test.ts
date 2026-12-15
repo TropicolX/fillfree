@@ -155,6 +155,10 @@ const PAIRS: [string, string, number][] = [
   ['--attention-title', '--attention', TEXT],
   ['--attention-caption', '--attention', TEXT],
   ['--focus', '--attention', NON_TEXT],
+  // The extensions menu drawn on “pin it”: its heading, fillfree’s row, and what pins it.
+  ['--panel-muted', '--pin-menu', TEXT],
+  ['--panel-text', '--pin-menu', TEXT],
+  ['--accent', '--pin-menu', NON_TEXT],
   ['--panel', '--panel-text', TEXT],
   ['--focus-on-inverse', '--panel-text', NON_TEXT],
   // The practice run's made-up employer's page, and fillfree's marks on it.
