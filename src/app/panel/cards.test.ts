@@ -267,8 +267,14 @@ describe('the cards for what a form leaves', () => {
   });
 
   it('asks a date or a month in the browser’s own picker, and keeps a date with a time for the page', () => {
+    const picker = field('When can you start a new role?', {
+      kind: 'date',
+      limits: { inputType: 'text', format: 'MM/DD/YYYY' },
+    });
     const asks = cardsFor([
       yours(field('When did you last sail?', { kind: 'date', limits: { inputType: 'date' } })),
+      // A site's date picker too: its box for words takes the day as the picker writes one.
+      yours(picker),
       yours(field('Graduation month', { kind: 'month', limits: { inputType: 'month' } })),
       yours(field('Interview slot', { kind: 'date', limits: { inputType: 'datetime-local' } })),
       yours(field('Which week suits you?', { kind: 'date', limits: { inputType: 'week' } })),
@@ -276,8 +282,10 @@ describe('the cards for what a form leaves', () => {
 
     expect(asks).toEqual([
       ['When did you last sail?', { with: 'words', lines: 'one', type: 'date' }],
+      ['When can you start a new role?', { with: 'words', lines: 'one', type: 'date' }],
       ['Graduation month', { with: 'words', lines: 'one', type: 'month' }],
     ]);
+    expect(fitOf(yours(picker), '2027-01-15')).toMatchObject({ text: '01/15/2027' });
   });
 
   it('asks for a file the form wants, of the kinds it says it takes, and says of the resume where fillfree has none', () => {

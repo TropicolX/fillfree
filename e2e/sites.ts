@@ -313,6 +313,18 @@ export async function panelBeside(
 /** The card the side panel asks a question in. */
 export const cardIn = (panel: Page) => panel.getByRole('region', { name: /^One for you/ });
 
+/**
+ * The day a number of days on, in the page's own time, as a date picker writes it: 01/15/2027.
+ * Read in the page, so a test that sets the browser's time zone gets the day there.
+ */
+export const daysOn = (page: Page, days: number): Promise<string> =>
+  page.evaluate((ahead) => {
+    const at = new Date();
+    at.setDate(at.getDate() + ahead);
+    const pad = (number: number) => String(number).padStart(2, '0');
+    return `${pad(at.getMonth() + 1)}/${pad(at.getDate())}/${String(at.getFullYear())}`;
+  }, days);
+
 /** Whether fillfree's layer is on the page, ringing its fields: a bare div at its end, its root closed. */
 export const ringed = (job: Page) =>
   job.evaluate(() => {

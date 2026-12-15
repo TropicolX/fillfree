@@ -169,9 +169,13 @@ export function askFor(step: Step, typed: boolean): Ask | undefined {
   }
   const type = WORDS[field.kind];
   if (type === undefined) return undefined;
-  // A date field of the browser's own kind: a time, a week or a date with a time is read as a
-  // date, and takes none of a date's forms.
-  if (field.kind === 'date' && (field.limits.inputType ?? 'date') !== 'date') return undefined;
+  // A time, a week or a date with a time is read as a date, and takes none of a date's forms.
+  if (
+    field.kind === 'date' &&
+    ['time', 'week', 'datetime-local'].includes(field.limits.inputType ?? '')
+  ) {
+    return undefined;
+  }
   const longest = field.limits.maxLength;
   return {
     with: 'words',

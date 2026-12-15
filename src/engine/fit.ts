@@ -225,7 +225,10 @@ export function fit(field: Field, value: string): Fit | undefined {
     return undefined;
   }
   if (field.kind === 'date' || field.kind === 'month') {
-    const written = field.kind === 'date' ? asDate(text) : asMonth(text);
+    // A date picker's box for words takes a day as the picker writes one.
+    const typed = field.limits.inputType === 'text' ? field.limits.format : undefined;
+    const native = field.kind === 'date' ? asDate(text) : asMonth(text);
+    const written = typed === undefined ? native : asFormatted(text, typed);
     return written !== undefined && withinLimits(field, written.text)
       ? { kind: 'text', ...written }
       : undefined;

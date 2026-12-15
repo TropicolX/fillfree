@@ -235,6 +235,21 @@ describe('a start date and a salary from saved answers', () => {
     ).toBeUndefined();
   });
 
+  it('writes the day in a box for words that asks for a date, as it asks', () => {
+    // A date picker's box, as Ashby asks when someone can start: it keeps only a day it reads.
+    const picker = asked('When can you start a new role?', [], {
+      kind: 'date',
+      limits: { inputType: 'text', format: 'MM/DD/YYYY' },
+    });
+    expect(start(picker, starting('two-weeks'))).toBe('03/24/2026');
+    expect(start(picker, starting('date', '2026-05-04'))).toBe('05/04/2026');
+    // A plain box whose placeholder says how a date is written.
+    const written = (format: string) =>
+      asked('Earliest start', [], { kind: 'text', limits: { format } });
+    expect(start(written('DD/MM/YYYY'), starting('month'))).toBe('10/04/2026');
+    expect(start(written('MM/YYYY'), starting('now'))).toBe('03/2026');
+  });
+
   it('picks the option that says it, and writes the words in a text field', () => {
     const notice = asked('Notice period', [
       'Immediately',

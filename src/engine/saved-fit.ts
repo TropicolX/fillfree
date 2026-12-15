@@ -34,13 +34,14 @@ const STARTS: Readonly<Partial<Record<StartAnswer['choice'], RegExp>>> = {
   month: /\b(1|one) month\b|\b(30|31) days\b|\b(4|four) weeks\b/,
 };
 
-/**
- * A start fitted to its field: the day in a date or month field, the option that says it in a
- * list, or the words they chose in a text field. A day they picked has no option to say it.
- */
 /** An option that compares rather than says a time: "More than 2 weeks", "Less than 1 month". */
 const COMPARES = /\b(more|over|longer|greater|beyond|less|under|fewer|shorter|after|at least)\b/;
 
+/**
+ * A start fitted to its field: the day in a date or month field or a box for words that asks
+ * for a date, the option that says it in a list, or the words they chose in a text field. A day
+ * they picked has no option to say it.
+ */
 function startFit(field: Field, answer: StartAnswer, today: Date): Fit | undefined {
   if (field.locked) return undefined;
   // A day they picked that has since passed is no answer now: they're asked.
@@ -57,7 +58,8 @@ function startFit(field: Field, answer: StartAnswer, today: Date): Fit | undefin
     const option = optionSaying(field, says, says);
     return option === undefined ? undefined : { kind: 'option', option, sure: true };
   }
-  return fit(field, answerWords(answer));
+  // A box for words whose placeholder says how to write a date ("MM/DD/YYYY") takes the day.
+  return fit(field, field.limits.format === undefined ? answerWords(answer) : day);
 }
 
 /**

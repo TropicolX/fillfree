@@ -107,6 +107,17 @@ describe('fitting a value to its field', () => {
     expect(fit(field({ limits: { format: 'MM/YYYY', maxLength: 5 } }), '2021-04')).toBeUndefined();
   });
 
+  it('writes a date into a date picker’s box for words as the picker writes one, never as words', () => {
+    const picker = field({ kind: 'date', limits: { inputType: 'text', format: 'MM/DD/YYYY' } });
+    expect(fit(picker, '2027-01-15')).toEqual({ kind: 'text', text: '01/15/2027', sure: true });
+    expect(fit(picker, '2027-01')).toEqual({ kind: 'text', text: '01/01/2027', sure: false });
+    // Words the picker can't read as a day aren't typed: it would drop them.
+    expect(fit(picker, 'In a month')).toBeUndefined();
+    // The browser's own date field takes its own form, whatever its placeholder says.
+    const native = field({ kind: 'date', limits: { inputType: 'date', format: 'MM/DD/YYYY' } });
+    expect(fit(native, '2027-01-15')).toEqual({ kind: 'text', text: '2027-01-15', sure: true });
+  });
+
   it('writes a month as a month field takes it', () => {
     const month = field({ kind: 'month' });
     expect(fit(month, '2017-06')).toEqual({ kind: 'text', text: '2017-06', sure: true });
