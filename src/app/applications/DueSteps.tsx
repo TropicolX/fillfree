@@ -10,6 +10,7 @@ import type { ApplicationChanges } from './application-changes';
 import type { Card } from './board';
 import { applicationWords, DUE_SHOWN, dueAcross, type DueStep } from './due-steps';
 import { dueOf } from './next-steps';
+import { StepDay } from './StepDay';
 import steps from './application.module.css';
 import board from './board.module.css';
 import styles from './due-steps.module.css';
@@ -202,11 +203,7 @@ function DueRow({
         <span className={steps['stepWords']}>{step.words}</span>
       </Checkbox>
       <p className={styles['about']}>
-        {day !== undefined && (
-          <span id={dayId} className={day.overdue ? steps['overdue'] : undefined}>
-            {day.words}
-          </span>
-        )}
+        {day !== undefined && <StepDay id={dayId} day={day} />}
         <span aria-hidden="true"> · </span>
         <a className={styles['application']} href={hrefOf('applications', application.id)}>
           {applicationWords(application)}

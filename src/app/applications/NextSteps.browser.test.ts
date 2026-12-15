@@ -43,6 +43,8 @@ afterEach(() => {
 const NOW = new Date(2026, 11, 12, 14, 0).getTime();
 const HOUR = 60 * 60 * 1000;
 const day = (date: number) => shortDay(new Date(2026, 11, date).getTime(), NOW);
+/** A background with nothing painted. */
+const CLEAR = 'rgba(0, 0, 0, 0)';
 
 const step = (id: string, words: string, over: Partial<Step> = {}): Step => ({
   id,
@@ -195,8 +197,10 @@ describe('an application’s next steps', () => {
       .toHaveAccessibleDescription(`Due ${day(18)}`);
     const overdue = page.getByText(`Overdue since ${day(10)}`);
     await expect.element(box('Send a thank-you note')).not.toBeChecked();
-    expect(getComputedStyle(overdue.element()).color).not.toBe(
-      getComputedStyle(page.getByText(`Due ${day(18)}`).element()).color,
+    // Past its day, the next thing to do: on the highlighter, and a later day isn't.
+    expect(getComputedStyle(overdue.element()).backgroundColor).not.toBe(CLEAR);
+    expect(getComputedStyle(page.getByText(`Due ${day(18)}`).element()).backgroundColor).toBe(
+      CLEAR,
     );
 
     const toggle = page.getByRole('button', { name: 'Show done steps (1)' });

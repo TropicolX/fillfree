@@ -259,10 +259,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Past its day and not done: the words say so as well as the colour. */
-.overdue {
-  color: var(--error-text);
+/* Due today or past and not done: on the highlighter, a little heavier, as the next thing to do. */
+.dayNext {
   font: var(--type-small);
+  font-weight: 600;
 }
 
 .done {

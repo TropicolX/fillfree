@@ -29,6 +29,8 @@ afterEach(() => {
 const NOW = new Date(2026, 11, 16, 10).getTime();
 /** A day in December as the page writes it, in the browser's own language. */
 const day = (date: number) => shortDay(new Date(2026, 11, date).getTime(), NOW);
+/** A background with nothing painted. */
+const CLEAR = 'rgba(0, 0, 0, 0)';
 
 const record = (id: string, over: Partial<ApplicationRecord>): ApplicationRecord => ({
   id,
@@ -150,6 +152,12 @@ describe('the next steps due across applications', () => {
       .element(box('Write to the captain'))
       .toHaveAccessibleDescription(`Overdue since ${day(15)}`);
     await expect.element(box('Post the signed form')).toHaveAccessibleDescription(`Due ${day(18)}`);
+    // Today's and past days are the next thing to do: on the highlighter; a later one isn't.
+    const fill = (words: string) =>
+      getComputedStyle(section().getByText(words, { exact: true }).element()).backgroundColor;
+    expect(fill(`Overdue since ${day(15)}`)).not.toBe(CLEAR);
+    expect(fill(`Due ${day(16)}`)).not.toBe(CLEAR);
+    expect(fill(`Due ${day(18)}`)).toBe(CLEAR);
     await expect
       .element(section().getByRole('link', { name: 'Harbour Pilot · Practice Studio' }))
       .toHaveAttribute('href', '#/applications/a');
