@@ -51,13 +51,35 @@
 }
 
 .entry {
+  /* A dot and the room either side of it, as much as a highlight's overhang and the reference's
+     4 pixels past it need, so a part takes the same room highlighted, fixed or plain. */
+  --dot-room: calc(var(--space-2) * 2 + var(--space-1));
+
   overflow-wrap: anywhere;
 }
 
+/*
+ * A line of parts. Each part has a dot's room before it, so the line starts that room to the left
+ * of the row, and clips it: a part that starts a line has its dot cut away, and the line before it
+ * ends on its last word, never on a dot. The clip leaves room on the other three sides for a
+ * highlight's overhang and a focus ring.
+ */
+.line {
+  display: block;
+  margin-inline-start: calc(var(--dot-room) * -1);
+  clip-path: inset(
+    calc(var(--space-1-5) * -1) calc(var(--space-1-5) * -1) calc(var(--space-1-5) * -1)
+      calc(var(--dot-room) - var(--space-1-5))
+  );
+}
+
 /* One part of an entry, kept whole on its line: a line breaks between parts, never inside one,
-   so a phone number or a date stays together. */
+   so a phone number or a date stays together. A part too long for a line wraps inside its own
+   room, clear of the dot's. */
 .part {
+  position: relative;
   display: inline-block;
+  padding-inline-start: var(--dot-room);
 }
 
 /* Prose, as the summary's start is, runs on over lines as text does: its first line lines up with
@@ -66,11 +88,19 @@
   display: inline;
 }
 
-/* Room enough either side for a highlight's overhang beside it and the reference's 4 pixels
-   past it, so a part takes the same room highlighted, fixed or plain, and a line never changes
-   width as a highlight comes or goes. */
+/* "fixed" and "Edit" after a line's last word. A line may break before a button whatever text
+   comes before it, so they start with a word joiner, which no line breaks before, and this doesn't
+   wrap after it. */
+.holds {
+  white-space: nowrap;
+}
+
+/* The dot, in the middle of its room. */
 .dot {
-  margin: 0 var(--space-2);
+  position: absolute;
+  inset-inline-start: 0;
+  width: var(--dot-room);
+  text-align: center;
 }
 
 /* What fillfree doubts: on the highlighter, standing a little proud of the line, as the

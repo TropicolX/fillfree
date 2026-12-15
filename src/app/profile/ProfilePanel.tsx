@@ -317,6 +317,9 @@ const standsOut = (entry: Entry) =>
   entry.fixed === true ||
   entry.parts.some((part) => part.doubt !== undefined || part.fixed === true);
 
+/** U+2060, the word joiner: no line breaks either side of it, and it takes no room. */
+const JOINER = '\u2060';
+
 /**
  * An entry's parts, a dot between them, each kept whole on a line, so a phone number never breaks;
  * prose runs on over lines, so its first line is the row's and "Edit" follows its last word.
@@ -370,10 +373,47 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
   // With more than one reason on a line, each starts with what it's about, so none is matched to
   // its highlight by order alone.
   const named = reasons.size > 1;
-  return (
+  const fixedShown = entry.fixed === true || parts.some(({ fixed }) => fixed);
+  const editShown =
+    fixing !== undefined &&
+    reasons.size === 0 &&
+    entry.field !== undefined &&
+    fixFieldsFor(entry.field) !== undefined;
+  // What follows the line's last word: "fixed" and "Edit", kept on its line, never one alone.
+  const tail = (fixedShown || editShown) && (
+    <span className={styles['holds']}>
+      {JOINER}
+      {fixedShown && (
+        <Fixed
+          landing={entry.landing === true || parts.some(({ landing }) => landing)}
+          added={
+            (entry.fixed === true && entry.added === true) ||
+            parts.some(({ fixed, added }) => fixed === true && added === true)
+          }
+        />
+      )}
+      {fixing && editShown && entry.field !== undefined && (
+        <AriaButton
+          className={styles['fix']}
+          data-edit={entry.field}
+          // Each "Edit" says what it edits, for those who move from button to button.
+          aria-label={`Edit ${entry.name ?? 'this'}`}
+          onPress={() => {
+            if (entry.field !== undefined) fixing.start(entry.field);
+          }}
+        >
+          Edit
+        </AriaButton>
+      )}
+    </span>
+  );
+  const line = (
     <>
       {parts.map(({ text, doubt, fixed, plain, landing, prose }, index) => (
         <span key={index} className={prose ? styles['prose'] : styles['part']}>
+          {/* The dot starts the part after it, in room the line's clip cuts away at a line's
+              start, so a wrapped line neither starts nor ends with one. */}
+          {index > 0 && <span className={styles['dot']}>·</span>}
           {/* What was edited or added with no doubt on it had no highlight, so it keeps no
               highlight's room, and none wipes. */}
           <span
@@ -387,35 +427,20 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
           >
             {text}
           </span>
-          {/* The dot ends the part before it, so a wrapped line never starts with one. */}
-          {index < parts.length - 1 && <span className={styles['dot']}>·</span>}
+          {index === parts.length - 1 && tail}
         </span>
       ))}
-      {(entry.fixed === true || parts.some(({ fixed }) => fixed)) && (
-        <Fixed
-          landing={entry.landing === true || parts.some(({ landing }) => landing)}
-          added={
-            (entry.fixed === true && entry.added === true) ||
-            parts.some(({ fixed, added }) => fixed === true && added === true)
-          }
-        />
+      {parts.length === 0 && tail}
+    </>
+  );
+  return (
+    <>
+      {/* Prose runs on from the row's edge, so only a line of parts is drawn in its dots' room. */}
+      {parts.some(({ prose }) => prose === true) ? (
+        line
+      ) : (
+        <span className={styles['line']}>{line}</span>
       )}
-      {fixing &&
-        reasons.size === 0 &&
-        entry.field !== undefined &&
-        fixFieldsFor(entry.field) !== undefined && (
-          <AriaButton
-            className={styles['fix']}
-            data-edit={entry.field}
-            // Each "Edit" says what it edits, for those who move from button to button.
-            aria-label={`Edit ${entry.name ?? 'this'}`}
-            onPress={() => {
-              if (entry.field !== undefined) fixing.start(entry.field);
-            }}
-          >
-            Edit
-          </AriaButton>
-        )}
       {reasons.size > 0 && (
         <span className={styles['reasons']}>
           {[...reasons].map(([doubt, field]) => (

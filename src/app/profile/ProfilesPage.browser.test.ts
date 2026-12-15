@@ -221,6 +221,27 @@ const headText = () => document.querySelector('header')?.textContent;
 /** The head's line, saying how many lines are left to check. */
 const headLine = (words: string) => page.getByText(words, { exact: true });
 
+/** Every letter, figure and dot in an element, each with its box on the page. */
+function glyphsIn(element: HTMLElement) {
+  const glyphs: { box: DOMRect; dot: boolean; node: Node }[] = [];
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const text = node.textContent ?? '';
+    for (let at = 0; at < text.length; at += 1) {
+      if (/\s/u.test(text.charAt(at))) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      glyphs.push({ box: range.getBoundingClientRect(), dot: text.charAt(at) === '·', node });
+    }
+  }
+  return glyphs;
+}
+
+/** Whether two boxes sit on one line of text. */
+const onOneLine = (one: DOMRect, other: DOMRect) =>
+  Math.abs(one.top + one.height / 2 - (other.top + other.height / 2)) < 4;
+
 describe('the Profiles page', () => {
   it('shows the profile in use, says in its head how much is left to check, and keeps a fix', async () => {
     const profile = services();
@@ -296,6 +317,59 @@ describe('the Profiles page', () => {
       .toBeVisible();
     await expect.element(page.getByText('Tides', { exact: true })).toBeVisible();
     expect(page.getByRole('button', { name: /more$/ }).elements()).toHaveLength(0);
+  });
+
+  it('breaks a line between parts with no dot at either end, and keeps “Edit” with the last part', async () => {
+    const long = Profile.parse({
+      ...linnea,
+      contact: {
+        fullName: 'Linnea Haverkamp',
+        email: 'linnea.haverkamp@example.com',
+        phone: '+1 555 0100 200',
+        location: { city: 'Portland', region: 'OR' },
+      },
+      // One unbroken word, which a line can't break inside before it must.
+      links: [{ id: 'link-1', kind: 'github', url: 'github.com/linnea-haverkamp-harbour-pilot' }],
+    });
+    show(services({ profile: long, unsure: [] }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deckhand, Northwind' }))
+      .toBeVisible();
+    const entries = [...document.querySelectorAll<HTMLElement>('[data-entry]')];
+    expect(entries.length).toBeGreaterThan(3);
+    expect(entries.some((entry) => entry.querySelector('[data-edit^="links."]'))).toBe(true);
+
+    // Every width a line can wrap at, from narrower than a part to wider than the row needs.
+    for (let width = 160; width <= 560; width += 4) {
+      for (const entry of entries) entry.style.width = `${String(width)}px`;
+      for (const entry of entries) {
+        const left = entry.getBoundingClientRect().left;
+        // What's cut away left of the row isn't seen.
+        const shown = glyphsIn(entry).filter(({ box }) => box.right > left + 0.5);
+        const words = shown.filter(({ dot }) => !dot);
+        for (const { box } of shown.filter(({ dot }) => dot)) {
+          const beside = words.filter((word) => onOneLine(word.box, box));
+          const where = `at ${String(width)}px, in “${entry.textContent}”`;
+          expect(
+            beside.some((word) => word.box.right <= box.left),
+            `a dot starts a line ${where}`,
+          ).toBe(true);
+          expect(
+            beside.some((word) => word.box.left >= box.right),
+            `a dot ends a line ${where}`,
+          ).toBe(true);
+        }
+        const edit = entry.querySelector('[data-edit]');
+        if (edit === null) continue;
+        const own = edit.getBoundingClientRect();
+        expect(
+          words.some(
+            ({ box, node }) => !edit.contains(node) && onOneLine(box, own) && box.right <= own.left,
+          ),
+          `“Edit” is alone on its line at ${String(width)}px, in “${entry.textContent}”`,
+        ).toBe(true);
+      }
+    }
   });
 
   it('adds a role at the end of its list, kept at its Done, with focus on its Edit', async () => {
