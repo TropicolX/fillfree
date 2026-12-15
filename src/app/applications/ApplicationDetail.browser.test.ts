@@ -361,6 +361,25 @@ describe('an application’s page', () => {
     expect(document.activeElement).toBe(held);
   });
 
+  it('holds the head’s shape while it’s read, so nothing under it moves once it is', async () => {
+    const reading = changing<Reading>(undefined);
+    show({ application: () => reading.live });
+    location.hash = '#/applications/a1';
+
+    await expect
+      .element(page.getByRole('heading', { level: 2, name: 'Loading the application' }))
+      .toBeVisible();
+    const head = () => document.querySelector('article header')?.getBoundingClientRect().height;
+    const held = head();
+
+    reading.set({ record: PLANNER, job: JOB });
+
+    await expect
+      .element(page.getByRole('heading', { level: 2, name: 'Fleet Planner' }))
+      .toBeVisible();
+    expect(head()).toBe(held);
+  });
+
   it('says so where there’s no application at its address, with the way back', async () => {
     location.hash = '#/applications/gone';
     show();

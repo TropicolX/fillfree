@@ -38,10 +38,17 @@
   font: var(--type-body);
 }
 
+/* While it's read, its lines take the head's own places, so nothing under it moves once it is. */
 .loading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: contents;
+}
+
+/* "Move", while it's read: a still shape the pill's height, in the skeletons' colour. */
+.wayLoading {
+  width: calc(var(--target) * 2);
+  height: var(--target);
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
 }
 
 /* Where it stands, a little apart from who it's for. */

@@ -115,7 +115,7 @@ export function ApplicationDetail({
               {reading === undefined ? (
                 <>
                   <VisuallyHidden>Loading the application</VisuallyHidden>
-                  <Skeleton type="body" width="medium" />
+                  <Skeleton type="title" width="medium" />
                 </>
               ) : reading === 'gone' ? (
                 'That application isn’t here'
@@ -124,9 +124,15 @@ export function ApplicationDetail({
               )}
             </h2>
             {reading === undefined ? (
+              // The head's shape, line for line: who it's for, where it stands, and its ways.
               <div className={styles['loading']} aria-hidden="true">
-                <Skeleton type="small" width="long" />
-                <Skeleton type="body" width="short" />
+                <Skeleton type="body" width="long" />
+                <div className={styles['where']}>
+                  <Skeleton type="body" width="short" />
+                </div>
+                <div className={styles['ways']}>
+                  <span className={styles['wayLoading']} />
+                </div>
               </div>
             ) : reading === 'gone' ? (
               <p className={styles['none']}>It may have been deleted.</p>
