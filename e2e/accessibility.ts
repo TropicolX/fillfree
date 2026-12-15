@@ -110,12 +110,17 @@ async function measured(page: Page, selector: string): Promise<string | null> {
         range.selectNodeContents(node);
         lines.push(...Array.from(range.getClientRects()));
       }
+      // Everything is hit for the look, as above: a ground or a layer that takes no clicks is
+      // drawn all the same.
+      const hittable = document.createElement('style');
+      hittable.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+      document.head.append(hittable);
+      const stacks = lines.map((line) =>
+        document.elementsFromPoint(line.left + line.width / 2, line.top + line.height / 2),
+      );
+      hittable.remove();
       let ground: Element | undefined;
-      for (const line of lines) {
-        const stack = document.elementsFromPoint(
-          line.left + line.width / 2,
-          line.top + line.height / 2,
-        );
+      for (const stack of stacks) {
         const under = stack.find((on) => {
           const [, , , alpha = '1'] = getComputedStyle(on).backgroundColor.match(/[\d.]+/gu) ?? [];
           return Number(alpha) > 0 || getComputedStyle(on).backgroundImage !== 'none';
@@ -133,16 +138,21 @@ async function measured(page: Page, selector: string): Promise<string | null> {
       if (Number(groundAlpha) < 1 || getComputedStyle(ground).backgroundImage !== 'none') {
         return null;
       }
+      // Nothing fades, filters or blends it, its ground included, anywhere up the page; nothing
+      // draws over its letters or its ground up to that ground.
+      let past = false;
       for (let on: Element | null = element; on !== null; on = on.parentElement) {
         const own = getComputedStyle(on);
         if (Number(own.opacity) < 1 || own.filter !== 'none' || own.mixBlendMode !== 'normal') {
           return null;
         }
-        for (const part of ['::before', '::after']) {
-          const { content } = getComputedStyle(on, part);
-          if (content !== 'none' && content !== 'normal') return null;
+        if (!past) {
+          for (const part of ['::before', '::after']) {
+            const { content } = getComputedStyle(on, part);
+            if (content !== 'none' && content !== 'normal') return null;
+          }
         }
-        if (on === ground) break;
+        if (on === ground) past = true;
       }
       return { text: style.color, ground: getComputedStyle(ground).backgroundColor };
     })();

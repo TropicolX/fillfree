@@ -7,18 +7,22 @@ import { expect, test } from './fixtures';
  * Each page is made up here, its colours chosen either side of 4.5:1.
  */
 
-/** A two-line caption in a footer pinned over rows, so its lines lie over different rows. */
-const pinned = (colour: string) => `<!doctype html>
+/**
+ * A two-line caption in a footer pinned over rows, so its lines lie over different rows and axe
+ * can't tell its contrast; with more style where a case needs it.
+ */
+const pinned = (colour: string, more = '') => `<!doctype html>
 <html lang="en">
 <title>Made up</title>
 <style>
   body { margin: 0; font-family: sans-serif; background: #fff; }
-  .row { height: 9px; font-size: 8px; color: #111; }
+  .row { height: 9px; }
   footer { position: sticky; bottom: 0; padding: 8px; background: #fff; }
   .caption { width: 140px; margin: 0; color: ${colour}; font-size: 10px; font-weight: 300; }
+  ${more}
 </style>
 <main>
-  ${Array.from({ length: 120 }, (_, at) => `<div class="row">row ${String(at)}</div>`).join('')}
+  ${'<div class="row"></div>'.repeat(120)}
   <footer><p class="caption">It fills what it knows, and stops before it submits.</p></footer>
 </main>`;
 
@@ -51,5 +55,53 @@ test('text on a ground a pseudo-element draws is still measured from its pixels,
   .card p { margin: 0; color: #888; font-size: 16px; }
 </style>
 <div class="card"><p>Ground drawn by its card.</p></div>`);
+  expect(await violations(page)).toEqual([expect.stringMatching(/^color-contrast/u)]);
+});
+
+/** A page of one card's words, in the colours and styles given. */
+const card = (style: string, more = '') => `<!doctype html>
+<html lang="en">
+<title>Made up</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #fff; }
+  .card { position: relative; width: 240px; padding: 16px; background: #fff; }
+  .card p { margin: 0; font-size: 16px; }
+  ${style}
+</style>
+<section><div class="card"><p>Words on the card.</p>${more}</div></section>`;
+
+test('text on a ground that takes no clicks is held to that ground, not the one under it', async ({
+  page,
+}) => {
+  // Dark on white, but 2.2:1 on its own grey, which takes no clicks; a clear layer over it, also
+  // taking none, is what leaves axe unable to tell.
+  await page.setContent(
+    card(
+      `.card { background: #888; pointer-events: none; } .card p { color: #555; }
+      .over { position: absolute; inset: 0; pointer-events: none; }`,
+      '<div class="over"></div>',
+    ),
+  );
+  expect(await violations(page)).toEqual([expect.stringMatching(/^color-contrast/u)]);
+});
+
+test('text under a see-through layer that takes no clicks is still measured as it’s drawn, and caught', async ({
+  page,
+}) => {
+  await page.setContent(
+    card(
+      `.card p { color: #333; }
+      .fade { position: absolute; inset: 0; background: rgb(255 255 255 / 75%); pointer-events: none; }`,
+      '<div class="fade"></div>',
+    ),
+  );
+  expect(await violations(page)).toEqual([expect.stringMatching(/^color-contrast/u)]);
+});
+
+test('text faded with its ground, by what holds them both, is still measured as it’s drawn, and caught', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 400 });
+  await page.setContent(pinned('#333', 'body { background: #000; } main { opacity: 0.4; }'));
   expect(await violations(page)).toEqual([expect.stringMatching(/^color-contrast/u)]);
 });
