@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../ui/tokens.css';
 import '../ui/base.css';
+import { PageHead } from '../app/PageHead';
 import { ROUTES, type Route } from '../app/router';
 import { Shell } from '../app/Shell';
 import { AppDb } from '../storage/db';
@@ -51,6 +52,8 @@ async function withSent(count: number) {
 function show(ask: ReturnType<typeof railAsk>) {
   location.hash = '#/applications';
   const pages = Object.fromEntries(ROUTES.map((each) => [each, null])) as Record<Route, ReactNode>;
+  // Applications draws its own head, and with it the page's heading.
+  pages.applications = createElement(PageHead, { title: 'Applications', counting: true });
   const host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
