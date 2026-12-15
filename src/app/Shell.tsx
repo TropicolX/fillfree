@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { AskCard } from '../asks/AskCard';
 import type { RailAsk } from '../asks/rail-ask';
@@ -52,9 +59,23 @@ export function Shell({
     opened.current = true;
   }, [route]);
 
+  // A page that draws its own heading draws it anew as it changes (loading, then its list), so
+  // the one that had the focus hands it to the next, rather than leaving it on the page's body.
+  const handedOn = useRef(false);
+  const attach = useCallback((element: HTMLHeadingElement | null) => {
+    if (element === null) {
+      handedOn.current = heading.current !== null && document.activeElement === heading.current;
+      heading.current = null;
+      return;
+    }
+    heading.current = element;
+    if (handedOn.current) element.focus({ preventScroll: true });
+    handedOn.current = false;
+  }, []);
+
   const frame = useMemo<PageFrame>(
-    () => ({ heading, notice: route === 'jobs' ? notice : undefined }),
-    [route, notice],
+    () => ({ heading: attach, notice: route === 'jobs' ? notice : undefined }),
+    [attach, route, notice],
   );
 
   // A page's errors report it as their step: a card or SayIt can't know which page it's on.

@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, type ReactNode, type Ref } from 'react';
 import styles from './page-head.module.css';
 
 /*
@@ -9,8 +9,11 @@ import styles from './page-head.module.css';
 
 /** What the dashboard gives a page that draws its own head. */
 export interface PageFrame {
-  /** The page's heading, which the dashboard focuses after a move and from "Skip to the page". */
-  heading: RefObject<HTMLHeadingElement | null>;
+  /**
+   * The page's heading, which the dashboard focuses after a move and from "Skip to the page", and
+   * which hands its focus on to the heading drawn in its place.
+   */
+  heading: Ref<HTMLHeadingElement>;
   /** What the dashboard shows at the top of the page's body, where something is due. */
   notice?: ReactNode;
 }
