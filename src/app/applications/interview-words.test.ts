@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contact } from '../../tracker/record';
-import { soonWords, timeWords, webAddress, withWords } from './interview-words';
+import { isNext, soonWords, timeWords, webAddress, withWords } from './interview-words';
 
 /* How an interview's card says when it is, how to get there and who's in it. */
 
@@ -32,6 +32,16 @@ describe('how soon an interview is', () => {
     process.env['TZ'] = 'Europe/London';
     expect(soonWords(at(30, 10, 0, 2), at(28, 23, 30, 2))).toBe('In 2 days');
     expect(soonWords(at(26, 0, 30, 9), at(24, 23, 30, 9))).toBe('In 2 days');
+  });
+});
+
+describe('whether an interview is next', () => {
+  it('is today and tomorrow, by their own days', () => {
+    expect(isNext(at(15, 8), NOW)).toBe(true);
+    expect(isNext(at(16, 23, 30), NOW)).toBe(true);
+    expect(isNext(at(17, 0, 15), NOW)).toBe(false);
+    expect(isNext(at(16, 0, 15), at(15, 23, 50))).toBe(true);
+    expect(isNext(at(14, 10), NOW)).toBe(false);
   });
 });
 

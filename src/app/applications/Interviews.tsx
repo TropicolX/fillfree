@@ -1,6 +1,7 @@
 import { type ReactNode, useId, useState } from 'react';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { Contact } from '../../tracker/record';
+import { Highlighter } from '../../ui/components/Brand';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { hrefOf } from '../router';
 import type { Card } from './board';
@@ -8,7 +9,7 @@ import { applicationWords } from './due-steps';
 import { readySteps, readyWords } from './get-ready';
 import { type Checklist, GetReady, type Ready, readyFor } from './GetReady';
 import { type AfterIt, HowItWent } from './HowItWent';
-import { soonWords, timeWords, webAddress, withWords } from './interview-words';
+import { isNext, soonWords, timeWords, webAddress, withWords } from './interview-words';
 import styles from './application.module.css';
 
 /*
@@ -146,7 +147,7 @@ export function InterviewCard({
   return (
     <li className={styles['interview']} data-interview={uid}>
       <p id={when} className={styles['interviewWhen']}>
-        {soon === undefined ? '' : `${soon} · `}
+        {soon !== undefined && <Soon words={soon} next={isNext(start, now)} />}
         {timeWords(start, end, now)}
       </p>
       {application !== undefined && (
@@ -172,5 +173,19 @@ export function InterviewCard({
       )}
       {open && readying !== undefined && <GetReady id={steps} steps={given} ready={readying} />}
     </li>
+  );
+}
+
+/**
+ * How soon, before the day (DESIGN 7, "The Interviews head", step (b)): "Today" and "Tomorrow" on
+ * the highlighter, as yellow is the next thing to do, and "In 3 days" in the muted small type.
+ */
+function Soon({ words, next }: { words: string; next: boolean }) {
+  return (
+    <>
+      <span className={next ? styles['soonNext'] : styles['soon']}>
+        {next ? <Highlighter size="label">{words}</Highlighter> : words}
+      </span>{' '}
+    </>
   );
 }

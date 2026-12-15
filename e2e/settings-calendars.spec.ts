@@ -174,7 +174,7 @@ test('an interview found as a calendar is added shows on its application’s pag
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
   const card = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText('In 7 days · ');
+  await expect(card).toContainText('In 7 days ');
   await expect(card).toContainText('Deck officer interview, Harbourline');
   await expect(card).toContainText('With Ato Kwarteng');
   await expect(card.getByRole('link', { name: 'Join the call' })).toHaveAttribute(
@@ -238,7 +238,7 @@ test('the Interviews page asks for a calendar, opens Settings at it, and lists w
   await page.getByRole('link', { name: 'Interviews' }).click();
   const card = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText('In 7 days · ');
+  await expect(card).toContainText('In 7 days ');
   await expect(card).toContainText('Deck officer interview, Harbourline');
   await card.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
   await expect(page.getByRole('article', { name: 'Deck Officer' })).toBeVisible();
@@ -274,7 +274,7 @@ test('the Interviews page reads a calendar not read in ten minutes as it opens',
 
   // Read just now, as it was added: left as it is.
   await interviews.click();
-  await expect(card).toContainText('In 7 days · ');
+  await expect(card).toContainText('In 7 days ');
   await page.getByRole('link', { name: 'Settings' }).click();
   // Last read eleven minutes ago.
   const kept = (await readStore(page, 'fillfree', 'settings', 'calendars')) as {
@@ -287,7 +287,7 @@ test('the Interviews page reads a calendar not read in ten minutes as it opens',
   });
   await interviews.click();
 
-  await expect(card).toContainText('In 8 days · ');
+  await expect(card).toContainText('In 8 days ');
 });
 
 /** The calendar with an event that says it's an interview and names no company. */
@@ -351,7 +351,7 @@ test('an event whose title says it’s an interview, on no application, shows un
   await page.getByRole('link', { name: 'Interviews' }).click();
   const off = page.getByRole('region', { name: 'Not on your board' });
   await expect(off.getByRole('listitem')).toHaveCount(1);
-  await expect(off.getByRole('listitem')).toContainText('In 8 days · ');
+  await expect(off.getByRole('listitem')).toContainText('In 8 days ');
   await expect(off.getByRole('listitem')).toContainText('Phone screen');
   await expect(page.getByRole('region', { name: 'Coming up' }).getByRole('listitem')).toHaveCount(
     1,

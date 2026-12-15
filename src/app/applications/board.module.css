@@ -71,19 +71,6 @@
   scroll-margin-inline: calc(var(--space-3) + var(--focus-room));
 }
 
-/* How many cards are in it, on a small tinted chip after its name. */
-.columnCount {
-  display: inline-block;
-  margin-inline-start: var(--space-1);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--upcoming-segment);
-  color: var(--panel-muted);
-  font: var(--type-small);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 /* A column with no cards says so, quietly, where a card would be. */
 .none {
   margin: 0;

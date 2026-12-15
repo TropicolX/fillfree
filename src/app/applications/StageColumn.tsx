@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef } from 'react';
 import { GridList, isTextDropItem, useDragAndDrop } from 'react-aria-components';
 import type { Stage } from '../../tracker/record';
+import { CountChip } from '../../ui/components/CountChip';
 import { type Card, type Column, STAGE_NAMES } from './board';
 import { BoardCard, CardFace } from './BoardCard';
 import styles from './board.module.css';
@@ -79,8 +80,7 @@ export function StageColumn({
   return (
     <div ref={column} className={styles['column']}>
       <h3 id={heading} ref={title} className={styles['columnTitle']}>
-        {STAGE_NAMES[stage]}{' '}
-        <span className={styles['columnCount']}>{cards.length.toLocaleString()}</span>
+        {STAGE_NAMES[stage]} <CountChip count={cards.length} />
       </h3>
       <GridList
         aria-labelledby={heading}
