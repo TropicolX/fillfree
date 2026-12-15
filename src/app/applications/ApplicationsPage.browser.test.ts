@@ -1055,6 +1055,32 @@ describe('the Applications page', () => {
       );
   });
 
+  it('sets a ready row’s files apart from answers under them, and adds no room where none follow', async () => {
+    const ready = { state: 'paused', why: 'ready-to-submit' } as const;
+    const resume = [{ kind: 'resume' as const, name: 'alex-rivera.pdf' }];
+    show([
+      {
+        ...queued('1', 'Harbour Pilot', ready),
+        answers: [{ question: 'Why Northwind?', answer: 'The routes.', came: { from: 'new' } }],
+        documents: resume,
+      },
+      { ...queued('2', 'Dock Scheduler', ready), answers: [], documents: resume },
+    ]);
+
+    const rows = page.getByRole('listitem');
+    await expect
+      .element(rows.nth(1))
+      .toHaveTextContent(
+        'Dock SchedulerNorthwind FreightEvery answer is in. Check it, then submit it yourself.Resume: alex-rivera.pdfI sent itSkip it',
+      );
+    const roomUnder = (row: number) => {
+      const line = rows.nth(row).getByText('Resume: alex-rivera.pdf').element();
+      return getComputedStyle(line.parentElement ?? line).marginBottom;
+    };
+    expect(roomUnder(0)).not.toBe('0px');
+    expect(roomUnder(1)).toBe('0px');
+  });
+
   it('offers no Start with nothing up next', async () => {
     show([queued('1', 'Fleet Planner', { state: 'paused', why: 'bot-check' })]);
     await expect.element(page.getByRole('region', { name: 'Applying for you' })).toBeVisible();
