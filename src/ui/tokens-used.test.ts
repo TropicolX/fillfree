@@ -14,6 +14,7 @@ const SRC = resolve(import.meta.dirname, '..');
 /** Names the page sets as it runs, not in a stylesheet, each with who sets it. */
 const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--trigger-width': 'React Aria, on a popover, as wide as the button that opened it',
+  '--fit': 'FitScore, on a row’s bar, as far as its fill runs',
 };
 
 /** Every stylesheet under `src`. */
