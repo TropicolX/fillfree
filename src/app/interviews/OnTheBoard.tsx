@@ -28,6 +28,8 @@ export function OnTheBoard({
   onMove,
   onClose,
   changes,
+  readyOpen,
+  onReadyOpen,
 }: {
   title: string;
   /** In the order they're shown. */
@@ -45,6 +47,10 @@ export function OnTheBoard({
   onClose: () => void;
   /** What changes a card: its "Get ready", and how it went. */
   changes: CardChanges;
+  /** The cards whose "Get ready" is open, by their interviews' ids. */
+  readyOpen: ReadonlySet<string>;
+  /** A card's "Get ready" opened or closed from its own toggle. */
+  onReadyOpen: (uid: string, open: boolean) => void;
 }) {
   const named = useId();
   return (
@@ -74,6 +80,10 @@ export function OnTheBoard({
                 changes,
               )}
               afterIt={changes}
+              readyOpen={readyOpen.has(interview.uid)}
+              onReadyOpen={(open) => {
+                onReadyOpen(interview.uid, open);
+              }}
               choice={
                 changing === interview.uid && (
                   <div className={parts['interviewChoice']}>

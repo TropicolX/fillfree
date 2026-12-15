@@ -85,6 +85,8 @@ export function InterviewCard({
   more,
   ready,
   afterIt,
+  readyOpen,
+  onReadyOpen,
 }: {
   interview: KeptInterview;
   contacts: readonly Contact[];
@@ -102,9 +104,18 @@ export function InterviewCard({
   ready?: Ready;
   /** What keeps "How did it go?", where it's on an application; shown once it's over. */
   afterIt?: AfterIt;
+  /**
+   * Whether its "Get ready" is open, where the page opens it too (the Interviews head's "Get ready
+   * for it"); else the card keeps it, closed each visit.
+   */
+  readyOpen?: boolean;
+  /** Its "Get ready" opened or closed from its own toggle, where `readyOpen` is the page's. */
+  onReadyOpen?: (open: boolean) => void;
 }) {
   const { uid, start, end, title, place, call, people } = interview;
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = readyOpen ?? ownOpen;
+  const setOpen = onReadyOpen ?? setOwnOpen;
   const steps = useId();
   const when = useId();
   const over = end <= now;

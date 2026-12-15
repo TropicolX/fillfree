@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import type { KeptInterview } from '../../calendars/kept-interviews';
+import { CALENDAR_READ, comingWords, headSentence, NO_CALENDAR } from './head-words';
+import type { Listed } from './interviews-read';
+
+/* What the Interviews head says: how many are coming up, and the next one or what's waiting. */
+
+// In their own time zone, whatever it is.
+const at = (day: number, hour: number, minute = 0) =>
+  new Date(2026, 11, day, hour, minute).getTime();
+const NOW = at(15, 9);
+
+const listed = (over: Partial<KeptInterview>, company?: string): Listed => ({
+  interview: {
+    uid: 'one',
+    calendarId: 'calendar-1',
+    recordId: 'a1',
+    title: 'Fleet Planner interview',
+    start: at(16, 14),
+    end: at(16, 14, 45),
+    place: '',
+    people: [],
+    foundAt: NOW,
+    ...over,
+  },
+  application: {
+    id: 'a1',
+    title: 'Fleet Planner',
+    ...(company === undefined ? {} : { company }),
+  },
+  contacts: [],
+});
+
+describe('the Interviews head’s line', () => {
+  it('says how many are coming up, or none', () => {
+    expect(comingWords(0)).toBe('none');
+    expect(comingWords(1)).toBe('1');
+    expect(comingWords(1200, 'en-GB')).toBe('1,200');
+  });
+});
+
+describe('the Interviews head’s sentence', () => {
+  it('names the next one and its company, then when it is as its card says it', () => {
+    expect(headSentence(listed({}, 'Northwind Freight'), 0, 1, NOW, 'en-GB')).toBe(
+      'Next: Fleet Planner at Northwind Freight. Tomorrow · Wed 16 Dec, 14:00 to 14:45.',
+    );
+  });
+
+  it('leaves out the company where the application has none, or only spaces', () => {
+    expect(headSentence(listed({}), 0, 1, NOW, 'en-GB')).toBe(
+      'Next: Fleet Planner. Tomorrow · Wed 16 Dec, 14:00 to 14:45.',
+    );
+    expect(headSentence(listed({}, '  '), 0, 1, NOW, 'en-GB')).toBe(
+      'Next: Fleet Planner. Tomorrow · Wed 16 Dec, 14:00 to 14:45.',
+    );
+  });
+
+  it('says today for one under way, and only its time for one that began on an earlier day', () => {
+    expect(
+      headSentence(listed({ start: at(15, 8, 30), end: at(15, 9, 30) }), 0, 1, NOW, 'en-GB'),
+    ).toBe('Next: Fleet Planner. Today · Tue 15 Dec, 08:30 to 09:30.');
+    expect(headSentence(listed({ start: at(14, 9), end: at(15, 17) }), 0, 1, NOW, 'en-GB')).toBe(
+      'Next: Fleet Planner. Mon 14 Dec, 09:00 to Tue 15 Dec, 17:00.',
+    );
+  });
+
+  it('with none on an application, says how many in the calendar aren’t on the board', () => {
+    expect(headSentence(undefined, 1, 1, NOW)).toBe(
+      '1 in your calendar isn’t on your board. Say which application it’s for.',
+    );
+    expect(headSentence(undefined, 3, 0, NOW)).toBe(
+      '3 in your calendar aren’t on your board. Say which application each is for.',
+    );
+  });
+
+  it('with nothing waiting, says how the calendar is read, or what one gives where there’s none', () => {
+    expect(headSentence(undefined, 0, 1, NOW)).toBe(CALENDAR_READ);
+    expect(headSentence(undefined, 0, 0, NOW)).toBe(NO_CALENDAR);
+  });
+});

@@ -180,6 +180,9 @@ function show(
 }
 
 const part = (name: string) => page.getByRole('region', { name });
+/** The head's words, its heading's first. */
+const headText = () => document.querySelector('header')?.textContent;
+const EMPTY = 'no interviews yet.';
 const cards = (name: string) =>
   part(name)
     .getByRole('listitem')
@@ -262,14 +265,15 @@ describe('the Interviews page', () => {
   it('with no calendar, asks for one, its link opening Settings at “Calendars”', async () => {
     show(fixed({ listed: [], unplaced: [], applications: [], calendars: 0 }));
 
-    await expect
-      .element(page.getByRole('region', { name: 'no interviews yet.' }))
-      .toHaveTextContent(
-        'no interviews yet.' +
-          'add your calendar’s private link, and interviews show up here.' +
-          'add a calendar',
-      );
-    const add = page.getByRole('link', { name: 'add a calendar' });
+    // The head is the empty state, and the body under it shows nothing.
+    await expect.element(page.getByText(EMPTY)).toBeVisible();
+    expect(headText()).toBe(
+      `Interviews${EMPTY}` +
+        'Add your calendar’s private link, and interviews show up here.' +
+        'Add a calendar',
+    );
+    expect(page.getByRole('region').elements()).toHaveLength(0);
+    const add = page.getByRole('link', { name: 'Add a calendar' });
     await expect.element(add).toHaveAttribute('href', '#/settings?focus=calendars');
     expect(add.element().getAttribute('target')).toBeNull();
   });
@@ -277,13 +281,12 @@ describe('the Interviews page', () => {
   it('with a calendar and none in the last 30 days, says how they come, with nothing to press', async () => {
     show(fixed({ listed: [LONG_AGO], unplaced: [], applications: [], calendars: 2 }));
 
-    await expect
-      .element(page.getByRole('region', { name: 'no interviews yet.' }))
-      .toHaveTextContent(
-        'no interviews yet.' +
-          'fillfree reads your calendar every hour. interviews with companies on your board show ' +
-          'up here.',
-      );
+    await expect.element(page.getByText(EMPTY)).toBeVisible();
+    expect(headText()).toBe(
+      `Interviews${EMPTY}` +
+        'fillfree reads your calendar every hour. Interviews with companies on your board show ' +
+        'up here.',
+    );
     expect(page.getByRole('link').elements()).toHaveLength(0);
     expect(page.getByRole('button').elements()).toHaveLength(0);
   });
@@ -294,11 +297,11 @@ describe('the Interviews page', () => {
 
     await expect.element(page.getByLabelText('Loading your interviews')).toBeVisible();
     found.set({ listed: [], unplaced: [], applications: [], calendars: 1 });
-    await expect.element(page.getByRole('region', { name: 'no interviews yet.' })).toBeVisible();
+    await expect.element(page.getByText(EMPTY)).toBeVisible();
     found.set({ listed: [TOMORROW], unplaced: [], applications: [], calendars: 1 });
 
     await expect.element(part('Coming up').getByText('With Ama Mensah')).toBeVisible();
-    expect(page.getByRole('region', { name: 'no interviews yet.' }).elements()).toHaveLength(0);
+    expect(page.getByText(EMPTY).elements()).toHaveLength(0);
   });
 
   it('reads them afresh for each visit, showing nothing from the visit before', async () => {
@@ -331,7 +334,7 @@ describe('the Interviews page', () => {
     const readCalendars = vi.fn();
     show(found.live, { readCalendars });
 
-    await expect.element(page.getByRole('region', { name: 'no interviews yet.' })).toBeVisible();
+    await expect.element(page.getByText(EMPTY)).toBeVisible();
     expect(readCalendars).toHaveBeenCalledTimes(1);
     found.set({ listed: [TOMORROW], unplaced: [], applications: [], calendars: 1 });
 
@@ -511,7 +514,7 @@ describe('“Not on your board”', () => {
     show(fixed({ listed: [], unplaced: [PANEL], applications: [], calendars: 1 }));
 
     await expect.element(part('Not on your board')).toBeVisible();
-    expect(page.getByRole('region', { name: 'no interviews yet.' }).elements()).toHaveLength(0);
+    expect(page.getByText(EMPTY).elements()).toHaveLength(0);
     expect(part('Coming up').elements()).toHaveLength(0);
   });
 
@@ -544,13 +547,15 @@ describe('“Not on your board”', () => {
     await expect.element(page.getByRole('heading', { name: 'Past' })).toHaveFocus();
   });
 
-  it('gives the focus to the empty state where the last thing on the page is dismissed, and only then', async () => {
+  it('gives the focus to the head’s heading where the last thing on the page is dismissed, and only then', async () => {
     const store = offTheBoard([PANEL]);
     show(store.live, { changes: store.changes });
 
     await notOne('Panel interview').click();
 
-    await expect.element(page.getByRole('heading', { name: 'no interviews yet.' })).toHaveFocus();
+    // The head is the empty state now.
+    await expect.element(page.getByRole('heading', { name: 'Interviews', level: 1 })).toHaveFocus();
+    await expect.element(page.getByText(EMPTY)).toBeVisible();
     await toasts().getByRole('button', { name: 'Undo' }).click();
     await expect.element(notOne('Panel interview')).toHaveFocus();
 
@@ -560,7 +565,7 @@ describe('“Not on your board”', () => {
     document.body.append(elsewhere);
     elsewhere.focus();
     store.cancel('panel');
-    await expect.element(page.getByRole('heading', { name: 'no interviews yet.' })).toBeVisible();
+    await expect.element(page.getByText(EMPTY)).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
   });
 
@@ -1803,5 +1808,82 @@ describe('“What to remember”', () => {
       level: 'warn',
       message: 'Interviews: what to remember wasn’t saved, as it’s gone',
     });
+  });
+});
+
+describe('the Interviews head', () => {
+  const CLEAR = 'rgba(0, 0, 0, 0)';
+
+  it('counts those not over, on the board or not, as the rail does, and names the next on an application', async () => {
+    show(
+      fixed({
+        listed: [LAST_WEEK, LATER, TOMORROW],
+        unplaced: [PANEL, SCREEN, ONSITE],
+        applications: [],
+        calendars: 1,
+      }),
+    );
+
+    // Tomorrow's and the later one on the board, and two of the three off it; not last week's.
+    const number = page.getByText('4', { exact: true });
+    await expect.element(number).toBeVisible();
+    expect(headText()).toBe(
+      'Interviews' +
+        '4 coming up.' +
+        'Next: Fleet Planner at Northwind Freight. ' +
+        `Tomorrow · ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}.` +
+        'Get ready for it' +
+        'or' +
+        'Add a calendar',
+    );
+    expect(getComputedStyle(number.element()).backgroundColor).not.toBe(CLEAR);
+    await expect
+      .element(page.getByRole('link', { name: 'Add a calendar' }))
+      .toHaveAttribute('href', '#/settings?focus=calendars');
+  });
+
+  it('with none coming up, says so and what’s waiting off the board, with nothing to press', async () => {
+    show(fixed({ listed: [YESTERDAY], unplaced: [ONSITE], applications: [], calendars: 1 }));
+
+    await expect.element(page.getByText('none', { exact: true })).toBeVisible();
+    expect(headText()).toBe(
+      'Interviews' +
+        'none coming up.' +
+        '1 in your calendar isn’t on your board. Say which application it’s for.',
+    );
+    expect(document.querySelector('header')?.querySelectorAll('a, button')).toHaveLength(0);
+  });
+
+  it('with none coming up and no calendar, asks for one', async () => {
+    show(fixed({ listed: [YESTERDAY], unplaced: [], applications: [], calendars: 0 }));
+
+    await expect.element(page.getByText('none', { exact: true })).toBeVisible();
+    expect(headText()).toBe(
+      'Interviews' +
+        'none coming up.' +
+        'Add your calendar’s private link, and interviews show up here.' +
+        'Add a calendar',
+    );
+  });
+
+  it('“Get ready for it” opens the next one’s “Get ready”, focus on its first box, and again once it’s closed', async () => {
+    const store = readying([LATER, TOMORROW]);
+    show(store.live, { changes: store.changes });
+
+    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const toggle = readyOf('Coming up', 'Fleet Planner interview');
+    await page.getByRole('button', { name: 'Get ready for it' }).click();
+
+    await expect.element(tomorrow.getByRole('checkbox').first()).toHaveFocus();
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+    // Only the next one's opens.
+    expect(
+      onCard('Coming up', 'Pilotage assessment').getByRole('checkbox').elements(),
+    ).toHaveLength(0);
+
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+    await page.getByRole('button', { name: 'Get ready for it' }).click();
+    await expect.element(tomorrow.getByRole('checkbox').first()).toHaveFocus();
   });
 });

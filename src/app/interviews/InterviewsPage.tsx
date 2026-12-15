@@ -3,34 +3,32 @@ import type { KeptInterview, KeptInterviews } from '../../calendars/kept-intervi
 import { ERRORS, type ErrorEntry, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
-import { Highlighter } from '../../ui/components/Brand';
 import { Skeleton } from '../../ui/components/Skeleton';
-import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import { applicationWords } from '../applications/due-steps';
 import { shownOrder } from '../applications/Interviews';
 import type { Live } from '../live';
+import { PageBody } from '../PageHead';
 import { hrefOf } from '../router';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
+import { InterviewsHead } from './InterviewsHead';
 import styles from './interviews.module.css';
 import { NotOnYourBoard } from './NotOnYourBoard';
 import { OnTheBoard } from './OnTheBoard';
 
 /*
- * The Interviews page (SPEC 4.12; DESIGN 7, "Interviews"): every interview found in their
- * calendars, "Coming up", soonest first, then "Past", the last 30 days', latest first, each card
- * naming its application, which "Change application" changes; then "Not on your board", those
- * whose titles say they're interviews but that name no application. A heading with nothing under
- * it isn't shown.
+ * The Interviews page (SPEC 4.12; DESIGN 7, "Interviews"): its head, how many are coming up and
+ * the next one, then every interview found in their calendars, "Coming up", soonest first, then
+ * "Past", the last 30 days', latest first, each card naming its application, which "Change
+ * application" changes; then "Not on your board", those whose titles say they're interviews but
+ * that name no application. A heading with nothing under it isn't shown; with nothing at all, the
+ * head is the page's empty state.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How far back "Past" goes, as far as a calendar's read does. */
 const PAST = 30 * DAY;
-
-/** Settings, opened at its "Calendars". */
-export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
 
 /**
  * What's changed on the page: an event put on an application, moved to another or dismissed, and
@@ -112,11 +110,13 @@ export function InterviewsPage({
     readCalendars?.();
   }, [readCalendars]);
   const page = useRef<HTMLDivElement>(null);
+  /** The head and the body, for the head's heading. */
+  const whole = useRef<HTMLDivElement>(null);
   const follow = useRef<Follow | undefined>(undefined);
   /** A choice, a move or a dismissal that wasn't kept, said under the card's part. */
   const [failed, setFailed] = useState<{ uid: string; error: ErrorEntry } | undefined>(undefined);
-  /** The last thing on the page was dismissed: the empty state in its place takes the focus. */
-  const [emptied, setEmptied] = useState(false);
+  /** The cards whose "Get ready" is open, closed each visit. */
+  const [readyOpen, setReadyOpen] = useState<ReadonlySet<string>>(() => new Set());
   /** The interview whose "Which application?" is open, from its "Change application". */
   const [changing, setChanging] = useState<string | undefined>(undefined);
 
@@ -138,15 +138,38 @@ export function InterviewsPage({
           `[data-interview="${CSS.escape(uid)}"] ${selector}`,
         );
 
+  /** A card's "Get ready" opened or closed. */
+  const readyChange = (uid: string, open: boolean) => {
+    setReadyOpen((was) => {
+      const kept = new Set(was);
+      if (open) kept.add(uid);
+      else kept.delete(uid);
+      return kept;
+    });
+  };
+
   const current = now();
   if (read === undefined)
     return (
-      <div className={styles['loading']} aria-busy="true" aria-label="Loading your interviews">
-        <Skeleton type="body" width="long" />
-        <Skeleton type="small" width="medium" />
-      </div>
+      <>
+        <InterviewsHead shown="loading" now={current} onReady={() => undefined} />
+        <PageBody>
+          <div className={styles['loading']} aria-busy="true" aria-label="Loading your interviews">
+            <Skeleton type="body" width="long" />
+            <Skeleton type="small" width="medium" />
+          </div>
+        </PageBody>
+      </>
     );
-  if (read === 'unread') return <Failure error={ERRORS.interviewsUnread} step="interviews" />;
+  if (read === 'unread')
+    return (
+      <>
+        <InterviewsHead shown="unread" now={current} onReady={() => undefined} />
+        <PageBody>
+          <Failure error={ERRORS.interviewsUnread} step="interviews" />
+        </PageBody>
+      </>
+    );
   const coming = read.listed
     .filter(({ interview }) => interview.end > current)
     .sort((one, other) => one.interview.start - other.interview.start);
@@ -161,7 +184,7 @@ export function InterviewsPage({
   /**
    * Focus as a card leaves "Not on your board": to `where` on it, where it shows elsewhere (its
    * application's link, put on one); else to the same control on the card that took its place;
-   * else to the page's first heading.
+   * else to the page's first heading, or the head's where it was the last.
    */
   const leaving = (uid: string, control: string, where?: string): Follow => {
     const instead = placeOf(uid, unplaced);
@@ -170,7 +193,8 @@ export function InterviewsPage({
       to: () =>
         (where === undefined ? undefined : on(uid, where)) ??
         on(instead, control) ??
-        page.current?.querySelector<HTMLElement>('h2'),
+        page.current?.querySelector<HTMLElement>('h2') ??
+        whole.current?.querySelector<HTMLElement>('h1'),
     };
   };
   /** Focus as "Undo" puts a card back: to the control that took it off. */
@@ -217,7 +241,6 @@ export function InterviewsPage({
    */
   const dismiss = async (interview: KeptInterview) => {
     const { uid } = interview;
-    const alone = coming.length + past.length + unplaced.length === 1;
     follow.current = leaving(uid, DISMISS);
     let dismissed: boolean;
     try {
@@ -229,12 +252,10 @@ export function InterviewsPage({
       return;
     }
     setFailed(undefined);
-    setEmptied(alone);
     // Gone already, as a read took it off: there's nothing to give back.
     if (!dismissed) return;
     const undo = async () => {
       follow.current = back(uid, DISMISS);
-      setEmptied(false);
       try {
         await changes.undismiss(uid);
       } catch (error) {
@@ -315,45 +336,53 @@ export function InterviewsPage({
       onMove={(each, application) => void move(each, application)}
       onClose={close}
       changes={changes}
+      readyOpen={readyOpen}
+      onReadyOpen={readyChange}
     />
   );
 
+  const next = coming[0];
+  /** "Get ready for it": the next one's checklist opens, focus on its first box. */
+  const ready = () => {
+    if (next === undefined) return;
+    const { uid } = next.interview;
+    follow.current = { shows: () => true, to: () => on(uid, 'input[type="checkbox"]') };
+    readyChange(uid, true);
+  };
+  const empty = coming.length === 0 && past.length === 0 && unplaced.length === 0;
   return (
-    <>
-      {coming.length === 0 && past.length === 0 && unplaced.length === 0 ? (
-        read.calendars === 0 ? (
-          <EmptyState
-            title={<>no interviews {yet}</>}
-            action={{ label: 'add a calendar', href: ADD_CALENDAR }}
-            focus={emptied}
-          >
-            add your calendar’s private link, and interviews show up here.
-          </EmptyState>
-        ) : (
-          <EmptyState title={<>no interviews {yet}</>} focus={emptied}>
-            fillfree reads your calendar every hour. interviews with companies on your board show up
-            here.
-          </EmptyState>
-        )
-      ) : (
-        <div ref={page} className={styles['page']}>
-          {coming.length > 0 && onBoard('Coming up', coming)}
-          {past.length > 0 && onBoard('Past', past)}
-          {unplaced.length > 0 && (
-            <NotOnYourBoard
-              interviews={unplaced}
-              applications={read.applications}
-              now={current}
-              failed={failedIn(unplaced.map(({ uid }) => uid))}
-              onChoose={(interview, application) => void choose(interview, application)}
-              onDismiss={(interview) => void dismiss(interview)}
-            />
-          )}
-        </div>
-      )}
+    <div ref={whole} className={styles['whole']}>
+      <InterviewsHead
+        shown={{
+          // As the rail counts them: those not over, on the board or not.
+          coming: coming.length + unplaced.filter(({ end }) => end > current).length,
+          next,
+          unplaced: unplaced.length,
+          calendars: read.calendars,
+          empty,
+        }}
+        now={current}
+        onReady={ready}
+      />
+      <PageBody>
+        {!empty && (
+          <div ref={page} className={styles['page']}>
+            {coming.length > 0 && onBoard('Coming up', coming)}
+            {past.length > 0 && onBoard('Past', past)}
+            {unplaced.length > 0 && (
+              <NotOnYourBoard
+                interviews={unplaced}
+                applications={read.applications}
+                now={current}
+                failed={failedIn(unplaced.map(({ uid }) => uid))}
+                onChoose={(interview, application) => void choose(interview, application)}
+                onDismiss={(interview) => void dismiss(interview)}
+              />
+            )}
+          </div>
+        )}
+      </PageBody>
       <Toasts />
-    </>
+    </div>
   );
 }
-
-const yet = <Highlighter size="title">yet.</Highlighter>;
