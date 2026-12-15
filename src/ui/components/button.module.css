@@ -45,6 +45,16 @@
   outline-offset: var(--focus-offset);
 }
 
+/*
+ * Its ring is React Aria's alone, which knows a pointer was last used. Focus handed back to a
+ * button as its menu closes after a pick with the pointer can still match the browser's own
+ * :focus-visible (the menu's items took focus as the pointer passed over them), which would draw
+ * base.css's ring: round a link's whole target, a circle round a word such as "Move".
+ */
+.button:focus-visible:not([data-focus-visible]) {
+  outline-color: transparent;
+}
+
 .primary {
   height: var(--button-primary-height);
   padding: 0 var(--space-6);
@@ -146,15 +156,6 @@
  * own ring with no colour, so forced-colour modes, which draw every outline, still show one.
  */
 .link[data-focus-visible] {
-  outline-color: transparent;
-}
-
-/*
- * Its ring is React Aria's alone, which knows a pointer was last used. Focus a script moves to a
- * link after a click can still match the browser's own :focus-visible, which would draw base.css's
- * ring round the whole target, a circle round a word such as "Move".
- */
-.link:focus-visible:not([data-focus-visible]) {
   outline-color: transparent;
 }
 

@@ -2,9 +2,11 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
 import { Button } from './Button';
+import { Menu, MenuTrigger } from './Menu';
 
 /*
  * A pending button is said aloud by React Aria pointing its live region at the button. One that
@@ -101,4 +103,50 @@ it('takes what the live region says of a pending button away with the button', a
   ).toContain(' ');
   labelled('saved');
   expect(pointing()).toEqual([]);
+});
+
+// After the live region's test, which presses nothing: the browser's own :focus-visible, once a
+// script moves focus, follows what was pressed in the page before, and a page with nothing pressed
+// yet is where the ring after a pointer's pick shows.
+it('rings a menu’s button when focus comes back to it from the keyboard, not after a pointer’s pick', async () => {
+  host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(
+      createElement(
+        MenuTrigger,
+        null,
+        createElement(Button, { variant: 'secondary', children: 'Move' }),
+        createElement(Menu, {
+          label: 'Move to',
+          items: [
+            { id: 'applied', label: 'To applied' },
+            { id: 'interview', label: 'To interview' },
+          ],
+          onAction: () => undefined,
+        }),
+      ),
+    );
+  });
+  const move = page.getByRole('button', { name: 'Move' });
+  const ring = () => {
+    const { outlineStyle, outlineColor } = getComputedStyle(move.element());
+    return outlineStyle === 'none' || outlineColor === 'rgba(0, 0, 0, 0)' ? 'none' : outlineColor;
+  };
+  const focus = getComputedStyle(document.documentElement).getPropertyValue('--focus').trim();
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(focus.slice(at, at + 2), 16));
+
+  // The menu's items take focus as the pointer passes over them, and give it back on the pick.
+  await userEvent.click(move);
+  await userEvent.click(page.getByRole('menuitem', { name: 'To interview' }));
+  await expect.element(move).toHaveFocus();
+  expect(ring()).toBe('none');
+
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByRole('menu')).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(move).toHaveFocus();
+  expect(ring()).toBe(`rgb(${String(r)}, ${String(g)}, ${String(b)})`);
 });

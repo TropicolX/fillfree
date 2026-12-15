@@ -98,6 +98,12 @@
   outline-offset: var(--focus-offset);
 }
 
+/* Its ring is React Aria's alone: focus handed back as its list closes after a pick with the
+   pointer can still match the browser's own :focus-visible, which would ring it (base.css). */
+.pill:focus-visible:not([data-focus-visible]) {
+  outline-color: transparent;
+}
+
 .pillWords {
   max-width: var(--select-name-min);
   overflow: hidden;
