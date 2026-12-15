@@ -55,13 +55,17 @@ describe('what a cover letter as it prints says', () => {
   });
 
   it('names its template, paper, pages and words, and says where it’s long', () => {
-    expect(letterSummaryOf('Plain', on(A4, 1), 312)).toBe('Plain · A4 · 1 page · 312 words');
-    expect(letterSummaryOf('Banner', on(LETTER, 1), 1)).toBe('Banner · Letter · 1 page · 1 word');
+    expect(letterSummaryOf('Plain', on(A4, 1), 312)).toBe(
+      'Plain\u00a0· A4\u00a0· 1 page\u00a0· 312 words',
+    );
+    expect(letterSummaryOf('Banner', on(LETTER, 1), 1)).toBe(
+      'Banner\u00a0· Letter\u00a0· 1 page\u00a0· 1 word',
+    );
     expect(letterSummaryOf('Plain', on(A4, 1), 401)).toBe(
-      'Plain · A4 · 1 page · 401 words, longer than most',
+      'Plain\u00a0· A4\u00a0· 1 page\u00a0· 401 words, longer than most',
     );
     expect(letterSummaryOf('Spacious', on(A4, 2), 380)).toBe(
-      'Spacious · A4 · 2 pages · 380 words, longer than most',
+      'Spacious\u00a0· A4\u00a0· 2 pages\u00a0· 380 words, longer than most',
     );
   });
 

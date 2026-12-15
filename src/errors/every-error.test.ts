@@ -64,10 +64,7 @@ const NOT_ERRORS = new Map([
     "Couldn't read your resume",
     'the top bar’s line on the steps after the resume, a way back to where the error shows with its code',
   ],
-  [
-    "Couldn't read that file ·",
-    'the same line as it shows, before its link back to the resume step',
-  ],
+  ["Couldn't read that file", 'the same line as it shows, before its link back to the resume step'],
   [
     "Couldn't read it",
     'the resume step’s note beside the file’s size, over the error and its code',

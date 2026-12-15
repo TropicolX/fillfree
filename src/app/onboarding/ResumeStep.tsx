@@ -8,6 +8,7 @@ import moment from '../../ui/components/moment.module.css';
 import { useEnterToContinue } from './enter';
 import styles from './resume-step.module.css';
 import { addressOf } from './steps';
+import { DOT } from '../../lib/text';
 
 /** The file as the step shows it. */
 export interface ShownFile {
@@ -235,7 +236,9 @@ export function ResumeStep({
                 <span className={styles['names']}>
                   <span className={styles['name']}>{state.file.name}</span>
                   <span className={styles['meta']}>
-                    {sizeOf(state.file.size)} · {metaOf[state.status]}
+                    {sizeOf(state.file.size)}
+                    {DOT}
+                    {metaOf[state.status]}
                   </span>
                 </span>
               </div>

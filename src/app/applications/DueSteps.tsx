@@ -14,6 +14,7 @@ import { StepDay } from './StepDay';
 import steps from './application.module.css';
 import board from './board.module.css';
 import styles from './due-steps.module.css';
+import { DOT } from '../../lib/text';
 
 /*
  * "Next steps" on the Applications page (SPEC 4.11; DESIGN 7, "Next steps, reminders and a
@@ -204,7 +205,7 @@ function DueRow({
       </Checkbox>
       <p className={styles['about']}>
         {day !== undefined && <StepDay id={dayId} day={day} />}
-        <span aria-hidden="true"> · </span>
+        <span aria-hidden="true">{DOT}</span>
         <a className={styles['application']} href={hrefOf('applications', application.id)}>
           {applicationWords(application)}
         </a>

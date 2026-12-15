@@ -1,6 +1,7 @@
 import type { BankEntry } from '../../bank/entry';
 import { asName } from '../../bank/label';
 import { STORY_THEMES, themesOf } from '../../questions/themes';
+import { DOT } from '../../lib/text';
 
 /** The most characters of their words a row's title takes: a line, not a paragraph. */
 const START_LONGEST = 80;
@@ -74,6 +75,6 @@ export function storyRow(entry: BankEntry): StoryRow {
     entry.private ? 'Private' : '',
   ]
     .filter((part) => part !== '')
-    .join(' · ');
+    .join(DOT);
   return { id: entry.id, title, meta, on: questionsOn(entry.questionKinds) };
 }

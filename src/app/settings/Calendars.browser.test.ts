@@ -158,7 +158,7 @@ describe('settings’ “Calendars”', () => {
       .toEqual(
         failed.map(
           ([problem, words, code]) =>
-            `${problem} · calendar.google.com${words}Code ${code} · Report it` + 'Remove',
+            `${problem} · calendar.google.com${words}Code ${code}\u00a0· Report it` + 'Remove',
         ),
       );
     expect(page.getByText(failed[0][1]).element()).toHaveStyle({

@@ -6,6 +6,7 @@ import type { SettingsRepository } from '../storage/settings';
 import type { FindInterviews } from './find';
 import { readCalendar, type CalendarRead } from './ical';
 import { MOST_CALENDARS, type CalendarProblem, type CalendarSetting } from './setting';
+import { DOT } from '../lib/text';
 
 /*
  * The calendars fillfree reads interviews from (SPEC 4.12; DESIGN 7, "Interviews"), each by its
@@ -107,7 +108,7 @@ export function addressOf(typed: string): URL | undefined {
  * Google's addresses end alike; else its site and its address's end.
  */
 export function shownOf(address: URL, name?: string): string {
-  if (name !== undefined) return `${name.slice(0, 200)} · ${address.host}`;
+  if (name !== undefined) return `${name.slice(0, 200)}${DOT}${address.host}`;
   const end = address.pathname
     .split('/')
     .filter((part) => part !== '')

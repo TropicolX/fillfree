@@ -17,7 +17,11 @@ describe('the words around a resume', () => {
       summaryOf('Plain', on(A4, 1)),
       summaryOf('Banner', on(A4, 2)),
       summaryOf('Plain', on(LETTER, 3)),
-    ]).toEqual(['Plain · A4 · 1 page', 'Banner · A4 · 2 pages', 'Plain · Letter · 3 pages']);
+    ]).toEqual([
+      'Plain\u00a0· A4\u00a0· 1 page',
+      'Banner\u00a0· A4\u00a0· 2 pages',
+      'Plain\u00a0· Letter\u00a0· 3 pages',
+    ]);
   });
 
   it('saves the PDF and the Word file under the person’s name, or as a resume without one', () => {

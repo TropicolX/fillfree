@@ -8,6 +8,7 @@ import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import shell from '../shell.module.css';
 import styles from './job-feed.module.css';
+import { DOT } from '../../lib/text';
 
 /*
  * Settings' "Job feed" (SPEC 4.3: "company list is editable, with a sensible starter list"): the
@@ -118,7 +119,10 @@ export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
                 <li key={`${employer.board}:${employer.name}`} className={styles['employer']}>
                   <span className={styles['name']}>
                     {employer.company}
-                    <span className={styles['board']}> · {sourceName(employer.board)}</span>
+                    <span className={styles['board']}>
+                      {DOT}
+                      {sourceName(employer.board)}
+                    </span>
                   </span>
                   <Button
                     variant="link"

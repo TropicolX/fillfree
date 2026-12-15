@@ -5,6 +5,7 @@ import moment from '../../ui/components/moment.module.css';
 import styles from './resume-news.module.css';
 import { countsOf, type ResumeState } from './ResumeStep';
 import { addressOf } from './steps';
+import { DOT } from '../../lib/text';
 
 const COUNTED = [
   ['roles', 'role'],
@@ -75,7 +76,7 @@ export function ResumeNews({ state }: { state: ResumeState }) {
             <span className={styles['detail']}>
               {parts.map(([count, one, many]) => (
                 <span key={many}>
-                  {' · '}
+                  {DOT}
                   <CountUp
                     to={count}
                     play={play}
@@ -93,7 +94,7 @@ export function ResumeNews({ state }: { state: ResumeState }) {
             <span className={styles['detail']}>
               {parts.map(([count, one, many]) => (
                 <span key={many}>
-                  {' · '}
+                  {DOT}
                   <CountUp
                     to={count}
                     play={false}
@@ -110,7 +111,7 @@ export function ResumeNews({ state }: { state: ResumeState }) {
       {state.status === 'error' && (
         <>
           <span className={styles['label']} aria-hidden="true">
-            Couldn&apos;t read that file ·{' '}
+            Couldn&apos;t read that file{DOT}
           </span>
           <a href={addressOf('resume')}>Try another resume</a>
         </>

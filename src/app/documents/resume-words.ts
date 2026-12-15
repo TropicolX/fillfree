@@ -1,6 +1,7 @@
 import { lacks } from '../../documents/fonts';
 import { LETTER, type Page } from '../../documents/pages';
 import type { Profile } from '../../profiles/profile';
+import { DOT } from '../../lib/text';
 
 /** The most characters the notice names before "and 3 more". */
 const NAMED_AT_MOST = 8;
@@ -18,7 +19,7 @@ export const paperNameOf = (pages: readonly Page[]): string =>
 /** "Banner · A4 · 2 pages": the resume's template, its paper, and how many pages it runs to. */
 export function summaryOf(template: string, pages: readonly Page[]): string {
   const count = pages.length === 1 ? '1 page' : `${pages.length.toLocaleString()} pages`;
-  return `${template} · ${paperNameOf(pages)} · ${count}`;
+  return `${template}${DOT}${paperNameOf(pages)}${DOT}${count}`;
 }
 
 /** The kinds of file a resume downloads as, by their extension: a PDF, and a Word file. */

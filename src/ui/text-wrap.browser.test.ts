@@ -11,6 +11,7 @@ import posting from '../app/feed/posting.module.css';
 import fit from '../app/feed/fit.module.css';
 import tailoring from '../app/documents/tailoring-ask.module.css';
 import practice from '../app/onboarding/practice-form.module.css';
+import { DOT } from '../lib/text';
 
 /* How lines end: short text balanced, running text and what's typed not. */
 
@@ -123,5 +124,27 @@ describe('running text', () => {
     const box = document.createElement('textarea');
     document.body.append(box);
     expect(getComputedStyle(box).getPropertyValue('text-wrap-style')).toBe('auto');
+  });
+});
+
+describe('a dot between two things said in a row', () => {
+  /** "Harbour Ferries · Rotterdam, Netherlands", joined by `dot`, in room for its first two words. */
+  function where(dot: string): string[][] {
+    const line = document.createElement('p');
+    line.textContent = ['Harbour Ferries', 'Rotterdam, Netherlands'].join(dot);
+    const host = document.createElement('div');
+    host.append(line);
+    document.body.append(host);
+    host.style.width = `${String(Math.ceil(widthOf(line, 'Harbour Ferries')) + 2)}px`;
+    return linesOf(line);
+  }
+
+  it('stays with the words before it, so no line starts with it', () => {
+    // With a plain space before it, the dot starts a line.
+    expect(where(' · ').some((words) => words[0] === '·')).toBe(true);
+
+    const lines = where(DOT);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.map((words) => words[0])).not.toContain('·');
   });
 });

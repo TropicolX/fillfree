@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import { page } from 'vitest/browser';
 import type { SiteName, Step } from '../report/report';
+import { DOT } from '../lib/text';
 
 /**
  * For a browser test: the way to report an error is beside it, its code and "Report it", which
@@ -12,5 +13,5 @@ export async function expectReportIt(code: string, step: Step, site?: SiteName) 
   const at = site === undefined ? '' : `&site=${site.replace(' ', '+')}`;
   await expect.element(link).toHaveAttribute('href', `#/report?code=${code}${at}&step=${step}`);
   await expect.element(link).toHaveAttribute('target', '_blank');
-  expect(link.element().parentElement?.textContent).toBe(`Code ${code} · Report it`);
+  expect(link.element().parentElement?.textContent).toBe(`Code ${code}${DOT}Report it`);
 }

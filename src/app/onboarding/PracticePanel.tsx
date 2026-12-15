@@ -10,6 +10,7 @@ import { finishOf, statusOf, type RunState } from '../panel/run-words';
 import { RunSaid } from '../panel/RunSaid';
 import { PRACTICE_EMPLOYER } from './practice';
 import styles from './practice-panel.module.css';
+import { DOT } from '../../lib/text';
 
 /** Where the practice run is, as its panel says: the states a run beside any form has. */
 export type PracticeRun = Exclude<RunState, { state: 'nothing' }>;
@@ -93,7 +94,10 @@ export function PracticePanel({
       </header>
       <div className={styles['scroll']}>
         <div className={styles['heading']}>
-          <span className={styles['eyebrow']}>Practice · {PRACTICE_EMPLOYER}</span>
+          <span className={styles['eyebrow']}>
+            Practice{DOT}
+            {PRACTICE_EMPLOYER}
+          </span>
           <p className={styles['title']}>{job}</p>
         </div>
         <div className={styles['body']}>

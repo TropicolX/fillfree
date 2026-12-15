@@ -3,6 +3,7 @@ import { reportAddress, type SiteName, type Step } from '../report/report';
 import { useErrorShown } from '../totals/shown';
 import type { ErrorEntry } from './errors';
 import styles from './failure.module.css';
+import { DOT } from '../lib/text';
 
 /** Where an error was shown, as its report names it: the step, and the site where there's one. */
 export interface Shown {
@@ -48,7 +49,7 @@ export function ErrorCode({
   return (
     <p className={styles['code']}>
       {lowercase ? 'code' : 'Code'} {error.code}
-      <span aria-hidden="true"> · </span>
+      <span aria-hidden="true">{DOT}</span>
       <a href={href} target="_blank" rel="noreferrer">
         {lowercase ? 'report it' : 'Report it'}
       </a>

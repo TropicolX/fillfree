@@ -281,7 +281,7 @@ describe('the answers typed on the page, offered once it’s sent', () => {
       .toHaveTextContent('fillfree couldn’t keep them. Try again.');
     const report = offer().getByRole('link', { name: 'Report it' });
     await expect.element(report).toBeVisible();
-    expect(report.element().parentElement?.textContent).toBe('Code E187 · Report it');
+    expect(report.element().parentElement?.textContent).toBe('Code E187\u00a0· Report it');
     await expect.element(offer().getByRole('button', { name: 'Keep them' })).toBeEnabled();
   });
 

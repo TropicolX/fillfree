@@ -209,7 +209,7 @@ describe('the Interviews page', () => {
     ).toEqual(['Coming up 2', 'Past 2']);
     expect(cards('Coming up')).toEqual([
       `Tomorrow ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}` +
-        'Fleet Planner · Northwind Freight' +
+        'Fleet Planner\u00a0· Northwind Freight' +
         'Northwind Freight: Fleet Planner interview' +
         'With Ama Mensah' +
         'Join the call' +
@@ -227,7 +227,7 @@ describe('the Interviews page', () => {
         'How did it go?Went wellNot sureWent badly' +
         'What to remember (optional)Saved as you type.',
       `${timeWords(LAST_WEEK.interview.start, LAST_WEEK.interview.end, NOW)}Fleet Planner` +
-        ' · Northwind Freight' +
+        '\u00a0· Northwind Freight' +
         'Phone screen' +
         'How did it go?Went wellNot sureWent badly' +
         'What to remember (optional)Saved as you type.',
@@ -686,7 +686,7 @@ describe('“Which application?”', () => {
         .getByRole('option')
         .elements()
         .map((each) => each.textContent),
-    ).toEqual(['Harbour Pilot', 'Fleet Planner · Northwind Freight']);
+    ).toEqual(['Harbour Pilot', 'Fleet Planner\u00a0· Northwind Freight']);
     await userEvent.keyboard('{Escape}');
     found.set({ listed: [], unplaced: [SCREEN], applications: [], calendars: 1 });
 
@@ -874,7 +874,7 @@ describe('“Change application”', () => {
 
     expect(which().elements()).toHaveLength(0);
     await changeOf('Northwind Freight: Fleet Planner interview').click();
-    expect(options()).toEqual(['Harbour Pilot', 'Fleet Planner · Northwind Freight']);
+    expect(options()).toEqual(['Harbour Pilot', 'Fleet Planner\u00a0· Northwind Freight']);
     await expect
       .element(page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }))
       .toHaveAttribute('aria-selected', 'true');
@@ -893,7 +893,7 @@ describe('“Change application”', () => {
       .element(changeOf('Northwind Freight: Fleet Planner interview'))
       .not.toBeInTheDocument();
     await changeOf('Intro call').click();
-    expect(options()).toEqual(['Harbour Pilot', 'Fleet Planner · Northwind Freight']);
+    expect(options()).toEqual(['Harbour Pilot', 'Fleet Planner\u00a0· Northwind Freight']);
   });
 
   it('moves it to another chosen, the card naming it with focus on its link, and “Undo” puts it back with focus on “Change application”', async () => {

@@ -9,6 +9,7 @@ import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { useEnterToContinue } from './enter';
 import styles from './welcome.module.css';
+import { DOT } from '../../lib/text';
 
 /**
  * Onboarding's first screen (SPEC 4.1, screen 1): DESIGN 8's signature moment 1 on the brand
@@ -51,7 +52,7 @@ export function Welcome({
       <BrandFields />
       <header className={styles['header']}>
         <Lockup />
-        <span className={styles['tag']}>free · no account · your ai</span>
+        <span className={styles['tag']}>{`free${DOT}no account${DOT}your ai`}</span>
       </header>
       <main className={styles['main']}>
         <div className={styles['intro']}>

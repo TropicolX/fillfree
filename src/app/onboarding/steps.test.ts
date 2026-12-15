@@ -38,9 +38,9 @@ describe('onboarding steps', () => {
   });
 
   it('says where a step is as the top bar does, and nothing for the brand screens', () => {
-    expect(stepWords('resume')).toBe('Step 1 of 6 · Your resume');
-    expect(stepWords('ai')).toBe('Step 2 of 6 · Your AI');
-    expect(stepWords('practice-done')).toBe('Step 6 of 6 · Practice run');
+    expect(stepWords('resume')).toBe('Step 1 of 6\u00a0· Your resume');
+    expect(stepWords('ai')).toBe('Step 2 of 6\u00a0· Your AI');
+    expect(stepWords('practice-done')).toBe('Step 6 of 6\u00a0· Practice run');
     expect(stepWords('welcome')).toBeUndefined();
     expect(stepWords('set')).toBeUndefined();
   });

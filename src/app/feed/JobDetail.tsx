@@ -25,6 +25,7 @@ import { PostingView } from './PostingView';
 import { QueueAction } from './QueueAction';
 import { LetterWayIn } from './LetterWayIn';
 import { TailoringWayIn } from './TailoringWayIn';
+import { DOT } from '../../lib/text';
 
 /*
  * A job opened from the Jobs list, in the list's place or beside it: where it was found, its
@@ -35,13 +36,13 @@ import { TailoringWayIn } from './TailoringWayIn';
 
 /** "Northwind Freight · Ystad, Sweden · Hybrid": each where it's known. */
 const metaOf = ({ company, place, workplace }: Job) =>
-  [company, place, workplace && workplaceWords(workplace)].filter(Boolean).join(' · ');
+  [company, place, workplace && workplaceWords(workplace)].filter(Boolean).join(DOT);
 
 /** "SEK 42,000 to SEK 48,000 a month · Posted 3 days ago": each where it's known. */
 const factsOf = ({ pay, postedAt }: Job, readAt: number) =>
   [pay && payWords(pay), postedAt !== undefined && postedWords(postedAt, readAt)]
     .filter(Boolean)
-    .join(' · ');
+    .join(DOT);
 
 /** A job's posting as read for its detail: its parts, none where it has none, or that it failed. */
 type PostingRead = { id: string; parts: readonly PostingPart[] } | { id: string; failed: true };

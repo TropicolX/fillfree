@@ -4,6 +4,7 @@ import { hrefOf } from '../router';
 import styles from './documents-page.module.css';
 import type { JobRow } from './job-rows';
 import { standingWords } from './tailoring-words';
+import { DOT } from '../../lib/text';
 
 /*
  * The jobs a profile has a resume tailored to or a cover letter written for, under the Documents
@@ -51,7 +52,7 @@ export function ForJobs({ jobs }: { jobs: readonly JobRow[] }) {
                 {resume === undefined ? 'Cover letter' : standingWords(resume.kept)}
                 {resume !== undefined && letter && (
                   <>
-                    {' · '}
+                    {DOT}
                     <a
                       href={toLetter}
                       className={styles['letter']}

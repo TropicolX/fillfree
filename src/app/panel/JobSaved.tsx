@@ -10,6 +10,7 @@ import { hrefOf } from '../router';
 import type { SavedJob } from './saving';
 import styles from './saving.module.css';
 import { WhyOnSave } from './WhyOnSave';
+import { DOT } from '../../lib/text';
 
 /** What a saved job's page didn't show, said once: "its location or pay". Nothing if it showed all. */
 export function missingWords({ company, place, pay }: SavedJob): string | undefined {
@@ -76,7 +77,7 @@ export function JobSaved({
   useEffect(() => {
     said.current?.focus();
   }, []);
-  const at = [job.company, job.place].filter((part) => part !== '').join(' · ');
+  const at = [job.company, job.place].filter((part) => part !== '').join(DOT);
   const missing = missingWords(job);
   return (
     <section className={styles['saved']} aria-labelledby={heading}>

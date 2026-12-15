@@ -13,6 +13,7 @@ import { useEnterToContinue } from './enter';
 import set from './you-are-set.module.css';
 // The brand page's layout, the welcome's: the same surface, as the reference draws them both.
 import styles from './welcome.module.css';
+import { DOT } from '../../lib/text';
 
 /** Their first name as they wrote it ("Ada" from "Ada Okafor"), or nothing. */
 export const firstNameOf = (fullName: string): string => fullName.trim().split(/\s+/)[0] ?? '';
@@ -78,7 +79,7 @@ export function YouAreSet({
       <BrandFields celebrating />
       <header className={styles['header']}>
         <Lockup />
-        <span className={styles['tag']}>free · no account · your ai</span>
+        <span className={styles['tag']}>{`free${DOT}no account${DOT}your ai`}</span>
       </header>
       <main className={`${styles['main'] ?? ''} ${set['centred'] ?? ''}`}>
         <div className={styles['intro']}>

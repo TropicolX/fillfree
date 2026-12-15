@@ -92,7 +92,7 @@ describe('a calendar’s address', () => {
   it('shows its own name and its site, else its site and its address’s end', () => {
     expect(shownOf(at(GOOGLE))).toBe('calendar.google.com … basic.ics');
     expect(shownOf(at('https://calendar.example/'))).toBe('calendar.example');
-    expect(shownOf(at(GOOGLE), 'Ama Mensah')).toBe('Ama Mensah · calendar.google.com');
+    expect(shownOf(at(GOOGLE), 'Ama Mensah')).toBe('Ama Mensah\u00a0· calendar.google.com');
     // An escape that isn't whole is shown as it's written.
     expect(shownOf(at('https://calendar.example/a%zz.ics'))).toBe('calendar.example … a%zz.ics');
   });
@@ -250,7 +250,7 @@ describe('adding a calendar', () => {
 
     expect(await service.add(at(GOOGLE))).toHaveProperty(
       'added.shown',
-      'Ama Mensah · calendar.google.com',
+      'Ama Mensah\u00a0· calendar.google.com',
     );
   });
 });

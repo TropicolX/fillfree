@@ -9,6 +9,7 @@ import {
 import { at, LAST_STAGGER, type Stagger } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import styles from './answer-once.module.css';
+import { DOT } from '../../lib/text';
 
 /*
  * The answers saved on onboarding's "answer once" step (SPEC 4.1, step 5), listed beside its card
@@ -50,7 +51,7 @@ export function SavedAnswers({
   return (
     <section className={styles['savedGroup']} aria-labelledby="saved-answers">
       <h2 id="saved-answers" className={styles['count']}>
-        Saved ·{' '}
+        Saved{DOT}
         {landed !== undefined && landed.count !== count ? (
           <span key={`${landed.count} ${count}`} className={styles['turn']}>
             <span aria-hidden="true" className={moment['out']} {...at(4)}>
@@ -88,7 +89,7 @@ export function SavedAnswers({
                     className={fresh ? moment['in'] : undefined}
                     {...(fresh ? at(nth(2, order)) : {})}
                   >
-                    {' · '}
+                    {DOT}
                     <strong>{answerWords(each)}</strong>
                   </span>
                 </span>

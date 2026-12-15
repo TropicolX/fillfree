@@ -6,3 +6,9 @@
 export function capitalized(line: string): string {
   return line.startsWith('fillfree') ? line : line.charAt(0).toUpperCase() + line.slice(1);
 }
+
+/**
+ * The dot between two things said in a row, as "Harbour Ferries · Rotterdam". The space before it
+ * doesn't break, so no line starts with the dot; where the words wrap, they wrap after it.
+ */
+export const DOT = '\u00a0· ';

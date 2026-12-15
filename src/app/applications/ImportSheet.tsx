@@ -25,6 +25,7 @@ import {
 } from './csv-import';
 import type { Table } from './csv-table';
 import styles from './import-applications.module.css';
+import { DOT } from '../../lib/text';
 
 /** Importing applications from a CSV, and taking them off again with "Undo". */
 export interface Importing {
@@ -243,7 +244,10 @@ export function ImportSheet({
                       {value.written}
                     </span>
                   )}
-                  <span className={styles['times']}> · {value.rows.toLocaleString()}</span>
+                  <span className={styles['times']}>
+                    {DOT}
+                    {value.rows.toLocaleString()}
+                  </span>
                 </span>
                 <Select
                   aria-labelledby={`${id}-value-${String(index)}`}
@@ -324,7 +328,7 @@ export function ImportSheet({
                       ),
                     ]
                       .filter((part) => part !== undefined)
-                      .join(' · ')}
+                      .join(DOT)}
                   </span>
                 </span>
                 <span className={styles['stage']}>{STAGE_NAMES[application.stage]}</span>
