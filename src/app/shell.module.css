@@ -52,13 +52,14 @@
 }
 
 /* Pages are 44px pills on the canvas, in regular weight. The current one is a panel chip with bold
-   text: the list's selection, the other way round, since the rail sits on the canvas. */
+   text: the list's selection, the other way round, since the rail sits on the canvas. Each starts
+   its words far enough in for the current one's mark (DESIGN 7, "The rail"). */
 .link {
   position: relative;
   display: flex;
   align-items: center;
   min-height: var(--target);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-4) 0 var(--space-6);
   border-radius: var(--radius-pill);
   color: var(--panel-text);
   font: var(--type-body);
@@ -80,20 +81,31 @@
   opacity: var(--veil-hover);
 }
 
-/* The feed's new jobs beside "Jobs": a small count on the highlighter, at the pill's end. */
+/* What's new or waiting on a page, at its pill's end: a number in the muted small type, as the
+   highlighter in the body means a good fit or what's next (DESIGN 7, "The rail"). */
 .count {
   margin-inline-start: auto;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--highlighter);
-  color: var(--on-highlighter);
-  font: var(--type-label);
-  line-height: var(--count-height);
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
 }
 
 .link[aria-current='page'] {
   background: var(--panel);
   font: var(--type-body-strong);
+}
+
+/* The page it's on, besides its chip: a short bar in the accent at the chip's start. */
+.link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--space-2-5);
+  inline-size: var(--rail-mark-width);
+  block-size: var(--rail-mark-height);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  translate: 0 -50%;
 }
 
 .page {

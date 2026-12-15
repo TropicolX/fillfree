@@ -95,6 +95,50 @@ describe('the rail’s new jobs', () => {
   });
 });
 
+describe('the rail’s look', () => {
+  /** A colour token as the browser gives a computed colour. */
+  const token = (name: string) => {
+    const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+    return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
+  };
+  const link = (name: string) =>
+    page.getByRole('navigation').getByRole('link', { name: new RegExp(`^${name}`) });
+
+  it('marks the page it’s on with a short bar in the accent at its chip’s start, and no other', async () => {
+    show(counting(0).fresh, 'applications');
+    const current = link('Applications');
+    await expect.element(current).toHaveAttribute('aria-current', 'page');
+
+    const mark = getComputedStyle(current.element(), '::before');
+    expect(mark.content).toBe('""');
+    expect([mark.backgroundColor, mark.width, mark.height]).toEqual([
+      token('--accent'),
+      '4px',
+      '18px',
+    ]);
+    // At the chip's start, clear of its words.
+    const chip = current.element().getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(current.element());
+    expect(Number.parseFloat(mark.left)).toBe(10);
+    expect(words.getBoundingClientRect().left - chip.left).toBe(24);
+    expect(getComputedStyle(link('Jobs').element(), '::before').content).toBe('none');
+  });
+
+  it('counts what’s new in the muted small type, not on the highlighter', async () => {
+    show(counting(12).fresh);
+    await expect.poll(shownBeside).toBe('12');
+
+    const count = getComputedStyle(jobs().element().firstElementChild ?? jobs().element());
+    expect([count.color, count.backgroundColor, count.fontSize]).toEqual([
+      token('--panel-muted'),
+      'rgba(0, 0, 0, 0)',
+      '13px',
+    ]);
+  });
+});
+
 describe('a page’s errors', () => {
   it('report the page they’re on as their step', async () => {
     show(counting(0).fresh, 'stories', true);
