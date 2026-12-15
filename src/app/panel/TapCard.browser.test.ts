@@ -282,6 +282,18 @@ describe('a tap card', () => {
     expect(turnedOff).toEqual([true]);
   });
 
+  it('sets “I’ll type it myself” apart from “Write it” on its line, as a link beside a button is', async () => {
+    show();
+
+    const skip = page.getByRole('button', { name: 'I’ll type it myself' });
+    await expect.element(skip).toBeVisible();
+    const button = page.getByRole('button', { name: 'Write it' }).element().getBoundingClientRect();
+    const link = skip.element().getBoundingClientRect();
+    // Level, and 16 pixels on: as close as two buttons are, the link reads as part of the button.
+    expect(Math.abs(link.top + link.height / 2 - (button.top + button.height / 2))).toBeLessThan(1);
+    expect(link.left - button.right).toBeCloseTo(16, 0);
+  });
+
   it('offers no way to turn the kind off where it can’t be, and takes the keyboard when asked', async () => {
     show({ notAsked: false, takeFocus: true });
 
