@@ -42,5 +42,6 @@ export function nextWords(
   if (soonest === undefined || day === undefined)
     return `Counted from ${dayName(firstDay, locale)}, sent by fillfree or by you.`;
   const words = stepWords(soonest.step.words);
-  return `Next: ${words}${words.endsWith('…') ? '' : '.'} ${day.words}.`;
+  // A step that ends in its own mark, or cut with "…", takes no stop after it.
+  return `Next: ${words}${/[…?!]$/u.test(words) ? '' : '.'} ${day.words}.`;
 }

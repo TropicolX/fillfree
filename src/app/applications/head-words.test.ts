@@ -47,6 +47,13 @@ describe('the Applications head’s words', () => {
     ).toBe('Next: Call the crewing office. Overdue since 12 Dec.');
   });
 
+  it('adds no stop after a step that ends in its own question or exclamation mark', () => {
+    const asked = [card('a1', [step('s1', 'Ask about the salary?', '2026-12-15')])];
+    expect(nextWords(asked, NOW, 1, 'en-GB')).toBe('Next: Ask about the salary? Due 15 Dec.');
+    const said = [card('a1', [step('s1', 'Say thank you!', '2026-12-15')])];
+    expect(nextWords(said, NOW, 1, 'en-GB')).toBe('Next: Say thank you! Due 15 Dec.');
+  });
+
   it('cuts a long step at a word', () => {
     const long =
       'Write to the crewing manager about the winter rota, the radar course and the start day ' +
