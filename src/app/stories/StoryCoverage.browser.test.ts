@@ -107,7 +107,12 @@ function show(bank: readonly BankEntry[]) {
 
 const covering = (count: number) =>
   page.getByRole('region', { name: `Common questions ${String(count)} of 7` });
-const themeRow = (name: string) => page.getByRole('listitem').filter({ hasText: name });
+/** A common question's card; the rows under "Your stories" name the questions too. */
+const themeRow = (name: string) =>
+  page
+    .getByRole('region', { name: /^Common questions/ })
+    .getByRole('listitem')
+    .filter({ hasText: name });
 const tellOne = (name: string) => themeRow(name).getByRole('button', { name: 'Tell one' });
 /** The bar's segments, which screen readers skip: each one's state, and which is filling in. */
 const segments = (count: number) =>

@@ -102,7 +102,7 @@ function show(
 }
 
 describe('the Stories page', () => {
-  it('lists each story kept, as read, with where it happened and its facts counted', async () => {
+  it('lists each story kept, as read, with where it happened, its facts and uses counted, and the questions it’s on', async () => {
     show(
       stories([
         story('s2', {
@@ -112,6 +112,8 @@ describe('the Stories page', () => {
             { id: 'f1', text: 'two engines down', confirmed: true },
             { id: 'f2', text: 'brought 40 people in', confirmed: true },
           ],
+          questionKinds: ['a-time-when', 'helping', 'lead'],
+          uses: [{ applicationId: 'a1', at: 1 }],
         }),
         story('s1', { facts: [{ id: 'f1', text: 'ran 4 night crossings', confirmed: true }] }),
       ]).read,
@@ -119,7 +121,11 @@ describe('the Stories page', () => {
     const kept = page.getByRole('region', { name: 'Your stories 2' });
     await expect.element(kept).toBeVisible();
     const rows = kept.getByRole('listitem');
-    await expect.element(rows.nth(0)).toHaveTextContent('Crossed in fogHarbour Ferries · 2 facts');
+    await expect
+      .element(rows.nth(0))
+      .toHaveTextContent(
+        'Crossed in fogHarbour Ferries · 2 facts · Used in 1 applicationTaking the lead and 1 more',
+      );
     await expect.element(rows.nth(1)).toHaveTextContent('Ran 4 night crossings1 fact');
     expect(rows.all()).toHaveLength(2);
   });

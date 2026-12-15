@@ -65,20 +65,31 @@
   list-style: none;
 }
 
-.row {
-  border-bottom: var(--border-hairline) solid var(--panel-divider);
-}
-
 /* A row is a link to its story, the whole row, with a chevron at its end in the muted text, so it
-   reads as one that opens before the pointer's on it. Its title underlines under the pointer, as a
-   link's words do. */
+   reads as one that opens before the pointer's on it. As the feed's, it reaches a step past the
+   list's words on each side, so its tint under the pointer and its ring have room round them;
+   its divider keeps to the words' width. Its title underlines under the pointer, as a link's
+   words do. */
 .open {
   display: flex;
   gap: var(--space-4);
   align-items: center;
-  padding: var(--space-3) 0;
+  margin-inline: calc(var(--space-4) * -1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: linear-gradient(var(--panel-divider), var(--panel-divider)) no-repeat bottom /
+    calc(100% - 2 * var(--space-4)) var(--border-hairline);
   color: var(--panel-muted);
   text-decoration: none;
+}
+
+.open:hover {
+  background-color: var(--row-hover);
+}
+
+/* Its ring goes round the whole row, inside it, as the feed's does. */
+.open:focus-visible {
+  outline-offset: calc(var(--focus-width) * -1);
 }
 
 .text {
@@ -93,7 +104,7 @@
 .story {
   max-width: var(--measure-lead);
   margin: 0;
-  font: var(--type-body-strong);
+  font: var(--type-card-title);
   overflow-wrap: anywhere;
 }
 
@@ -107,6 +118,15 @@
   color: var(--panel-muted);
   font: var(--type-small);
   overflow-wrap: anywhere;
+}
+
+/* The common questions it's on, at the row's end before the chevron, so a story's use is seen
+   beside it. Kept to a share of the row, so a long name wraps there and the title keeps its room. */
+.on {
+  max-width: 40%;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  text-align: end;
 }
 
 .loading {

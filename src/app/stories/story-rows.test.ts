@@ -28,12 +28,12 @@ describe('a kept story as the Stories page lists it', () => {
           ],
         }),
       ),
-    ).toEqual({ id: 's1', title: 'Crossed in fog', meta: 'Harbour Ferries · 2 facts' });
+    ).toEqual({ id: 's1', title: 'Crossed in fog', meta: 'Harbour Ferries · 2 facts', on: '' });
     expect(
       storyRow(
         story({ label: 'Crossed in fog', facts: [{ id: 'f1', text: 'two', confirmed: true }] }),
       ),
-    ).toEqual({ id: 's1', title: 'Crossed in fog', meta: '1 fact' });
+    ).toEqual({ id: 's1', title: 'Crossed in fog', meta: '1 fact', on: '' });
   });
 
   it('says it’s private where it’s kept out of answers', () => {
@@ -76,6 +76,41 @@ describe('a kept story as the Stories page lists it', () => {
   });
 
   it('says it was started where nothing of it was told, and nothing under it with nothing known', () => {
-    expect(storyRow(story({}))).toEqual({ id: 's1', title: 'A story you started', meta: '' });
+    expect(storyRow(story({}))).toEqual({
+      id: 's1',
+      title: 'A story you started',
+      meta: '',
+      on: '',
+    });
+  });
+
+  it('says how many applications used it, before "Private"', () => {
+    expect(storyRow(story({ uses: [{ applicationId: 'a1', at: 1 }] })).meta).toBe(
+      'Used in 1 application',
+    );
+    expect(
+      storyRow(
+        story({
+          where: { kind: 'job', name: 'Harbour Ferries' },
+          facts: [{ id: 'f1', text: 'two engines down', confirmed: true }],
+          uses: [
+            { applicationId: 'a1', at: 1 },
+            { applicationId: 'a2', at: 2 },
+          ],
+          private: true,
+        }),
+      ).meta,
+    ).toBe('Harbour Ferries · 1 fact · Used in 2 applications · Private');
+  });
+
+  it('names the common questions it’s on, the first in their order and how many more', () => {
+    expect(storyRow(story({ questionKinds: ['a-time-when'] })).on).toBe('');
+    expect(storyRow(story({ questionKinds: ['a-time-when', 'lead'] })).on).toBe('Taking the lead');
+    expect(storyRow(story({ questionKinds: ['helping', 'a-time-when', 'lead'] })).on).toBe(
+      'Taking the lead and 1 more',
+    );
+    expect(
+      storyRow(story({ questionKinds: ['proud', 'mistake', 'deadline', 'a-time-when'] })).on,
+    ).toBe('A mistake and 2 more');
   });
 });
