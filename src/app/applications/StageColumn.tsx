@@ -80,7 +80,7 @@ export function StageColumn({
     <div ref={column} className={styles['column']}>
       <h3 id={heading} ref={title} className={styles['columnTitle']}>
         {STAGE_NAMES[stage]}{' '}
-        <span className={styles['count']}>{cards.length.toLocaleString()}</span>
+        <span className={styles['columnCount']}>{cards.length.toLocaleString()}</span>
       </h3>
       <GridList
         aria-labelledby={heading}
@@ -90,6 +90,7 @@ export function StageColumn({
         dragAndDropHooks={dragAndDropHooks}
         keyboardNavigationBehavior="tab"
         className={styles['cards']}
+        renderEmptyState={() => <p className={styles['none']}>None yet</p>}
       >
         {(card) => (
           <BoardCard

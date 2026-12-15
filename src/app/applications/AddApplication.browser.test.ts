@@ -145,7 +145,9 @@ describe('adding an application by hand', () => {
     const card = page.getByRole('grid', { name: 'Applied 1' }).getByRole('row').first();
     await expect
       .element(card)
-      .toHaveTextContent(`Deck OfficerIsland LinesApplied ${shortDay(Date.now(), Date.now())}Move`);
+      .toHaveTextContent(
+        `ILDeck OfficerIsland LinesApplied ${shortDay(Date.now(), Date.now())}Move`,
+      );
     await expect.element(card).toHaveFocus();
     await expect.element(page.getByText('Added to Applied.')).toBeVisible();
     const added = (await records.list()).find(({ title: named }) => named === 'Deck Officer');

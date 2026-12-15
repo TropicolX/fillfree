@@ -124,6 +124,7 @@
   --type-job-title: 700 19px / 1.2 var(--font-display); /* added: a job's title in the feed's rows */
   --type-job-title-tracking: -0.015em;
   --type-initials: 800 15px / 1 var(--font-display); /* added: a company's initials on its tile */
+  --type-initials-small: 800 12px / 1 var(--font-display); /* added: on a card's smaller tile */
   --type-stat: 800 48px / 1 var(--font-display); /* added: a number on practice done, as its reference sets it */
   --type-title: 800 26px / 1.05 var(--font-display);
   --type-employer-title: 600 24px / 1.2 var(--font-text); /* added: an employer's own form's title, not fillfree's face */
@@ -235,6 +236,7 @@
   --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
   --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
   --feed-mark: 44px; /* added: a job's tile with its company's initials, in the feed */
+  --card-mark: 32px; /* added: an application's tile with its company's initials, on the board */
   --fit-bar-width: 44px; /* added: the bar under a row's fit, out of 100 */
   --fit-bar-height: 4px;
   --feed-sources-width: 240px; /* added: the sources a job is on, beside it in the feed */

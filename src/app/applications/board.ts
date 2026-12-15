@@ -8,6 +8,7 @@ import {
   type Step,
 } from '../../tracker/record';
 import { shortDay } from '../short-day';
+import { dayOf } from './next-steps';
 
 /*
  * The tracker's board (SPEC 4.11): SPEC's seven stages, each a column of the applications that
@@ -131,4 +132,15 @@ export function dayWords(
     return `Interview ${shortDay(next, next - now < NO_YEAR_AHEAD ? next : now, locale)}`;
   const words = day.sent ? 'Applied' : day.imported ? 'Imported' : 'Saved';
   return `${words} ${shortDay(day.at, now, locale)}`;
+}
+
+/**
+ * What a card says of its steps (DESIGN 7, "The Applications head", step (c)): "Step overdue"
+ * where one's day has passed, else "Step due today" where one's due today; nothing for later ones.
+ */
+export function stepNote({ due }: Pick<Card, 'due'>, now: number): string | undefined {
+  const today = dayOf(now);
+  if (due.some((step) => step.due < today)) return 'Step overdue';
+  if (due.some((step) => step.due === today)) return 'Step due today';
+  return undefined;
 }

@@ -1,0 +1,21 @@
+/* A company's initials on a tinted tile, where a logo would be. */
+.mark {
+  flex: none;
+  inline-size: var(--feed-mark);
+  block-size: var(--feed-mark);
+  text-align: center;
+  border-radius: var(--radius-tile);
+  background: var(--upcoming-segment);
+  color: var(--accent);
+  font: var(--type-initials);
+  line-height: var(--feed-mark);
+  letter-spacing: var(--type-display-tracking);
+}
+
+/* On a card on the board, beside its title and company: two lines tall. */
+.mark[data-size='card'] {
+  inline-size: var(--card-mark);
+  block-size: var(--card-mark);
+  font: var(--type-initials-small);
+  line-height: var(--card-mark);
+}
