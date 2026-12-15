@@ -65,6 +65,10 @@
   --current-ring: #0e0f1a;
   --upcoming-segment: #e8eaf3;
   --upcoming-ring: #c9ccdc;
+  --disabled-opacity: 0.4; /* added: an unavailable button, its own look faded */
+  --disabled-fill: initial; /* added: unset in light, where it keeps its own; dark sets them */
+  --disabled-ink: initial; /* added: as --disabled-fill */
+  --disabled-edge: initial; /* added: as --disabled-fill */
 
   /* Colour: the "one for you" card. */
   --attention: #fff8d6;
@@ -423,6 +427,10 @@
   --current-ring: #f3f5ff;
   --upcoming-segment: #2a2f4a;
   --upcoming-ring: #4a5070;
+  --disabled-opacity: 1; /* a faded yellow turns khaki: a step not reached yet instead */
+  --disabled-fill: var(--upcoming-segment);
+  --disabled-ink: var(--panel-muted);
+  --disabled-edge: transparent;
 
   --attention: #2e2914;
   --attention-border: #5c5124;

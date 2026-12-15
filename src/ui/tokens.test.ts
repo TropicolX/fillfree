@@ -177,6 +177,7 @@ const EXEMPT: Record<string, string> = {
   '--attention-border': 'the card is known by its fill and its "one for you" title',
   '--upcoming-segment': 'progress always says its state in words',
   '--upcoming-ring': 'every step says its state in words',
+  '--disabled-edge': 'an unavailable button shows no edge in dark: it reads by its fill and words',
   '--panel-edge': 'panels are told apart by their fill',
   '--head-edge': 'a page’s head is told apart by its fill and its words',
   '--scrim': 'the dim layer behind a dialog is decoration',
