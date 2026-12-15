@@ -99,7 +99,7 @@
   --pin-menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu drawn small, on "pin it" */
   --panel-edge: transparent;
   --panel-edge-width: 0; /* the light panel has no edge, as in the reference */
-  --scrim: rgb(43 59 255 / 40%);
+  --scrim: rgb(5 6 12 / 40%); /* added: the night ground, as dark's; it dims without tinting */
 
   /* Type. Families are bundled (fonts.css) under fillfree-only names. Line heights are the
      reference's: "normal" wherever it sets none, which is the font's own spacing. */
