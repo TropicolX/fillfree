@@ -94,7 +94,10 @@ const covering = (page: Page) => page.getByRole('region', { name: /^Common quest
 const themeRow = (page: Page, name: string) =>
   covering(page).getByRole('listitem').filter({ hasText: name });
 const open = async (page: Page, title: string) => {
-  await page.getByRole('link', { name: title }).click();
+  await page
+    .getByRole('region', { name: /^Your stories/ })
+    .getByRole('link', { name: title })
+    .click();
   await expect(page.getByRole('heading', { name: title, level: 2 })).toBeFocused();
 };
 const back = (page: Page) => page.getByRole('link', { name: 'Back to your stories' }).click();
@@ -193,13 +196,17 @@ test('every action on a story, end to end, and the coverage changing with a stor
   await expect(page.getByRole('heading', { name: 'Common questions 1 of 7' })).toBeVisible();
 
   // The coverage: "A mistake" had no story. One told from its "Tell one" is on it, and it's covered.
-  await expect(themeRow(page, 'A mistake')).toHaveText('A mistakeNone yetTell one');
+  await expect(themeRow(page, 'A mistake')).toHaveText(
+    'A mistakeSomething you shipped that brokeTell one',
+  );
   await themeRow(page, 'A mistake').getByRole('button', { name: 'Tell one' }).click();
   await page.getByRole('textbox', { name: 'What happened?' }).fill(MISTAKE);
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'These are right' }).click();
   await expect(page.getByRole('heading', { name: 'Common questions 2 of 7' })).toBeFocused();
-  await expect(themeRow(page, 'A mistake')).toHaveText('A mistake1 story');
+  await expect(themeRow(page, 'A mistake')).toHaveText(
+    'A mistakeI misread the tide table and we missed the tide by an hour',
+  );
   await expect(page.getByText('Kept a story about a mistake.')).toBeVisible();
   const told = (await stories(page)).find(({ id }) => !['fog', 'drill'].includes(id));
   expect(told?.questionKinds).toEqual(['a-time-when', 'mistake']);

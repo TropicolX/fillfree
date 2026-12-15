@@ -80,7 +80,10 @@ for (const scheme of SCHEMES) {
     await shoot(page, folder, 'job');
 
     await openPage(page, extensionId, 'stories', true);
-    await page.getByRole('link', { name: STORY.label }).click();
+    await page
+      .getByRole('region', { name: /^Your stories/ })
+      .getByRole('link', { name: STORY.label })
+      .click();
     await expect(page.getByRole('link', { name: 'Back to your stories' })).toBeVisible();
     await shoot(page, folder, 'story');
   });

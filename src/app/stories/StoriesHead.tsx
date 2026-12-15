@@ -1,10 +1,11 @@
 import type { BankEntry } from '../../bank/entry';
 import { questionOn } from '../../questions/practice';
-import { coverage, STORY_THEMES, type StoryTheme } from '../../questions/themes';
+import { STORY_THEMES, type StoryTheme } from '../../questions/themes';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandDeck } from '../../ui/components/BrandDeck';
 import { Button } from '../../ui/components/Button';
 import { PageHead } from '../PageHead';
+import { coveredCount, nextToTell } from './next-to-tell';
 import { lowerFirst } from './WayIn';
 import styles from './stories.module.css';
 
@@ -54,13 +55,8 @@ export function StoriesHead({
   if (kept === undefined || resume === undefined)
     return <PageHead title="Stories" counting picture={picture} />;
 
-  const themes = coverage(kept);
-  const covered = themes.filter(({ stories }) => stories > 0).length;
-  const next = STORY_THEMES.find(
-    ({ id }) =>
-      themes.some(({ theme, stories }) => theme === id && stories === 0) &&
-      questionOn(id) !== undefined,
-  );
+  const covered = coveredCount(kept);
+  const next = nextToTell(kept);
   const line =
     kept.length === 0 ? (
       <>
@@ -69,7 +65,7 @@ export function StoriesHead({
     ) : (
       <>
         <Highlighter size="step">
-          {covered.toLocaleString()} of {themes.length.toLocaleString()}
+          {covered.toLocaleString()} of {STORY_THEMES.length.toLocaleString()}
         </Highlighter>{' '}
         covered.
       </>
