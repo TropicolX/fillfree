@@ -12,6 +12,7 @@ import { ERRORS } from '../../errors/errors';
 import { connectionNameInSentence } from '../settings/connection-name';
 import type { AgentState, RunEnding } from './agent-run';
 import { stoppedFor } from './assessment-words';
+import type { Finish } from './run-words';
 
 /*
  * What the side panel says of the auto-apply agent's run: where it is, how it
@@ -54,16 +55,47 @@ export function applyCaption(mode: Mode, address: string | undefined): string {
   }
 }
 
-/** Ready to submit, and in "Submit for me", why it didn't go by itself, as they chose it would. */
-function readyWords(held: 'not-a-board' | 'new-words' | undefined): string {
+/**
+ * After "Ready to submit.", what's theirs, and in "Submit for me", why it didn't go by itself, as
+ * they chose it would: the board isn't one fillfree knows, an answer is new, or the day's limit.
+ */
+function readyNext(held: 'not-a-board' | 'new-words' | 'daily-cap' | undefined): string {
   switch (held) {
     case 'not-a-board':
-      return 'Ready to submit. fillfree only submits for you on job boards it knows, so check it, then submit it yourself.';
+      return 'fillfree only submits for you on job boards it knows, so check it, then submit it yourself.';
     case 'new-words':
-      return 'Ready to submit. An answer here isn’t from your profile or saved answers, so check it, then submit it yourself.';
+      return 'An answer here isn’t from your profile or saved answers, so check it, then submit it yourself.';
+    case 'daily-cap':
+      return 'That’s today’s limit of applications fillfree sends for you, so check this one, then submit it yourself.';
     case undefined:
-      return 'Ready to submit. Check it, then submit it yourself.';
+      return 'Check it, then submit it yourself.';
   }
+}
+
+const SENT: Finish = { done: 'Sent.', next: 'The page said it went through.' };
+
+/** At the submit, for the person to check and send. */
+const ready = (held: Parameters<typeof readyNext>[0]): Finish => ({
+  done: 'Ready to submit.',
+  next: readyNext(held),
+});
+
+/** A finish's words as one line, as the status says them. */
+const said = ({ done, next }: Finish) => `${done} ${next}`;
+
+/**
+ * Where a run is done with the page (DESIGN 7, "The finish"): stopped at the submit for the
+ * person, or sent. Not where the model stopped by its own choice: nothing in code says the form is
+ * done then.
+ */
+export function agentFinishOf(state: AgentState): Finish | undefined {
+  if (state.is !== 'ended') return undefined;
+  const { ending } = state;
+  if (ending.why === 'sent') return SENT;
+  if (ending.why !== 'paused') return undefined;
+  if (ending.pause.why === 'ready-to-submit') return ready(ending.pause.held);
+  if (ending.pause.why === 'daily-cap') return ready('daily-cap');
+  return undefined;
 }
 
 /** How a run ended, in a sentence or two: what happened, and what's the person's now. */
@@ -74,7 +106,7 @@ function endingWords(ending: RunEnding): string {
       // the panel never says it is. Its reason, quoted, and the page is theirs.
       return `It stopped, saying ${quoted(ending.reason)} Check the page before you submit it yourself.`;
     case 'sent':
-      return 'Sent. The page said it went through.';
+      return said(SENT);
     case 'asked': {
       // The card names the fields; the line counts them. Words of the AI's are never put as the
       // form's (DESIGN 6, "The agent's stop for the person's answers").
@@ -98,9 +130,9 @@ function endingWords(ending: RunEnding): string {
     case 'paused':
       switch (ending.pause.why) {
         case 'ready-to-submit':
-          return readyWords(ending.pause.held);
+          return said(ready(ending.pause.held));
         case 'daily-cap':
-          return 'That’s today’s limit of applications fillfree sends for you. Check this one, then submit it yourself.';
+          return said(ready('daily-cap'));
         case 'review':
           return 'Waiting for your OK on the next step.';
         case 'bot-check':

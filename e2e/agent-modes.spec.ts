@@ -79,7 +79,7 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
   // Code fills this posting's lists first, each waiting for what its words find, so it's longer,
   // as in the posting's own test.
   await expect(runStatus(second.panel)).toHaveText(
-    'That’s today’s limit of applications fillfree sends for you. Check this one, then submit it yourself.',
+    'Ready to submit. That’s today’s limit of applications fillfree sends for you, so check this one, then submit it yourself.',
     { timeout: 15_000 },
   );
   expect((await siteSaw(second.job)).submissions).toBe(0);

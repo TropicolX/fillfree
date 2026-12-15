@@ -64,13 +64,33 @@ export function statusOf(run: RunState): string {
     case 'stopped':
       return `Stopped after ${String(run.filled)} of ${String(run.total)} ${fields(run.total)}.`;
     case 'filled': {
-      const done =
-        run.filled === run.total
-          ? `Filled all ${String(run.total)} ${fields(run.total)}.`
-          : `Filled ${String(run.filled)} of ${String(run.total)} ${fields(run.total)}.`;
-      return `${done} ${run.yours === 0 ? 'Check it before you go on.' : `${String(run.yours)} for you.`}`;
+      const finish = finishOf(run);
+      return finish === undefined
+        ? `${filledWords(run)} ${String(run.yours)} for you.`
+        : `${finish.done} ${finish.next}`;
     }
   }
+}
+
+/**
+ * A finish, said as what was done, then what's the person's now (DESIGN 7, "The finish"): the
+ * status line, with the stamp beside it.
+ */
+export interface Finish {
+  done: string;
+  next: string;
+}
+
+/** What a run filled, in a sentence: "Filled all 7 fields.", "Filled 6 of 7 fields." */
+const filledWords = ({ filled, total }: { filled: number; total: number }) =>
+  filled === total
+    ? `Filled all ${String(total)} ${fields(total)}.`
+    : `Filled ${String(filled)} of ${String(total)} ${fields(total)}.`;
+
+/** A run's finish: it has filled what it could, and left nothing on the panel for the person. */
+export function finishOf(run: RunState): Finish | undefined {
+  if (run.state !== 'filled' || run.yours !== 0) return undefined;
+  return { done: filledWords(run), next: 'Check it before you go on.' };
 }
 
 /** What a field asks, as the panel names it: its own words, its group's, or that it has none. */

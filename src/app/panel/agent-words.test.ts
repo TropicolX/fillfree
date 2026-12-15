@@ -4,7 +4,14 @@ import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { scriptedProvider } from '../../ai/scripted-provider';
 import type { Ask } from '../../agent/loop';
 import type { AgentState, RunEnding } from './agent-run';
-import { agentStatus, applyCaption, failedSaid, handOverOf, movedLine } from './agent-words';
+import {
+  agentFinishOf,
+  agentStatus,
+  applyCaption,
+  failedSaid,
+  handOverOf,
+  movedLine,
+} from './agent-words';
 
 /* What the side panel says of the agent's run: where it is, how it ended, and what's next. */
 
@@ -229,6 +236,39 @@ describe('what the panel says of the agent’s run', () => {
     expect(ready('new-words')).toBe(
       'Ready to submit. An answer here isn’t from your profile or saved answers, so check it, then submit it yourself.',
     );
+    expect(agentStatus(ended({ why: 'paused', pause: { why: 'daily-cap', action: CLICK } }))).toBe(
+      'Ready to submit. That’s today’s limit of applications fillfree sends for you, so check this one, then submit it yourself.',
+    );
+  });
+
+  it('is a finish at the submit and once sent, what’s done over what’s theirs, and nowhere else', () => {
+    expect(
+      agentFinishOf(ended({ why: 'paused', pause: { why: 'ready-to-submit', action: CLICK } })),
+    ).toEqual({ done: 'Ready to submit.', next: 'Check it, then submit it yourself.' });
+    expect(
+      agentFinishOf(ended({ why: 'paused', pause: { why: 'daily-cap', action: CLICK } })),
+    ).toEqual({
+      done: 'Ready to submit.',
+      next: 'That’s today’s limit of applications fillfree sends for you, so check this one, then submit it yourself.',
+    });
+    expect(agentFinishOf(ended({ why: 'sent' }))).toEqual({
+      done: 'Sent.',
+      next: 'The page said it went through.',
+    });
+    // The model's own stop says nothing is done; every other way a run is gets no finish.
+    const finishes = EVERY.filter((state) => agentFinishOf(state) !== undefined);
+    expect(finishes.map((state) => agentFinishOf(state)?.done)).toEqual([
+      'Sent.',
+      'Ready to submit.',
+      'Ready to submit.',
+      'Ready to submit.',
+      'Ready to submit.',
+    ]);
+    // The status says the same: what's done, then what's theirs.
+    for (const state of finishes) {
+      const finish = agentFinishOf(state);
+      expect(agentStatus(state)).toBe(`${finish?.done ?? ''} ${finish?.next ?? ''}`);
+    }
   });
 
   it('never says the form is done where the model stopped: it quotes why, and the page is theirs to check', () => {
