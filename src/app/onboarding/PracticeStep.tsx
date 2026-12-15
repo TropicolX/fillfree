@@ -312,7 +312,6 @@ export function PracticeStep({
           </Highlighter>
         </>
       }
-      wide
       asideAs="panel"
       aside={
         job === undefined || run === undefined ? undefined : (

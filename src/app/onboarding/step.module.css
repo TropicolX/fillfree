@@ -20,11 +20,6 @@
   padding: var(--space-12) var(--space-10) var(--space-8);
 }
 
-/* The practice run's, wider, as its reference sets it for the form and the panel beside it. */
-.column[data-wide] {
-  max-width: var(--step-column-wide);
-}
-
 .intro {
   display: flex;
   flex-direction: column;

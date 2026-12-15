@@ -17,7 +17,6 @@ export function StepPage({
   footer,
   aside,
   asideAs = 'picture',
-  wide = false,
   children,
 }: {
   /** The bar across the top: where the person is, and "skip setup". */
@@ -36,8 +35,6 @@ export function StepPage({
    * share their top line.
    */
   asideAs?: 'picture' | 'panel';
-  /** The practice run's wider column, which its reference sets for the form and the panel. */
-  wide?: boolean;
   children: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,11 +44,7 @@ export function StepPage({
   return (
     <div className={styles['page']}>
       {bar}
-      <main
-        className={styles['column']}
-        data-aside={aside === undefined ? undefined : asideAs}
-        data-wide={wide ? '' : undefined}
-      >
+      <main className={styles['column']} data-aside={aside === undefined ? undefined : asideAs}>
         <div className={styles['intro']}>
           <h1 ref={heading} tabIndex={-1} className={styles['title']}>
             {title}

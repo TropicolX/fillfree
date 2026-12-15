@@ -326,29 +326,34 @@ const inView = (control: Locator) =>
     return box.top >= 0 && box.bottom <= innerHeight && middle !== null && element.contains(middle);
   });
 
-test('the panel runs from the title’s highlighter to the window’s foot, beside a form as wide as the reference’s', async ({
+test('the panel runs from the title’s highlighter to the window’s foot, beside the form, in the column every step has', async ({
   page,
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await withAlexAtPractice(page, extensionId);
   await settled(page);
-  const highlight = page.getByRole('heading', { level: 1 }).getByText('work.');
-  const [panel, form, mark] = await Promise.all([
+  const title = page.getByRole('heading', { level: 1 });
+  const [panel, form, mark, words] = await Promise.all([
     panelOf(page).boundingBox(),
     page.getByRole('form').boundingBox(),
-    highlight.boundingBox(),
+    title.getByText('work.').boundingBox(),
+    title.getByText('watch it').boundingBox(),
   ]);
-  if (panel === null || form === null || mark === null) throw new Error('Not on screen.');
+  if (panel === null || form === null || mark === null || words === null) {
+    throw new Error('Not on screen.');
+  }
   // Level with the highlighter's top, as the reference draws it, and down to the window's foot,
   // 24 pixels clear of it, as a browser's side panel runs the window's height.
   expect(Math.abs(panel.y - mark.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(panel.y + panel.height - (900 - 24))).toBeLessThanOrEqual(1);
-  // The reference's form and panel: 788 and 380 pixels, 32 apart, centred in the window.
-  expect(Math.round(form.width)).toBe(788);
+  // The form and the 380px panel, 32 apart, in the column every step has: from 200 to 1240
+  // pixels in this window, so the title doesn't move left as the practice run comes.
   expect(Math.round(panel.width)).toBe(380);
   expect(Math.round(panel.x - (form.x + form.width))).toBe(32);
-  expect(Math.round(form.x)).toBe(120);
+  expect(Math.round(form.x)).toBe(200);
+  expect(Math.round(words.x)).toBe(200);
+  expect(Math.round(panel.x + panel.width)).toBe(1240);
 });
 
 test('with its card waiting, the panel shows the whole card and the log’s latest line, at the reference’s size', async ({
