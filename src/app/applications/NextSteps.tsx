@@ -65,8 +65,11 @@ export function NextSteps({
 }) {
   const shown = useContext(ShownAt);
   // Each step ticked a moment ago, as it was: shown in its place among what's left, ticked.
-  const { held, hold, release } = useHeld<Step>();
-  const { todo, done } = listOf(steps.map((each) => held.get(each.id) ?? each));
+  // Unticked in its moment, it stays there until the list has it unticked too.
+  const { held, hold, keep, release } = useHeld<Step>(
+    (id) => steps.find((each) => each.id === id)?.doneAt === undefined,
+  );
+  const { todo, done } = listOf(steps.map((each) => held.get(each.id)?.shown ?? each));
   const [open, setOpen] = useState(false);
   /** What couldn't be kept, said under the part: a change, or a delete. */
   const [failed, setFailed] = useState<ErrorEntry | undefined>(undefined);
@@ -125,7 +128,9 @@ export function NextSteps({
    * its moment, it stays; unticked once done, it goes back among what's left.
    */
   const tick = (step: Step, on: boolean, at: number, from: readonly Step[]) => {
-    if (!on) release(step.id);
+    const { doneAt: _doneAt, ...rest } = step;
+    // Unticked in its moment, it stays where it is while that's kept.
+    const unticked = !on && held.has(step.id) ? keep(step.id, rest) : undefined;
     follow.current = {
       id: step.id,
       shows: (list) => {
@@ -134,7 +139,6 @@ export function NextSteps({
       },
       instead: placeOf(step, from),
     };
-    const { doneAt: _doneAt, ...rest } = step;
     // Said once it's both kept and gone from where it was.
     let left = false;
     let saved = false;
@@ -183,9 +187,11 @@ export function NextSteps({
       },
       STEP_GONE,
     ).then((stored) => {
+      unticked?.(stored);
       if (!stored) {
         follow.current = undefined;
-        release(step.id);
+        // Unticked in its moment, only its own keep goes: it may be ticked again since.
+        if (unticked === undefined) release(step.id);
         return;
       }
       saved = true;
@@ -360,13 +366,13 @@ export function NextSteps({
         step={step}
         now={now}
         dayId={`${panel}-${step.id}`}
-        held={held.has(step.id)}
+        held={held.get(step.id)?.ticked === true}
         onTick={(on, at) => {
           tick(step, on, at, from);
         }}
         onEdit={() => {
           // One ticked a moment ago is done: its edit opens among what's done, shown.
-          if (held.has(step.id)) {
+          if (held.get(step.id)?.ticked === true) {
             release(step.id);
             setOpen(true);
           }

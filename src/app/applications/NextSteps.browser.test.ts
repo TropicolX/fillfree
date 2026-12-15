@@ -278,6 +278,50 @@ describe('an application’s next steps', () => {
     expect(replace.mock.calls.at(-1)?.[2]).not.toHaveProperty('doneAt');
   });
 
+  it('keeps a step unticked in its moment where it is, focus on it, until the list has it so', async () => {
+    let saved: () => void = () => undefined;
+    let read: () => void = () => undefined;
+    show({
+      steps: [step('call', 'Call the recruiter back'), step('mail', 'Send the portfolio')],
+      // The tick kept at once; the untick kept later, and read back later still.
+      replace: (kept, set) => (_id, _list, item) => {
+        const store = () => {
+          set(kept().map((each) => (each.id === item.id ? item : each)));
+        };
+        if (item.doneAt !== undefined) {
+          store();
+          return Promise.resolve(true);
+        }
+        read = store;
+        return new Promise((resolve) => {
+          saved = () => {
+            resolve(true);
+          };
+        });
+      },
+    });
+    const both = ['Call the recruiter back', 'Send the portfolio'];
+
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(named()).toEqual(both);
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    saved();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(named()).toEqual(both);
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    read();
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(named()).toEqual(both);
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+    expect(page.getByRole('button', { name: /done steps/u }).elements()).toHaveLength(0);
+  });
+
   it('from the keyboard, sends focus to the step before where none follows, then to the add row', async () => {
     show({
       steps: [

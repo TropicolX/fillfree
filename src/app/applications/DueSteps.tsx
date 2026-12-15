@@ -67,12 +67,17 @@ export function DueSteps({
   const [failed, setFailed] = useState<ErrorEntry>();
   const follow = useRef<Follow>(undefined);
   const shown = useContext(ShownAt);
-  // Each step ticked a moment ago stays in its row, ticked, until its moment ends.
-  const { held, hold, release } = useHeld<DueStep>();
   const due = dueAcross(cards);
+  // Each step ticked a moment ago stays in its row, ticked, until its moment ends; unticked in it,
+  // it stays until the list has it again.
+  const { held, hold, keep, release } = useHeld<DueStep>((id) =>
+    due.some((each) => each.step.id === id),
+  );
   const listed = [
     ...due,
-    ...[...held.values()].filter(({ step }) => !due.some((each) => each.step.id === step.id)),
+    ...[...held.values()]
+      .map(({ shown }) => shown)
+      .filter(({ step }) => !due.some((each) => each.step.id === step.id)),
   ].sort(byDay);
   // Once shown, there for the visit: the last one ticked leaves its heading, for focus and Undo.
   const [opened, setOpened] = useState(listed.length > 0);
@@ -170,9 +175,10 @@ export function DueSteps({
     })();
   };
 
-  /** Unticks a step in its moment: it stays where it is, kept as not done. */
-  const untick = ({ step, application }: DueStep) => {
-    release(step.id);
+  /** Unticks a step in its moment: it stays where it is, unticked, while that's kept. */
+  const untick = (due: DueStep) => {
+    const { step, application } = due;
+    const kept = keep(step.id, due);
     void (async () => {
       let back: unknown;
       try {
@@ -180,6 +186,7 @@ export function DueSteps({
       } catch (error) {
         logger.error('Applications: a next step couldn’t be unticked from the list', error);
       }
+      kept(back === true);
       if (back === true) return;
       if (back === false) logger.error('Applications: a next step unticked from the list is gone');
       setFailed(ERRORS.stepUnsaved);
@@ -200,7 +207,7 @@ export function DueSteps({
               key={due.step.id}
               due={due}
               now={now}
-              held={held.has(due.step.id)}
+              held={held.get(due.step.id)?.ticked === true}
               onTick={(on, at) => {
                 if (on) tick(due, at);
                 else untick(due);
