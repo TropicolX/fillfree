@@ -115,7 +115,7 @@ export function ApplicationDetail({
               {reading === undefined ? (
                 <>
                   <VisuallyHidden>Loading the application</VisuallyHidden>
-                  <Skeleton type="body" width="medium" />
+                  <Skeleton type="title" width="medium" />
                 </>
               ) : reading === 'gone' ? (
                 'That application isn’t here'
@@ -124,9 +124,15 @@ export function ApplicationDetail({
               )}
             </h2>
             {reading === undefined ? (
+              // The head's shape, line for line: who it's for, where it stands, and its ways.
               <div className={styles['loading']} aria-hidden="true">
-                <Skeleton type="small" width="long" />
-                <Skeleton type="body" width="short" />
+                <Skeleton type="body" width="long" />
+                <div className={styles['where']}>
+                  <Skeleton type="body" width="short" />
+                </div>
+                <div className={styles['ways']}>
+                  <span className={styles['wayLoading']} />
+                </div>
               </div>
             ) : reading === 'gone' ? (
               <p className={styles['none']}>It may have been deleted.</p>
@@ -188,7 +194,10 @@ function useFound(
   return found;
 }
 
-/** Who it's for, where it stands with "Move", and the way to the job. */
+/**
+ * Who it's for and where it stands, then its ways: "Move" and the way to the job, as a job
+ * detail's head is.
+ */
 function Head({
   opened: { record, job },
   now,
@@ -203,38 +212,37 @@ function Head({
   return (
     <>
       {about !== '' && <p className={styles['about']}>{about}</p>}
-      <div className={styles['line']}>
-        <p className={styles['where']}>
-          {!SAID_BY_THE_DAY.has(card.stage) && (
-            <>
-              <span className={styles['stage']}>{STAGE_NAMES[card.stage]}</span>
-              {' · '}
-            </>
-          )}
-          {dayWords(card, now)}
-        </p>
+      <p className={styles['where']}>
+        {!SAID_BY_THE_DAY.has(card.stage) && (
+          <>
+            <span className={styles['stage']}>{STAGE_NAMES[card.stage]}</span>
+            {' · '}
+          </>
+        )}
+        {dayWords(card, now)}
+      </p>
+      <div className={styles['ways']}>
         <MoveMenu
           id={card.id}
           title={card.title}
           stage={card.stage}
+          look="pill"
           onMove={(_id, to) => {
             onMove(to);
           }}
         />
-      </div>
-      {(job !== undefined || record.address !== undefined) && (
-        <div className={styles['ways']}>
-          {job === undefined ? (
+        {job !== undefined ? (
+          <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
+            See the job
+          </ButtonLink>
+        ) : (
+          record.address !== undefined && (
             <ButtonLink variant="link" href={record.address} target="_blank" rel="noreferrer">
               Open its page
             </ButtonLink>
-          ) : (
-            <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
-              See the job
-            </ButtonLink>
-          )}
-        </div>
-      )}
+          )
+        )}
+      </div>
     </>
   );
 }
