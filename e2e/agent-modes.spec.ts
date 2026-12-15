@@ -30,6 +30,12 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
   const first = await panelBeside(context, extensionId, GREENHOUSE);
   const { submit } = await idsOn(serviceWorker, GREENHOUSE);
   openRouter.agentSteps.push({ action: 'click', id: submit });
+  // Under the button, what it will do here in the mode chosen: send it.
+  await expect(
+    first.panel.getByText(
+      'It fills what it knows, answers the rest with your AI, and submits for you. If an answer isn’t from your profile or saved answers, it stops for you to check it first.',
+    ),
+  ).toBeVisible();
   await first.panel.getByRole('button', { name: 'Let fillfree apply' }).click();
 
   await expect(runStatus(first.panel)).toHaveText('Sent. The page said it went through.');
@@ -121,6 +127,11 @@ test('“Review every step” asks before the model’s step, does it at the per
   // The model's answer, asked about; the same answer once it's OK'd; then the submit.
   openRouter.agentSteps.push(answer, answer, { action: 'click', id: submit });
 
+  await expect(
+    panel.getByText(
+      'It fills what it knows, asks your OK before each step your AI takes, and stops before submitting.',
+    ),
+  ).toBeVisible();
   await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
 
   // What code filled first went in without asking; the model's step waits for the person.

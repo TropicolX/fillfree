@@ -4,7 +4,7 @@ import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { scriptedProvider } from '../../ai/scripted-provider';
 import type { Ask } from '../../agent/loop';
 import type { AgentState, RunEnding } from './agent-run';
-import { agentStatus, failedSaid, handOverOf, movedLine } from './agent-words';
+import { agentStatus, applyCaption, failedSaid, handOverOf, movedLine } from './agent-words';
 
 /* What the side panel says of the agent's run: where it is, how it ended, and what's next. */
 
@@ -291,5 +291,29 @@ describe('what the log says as the work moves to another AI', () => {
       text: 'Using the free AI with OpenRouter',
       detail: 'Home Gemini is used up until 09:00',
     });
+  });
+});
+
+describe('what “Let fillfree apply” says it will do', () => {
+  const STOPS =
+    'It fills what it knows, answers the rest with your AI, and stops before submitting.';
+  const elsewhere = 'https://careers.example/harbour-ferries/apply';
+
+  it('says it stops before submitting, by default and anywhere “Submit for me” can’t send', () => {
+    expect(applyCaption('review-before-submit', AT)).toBe(STOPS);
+    expect(applyCaption('auto-submit', elsewhere)).toBe(STOPS);
+    expect(applyCaption('auto-submit', undefined)).toBe(STOPS);
+  });
+
+  it('says it submits, and when it won’t, in “Submit for me” on a board fillfree knows', () => {
+    expect(applyCaption('auto-submit', AT)).toBe(
+      'It fills what it knows, answers the rest with your AI, and submits for you. If an answer isn’t from your profile or saved answers, it stops for you to check it first.',
+    );
+  });
+
+  it('says it asks before each step in “Review every step”', () => {
+    expect(applyCaption('review-every-step', AT)).toBe(
+      'It fills what it knows, asks your OK before each step your AI takes, and stops before submitting.',
+    );
   });
 });

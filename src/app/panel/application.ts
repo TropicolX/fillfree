@@ -1,3 +1,4 @@
+import { DEFAULT_POLICY } from '../../agent/policy';
 import { typedOf } from '../../bank/new-facts';
 import { leftoverFor, workedFor } from '../../companies/leftover';
 import { wordsFor } from '../../companies/here';
@@ -93,6 +94,7 @@ export function createApplication({
   letterAt,
   whyAt,
   told,
+  agentMode,
   stories,
   taps,
   turnOffKind,
@@ -357,7 +359,7 @@ export function createApplication({
       return !busy();
     };
     try {
-      const [beside, answered, earlier, theirAi] = await Promise.all([
+      const [beside, answered, earlier, theirAi, mode] = await Promise.all([
         // When this look began, said with its reads: one a newer look overtakes may read the
         // page after it, and the page's script then knows to keep measuring from the newer.
         look(now().getTime(), (tabId, page) => askedPages.has(`${String(tabId)} ${page}`)),
@@ -366,6 +368,8 @@ export function createApplication({
         kept?.().catch(() => []) ?? [],
         // As it is, not as a hold on the last application left it: whether they have an AI.
         stories?.asking().catch(() => undefined),
+        // As Settings has it now, so a mode changed there is said at the next look.
+        agentMode?.().catch(() => undefined),
       ]);
       if (!wanted()) return;
       if (beside.is !== 'application') {
@@ -576,6 +580,7 @@ export function createApplication({
             : [],
         noAi: here,
         told: toldHere,
+        agentMode: mode ?? DEFAULT_POLICY.mode,
         ...(fit === undefined ? {} : { fit }),
         changing: null,
         storyOffer: null,

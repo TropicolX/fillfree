@@ -12,6 +12,7 @@ import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import { clockTime } from '../clock';
 import { narrate } from '../onboarding/narrate';
 import { WrittenForAnAI } from '../WrittenForAnAI';
+import { applyCaption } from './agent-words';
 import type { Seen } from './application';
 
 type Went = Extract<Seen, { is: 'application' }>['said'];
@@ -133,6 +134,8 @@ function Run({
     canTone,
     noAi,
     told,
+    agentMode,
+    address,
     fit,
     changing,
     story,
@@ -608,9 +611,7 @@ function Run({
               <Button variant="secondary" onPress={onApply}>
                 Let fillfree apply
               </Button>
-              <p className={styles['applyCaption']}>
-                It fills what it knows, answers the rest with your AI, and stops before submitting.
-              </p>
+              <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>
             </div>
           )}
         </>
