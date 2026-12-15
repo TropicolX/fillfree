@@ -28,6 +28,7 @@ interface Frame {
   frame: string;
   title: string;
   fields: Field[];
+  address?: string;
 }
 
 /**
@@ -227,11 +228,12 @@ describe('looking at the tab beside the panel', () => {
 
   it('puts fillfree’s script into a page of a site the person allowed where nobody answers, and reads it at once', async () => {
     const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
+    const form = { frame: 'top', ...PAGE, fields: [question('First name')], address: EMPLOYER };
     const put: number[] = [];
     let isIn = false;
     const { look, seen } = looking(
       { id: 7, url: EMPLOYER },
-      () => (isIn ? [{ frame: 'top', ...PAGE }] : []),
+      () => (isIn ? [form] : []),
       (tabId) => {
         put.push(tabId);
         isIn = true;
@@ -239,16 +241,29 @@ describe('looking at the tab beside the panel', () => {
       },
     );
 
-    expect(await look).toEqual({
+    expect(await look).toEqual({ is: 'application', tabId: 7, ...form });
+    expect(put).toEqual([7]);
+    // Read again at once: the first ask found nobody, the next the page, and the last nobody else.
+    expect(seen).toEqual({ asked: [[], [], ['top']], waited: [] });
+  });
+
+  it('takes a page of an allowed site with no form on it for elsewhere, and a board’s for its application', async () => {
+    const EMPLOYER = 'https://careers.practice-studio.example/about';
+    const allowed = looking({ id: 7, url: EMPLOYER }, () => [
+      { frame: 'top', ...PAGE, address: EMPLOYER },
+    ]);
+    expect(await allowed.look).toEqual({ is: 'elsewhere', tabId: 7 });
+
+    const board = looking({ id: 7, url: APPLICATION }, () => [
+      { frame: 'top', ...PAGE, address: APPLICATION },
+    ]);
+    expect(await board.look).toEqual({
       is: 'application',
       tabId: 7,
       frame: 'top',
       ...PAGE,
-      address: EMPLOYER,
+      address: APPLICATION,
     });
-    expect(put).toEqual([7]);
-    // Read again at once: the first ask found nobody, the next the page, and the last nobody else.
-    expect(seen).toEqual({ asked: [[], [], ['top']], waited: [] });
   });
 
   it('puts fillfree’s script in once a look, and only where nobody answers', async () => {

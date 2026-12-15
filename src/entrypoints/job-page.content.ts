@@ -39,7 +39,7 @@ import { heldOn } from '../tracker/held';
  * the person asks (SPEC 2.6).
  */
 /** Whether this copy of the script is still fillfree's: one an update of fillfree left isn't. */
-const stillFillfrees = (): boolean => {
+const stillOurs = (): boolean => {
   try {
     return Boolean(browser.runtime.id);
   } catch {
@@ -52,7 +52,7 @@ export default defineContentScript({
   allFrames: true,
   runAt: 'document_idle',
   main() {
-    if (!startsOnce(stillFillfrees)) return;
+    if (!startsOnce(stillOurs)) return;
     const frame = crypto.randomUUID();
     const ids = new ElementIds();
     const tell = createClient(PageNews, runtimeTransport);

@@ -5,7 +5,7 @@ import { listen, tabTransport } from '../../messaging/transports';
 import { MARKS_LINE, PageContract, PageNews } from '../../page/contract';
 import type { AddButton } from '../../page/fill/adds';
 import type { Field } from '../../page/snapshot/fields';
-import { isApplicationPage, isAskFirstPage } from '../../permissions/hosts';
+import { isApplicationPage, isAskFirstPage, takesPageScript } from '../../permissions/hosts';
 import { putPageScriptIn } from './page-script';
 import type { RingLine } from './rings';
 
@@ -213,7 +213,7 @@ export const formOf = (frames: readonly FrameRead[]): FrameRead | undefined =>
  * times in all for an application page, before it counts as one opened before fillfree was
  * there; twice for any other, which most often just has no form on it. On a site the person
  * allowed, nothing put the script in: it goes in as the first ask finds nobody, and the page is
- * read again at once.
+ * read again at once. A page there with no form is elsewhere.
  */
 export async function lookBeside({
   tabs = browser.tabs,
@@ -237,6 +237,12 @@ export async function lookBeside({
   let putTried = false;
   for (let attempt = 1; ; attempt++) {
     const form = formOf(await readFrames(tab.id, read, at));
+    // A page of an allowed site with no form on it is no application, as it was before fillfree's
+    // script went in: the script there tells the panel when a form comes. A board's page with
+    // none is its application, which says to open the form.
+    if (form?.fields.length === 0 && takesPageScript(form.address ?? '')) {
+      return { is: 'elsewhere', tabId: tab.id };
+    }
     if (form !== undefined) {
       // A form whose buttons can't be read is still read and filled; it just adds nothing.
       const buttons = await adds(tab.id, form.frame).catch(() => []);
