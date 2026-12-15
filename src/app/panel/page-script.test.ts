@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLogSink } from '../../lib/logger';
-import { putPageScriptIn, type Putting } from './page-script';
+import { holdsAForm } from '../../page/form-on-page';
+import { formToAllowIn, putPageScriptIn, type Counting, type Putting } from './page-script';
 
-/* fillfree's page script put into a page of a site the person allowed. */
+/*
+ * fillfree's page script put into a page of a site the person allowed, and the form on a page of
+ * one they haven't, which the panel asks to be allowed on.
+ */
 
 const TAB = 7;
 const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
@@ -93,5 +97,75 @@ describe('putting fillfree’s page script into a tab', () => {
       ['warn', 'Page script: the browser didn’t let fillfree’s script into the page'],
     ]);
     expect(JSON.stringify(logged[0]?.details)).toContain('Cannot access contents of the page.');
+  });
+});
+
+/**
+ * The browser beside a page the press of fillfree's icon let it into: the tab at `url`, its site
+ * allowed or not, and the page's count of its fields, `holds`, or a refusal; what was counted.
+ */
+function countingWith(
+  url: string | undefined,
+  {
+    allowed = false,
+    holds = true,
+    refuses,
+  }: { allowed?: boolean; holds?: boolean; refuses?: Error },
+) {
+  const counted: unknown[] = [];
+  const api: Counting = {
+    permissions: { contains: () => Promise.resolve(allowed) },
+    tabs: { get: () => Promise.resolve(url === undefined ? {} : { url }) },
+    scripting: {
+      executeScript: (injection) => {
+        counted.push(injection);
+        return refuses === undefined
+          ? Promise.resolve([{ result: holds }])
+          : Promise.reject(refuses);
+      },
+    },
+  };
+  return { api, counted };
+}
+
+describe('a form on a site the person hasn’t allowed', () => {
+  it('is the page’s, where the press let fillfree in and the page holds a form', async () => {
+    const { api, counted } = countingWith(EMPLOYER, {});
+
+    expect(await formToAllowIn(TAB, api)).toBe(EMPLOYER);
+    // Counted in the page's own document, and nothing else put in.
+    expect(counted).toEqual([{ target: { tabId: TAB }, func: holdsAForm }]);
+  });
+
+  it('isn’t, where the page holds no form', async () => {
+    const { api } = countingWith(EMPLOYER, { holds: false });
+
+    expect(await formToAllowIn(TAB, api)).toBeUndefined();
+  });
+
+  it.each([
+    ['a site the person allowed, which the page script reads', EMPLOYER, true],
+    ['a tab whose address the browser keeps from fillfree', undefined, false],
+    ['a board’s page', 'https://jobs.lever.co/practice-studio/4100', false],
+    ['a feed’s site', 'https://remoteok.com/remote-jobs/4100', false],
+  ])('isn’t on %s, and nothing is counted there', async (_what, url, allowed) => {
+    const { api, counted } = countingWith(url, { allowed });
+
+    expect(await formToAllowIn(TAB, api)).toBeUndefined();
+    expect(counted).toEqual([]);
+  });
+
+  it('isn’t where the browser won’t let the count in, and says why', async () => {
+    const logged: { level: string; message: string; details: unknown[] }[] = [];
+    unsink = setLogSink((level, message, details) => logged.push({ level, message, details }));
+    const { api } = countingWith('https://chromewebstore.google.com/category/extensions', {
+      refuses: new Error('The extensions gallery cannot be scripted.'),
+    });
+
+    expect(await formToAllowIn(TAB, api)).toBeUndefined();
+    expect(logged.map(({ level, message }) => [level, message])).toEqual([
+      ['warn', 'Page script: the browser didn’t let fillfree count the page’s fields'],
+    ]);
+    expect(JSON.stringify(logged[0]?.details)).toContain('cannot be scripted');
   });
 });

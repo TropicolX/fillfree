@@ -10,6 +10,7 @@ import type { AgentPanel, AgentShown } from './panel/agent-panel';
 import { AgentView } from './panel/AgentView';
 import type { Application } from './panel/application';
 import { ApplicationView } from './panel/ApplicationView';
+import { AllowHere } from './panel/AllowHere';
 import { AskHere } from './panel/AskHere';
 import { JobSaved } from './panel/JobSaved';
 import type { HandSentsBeside } from './panel/hand-sent';
@@ -213,6 +214,19 @@ export function SidePanel({
             onRead={() => void application.readHere()}
           />
         )}
+        {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'allow' && (
+          <AllowHere
+            key={seen.address}
+            address={seen.address}
+            onAllow={(address) =>
+              onAllowSite(address).then((allowed) => {
+                // Allowed, the page is read as beside any site they allowed.
+                if (allowed) void application.again();
+                return allowed;
+              })
+            }
+          />
+        )}
         {agent !== undefined && applying.state.is !== 'ready' && (
           <AgentView
             shown={applying}
@@ -256,6 +270,7 @@ export function SidePanel({
           seen.is !== 'elsewhere' &&
           seen.is !== 'looking' &&
           seen.is !== 'ask' &&
+          seen.is !== 'allow' &&
           saved.pressed.is !== 'saved' && (
             <ApplicationView
               seen={seen}

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { spills } from './gallery';
+import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /** Opens the side panel's page in a tab, at a side panel's width, and waits for it. */
 const open = async (page: Page, extensionId: string, width: number) => {
@@ -10,9 +11,30 @@ const open = async (page: Page, extensionId: string, width: number) => {
   await expect(page.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
 };
 
-test('the toolbar icon opens the side panel in Chrome', async ({ serviceWorker }) => {
-  const behavior = await serviceWorker.evaluate(() => chrome.sidePanel.getPanelBehavior());
-  expect(behavior.openPanelOnActionClick).toBe(true);
+test.describe('the toolbar icon', () => {
+  test.use({ browserArgs: PRESSABLE_ICON });
+
+  test('opens the side panel in Chrome', async ({ context, page, extensionId, serviceWorker }) => {
+    const NEWS = 'https://news.harbourline.example/today';
+    await page.route('https://news.harbourline.example/**', (route) =>
+      route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<h1>Ferries run late</h1>' }),
+    );
+    await page.goto(NEWS);
+    const panels = () =>
+      serviceWorker.evaluate(
+        async () =>
+          (
+            await chrome.runtime.getContexts({
+              contextTypes: [chrome.runtime.ContextType.SIDE_PANEL],
+            })
+          ).length,
+      );
+    expect(await panels()).toBe(0);
+
+    await pressIcon(context, extensionId, NEWS);
+
+    await expect.poll(panels).toBe(1);
+  });
 });
 
 for (const width of [320, 600]) {

@@ -41,11 +41,13 @@ function looking(
   tab: { id?: number; url?: string } | undefined,
   frames: (attempt: number) => Frame[] = () => [{ frame: 'top', ...PAGE }],
   putIn: (tabId: number) => Promise<boolean> = () => Promise.resolve(false),
+  toAllow: (tabId: number) => Promise<string | undefined> = () => Promise.resolve(undefined),
 ) {
   const seen = { asked: [] as string[][], waited: [] as number[] };
   const said: (number | undefined)[] = [];
   const look = lookBeside({
     putIn,
+    toAllow,
     tabs: { query: () => Promise.resolve(tab === undefined ? [] : [tab]) },
     at: 1_700,
     read: (_tabId, notTo, at) => {
@@ -264,6 +266,45 @@ describe('looking at the tab beside the panel', () => {
       ...PAGE,
       address: APPLICATION,
     });
+  });
+
+  it('asks to be allowed beside a form on a site the person hasn’t allowed, as the icon’s press shows it', async () => {
+    const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
+    const checked: number[] = [];
+    const { look } = looking(
+      { id: 7, url: EMPLOYER },
+      () => [],
+      undefined,
+      (tabId) => {
+        checked.push(tabId);
+        return Promise.resolve(EMPLOYER);
+      },
+    );
+
+    expect(await look).toEqual({ is: 'allow', tabId: 7, address: EMPLOYER });
+    expect(checked).toEqual([7]);
+  });
+
+  it('asks nothing beside a page with no form there, or one whose address it can’t see', async () => {
+    const checked: number[] = [];
+    const toAllow = (tabId: number) => {
+      checked.push(tabId);
+      return Promise.resolve(undefined);
+    };
+
+    const noForm = looking(
+      { id: 7, url: 'https://news.example/today' },
+      () => [],
+      undefined,
+      toAllow,
+    );
+    expect(await noForm.look).toEqual({ is: 'elsewhere', tabId: 7 });
+    expect(checked).toEqual([7]);
+
+    checked.length = 0;
+    const unseen = looking({ id: 7 }, () => [], undefined, toAllow);
+    expect(await unseen.look).toEqual({ is: 'elsewhere', tabId: 7 });
+    expect(checked).toEqual([]);
   });
 
   it('puts fillfree’s script in once a look, and only where nobody answers', async () => {

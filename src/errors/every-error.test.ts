@@ -105,7 +105,7 @@ const NOT_ERRORS = new Map([
   ),
   [
     'fillfree didn’t read ….',
-    'the why card’s site after they said no when the browser asked to allow it: their call',
+    'a site’s name after they said no when the browser asked to allow it: their call',
   ],
   [
     'You didn’t allow fillfree on …, so it stopped. Nothing was sent.',

@@ -6,7 +6,7 @@ import { MARKS_LINE, PageContract, PageNews } from '../../page/contract';
 import type { AddButton } from '../../page/fill/adds';
 import type { Field } from '../../page/snapshot/fields';
 import { isApplicationPage, isAskFirstPage, takesPageScript } from '../../permissions/hosts';
-import { putPageScriptIn } from './page-script';
+import { formToAllowIn, putPageScriptIn } from './page-script';
 import type { RingLine } from './rings';
 
 /*
@@ -33,6 +33,12 @@ export type Beside =
    * for the job it has open.
    */
   | { is: 'ask'; tabId: number; page: string }
+  /**
+   * A page with a form, on a site the person hasn't allowed fillfree on, which the browser shows
+   * fillfree for a press of its icon alone: the panel asks to be allowed there. `address` is the
+   * page's.
+   */
+  | { is: 'allow'; tabId: number; address: string }
   /**
    * An application, with its title and its questions as they stand: the tab's own page, or a
    * frame in it that holds a board's form (an employer's own careers page often does). `frame`
@@ -147,6 +153,8 @@ export interface Look {
   asked?: (tabId: number, page: string) => boolean;
   /** Puts fillfree's script into the tab, where it may, and says whether it did. */
   putIn?: (tabId: number) => Promise<boolean>;
+  /** The address of the tab's page, where it holds a form on a site to allow (`formToAllowIn`). */
+  toAllow?: (tabId: number) => Promise<string | undefined>;
 }
 
 /**
@@ -213,7 +221,8 @@ export const formOf = (frames: readonly FrameRead[]): FrameRead | undefined =>
  * times in all for an application page, before it counts as one opened before fillfree was
  * there; twice for any other, which most often just has no form on it. On a site the person
  * allowed, nothing put the script in: it goes in as the first ask finds nobody, and the page is
- * read again at once. A page there with no form is elsewhere.
+ * read again at once. A page there with no form is elsewhere. Beside a form on a site the person
+ * hasn't allowed, which the browser shows fillfree for a press of its icon, the panel asks.
  */
 export async function lookBeside({
   tabs = browser.tabs,
@@ -224,6 +233,7 @@ export async function lookBeside({
   adds = addsIn,
   asked = () => false,
   putIn = putPageScriptIn,
+  toAllow = formToAllowIn,
 }: Look = {}): Promise<Beside> {
   const [tab] = await tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) return { is: 'elsewhere' };
@@ -261,7 +271,11 @@ export async function lookBeside({
       if (await putIn(tab.id)) continue;
     }
     if (attempt >= asks) {
-      return itsOwnPage ? { is: 'unread', tabId: tab.id } : { is: 'elsewhere', tabId: tab.id };
+      if (itsOwnPage) return { is: 'unread', tabId: tab.id };
+      const address = tab.url === undefined ? undefined : await toAllow(tab.id);
+      return address === undefined
+        ? { is: 'elsewhere', tabId: tab.id }
+        : { is: 'allow', tabId: tab.id, address };
     }
     await wait(BETWEEN_TRIES);
   }
