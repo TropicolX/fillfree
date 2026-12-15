@@ -13,6 +13,7 @@ import type { Taken } from '../../tracker/records-repository';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import type { ApplicationChanges } from './application-changes';
+import { holdMoments } from './held.fixture';
 import { NextSteps } from './NextSteps';
 
 /* An application's next steps on its page, over a made-up application's steps. */
@@ -239,6 +240,7 @@ describe('an application’s next steps', () => {
         step('form', 'Send the right-to-work form', { due: '2026-12-18' }),
       ],
     });
+    const moments = holdMoments();
 
     await press('Send a thank-you note');
     // Kept at once, and still where it was, ticked, its words struck through.
@@ -250,6 +252,7 @@ describe('an application’s next steps', () => {
     expect(page.getByRole('button', { name: /done steps/u }).elements()).toHaveLength(0);
 
     // Then it goes under what's done, and the toast says so.
+    await moments.pass();
     await expect.element(box('Send a thank-you note')).not.toBeInTheDocument();
     await expect.element(page.getByText('Next step done.')).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Show done steps (1)' })).toBeVisible();
@@ -264,6 +267,7 @@ describe('an application’s next steps', () => {
 
   it('keeps a step unticked in its moment where it is, with nothing said', async () => {
     const { replace } = show({ steps: [step('call', 'Call the recruiter back')] });
+    const moments = holdMoments();
 
     await press('Call the recruiter back');
     await expect.element(box('Call the recruiter back')).toBeChecked();
@@ -271,7 +275,7 @@ describe('an application’s next steps', () => {
     await expect.element(box('Call the recruiter back')).not.toBeChecked();
 
     // Past the moment, it's still there, not done, and no toast came.
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await moments.pass();
     await expect.element(box('Call the recruiter back')).not.toBeChecked();
     expect(page.getByText('Next step done.').elements()).toHaveLength(0);
     expect(page.getByRole('button', { name: /done steps/u }).elements()).toHaveLength(0);
@@ -301,6 +305,7 @@ describe('an application’s next steps', () => {
       },
     });
     const both = ['Call the recruiter back', 'Send the portfolio'];
+    const moments = holdMoments();
 
     await press('Call the recruiter back');
     await expect.element(box('Call the recruiter back')).toBeChecked();
@@ -315,7 +320,7 @@ describe('an application’s next steps', () => {
     await expect.element(box('Call the recruiter back')).toHaveFocus();
 
     read();
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await moments.pass();
     expect(named()).toEqual(both);
     await expect.element(box('Call the recruiter back')).not.toBeChecked();
     await expect.element(box('Call the recruiter back')).toHaveFocus();
@@ -758,11 +763,13 @@ describe('an application’s next steps', () => {
     show({
       steps: [step('call', 'Call the recruiter back'), step('read', 'Read the fleet report')],
     });
+    const moments = holdMoments();
 
     await press('Call the recruiter back');
     await expect.element(box('Call the recruiter back')).toBeChecked();
     await pick('Call the recruiter back', 'Delete');
     await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
+    await moments.pass();
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
 
     await expect.element(page.getByRole('button', { name: 'Hide done steps' })).toBeVisible();
