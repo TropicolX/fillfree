@@ -111,6 +111,7 @@
 .why {
   color: var(--panel-muted);
   font: var(--type-small);
+  overflow-wrap: anywhere;
 }
 
 /* While a list is read ahead of its card, in the card's place. */

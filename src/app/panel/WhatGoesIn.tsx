@@ -1,7 +1,6 @@
 import { useId } from 'react';
 import { cameWords } from '../applications/answer-words';
 import type { Proposed as Row } from './proposed';
-import { quoted } from './run-words';
 import styles from './application.module.css';
 
 /**
@@ -19,7 +18,7 @@ function readable(value: string): string {
 
 /**
  * What a run will put in, before the person says "Fill it" (SPEC 4.7: "shows the proposed
- * values, and fills them only after the user confirms"): a row a field, its question in the
+ * values, and fills them only after the user confirms"): a row a field, its question whole in the
  * form's words over what goes in. What fillfree isn't sure of is on the highlighter, as on
  * "check your profile", with a line saying so; an answer kept from an earlier form has a line
  * saying that. "Fill it" under it is the yes.
@@ -35,7 +34,9 @@ export function WhatGoesIn({ rows }: { rows: readonly Row[] }) {
       <ul className={styles['leftList']}>
         {rows.map(({ id, asked, value, sure, from, company, said }) => (
           <li key={id} className={styles['leftItem']}>
-            <span className={styles['why']}>{quoted(asked)}</span>
+            {/* The question whole, as "Still to do on the page" shows it: on a row it's the
+                label, and a cut can drop what the answer means. */}
+            <span className={styles['why']}>{asked}</span>
             <span className={styles['question']}>
               <span className={sure ? undefined : styles['doubt']}>{readable(value)}</span>
             </span>
