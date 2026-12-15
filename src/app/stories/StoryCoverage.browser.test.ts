@@ -227,6 +227,20 @@ describe('the common questions the stories cover', () => {
     expect(segments(4)).not.toContain('done filling');
   });
 
+  it('fills in a question covered by a way in finished after a story was opened over it', async () => {
+    show(BANK);
+    await tellOne('A disagreement').click();
+    await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
+    location.hash = '#/stories/s1';
+    await expect.element(page.getByRole('link', { name: 'Back to your stories' })).toBeVisible();
+    location.hash = '#/stories';
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'These are right' }).click();
+
+    await expect.element(covering(4)).toBeVisible();
+    expect(segments(4)).toContain('done filling');
+  });
+
   it('keeps nothing where it’s left, with focus back on its “Tell one”', async () => {
     const { given } = show(BANK);
     await tellOne('A tight deadline').click();

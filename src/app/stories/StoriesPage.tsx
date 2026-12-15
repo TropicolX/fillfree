@@ -135,9 +135,11 @@ export function StoriesPage({
   const [rounds, setRounds] = useState(0);
   const [said, setSaid] = useState('');
   // How many common questions were covered as the last way in started, so one it covers fills in.
-  // A story opened over the page ends that: coming back from it, nothing fills in again.
+  // A story opened over the page once the way has ended clears it, so coming back from the story
+  // fills nothing in again; one opened over a way still under way leaves it for that way.
   const [coveredBefore, setCoveredBefore] = useState<number>();
-  if (open !== undefined && coveredBefore !== undefined) setCoveredBefore(undefined);
+  if (open !== undefined && way === undefined && coveredBefore !== undefined)
+    setCoveredBefore(undefined);
   // The control that started the way under way, which the keyboard goes back to, and where it goes
   // where that's gone; and what the way kept, said once the head is back, so it's heard to change.
   const startedBy = useRef<{ from: string; else: string }>(undefined);
