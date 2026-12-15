@@ -163,6 +163,29 @@
   margin-top: var(--space-2);
 }
 
+/* The files in its form, a line each in the muted small type: what goes with the answers. */
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/*
+ * With answers under them, a little more room than the column's gap, so the files don't read as
+ * the first answer: measured, 16px to "1 new answer", where the fold's line, a 44px target,
+ * stands 22px under the answer above it. Nothing is added where nothing follows.
+ */
+.files:not(:last-child) {
+  margin-bottom: var(--space-2);
+}
+
+.file {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
 .fresh {
   display: flex;
   flex-direction: column;

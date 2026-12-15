@@ -101,4 +101,34 @@ describe('the queue as the page reads it', () => {
     });
     stop();
   });
+
+  it('gives one ready to submit the files its record holds too', async () => {
+    const db = new AppDb(crypto.randomUUID());
+    opened.push(db);
+    const queue = new QueueRepository(db);
+    const records = new RecordsRepository(db);
+    const view = queueView(queue, new JobsRepository(db), records);
+    const stop = view.subscribe(() => undefined);
+    const [ready] = await queue.add([
+      { address: 'https://jobs.lever.co/northwind/ready/apply', title: 'Fleet Planner' },
+    ]);
+    if (!ready) throw new Error('Nothing was added.');
+    const documents = [
+      { kind: 'resume', name: 'linnea-haverkamp.pdf' },
+      { kind: 'cover-letter', name: 'Linnea Haverkamp, cover letter, Northwind Freight.pdf' },
+    ] as const;
+    await records.keep({
+      address: ready.address,
+      title: 'Fleet Planner at Northwind',
+      by: 'agent',
+      documents: [...documents],
+      answers: [],
+    });
+    await queue.pause(ready.id, 'ready-to-submit');
+
+    await vi.waitFor(() => {
+      expect(view.value()?.[0]).toMatchObject({ answers: [], documents });
+    });
+    stop();
+  });
 });

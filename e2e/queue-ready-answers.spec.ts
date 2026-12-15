@@ -72,6 +72,11 @@ test('a “Ready to submit” list highlights only what’s new, and shows each 
     const same = answers.filter(({ came }) => came !== undefined && came.from !== 'new');
     // Only the new answers are on the highlighter: the model's draft, on job 4700 alone.
     expect(fresh.map(({ answer }) => answer)).toEqual(path === '/jobs/4700' ? [DRAFT] : []);
+    // The file the run attached is named first, by what it is: the resume, and no cover letter,
+    // as none was kept for these jobs.
+    await expect(row.locator('p').filter({ hasText: /^(Resume|Cover letter): / })).toHaveText([
+      'Resume: alex-rivera.pdf',
+    ]);
     await expect(row.locator('mark')).toHaveText(fresh.map(({ answer }) => answer));
     if (fresh.length > 0) {
       await expect(row.getByRole('group', { name: '1 new answer' })).toContainText(

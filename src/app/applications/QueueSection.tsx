@@ -124,13 +124,15 @@ export function QueueSection({
           <ol className={styles['list']}>
             {worded
               .filter((each) => each.group === group)
-              .map(({ item, company, answers, words }) => (
+              .map(({ item, company, answers, documents, words }) => (
                 <li key={item.id} className={styles['row']}>
                   <p className={styles['title']}>{item.title}</p>
                   {company !== undefined && <p className={styles['meta']}>{company}</p>}
                   {words !== undefined && <p className={styles['words']}>{words}</p>}
                   {item.code !== undefined && <ErrorCode error={{ code: item.code }} {...shown} />}
-                  {group === 'ready' && answers !== undefined && <ReadyAnswers answers={answers} />}
+                  {group === 'ready' && answers !== undefined && (
+                    <ReadyAnswers answers={answers} documents={documents} />
+                  )}
                   {/* Fresh with each change to the row, so a way pressed is offered again where
                       it pauses again, as the page may not have seen it move. */}
                   {THEIRS.has(group) && (
