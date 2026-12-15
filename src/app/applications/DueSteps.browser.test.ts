@@ -10,6 +10,7 @@ import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import { cardOf } from './board';
 import { DueSteps, forgetShownForAddress } from './DueSteps';
+import { holdMoments } from './held.fixture';
 import type { ApplicationChanges } from './application-changes';
 /** A day as the text matcher reads it, which takes its no-break spaces for spaces. */
 const spaced = (day: string) => day.replace(/\u00a0/g, ' ');
@@ -209,6 +210,7 @@ describe('the next steps due across applications', () => {
 
   it('keeps one ticked in its row a moment, ticked and struck through, before it leaves', async () => {
     const { asked } = show(RECORDS);
+    const moments = holdMoments();
 
     await tick('Call the recruiter back');
     // Kept at once, and still in its row, ticked, its words struck through.
@@ -219,19 +221,21 @@ describe('the next steps due across applications', () => {
     expect(page.getByText('Next step done.').elements()).toHaveLength(0);
 
     // Then it leaves, and the toast says so.
+    await moments.pass();
     await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
     await expect.element(page.getByText('Next step done.')).toBeVisible();
   });
 
   it('keeps one unticked in its moment in its row, kept as not done, with nothing said', async () => {
     const { asked } = show(RECORDS);
+    const moments = holdMoments();
 
     await tick('Call the recruiter back');
     await expect.element(box('Call the recruiter back')).toBeChecked();
     await tick('Call the recruiter back');
     await expect.element(box('Call the recruiter back')).not.toBeChecked();
 
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await moments.pass();
     await expect.element(box('Call the recruiter back')).not.toBeChecked();
     expect(page.getByText('Next step done.').elements()).toHaveLength(0);
     expect(asked.at(-1)?.[1]).not.toHaveProperty('doneAt');
@@ -239,6 +243,7 @@ describe('the next steps due across applications', () => {
 
   it('keeps one unticked in its moment in its row, focus on it, until the list has it so', async () => {
     const { untick } = show(RECORDS, { slowUnticks: true });
+    const moments = holdMoments();
     const rows = () => section().getByRole('checkbox').elements().length;
     const shown = rows();
 
@@ -256,7 +261,7 @@ describe('the next steps due across applications', () => {
     await expect.element(box('Call the recruiter back')).toHaveFocus();
 
     untick.read();
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    await moments.pass();
     expect(rows()).toBe(shown);
     await expect.element(box('Call the recruiter back')).not.toBeChecked();
     await expect.element(box('Call the recruiter back')).toHaveFocus();
