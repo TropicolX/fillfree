@@ -15,6 +15,7 @@ const SRC = resolve(import.meta.dirname, '..');
 const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--trigger-width': 'React Aria, on a popover, as wide as the button that opened it',
   '--fit': 'FitScore, on a row’s bar, as far as its fill runs',
+  '--pinned-height': 'PanelFooter, on the panel’s footer while it’s pinned, as tall as it is',
 };
 
 /** Every stylesheet under `src`. */
