@@ -1255,8 +1255,8 @@ describe('the feed’s head', () => {
     show(() => Promise.resolve(many), 0, undefined, undefined, undefined, fit);
     const head = page.getByRole('banner');
     await expect.element(page.getByText('250 jobs', { exact: true })).toBeVisible();
-    // Its place held while the postings are read.
-    expect(head.element().textContent).toBe('Jobs');
+    // Its place held while the postings are read: nothing between its name and its search.
+    expect(head.element().textContent).toMatch(/^JobsRole or company/);
 
     open();
     await expect
@@ -1270,5 +1270,33 @@ describe('the feed’s head', () => {
     await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'Fleet Planner 2');
     await expect.element(page.getByText(/^\d+ of 250 jobs$/)).toBeVisible();
     await expect.element(head).toMatchTextContent(/^Jobs249 fit you well\./);
+  });
+});
+
+describe('the feed’s search on its head', () => {
+  /** A colour token as the browser gives a computed colour. */
+  const token = (name: string) => {
+    const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+    return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
+  };
+
+  it('draws white boxes with ink in them, and its words and pills in the ground’s colours', async () => {
+    show(() => Promise.resolve([job(1, 100)]));
+    const head = page.getByRole('banner');
+    const box = head.getByRole('search').getByRole('textbox', { name: 'Role or company' });
+    await expect.element(box).toBeVisible();
+    const style = (element: Element) => getComputedStyle(element);
+
+    expect(style(box.element()).backgroundColor).toBe(token('--brand-cta'));
+    expect(style(box.element()).color).toBe(token('--on-brand-cta'));
+    expect(style(head.getByText('Role or company').element()).color).toBe(token('--brand-text'));
+    expect(style(head.getByText('A town, a country, or “remote”.').element()).color).toBe(
+      token('--brand-muted'),
+    );
+    const pill = head.getByRole('button', { name: /Way of working$/ });
+    expect(style(pill.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(style(pill.element()).color).toBe(token('--brand-text'));
+    expect(style(pill.element()).borderTopColor).toBe(token('--brand-muted'));
   });
 });

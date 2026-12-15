@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
@@ -36,6 +36,7 @@ export function JobsHead({
   fit,
   scores,
   resumeVisit,
+  children,
 }: {
   /** Every job read. */
   jobs: readonly Job[];
@@ -44,6 +45,8 @@ export function JobsHead({
   scores?: FitScores | undefined;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
+  /** The page's search. */
+  children?: ReactNode;
 }) {
   const tally = useTally(scores, jobs);
   const boards = useMemo(
@@ -72,11 +75,17 @@ export function JobsHead({
           </>
         }
         picture={picture}
-      />
+      >
+        {children}
+      </PageHead>
     );
   }
   if (tally === undefined) {
-    return <PageHead title="Jobs" counting picture={picture} />;
+    return (
+      <PageHead title="Jobs" counting picture={picture}>
+        {children}
+      </PageHead>
+    );
   }
   const { scored, strong } = tally;
   const line =
@@ -108,5 +117,9 @@ export function JobsHead({
         )}
       </>
     );
-  return <PageHead title="Jobs" line={line} sentence={sentence} picture={picture} />;
+  return (
+    <PageHead title="Jobs" line={line} sentence={sentence} picture={picture}>
+      {children}
+    </PageHead>
+  );
 }

@@ -53,6 +53,12 @@
   font: var(--type-step-lead);
 }
 
+/* The page's main action, or its search, across the words' width, set apart from the sentence. */
+.action {
+  align-self: stretch;
+  margin-block-start: var(--space-5);
+}
+
 /* The sentence's link: the ground's text, underlined, as on the welcome screen. */
 .sentence a {
   color: inherit;

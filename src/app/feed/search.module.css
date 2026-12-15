@@ -16,6 +16,23 @@
   align-items: start;
 }
 
+/* On a page's head (DESIGN 7, "The Jobs head"): its labels, hint and pills in the ground's
+   words, the pills unfilled, and white boxes with ink in them, in both themes. A set pill is on
+   the highlighter, as anywhere. The lists the pills open float over the page in the panel's own
+   colours, as they're drawn outside the head. */
+[data-surface='brand'] .search {
+  --panel: transparent;
+  --panel-text: var(--brand-text);
+  --panel-muted: var(--brand-muted);
+  --control-border: var(--brand-muted);
+  --input-border: var(--brand-cta);
+}
+
+[data-surface='brand'] .search input {
+  --panel: var(--brand-cta);
+  --panel-text: var(--on-brand-cta);
+}
+
 /* Too narrow for two boxes a name fits in: one over the other. */
 @container (width < 440px) {
   .fields {
