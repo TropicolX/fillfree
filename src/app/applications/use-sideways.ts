@@ -1,0 +1,34 @@
+import { useEffect, useState } from 'react';
+
+/** The sides of a sideways scroll with more past them. */
+export type More = 'start' | 'end' | 'both' | undefined;
+
+/**
+ * A box that scrolls sideways, watched for the sides where what it holds runs on past its edge,
+ * where it's scrolled to: "start", "end", "both", or none where all it holds shows. Its padding is
+ * room, not more to see: what reaches into it still shows. Kept as it scrolls and as it's resized.
+ * Its first answer goes on the box as its `ref`.
+ */
+export function useSideways(): [(box: HTMLElement | null) => void, More] {
+  // Held as state, not a ref: the box is there only once what it holds is read.
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [more, setMore] = useState<More>(undefined);
+  useEffect(() => {
+    if (box === null) return;
+    const measure = () => {
+      const { paddingLeft, paddingRight } = getComputedStyle(box);
+      const start = box.scrollLeft - parseFloat(paddingLeft) > 1;
+      const end = box.scrollWidth - parseFloat(paddingRight) - box.clientWidth - box.scrollLeft > 1;
+      setMore(start && end ? 'both' : start ? 'start' : end ? 'end' : undefined);
+    };
+    measure();
+    box.addEventListener('scroll', measure, { passive: true });
+    const watching = new ResizeObserver(measure);
+    watching.observe(box);
+    return () => {
+      box.removeEventListener('scroll', measure);
+      watching.disconnect();
+    };
+  }, [box]);
+  return [setBox, more];
+}

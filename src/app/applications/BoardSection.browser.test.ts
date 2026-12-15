@@ -9,6 +9,7 @@ import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { QueueItem } from '../../queue/item';
 import type { Live } from '../live';
+import pageHead from '../page-head.module.css';
 import shell from '../shell.module.css';
 import { shortDay } from '../short-day';
 import { ApplicationsPage } from './ApplicationsPage';
@@ -275,6 +276,57 @@ describe('the tracker’s board', () => {
     const row = board.getByRole('heading', { level: 3 }).first().element().parentElement;
     expect(row?.parentElement?.scrollWidth).toBeGreaterThan(row?.parentElement?.clientWidth ?? 0);
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+  });
+
+  it('runs on to the panel’s edges, and fades out on a side with more past it, until all of it shows', async () => {
+    await page.viewport(1024, 768);
+    show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
+    const region = page.getByRole('region', { name: 'Your applications 5' });
+    await expect.element(region).toBeVisible();
+    const wells = region
+      .getByRole('heading', { level: 3 })
+      .elements()
+      .map((heading) => heading.parentElement ?? document.body);
+    const board = wells[0]?.parentElement ?? document.body;
+    // The page's panel, round it.
+    const panel = board.closest(`.${pageHead['body'] ?? ''}`) ?? document.body;
+    expect(panel).not.toBe(document.body);
+    const edge = parseFloat(getComputedStyle(panel).borderLeftWidth);
+    const inside = panel.getBoundingClientRect();
+    const box = board.getBoundingClientRect();
+    expect(box.left).toBeCloseTo(inside.left + edge, 1);
+    expect(box.right).toBeCloseTo(inside.right - edge, 1);
+    // At rest its first column starts where the panel's words do.
+    const heading = region.getByRole('heading', { level: 2 }).element().getBoundingClientRect();
+    expect(wells[0]?.getBoundingClientRect().left).toBeCloseTo(heading.left, 1);
+
+    const fade = () => getComputedStyle(board).maskImage;
+    await expect.poll(() => board.dataset['more']).toBe('end');
+    expect(fade()).not.toBe('none');
+    board.scrollLeft = 200;
+    await expect.poll(() => board.dataset['more']).toBe('both');
+    board.scrollLeft = board.scrollWidth;
+    await expect.poll(() => board.dataset['more']).toBe('start');
+    expect(fade()).not.toBe('none');
+    // A card cut at the end edge, taking focus, comes into view clear of the fade there.
+    board.scrollLeft = 0;
+    await expect.poll(() => board.dataset['more']).toBe('end');
+    const offer = region.getByRole('grid', { name: 'Offer 1' }).getByRole('row').element();
+    expect(offer.getBoundingClientRect().right).toBeGreaterThan(box.right);
+    offer.focus();
+    const reach = parseFloat(getComputedStyle(board).scrollPaddingInlineEnd);
+    await expect
+      .poll(() => board.getBoundingClientRect().right - offer.getBoundingClientRect().right)
+      .toBeGreaterThanOrEqual(reach - 1);
+    await expect.poll(() => board.dataset['more']).toBe('both');
+
+    // Its columns only reaching into its inset, all of them show: no fade.
+    const columns = wells.reduce((sum, well) => sum + well.getBoundingClientRect().width, 0);
+    const gaps = parseFloat(getComputedStyle(board).columnGap) * (wells.length - 1);
+    region.element().style.width = `${String(columns + gaps - 10)}px`;
+    board.scrollLeft = 0;
+    await expect.poll(() => board.dataset['more']).toBeUndefined();
+    expect(fade()).toBe('none');
   });
 
   it('comes after the queue while it has anything, and is the page without one', async () => {

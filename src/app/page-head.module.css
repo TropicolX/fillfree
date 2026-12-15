@@ -97,13 +97,18 @@
   }
 }
 
-/* The page's body: the calm panel the dashboard's pages sit on. */
+/*
+ * The page's body: the calm panel the dashboard's pages sit on. Its inset is named, for what
+ * scrolls sideways in it to run on to its edges (the Applications board).
+ */
 .body {
+  --body-inset: var(--space-7);
+
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   min-width: 0;
-  padding: var(--space-7);
+  padding: var(--body-inset);
   border: var(--panel-edge-width) solid var(--panel-edge);
   border-radius: var(--radius-panel);
   background: var(--panel);
