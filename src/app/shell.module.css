@@ -120,11 +120,6 @@
   background: var(--panel);
 }
 
-/* An empty state keeps to the lead's measure here, rather than stretching into a banner. */
-.page > [data-surface='brand'] {
-  max-width: var(--measure-lead);
-}
-
 /* A working page draws its own head and body (PageHead.tsx): its column is only their frame. */
 .headed {
   display: flex;

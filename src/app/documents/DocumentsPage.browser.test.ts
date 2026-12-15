@@ -21,6 +21,7 @@ import { readZipEntry } from '../../resume/zip';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import { NO_PROFILE, NOTHING_SET, resumeSentence } from './head-words';
 import { NO_LETTERS } from './letters.fixture';
 import type { Tailorings } from './tailorings';
 
@@ -179,11 +180,21 @@ async function fontsOf(bytes: Uint8Array): Promise<string[]> {
 }
 const profileSelect = () => page.getByRole('button', { name: /\bProfile\b/u });
 
+/** The page head's words, its heading's first. */
+const headText = () => document.querySelector('header')?.textContent;
+
+/**
+ * The head over the resume shown, set in `template` on A4 and running to `pages`; with more than
+ * one profile, it's `named`.
+ */
+const setAs = (template: string, pages: string, named?: string) =>
+  `Documents${pages} to send.${resumeSentence(template, 'A4', named)}Download PDForDownload Word`;
+
 describe('the Documents page', () => {
   it('shows the profile in use as a resume, page by page, and saves its PDF under their name', async () => {
     const { save, faces } = show();
     await expect.element(download()).toBeVisible();
-    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Plain', '2 pages'));
     // Every typeface's faces, each template set in its own.
     expect(
       vi
@@ -226,11 +237,9 @@ describe('the Documents page', () => {
       read: vi.fn(() => Promise.resolve(null)),
       faces: vi.fn(() => Promise.reject(new Error('Not read here'))),
     });
-    await expect.element(page.getByText('no resume yet.')).toBeVisible();
-    await expect
-      .element(page.getByText('set up a profile, and it shows here as a resume.'))
-      .toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: 'add your resume' }));
+    await expect.element(page.getByText('no resume yet.', { exact: true })).toBeVisible();
+    expect(headText()).toBe(`Documentsno resume yet.${NO_PROFILE}Add your resume`);
+    await userEvent.click(page.getByRole('button', { name: 'Add your resume' }));
     expect(addResume).toHaveBeenCalledOnce();
   });
 
@@ -239,17 +248,12 @@ describe('the Documents page', () => {
       read: vi.fn(() => Promise.resolve(empty)),
       list: vi.fn(() => Promise.resolve(namesOf(empty))),
     });
-    await expect.element(page.getByText('nothing to show yet.')).toBeVisible();
-    await expect
-      .element(
-        page.getByText(
-          'add your name and what you’ve done to your profile, and your resume shows here.',
-        ),
-      )
-      .toBeVisible();
-    // Nothing to set, so no template to choose.
+    await expect.element(page.getByText('nothing to show yet.', { exact: true })).toBeVisible();
+    expect(headText()).toBe(`Documentsnothing to show yet.${NOTHING_SET}Open your profile`);
+    // Nothing to set, so no template to choose, and nothing to download.
     expect(picker().query()).toBeNull();
-    await userEvent.click(page.getByRole('button', { name: 'open your profile' }));
+    expect(download().query()).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: 'Open your profile' }));
     expect(openProfile).toHaveBeenCalledWith('p2');
   });
 
@@ -257,6 +261,10 @@ describe('the Documents page', () => {
     const { open } = show({ list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))) });
     await expect.element(profileSelect()).toHaveTextContent('Pilotage roles');
     await expect.element(page.getByText('Forms get this one.')).toBeVisible();
+    // The head names the one shown.
+    await expect
+      .poll(headText)
+      .toContain('Your Pilotage roles profile as a resume, in Plain on A4 paper.');
 
     await userEvent.click(profileSelect());
     await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
@@ -264,6 +272,9 @@ describe('the Documents page', () => {
       .element(page.getByRole('group', { name: 'Page 1 of 2' }))
       .toMatchTextContent('Chief officer on passenger ferries');
     await expect.element(page.getByText('Forms get Pilotage roles.')).toBeVisible();
+    await expect
+      .poll(headText)
+      .toContain('Your Deck officer roles profile as a resume, in Plain on A4 paper.');
     expect(open).toHaveBeenCalledWith('deck');
   });
 
@@ -537,9 +548,8 @@ describe('the Documents page', () => {
   it('holds the resume’s place while it loads', async () => {
     show({ read: vi.fn(() => new Promise<never>(() => undefined)) });
     await expect.element(page.getByRole('status')).toHaveTextContent('Loading your resume');
-    await expect
-      .element(page.getByText('Your profile as a resume, ready to send.', { exact: false }))
-      .toBeVisible();
+    // The head holds its line's place until the pages are set.
+    expect(headText()).toBe('Documents');
     expect(download().query()).toBeNull();
     expect(downloadWord().query()).toBeNull();
   });
@@ -548,7 +558,7 @@ describe('the Documents page', () => {
 describe('the template picker', () => {
   it('sets the resume in the template kept, each card the person’s first page in its own', async () => {
     show({ chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('banner')) });
-    await expect.element(page.getByText('Banner · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Banner', '2 pages'));
     await expect.element(card('Banner')).toBeChecked();
     await expect.element(card('Plain')).not.toBeChecked();
     expect(banded()).toBe(true);
@@ -575,7 +585,7 @@ describe('the template picker', () => {
     expect(await coloured(plainBytes)).toBe(false);
 
     await userEvent.click(cardName('Banner'));
-    await expect.element(page.getByText('Banner · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Banner', '2 pages'));
     await expect.element(card('Banner')).toBeChecked();
     expect(banded()).toBe(true);
     expect(keepTemplate).toHaveBeenCalledExactlyOnceWith('banner');
@@ -600,7 +610,7 @@ describe('the template picker', () => {
 
   it('sets Classic’s pages, its card and its PDF in Source Serif 4', async () => {
     const { save } = show({ chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('classic')) });
-    await expect.element(page.getByText(/^Classic · A4 · /u)).toBeVisible();
+    await expect.poll(headText).toMatch(/ in Classic on A4 paper\./u);
     await expect.element(card('Classic')).toBeChecked();
     const first = page.getByRole('group', { name: /^Page 1 of / }).element();
     expect(familyOf(first.querySelector('svg') ?? first)).toBe('fillfree document serif');
@@ -634,7 +644,7 @@ describe('the template picker', () => {
     const { save } = show({
       chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('editorial')),
     });
-    await expect.element(page.getByText(/^Editorial · A4 · /u)).toBeVisible();
+    await expect.poll(headText).toMatch(/ in Editorial on A4 paper\./u);
     const first = page.getByRole('group', { name: /^Page 1 of / }).element();
     const familyNamed = (text: string) => {
       const run = [...first.querySelectorAll('text')].find((each) => each.textContent === text);
@@ -660,22 +670,23 @@ describe('the template picker', () => {
     card('Plain').element().focus();
     await userEvent.keyboard('{ArrowRight}');
     await expect.element(card('Banner')).toBeChecked();
-    await expect.element(page.getByText('Banner · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Banner', '2 pages'));
     await userEvent.keyboard('{ArrowLeft}');
-    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Plain', '2 pages'));
     expect(vi.mocked(keepTemplate).mock.calls).toEqual([['banner'], ['plain']]);
   });
 
   it('keeps the template chosen as another profile is shown', async () => {
     show({ list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))) });
     await userEvent.click(cardName('Banner'));
-    await expect.element(page.getByText('Banner · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Banner', '2 pages', 'Pilotage roles'));
     await userEvent.click(profileSelect());
     await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
     await expect
       .element(page.getByRole('group', { name: 'Page 1 of 2' }))
       .toMatchTextContent(/Chief officer on passenger ferries/u);
     await expect.element(card('Banner')).toBeChecked();
+    await expect.poll(headText).toBe(setAs('Banner', '2 pages', 'Deck officer roles'));
     expect(banded()).toBe(true);
   });
 
@@ -686,7 +697,7 @@ describe('the template picker', () => {
       .element(page.getByText('fillfree couldn’t change your template. Try again. Code E142.'))
       .toBeVisible();
     await expect.element(card('Plain')).toBeChecked();
-    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Plain', '2 pages'));
     expect(banded()).toBe(false);
     expect(logged).toContainEqual({
       level: 'error',
@@ -710,12 +721,12 @@ describe('the template picker', () => {
       message: 'Documents: a resume couldn’t be set in banner',
     });
     await userEvent.click(cardName('Plain'));
-    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Plain', '2 pages'));
   });
 
   it('sets the resume in Plain where the template kept can’t be read', async () => {
     show({ chosenTemplate: vi.fn(() => Promise.reject(new Error('Not read'))) });
-    await expect.element(page.getByText('Plain · A4 · 2 pages')).toBeVisible();
+    await expect.poll(headText).toBe(setAs('Plain', '2 pages'));
     await expect.element(card('Plain')).toBeChecked();
     expect(logged).toContainEqual({
       level: 'warn',

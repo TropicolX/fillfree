@@ -73,14 +73,6 @@ test('the dashboard follows the system theme until the user picks one', async ({
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
-test('an empty state keeps to the lead measure on a wide page', async ({ page, extensionId }) => {
-  await page.setViewportSize({ width: 2560, height: 900 });
-  // The working pages' empty states are their heads; Documents keeps the card.
-  await open(page, extensionId, 'documents');
-  const empty = page.getByRole('region', { name: 'no resume yet.' });
-  expect((await empty.boundingBox())?.width).toBe(540);
-});
-
 for (const width of [1024, 2560]) {
   test(`nothing spills at ${String(width)}px`, async ({ page, extensionId }) => {
     await page.setViewportSize({ width, height: 900 });

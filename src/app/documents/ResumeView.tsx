@@ -11,7 +11,7 @@ import { Highlighter } from '../../ui/components/Brand';
 import { Notice } from '../../ui/components/OneForYou';
 import { EmptyState } from '../../ui/components/States';
 import styles from './documents-page.module.css';
-import { Printed } from './Printed';
+import { Printed, Sheets } from './Printed';
 import { fileNameOf, lackingIn, lackingWords, nameOf, summaryOf } from './resume-words';
 import { TemplatePicker } from './TemplatePicker';
 
@@ -19,7 +19,7 @@ import { TemplatePicker } from './TemplatePicker';
  * A profile set in a template: its blocks, for a Word file, its pages, and the characters its
  * faces lack.
  */
-interface SetPages {
+export interface SetPages {
   readonly resume: SetResume;
   readonly pages: readonly Page[];
   readonly missing: readonly string[];
@@ -113,10 +113,10 @@ export function useResumeSet(
 const yet = <Highlighter size="title">yet.</Highlighter>;
 
 /** What's said where a resume's PDF or Word file can't be made. */
-const FAILURES = { pdf: ERRORS.resumeUnsaved, docx: ERRORS.resumeWordUnsaved } as const;
+export const FAILURES = { pdf: ERRORS.resumeUnsaved, docx: ERRORS.resumeWordUnsaved } as const;
 
 /** Whether nothing's set on a page. */
-const isBlank = (page: Page) => page.placed.length === 0;
+export const isBlank = (page: Page) => page.placed.length === 0;
 
 interface ResumeViewProps {
   readonly profile: Profile;
@@ -129,6 +129,11 @@ interface ResumeViewProps {
   readonly onTemplate: (template: TemplateId) => void;
   readonly save: (name: string, bytes: Uint8Array, type: string) => void;
   readonly openProfile: (profileId: string) => void;
+  /**
+   * Under a page head that says how many pages it runs to and has its downloads, and that is the
+   * empty state where nothing's set: only the picker, what the faces lack, and the pages.
+   */
+  readonly headed?: boolean;
 }
 
 /**
@@ -144,6 +149,7 @@ export function ResumeView({
   onTemplate,
   save,
   openProfile,
+  headed = false,
 }: ResumeViewProps) {
   const picker = (first?: Page) => (
     <TemplatePicker
@@ -166,6 +172,7 @@ export function ResumeView({
   const { resume, pages, missing } = set;
 
   if (pages.every(isBlank)) {
+    if (headed) return null;
     return (
       <EmptyState
         title={<>nothing to show {yet}</>}
@@ -197,16 +204,22 @@ export function ResumeView({
           {lacking.text}
         </Notice>
       )}
-      <Printed
-        set={resume}
-        pages={pages}
-        faces={faces}
-        summary={summaryOf(TEMPLATES[template].name, pages)}
-        title={nameOf(profile)}
-        fileName={(kind) => fileNameOf(profile, kind)}
-        failures={FAILURES}
-        save={save}
-      />
+      {headed ? (
+        <div className={styles['resume']}>
+          <Sheets pages={pages} faces={faces} />
+        </div>
+      ) : (
+        <Printed
+          set={resume}
+          pages={pages}
+          faces={faces}
+          summary={summaryOf(TEMPLATES[template].name, pages)}
+          title={nameOf(profile)}
+          fileName={(kind) => fileNameOf(profile, kind)}
+          failures={FAILURES}
+          save={save}
+        />
+      )}
     </>
   );
 }

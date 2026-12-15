@@ -1,20 +1,19 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { A4 } from '../../documents/pages';
 import type { Faces } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
-import type { FacesByTypeface } from '../../documents/templates';
+import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
-import { Highlighter } from '../../ui/components/Brand';
 import { Select } from '../../ui/components/Select';
-import { Loading, Skeleton } from '../../ui/components/Skeleton';
-import { EmptyState } from '../../ui/components/States';
+import { Loading } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
+import { PageBody } from '../PageHead';
 import type { ProfileName } from '../profile/changes';
 import { useOpen, usePart } from '../router';
 import type { ForAJob, Tailorings } from './tailorings';
@@ -25,7 +24,11 @@ import { JobLetter } from './JobLetter';
 import { JobResume } from './JobResume';
 import { type JobRow, rowsOf } from './job-rows';
 import type { LetterForAJob, Letters } from './letters';
-import { ResumeView, useResumeSet } from './ResumeView';
+import { FAILURES, isBlank, ResumeView, type SetPages, useResumeSet } from './ResumeView';
+import { DocumentsHead } from './DocumentsHead';
+import { resumeSentence } from './head-words';
+import { fileNameOf, nameOf, paperNameOf } from './resume-words';
+import { useDownloads } from './use-downloads';
 import { TemplatePicker } from './TemplatePicker';
 
 /** What the Documents page reads a resume from, and saves its PDF with. */
@@ -137,8 +140,6 @@ async function opening({
   };
 }
 
-const yet = <Highlighter size="title">yet.</Highlighter>;
-
 /**
  * The Documents page: where its address names a job, the job's resume, or its cover letter where
  * it names that; else the profile's resume.
@@ -147,10 +148,15 @@ export function DocumentsPage(services: DocumentServices) {
   const jobId = useOpen();
   const part = usePart();
   if (jobId === undefined) return <ProfileResume {...services} />;
-  return part === 'letter' ? (
-    <JobLetter key={jobId} jobId={jobId} {...services} />
-  ) : (
-    <JobResume key={jobId} jobId={jobId} {...services} />
+  // A job's own page isn't what the head counts: it keeps the page's name as a plain heading.
+  return (
+    <PageBody plain="Documents">
+      {part === 'letter' ? (
+        <JobLetter key={jobId} jobId={jobId} {...services} />
+      ) : (
+        <JobResume key={jobId} jobId={jobId} {...services} />
+      )}
+    </PageBody>
   );
 }
 
@@ -228,55 +234,50 @@ function ProfileResume({
 
   if (shown === null) {
     return (
-      <EmptyState
-        title={<>no resume {yet}</>}
-        action={{
-          label: 'add your resume',
-          onPress: () => {
+      <>
+        <DocumentsHead
+          shown="none"
+          onStart={() => {
             addResume();
-          },
-        }}
-      >
-        set up a profile, and it shows here as a resume.
-      </EmptyState>
+          }}
+        />
+        <PageBody />
+      </>
     );
   }
-  const lead = (
-    <p className={styles['lead']}>
-      Your profile as a resume, ready to send. Change your profile and it changes here too.
-    </p>
-  );
   if (shown === 'unread') {
     return (
-      <div className={styles['page']}>
-        {lead}
-        <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
-      </div>
+      <>
+        <DocumentsHead shown="unread" />
+        <PageBody>
+          <div className={styles['page']}>
+            <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
+          </div>
+        </PageBody>
+      </>
     );
   }
   if (shown === undefined) {
     return (
-      <div className={styles['page']}>
-        {lead}
-        <Loading label="Loading your resume">
-          <TemplatePicker chosen={null} firsts={{}} paper={A4} />
-          <div className={styles['resume']}>
-            <div className={styles['bar']}>
-              <div className={styles['summaryLoading']}>
-                <Skeleton type="body" />
+      <>
+        <DocumentsHead shown="loading" />
+        <PageBody>
+          <div className={styles['page']}>
+            <Loading label="Loading your resume">
+              <TemplatePicker chosen={null} firsts={{}} paper={A4} />
+              <div className={styles['resume']}>
+                <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
               </div>
-            </div>
-            <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
+            </Loading>
           </div>
-        </Loading>
-      </div>
+        </PageBody>
+      </>
     );
   }
   return (
     <ResumeShown
       shown={shown}
       listed={listed}
-      lead={lead}
       template={template}
       onChoose={(profileId) => void choose(shown, profileId)}
       onTemplate={pickTemplate}
@@ -290,7 +291,6 @@ function ProfileResume({
 function ResumeShown({
   shown,
   listed,
-  lead,
   template,
   onChoose,
   onTemplate,
@@ -299,7 +299,6 @@ function ResumeShown({
 }: {
   shown: Resume;
   listed: Listed | undefined;
-  lead: ReactNode;
   template: TemplateId;
   /** Shows another profile. */
   onChoose: (profileId: string) => void;
@@ -327,21 +326,82 @@ function ResumeShown({
       />
     </div>
   );
+  const { set } = typeset;
+  // The one shown is named where there's more than one.
+  const named = listed !== undefined && listed.names.length > 1 ? profile.name : undefined;
   return (
-    <div className={styles['page']}>
-      {lead}
-      {select}
-      <ForJobs key={profile.id} jobs={shown.forJobs} />
-      <ResumeView
-        profile={profile}
-        faces={shown.faces}
-        template={template}
-        typeset={typeset}
-        onTemplate={onTemplate}
-        save={save}
-        openProfile={openProfile}
-      />
+    <>
+      {set === undefined ? (
+        // It can't be set in this template: the body says so, under the picker.
+        <DocumentsHead shown="unread" />
+      ) : set.pages.every(isBlank) ? (
+        <DocumentsHead
+          shown="blank"
+          onStart={() => {
+            openProfile(profile.id);
+          }}
+        />
+      ) : (
+        <SetHead
+          profile={profile}
+          set={set}
+          faces={shown.faces}
+          sentence={resumeSentence(TEMPLATES[template].name, paperNameOf(set.pages), named)}
+          save={save}
+        />
+      )}
+      <PageBody>
+        <div className={styles['page']}>
+          {select}
+          <ForJobs key={profile.id} jobs={shown.forJobs} />
+          <ResumeView
+            profile={profile}
+            faces={shown.faces}
+            template={template}
+            typeset={typeset}
+            onTemplate={onTemplate}
+            save={save}
+            openProfile={openProfile}
+            headed
+          />
+        </div>
+      </PageBody>
       <Toasts />
-    </div>
+    </>
+  );
+}
+
+/** The head over a resume that's set: its pages, and its PDF and Word file to download. */
+function SetHead({
+  profile,
+  set,
+  faces,
+  sentence,
+  save,
+}: {
+  profile: Profile;
+  set: SetPages;
+  faces: FacesByTypeface;
+  sentence: string;
+  save: DocumentServices['save'];
+}) {
+  const { making, download } = useDownloads({
+    set: set.resume,
+    pages: set.pages,
+    faces,
+    title: nameOf(profile),
+    fileName: (kind) => fileNameOf(profile, kind),
+    failures: FAILURES,
+    save,
+  });
+  return (
+    <DocumentsHead
+      shown={{
+        pages: set.pages.length,
+        sentence,
+        making,
+        onDownload: (kind) => void download(kind),
+      }}
+    />
   );
 }

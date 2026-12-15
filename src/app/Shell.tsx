@@ -39,6 +39,7 @@ const HEADED: ReadonlySet<Route> = new Set<Route>([
   'interviews',
   'profiles',
   'stories',
+  'documents',
 ]);
 
 /** A count as the rail shows it: past 99, "99+". */

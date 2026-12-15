@@ -1,7 +1,7 @@
 /* Empty and error states (DESIGN.md section 6). */
 
 /* A small brand surface: the brand ground, one line, one sentence, one white pill. It fills the
-   width it's given; a wide page keeps it to the lead's measure (shell.module.css). */
+   width it's given. */
 .empty {
   display: flex;
   flex-direction: column;

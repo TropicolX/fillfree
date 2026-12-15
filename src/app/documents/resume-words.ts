@@ -11,11 +11,14 @@ export function nameOf(profile: Profile): string | undefined {
   return name === '' ? undefined : name;
 }
 
+/** The paper a document is set on, as it's named: "Letter", or "A4". */
+export const paperNameOf = (pages: readonly Page[]): string =>
+  pages[0]?.paper.width === LETTER.width ? 'Letter' : 'A4';
+
 /** "Banner · A4 · 2 pages": the resume's template, its paper, and how many pages it runs to. */
 export function summaryOf(template: string, pages: readonly Page[]): string {
-  const paper = pages[0]?.paper.width === LETTER.width ? 'Letter' : 'A4';
   const count = pages.length === 1 ? '1 page' : `${pages.length.toLocaleString()} pages`;
-  return `${template} · ${paper} · ${count}`;
+  return `${template} · ${paperNameOf(pages)} · ${count}`;
 }
 
 /** The kinds of file a resume downloads as, by their extension: a PDF, and a Word file. */

@@ -59,11 +59,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* About as long as the line it stands for. */
-.summaryLoading {
-  inline-size: 10em;
-}
-
 .sheets {
   display: flex;
   flex-direction: column;
