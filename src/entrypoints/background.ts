@@ -28,7 +28,9 @@ import { JobsRepository } from '../jobs/jobs-repository';
 import { PLACE_AND_PAY_TAKE_AT_MOST } from '../jobs/place-and-pay';
 import { postingKeeper } from '../jobs/postings';
 import { logger } from '../lib/logger';
-import { listen } from '../messaging/transports';
+import { createClient } from '../messaging/protocol';
+import { listen, runtimeTransport } from '../messaging/transports';
+import { IconNews, iconPress } from '../background/icon-press';
 import { backgroundMarkupReader } from '../offscreen/postings';
 import { HandSends } from '../page/contract';
 import { createSiteAccess } from '../permissions/access';
@@ -57,7 +59,7 @@ import { RecordsRepository } from '../tracker/records-repository';
 const panels = browser as unknown as {
   sidePanel?: {
     setPanelBehavior(options: { openPanelOnActionClick: boolean }): Promise<void>;
-    open(options: { tabId: number }): Promise<void>;
+    open(options: { tabId: number } | { windowId: number }): Promise<void>;
   };
   sidebarAction?: { toggle(): Promise<void>; open(): Promise<void> };
 };
@@ -65,7 +67,22 @@ const panels = browser as unknown as {
 export default defineBackground(() => {
   // The toolbar icon opens fillfree's side panel, or Firefox's sidebar.
   if (panels.sidePanel) {
-    void panels.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+    const sidePanel = panels.sidePanel;
+    // Opened from fillfree's own code, so the press lets fillfree into its tab (`icon-press.ts`).
+    // Said at every start: the browser keeps the behaviour it was last given.
+    void sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+    const tell = createClient(IconNews, runtimeTransport);
+    browser.action.onClicked.addListener(
+      iconPress({
+        open: (windowId) => {
+          sidePanel.open({ windowId }).catch((error: unknown) => {
+            logger.warn('Side panel: the icon’s press didn’t open the panel', error);
+          });
+        },
+        // With no panel open to hear it, nothing answers, and that's no fault.
+        tell: (pressed) => void tell('pressed', pressed).catch(() => undefined),
+      }),
+    );
   } else if (panels.sidebarAction) {
     const sidebar = panels.sidebarAction;
     browser.action.onClicked.addListener(() => {

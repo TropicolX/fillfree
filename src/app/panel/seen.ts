@@ -398,6 +398,8 @@ export type Seen =
   | { is: 'unread'; tabId: number }
   /** A page fillfree reads only when the person asks, not asked yet. */
   | { is: 'ask'; tabId: number; page: string }
+  /** A page with a form on a site the person hasn't allowed fillfree on yet. */
+  | { is: 'allow'; tabId: number; address: string }
   /** The page's script answered, and it went wrong. */
   | { is: 'failed' }
   | {

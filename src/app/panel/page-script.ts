@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import { logger } from '../../lib/logger';
+import { holdsAForm } from '../../page/form-on-page';
 import { sitePattern } from '../../permissions/access';
 import { takesPageScript } from '../../permissions/hosts';
 
@@ -7,7 +8,9 @@ import { takesPageScript } from '../../permissions/hosts';
  * fillfree's page script put into a tab where the browser didn't put it in by itself: a page of a
  * site the person allowed (SPEC 2.7). The manifest puts it only into the boards' application pages
  * and LinkedIn, so on any other site the side panel's look and the agent's search for its form put
- * it in as they find nothing answering, and read the page again.
+ * it in as they find nothing answering, and read the page again. Beside a page of a site the
+ * person hasn't allowed, which the browser shows fillfree only for a press of its icon, the panel
+ * asks to be allowed there where the page holds a form.
  */
 
 /** The page script as the build names it (`src/entrypoints/job-page.content.ts`). */
@@ -25,6 +28,36 @@ export interface Putting {
   };
 }
 
+/** The parts of the browser counting a page's fields uses, so a test can stand in for them. */
+export interface Counting {
+  tabs: Putting['tabs'];
+  permissions: Putting['permissions'];
+  scripting: {
+    executeScript: (injection: {
+      target: { tabId: number };
+      func: typeof holdsAForm;
+    }) => Promise<{ result?: unknown }[]>;
+  };
+}
+
+/**
+ * A tab's page as fillfree may take it: its address, where the browser gives one, on a site
+ * fillfree doesn't require (`takesPageScript`), and whether the person allowed the site. The
+ * browser gives a tab's address only for a site fillfree may use, or for a press that let it in.
+ */
+async function pageIn(
+  tabId: number,
+  { tabs, permissions }: Pick<Putting, 'tabs' | 'permissions'>,
+): Promise<{ url: string; allowed: boolean } | undefined> {
+  const url = await tabs.get(tabId).then(
+    (tab) => tab.url,
+    () => undefined,
+  );
+  if (url === undefined || !takesPageScript(url)) return undefined;
+  const allowed = await permissions.contains({ origins: [sitePattern(url)] }).catch(() => false);
+  return { url, allowed };
+}
+
 /**
  * Puts fillfree's page script into every frame of a tab on a site the person allowed, and says
  * whether it did. Not on a page of a site fillfree requires (`takesPageScript`), nor on one the
@@ -36,19 +69,34 @@ export async function putPageScriptIn(
   tabId: number,
   { tabs, permissions, scripting }: Putting = browser,
 ): Promise<boolean> {
-  // The browser gives a tab's address only for a site fillfree may use, or for a press.
-  const url = await tabs.get(tabId).then(
-    (tab) => tab.url,
-    () => undefined,
-  );
-  if (url === undefined || !takesPageScript(url)) return false;
-  const allowed = await permissions.contains({ origins: [sitePattern(url)] }).catch(() => false);
-  if (!allowed) return false;
+  const page = await pageIn(tabId, { tabs, permissions });
+  if (page?.allowed !== true) return false;
   try {
     await scripting.executeScript({ target: { tabId, allFrames: true }, files: [PAGE_SCRIPT] });
     return true;
   } catch (error) {
     logger.warn('Page script: the browser didn’t let fillfree’s script into the page', error);
     return false;
+  }
+}
+
+/**
+ * The address of a page the panel asks to be allowed on: one the browser shows fillfree for a
+ * press of its icon alone, on a site the person hasn't allowed, that holds a form
+ * (`holdsAForm`, counted once in the page, which keeps nothing of it). Nothing where any of that
+ * isn't so; where the browser won't let the count in, as on its own web store, that's logged.
+ */
+export async function formToAllowIn(
+  tabId: number,
+  { tabs, permissions, scripting }: Counting = browser,
+): Promise<string | undefined> {
+  const page = await pageIn(tabId, { tabs, permissions });
+  if (page === undefined || page.allowed) return undefined;
+  try {
+    const [counted] = await scripting.executeScript({ target: { tabId }, func: holdsAForm });
+    return counted?.result === true ? page.url : undefined;
+  } catch (error) {
+    logger.warn('Page script: the browser didn’t let fillfree count the page’s fields', error);
+    return undefined;
   }
 }

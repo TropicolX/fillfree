@@ -79,7 +79,9 @@ const phaseOf = (run: RunState): RunPhase =>
 export function ApplicationView({
   seen,
   ...actions
-}: ApplicationActions & { seen: Exclude<Seen, { is: 'looking' | 'elsewhere' | 'ask' }> }) {
+}: ApplicationActions & {
+  seen: Exclude<Seen, { is: 'looking' | 'elsewhere' | 'ask' | 'allow' }>;
+}) {
   if (seen.is === 'unread') {
     return (
       <ErrorState

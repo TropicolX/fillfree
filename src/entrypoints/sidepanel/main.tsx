@@ -31,7 +31,10 @@ import { besideTabs, sessionMenuSaves } from '../../app/panel/menu-saves';
 import { addingPeople } from '../../app/panel/adding-people';
 import { savingIn } from '../../app/panel/saving';
 import { createClient } from '../../messaging/protocol';
-import { tabTransport } from '../../messaging/transports';
+import { listen, tabTransport } from '../../messaging/transports';
+import { IconNews } from '../../background/icon-press';
+import { iconHeard } from '../../app/panel/icon-heard';
+import { formToAllowIn } from '../../app/panel/page-script';
 import { PageContract } from '../../page/contract';
 import { siteService } from '../../app/panel/site-service';
 import { tapEntry } from '../../app/panel/tap-facts';
@@ -440,6 +443,26 @@ async function start() {
     told: async (company, address) => toldTo(await records.list(), company, address),
     totals,
     pace: fillPace,
+  });
+  // A press of fillfree's icon while the panel's open: it looks again beside a form on a site to
+  // allow, and closes anywhere else (`icon-heard.ts`).
+  const heard = iconHeard({
+    opened: Date.now(),
+    windowOf: async () => (await browser.windows.getCurrent()).id,
+    formToAllow: async () => {
+      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      return tab?.id !== undefined && (await formToAllowIn(tab.id)) !== undefined;
+    },
+    look: () => void application.again(),
+    close: () => {
+      window.close();
+    },
+  });
+  listen(IconNews, {
+    pressed: (pressed) => {
+      void heard(pressed);
+      return undefined;
+    },
   });
   // The fields a run left for the person, ringed on the page while the panel is open.
   // The agent (SPEC 4.9): on the person's AI, as every other task is, and its ring on the page
