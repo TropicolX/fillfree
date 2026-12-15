@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { A4 } from '../../documents/pages';
 import type { Faces } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
@@ -25,7 +25,7 @@ import { JobLetter } from './JobLetter';
 import { JobResume } from './JobResume';
 import { type JobRow, rowsOf } from './job-rows';
 import type { LetterForAJob, Letters } from './letters';
-import { ResumeView } from './ResumeView';
+import { ResumeView, useResumeSet } from './ResumeView';
 import { TemplatePicker } from './TemplatePicker';
 
 /** What the Documents page reads a resume from, and saves its PDF with. */
@@ -272,7 +272,43 @@ function ProfileResume({
       </div>
     );
   }
+  return (
+    <ResumeShown
+      shown={shown}
+      listed={listed}
+      lead={lead}
+      template={template}
+      onChoose={(profileId) => void choose(shown, profileId)}
+      onTemplate={pickTemplate}
+      save={save}
+      openProfile={openProfile}
+    />
+  );
+}
+
+/** The Documents page once a profile is read: the profile shown as a resume, set in the template. */
+function ResumeShown({
+  shown,
+  listed,
+  lead,
+  template,
+  onChoose,
+  onTemplate,
+  save,
+  openProfile,
+}: {
+  shown: Resume;
+  listed: Listed | undefined;
+  lead: ReactNode;
+  template: TemplateId;
+  /** Shows another profile. */
+  onChoose: (profileId: string) => void;
+  onTemplate: (template: TemplateId) => void;
+  save: DocumentServices['save'];
+  openProfile: DocumentServices['openProfile'];
+}) {
   const { profile } = shown;
+  const typeset = useResumeSet(profile, shown.faces, template);
   const using = listed?.names.find(({ id }) => id === listed.inUse)?.name;
   const select = listed !== undefined && listed.names.length > 1 && (
     <div className={styles['choose']}>
@@ -286,7 +322,7 @@ function ProfileResume({
             : `Forms get ${using}.`
         }
         onChange={(key) => {
-          if (typeof key === 'string' && key !== profile.id) void choose(shown, key);
+          if (typeof key === 'string' && key !== profile.id) onChoose(key);
         }}
       />
     </div>
@@ -300,7 +336,8 @@ function ProfileResume({
         profile={profile}
         faces={shown.faces}
         template={template}
-        onTemplate={pickTemplate}
+        typeset={typeset}
+        onTemplate={onTemplate}
         save={save}
         openProfile={openProfile}
       />
