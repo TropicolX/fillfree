@@ -71,6 +71,27 @@
   scroll-margin-inline: calc(var(--space-3) + var(--focus-room));
 }
 
+/* How many cards are in it, on a small tinted chip after its name. */
+.columnCount {
+  display: inline-block;
+  margin-inline-start: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A column with no cards says so, quietly, where a card would be. */
+.none {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
 /* The rest of the well, all of it a place to drop a card. */
 .cards {
   display: flex;
@@ -110,6 +131,11 @@
   cursor: grab;
 }
 
+/* A step due today or overdue on it: its edge in the highlighter's yellow, a little heavier. */
+.card.due {
+  border: var(--border-control) solid var(--highlighter);
+}
+
 .face {
   display: flex;
   flex-direction: column;
@@ -135,10 +161,32 @@
   box-shadow: var(--panel-shadow);
 }
 
+/* The company's tile, and beside it the job and the company; the tile stays by the title's first
+   line when a long title wraps. */
+.who {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: flex-start;
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
 .cardTitle {
   margin: 0;
-  font: var(--type-body-strong);
+  font: var(--type-card-title);
   overflow-wrap: anywhere;
+}
+
+/* "Step due today" or "Step overdue", on the highlighter, under who it's for. */
+.note {
+  margin: var(--space-1-5) 0 0;
+  font: var(--type-small);
+  font-weight: 600;
 }
 
 /* The title, a link to the application's page: the card's own words until the pointer's on it. */

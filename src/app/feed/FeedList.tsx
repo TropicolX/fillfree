@@ -4,9 +4,9 @@ import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { FitScore } from '../../ui/components/Progress';
+import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import type { FitScores } from './fit-scores';
-import { initialsOf } from './initials';
 import { QueueAction } from './QueueAction';
 import styles from './feed.module.css';
 import { useWindowed } from './window';
@@ -110,9 +110,7 @@ export function FeedList({
                 )}
               </div>
             )}
-            <span className={styles['mark']} aria-hidden="true">
-              {initialsOf(job.company)}
-            </span>
+            <CompanyMark company={job.company} />
             <div className={styles['job']}>
               <p className={styles['title']}>
                 {job.createdAt > since && <span className={styles['new']}>New</span>}

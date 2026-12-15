@@ -96,20 +96,6 @@
   text-decoration: underline;
 }
 
-/* The company's initials on a tinted tile, where a logo would be. */
-.mark {
-  flex: none;
-  inline-size: var(--feed-mark);
-  block-size: var(--feed-mark);
-  text-align: center;
-  border-radius: var(--radius-tile);
-  background: var(--upcoming-segment);
-  color: var(--accent);
-  font: var(--type-initials);
-  line-height: var(--feed-mark);
-  letter-spacing: var(--type-display-tracking);
-}
-
 /* A long title wraps to two lines, then ends in "…": the row keeps its height. */
 .title {
   display: -webkit-box;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApplicationRecord } from '../../tracker/record';
-import { type Card, cardOf, columnsOf, dayWords } from './board';
+import { type Card, cardOf, columnsOf, dayWords, stepNote } from './board';
 
 /* The tracker's board, with made-up applications. */
 
@@ -102,6 +102,29 @@ describe('an application’s card', () => {
     expect(cardOf(record({ stage: 'applied', sentAt: 200 })).came).toBe(200);
     expect(cardOf(record({ sentAt: 200 })).came).toBe(100);
     expect(cardOf(record({ stage: 'withdrawn' })).came).toBe(100);
+  });
+});
+
+describe('what a card says of its steps', () => {
+  // Wednesday 16 December 2026, mid-morning.
+  const NOW = new Date(2026, 11, 16, 10).getTime();
+  const due = (day: string, id = day) => ({
+    id,
+    words: 'Call the crewing office',
+    due: day,
+    at: 1,
+  });
+
+  it('says a step due today, and one overdue before that', () => {
+    expect(stepNote({ due: [due('2026-12-16')] }, NOW)).toBe('Step due today');
+    expect(stepNote({ due: [due('2026-12-14')] }, NOW)).toBe('Step overdue');
+    // Overdue says more than due today, so it's the one said where there are both.
+    expect(stepNote({ due: [due('2026-12-16'), due('2026-12-14')] }, NOW)).toBe('Step overdue');
+  });
+
+  it('says nothing of a step due later, or with none', () => {
+    expect(stepNote({ due: [due('2026-12-17')] }, NOW)).toBeUndefined();
+    expect(stepNote({ due: [] }, NOW)).toBeUndefined();
   });
 });
 

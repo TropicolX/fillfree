@@ -164,23 +164,63 @@ describe('the tracker’s board', () => {
         .elements()
         .map((each) => each.textContent),
     ).toEqual([
-      `Dock SchedulerNorthwind FreightApplied ${shortDay(NOW - DAY, NOW)}Move`,
-      `Fleet PlannerNorthwind FreightApplied ${shortDay(NOW - 3 * DAY, NOW)}Move`,
+      `NFDock SchedulerNorthwind FreightApplied ${shortDay(NOW - DAY, NOW)}Move`,
+      `NFFleet PlannerNorthwind FreightApplied ${shortDay(NOW - 3 * DAY, NOW)}Move`,
     ]);
     await expect
       .element(board.getByRole('grid', { name: 'Saved 1' }))
       .toHaveTextContent(
-        `Harbour PilotBrightwater PortsSaved ${shortDay(NOW - 11 * DAY, NOW)}Move`,
+        `BPHarbour PilotBrightwater PortsSaved ${shortDay(NOW - 11 * DAY, NOW)}Move`,
       );
     // A day of another year says its year.
     expect(shortDay(LAST_YEAR, NOW)).toContain('2025');
     await expect
       .element(board.getByRole('grid', { name: 'Screening 1' }))
-      .toHaveTextContent(`Route AnalystNorthwind FreightApplied ${shortDay(LAST_YEAR, NOW)}Move`);
-    // A stage with nothing at it is its well and its "0", and no card.
-    expect(board.getByRole('grid', { name: 'Offer 0' }).getByRole('row').elements()).toHaveLength(
-      0,
-    );
+      .toHaveTextContent(`NFRoute AnalystNorthwind FreightApplied ${shortDay(LAST_YEAR, NOW)}Move`);
+    // A stage with nothing at it is its well and its "0", and no card: it says "None yet".
+    const offer = board.getByRole('grid', { name: 'Offer 0' });
+    expect(offer.getByRole('link').elements()).toHaveLength(0);
+    await expect.element(offer).toMatchTextContent('None yet');
+  });
+
+  it('marks each card with its company’s initials, hidden from screen readers, and counts each column on a chip', async () => {
+    show(BOARD);
+
+    const saved = page.getByRole('grid', { name: 'Saved 1' });
+    const tile = saved.getByText('BP', { exact: true });
+    await expect.element(tile).toBeVisible();
+    expect(tile.element().closest('[aria-hidden="true"]')).not.toBeNull();
+    const count = page.getByRole('heading', { name: 'Saved 1' }).getByText('1', { exact: true });
+    expect(getComputedStyle(count.element()).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('says a step due today or overdue on its card, on the highlighter, with a yellow edge', async () => {
+    const today = new Date(NOW);
+    const day = (date: number) =>
+      `${String(today.getFullYear())}-12-${String(date).padStart(2, '0')}`;
+    const step = (id: string, due: string) => ({
+      id,
+      words: 'Call the crewing office',
+      due,
+      at: 1,
+    });
+    show([
+      card('5', 'Deck Officer', { due: [step('s1', day(12))] }),
+      card('6', 'Marine Planner', { due: [step('s2', day(10))] }),
+      card('7', 'Bosun', { due: [step('s3', day(14))] }),
+    ]);
+
+    const applied = page.getByRole('grid', { name: 'Applied 3' });
+    const row = (title: string) =>
+      applied.getByRole('row').filter({ has: page.getByRole('link', { name: title }) });
+    await expect.element(row('Deck Officer')).toMatchTextContent('Step due today');
+    await expect.element(row('Marine Planner')).toMatchTextContent('Step overdue');
+    expect(row('Bosun').element().textContent).not.toMatch(/Step/);
+    const note = row('Deck Officer').getByText('Step due today', { exact: true });
+    expect(getComputedStyle(note.element()).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    const edge = (title: string) => getComputedStyle(row(title).element()).borderTopColor;
+    expect(edge('Deck Officer')).toBe(edge('Marine Planner'));
+    expect(edge('Deck Officer')).not.toBe(edge('Bosun'));
   });
 
   it('stops Tab at a column with nothing in it, ringed round its well', async () => {
