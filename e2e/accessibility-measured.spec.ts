@@ -9,9 +9,13 @@ import { expect, test } from './fixtures';
 
 /**
  * A two-line caption in a footer pinned over rows, so its lines lie over different rows and axe
- * can't tell its contrast; with more style where a case needs it.
+ * can't tell its contrast; with more style, or other words, where a case needs them.
  */
-const pinned = (colour: string, more = '') => `<!doctype html>
+const pinned = (
+  colour: string,
+  more = '',
+  words = 'It fills what it knows, and stops before it submits.',
+) => `<!doctype html>
 <html lang="en">
 <title>Made up</title>
 <style>
@@ -23,7 +27,7 @@ const pinned = (colour: string, more = '') => `<!doctype html>
 </style>
 <main>
   ${'<div class="row"></div>'.repeat(120)}
-  <footer><p class="caption">It fills what it knows, and stops before it submits.</p></footer>
+  <footer><p class="caption">${words}</p></footer>
 </main>`;
 
 test('a small caption pinned over a list, its colours 4.54:1 on its plain ground, passes by its colours', async ({
@@ -104,4 +108,36 @@ test('text faded with its ground, by what holds them both, is still measured as 
   await page.setViewportSize({ width: 360, height: 400 });
   await page.setContent(pinned('#333', 'body { background: #000; } main { opacity: 0.4; }'));
   expect(await violations(page)).toEqual([expect.stringMatching(/^color-contrast/u)]);
+});
+
+test('text under a see-through layer drawn by what holds its ground is still measured as it’s drawn, and caught', async ({
+  page,
+}) => {
+  await page.setContent(
+    card(
+      `.card p { color: #333; }
+      section { position: relative; }
+      section::after { content: ''; position: absolute; inset: 0; background: rgb(255 255 255 / 75%); }`,
+    ),
+  );
+  expect(await violations(page)).toEqual([expect.stringMatching(/^color-contrast/u)]);
+});
+
+test('a caption under a see-through layer drawn by a part of its own is still measured as it’s drawn, and caught', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 400 });
+  await page.setContent(
+    pinned(
+      '#333',
+      `.caption { position: relative; }
+      .caption b { font-weight: inherit; }
+      .caption b::after { content: ''; position: absolute; inset: 0; background: rgb(255 255 255 / 75%); }`,
+      'It fills what it <b>knows</b>, and stops before it submits.',
+    ),
+  );
+  expect(await violations(page)).toEqual([
+    expect.stringMatching(/^color-contrast \(measured\): p /u),
+    expect.stringMatching(/^color-contrast \(measured\): b /u),
+  ]);
 });

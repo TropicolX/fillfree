@@ -102,6 +102,11 @@ async function measured(page: Page, selector: string): Promise<string | null> {
       const [, , , textAlpha = '1'] = style.color.match(/[\d.]+/gu) ?? [];
       if (Number(textAlpha) < 1 || style.textShadow !== 'none') return null;
       if (style.getPropertyValue('-webkit-text-fill-color') !== style.color) return null;
+      const drawn = (on: Element) =>
+        ['::before', '::after'].some((part) => {
+          const { content } = getComputedStyle(on, part);
+          return content !== 'none' && content !== 'normal';
+        });
       const lines: DOMRect[] = [];
       const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
@@ -126,9 +131,18 @@ async function measured(page: Page, selector: string): Promise<string | null> {
           return Number(alpha) > 0 || getComputedStyle(on).backgroundImage !== 'none';
         });
         if (!under?.contains(element)) return null;
-        // Only the text, its own parts and what holds it lie over its ground.
+        // Only the text, its own parts and what holds it, inside its ground, lie over that
+        // ground, and none of them draws anything of its own there. A pseudo-element is found as
+        // the element it belongs to, so a layer drawn by what holds the ground shows as that.
         const between = stack.slice(0, stack.indexOf(under));
-        if (between.some((on) => !on.contains(element) && !element.contains(on))) return null;
+        if (
+          between.some(
+            (on) =>
+              (!on.contains(element) && !element.contains(on)) || on.contains(under) || drawn(on),
+          )
+        ) {
+          return null;
+        }
         if (ground !== undefined && under !== ground) return null;
         ground = under;
       }
@@ -146,12 +160,7 @@ async function measured(page: Page, selector: string): Promise<string | null> {
         if (Number(own.opacity) < 1 || own.filter !== 'none' || own.mixBlendMode !== 'normal') {
           return null;
         }
-        if (!past) {
-          for (const part of ['::before', '::after']) {
-            const { content } = getComputedStyle(on, part);
-            if (content !== 'none' && content !== 'normal') return null;
-          }
-        }
+        if (!past && drawn(on)) return null;
         if (on === ground) past = true;
       }
       return { text: style.color, ground: getComputedStyle(ground).backgroundColor };
