@@ -214,32 +214,47 @@
   align-items: center;
 }
 
-/* The common questions the stories cover: a title with its count, a line, then the seven themes,
-   wrapping from 200px, each under a divider as the list's rows are. */
+/* The common questions the stories cover: a title with its count, a line, the segments, then the
+   seven as cards, wrapping from 220px: four across at 1440px, three at 1024px. */
 .coverage {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .themes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--theme-min), 100%), 1fr));
-  gap: 0 var(--space-4);
-  margin: 0;
+  gap: var(--space-4) var(--space-3);
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
 }
 
+/* A card, with onboarding's card edge; the next to tell has the highlighter's. */
 .theme {
+  position: relative;
   display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  padding: var(--space-3) 0;
-  border-top: var(--border-hairline) solid var(--panel-divider);
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border-control) solid var(--card-edge);
+  border-radius: var(--radius-card);
 }
 
-/* Covered: a filled disc with a check, as a step that's done is; not yet, its empty ring. */
+.theme[data-mark='next'] {
+  border-color: var(--highlighter);
+}
+
+.themeHead {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: center;
+}
+
+/* Covered: a filled disc with a check, as a step that's done is; next, the current step's yellow
+   in its ring; open, an empty ring. */
 .marker {
   display: inline-flex;
   flex: none;
@@ -251,10 +266,15 @@
   border-radius: var(--radius-pill);
 }
 
-.marker[data-covered='true'] {
+.marker[data-mark='covered'] {
   border-color: var(--done);
   background: var(--done);
   color: var(--on-done);
+}
+
+.marker[data-mark='next'] {
+  border-color: var(--current-ring);
+  background: var(--highlighter);
 }
 
 .tick {
@@ -264,18 +284,49 @@
   stroke: currentcolor;
 }
 
-/* Its name, how many stories are on it under it, and "Tell one" where there are none, at the
-   start of its line as a link's words are. */
-.about {
+.themeName {
+  min-width: 0;
+  font: var(--type-card-title);
+  overflow-wrap: anywhere;
+}
+
+/* "Next", a tab on the card's top edge, so it never takes room from the name. */
+.next {
+  position: absolute;
+  top: calc(var(--count-height) / -2);
+  right: var(--space-4);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-highlight-title);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-label);
+  line-height: var(--count-height);
+}
+
+/* "Tell one" at the card's foot, so a row of cards has them on one line. */
+.tell {
+  margin-top: auto;
+}
+
+/* A covered card's newest story, a link to it, and how many more are on it. */
+.coveredBy {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  gap: var(--space-1);
   min-width: 0;
 }
 
-.themeName {
-  font: var(--type-body-strong);
+.newest {
+  color: var(--panel-text);
+  font: var(--type-small);
+  text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+/* Under the pointer it underlines, as a story's row in "Your stories" does. */
+.newest:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
 }
 
 .note {

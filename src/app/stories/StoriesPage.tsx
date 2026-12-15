@@ -12,6 +12,7 @@ import { whichBrowser } from '../onboarding/pin-words';
 import { PageBody } from '../PageHead';
 import { hrefOf, useOpen } from '../router';
 import { linesOf } from './behind';
+import { coveredCount } from './next-to-tell';
 import type { StoryChanges } from './changes';
 import { StoriesHead, startId, type Start } from './StoriesHead';
 import { storyRow } from './story-rows';
@@ -133,6 +134,12 @@ export function StoriesPage({
   const [way, setWay] = useState<Way>();
   const [rounds, setRounds] = useState(0);
   const [said, setSaid] = useState('');
+  // How many common questions were covered as the last way in started, so one it covers fills in.
+  // A story opened over the page once the way has ended clears it, so coming back from the story
+  // fills nothing in again; one opened over a way still under way leaves it for that way.
+  const [coveredBefore, setCoveredBefore] = useState<number>();
+  if (open !== undefined && way === undefined && coveredBefore !== undefined)
+    setCoveredBefore(undefined);
   // The control that started the way under way, which the keyboard goes back to, and where it goes
   // where that's gone; and what the way kept, said once the head is back, so it's heard to change.
   const startedBy = useRef<{ from: string; else: string }>(undefined);
@@ -140,6 +147,7 @@ export function StoriesPage({
   const start = (begin: Start, from: string, otherwise: string) => {
     startedBy.current = { from, else: otherwise };
     setSaid('');
+    setCoveredBefore(kept === undefined ? undefined : coveredCount(kept));
     if (begin === 'resume') setWay({ from: 'resume', lines: lines ?? [] });
     else if (begin === 'writing') setWay({ from: 'writing' });
     else if (begin === 'practice') {
@@ -203,6 +211,7 @@ export function StoriesPage({
           <StoryCoverage
             kept={kept}
             base={base}
+            before={coveredBefore}
             onTell={(theme, question, from) => {
               start({ theme, question }, from, commonId(base));
             }}

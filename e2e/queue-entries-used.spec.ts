@@ -93,7 +93,10 @@ test('a story a queued run’s draft was written from shows that application und
 
   // The stories page names it there, with its company, from the job, and the day.
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/stories`);
-  await page.getByRole('link', { name: STORY.label }).click();
+  await page
+    .getByRole('region', { name: /^Your stories/ })
+    .getByRole('link', { name: STORY.label })
+    .click();
   const day = await page.evaluate(
     (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
     use?.at ?? 0,

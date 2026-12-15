@@ -19,6 +19,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  history.replaceState(null, '', location.pathname + location.search);
 });
 
 const story = (id: string, label: string, kinds: string[], hidden = false) =>
@@ -108,9 +109,16 @@ const covering = (count: number) =>
   page.getByRole('region', { name: `Common questions ${String(count)} of 7` });
 const themeRow = (name: string) => page.getByRole('listitem').filter({ hasText: name });
 const tellOne = (name: string) => themeRow(name).getByRole('button', { name: 'Tell one' });
+/** The bar's segments, which screen readers skip: each one's state, and which is filling in. */
+const segments = (count: number) =>
+  [...covering(count).element().querySelectorAll('[data-state]')].map((each) =>
+    each.hasAttribute('data-filling')
+      ? `${each.getAttribute('data-state') ?? ''} filling`
+      : (each.getAttribute('data-state') ?? ''),
+  );
 
 describe('the common questions the stories cover', () => {
-  it('shows how many stories are on each, private ones apart, and offers “Tell one” where none is', async () => {
+  it('shows each covered one’s newest story, private ones apart, and offers “Tell one” where none is', async () => {
     show(BANK);
     await expect
       .element(covering(3))
@@ -118,16 +126,30 @@ describe('the common questions the stories cover', () => {
         'Common questions3 of 7' +
           'What interviewers and forms ask about most. With a story on each, fillfree has one to ' +
           'answer from. Private stories aren’t used.' +
-          'A disagreementNone yetTell one' +
+          'A disagreementNextYou and a teammate saw it differentlyTell one' +
           'A mistake1 private storyTell one' +
-          'Taking the lead1 story' +
-          'Learning fast1 story' +
-          'A tight deadlineNone yetTell one' +
-          'Something you’re proud ofNone yetTell one' +
-          'Helping someone2 stories',
+          'Taking the leadBrought the ferry in on one engine' +
+          'Learning fastTrained the new deckhands on radar' +
+          'A tight deadlineA launch with days to spareTell one' +
+          'Something you’re proud ofSomething you built that people useTell one' +
+          'Helping someoneTrained the new deckhands on radarand 1 more',
       );
     // Each "Tell one" is named by its theme for a screen reader.
     await expect.element(tellOne('A mistake')).toHaveAccessibleDescription('A mistake');
+    // A covered one's story opens from it.
+    await expect
+      .element(themeRow('Taking the lead').getByRole('link'))
+      .toHaveAttribute('href', '#/stories/s1');
+    // Covered ones done, the next one now, the rest to do, and nothing filling on arrival.
+    expect(segments(3)).toEqual([
+      'done',
+      'done',
+      'done',
+      'current',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ]);
   });
 
   it('changes as a story on a theme is kept, made private or deleted', async () => {
@@ -141,10 +163,12 @@ describe('the common questions the stories cover', () => {
     set(BANK.filter(({ id }) => id !== 's1'));
     await expect
       .element(themeRow('Taking the lead'))
-      .toHaveTextContent('Taking the leadNone yetTell one');
+      .toHaveTextContent('Taking the leadYou took charge when no one else didTell one');
     set([story('s5', 'Turned back for the fog', ['disagreement', 'proud']), ...BANK]);
     await expect.element(covering(5)).toBeVisible();
-    await expect.element(themeRow('A disagreement')).toHaveTextContent('A disagreement1 story');
+    await expect
+      .element(themeRow('A disagreement'))
+      .toHaveTextContent('A disagreementTurned back for the fog');
   });
 
   it('asks a theme’s question with “Tell one”, and a story kept there covers it', async () => {
@@ -159,7 +183,7 @@ describe('the common questions the stories cover', () => {
       .element(page.getByRole('region', { name: 'Common questions', exact: true }))
       .toBeVisible();
     await expect
-      .element(page.getByRole('list').filter({ hasText: 'None yet' }))
+      .element(page.getByRole('button', { name: 'Tell one' }).first())
       .not.toBeInTheDocument();
     await expect
       .element(page.getByRole('button', { name: 'Skip this one' }))
@@ -179,7 +203,42 @@ describe('the common questions the stories cover', () => {
     await expect
       .element(page.getByRole('status').filter({ hasText: 'Kept a story about a disagreement.' }))
       .toBeVisible();
-    await expect.element(themeRow('A disagreement')).toHaveTextContent('A disagreement1 story');
+    await expect
+      .element(themeRow('A disagreement'))
+      .toHaveTextContent('A disagreementAsked we wait an hour');
+    // Its segment fills in, and "Next" moves on to the first still open.
+    expect(segments(4)).toEqual([
+      'done',
+      'done',
+      'done',
+      'done filling',
+      'current',
+      'upcoming',
+      'upcoming',
+    ]);
+    await expect
+      .element(themeRow('A mistake'))
+      .toHaveTextContent('A mistakeNext1 private storyTell one');
+
+    // A story opened from its card and back: that's no way in ending, so nothing fills in again.
+    await themeRow('Taking the lead').getByRole('link').click();
+    await page.getByRole('link', { name: 'Back to your stories' }).click();
+    await expect.element(covering(4)).toBeVisible();
+    expect(segments(4)).not.toContain('done filling');
+  });
+
+  it('fills in a question covered by a way in finished after a story was opened over it', async () => {
+    show(BANK);
+    await tellOne('A disagreement').click();
+    await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
+    location.hash = '#/stories/s1';
+    await expect.element(page.getByRole('link', { name: 'Back to your stories' })).toBeVisible();
+    location.hash = '#/stories';
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'These are right' }).click();
+
+    await expect.element(covering(4)).toBeVisible();
+    expect(segments(4)).toContain('done filling');
   });
 
   it('keeps nothing where it’s left, with focus back on its “Tell one”', async () => {
@@ -191,5 +250,6 @@ describe('the common questions the stories cover', () => {
     await expect.element(tellOne('A tight deadline')).toHaveFocus();
     await expect.element(covering(3)).toBeVisible();
     expect(given).toEqual([]);
+    expect(segments(3)).not.toContain('done filling');
   });
 });

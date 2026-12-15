@@ -231,7 +231,10 @@ test('a story a filled-in draft was written from shows that application under â€
 
   // The stories page names it there, with the day.
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/stories`);
-  await page.getByRole('link', { name: STORY.label }).click();
+  await page
+    .getByRole('region', { name: /^Your stories/ })
+    .getByRole('link', { name: STORY.label })
+    .click();
   const day = await page.evaluate(
     (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
     use?.at ?? 0,

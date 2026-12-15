@@ -305,7 +305,7 @@
   --connect-badge: 26px; /* added: the check on a connected card */
   --connect-badge-check: 14px;
   --connect-card-min: 300px; /* added: the narrowest a card gets before the cards wrap */
-  --theme-min: 200px; /* added: the narrowest a common question gets before they wrap */
+  --theme-min: 220px; /* added: the narrowest a common question's card gets before they wrap */
   --icon-chatgpt: 18px;
   --icon-chatgpt-mark: 32px; /* added: the logo above OpenAI's welcome title */
   --stop-mark: 11px; /* the icon's box; its square is 10/12 of it, as in the reference */
