@@ -1,0 +1,85 @@
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { ROUTES } from '../src/app/router';
+import { SCHEMES } from './accessibility';
+import { CALENDARS, fillDashboard, openPage, STORY } from './dashboard-content';
+import { expect, test } from './fixtures';
+import { settled } from './onboarding-steps';
+
+/*
+ * The dashboard's gallery (SPEC 5, "Every screen and key state ... is screenshotted"): every page
+ * empty and with content, and what opens over them, at 1280 and 1920 wide, in light and dark. It
+ * runs only when asked, with somewhere to put the pictures:
+ *
+ *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/dashboard-gallery.spec.ts
+ *
+ * Each picture is the whole page, its name the state and the width, in a folder for the theme.
+ */
+
+const OUT = process.env['GALLERY_DIR'];
+const WIDTHS = [1280, 1920] as const;
+
+test.use({ grantedSites: [`${CALENDARS}/*`] });
+test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
+
+/** Pictures of what's showing now, at each width, the pointer out of the way. */
+async function shoot(page: Page, folder: string, name: string) {
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.mouse.move(width - 4, 896);
+    await settled(page);
+    await page.screenshot({
+      path: join(folder, `${name}-${String(width)}.png`),
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+}
+
+for (const scheme of SCHEMES) {
+  test(`the dashboard's gallery, ${scheme}`, async ({ page, context, extensionId }) => {
+    test.setTimeout(300_000);
+    const folder = join(OUT ?? '', 'dashboard', scheme);
+    await mkdir(folder, { recursive: true });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+
+    for (const route of ROUTES) {
+      await openPage(page, extensionId, route, false);
+      await shoot(page, folder, `${route}-empty`);
+    }
+
+    await fillDashboard(page, context, extensionId);
+    for (const route of ROUTES) {
+      await openPage(page, extensionId, route, true);
+      await shoot(page, folder, route);
+    }
+
+    // What opens over the pages.
+    await openPage(page, extensionId, 'applications', true);
+    await page.getByRole('button', { name: 'Add application' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await shoot(page, folder, 'applications-add');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.getByRole('button', { name: /^Move: Fleet Planner/u }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await shoot(page, folder, 'applications-move');
+    await page.keyboard.press('Escape');
+
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
+    await page.reload();
+    await expect(page.getByRole('article', { name: 'Fleet Planner' })).toBeVisible();
+    await shoot(page, folder, 'application');
+
+    await openPage(page, extensionId, 'jobs', true);
+    await page.getByText('Dock Scheduler', { exact: true }).first().click();
+    await expect(page.getByRole('article', { name: 'Dock Scheduler' })).toBeVisible();
+    await shoot(page, folder, 'job');
+
+    await openPage(page, extensionId, 'stories', true);
+    await page.getByRole('link', { name: STORY.label }).click();
+    await expect(page.getByRole('link', { name: 'Back to your stories' })).toBeVisible();
+    await shoot(page, folder, 'story');
+  });
+}
