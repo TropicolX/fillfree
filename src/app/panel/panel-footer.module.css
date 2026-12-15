@@ -16,3 +16,9 @@
   position: sticky;
   bottom: 0;
 }
+
+/* The page keeps the footer's height clear at its bottom for what takes focus; what's in the footer
+   is always in that strip, so it doesn't count it. */
+.footer[data-pinned] * {
+  scroll-margin-bottom: calc(-1 * var(--pinned-height));
+}

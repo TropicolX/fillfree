@@ -14,7 +14,11 @@ export function PanelFooter({ pinned, children }: { pinned: boolean; children: R
     if (!pinned || element === null) return;
     const page = document.documentElement;
     const keepClear = () => {
-      page.style.scrollPaddingBottom = `${String(element.offsetHeight)}px`;
+      const height = `${String(element.offsetHeight)}px`;
+      page.style.scrollPaddingBottom = height;
+      // Its own buttons are always in that strip: they cancel it, or a focus there scrolls the
+      // page by the footer's height for nothing.
+      element.style.setProperty('--pinned-height', height);
     };
     keepClear();
     const resized = new ResizeObserver(keepClear);
@@ -22,6 +26,7 @@ export function PanelFooter({ pinned, children }: { pinned: boolean; children: R
     return () => {
       resized.disconnect();
       page.style.removeProperty('scroll-padding-bottom');
+      element.style.removeProperty('--pinned-height');
     };
   }, [pinned]);
   return (

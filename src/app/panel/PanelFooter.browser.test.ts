@@ -123,6 +123,19 @@ describe('the panel’s footer', () => {
     );
   });
 
+  it('doesn’t move the page when one of its own buttons takes focus', async () => {
+    await beside(FORM());
+    expect(window.scrollY).toBe(0);
+    fillIt().element().focus();
+    expect(window.scrollY).toBe(0);
+    apply().element().focus();
+    expect(window.scrollY).toBe(0);
+    // Further down too.
+    window.scrollTo(0, 120);
+    fillIt().element().focus();
+    expect(window.scrollY).toBe(120);
+  });
+
   it('while a card asks, sits in its place at the end, as the card has its own way on', async () => {
     const made = await beside([
       field('e1', 'First name'),
