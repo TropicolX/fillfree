@@ -56,7 +56,7 @@ export function AskHere({
   }
   // Offered from the start, as most jobs aren't kept: "In your applications" comes in its place
   // once the job is found kept.
-  const offered = save.offered && typeof save.kept !== 'string';
+  const offered = save.offered && !save.kept;
   return (
     <EmptyState
       title={

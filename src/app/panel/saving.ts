@@ -22,13 +22,21 @@ export interface SavedJob {
   pay?: Pay;
 }
 
+/** A job kept already: its application's ID, and the job by name. */
+export interface KeptJob {
+  id: string;
+  title: string;
+  /** Where fillfree knew it. */
+  company?: string;
+}
+
 /** How saving the job open beside the panel ended. */
 export type Saved = { is: 'saved'; job: SavedJob } | { is: 'failed'; error: ErrorEntry };
 
 /** Saving the job open beside the panel (SPEC 4.11), and what's kept already. */
 export interface Saving {
-  /** The ID of the application kept for the job at a page's address, known from it alone. */
-  keptAt: (page: string) => Promise<string | undefined>;
+  /** The application kept for the job at a page's address, known from it alone. */
+  keptAt: (page: string) => Promise<KeptJob | undefined>;
   /** What drew them to the job at a page's address, where they said as they saved it. */
   whyAt: (page: string) => Promise<Why | undefined>;
   /**
@@ -141,7 +149,16 @@ export async function saveRead(
 /** Saving into `db`, with `read` asking the page's script and `ask` their AI. */
 export function savingIn(db: AppDb, read: Read, ask?: AskPlaceAndPay): Saving {
   return {
-    keptAt: async (page) => (await savedFor(db, page))?.id,
+    keptAt: async (page) => {
+      const kept = await savedFor(db, page);
+      return (
+        kept && {
+          id: kept.id,
+          title: kept.title,
+          ...(kept.company === undefined ? {} : { company: kept.company }),
+        }
+      );
+    },
     whyAt: async (page) => (await savedFor(db, page))?.why,
     save: (tabId, frame) => saveRead(db, () => read(tabId, frame), 'Side panel', ask),
     keepWhy: async (id, why) => {

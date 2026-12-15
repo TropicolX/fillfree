@@ -128,9 +128,7 @@ export function SidePanel({
   // What went wrong with it, while the job isn't found kept another way: then it's no longer
   // so. The panel's own "Save this job" forgets it as it's pressed.
   const unsavedByMenu =
-    idle && pressed.save?.is === 'failed' && typeof saved.kept !== 'string'
-      ? pressed.save.error
-      : undefined;
+    idle && pressed.save?.is === 'failed' && !saved.kept ? pressed.save.error : undefined;
   // "Stop" comes as "Fill it" or "Let fillfree apply" goes, and takes focus, so the keyboard
   // never loses its place.
   const stop = useRef<HTMLButtonElement>(null);

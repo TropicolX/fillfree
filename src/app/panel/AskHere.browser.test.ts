@@ -10,7 +10,7 @@ import { DashboardAddress } from '../../errors/Failure';
 import { SidePanel } from '../SidePanel';
 import type { Application, Seen } from './application';
 import { missingWords } from './JobSaved';
-import type { Saved, SavedJob, Saving } from './saving';
+import type { KeptJob, Saved, SavedJob, Saving } from './saving';
 
 /* Saving a made-up job from the side panel on LinkedIn, where fillfree reads only when asked. */
 
@@ -24,6 +24,7 @@ afterEach(() => {
 
 const DASHBOARD = 'chrome-extension://fillfree/dashboard.html';
 const JOB_PAGE = 'https://www.linkedin.com/jobs/view/4100000000/';
+const OTHER_JOB = 'https://www.linkedin.com/jobs/view/4100000001/';
 
 const SAVED: SavedJob = {
   id: 'a1',
@@ -32,6 +33,9 @@ const SAVED: SavedJob = {
   place: 'Rotterdam, Netherlands',
   pay: { currency: 'EUR', min: 60_000, max: 70_000, per: 'year' },
 };
+
+/** The job at `JOB_PAGE`, kept already. */
+const KEPT: KeptJob = { id: 'a1', title: 'Second Officer', company: 'Brightwater Ports' };
 
 /** A stand-in for the panel's side of the page, seeing what it's given until told otherwise. */
 function beside(first: Seen) {
@@ -57,7 +61,7 @@ function beside(first: Seen) {
 }
 
 /** A stand-in for saving: what's kept, and each save answered when the test says. */
-function savingOf(kept: Readonly<Record<string, string>> = {}) {
+function savingOf(kept: Readonly<Record<string, KeptJob>> = {}) {
   const looked: string[] = [];
   const answers: ((saved: Saved) => void)[] = [];
   const saving: Saving = {
@@ -156,7 +160,9 @@ describe('saving the job open on LinkedIn', () => {
     await expect.element(state()).toMatchTextContent(/In your applications/);
     // The line that says so takes the focus "Done" had, so the keyboard keeps its place.
     await expect.element(state().getByRole('status')).toHaveFocus();
-    await expect.element(state().getByRole('status')).toMatchTextContent(/^In your applications/);
+    await expect
+      .element(state().getByRole('status'))
+      .toHaveTextContent('In your applications: Second Officer at Brightwater Ports.Open it');
     await expect
       .element(state().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
@@ -189,13 +195,33 @@ describe('saving the job open on LinkedIn', () => {
     expect(missingWords(SAVED)).toBeUndefined();
   });
 
+  it('names a job kept by its title alone where it has no company, and not at all with no title', async () => {
+    const { application, see } = beside(asking(JOB_PAGE));
+    const { saving } = savingOf({
+      [JOB_PAGE]: { id: 'a1', title: 'Second Officer' },
+      [OTHER_JOB]: { id: 'a2', title: '' },
+    });
+    draw(application, saving);
+    await expect
+      .element(state().getByRole('status'))
+      .toHaveTextContent('In your applications: Second Officer.Open it');
+
+    see(asking(OTHER_JOB));
+    await expect
+      .element(state().getByRole('status'))
+      .toMatchTextContent(/^In your applicationsOpen it$/u);
+  });
+
   it('says a job is in their applications already, from any list it’s open in', async () => {
     const list = 'https://www.linkedin.com/jobs/search/?currentJobId=4100000000&keywords=officer';
     const { application } = beside(asking(list));
-    const { saving, looked } = savingOf({ [JOB_PAGE]: 'a1' });
+    const { saving, looked } = savingOf({ [JOB_PAGE]: KEPT });
     draw(application, saving);
 
-    await expect.element(state()).toMatchTextContent(/In your applications/);
+    // By name: nothing else on the brand ground says which job it is.
+    await expect
+      .element(state().getByRole('status'))
+      .toHaveTextContent('In your applications: Second Officer at Brightwater Ports.Open it');
     await expect
       .element(state().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Why } from '../../tracker/record';
-import type { Saved, Saving } from './saving';
+import type { KeptJob, Saved, SavedJob, Saving } from './saving';
 
 /** A job open beside the panel: its tab, the frame it's read in, and its address. */
 export interface JobBeside {
@@ -17,8 +17,8 @@ export type Pressed = { is: 'ready' } | { is: 'saving' } | Saved;
 export interface SaveJob {
   /** Whether there's a job to save, and saving to do it. */
   offered: boolean;
-  /** Its application's ID where it's kept, `null` where it isn't, unknown until looked up. */
-  kept: string | null | undefined;
+  /** Its application where it's kept, `null` where it isn't, unknown until looked up. */
+  kept: KeptJob | null | undefined;
   pressed: Pressed;
   /** Set by "Done", so what says it's kept can take the focus "Done" had. */
   back: boolean;
@@ -36,7 +36,7 @@ export interface SaveJob {
 
 interface State {
   key: string | undefined;
-  kept: string | null | undefined;
+  kept: KeptJob | null | undefined;
   pressed: Pressed;
   back: boolean;
   /** How many times it's been looked up again. */
@@ -44,6 +44,13 @@ interface State {
 }
 
 const READY: Pressed = { is: 'ready' };
+
+/** A job just saved, as one kept already. */
+const keptOf = ({ id, title, company }: SavedJob): KeptJob => ({
+  id,
+  title,
+  ...(company === '' ? {} : { company }),
+});
 const fresh = (key: string | undefined): State => ({
   key,
   kept: undefined,
@@ -70,12 +77,12 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
   useEffect(() => {
     if (key === undefined || saving === undefined || address === undefined) return undefined;
     let current = true;
-    const found = (kept: string | null) => {
+    const found = (kept: KeptJob | null) => {
       if (current) setState((was) => (was.key === key ? { ...was, kept } : was));
     };
     saving.keptAt(address).then(
-      (id) => {
-        found(id ?? null);
+      (kept) => {
+        found(kept ?? null);
       },
       // Unknown, it's offered: saving again joins what's kept.
       () => {
@@ -101,7 +108,7 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
     done: () => {
       setState((was) =>
         was.pressed.is === 'saved'
-          ? { ...was, kept: was.pressed.job.id, pressed: READY, back: true }
+          ? { ...was, kept: keptOf(was.pressed.job), pressed: READY, back: true }
           : was,
       );
     },
