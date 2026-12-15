@@ -63,6 +63,8 @@
 
 /* The practice application as it went, tilted a little, with the stamp landing on its corner. */
 .stamped {
+  --stamp-ring: var(--space-1-5);
+
   position: relative;
   padding: var(--space-8) var(--space-8) 0 0;
 }
@@ -79,10 +81,13 @@
   rotate: -1.5deg;
 }
 
-/* The heading keeps clear of the stamp: its width into the sheet, less the sheet's own padding. */
+/* The heading keeps clear of the stamp: its width into the sheet, less the sheet's own padding,
+   then the ring of the page round it and a gap. */
 .employer,
 .job {
-  padding-inline-end: calc(var(--stamp-size) - var(--space-8) - var(--space-6));
+  padding-inline-end: calc(
+    var(--stamp-size) - var(--space-8) - var(--space-6) + var(--stamp-ring) + var(--space-4)
+  );
 }
 
 .employer {
@@ -132,5 +137,5 @@
   position: absolute;
   top: 0;
   right: 0;
-  box-shadow: 0 0 0 var(--space-1-5) var(--canvas);
+  box-shadow: 0 0 0 var(--stamp-ring) var(--canvas);
 }
