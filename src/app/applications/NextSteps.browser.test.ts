@@ -692,6 +692,22 @@ describe('an application’s next steps', () => {
       .toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('gives a step deleted in its moment back under what’s done, opened, as it was kept ticked', async () => {
+    show({
+      steps: [step('call', 'Call the recruiter back'), step('read', 'Read the fleet report')],
+    });
+
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await pick('Call the recruiter back', 'Delete');
+    await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect.element(page.getByRole('button', { name: 'Hide done steps' })).toBeVisible();
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+  });
+
   it('says so under the part where a step can’t be deleted, the step staying', async () => {
     show({
       steps: [step('call', 'Call the recruiter back')],

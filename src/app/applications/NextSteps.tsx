@@ -315,8 +315,9 @@ export function NextSteps({
     const back = taken;
     const undo = async () => {
       follow.current = { id: step.id, shows: (list) => has(list, step.id) };
-      // A done one goes back under what's done, open so it's seen.
-      if (step.doneAt !== undefined) setOpen(true);
+      // A done one goes back under what's done, open so it's seen: done as the store had it, as a
+      // step deleted in its moment is shown undone but kept ticked.
+      if (back.item.doneAt !== undefined) setOpen(true);
       try {
         // False where the application is gone, as the page then reads, or has the step again.
         await changes.giveBack(back);
