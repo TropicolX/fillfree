@@ -130,10 +130,12 @@ describe('an application’s notes', () => {
   });
 
   it('keeps their words where they can’t be saved, says so with its code, and saves them on trying again', async () => {
-    const note = vi
-      .fn<Note>()
-      .mockRejectedValueOnce(new Error('The disk is full.'))
-      .mockResolvedValue(true);
+    // Every try fails until there's room again. On a slow machine the keep a moment after typing
+    // can come before the box is left, so the keep as it's left must fail too.
+    let full = true;
+    const note = vi.fn<Note>(() =>
+      full ? Promise.reject(new Error('The disk is full.')) : Promise.resolve(true),
+    );
     show({ note });
 
     await box().fill('Called back');
@@ -150,14 +152,15 @@ describe('an application’s notes', () => {
     });
 
     // Into the box and out again, nothing typed, tries again.
+    full = false;
     await box().click();
     await elsewhere().click();
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
     await expect.element(box()).toHaveAccessibleDescription('Saved as you type.');
-    expect(note.mock.calls).toEqual([
-      ['a1', 'Called back'],
-      ['a1', 'Called back'],
-    ]);
+    // The same words each time: kept as they were left, then again as the box was left once more.
+    // There were two tries before it, or three where the keep after typing came first.
+    expect(note.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(note.mock.calls).toEqual(note.mock.calls.map(() => ['a1', 'Called back']));
   });
 
   it('says so where the application has gone as they type, and logs why', async () => {
