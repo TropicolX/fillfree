@@ -1299,4 +1299,23 @@ describe('the feed’s search on its head', () => {
     expect(style(pill.element()).color).toBe(token('--brand-text'));
     expect(style(pill.element()).borderTopColor).toBe(token('--brand-muted'));
   });
+
+  it('veils a saved search’s remove button in its own colour, so its × shows on the ground', async () => {
+    const pilots: SavedSearch = { id: 'a', name: 'Pilots', query: 'role=pilot' };
+    show(
+      () => Promise.resolve([job(1, 100)]),
+      10,
+      undefined,
+      undefined,
+      savedOf([pilots]).searches,
+    );
+    const remove = page.getByRole('banner').getByRole('button', { name: 'Remove Pilots' });
+    await userEvent.hover(remove);
+    const veil = () => getComputedStyle(remove.element(), '::after');
+
+    await expect.poll(() => veil().opacity).toBe('0.08');
+    expect(getComputedStyle(remove.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(veil().backgroundColor).toBe(token('--brand-text'));
+    expect(getComputedStyle(remove.element()).color).toBe(token('--brand-text'));
+  });
 });

@@ -326,9 +326,25 @@
   stroke: currentcolor;
 }
 
-.savedRemove[data-hovered],
-.savedRemove[data-pressed] {
-  background: var(--upcoming-segment);
+/* Veiled in its own colour, as the pills are, so the × shows on the panel, the head's ground and
+   the highlighter alike. */
+.savedRemove::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.savedRemove[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.savedRemove[data-pressed]::after {
+  opacity: var(--veil-press);
 }
 
 .savedRemove[data-focus-visible] {
