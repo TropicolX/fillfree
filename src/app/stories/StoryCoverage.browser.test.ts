@@ -123,6 +123,33 @@ const segments = (count: number) =>
   );
 
 describe('the common questions the stories cover', () => {
+  it('keeps each card’s marker level with its name’s first line, one line or two', async () => {
+    show(BANK);
+    const region = page.getByRole('region', { name: /^Common questions/ });
+    await expect.element(region).toBeVisible();
+    // One card across, narrow enough that the longest name wraps.
+    (region.element() as HTMLElement).style.width = '240px';
+
+    for (const [name, lines] of [
+      ['Something you’re proud of', 2],
+      ['A tight deadline', 1],
+    ] as const) {
+      const card = themeRow(name).element();
+      const marker = card.querySelector('[data-mark][aria-hidden="true"]');
+      const words = card.querySelector('[id$="-name"]');
+      if (marker === null || words === null) throw new Error(`No marker or name on ${name}.`);
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      const boxes = [...range.getClientRects()];
+      expect(new Set(boxes.map(({ top }) => Math.round(top))).size, name).toBe(lines);
+      const [first] = boxes;
+      if (first === undefined) throw new Error(`No line on ${name}.`);
+      const mark = marker.getBoundingClientRect();
+      const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+      expect(Math.abs(middle(mark) - middle(first)), name).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('shows each covered one’s newest story, private ones apart, and offers “Tell one” where none is', async () => {
     show(BANK);
     await expect

@@ -28,9 +28,12 @@
   font: var(--type-tag);
 }
 
+/* Its counts in tabular figures: a proportional "1" is so narrow, at this tracking, that the space
+   after it closes up ("1 of 7" read "1of7"), and a count that changes keeps its width. */
 .line {
   margin: 0;
   font: var(--type-step);
+  font-variant-numeric: tabular-nums;
   letter-spacing: var(--type-step-tracking);
   overflow-wrap: anywhere;
   animation: appear var(--duration-base) var(--ease-out) both;

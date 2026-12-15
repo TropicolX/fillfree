@@ -310,6 +310,7 @@
      checkbox level with the first of them. */
   --target-line-inset: calc((var(--target) - 1lh) / 2);
   --box-first-line: calc((1lh - var(--step-marker)) / 2);
+  --line-by-marker: max(0px, calc((var(--step-marker) - 1lh) / 2)); /* added: words level with it */
   --piece-mark-first-line: calc((1lh - var(--piece-mark)) / 2); /* added: level with its label */
 
   --icon-check: 12px;

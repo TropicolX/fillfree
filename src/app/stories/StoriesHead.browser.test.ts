@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import { BankEntry } from '../../bank/entry';
 import { questionOn } from '../../questions/practice';
 import type { StoryTheme } from '../../questions/themes';
+import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { StoriesHead, type Start } from './StoriesHead';
@@ -57,7 +58,33 @@ const head = () => page.getByRole('banner');
 const words = () =>
   [...head().element().querySelectorAll('p, button')].map((each) => each.textContent);
 
+/** How wide each figure in the head's line is set, by the figure. */
+function figureWidths() {
+  const line = head().element().querySelector('p');
+  if (line === null) throw new Error('No line.');
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  const widths = new Map<string, number>();
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const figure = node.nodeValue ?? '';
+    if (!/^\d$/u.test(figure)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    widths.set(figure, range.getBoundingClientRect().width);
+  }
+  return widths;
+}
+
 describe('the Stories head', () => {
+  it('sets its count in tabular figures, so the space after a narrow 1 stays open', async () => {
+    show([story('s1', ['lead'])], true);
+    await expect.element(head()).toMatchTextContent(/1 of 7 covered\./u);
+    await document.fonts.ready;
+
+    const widths = figureWidths();
+    expect([...widths.keys()]).toEqual(['1', '7']);
+    expect(widths.get('1')).toBeCloseTo(widths.get('7') ?? 0, 1);
+  });
+
   it('on a first visit, says to tell it once, and starts from the resume where it has lines', async () => {
     const { started } = show([], true);
     await expect.element(head()).toBeVisible();
