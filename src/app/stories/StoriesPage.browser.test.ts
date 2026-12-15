@@ -9,7 +9,7 @@ import { ApplicationRecord } from '../../tracker/record';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { Live } from '../live';
-import type { Stocking } from './AddStory';
+import type { Stocking } from './WayIn';
 import { StoriesPage } from './StoriesPage';
 import type { StoryChanges } from './changes';
 import { edited, FACTS_MOST, type StoryEdit } from './edited';
@@ -237,10 +237,7 @@ describe('a story seen whole', () => {
 
   it('keeps a way in as it was while a story is open over it', async () => {
     show(stories([FOG]).read);
-    await page
-      .getByRole('group', { name: 'From a letter or review' })
-      .getByRole('button', { name: 'Start' })
-      .click();
+    await page.getByRole('button', { name: 'From a letter or review' }).click();
     await page.getByRole('textbox', { name: 'Paste it here' }).fill('Dear crewing team,');
 
     location.hash = '#/stories/s2';

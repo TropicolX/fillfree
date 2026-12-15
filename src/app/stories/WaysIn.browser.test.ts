@@ -7,14 +7,14 @@ import { BankEntry, type StoryFields } from '../../bank/entry';
 import { Profile } from '../../profiles/profile';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { examplesFor, PRACTICE_QUESTIONS } from '../../questions/practice';
+import { examplesFor, PRACTICE_QUESTIONS, questionOn } from '../../questions/practice';
 import type { Live } from '../live';
-import type { Stocking } from './AddStory';
+import type { Stocking } from './WayIn';
 import { StoriesPage } from './StoriesPage';
 import type { StoryChanges } from './changes';
 import type { Applications } from './used-in';
 
-/* "Add a story" on the Stories page, over a made-up deck officer's resume and bank. */
+/* The ways to add stories from the Stories head, over a made-up deck officer's resume and bank. */
 
 let root: Root | undefined;
 
@@ -110,8 +110,9 @@ function show(profile: Profile | undefined) {
   return { given };
 }
 
-const card = () => page.getByRole('group', { name: 'From your resume' });
-const start = () => card().getByRole('button', { name: 'Start' });
+/** The head's main action, the white pill, whatever it says now. */
+const pill = () => page.getByRole('banner').getByRole('button').first();
+const way = (name: string) => page.getByRole('banner').getByRole('button', { name, exact: true });
 
 /** Tells the line asked `TOLD`, and keeps what was heard. */
 async function tellAndKeep() {
@@ -120,21 +121,21 @@ async function tellAndKeep() {
   await page.getByRole('button', { name: 'These are right' }).click();
 }
 
-describe('"Add a story"', () => {
-  it('opens "From your resume" where the cards were, and says what it kept once back', async () => {
+describe('"From your resume"', () => {
+  it('starts from the pill on a first visit, alone in the page’s place, and says what it kept once back', async () => {
     show(resume);
-    await expect
-      .element(card())
-      .toHaveTextContent(
-        'From your resumeA line of your resume at a time: what’s the story behind it?Start',
-      );
-    await start().click();
-    await expect.element(card()).not.toBeInTheDocument();
+    await expect.element(pill()).toHaveTextContent('Start from your resume');
+    await expect.element(way('From your resume')).not.toBeInTheDocument();
+    await pill().click();
+    await expect.element(page.getByRole('banner')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('heading', { name: 'Stories', level: 1 })).toBeVisible();
     await expect.element(page.getByRole('heading', { name: `“${RADAR}”` })).toHaveFocus();
     await tellAndKeep();
     await page.getByRole('button', { name: 'Done for now' }).click();
 
-    await expect.element(start()).toHaveFocus();
+    // The pill that started it is still where it was, now telling the next question's story.
+    await expect.element(pill()).toHaveFocus();
+    await expect.element(pill()).toHaveTextContent('Tell one about a disagreement');
     await expect
       .element(page.getByRole('status').filter({ hasText: 'Kept a story from your resume.' }))
       .toBeVisible();
@@ -142,7 +143,7 @@ describe('"Add a story"', () => {
     await expect
       .element(page.getByRole('region', { name: 'Your stories 1' }).getByText(RADAR))
       .toBeVisible();
-    await start().click();
+    await way('From your resume').click();
     await expect.element(page.getByRole('heading', { name: `“${WAIT}”` })).toHaveFocus();
 
     // Left with nothing more kept, nothing is said. One line is left, so there's nothing to skip
@@ -151,37 +152,33 @@ describe('"Add a story"', () => {
       .element(page.getByRole('button', { name: 'Skip this one' }))
       .not.toBeInTheDocument();
     await page.getByRole('button', { name: 'Cancel' }).click();
-    await expect.element(start()).toHaveFocus();
+    await expect.element(way('From your resume')).toHaveFocus();
     await expect.element(page.getByText('Kept a story from your resume.')).not.toBeInTheDocument();
   });
 
-  it('says so, and gives the keyboard to its title, once every line has its story', async () => {
+  it('is offered no more once every line has its story, and the keyboard goes to the pill', async () => {
     show(resume);
-    await start().click();
+    await pill().click();
     await tellAndKeep();
     await tellAndKeep();
 
-    await expect.element(page.getByRole('heading', { name: 'Add a story' })).toHaveFocus();
+    await expect.element(pill()).toHaveFocus();
     await expect
       .element(page.getByRole('status').filter({ hasText: 'Kept 2 stories from your resume.' }))
       .toBeVisible();
-    await expect
-      .element(card())
-      .toHaveTextContent('From your resumeEvery line of your resume has its story.');
-    await expect.element(start()).not.toBeInTheDocument();
+    await expect.element(way('From your resume')).not.toBeInTheDocument();
   });
 
-  it('offers no way in before a resume is read', async () => {
+  it('isn’t offered before a resume is read', async () => {
     show(undefined);
+    await expect.element(pill()).toHaveTextContent('Start interview practice');
     await expect
-      .element(card())
-      .toHaveTextContent('From your resumeIts lines come here once fillfree has read your resume.');
-    await expect.element(start()).not.toBeInTheDocument();
+      .element(page.getByRole('banner').getByText('From your resume'))
+      .not.toBeInTheDocument();
   });
 });
 
 describe('"Interview practice"', () => {
-  const practice = () => page.getByRole('group', { name: 'Interview practice' });
   const asked = (question: string) => page.getByRole('heading', { name: question });
   const TIP = 'Interviewers listen for your part. Next time, say what you did, with “I”.';
   const WE = 'We moved the launch, and it shipped on time.';
@@ -189,12 +186,7 @@ describe('"Interview practice"', () => {
   it('asks five questions with examples, a tip over each story’s chips, and keeps only what’s kept, named by its first fact', async () => {
     // No resume needed.
     const { given } = show(undefined);
-    await expect
-      .element(practice())
-      .toHaveTextContent(
-        'Interview practiceFive minutes of questions interviewers ask. Say or type what happened.Start',
-      );
-    await practice().getByRole('button', { name: 'Start' }).click();
+    await pill().click();
 
     const [first = '', second = ''] = PRACTICE_QUESTIONS;
     await expect.element(asked(first)).toHaveFocus();
@@ -229,14 +221,15 @@ describe('"Interview practice"', () => {
 
   it('asks the next five the next time, and says what it kept once back', async () => {
     show(undefined);
-    await practice().getByRole('button', { name: 'Start' }).click();
+    await pill().click();
     await page.getByRole('textbox', { name: 'What happened?' }).fill(WE);
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'These are right' }).click();
     await page.getByRole('button', { name: 'Done for now' }).click();
 
-    const again = practice().getByRole('button', { name: 'Start' });
-    await expect.element(again).toHaveFocus();
+    // The story kept covers a disagreement, so the pill now asks for the next.
+    await expect.element(pill()).toHaveFocus();
+    await expect.element(pill()).toHaveTextContent('Tell one about a mistake');
     await expect
       .element(
         page.getByRole('status').filter({ hasText: 'Kept a story from interview practice.' }),
@@ -249,7 +242,7 @@ describe('"Interview practice"', () => {
       )
       .toBeVisible();
 
-    await again.click();
+    await way('Interview practice').click();
     await expect.element(asked(PRACTICE_QUESTIONS[5] ?? '')).toHaveFocus();
     await expect
       .element(page.getByRole('region', { name: 'Interview practice Question 1 of 5' }))
@@ -257,18 +250,39 @@ describe('"Interview practice"', () => {
   });
 });
 
-describe('"From a letter or review"', () => {
-  const writing = () => page.getByRole('group', { name: 'From a letter or review' });
+describe('"Tell one about …"', () => {
+  it('asks the next question’s, and a story kept there moves the count and the pill on', async () => {
+    const { given } = show(undefined);
+    await pill().click();
+    await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'These are right' }).click();
+    await page.getByRole('button', { name: 'Done for now' }).click();
+    await expect.element(pill()).toHaveTextContent('Tell one about a mistake');
+    await expect.element(page.getByRole('banner').getByText('1 of 7')).toBeVisible();
 
+    await pill().click();
+    const question = questionOn('mistake') ?? '';
+    await expect.element(page.getByRole('heading', { name: question })).toHaveFocus();
+    await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'These are right' }).click();
+
+    expect(given.at(-1)?.questionKinds).toEqual(['a-time-when', 'mistake']);
+    await expect.element(pill()).toHaveFocus();
+    await expect.element(pill()).toHaveTextContent('Tell one about taking the lead');
+    await expect.element(page.getByRole('banner').getByText('2 of 7')).toBeVisible();
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'Kept a story about a mistake.' }))
+      .toBeVisible();
+  });
+});
+
+describe('"From a letter or review"', () => {
   it('finds the stories in what’s pasted, and says what it kept once back', async () => {
     // No resume needed.
     const { given } = show(undefined);
-    await expect
-      .element(writing())
-      .toHaveTextContent(
-        'From a letter or reviewPaste a cover letter, a past answer, a reference or a review, and fillfree finds the stories.Start',
-      );
-    await writing().getByRole('button', { name: 'Start' }).click();
+    await way('From a letter or review').click();
     await page
       .getByRole('textbox', { name: 'Paste it here' })
       .fill(`Dear crewing team,\n\n${TOLD}`);
@@ -277,7 +291,7 @@ describe('"From a letter or review"', () => {
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'These are right' }).click();
 
-    await expect.element(writing().getByRole('button', { name: 'Start' })).toHaveFocus();
+    await expect.element(way('From a letter or review')).toHaveFocus();
     await expect
       .element(page.getByRole('status').filter({ hasText: 'Kept a story from what you pasted.' }))
       .toBeVisible();

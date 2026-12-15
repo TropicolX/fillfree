@@ -39,7 +39,7 @@ import type { JobFeedServices } from './settings/JobFeed';
 import type { ModelChange } from './settings/ChangeModel';
 import type { DataServices } from './settings/YourData';
 import { SettingsPage } from './SettingsPage';
-import type { Stocking } from './stories/AddStory';
+import type { Stocking } from './stories/WayIn';
 import { StoriesPage } from './stories/StoriesPage';
 import type { StoryChanges } from './stories/changes';
 import type { Applications } from './stories/used-in';

@@ -36,11 +36,9 @@ test('each way in keeps a story only of the chips the person confirmed', async (
   await giveResume(page, 'alex-rivera.pdf');
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/stories`);
 
-  // "From your resume": the first line, told, without its middle chip.
-  await page
-    .getByRole('group', { name: 'From your resume' })
-    .getByRole('button', { name: 'Start' })
-    .click();
+  // "From your resume", the head's main way in on a first visit: the first line, told, without
+  // its middle chip.
+  await page.getByRole('button', { name: 'Start from your resume' }).click();
   const quoted = page.getByRole('heading', { level: 3 });
   await expect(quoted).toBeFocused();
   const line = (await quoted.textContent())?.replace(/^“|”$/g, '') ?? '';
@@ -51,20 +49,14 @@ test('each way in keeps a story only of the chips the person confirmed', async (
   await expect(page.getByText('Kept a story from your resume.')).toBeVisible();
 
   // Interview practice: the first question, told, without its middle chip.
-  await page
-    .getByRole('group', { name: 'Interview practice' })
-    .getByRole('button', { name: 'Start' })
-    .click();
+  await page.getByRole('button', { name: 'Interview practice', exact: true }).click();
   await page.getByRole('textbox', { name: 'What happened?' }).fill(PRACTICE_TOLD);
   await keepWithout(page, 'I put both plans side by side');
   await page.getByRole('button', { name: 'Done for now' }).click();
   await expect(page.getByText('Kept a story from interview practice.')).toBeVisible();
 
   // "From a letter or review": the story found in a letter, without its middle chip.
-  await page
-    .getByRole('group', { name: 'From a letter or review' })
-    .getByRole('button', { name: 'Start' })
-    .click();
+  await page.getByRole('button', { name: 'From a letter or review', exact: true }).click();
   await page.getByRole('textbox', { name: 'Paste it here' }).fill(LETTER);
   await page.getByRole('button', { name: 'Find the stories' }).click();
   await expect(page.getByRole('textbox', { name: 'The story' })).toHaveValue(FLOOD);
