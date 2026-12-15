@@ -1,3 +1,5 @@
+import type { Page } from '../../documents/pages';
+import type { FacesByTypeface } from '../../documents/templates';
 import { Button } from '../../ui/components/Button';
 import styles from './documents-page.module.css';
 import { PagePreview } from './PagePreview';
@@ -13,7 +15,6 @@ interface PrintedProps extends Downloadable {
  * and its pages.
  */
 export function Printed({ summary, ...file }: PrintedProps) {
-  const { pages, faces } = file;
   const { making, download } = useDownloads(file);
 
   return (
@@ -37,17 +38,24 @@ export function Printed({ summary, ...file }: PrintedProps) {
           </Button>
         </div>
       </div>
-      <div className={styles['sheets']}>
-        {pages.map((page, at) => (
-          <div key={at} className={styles['sheet']}>
-            <PagePreview
-              page={page}
-              faces={faces}
-              label={`Page ${String(at + 1)} of ${String(pages.length)}`}
-            />
-          </div>
-        ))}
-      </div>
+      <Sheets pages={file.pages} faces={file.faces} />
+    </div>
+  );
+}
+
+/** A document's pages, as they print. */
+export function Sheets({ pages, faces }: { pages: readonly Page[]; faces: FacesByTypeface }) {
+  return (
+    <div className={styles['sheets']}>
+      {pages.map((page, at) => (
+        <div key={at} className={styles['sheet']}>
+          <PagePreview
+            page={page}
+            faces={faces}
+            label={`Page ${String(at + 1)} of ${String(pages.length)}`}
+          />
+        </div>
+      ))}
     </div>
   );
 }

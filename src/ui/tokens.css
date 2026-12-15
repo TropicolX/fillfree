@@ -183,6 +183,7 @@
   --deck-between-opacity: 0.7; /* added: the story field between it and the front one */
   --board-column-opacity: 0.18; /* added: the Applications head board's columns, under their fields */
   --month-gone-opacity: 0.55; /* added: the Interviews head month's days gone by */
+  --sheet-line-opacity: 0.18; /* added: the Documents head sheet's sections, the ground's tint */
   --link-underline-offset: 5px;
   --link-underline-active: 2px; /* added: a link's underline under the pointer or pressed */
 

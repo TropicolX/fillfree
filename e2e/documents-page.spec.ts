@@ -10,8 +10,12 @@ import { putRecord, readStore } from './storage';
  * chosen there without changing the one forms get, and a template chosen and kept.
  */
 
-/** "Plain · A4 · 1 page", whatever the paper and the length. */
-const SUMMARY = /^Plain · (A4|Letter) · \d+ pages?$/u;
+/** The head's line, "1 page to send.", whatever the length. */
+const PAGES = /^\d+ pages? to send\.$/u;
+
+/** The head's sentence for the resume set in `template`, whatever the paper. */
+const setIn = (template: string) =>
+  new RegExp(`^Your profile as a resume, in ${template} on (A4|Letter) paper\\.`, 'u');
 
 test('shows the profile in use as a resume, and saves its PDF and Word file', async ({
   page,
@@ -23,7 +27,8 @@ test('shows the profile in use as a resume, and saves its PDF and Word file', as
 
   const first = page.getByRole('group', { name: /^Page 1 of \d+$/u });
   await expect(first).toContainText('Alex Rivera');
-  await expect(page.getByText(SUMMARY)).toBeVisible();
+  await expect(page.getByText(PAGES)).toBeVisible();
+  await expect(page.getByText(setIn('Plain'))).toBeVisible();
   // Drawn in the faces the PDF is set in, read from the extension's own files, not a fallback.
   expect(
     await page.evaluate(async () => {
@@ -68,8 +73,8 @@ test('with no resume read, takes one through setup’s resume and check, then ba
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents`);
   // Setup was left at its practice run, where it's to stay.
   await putSetting(page, 'onboardingStep', 'practice');
-  await expect(page.getByRole('heading', { name: 'no resume yet.' })).toBeVisible();
-  await page.getByRole('button', { name: 'add your resume' }).click();
+  await expect(page.getByText('no resume yet.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Add your resume' }).click();
   await expect(page).toHaveURL(
     `chrome-extension://${extensionId}/onboarding.html?from=documents#/resume`,
   );
@@ -82,7 +87,8 @@ test('with no resume read, takes one through setup’s resume and check, then ba
 
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html#/documents`);
   await expect(page.getByRole('group', { name: /^Page 1 of \d+$/u })).toContainText('Alex Rivera');
-  await expect(page.getByText(SUMMARY)).toBeVisible();
+  await expect(page.getByText(PAGES)).toBeVisible();
+  await expect(page.getByText(setIn('Plain'))).toBeVisible();
   expect(await storedSetting(page, 'onboardingStep')).toBe('practice');
 });
 
@@ -136,10 +142,10 @@ test('sets the resume in the template chosen, and keeps it for next time', async
   await expect(template('Plain')).toBeChecked();
 
   await page.getByRole('radiogroup', { name: 'Template' }).getByText('Banner').click();
-  await expect(page.getByText(/^Banner · (A4|Letter) · \d+ pages?$/u)).toBeVisible();
+  await expect(page.getByText(setIn('Banner'))).toBeVisible();
   await expect.poll(() => storedSetting(page, 'resumeTemplate')).toBe('banner');
 
   await page.reload();
   await expect(template('Banner')).toBeChecked();
-  await expect(page.getByText(/^Banner · /u)).toBeVisible();
+  await expect(page.getByText(setIn('Banner'))).toBeVisible();
 });

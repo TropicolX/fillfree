@@ -68,3 +68,9 @@
   fill: var(--mark-field);
   opacity: var(--month-gone-opacity);
 }
+
+/* The Documents head's sheet: its sections as short lines in the ground's tint, on the white. */
+.ruled {
+  fill: var(--brand-ground);
+  opacity: var(--sheet-line-opacity);
+}
