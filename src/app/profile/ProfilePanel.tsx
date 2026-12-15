@@ -317,6 +317,9 @@ const standsOut = (entry: Entry) =>
   entry.fixed === true ||
   entry.parts.some((part) => part.doubt !== undefined || part.fixed === true);
 
+/** U+2060, the word joiner: no line breaks either side of it, and it takes no room. */
+const JOINER = '\u2060';
+
 /**
  * An entry's parts, a dot between them, each kept whole on a line, so a phone number never breaks;
  * prose runs on over lines, so its first line is the row's and "Edit" follows its last word.
@@ -370,10 +373,17 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
   // With more than one reason on a line, each starts with what it's about, so none is matched to
   // its highlight by order alone.
   const named = reasons.size > 1;
+  const fixedShown = entry.fixed === true || parts.some(({ fixed }) => fixed);
+  const editShown =
+    fixing !== undefined &&
+    reasons.size === 0 &&
+    entry.field !== undefined &&
+    fixFieldsFor(entry.field) !== undefined;
   // What follows the line's last word: "fixed" and "Edit", kept on its line, never one alone.
-  const tail = (
-    <>
-      {(entry.fixed === true || parts.some(({ fixed }) => fixed)) && (
+  const tail = (fixedShown || editShown) && (
+    <span className={styles['holds']}>
+      {JOINER}
+      {fixedShown && (
         <Fixed
           landing={entry.landing === true || parts.some(({ landing }) => landing)}
           added={
@@ -382,23 +392,20 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
           }
         />
       )}
-      {fixing &&
-        reasons.size === 0 &&
-        entry.field !== undefined &&
-        fixFieldsFor(entry.field) !== undefined && (
-          <AriaButton
-            className={styles['fix']}
-            data-edit={entry.field}
-            // Each "Edit" says what it edits, for those who move from button to button.
-            aria-label={`Edit ${entry.name ?? 'this'}`}
-            onPress={() => {
-              if (entry.field !== undefined) fixing.start(entry.field);
-            }}
-          >
-            Edit
-          </AriaButton>
-        )}
-    </>
+      {fixing && editShown && entry.field !== undefined && (
+        <AriaButton
+          className={styles['fix']}
+          data-edit={entry.field}
+          // Each "Edit" says what it edits, for those who move from button to button.
+          aria-label={`Edit ${entry.name ?? 'this'}`}
+          onPress={() => {
+            if (entry.field !== undefined) fixing.start(entry.field);
+          }}
+        >
+          Edit
+        </AriaButton>
+      )}
+    </span>
   );
   const line = (
     <>

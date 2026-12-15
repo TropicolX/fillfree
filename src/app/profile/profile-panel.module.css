@@ -88,6 +88,13 @@
   display: inline;
 }
 
+/* "fixed" and "Edit" after a line's last word. A line may break before a button whatever text
+   comes before it, so they start with a word joiner, which no line breaks before, and this doesn't
+   wrap after it. */
+.holds {
+  white-space: nowrap;
+}
+
 /* The dot, in the middle of its room. */
 .dot {
   position: absolute;

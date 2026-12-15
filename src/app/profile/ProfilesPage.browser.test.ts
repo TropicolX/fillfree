@@ -328,13 +328,16 @@ describe('the Profiles page', () => {
         phone: '+1 555 0100 200',
         location: { city: 'Portland', region: 'OR' },
       },
+      // One unbroken word, which a line can't break inside before it must.
+      links: [{ id: 'link-1', kind: 'github', url: 'github.com/linnea-haverkamp-harbour-pilot' }],
     });
     show(services({ profile: long, unsure: [] }));
     await expect
       .element(page.getByRole('button', { name: 'Edit Deckhand, Northwind' }))
       .toBeVisible();
     const entries = [...document.querySelectorAll<HTMLElement>('[data-entry]')];
-    expect(entries.length).toBeGreaterThan(2);
+    expect(entries.length).toBeGreaterThan(3);
+    expect(entries.some((entry) => entry.querySelector('[data-edit^="links."]'))).toBe(true);
 
     // Every width a line can wrap at, from narrower than a part to wider than the row needs.
     for (let width = 160; width <= 560; width += 4) {
