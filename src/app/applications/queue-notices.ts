@@ -1,7 +1,8 @@
 import { oneLine } from '../../agent/view';
 import type { QueueItem } from '../../queue/item';
 import type { Notice } from '../panel/agent-notice';
-import { clock, queueWords } from './queue-words';
+import { clockTime } from '../clock';
+import { queueWords } from './queue-words';
 
 /*
  * What the queue tells the person outside the page (SPEC 4.9): each application that
@@ -31,7 +32,7 @@ export function pauseNotice(item: QueueItem, now: number): Notice | undefined {
  */
 export const heldNotice = (until: number): Notice => ({
   title: 'Your queue is waiting',
-  message: `Your free AIs have used up today’s allowance. It carries on at ${clock(until)}.`,
+  message: `Your free AIs have used up today’s allowance. It carries on at ${clockTime(until)}.`,
 });
 
 /** "1 needs you", "2 need you": a count and its words, the verb agreeing. */

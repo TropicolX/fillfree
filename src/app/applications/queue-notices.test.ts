@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QueueItem } from '../../queue/item';
+import { clockTime } from '../clock';
 import { doneNotice, heldNotice, pauseNotice } from './queue-notices';
 
 /* What the queue tells the person outside the page, over a made-up queue. */
@@ -74,7 +75,7 @@ describe('the queue’s notifications', () => {
   it('tells once the queue is held, every free AI’s allowance used up, and when it carries on', () => {
     expect(heldNotice(new Date(2026, 11, 3, 1, 0).getTime())).toEqual({
       title: 'Your queue is waiting',
-      message: 'Your free AIs have used up today’s allowance. It carries on at 01:00.',
+      message: `Your free AIs have used up today’s allowance. It carries on at ${clockTime(new Date(2026, 11, 3, 1, 0))}.`,
     });
   });
 

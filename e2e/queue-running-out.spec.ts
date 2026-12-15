@@ -1,4 +1,5 @@
 import type { Worker } from '@playwright/test';
+import { clockTime } from '../src/app/clock';
 import { expect, extensionWorker } from './fixtures';
 import { API, IN_OSLO, setUp } from './agent-setup';
 import { putSetting } from './onboarding-steps';
@@ -35,10 +36,6 @@ const noticesFrom = (worker: Worker) =>
       (globalThis as unknown as { sentNotices: { title: string; message: string }[] }).sentNotices,
   );
 
-/** A time as the queue says it, on this computer's clock, which the browser shares. */
-const clock = (at: number) =>
-  new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-
 test('with every free allowance used up, the queue rests with one notification, asks nothing till the first is back, then carries on, and filling by hand works meanwhile', async ({
   page,
   context,
@@ -62,7 +59,9 @@ test('with every free allowance used up, the queue rests with one notification, 
   openRouter.agentSteps.push(SUBMIT, SUBMIT);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
   await recordNotices(serviceWorker);
-  const held = `Your free AIs have used up today’s allowance. It carries on at ${clock(back)}.`;
+  // On the person's clock, as the browser has it.
+  const locale = await page.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().locale);
+  const held = `Your free AIs have used up today’s allowance. It carries on at ${clockTime(back, locale)}.`;
 
   await lineUp(page, jobs);
 

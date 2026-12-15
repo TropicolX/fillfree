@@ -8,6 +8,7 @@ import { connectFreeOpenRouter } from '../../ai/openrouter/free-connection';
 import { OpenRouterSignInError } from '../../ai/openrouter/sign-in';
 import { Button } from '../../ui/components/Button';
 import { ConnectCard } from '../../ui/components/ConnectCard';
+import { clockTime } from '../clock';
 import styles from './ai-step.module.css';
 import { CardProblem, type Outcome } from './CardProblem';
 import { MoreInfo } from './MoreInfo';
@@ -27,7 +28,7 @@ const CHECKING = 'Signed in. Checking a free model.';
 /** When OpenRouter's free requests come back: midnight UTC, in the person's own time. */
 function nextUtcMidnight(now = new Date()): string {
   const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at);
+  return clockTime(at);
 }
 
 /** What went wrong, in the person's words, or nothing when they stopped it themselves. */
