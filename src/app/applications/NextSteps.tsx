@@ -10,6 +10,7 @@ import { Field } from '../../ui/components/Field';
 import { showToast } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import type { ApplicationChanges } from './application-changes';
+import { useHeld } from './held';
 import { listOf, WORDS_MOST } from './next-steps';
 import { StepEdit, StepRow, type StepDraft } from './StepRow';
 import styles from './application.module.css';
@@ -17,7 +18,8 @@ import styles from './application.module.css';
 /*
  * What's left to do on an application, on its page: each step a checkbox with its day under it,
  * what's left first; under them a row to add one, its day optional; and last, ticked ones under a
- * disclosure, closed as the page opens. Each step's menu edits it in its row's place, or deletes
+ * disclosure, closed as the page opens. A step ticked stays where it is a moment, ticked, then goes
+ * under what's done with a toast and "Undo". Each step's menu edits it in its row's place, or deletes
  * it with a toast and "Undo"; an edit whose step goes, as in another tab, shows last in what's
  * left and is kept as a new one. Each change is kept as it's made, and one that can't be leaves
  * the page as it was and says so under the part, with its code. Focus follows a step to where it
@@ -62,7 +64,9 @@ export function NextSteps({
   now: number;
 }) {
   const shown = useContext(ShownAt);
-  const { todo, done } = listOf(steps);
+  // Each step ticked a moment ago, as it was: shown in its place among what's left, ticked.
+  const { held, hold, release } = useHeld<Step>();
+  const { todo, done } = listOf(steps.map((each) => held.get(each.id) ?? each));
   const [open, setOpen] = useState(false);
   /** What couldn't be kept, said under the part: a change, or a delete. */
   const [failed, setFailed] = useState<ErrorEntry | undefined>(undefined);
@@ -115,7 +119,13 @@ export function NextSteps({
     return !none;
   };
 
+  /**
+   * Ticks a step, kept at once: it stays where it is a moment, ticked, then goes under what's done
+   * with a toast whose "Undo" puts it back, focus going on where it was on its box. Unticked in
+   * its moment, it stays; unticked once done, it goes back among what's left.
+   */
   const tick = (step: Step, on: boolean, at: number, from: readonly Step[]) => {
+    if (!on) release(step.id);
     follow.current = {
       id: step.id,
       shows: (list) => {
@@ -125,6 +135,46 @@ export function NextSteps({
       instead: placeOf(step, from),
     };
     const { doneAt: _doneAt, ...rest } = step;
+    // Said once it's both kept and gone from where it was.
+    let left = false;
+    let saved = false;
+    const undo = async () => {
+      release(step.id);
+      follow.current = {
+        id: step.id,
+        shows: (list) => list.find((each) => each.id === step.id)?.doneAt === undefined,
+      };
+      let back = false;
+      try {
+        back = await changes.replace(id, 'steps', rest);
+        if (!back) logger.error('Applications: a next step to untick is gone');
+      } catch (error) {
+        logger.error('Applications: a ticked next step couldn’t be unticked', error);
+      }
+      if (back) return;
+      follow.current = undefined;
+      showToast({ text: withCode(ERRORS.stepUnsaved), undo });
+    };
+    const say = () => {
+      if (left && saved) showToast({ text: 'Next step done.', undo });
+    };
+    if (on) {
+      hold(step.id, rest, () => {
+        left = true;
+        // Focus that's still on its box goes to the step in its place, as it leaves.
+        const box = boxOf(step.id) ?? undefined;
+        if (box !== undefined && box === document.activeElement) {
+          const row = box.closest('li');
+          const next = row?.nextElementSibling ?? row?.previousElementSibling;
+          follow.current = {
+            id: step.id,
+            shows: () => true,
+            instead: next?.getAttribute('data-step') ?? undefined,
+          };
+        }
+        say();
+      });
+    }
     void kept(
       changes.replace(id, 'steps', on ? { ...rest, doneAt: at } : rest),
       (cause) => {
@@ -132,8 +182,14 @@ export function NextSteps({
         else logger.error('Applications: a next step couldn’t be unticked', cause);
       },
       STEP_GONE,
-    ).then((saved) => {
-      if (!saved) follow.current = undefined;
+    ).then((stored) => {
+      if (!stored) {
+        follow.current = undefined;
+        release(step.id);
+        return;
+      }
+      saved = true;
+      if (on) say();
     });
   };
 
@@ -238,6 +294,7 @@ export function NextSteps({
    * given back, the toast says so, and its "Undo" tries again.
    */
   const remove = async (step: Step, from: readonly Step[]) => {
+    release(step.id);
     follow.current = {
       id: step.id,
       shows: (list) => !has(list, step.id),
@@ -302,10 +359,16 @@ export function NextSteps({
         step={step}
         now={now}
         dayId={`${panel}-${step.id}`}
+        held={held.has(step.id)}
         onTick={(on, at) => {
           tick(step, on, at, from);
         }}
         onEdit={() => {
+          // One ticked a moment ago is done: its edit opens among what's done, shown.
+          if (held.has(step.id)) {
+            release(step.id);
+            setOpen(true);
+          }
           setEditing({ id: step.id, words: step.words, due: step.due ?? '' });
         }}
         onDelete={() => void remove(step, from)}

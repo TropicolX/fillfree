@@ -186,6 +186,36 @@ describe('the next steps due across applications', () => {
     expect(asked[1]?.[1]).not.toHaveProperty('doneAt');
   });
 
+  it('keeps one ticked in its row a moment, ticked and struck through, before it leaves', async () => {
+    const { asked } = show(RECORDS);
+
+    await tick('Call the recruiter back');
+    // Kept at once, and still in its row, ticked, its words struck through.
+    await expect.poll(() => asked.length).toBe(1);
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    const words = section().getByText('Call the recruiter back', { exact: true }).element();
+    expect(getComputedStyle(words).textDecorationLine).toBe('line-through');
+    expect(page.getByText('Next step done.').elements()).toHaveLength(0);
+
+    // Then it leaves, and the toast says so.
+    await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
+    await expect.element(page.getByText('Next step done.')).toBeVisible();
+  });
+
+  it('keeps one unticked in its moment in its row, kept as not done, with nothing said', async () => {
+    const { asked } = show(RECORDS);
+
+    await tick('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await tick('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(page.getByText('Next step done.').elements()).toHaveLength(0);
+    expect(asked.at(-1)?.[1]).not.toHaveProperty('doneAt');
+  });
+
   it('takes focus to the one before when the last is ticked', async () => {
     show(RECORDS);
 
