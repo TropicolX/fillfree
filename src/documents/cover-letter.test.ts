@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../profiles/profile';
 import { readZipEntry } from '../resume/zip';
-import { letterContent, setLetter, type LetterText } from './cover-letter';
+import {
+  letterContent,
+  letterPages,
+  letterTextOf,
+  setLetter,
+  type LetterText,
+} from './cover-letter';
 import { docxOf } from './docx';
 import { INTER_FOR_TESTS } from './inter.fixture';
-import { A4, LETTER as US_LETTER, pagesOf } from './pages';
+import { A4, LETTER as US_LETTER } from './pages';
 import { PLAIN, type SetResume } from './plain';
 import { LINNEA } from './resume.fixture';
 import { SOURCE_SERIF_FOR_TESTS } from './source-serif.fixture';
@@ -91,8 +97,7 @@ describe.each(TEMPLATE_IDS.map((id) => [TEMPLATES[id].name, id] as const))(
         ['United States', US_LETTER],
       ] as const) {
         const contact = { ...LINNEA.contact, location: { city: '', region: '', country } };
-        const set = setLetter(id, Profile.parse({ ...LINNEA, contact }), LONG, FACES);
-        const { pages } = pagesOf(set.layout, set.flows);
+        const { pages } = letterPages(id, Profile.parse({ ...LINNEA, contact }), LONG, FACES);
         expect([pages.length, pages[0]?.paper]).toEqual([1, paper]);
       }
     });
@@ -100,6 +105,11 @@ describe.each(TEMPLATE_IDS.map((id) => [TEMPLATES[id].name, id] as const))(
 );
 
 describe('a cover letter’s parts', () => {
+  it('are its kept frame’s with its paragraphs, in the order it reads', () => {
+    const { paragraphs, ...frame } = LETTER;
+    expect(letterTextOf(frame, paragraphs)).toEqual(LETTER);
+  });
+
   const blocksOf = (letter: LetterText, template = PLAIN) =>
     letterContent(letter)(INTER_FOR_TESTS, template);
 

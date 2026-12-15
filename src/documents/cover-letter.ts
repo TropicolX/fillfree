@@ -1,5 +1,6 @@
 import type { Profile } from '../profiles/profile';
 import type { Block } from './flow';
+import { pagesOf, type Page } from './pages';
 import { PLAIN, type Content, type SetResume, type Type } from './plain';
 import type { TemplateId } from './template-ids';
 import { TEMPLATES, type FacesByTypeface } from './templates';
@@ -20,6 +21,19 @@ export interface LetterText {
   readonly signOff: string;
   readonly name: string;
 }
+
+/** A letter's words as it's kept: its frame, and its paragraphs as they left them. */
+export const letterTextOf = (
+  frame: Omit<LetterText, 'paragraphs'>,
+  paragraphs: readonly string[],
+): LetterText => ({
+  date: frame.date,
+  to: frame.to,
+  greeting: frame.greeting,
+  paragraphs,
+  signOff: frame.signOff,
+  name: frame.name,
+});
 
 /** A part of a letter: its words, the space above it, and whether it's kept with what follows. */
 interface Part {
@@ -85,3 +99,14 @@ export const setLetter = (
   letter: LetterText,
   faces: FacesByTypeface,
 ): SetResume => TEMPLATES[template].set(profile, faces, letterContent(letter));
+
+/** `letter` set as `setLetter` sets it, and the pages it prints on. */
+export function letterPages(
+  template: TemplateId,
+  profile: Profile,
+  letter: LetterText,
+  faces: FacesByTypeface,
+): { set: SetResume; pages: readonly Page[] } {
+  const set = setLetter(template, profile, letter, faces);
+  return { set, pages: pagesOf(set.layout, set.flows).pages };
+}
