@@ -1,9 +1,8 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { describe, expect, it } from 'vitest';
-import { setLetter, type LetterText } from './cover-letter';
+import { letterPages, type LetterText } from './cover-letter';
 import { INTER_FOR_TESTS } from './inter.fixture';
-import { pagesOf } from './pages';
 import { pdfOf } from './pdf';
 import { LINNEA } from './resume.fixture';
 import { SOURCE_SERIF_FOR_TESTS } from './source-serif.fixture';
@@ -49,8 +48,7 @@ describe.each(TEMPLATE_IDS.map((id) => [TEMPLATES[id].name, id] as const))(
   'a cover letter in %s, as a PDF',
   (_, id) => {
     it('holds its letterhead, then each of its parts in the order it reads', async () => {
-      const { layout, flows } = setLetter(id, LINNEA, LETTER, FACES);
-      const text = await textOf(await pdfOf(pagesOf(layout, flows).pages));
+      const text = await textOf(await pdfOf(letterPages(id, LINNEA, LETTER, FACES).pages));
       // Each part by its first words, as a paragraph's lines are each a piece of text.
       const starts = [
         'Linnea Haverkamp',

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { setLetter, type LetterText } from '../../documents/cover-letter';
-import { pagesOf, type Page } from '../../documents/pages';
+import { letterPages, letterTextOf } from '../../documents/cover-letter';
+import type { Page } from '../../documents/pages';
 import type { SetResume } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
 import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
@@ -29,16 +29,6 @@ interface SetPages {
   readonly missing: readonly string[];
 }
 
-/** A letter's words in the order it reads, as a template sets them. */
-const textOf = ({ frame, words }: Words): LetterText => ({
-  date: frame.date,
-  to: frame.to,
-  greeting: frame.greeting,
-  paragraphs: words,
-  signOff: frame.signOff,
-  name: frame.name,
-});
-
 /** What's said where a letter's PDF or Word file can't be made. */
 const FAILURES = { pdf: ERRORS.letterUnsaved, docx: ERRORS.letterWordUnsaved } as const;
 
@@ -64,8 +54,12 @@ export function LetterSheet({
   const set = useMemo((): SetPages | undefined => {
     if (faces === undefined) return undefined;
     try {
-      const letter = setLetter(template, profile, textOf(words), faces);
-      const { pages } = pagesOf(letter.layout, letter.flows);
+      const { set: letter, pages } = letterPages(
+        template,
+        profile,
+        letterTextOf(words.frame, words.words),
+        faces,
+      );
       return { letter, pages, faces, missing: lackingIn(pages) };
     } catch (error) {
       logger.error('Documents: a cover letter couldn’t be set to print', error);
