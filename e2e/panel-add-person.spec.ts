@@ -38,19 +38,20 @@ test('adds them as a contact on the job saved, and knows them after', async ({
   await expect(card.getByRole('button', { name: /Application/ })).toContainText(
     'Harbour Pilot at Practice Studio',
   );
-  await card.getByRole('button', { name: 'Add to contacts' }).click();
+  await card.getByRole('button', { name: 'Add them' }).click();
 
-  const said = card.getByRole('status');
-  await expect(said).toHaveText('Added to Harbour Pilot at Practice Studio.');
+  const added = panel.getByRole('region', { name: 'Added to an application' });
+  const said = added.getByRole('status');
+  await expect(said).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
   await expect(said).toBeFocused();
-  const address = await card.getByRole('link', { name: 'Open it' }).getAttribute('href');
+  const address = await added.getByRole('link', { name: 'Open it' }).getAttribute('href');
 
-  await card.getByRole('button', { name: 'Done' }).click();
+  await added.getByRole('button', { name: 'Done' }).click();
   await panel.getByRole('button', { name: 'Add to an application' }).click();
   await expect(card.getByRole('status')).toHaveText(
     'Ama Mensah is a contact on Harbour Pilot at Practice Studio.',
   );
-  await expect(card.getByRole('button', { name: 'Add to contacts' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Add them' })).toHaveCount(0);
 
   const dashboard = await context.newPage();
   await dashboard.goto(address ?? '');

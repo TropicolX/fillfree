@@ -130,8 +130,10 @@ test('adding someone from their LinkedIn page asks no one: the page beside it is
   await openStandIn(job, LINKEDIN_PERSON);
   await panel.getByRole('button', { name: 'Add to an application' }).click();
   const card = panel.getByRole('region', { name: 'Add to an application' });
-  await card.getByRole('button', { name: 'Add to contacts' }).click();
-  await expect(card.getByRole('status')).toHaveText('Added to Harbour Pilot at Practice Studio.');
+  await card.getByRole('button', { name: 'Add them' }).click();
+  await expect(
+    panel.getByRole('region', { name: 'Added to an application' }).getByRole('status'),
+  ).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
 
   // The one request is the test's own, opening the page.
   expect(outside(asked)).toEqual([LINKEDIN_PERSON.address]);

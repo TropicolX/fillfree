@@ -100,6 +100,7 @@ const draw = (at: string, people: AddingPeople) => {
 const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
 const offer = () => page.getByRole('button', { name: 'Add to an application' });
 const card = () => page.getByRole('region', { name: 'Add to an application' });
+const done = () => page.getByRole('region', { name: 'Added to an application' });
 const chosen = () => card().getByRole('button', { name: /Application/ });
 
 describe('adding someone from their LinkedIn page', () => {
@@ -143,34 +144,38 @@ describe('adding someone from their LinkedIn page', () => {
     await expect.element(chosen()).toMatchTextContent('Deck Officer at Island Lines');
     expect(state().elements()).toHaveLength(0);
 
-    // The keyboard goes from the heading to the application, then "Add to contacts", "Cancel".
+    // The keyboard goes from the heading to the application, then "Add them", "Cancel".
     await userEvent.tab();
     await expect.element(chosen()).toHaveFocus();
     await userEvent.tab();
-    await expect.element(card().getByRole('button', { name: 'Add to contacts' })).toHaveFocus();
+    await expect.element(card().getByRole('button', { name: 'Add them' })).toHaveFocus();
     await userEvent.tab();
     await expect.element(card().getByRole('button', { name: 'Cancel' })).toHaveFocus();
 
-    await card().getByRole('button', { name: 'Add to contacts' }).click();
+    await card().getByRole('button', { name: 'Add them' }).click();
     const pending = card().getByRole('button', { name: 'Adding…' });
     await expect.element(pending).toBeVisible();
     await pending.click({ force: true });
     expect(added).toEqual([[FERRY, { person: OPENED.person, address: AMA }]]);
 
     add({ is: 'added' });
-    const said = card().getByRole('status');
-    await expect.element(said).toMatchTextContent('Added to Deck Officer at Island Lines.');
-    await expect.element(said).toHaveFocus();
+    // Its heading says it's done, and the line where, in a contact's own words.
+    const said = done().getByRole('status');
     await expect
-      .element(card().getByRole('link', { name: 'Open it' }))
+      .element(said)
+      .toMatchTextContent('Ama Mensah is a contact on Deck Officer at Island Lines.');
+    await expect.element(said).toHaveFocus();
+    expect(card().elements()).toHaveLength(0);
+    await expect
+      .element(done().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(
-      card()
+      done()
         .getByRole('button', { name: /Application/ })
         .elements(),
     ).toHaveLength(0);
 
-    await card().getByRole('button', { name: 'Done' }).click();
+    await done().getByRole('button', { name: 'Done' }).click();
     await expect.element(state().getByRole('heading')).toHaveFocus();
     await expect.element(offer()).toBeVisible();
   });
@@ -183,7 +188,7 @@ describe('adding someone from their LinkedIn page', () => {
 
     await chosen().click();
     await page.getByRole('option', { name: 'Cargo Planner at Northwind Freight' }).click();
-    await card().getByRole('button', { name: 'Add to contacts' }).click();
+    await card().getByRole('button', { name: 'Add them' }).click();
 
     expect(added.map(([to]) => to)).toEqual([FREIGHT]);
   });
@@ -196,7 +201,7 @@ describe('adding someone from their LinkedIn page', () => {
     open({ ...OPENED, chosen: FREIGHT });
 
     await expect.element(chosen()).toMatchTextContent('Cargo Planner at Northwind Freight');
-    await card().getByRole('button', { name: 'Add to contacts' }).click();
+    await card().getByRole('button', { name: 'Add them' }).click();
     expect(added.map(([to]) => to)).toEqual([FREIGHT]);
   });
 
@@ -214,11 +219,11 @@ describe('adding someone from their LinkedIn page', () => {
     await expect
       .element(card().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
-    expect(card().getByRole('button', { name: 'Add to contacts' }).elements()).toHaveLength(0);
+    expect(card().getByRole('button', { name: 'Add them' }).elements()).toHaveLength(0);
 
     await chosen().click();
     await page.getByRole('option', { name: 'Cargo Planner at Northwind Freight' }).click();
-    await expect.element(card().getByRole('button', { name: 'Add to contacts' })).toBeVisible();
+    await expect.element(card().getByRole('button', { name: 'Add them' })).toBeVisible();
     expect(card().getByRole('status').elements()).toHaveLength(0);
   });
 
@@ -270,7 +275,7 @@ describe('adding someone from their LinkedIn page', () => {
     draw(AMA, people);
     await offer().click();
     open(OPENED);
-    await card().getByRole('button', { name: 'Add to contacts' }).click();
+    await card().getByRole('button', { name: 'Add them' }).click();
 
     add({ is: 'failed', error: ERRORS.personUnkept, gone: false });
 
@@ -279,7 +284,7 @@ describe('adding someone from their LinkedIn page', () => {
       .toHaveTextContent('fillfree couldn’t add them. Try again.');
     await expect.element(card()).toMatchTextContent(/Code E313 · Report it/);
     await expect.element(chosen()).toMatchTextContent('Deck Officer at Island Lines');
-    await card().getByRole('button', { name: 'Add to contacts' }).click();
+    await card().getByRole('button', { name: 'Add them' }).click();
     expect(added).toHaveLength(2);
     expect(card().getByRole('alert').elements()).toHaveLength(0);
   });
@@ -289,7 +294,7 @@ describe('adding someone from their LinkedIn page', () => {
     draw(AMA, people);
     await offer().click();
     open(OPENED);
-    await card().getByRole('button', { name: 'Add to contacts' }).click();
+    await card().getByRole('button', { name: 'Add them' }).click();
 
     add({ is: 'failed', error: ERRORS.personUnkept, gone: true });
 

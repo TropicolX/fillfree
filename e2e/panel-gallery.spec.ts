@@ -135,13 +135,13 @@ for (const scheme of SCHEMES) {
 
     await add.click();
     const adding = panel.getByRole('region', { name: 'Add to an application' });
-    await expect(adding.getByRole('button', { name: 'Add to contacts' })).toBeVisible();
+    await expect(adding.getByRole('button', { name: 'Add them' })).toBeVisible();
     await shoot(panel, scheme, 'person-adding');
 
-    await adding.getByRole('button', { name: 'Add to contacts' }).click();
-    await expect(adding.getByRole('status')).toHaveText(
-      'Added to Harbour Pilot at Practice Studio.',
-    );
+    await adding.getByRole('button', { name: 'Add them' }).click();
+    await expect(
+      panel.getByRole('region', { name: 'Added to an application' }).getByRole('status'),
+    ).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
     await shoot(panel, scheme, 'person-added');
   });
 
