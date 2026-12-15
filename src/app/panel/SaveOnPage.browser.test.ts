@@ -59,15 +59,15 @@ function savingOf(kept: Record<string, string> = {}) {
   return { saving, kept, looked, asked, answer };
 }
 
-/** The side panel, 380px wide, beside a made-up form at `ADDRESS`. */
-async function beside(saving: Saving) {
-  const made = panel([field('e1', 'First name')]);
+/** The side panel, 380px wide, beside a made-up form at `ADDRESS` with these fields. */
+async function beside(saving: Saving, fields = [field('e1', 'First name')]) {
+  const made = panel(fields);
   made.world.beside = {
     is: 'application',
     tabId: 7,
     frame: 'board',
     title: TITLE,
-    fields: [field('e1', 'First name')],
+    fields,
     address: ADDRESS,
   };
   const host = document.createElement('div');
@@ -161,5 +161,35 @@ describe('saving the job on a page fillfree reads by itself', () => {
       .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
       .toBeVisible();
     expect(looked).toEqual([ADDRESS, ADDRESS]);
+  });
+
+  it('opens the form’s why question with what they tapped as they saved the job', async () => {
+    const WHY = 'Why do you want to work at Harbourline?';
+    const { saving, answer } = savingOf();
+    const { world } = await beside(saving, [
+      field('e1', 'First name'),
+      field('e5', WHY, { kind: 'longText', required: true }),
+    ]);
+    // Kept where the panel's look at the page finds it.
+    saving.keepWhy = (_, why) => {
+      if (why !== undefined) world.whys[ADDRESS] = why;
+      return Promise.resolve(true);
+    };
+
+    await saveButton().click();
+    answer({ is: 'saved', job: SAVED });
+    await userEvent.click(page.getByRole('button', { name: 'The mission', exact: true }));
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await userEvent.click(page.getByRole('button', { name: 'Fill it' }));
+
+    const drew = page.getByRole('toolbar', { name: 'What drew you to it?' });
+    await expect
+      .element(drew.getByRole('button', { name: 'The mission', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true');
+    await expect
+      .element(drew)
+      .toHaveAccessibleDescription(
+        'Tapped as you saved the job. The pay stays out of your answer.',
+      );
   });
 });
