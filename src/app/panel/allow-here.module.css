@@ -4,6 +4,7 @@
 .refused {
   max-width: var(--measure);
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--brand-muted);
   font: var(--type-small);
 }

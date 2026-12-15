@@ -38,6 +38,27 @@ describe('whether a page holds a form', () => {
     expect(holdsAForm()).toBe(false);
   });
 
+  it('leaves out a cookie banner’s switches and a filter list’s boxes and round buttons', () => {
+    page(`
+      <form aria-label="Cookies">
+        <label><input type="checkbox" checked disabled> Needed</label>
+        <label><input type="checkbox" name="analytics"> Analytics</label>
+        <label><input type="checkbox" name="ads"> Ads</label>
+        <label><input type="checkbox" name="social"> Social</label>
+      </form>
+      <fieldset><legend>Job type</legend>
+        <label><input type="checkbox" name="type" value="full"> Full time</label>
+        <label><input type="checkbox" name="type" value="part"> Part time</label>
+      </fieldset>
+      <fieldset><legend>Posted</legend>
+        <label><input type="radio" name="when" value="day"> Today</label>
+        <label><input type="radio" name="when" value="week"> This week</label>
+      </fieldset>
+    `);
+
+    expect(holdsAForm()).toBe(false);
+  });
+
   it('leaves out fields that are hidden, or switched off', () => {
     page(`
       <input type="hidden" name="token" value="t">

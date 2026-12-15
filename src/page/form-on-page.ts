@@ -8,11 +8,23 @@
  */
 
 /**
- * Whether the page's own document holds a form: three or more fields a person fills, shown and
- * not switched off, or a file field (a resume's). Passwords and search boxes don't count.
+ * Whether the page's own document holds a form: three or more fields a person types in or picks
+ * from a list, shown and not switched off, or a file field (a resume's). Passwords and search
+ * boxes don't count, nor boxes to tick and round buttons: a cookie banner's switches or a filter
+ * list's are no form.
  */
 export function holdsAForm(): boolean {
-  const notFilled = new Set(['hidden', 'password', 'search', 'submit', 'button', 'reset', 'image']);
+  const notFilled = new Set([
+    'hidden',
+    'password',
+    'search',
+    'checkbox',
+    'radio',
+    'submit',
+    'button',
+    'reset',
+    'image',
+  ]);
   const fields = [
     ...document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
       'input, select, textarea',

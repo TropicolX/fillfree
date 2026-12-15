@@ -45,7 +45,7 @@ export function AllowHere({
       after={
         refused ? (
           <p role="status" className={styles['refused']}>
-            fillfree didn’t read <span className={styles['site']}>{site}</span>.
+            {`fillfree didn’t read ${site}.`}
           </p>
         ) : undefined
       }
