@@ -56,6 +56,12 @@ export interface Answers {
   /** The profile's resume as a file, where fillfree kept it, for a form that asks for one. */
   resume?: FileToAttach;
   /**
+   * Their cover letter for this job, where they kept one (SPEC 4.6), for a form that asks for one
+   * as a file: the file, how many words it holds, and whether their profile or the posting has
+   * changed since it was written. Left out where the job isn't known.
+   */
+  coverLetter?: { file: FileToAttach; words: number; changed: boolean };
+  /**
    * Where fillfree found the job, for "how did you hear about us?" (SPEC 4.14): left out where it
    * didn't, as on a page the person found themselves, and the question is theirs.
    */

@@ -618,8 +618,10 @@ export function drivenPage({
       try {
         await acting(async (_, { form }) => {
           const run = await runOn(form, known);
-          filled =
-            run.filled.length + (run.attached !== undefined && 'name' in run.attached ? 1 : 0);
+          const files = [run.attached, run.letter].filter(
+            (each) => each !== undefined && 'name' in each,
+          );
+          filled = run.filled.length + files.length;
           const chosen = await chosenAt(readAt);
           for (const { step, value } of run.filled) {
             chosen.set(questionOf(step.field), { value, came: cameFrom(step) });

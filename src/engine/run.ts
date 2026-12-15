@@ -81,19 +81,30 @@ export const mayOpen = (step: Step, answers: Answers): boolean =>
     listCouldTake(step.field, step.topic, answers.saved, answers.workIn, answers.jobIn)) ||
     (step.topic === 'how-heard' && answers.heard !== undefined));
 
+/** The file of the person's a step's field asks for: the resume, or this job's cover letter. */
+export const fileFor = (step: Step, answers: Answers): FileToAttach | undefined =>
+  step.topic === 'resume'
+    ? answers.resume
+    : step.topic === 'cover-letter'
+      ? answers.coverLetter?.file
+      : undefined;
+
 /**
- * Whether a run may attach the resume to a step's field: the form asks for a resume as a file,
- * nothing is in its input, fillfree kept the person's, and the input takes such a file. Known
- * from the plan alone, like `mayOpen`.
+ * Whether a run may attach a file to a step's field: the form asks for a resume or a cover letter
+ * as a file, nothing is in its input, fillfree kept the person's, and the input takes such a
+ * file. Known from the plan alone, like `mayOpen`.
  */
-export const mayAttach = (step: Step, answers: Answers): boolean =>
-  step.by === 'upload' &&
-  step.topic === 'resume' &&
-  step.field.kind === 'file' &&
-  !step.field.locked &&
-  !holdsValue(step.field) &&
-  answers.resume !== undefined &&
-  accepts(step.field.limits.accept, answers.resume);
+export const mayAttach = (step: Step, answers: Answers): boolean => {
+  const file = fileFor(step, answers);
+  return (
+    step.by === 'upload' &&
+    step.field.kind === 'file' &&
+    !step.field.locked &&
+    !holdsValue(step.field) &&
+    file !== undefined &&
+    accepts(step.field.limits.accept, file)
+  );
+};
 
 /** A step planned again once its list's choices are known, where a run may open it. */
 async function withChoices(step: Step, page: FormPage, answers: Answers): Promise<Step> {
@@ -153,7 +164,7 @@ export interface RunWay {
   onFilling?: (step: CodeStep) => void;
   /** A field was just filled, as its step planned it, and holds `value` now. */
   onFilled?: (step: CodeStep, value: string) => void;
-  /** The resume was just attached to this step's field. */
+  /** The resume or the cover letter was just attached to this step's field. */
   onAttached?: (step: Step, name: string) => void;
   /** Asked before each field; true stops the run there. */
   stopped?: () => boolean;
@@ -164,6 +175,9 @@ export interface RunWay {
 /** Why a planned fill didn't go in, as the page said. */
 type Missed = Extract<FillResult, { done: false }>['why'];
 
+/** A file a run tried to attach to a step's field: its name as the input holds it, or why not. */
+type Attached = { step: Step; name: string } | { step: Step; why: Missed };
+
 /** What a run did. */
 export interface RunResult {
   /** The form as it was planned when the run began. */
@@ -173,7 +187,9 @@ export interface RunResult {
   /** Each planned fill that didn't go in, and why: the page refused it, say, or the person got there first. */
   missed: { step: CodeStep; why: Missed }[];
   /** The resume's field, where a run tried to attach it: the file's name, or why it didn't go in. */
-  attached?: { step: Step; name: string } | { step: Step; why: Missed };
+  attached?: Attached;
+  /** The cover letter's field, where a run tried to attach it, as `attached` says the resume's. */
+  letter?: Attached;
   /** The person stopped it before it had tried every field it planned. */
   stopped: boolean;
   /** The form read and planned again as the run left it: `stepsLeft` of this is what's still to do. */
@@ -235,7 +251,8 @@ function siteWrote(began: readonly Field[], settled: readonly Field[]): Map<stri
  * form reached through its page): the form read and planned, then each field code answers filled
  * one after another, `pace` apart, with no model asked (SPEC 2.3). A list that shows its choices
  * only once opened is opened where a saved answer may be one of them, and planned again with them.
- * Where the form asks for a resume as a file and fillfree kept the person's, it's attached first.
+ * Where the form asks for a resume as a file and fillfree kept the person's, it's attached first,
+ * then their cover letter for this job, where they kept one and the form asks for that.
  * A fill that doesn't go in is noted and the run goes on. What's left after, in the form read again, is the person's or a
  * model's. The run never submits anything: it only fills.
  */
@@ -250,6 +267,7 @@ export async function runOn(
   const missed: RunResult['missed'] = [];
   let halted = false;
   let attached: RunResult['attached'];
+  let letter: RunResult['letter'];
   let steps = before;
   // What the site wrote from the resume while the run waited on it: the profile's words go in
   // over exactly those, where the profile has some.
@@ -263,7 +281,7 @@ export async function runOn(
     );
   // The resume goes in first: what a site writes into the form from it must be there before
   // anything else is filled, or it would be written over fillfree's own fills.
-  const resumeStep = before.find((step) => mayAttach(step, answers));
+  const resumeStep = before.find((step) => step.topic === 'resume' && mayAttach(step, answers));
   if (resumeStep !== undefined && page.attach !== undefined && answers.resume !== undefined) {
     if (stopped()) {
       return { before, filled, missed, stopped: true, after: before };
@@ -278,6 +296,27 @@ export async function runOn(
     } else {
       attached = { step: resumeStep, why: result.why };
     }
+  }
+  // Then their cover letter for this job, where they kept one: one a form, as the resume.
+  const letterStep = steps.find(
+    (step) => step.topic === 'cover-letter' && mayAttach(step, answers),
+  );
+  if (letterStep !== undefined && page.attach !== undefined && answers.coverLetter !== undefined) {
+    if (stopped()) {
+      return {
+        before,
+        filled,
+        missed,
+        ...(attached === undefined ? {} : { attached }),
+        stopped: true,
+        after: steps,
+      };
+    }
+    const result = await page.attach(letterStep.field.id, answers.coverLetter.file);
+    letter = result.done
+      ? { step: letterStep, name: result.value }
+      : { step: letterStep, why: result.why };
+    if (result.done) onAttached?.(letterStep, result.value);
   }
   // After the resume, which a site may make its own groups from, and before anything is filled.
   steps = await makeRoom(page, steps, answers, { stopped, wait, planned });
@@ -304,6 +343,7 @@ export async function runOn(
     filled,
     missed,
     ...(attached === undefined ? {} : { attached }),
+    ...(letter === undefined ? {} : { letter }),
     stopped: halted,
     after: plan(await page.read(), answers),
   };

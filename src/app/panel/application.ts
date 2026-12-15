@@ -90,6 +90,7 @@ export function createApplication({
   whereIs,
   companyAt,
   fitAt,
+  letterAt,
   whyAt,
   told,
   stories,
@@ -380,7 +381,8 @@ export function createApplication({
       // where they said as they saved it, for the why card. A look that waited for them may be
       // overtaken.
       const address = beside.address;
-      const [jobIn, company, named, rule, profiles, fit, why] = await Promise.all([
+      const { profile } = answered;
+      const [jobIn, company, named, rule, profiles, fit, why, coverLetter] = await Promise.all([
         address === undefined ? undefined : placesOf(address),
         address === undefined ? undefined : companyAt?.(address).catch(() => undefined),
         theirs?.(address).catch(() => undefined),
@@ -388,6 +390,10 @@ export function createApplication({
         profileCount?.().catch(() => 1),
         address === undefined ? undefined : fitAt?.(address, beside.title).catch(() => undefined),
         address === undefined ? undefined : whyAt?.(address).catch(() => undefined),
+        // Their cover letter for this job, for "Fill it" to attach where the form asks for one.
+        address === undefined || profile === undefined
+          ? undefined
+          : letterAt?.(address, profile).catch(() => undefined),
       ]);
       if (!wanted()) return;
       // Where the employer asks for no AI and they have one, what they chose at the company; and
@@ -437,6 +443,7 @@ export function createApplication({
         ...(jobIn === undefined ? {} : { jobIn }),
         ...(company === undefined ? {} : { company }),
         ...(named === undefined ? {} : { theirs: named }),
+        ...(coverLetter === undefined ? {} : { coverLetter }),
       };
       const steps = plan(beside.fields, read);
       // What's theirs on this form, for the answers they type on its page, offered to keep once

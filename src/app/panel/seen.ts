@@ -9,6 +9,7 @@ import type { Topic } from '../../engine/classify';
 import type { Answers, Step } from '../../engine/plan';
 import type { FormPage } from '../../engine/run';
 import type { FieldOption } from '../../page/snapshot/fields';
+import type { Profile } from '../../profiles/profile';
 import type { QuestionKind } from '../../questions/kind-names';
 import type { Broken } from '../../questions/rules';
 import type { SiteName } from '../../report/report';
@@ -88,6 +89,12 @@ export interface PanelServices {
    * use, as the Jobs page gives it (`fitHere`). Left out, failing or none, the heading has no fit.
    */
   fitAt?: (address: string, title: string) => Promise<number | undefined>;
+  /**
+   * Their cover letter for the job at an address, kept for the profile in use, as a file for a
+   * form that asks for one (DESIGN 7, "Their cover letter at Fill it"). Left out, failing or
+   * none, a form's cover letter is theirs to choose, on its card.
+   */
+  letterAt?: (address: string, profile: Profile) => Promise<Answers['coverLetter']>;
   /**
    * What drew them to the job at an address, where they said as they saved it: the why card at
    * its question opens with it (SPEC 4.14's why). Left out, failing or none, the card asks it.

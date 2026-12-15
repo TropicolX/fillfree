@@ -97,6 +97,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     fits: {},
     whys: {},
     fitsAsked: [],
+    letters: {},
+    lettersAsked: [],
     cannotKeep: false,
     answersInBank: false,
     earlier: [],
@@ -518,6 +520,10 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     fitAt: (address, title) => {
       world.fitsAsked.push([address, title]);
       return Promise.resolve(world.fits[address]);
+    },
+    letterAt: (address, profile) => {
+      world.lettersAsked.push([address, profile.id]);
+      return Promise.resolve(world.letters[address]);
     },
     told: (company, address) => {
       world.toldAsked.push([company.name ?? '', address]);
