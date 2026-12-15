@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
+import { clockTime } from '../src/app/clock';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { FREE_CONNECTION_ID } from '../src/ai/openrouter/free-connection';
 import { expect } from './fixtures';
@@ -66,10 +67,6 @@ async function geminiPlays(panel: Page): Promise<{ asked: number; steps: object[
 const moved = (panel: Page) =>
   panel.getByRole('listitem').filter({ hasText: /^Using your Gemini key/ });
 
-/** A time as the run's log shows it, on this computer's clock, which the browser shares. */
-const clock = (at: number) =>
-  new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-
 test('a free AI used up for the day gives way to the next free one mid-run, the panel names it, and the paid key is asked nothing', async ({
   context,
   page,
@@ -103,9 +100,11 @@ test('a free AI used up for the day gives way to the next free one mid-run, the 
 
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
-  // The log's line for the move, with when OpenRouter comes back on the person's clock.
+  // The log's line for the move, with when OpenRouter comes back on the person's clock, as the
+  // browser has it.
+  const locale = await panel.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().locale);
   await expect(moved(panel)).toContainText(
-    `Using your Gemini key · The free AI with OpenRouter is used up until ${clock(back)}`,
+    `Using your Gemini key · The free AI with OpenRouter is used up until ${clockTime(back, locale)}`,
   );
   expect((await siteSaw(job)).submissions).toBe(0);
   // One refused turn on OpenRouter, the two after it on Gemini, and none on the paid key.
