@@ -34,7 +34,8 @@ const PATHS: Record<LogIcon, string> = {
  * the person is watching, each entry rises in as it arrives (SPEC 4.1's moments). `folded`, it
  * shows only the newest, with "Show all" at its end where its time was, for when something else
  * needs the room (the practice panel's card, waiting on the person): what fillfree did last stays
- * in view, and the rest is a press away.
+ * in view, and the rest is a press away. It gives no count: under "Filled 9 of 10 fields.", a
+ * count of lines read as a count of fields.
  */
 export function ActivityLog({
   entries,
@@ -85,7 +86,7 @@ export function ActivityLog({
                   setOpen(!open);
                 }}
               >
-                {open ? 'Show less' : `Show all ${String(entries.length)}`}
+                {open ? 'Show less' : 'Show all'}
               </Button>
             </span>
           ) : (
