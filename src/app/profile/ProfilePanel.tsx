@@ -712,10 +712,15 @@ function Row({
   );
 }
 
-/** Each doubt that names something in this profile, so the title counts only what's on screen. */
+/**
+ * Each doubt that names something in this profile and has a "Fix", so the title counts only what's
+ * on screen. A value cut at import is named by its place in its list ("projects.0.summary"), which
+ * no line on screen is.
+ */
 export function doubtsIn(profile: Profile, unsure: readonly Unsure[]): Unsure[] {
   const ids = new Set([...profile.experience, ...profile.education].map(({ id }) => id));
   return unsure.filter(({ field }) => {
+    if (fixFieldsFor(field) === undefined) return false;
     const [list, id] = field.split('.');
     return list === 'experience' || list === 'education' ? ids.has(id ?? '') : true;
   });
