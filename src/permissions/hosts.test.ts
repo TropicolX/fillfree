@@ -6,6 +6,7 @@ import {
   isAskFirstPage,
   OPTIONAL_HOSTS,
   REQUIRED_HOSTS,
+  takesPageScript,
 } from './hosts';
 
 /**
@@ -86,6 +87,31 @@ describe('site access in the manifest', () => {
       'not an address',
     ]) {
       expect([elsewhere, isApplicationPage(elsewhere)]).toEqual([elsewhere, false]);
+    }
+  });
+
+  it('puts its page script only into pages of sites it doesn’t require', () => {
+    for (const allowed of [
+      'https://careers.practice-studio.example/jobs/harbour-pilot/apply',
+      'http://localhost:4100/apply',
+      // A look-alike of a required site is a site of its own.
+      'https://jobs.lever.co.example.com/acme',
+    ]) {
+      expect([allowed, takesPageScript(allowed)]).toEqual([allowed, true]);
+    }
+    for (const required of [
+      // The manifest puts it into the boards' pages and LinkedIn by itself.
+      'https://job-boards.greenhouse.io/practice-studio/jobs/4100',
+      'https://acme.wd5.myworkdayjobs.com/en-US/careers/job/4100/apply',
+      'https://www.linkedin.com/jobs/view/4100',
+      // The feed's sites are for the feed alone.
+      'https://remoteok.com/remote-jobs/4100',
+      'https://boards-api.greenhouse.io/v1/boards/acme/jobs',
+      'chrome://extensions/',
+      'about:blank',
+      'not an address',
+    ]) {
+      expect([required, takesPageScript(required)]).toEqual([required, false]);
     }
   });
 

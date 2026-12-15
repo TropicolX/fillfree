@@ -119,6 +119,16 @@ export const EMBEDDED: StandIn = {
   embeds: GREENHOUSE,
 };
 
+/**
+ * An employer's own application form on its own site: plain HTML, with no board behind it. fillfree
+ * reads it only once the person allows the site, as nothing puts its script into the page before.
+ */
+export const EMPLOYER_FORM: StandIn = {
+  origin: 'https://careers.practice-studio.example',
+  file: 'employer/apply.html',
+  address: 'https://careers.practice-studio.example/jobs/harbour-pilot/apply',
+};
+
 /** Serves the stand-in for every address on its host, and any it embeds, in this page, and opens it. */
 export async function openStandIn(page: Page, site: StandIn): Promise<void> {
   for (const each of [site, ...(site.embeds === undefined ? [] : [site.embeds])]) {

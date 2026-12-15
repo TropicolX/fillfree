@@ -6,6 +6,7 @@ import { MARKS_LINE, PageContract, PageNews } from '../../page/contract';
 import type { AddButton } from '../../page/fill/adds';
 import type { Field } from '../../page/snapshot/fields';
 import { isApplicationPage, isAskFirstPage } from '../../permissions/hosts';
+import { putPageScriptIn } from './page-script';
 import type { RingLine } from './rings';
 
 /*
@@ -144,6 +145,8 @@ export interface Look {
   adds?: (tabId: number, frame: string) => Promise<readonly AddButton[]>;
   /** Whether the person has asked fillfree to read this page of this tab, where it waits to be. */
   asked?: (tabId: number, page: string) => boolean;
+  /** Puts fillfree's script into the tab, where it may, and says whether it did. */
+  putIn?: (tabId: number) => Promise<boolean>;
 }
 
 /**
@@ -208,7 +211,9 @@ export const formOf = (frames: readonly FrameRead[]): FrameRead | undefined =>
  * The browser puts fillfree's script in a page once the page has settled, which can be a moment
  * after the tab says it has loaded, so when no script answers the tab is asked again: three
  * times in all for an application page, before it counts as one opened before fillfree was
- * there; twice for any other, which most often just has no form on it.
+ * there; twice for any other, which most often just has no form on it. On a site the person
+ * allowed, nothing put the script in: it goes in as the first ask finds nobody, and the page is
+ * read again at once.
  */
 export async function lookBeside({
   tabs = browser.tabs,
@@ -218,6 +223,7 @@ export async function lookBeside({
   at,
   adds = addsIn,
   asked = () => false,
+  putIn = putPageScriptIn,
 }: Look = {}): Promise<Beside> {
   const [tab] = await tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) return { is: 'elsewhere' };
@@ -228,6 +234,7 @@ export async function lookBeside({
   }
   const itsOwnPage = askFirst || (tab.url !== undefined && isApplicationPage(tab.url));
   const asks = itsOwnPage ? tries : Math.min(tries, 2);
+  let putTried = false;
   for (let attempt = 1; ; attempt++) {
     const form = formOf(await readFrames(tab.id, read, at));
     if (form !== undefined) {
@@ -242,6 +249,10 @@ export async function lookBeside({
         ...form,
         ...(buttons.length === 0 ? {} : { adds: buttons }),
       };
+    }
+    if (!putTried) {
+      putTried = true;
+      if (await putIn(tab.id)) continue;
     }
     if (attempt >= asks) {
       return itsOwnPage ? { is: 'unread', tabId: tab.id } : { is: 'elsewhere', tabId: tab.id };

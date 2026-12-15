@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Apply for Harbour Pilot | Careers at Practice Studio</title>
+    <!--
+      A stand-in for an employer's own application form, on the employer's own site, written from
+      scratch for fillfree's tests: plain HTML, no job board behind it. fillfree reads it only once
+      the person allows the site, as nothing puts its script into the page before (SPEC 2.7). The
+      employer and the job are made up. Tests serve it; nothing reaches a real site.
+    -->
+    <style>
+      body {
+        max-width: 640px;
+        margin: 32px auto;
+        padding: 0 16px;
+        color: #1c1f24;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      label {
+        display: block;
+        margin-top: 16px;
+        font-weight: 600;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        font: inherit;
+      }
+      button {
+        margin-top: 24px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="/">Practice Studio</a> · <a href="/careers">Careers</a></header>
+    <h1>Apply for Harbour Pilot</h1>
+    <form id="application" action="/jobs/harbour-pilot/apply/sent" method="post">
+      <label for="given-name">First name</label>
+      <input id="given-name" name="given_name" type="text" required />
+      <label for="family-name">Last name</label>
+      <input id="family-name" name="family_name" type="text" required />
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required />
+      <label for="phone">Phone</label>
+      <input id="phone" name="phone" type="tel" />
+      <label for="cv">Your CV</label>
+      <input id="cv" name="cv" type="file" accept=".pdf,.doc,.docx" required />
+      <label for="heard">How did you hear about this job?</label>
+      <select id="heard" name="heard">
+        <option value="">Choose one</option>
+        <option value="site">Our website</option>
+        <option value="board">A job board</option>
+        <option value="friend">A friend or colleague</option>
+      </select>
+      <label for="why">Why do you want to pilot ships with us?</label>
+      <textarea id="why" name="why" rows="5"></textarea>
+      <button type="submit">Send application</button>
+    </form>
+
+    <script>
+      (() => {
+        'use strict';
+
+        /** What the site saw: every submit. */
+        const site = { submissions: 0, state: {} };
+        window.practiceStudio = site;
+
+        // Taken, the form makes way for a line that says so.
+        document.getElementById('application').addEventListener('submit', (event) => {
+          event.preventDefault();
+          site.submissions += 1;
+          const taken = document.createElement('h2');
+          taken.textContent = 'Thanks, we have your application.';
+          event.currentTarget.replaceWith(taken);
+        });
+      })();
+    </script>
+  </body>
+</html>

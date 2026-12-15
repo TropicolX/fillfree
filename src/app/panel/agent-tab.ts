@@ -4,6 +4,7 @@ import type { Outcome } from '../../agent/loop';
 import type { Transport } from '../../messaging/protocol';
 import { tabTransport } from '../../messaging/transports';
 import { formIn, formOf, readFrames, readTab, type Read, type Tabs } from './beside';
+import { putPageScriptIn } from './page-script';
 
 /*
  * The agent's tab, as the panel drives it: where its form is now, found in
@@ -17,16 +18,20 @@ const LOAD_WAIT = 30_000;
 
 /**
  * Finds the form in a tab: of the frames whose scripts answer, the one that read the most
- * questions, as the panel finds the form beside it. Nothing where no script of fillfree's
- * answers, as on a site fillfree may not use.
+ * questions, as the panel finds the form beside it. On a site the person allowed, nothing put
+ * fillfree's script in, so where none answers it's put in and the tab is read again. Nothing where
+ * still no script of fillfree's answers, as on a site fillfree may not use.
  */
 export function formLocator(
   tabId: number,
   read: Read = readTab,
   lineTo: (tabId: number) => Transport = tabTransport,
+  putIn: (tabId: number) => Promise<boolean> = putPageScriptIn,
 ): () => Promise<Where | undefined> {
   return async () => {
-    const form = formOf(await readFrames(tabId, read));
+    let frames = await readFrames(tabId, read);
+    if (frames.length === 0 && (await putIn(tabId))) frames = await readFrames(tabId, read);
+    const form = formOf(frames);
     if (form === undefined) return undefined;
     const transport = lineTo(tabId);
     return { frame: form.frame, transport, form: formIn(tabId, form.frame, transport) };

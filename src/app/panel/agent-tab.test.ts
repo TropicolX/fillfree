@@ -30,6 +30,8 @@ const frames =
       : Promise.resolve(next);
   };
 
+const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
+
 const read = (frame: string, count: number): FrameRead => ({
   frame,
   title: 'Harbour Pilot',
@@ -57,8 +59,38 @@ describe('where the agent’s form is', () => {
     expect(lines).toEqual([TAB]);
   });
 
-  it('is nowhere where no script of fillfree’s answers', async () => {
-    expect(await formLocator(TAB, frames([]))()).toBeUndefined();
+  it('is nowhere where no script of fillfree’s answers, and none could be put in', async () => {
+    const put: number[] = [];
+    const locate = formLocator(TAB, frames([]), undefined, (tabId) => {
+      put.push(tabId);
+      return Promise.resolve(false);
+    });
+
+    expect(await locate()).toBeUndefined();
+    expect(put).toEqual([TAB]);
+  });
+
+  it('on a site the person allowed, puts fillfree’s script in where none answers, and reads again', async () => {
+    let isIn = false;
+    const reading = (tabId: number, notTo: readonly string[]) =>
+      frames(isIn ? [{ ...read('page', 2), address: EMPLOYER }] : [])(tabId, notTo);
+    const locate = formLocator(TAB, reading, undefined, () => {
+      isIn = true;
+      return Promise.resolve(true);
+    });
+
+    expect((await locate())?.frame).toBe('page');
+  });
+
+  it('puts nothing in where a script of fillfree’s answers', async () => {
+    const put: number[] = [];
+    const locate = formLocator(TAB, frames([read('board-form', 0)]), undefined, (tabId) => {
+      put.push(tabId);
+      return Promise.resolve(true);
+    });
+
+    expect((await locate())?.frame).toBe('board-form');
+    expect(put).toEqual([]);
   });
 });
 

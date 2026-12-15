@@ -44,8 +44,8 @@ export const REQUIRED_HOSTS = [
 /**
  * Where fillfree's page reader runs and the side panel reads the form by itself: the application
  * pages of the applicant-tracking sites. With `ASK_FIRST_PAGES` it is the content script's match
- * list. A site the person allows later is read through a script put in at that moment, not
- * through this list.
+ * list. A site the person allows later is read through the script put into its page as the panel
+ * or a run finds nothing answering there (`takesPageScript`), not through this list.
  */
 export const APPLICATION_PAGES = [
   'https://boards.greenhouse.io/*',
@@ -91,6 +91,19 @@ export function isAskFirstPage(address: string): boolean {
   if (!URL.canParse(address)) return false;
   const url = new URL(address);
   return ASK_FIRST_PAGES.some((pattern) => covers(pattern, url));
+}
+
+/**
+ * Whether fillfree's page script may be put into a page at this address, once the browser lets
+ * fillfree use its site (`src/app/panel/page-script.ts`): any web page but those of the sites
+ * fillfree requires, where the manifest puts it in by itself (`APPLICATION_PAGES`,
+ * `ASK_FIRST_PAGES`) or which are for the feed alone.
+ */
+export function takesPageScript(address: string): boolean {
+  if (!URL.canParse(address)) return false;
+  const url = new URL(address);
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+  return !REQUIRED_HOSTS.some(({ pattern }) => covers(pattern, url));
 }
 
 /**
