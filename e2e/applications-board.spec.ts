@@ -306,6 +306,59 @@ test('a step due is listed on the Applications page, linked to its page, and tic
   await expect(due).toHaveCount(0);
 });
 
+test('the rail counts the steps due today or before, and the interviews still to come', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  // Today in the browser's own time, as a date field writes it.
+  const today = await page.evaluate(() => {
+    const day = new Date();
+    const two = (part: number) => String(part).padStart(2, '0');
+    return `${String(day.getFullYear())}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+  });
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    record('r4', {
+      title: 'Harbour Pilot',
+      company: 'Brightwater Ports',
+      stage: 'interviewing',
+      steps: [
+        { id: 's1', words: 'Call the recruiter back', at: 1, due: today },
+        { id: 's2', words: 'Send the portfolio', at: 2, due: '2099-01-01' },
+      ],
+    }),
+  );
+  await putRecord(page, 'fillfree', 'interviews', {
+    uid: 'interview-1',
+    calendarId: 'calendar-1',
+    recordId: 'r4',
+    title: 'Interview: Harbour Pilot',
+    start: Date.now() + DAY,
+    end: Date.now() + DAY + 60 * 60 * 1000,
+    place: '',
+    people: [],
+    foundAt: 1,
+  });
+  await page.reload();
+  const rail = page.getByRole('navigation', { name: 'fillfree' });
+  const applications = rail.getByRole('link', { name: /^Applications/ });
+
+  await expect(applications).toHaveAccessibleName('Applications 1 step due');
+  await expect(rail.getByRole('link', { name: /^Interviews/ })).toHaveAccessibleName(
+    'Interviews 1 coming up',
+  );
+  // Ticked, it's counted no more: the rail reads what's kept again as it changes.
+  await page
+    .getByRole('region', { name: 'Next steps' })
+    .getByText('Call the recruiter back')
+    .click();
+  await expect(page.getByText('Next step done.')).toBeVisible();
+  await expect(applications).toHaveAccessibleName('Applications');
+});
+
 test('the address a reminder of several steps opens starts the page at “Next steps”', async ({
   page,
   extensionId,
