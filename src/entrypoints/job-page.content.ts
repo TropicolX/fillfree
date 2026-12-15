@@ -9,6 +9,7 @@ import { watchHandSends } from '../page/hand-sends';
 import { marksOn } from '../page/layer/marks';
 import { snapshotOf } from '../page/snapshot/fields';
 import { ElementIds } from '../page/snapshot/ids';
+import { startsOnce } from '../page/starts-once';
 import { watchTurns } from '../page/turns';
 import { APPLICATION_PAGES, ASK_FIRST_PAGES, isApplicationPage } from '../permissions/hosts';
 import { heldOn } from '../tracker/held';
@@ -23,7 +24,9 @@ import { heldOn } from '../tracker/held';
  * page is open.
  *
  * It runs in every frame on those hosts, not only a tab's own page: an employer's careers page
- * often holds the board's form in a frame. A message to a tab reaches every frame's
+ * often holds the board's form in a frame. On a site the person allowed, the side panel or a run
+ * puts it into the page as they find nothing answering there (`src/app/panel/page-script.ts`),
+ * which can happen twice over, so it starts once a frame. A message to a tab reaches every frame's
  * script, so each answers under a name of its own, made up as it starts and kept off the page,
  * and says that name with what it reads; a fill is then sent to the frame that read the field.
  *
@@ -35,11 +38,21 @@ import { heldOn } from '../tracker/held';
  * when the page says the application went (SPEC 4.11). Not on LinkedIn, where it fills only what
  * the person asks (SPEC 2.6).
  */
+/** Whether this copy of the script is still fillfree's: one an update of fillfree left isn't. */
+const stillOurs = (): boolean => {
+  try {
+    return Boolean(browser.runtime.id);
+  } catch {
+    return false;
+  }
+};
+
 export default defineContentScript({
   matches: [...APPLICATION_PAGES, ...ASK_FIRST_PAGES],
   allFrames: true,
   runAt: 'document_idle',
   main() {
+    if (!startsOnce(stillOurs)) return;
     const frame = crypto.randomUUID();
     const ids = new ElementIds();
     const tell = createClient(PageNews, runtimeTransport);

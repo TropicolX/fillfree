@@ -245,7 +245,7 @@ export function queueRunner({
         continue;
       }
       // Nor one on a site fillfree may not use yet: the person allows it, or skips the job
-      // (SPEC 2.7). Opened, its page would show no form, as fillfree's script isn't there.
+      // (SPEC 2.7). Opened, its page would show no form, as fillfree can't read it.
       // A check that throws, even before it answers, counts as no.
       const allowed = await Promise.resolve(item.address)
         .then((address) => mayUse?.(address) ?? true)

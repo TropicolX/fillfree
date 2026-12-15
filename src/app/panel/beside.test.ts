@@ -28,20 +28,24 @@ interface Frame {
   frame: string;
   title: string;
   fields: Field[];
+  address?: string;
 }
 
 /**
  * A look at one showing tab whose frames' scripts are `frames(attempt)`: asked, the first one not
  * left out answers, as the browser hands back the first answer. What the look cost is kept: each
- * ask with the names it left out, and each wait.
+ * ask with the names it left out, and each wait. fillfree's script is put in by `putIn`, which by
+ * default puts in nothing.
  */
 function looking(
   tab: { id?: number; url?: string } | undefined,
   frames: (attempt: number) => Frame[] = () => [{ frame: 'top', ...PAGE }],
+  putIn: (tabId: number) => Promise<boolean> = () => Promise.resolve(false),
 ) {
   const seen = { asked: [] as string[][], waited: [] as number[] };
   const said: (number | undefined)[] = [];
   const look = lookBeside({
+    putIn,
     tabs: { query: () => Promise.resolve(tab === undefined ? [] : [tab]) },
     at: 1_700,
     read: (_tabId, notTo, at) => {
@@ -220,6 +224,64 @@ describe('looking at the tab beside the panel', () => {
 
     expect(await look).toEqual({ is: 'elsewhere', tabId: 7 });
     expect(seen).toEqual({ asked: [[], []], waited: [150] });
+  });
+
+  it('puts fillfree’s script into a page of a site the person allowed where nobody answers, and reads it at once', async () => {
+    const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
+    const form = { frame: 'top', ...PAGE, fields: [question('First name')], address: EMPLOYER };
+    const put: number[] = [];
+    let isIn = false;
+    const { look, seen } = looking(
+      { id: 7, url: EMPLOYER },
+      () => (isIn ? [form] : []),
+      (tabId) => {
+        put.push(tabId);
+        isIn = true;
+        return Promise.resolve(true);
+      },
+    );
+
+    expect(await look).toEqual({ is: 'application', tabId: 7, ...form });
+    expect(put).toEqual([7]);
+    // Read again at once: the first ask found nobody, the next the page, and the last nobody else.
+    expect(seen).toEqual({ asked: [[], [], ['top']], waited: [] });
+  });
+
+  it('takes a page of an allowed site with no form on it for elsewhere, and a board’s for its application', async () => {
+    const EMPLOYER = 'https://careers.practice-studio.example/about';
+    const allowed = looking({ id: 7, url: EMPLOYER }, () => [
+      { frame: 'top', ...PAGE, address: EMPLOYER },
+    ]);
+    expect(await allowed.look).toEqual({ is: 'elsewhere', tabId: 7 });
+
+    const board = looking({ id: 7, url: APPLICATION }, () => [
+      { frame: 'top', ...PAGE, address: APPLICATION },
+    ]);
+    expect(await board.look).toEqual({
+      is: 'application',
+      tabId: 7,
+      frame: 'top',
+      ...PAGE,
+      address: APPLICATION,
+    });
+  });
+
+  it('puts fillfree’s script in once a look, and only where nobody answers', async () => {
+    const put: number[] = [];
+    const putIn = (tabId: number) => {
+      put.push(tabId);
+      return Promise.resolve(false);
+    };
+
+    const nobody = looking({ id: 7, url: 'https://example.com/careers' }, () => [], putIn);
+    expect(await nobody.look).toEqual({ is: 'elsewhere', tabId: 7 });
+    expect(nobody.seen).toEqual({ asked: [[], []], waited: [150] });
+    expect(put).toEqual([7]);
+
+    put.length = 0;
+    const answered = looking({ id: 7, url: APPLICATION }, undefined, putIn);
+    expect((await answered.look).is).toBe('application');
+    expect(put).toEqual([]);
   });
 
   it('asks again when the script isn’t there yet, as on a page that has only just loaded', async () => {
