@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { BankEntry } from '../bank/entry';
 import type { PostingPart } from '../boards/description';
+import { askedOf, type Answering, type Told } from '../writing/write';
 import { jobReads } from './job-reads';
 
 /* What fillfree reads of the job at an application's address, for a made-up employer's posting. */
@@ -56,5 +58,62 @@ describe('what fillfree reads of the job at an application’s address', () => {
     expect((await known.companyAt(AT))?.name).toBe('Harbour Ferries Ltd');
     // The job named it, so the posting wasn't read for it.
     expect(known.read()).toBe(0);
+  });
+});
+
+/** A question too short to tell its language: it says too few of German's everyday words. */
+const ABOUT = 'Erzähl uns von dir.';
+/** A made-up posting in German. */
+const GERMAN = ['Wir suchen eine Person, die mit uns und unseren Kunden arbeitet.'];
+
+/** A draft of a made-up note about them, for a question. */
+const answering = (question: string): Answering => ({
+  question,
+  entry: BankEntry.parse({
+    id: 'note-1',
+    createdAt: 1,
+    updatedAt: 1,
+    profileId: null,
+    shelf: 'about-me',
+    words: 'I grew up on the island ferries.',
+  }) as Told,
+});
+
+describe('a draft’s posting, for the language of its answer', () => {
+  it('gives a question too short to tell its language its posting, read once with the rest', async () => {
+    const at = reads(GERMAN);
+
+    const given = await at.withPostingAt(answering(ABOUT), AT);
+
+    expect(askedOf(answering(ABOUT)).language).toBe('en');
+    expect(askedOf(given).language).toBe('de');
+    await at.noAiAskedAt(AT);
+    expect(at.read()).toBe(1);
+  });
+
+  it('leaves it as it was where the question tells its own, there’s no page, or no posting is read', async () => {
+    const own = reads(GERMAN);
+    const asked = answering('What draws you to working on the water?');
+    expect(await own.withPostingAt(asked, AT)).toEqual(asked);
+    // Its posting wasn't read for it.
+    expect(own.read()).toBe(0);
+
+    expect(await reads(GERMAN).withPostingAt(answering(ABOUT), undefined)).toEqual(
+      answering(ABOUT),
+    );
+    expect(await reads(undefined).withPostingAt(answering(ABOUT), AT)).toEqual(answering(ABOUT));
+    expect(
+      await reads(GERMAN).withPostingAt(answering(ABOUT), 'https://harbourferries.example/careers'),
+    ).toEqual(answering(ABOUT));
+  });
+
+  it('leaves it as it was where reading the posting fails', async () => {
+    const failing = jobReads({
+      recordAt: () => Promise.resolve(undefined),
+      jobAt: () => Promise.resolve(undefined),
+      read: () => Promise.reject(new Error('The off-screen page closed.')),
+    });
+
+    expect(await failing.withPostingAt(answering(ABOUT), AT)).toEqual(answering(ABOUT));
   });
 });

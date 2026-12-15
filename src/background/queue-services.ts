@@ -6,7 +6,7 @@ import { profileInUse, queuedAnswers, queueAnswersOf } from '../app/answers';
 import { agentPolicy } from '../app/panel/agent-policy';
 import type { AgentServices } from '../app/panel/agent-run';
 import { agentServices } from '../app/panel/agent-services';
-import { jobReads } from '../app/job-reads';
+import { jobReads, type JobReads } from '../app/job-reads';
 import { applicationAt } from '../app/panel/drafts';
 import { runAsks } from '../app/run-asks';
 import { runDrafts } from '../app/run-drafts';
@@ -90,9 +90,10 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
   };
   /**
    * An application's drafts: each open question its stories and notes cover, written on their AI
-   * from the bank as it is then, with the side panel's request and checks, logged against it.
+   * from the bank as it is then, with the side panel's request and checks, logged against it. A
+   * question too short to tell its language is answered in its posting's (`withPostingAt`).
    */
-  const draftsFor = (item: QueueItem) => {
+  const draftsFor = (item: QueueItem, { withPostingAt }: Pick<JobReads, 'withPostingAt'>) => {
     const application = applicationAt(item.address, item.title);
     return runDrafts({
       entries: () => sources.bank.list(),
@@ -109,8 +110,8 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       // How they opened at other applications than this one, its record kept at its own page.
       openings: async (question, _, kind) =>
         openingsFor(await records.list(), question, item.address, kind),
-      write: (answering, stop) =>
-        writeAnswer(answering, (task) =>
+      write: async (answering, stop) =>
+        writeAnswer(await withPostingAt(answering, item.address), (task) =>
           runOnYourAi(task, {
             connections,
             build: (connection) => providerFor(connection, working),
@@ -181,7 +182,7 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       },
       companyAt: reads.companyAt,
       answeredAt: async (address) => (await records.at(address))?.answers,
-      drafts: draftsFor(item),
+      drafts: draftsFor(item, reads),
       filledFrom: (used) =>
         queue.entryUsed(item.id, used).catch((error: unknown) => {
           logger.warn('Queue: the entry an answer came from wasn’t kept', error);

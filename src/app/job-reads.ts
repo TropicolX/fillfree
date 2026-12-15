@@ -1,16 +1,19 @@
 import { postingParts, type PostingPart } from '../boards/description';
 import { postingAt, type Posting } from '../boards/posting';
 import { companyReader } from '../companies/here';
+import { logger } from '../lib/logger';
+import { languageOf } from '../questions/language';
 import { postingName } from '../research/hooks';
 import { noAiAsked } from '../research/no-ai';
+import type { Answering } from '../writing/write';
 import { readOnce } from './panel/read-once';
 
 /**
  * What fillfree reads of the job at an application's address, the same in the side panel and in
  * the queue: its posting, read from its board once, or again after a read that gave nothing; the
  * company the application is for (SPEC 4.14's company names), its job's where the tracker knows
- * it, else the name its posting gives it; and the posting's sentence asking applicants not to
- * use AI (SPEC 2.4), read in code.
+ * it, else the name its posting gives it; the posting's sentence asking applicants not to use
+ * AI (SPEC 2.4), read in code; and its words for a draft's language (`withPostingAt`).
  */
 export function jobReads({
   recordAt,
@@ -40,9 +43,33 @@ export function jobReads({
   });
   const noAiAskedAt = async (address: string) => {
     const posting = await postingFor(address);
-    return posting === undefined
-      ? undefined
-      : noAiAsked(posting.parts.flatMap(({ headings, lines }) => [...headings, ...lines]));
+    return posting === undefined ? undefined : noAiAsked(wordsOf(posting.parts));
   };
-  return { postingFor, companyAt, noAiAskedAt };
+  /**
+   * A draft at an application's page, given its job's posting where the question's own words
+   * can't tell its language (SPEC 4.14: "Answers are in the language of the question or
+   * posting"): "Erzähl uns von dir." on a posting in German is answered in German. Code tells the
+   * language from it, and it isn't sent. Where the question tells its own, there's no page, or
+   * the posting can't be read, the draft is as it was.
+   */
+  const withPostingAt = async (
+    answering: Answering,
+    address: string | undefined,
+  ): Promise<Answering> => {
+    if (address === undefined || languageOf(answering.question) !== undefined) return answering;
+    const posting = await postingFor(address).catch((error: unknown) => {
+      logger.warn('Drafts: the job’s posting wasn’t read for the answer’s language', error);
+      return undefined;
+    });
+    return posting === undefined
+      ? answering
+      : { ...answering, posting: wordsOf(posting.parts).join('\n') };
+  };
+  return { postingFor, companyAt, noAiAskedAt, withPostingAt };
 }
+
+export type JobReads = ReturnType<typeof jobReads>;
+
+/** A posting's words: each part's headings, then its lines. */
+const wordsOf = (parts: readonly PostingPart[]) =>
+  parts.flatMap(({ headings, lines }) => [...headings, ...lines]);

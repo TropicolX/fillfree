@@ -131,8 +131,9 @@ async function start() {
   const access = createSiteAccess();
   // Each job's posting, read from its board once while the panel is open: for the why card's
   // hooks, and the company's own site it links to; the company an application is for (SPEC
-  // 4.14's company names); and the posting's sentence asking for no AI (SPEC 2.4).
-  const { postingFor, companyAt, noAiAskedAt } = jobReads({
+  // 4.14's company names); the posting's sentence asking for no AI (SPEC 2.4); and its language,
+  // for a question too short to tell its own.
+  const { postingFor, companyAt, noAiAskedAt, withPostingAt } = jobReads({
     recordAt: (address) => records.at(address),
     jobAt: (jobId) => jobs.get(jobId),
   });
@@ -348,9 +349,10 @@ async function start() {
     }),
     // A question the bank covers, written from one entry on their AI and checked in code, with one
     // more request where a sentence trips a tell-tale (SPEC 4.14): each let go when its card is
-    // skipped, or after 20 seconds, and logged against the application it's for.
-    write: (answering, { signal, application }) =>
-      writeAnswer(answering, (task) =>
+    // skipped, or after 20 seconds, and logged against the application it's for. A question too
+    // short to tell its language is answered in its posting's.
+    write: async (answering, { signal, application }) =>
+      writeAnswer(await withPostingAt(answering, application?.address), (task) =>
         runOnYourAi(task, {
           connections,
           build: (connection) => providerFor(connection, working),
@@ -364,8 +366,8 @@ async function start() {
     // as a draft is, let go and logged as one is; a card that showed its two counted once, and a
     // pick kept as their choice of its trait, as Settings keeps one.
     two: {
-      write: (answering, versions, { signal, application }) =>
-        writeTwo(answering, versions, (task) =>
+      write: async (answering, versions, { signal, application }) =>
+        writeTwo(await withPostingAt(answering, application?.address), versions, (task) =>
           runOnYourAi(task, {
             connections,
             build: (connection) => providerFor(connection, working),
