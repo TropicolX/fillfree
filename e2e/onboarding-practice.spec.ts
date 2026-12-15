@@ -114,7 +114,7 @@ test('“Fill it” fills it from their profile, and says what is left for them'
   // With a card waiting on them, the steps make way for it, the line above saying where the run
   // is, and the log keeps what it did last in view, the rest a press away.
   await expect(panel.getByRole('list', { name: 'The form’s sections' })).toBeHidden();
-  await expect(logOf(panel)).toHaveText([/^Filled your company and job title\s*Show all 5$/]);
+  await expect(logOf(panel)).toHaveText([/^Filled your company and job title\s*Show all$/]);
   const form = page.getByRole('form');
   const filled = {
     'First name': 'Alex',
@@ -137,7 +137,7 @@ test('“Fill it” fills it from their profile, and says what is left for them'
   await expect(panel.getByRole('button', { name: /^(Fill it|Stop)$/ })).toHaveCount(0);
 
   // The log tells what it did, a group of fields at a time, each line with its time.
-  const all = panel.getByRole('button', { name: 'Show all 5' });
+  const all = panel.getByRole('button', { name: 'Show all', exact: true });
   await expect(all).toHaveAttribute('aria-expanded', 'false');
   await all.click();
   await expect(logOf(panel)).toHaveText([
@@ -374,7 +374,7 @@ test('with its card waiting, the panel shows the whole card and the log’s late
     card.getByRole('button', { name: 'Flexibility' }),
     card.getByRole('textbox'),
     card.getByRole('button', { name: 'Write it' }),
-    panel.getByRole('button', { name: 'Show all 5' }),
+    panel.getByRole('button', { name: 'Show all', exact: true }),
   ]) {
     expect(await inView(control)).toBe(true);
     expect(
@@ -517,7 +517,7 @@ async function expectCardWhole(panel: Locator, action: string) {
   expect(log.bottom).toBeLessThanOrEqual(around.bottom);
   expect(await uncut(card.getByText('What are you looking for in your next role?'))).toBe(true);
   expect(await uncut(card.getByRole('button', { name: action }))).toBe(true);
-  expect(await uncut(panel.getByRole('button', { name: /^Show all \d+$/ }))).toBe(true);
+  expect(await uncut(panel.getByRole('button', { name: 'Show all', exact: true }))).toBe(true);
 }
 
 test('at the reference’s size the card is whole at every step, nothing in it scrolling: its chips, what a mission is about, its draft', async ({
@@ -685,7 +685,7 @@ test('in a window too short for the card and the log’s line, the panel scrolls
   const [around, outline] = await Promise.all([edgesOf(panel), edgesOf(card)]);
   expect(outline.bottom - outline.top).toBe(280);
   expect(outline.bottom).toBeLessThanOrEqual(around.bottom);
-  const more = panel.getByRole('button', { name: 'Show all 5' });
+  const more = panel.getByRole('button', { name: 'Show all', exact: true });
   expect(await uncut(more)).toBe(false);
 
   // Scrolled to its end, the panel shows the line with as much room under it as beside it: the

@@ -82,14 +82,16 @@ describe('the activity log', () => {
     document.body.replaceChildren();
     show(ENTRIES, true);
     expect(lines().all()).toHaveLength(1);
-    await expect.element(lines().first()).toHaveTextContent('Filled your city Show all 3');
+    await expect.element(lines().first()).toBeVisible();
+    // No count: under the run's "Filled 9 of 10 fields.", a count of lines read as one of fields.
+    expect(lines().first().element().textContent).toBe('Filled your city Show all');
     // The 44px link overhangs the line, so the entry is as tall as one with its time.
     expect(lines().first().element().getBoundingClientRect().height).toBe(whole);
   });
 
   it('opens in place and folds again, the button keeping its place and focus', async () => {
     show(ENTRIES, true);
-    const all = page.getByRole('button', { name: 'Show all 3' });
+    const all = page.getByRole('button', { name: 'Show all', exact: true });
     await expect.element(all).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(all);
     expect(lines().all()).toHaveLength(3);
