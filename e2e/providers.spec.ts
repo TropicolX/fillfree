@@ -289,7 +289,7 @@ test('a server’s empty address box says the shape of an address under it, not 
 }) => {
   const examples = [
     ['local', 'http://localhost:8080/v1'],
-    ['compatible', 'https://api.example.com/v1'],
+    ['compatible', 'https://llm.example.com/v1'],
   ] as const;
   for (const [kind, example] of examples) {
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/${kind}`);

@@ -50,7 +50,7 @@ const SERVERS: Readonly<
   },
   compatible: {
     address: '',
-    example: 'https://api.example.com/v1',
+    example: 'https://llm.example.com/v1',
     lead: 'Any OpenAI-compatible service. fillfree sends your key, if it needs one, only to this address.',
     noModels: 'Add a model to the service, then try again.',
   },
