@@ -935,10 +935,20 @@ export function ProfilePanel({
               }),
         };
   useImperativeHandle(handle, () => ({
-    // The first doubt shown, opened as its "Fix" opens it, its fields taking the focus.
     fixFirst: () => {
+      if (fixing === undefined) return;
+      // A doubt already open is the one being checked, and has no "Fix" of its own while it's
+      // open: the focus goes back into its fields.
+      if (open !== undefined && unsure.some(({ field }) => field === open)) {
+        panel.current
+          ?.querySelector(`[data-editor="${CSS.escape(open)}"]`)
+          ?.querySelector<HTMLElement>('input, textarea, [role="row"]')
+          ?.focus();
+        return;
+      }
+      // Else the first doubt shown, opened as its "Fix" opens it, its fields taking the focus.
       const fix = panel.current?.querySelector<HTMLElement>('[data-fix]')?.dataset['fix'];
-      if (fixing !== undefined && fix !== undefined) fixing.start(fix);
+      if (fix !== undefined) fixing.start(fix);
     },
   }));
   const plain = (list: readonly { id: string; name: string }[]) =>

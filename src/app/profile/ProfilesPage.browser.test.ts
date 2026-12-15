@@ -256,6 +256,17 @@ describe('the Profiles page', () => {
     await expect.element(page.getByRole('textbox', { name: 'From' })).toHaveFocus();
   });
 
+  it('takes the focus back into a line being checked, keeping what was typed', async () => {
+    show(services());
+    await userEvent.click(fixes().first());
+    await userEvent.fill(page.getByRole('textbox', { name: 'From' }), '2020');
+    await userEvent.click(page.getByRole('button', { name: 'Check the first one' }));
+    await expect.element(page.getByRole('textbox', { name: 'From' })).toHaveFocus();
+    await expect.element(page.getByRole('textbox', { name: 'From' })).toHaveValue('2020');
+    // The other line to check is still closed, with its own "Fix".
+    expect(fixes().elements()).toHaveLength(1);
+  });
+
   it('shows every entry, none folded away', async () => {
     const skills = ['Pilotage', 'Radar', 'First aid', 'Knots', 'Charts', 'Radio', 'Tides'];
     const many = Profile.parse({
