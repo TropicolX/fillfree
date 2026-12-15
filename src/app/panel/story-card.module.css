@@ -67,12 +67,14 @@
   font: var(--type-body);
 }
 
-/* The strength bar (DESIGN 6): four segments as the progress bar draws them, each labelled under
-   it, filled for what the story has, with room under its labels before the question. */
-.strength {
+/* What the story has (DESIGN 6): SPEC 4.14's strength bar, drawn as a checklist so it doesn't read
+   as a second step meter under the card's own. Two rows of two, a --done disc with the stepper's
+   check by each piece it has and an empty ring in its label's colour by each it lacks, each mark
+   level with its label's first line, with room under them before the question. */
+.pieces {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1-5);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1-5) var(--space-3);
   margin: 0 0 var(--space-2);
   padding: 0;
   list-style: none;
@@ -80,8 +82,8 @@
 
 .piece {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
+  align-items: flex-start;
   color: var(--panel-muted);
   font: var(--type-small);
 }
@@ -90,14 +92,30 @@
   color: var(--panel-text);
 }
 
-.bar {
-  height: var(--segment-height);
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--piece-mark);
+  height: var(--piece-mark);
+  margin-top: var(--piece-mark-first-line);
+  border: var(--border-control) solid currentcolor;
   border-radius: var(--radius-pill);
-  background: var(--upcoming-segment);
 }
 
-.piece[data-has] > .bar {
+.piece[data-has] > .mark {
+  border-color: var(--done);
   background: var(--done);
+  color: var(--on-done);
+}
+
+.check {
+  width: var(--piece-mark-check);
+  height: var(--piece-mark-check);
+  fill: none;
+  stroke: currentcolor;
 }
 
 /* The check's chips (DESIGN 6): what was heard, side by side, as the removable tags are drawn

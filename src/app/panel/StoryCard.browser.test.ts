@@ -140,7 +140,7 @@ describe('the story card', () => {
       .toHaveTextContent('Nothing saved. You can answer it on the form.');
   });
 
-  it('asks for what the story’s missing, two at most, filling the bar as each is given', async () => {
+  it('asks for what the story’s missing, two at most, ticking each off as it’s given', async () => {
     const { kept, closed } = show();
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));
@@ -176,6 +176,60 @@ describe('the story card', () => {
       ending: 'Shipped on time',
     });
     expect(closed).toEqual([true]);
+  });
+
+  it('draws what the story has as a checklist in two rows of two, not as a second meter', async () => {
+    show();
+    // As narrow as the card's words get, in the panel at 320.
+    const host = document.body.firstElementChild;
+    if (!(host instanceof HTMLElement)) throw new Error('No card.');
+    host.style.width = '256px';
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      'The rota was short in the busy season and the crossings were at risk.',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+
+    const items = page
+      .getByRole('list', { name: 'What your story has' })
+      .getByRole('listitem')
+      .elements();
+    expect(items).toHaveLength(4);
+    const marks = items.map((item) => item.querySelector('[aria-hidden="true"]'));
+    // A check by the piece it has; an empty ring, in its label's colour, by each it lacks.
+    expect(marks.map((mark) => mark?.querySelector('svg') != null)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    for (const [index, mark] of marks.entries()) {
+      if (index === 0 || mark == null) continue;
+      const ring = getComputedStyle(mark);
+      expect(ring.borderTopColor).toBe(getComputedStyle(items[index] as Element).color);
+      expect(parseFloat(ring.borderTopWidth)).toBeGreaterThan(0);
+    }
+    // Two rows of two.
+    const [first, second, third, fourth] = items.map((item) => item.getBoundingClientRect());
+    if (!first || !second || !third || !fourth) throw new Error('Not four pieces.');
+    expect(second.top).toBe(first.top);
+    expect(fourth.top).toBe(third.top);
+    expect(third.top).toBeGreaterThanOrEqual(Math.max(first.bottom, second.bottom));
+    expect(second.left).toBeGreaterThanOrEqual(first.right);
+    // Each mark beside its label, not over it.
+    for (const [index, item] of items.entries()) {
+      const words = [...item.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
+      const mark = marks[index];
+      if (words === undefined || mark == null)
+        throw new Error('A piece without its mark or words.');
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      expect(range.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        mark.getBoundingClientRect().right,
+      );
+    }
   });
 
   /** Skips to the gaps with a story that has their part and an ending, but no figure. */
