@@ -126,7 +126,7 @@ for (const scheme of SCHEMES) {
     for (const id of TEMPLATE_IDS) {
       await putSetting(page, 'resumeTemplate', id);
       await page.reload();
-      await expect(page.getByText(new RegExp(`^${named(id)} · `, 'u'))).toBeVisible();
+      await expect(page.getByText(new RegExp(`^${named(id)}\u00a0· `, 'u'))).toBeVisible();
       await expect(sheet(page)).toContainText('completed orders rose');
       await shootSheet(`letter-${id}`);
     }
