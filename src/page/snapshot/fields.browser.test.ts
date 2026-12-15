@@ -153,6 +153,32 @@ describe('reading a form as fields', () => {
     expect(auth?.options).toHaveLength(2);
   });
 
+  it('reads a date picker’s box for words as a date, written as the picker writes one', () => {
+    // Ashby's: react-datepicker's box, under a label whose "for" names nothing on the page.
+    const picker = (placeholder: string) => `
+      <div>
+        <label for="nowhere">When can you start a new role?</label>
+        <div class="react-datepicker-wrapper"><div class="react-datepicker__input-container">
+          <input type="text" placeholder="${placeholder}" required value="">
+        </div></div>
+      </div>`;
+    const root = page(`${picker('Pick date...')}${picker('DD/MM/YYYY')}
+      <label>Date of birth <input type="text" placeholder="Pick date..."></label>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      {
+        kind: 'date',
+        label: 'When can you start a new role?',
+        required: true,
+        limits: { inputType: 'text', format: 'MM/DD/YYYY' },
+      },
+      // Where its placeholder says how, it's written that way.
+      { kind: 'date', limits: { format: 'DD/MM/YYYY' } },
+      // A box for words that's in no picker stays one.
+      { kind: 'text', limits: { inputType: 'text' } },
+    ]);
+  });
+
   it.each([
     ['Full name *', 'Full name'],
     ['Full name*', 'Full name'],

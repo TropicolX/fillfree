@@ -1,11 +1,12 @@
 import { expect, test } from './fixtures';
-import { giveResume } from './onboarding-steps';
+import { giveResume, saveAnswers } from './onboarding-steps';
 import { findTraces } from './page-traces';
 import {
   ASHBY,
   attachTo,
   cardIn,
   chooseIn,
+  daysOn,
   openStandIn,
   panelBeside,
   readFields,
@@ -59,10 +60,10 @@ test.describe('the Ashby stand-in is shaped as the real page is', () => {
       forms: 0,
       shadowRoots: 0,
       questions: 14,
-      starred: 8,
+      starred: 9,
       starInWords: false,
       starDrawn: true,
-      requiredControls: ['INPUT', 'INPUT', 'INPUT', 'TEXTAREA'],
+      requiredControls: ['INPUT', 'INPUT', 'INPUT', 'TEXTAREA', 'INPUT'],
       ariaRequired: 0,
     });
   });
@@ -214,7 +215,6 @@ test.describe('the Ashby stand-in is shaped as the real page is', () => {
         })),
       ),
     ).toEqual([
-      { legend: false, question: 'LABEL', questionNames: '', kinds: ['radio'], opacity: ['0'] },
       { legend: false, question: 'LABEL', questionNames: '', kinds: ['checkbox'], opacity: ['0'] },
       { legend: false, question: 'LABEL', questionNames: '', kinds: ['radio'], opacity: ['0'] },
       // The consent: a radio group of one, its question's label naming the group (measured).
@@ -363,8 +363,8 @@ test.describe('fillfree on the Ashby stand-in', () => {
     const asked = (choice: string) =>
       fields.find(({ options }) => options[0]?.label === choice)?.label;
 
-    expect([asked('Right away'), asked('Woman')]).toEqual([
-      'When could you start?',
+    expect([asked('English'), asked('Woman')]).toEqual([
+      'Which languages do you work in?',
       'How do you describe your gender?',
     ]);
   });
@@ -459,5 +459,70 @@ test.describe('fillfree on the Ashby stand-in', () => {
       `chrome-extension://${extensionId}/dashboard.html#/report?code=E305&site=Ashby&step=form`,
     );
     expect((await held(job))['9f0e1d2c-3b4a-4c5d-8e6f-7a8b9c0d1e2f']).toBe('on');
+  });
+});
+
+/*
+ * The date picker in New York, west of London, where a browser reads 2027-01-15 as the evening of
+ * the 14th: there, the real page's picker kept January 14 for it (measured).
+ */
+test.describe('the Ashby stand-in’s date picker, in New York', () => {
+  test.use({ browserZone: 'America/New_York' });
+
+  test('keeps only a day it reads, as the real one does: written its own way, or as the browser reads other words', async ({
+    page,
+  }) => {
+    await openStandIn(page, ASHBY);
+    const box = page.locator('.react-datepicker__input-container input');
+    const typed = async (words: string) => {
+      await box.fill('');
+      await box.pressSequentially(words);
+      await box.press('Tab');
+      return { shown: await box.inputValue(), kept: (await held(page))['start'] };
+    };
+
+    expect(await typed('01/15/2027')).toEqual({ shown: '01/15/2027', kept: '01/15/2027' });
+    expect(await typed('January 15, 2027')).toEqual({ shown: '01/15/2027', kept: '01/15/2027' });
+    expect(await typed('2027-01-15')).toEqual({ shown: '01/14/2027', kept: '01/14/2027' });
+    // Words that aren't a day are dropped once the box is left.
+    expect(await typed('In a month')).toEqual({ shown: '', kept: undefined });
+  });
+
+  test('from the side panel, a saved start goes in as the picker writes a day, and the site keeps that day', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+    await saveAnswers(page, [], [{ topic: 'start', choice: 'two-weeks', date: null }]);
+    const { panel, job } = await panelBeside(context, extensionId, ASHBY);
+    await panel.getByRole('button', { name: 'Fill it' }).click();
+    await expect(runStatus(panel)).toHaveText(/^Filled/);
+
+    const inTwoWeeks = await daysOn(job, 14);
+    expect((await held(job))['start']).toBe(inTwoWeeks);
+    await expect(job.locator('.react-datepicker__input-container input')).toHaveValue(inTwoWeeks);
+    expect((await siteSaw(job)).submissions).toBe(0);
+  });
+
+  test('with no start saved, its card asks for a day in the browser’s own picker, and the site keeps the day picked', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+    const { panel, job } = await panelBeside(context, extensionId, ASHBY);
+    await panel.getByRole('button', { name: 'Fill it' }).click();
+    await expect(runStatus(panel)).toHaveText(/^Filled/);
+    await skipTo(panel, 'When could you start?');
+
+    await cardIn(panel).locator('input[type=date]').fill('2027-01-15');
+    await cardIn(panel).getByRole('button', { name: 'Fill it in' }).click();
+
+    await expect.poll(async () => (await held(job))['start']).toBe('01/15/2027');
+    await expect(job.locator('.react-datepicker__input-container input')).toHaveValue('01/15/2027');
+    expect((await siteSaw(job)).submissions).toBe(0);
   });
 });

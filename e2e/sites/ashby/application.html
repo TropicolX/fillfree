@@ -10,13 +10,15 @@
       block holding a label with its words, sometimes a line or two about it, and then its control;
       a star for "required" that is drawn by a class on the label and is in no text; a yes or no as
       two buttons over a checkbox that isn't drawn; a typeahead whose label names nothing and whose
-      list is drawn elsewhere in the page once it's typed in; radio buttons and boxes that are
+      list is drawn elsewhere in the page once it's typed in; a date picker's box for words under a
+      label that names nothing, which keeps only a day it can read; radio buttons and boxes that are
       see-through over the site's own drawing, in a fieldset with no legend; one button to send, in
       no form, which a moment later puts a line saying it went in the application's place; and a
       bot check out of sight. The employer, the job and every question are made up,
       and so are the words and styles, but for the reader pane's title, "Autofill from resume",
-      which fillfree has to know, and one class name on that pane, the only steady handle the real
-      page gives for it. Tests serve it under the real hostname; nothing reaches the real site.
+      which fillfree has to know, one class name on that pane, the only steady handle the real page
+      gives for it, and the date picker's class names, which are its library's. Tests serve it under
+      the real hostname; nothing reaches the real site.
 
       Two things are modelled and not measured, since they'd mean attaching a file to a real form:
       what the autofill pane does with a resume (here, a moment later, it writes what it "read" over
@@ -363,56 +365,20 @@
         ></textarea>
       </div>
 
-      <!-- A group: a fieldset with no legend, whose first label is the question. -->
-      <div>
-        <fieldset class="entry">
-          <label class="title">When could you start?</label>
-          <div class="option">
-            <span class="mark"
-              ><span class="drawn"></span
-              ><input
-                type="radio"
-                id="start-1"
-                name="7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1"
-                value="Right away"
-            /></span>
-            <label for="start-1">Right away</label>
+      <!-- A date: the box for words of a date picker (react-datepicker), with no id and no name,
+           under a label that names nothing on the page. It keeps only a day it can read. -->
+      <div class="entry">
+        <label class="title required" for="9f1a2b3c-4d5e-4f6a-8b7c-1d2e3f4a5b6c"
+          >When could you start?</label
+        >
+        <div class="react-datepicker-wrapper">
+          <div class="react-datepicker__input-container">
+            <input type="text" placeholder="Pick date..." class="input" required value="" />
           </div>
-          <div class="option">
-            <span class="mark"
-              ><span class="drawn"></span
-              ><input
-                type="radio"
-                id="start-2"
-                name="7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1"
-                value="In two weeks"
-            /></span>
-            <label for="start-2">In two weeks</label>
-          </div>
-          <div class="option">
-            <span class="mark"
-              ><span class="drawn"></span
-              ><input
-                type="radio"
-                id="start-3"
-                name="7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1"
-                value="In a month"
-            /></span>
-            <label for="start-3">In a month</label>
-          </div>
-          <div class="option">
-            <span class="mark"
-              ><span class="drawn"></span
-              ><input
-                type="radio"
-                id="start-4"
-                name="7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1"
-                value="Later than that"
-            /></span>
-            <label for="start-4">Later than that</label>
-          </div>
-        </fieldset>
+        </div>
       </div>
+
+      <!-- A group: a fieldset with no legend, whose first label is the question. -->
       <div>
         <fieldset class="entry">
           <label class="title">Which languages do you work in?</label>
@@ -546,8 +512,11 @@
             for (const input of panel.querySelectorAll(
               'input[type=text], input[type=email], textarea',
             )) {
+              // The date picker's box: the site keeps its day, never its words.
+              if (input === picker) continue;
               if (input.value !== '') held[input.name] = input.value;
             }
+            if (day !== null) held.start = written(day);
             const combo = panel.querySelector('[role=combobox]');
             if (combo.value !== '') held.country = combo.value;
             // A yes or no is answered only once one of its buttons is pressed.
@@ -651,6 +620,31 @@
           document.body.append(list);
           combo.setAttribute('aria-controls', list.id);
           combo.setAttribute('aria-expanded', 'true');
+        });
+
+        // The date picker, as react-datepicker reads a day on the real page: typed as it writes
+        // one (MM/DD/YYYY), that day; other words, as the browser reads them, so 2027-01-15 is
+        // midnight UTC, the 14th west of London. The site keeps the day it read, never the words.
+        // Set from outside the box, it shows a day it read at once; typed in, on leaving. Left
+        // with words it can't read, the box is emptied.
+        const picker = panel.querySelector('.react-datepicker__input-container input');
+        let day = null;
+        const pad = (number) => String(number).padStart(2, '0');
+        const written = (at) =>
+          `${pad(at.getMonth() + 1)}/${pad(at.getDate())}/${String(at.getFullYear())}`;
+        const readDay = (words) => {
+          const own = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(words);
+          const at = own
+            ? new Date(Number(own[3]), Number(own[1]) - 1, Number(own[2]))
+            : new Date(words);
+          return words === '' || Number.isNaN(at.getTime()) ? null : at;
+        };
+        picker.addEventListener('input', () => {
+          day = readDay(picker.value.trim());
+          if (day !== null && document.activeElement !== picker) picker.value = written(day);
+        });
+        picker.addEventListener('focusout', () => {
+          picker.value = day === null ? '' : written(day);
         });
 
         // The two file inputs. The first is the site's own reader: a moment after it's given a

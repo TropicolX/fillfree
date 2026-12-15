@@ -6,6 +6,7 @@ import { giveResume, saveAnswers } from './onboarding-steps';
 import {
   answerBoards,
   ASHBY,
+  daysOn,
   EMBEDDED,
   GREENHOUSE,
   LEVER,
@@ -328,7 +329,8 @@ async function ashbyFilled({ context, page, extensionId, openRouter, ai }: Run):
     '1c7a3d2e-8b4f-4d6a-ae29-6f5b4c3d2e1a': 'Parcel',
     // Sponsorship in the United Kingdom: anywhere but Norway, they'd need it.
     '3e9c5f4a-ad6b-4f8c-8a4b-8b7d6e5f4a3c': 'yes',
-    '7cda9d8e-ebaf-4dca-ce8f-cfbbac9d8e7a_1': 'In two weeks',
+    // The start, a day in the date picker: two weeks on.
+    start: await daysOn(job, 14),
     '8deb0e9f-fcba-4edb-df9a-daccbd0e9f8b_2': 'Woman',
     // "Which country will you work from?", a typeahead the site keeps as `country`: the one
     // "Portland, OR" is in.

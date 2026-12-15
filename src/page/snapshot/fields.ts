@@ -128,6 +128,15 @@ const starDrawn = (control: Element, together?: readonly Element[]) =>
     ),
   );
 
+/**
+ * A box for words that a date picker (react-datepicker, Ashby's) reads a date from: the page keeps
+ * the day it reads, never the words, so it's a date field.
+ */
+const inDatePicker = (element: Element) =>
+  element instanceof HTMLInputElement &&
+  element.type === 'text' &&
+  element.closest('.react-datepicker__input-container') !== null;
+
 /** What a lone control asks, its kind, and the value it holds. */
 function kindOf(element: Element): FieldKind {
   // A list asked as a button is a list whose choices show once it's opened, as a custom one's.
@@ -138,6 +147,7 @@ function kindOf(element: Element): FieldKind {
   if (siteListOf(element) !== undefined) return 'combobox';
   if (element instanceof HTMLInputElement) {
     if (element.type === 'checkbox') return 'checkbox';
+    if (inDatePicker(element)) return 'date';
     return INPUT_KINDS[element.type] ?? 'text';
   }
   if (element instanceof HTMLTextAreaElement) return 'longText';
@@ -196,6 +206,10 @@ function limitsOf(element: Element): FieldLimits {
   if (autocomplete) limits.autocomplete = autocomplete;
   const placeholder = element.getAttribute('placeholder')?.trim().toUpperCase() ?? '';
   if (DATE_FORMAT.test(placeholder)) limits.format = placeholder;
+  // A date picker reads a day typed as it writes one, MM/dd/yyyy unless the site sets another.
+  // Other words it hands to the browser, which reads 2027-01-15 as midnight UTC: the 14th west
+  // of London.
+  else if (inDatePicker(element)) limits.format = 'MM/DD/YYYY';
   if (element instanceof HTMLInputElement) {
     limits.inputType = element.type;
     if (element.accept) limits.accept = element.accept;
