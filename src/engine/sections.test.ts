@@ -15,8 +15,8 @@ const step = (topic: Topic, by: 'code' | 'person' | 'model' | 'nobody'): Step =>
   return { field, topic, by };
 };
 
-const states = (steps: Step[], phase: Parameters<typeof sectionsOf>[1]) =>
-  sectionsOf(steps, phase).map(({ label, state }) => `${label}: ${state}`);
+const states = (steps: Step[], phase: Parameters<typeof sectionsOf>[1], asking?: Topic) =>
+  sectionsOf(steps, phase, asking).map(({ label, state }) => `${label}: ${state}`);
 
 describe('the side panel’s sections', () => {
   it('puts each field in its section by topic, and anything else among the questions', () => {
@@ -65,6 +65,33 @@ describe('the side panel’s sections', () => {
     expect(states(form, 'over')).toEqual([
       'Contact details: done',
       'Experience: done',
+      'Questions: current',
+    ]);
+  });
+
+  it('with a card asking, the section of its field is current, not the first with anything left', () => {
+    const form = [
+      step('first-name', 'nobody'),
+      step('cover-letter', 'person'),
+      step('visa-sponsorship', 'person'),
+    ];
+    expect(states(form, 'over', 'visa-sponsorship')).toEqual([
+      'Contact details: done',
+      'Documents: upcoming',
+      'Questions: current',
+    ]);
+    // Where nothing was filled, the card asks all the same.
+    expect(states(form, 'ready', 'visa-sponsorship')).toEqual([
+      'Contact details: done',
+      'Documents: upcoming',
+      'Questions: current',
+    ]);
+  });
+
+  it('changing an answer already given, its section is current though nothing in it is left', () => {
+    const form = [step('first-name', 'nobody'), step('visa-sponsorship', 'nobody')];
+    expect(states(form, 'over', 'visa-sponsorship')).toEqual([
+      'Contact details: done',
       'Questions: current',
     ]);
   });

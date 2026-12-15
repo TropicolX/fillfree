@@ -51,12 +51,14 @@ export type RunPhase = 'ready' | 'filling' | 'over';
 /**
  * The side panel's steps for a form as it stands, planned again as it fills: the form's sections in
  * order, each done once nothing in it is left to fill. While filling, the current one is the first
- * with a field code will fill; once over, the first with anything left, which is the person's. A
- * run not started has none current.
+ * with a field code will fill. Otherwise a card asking about a field makes its section current;
+ * with none, once over, the first with anything left is, which is the person's, and a run not
+ * started has none current.
  */
 export function sectionsOf(
   steps: readonly Step[],
   phase: RunPhase,
+  asking?: Topic,
 ): { label: Section; state: 'done' | 'current' | 'upcoming' }[] {
   const present = ORDER.filter((section) =>
     steps.some((step) => sectionOf(step.topic) === section),
@@ -69,11 +71,17 @@ export function sectionsOf(
         (by === undefined || step.by === by),
     );
   const current =
-    phase === 'ready'
-      ? undefined
-      : present.find((section) => left(section, phase === 'filling' ? 'code' : undefined));
+    phase === 'filling'
+      ? present.find((section) => left(section, 'code'))
+      : asking !== undefined
+        ? sectionOf(asking)
+        : phase === 'over'
+          ? present.find((section) => left(section))
+          : undefined;
+  // The section a card asks in is current, though its field was answered before: the person is
+  // changing it.
   return present.map((label) => ({
     label,
-    state: !left(label) ? 'done' : label === current ? 'current' : 'upcoming',
+    state: label === current ? 'current' : !left(label) ? 'done' : 'upcoming',
   }));
 }

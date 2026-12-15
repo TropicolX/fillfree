@@ -320,7 +320,12 @@ export function PracticeStep({
             job={job}
             // What's left is counted as it stands: an answer given in the card or the form counts.
             run={run.state === 'filled' ? { ...run, yours: left } : run}
-            sections={sectionsOf(planned, phase)}
+            // The steps mark where the card asks, while it does.
+            sections={sectionsOf(
+              planned,
+              phase,
+              asking === undefined ? undefined : planned.find(isWhy)?.topic,
+            )}
             card={
               asking === undefined ? undefined : (
                 <WhyCard
