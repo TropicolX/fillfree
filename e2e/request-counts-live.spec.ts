@@ -14,7 +14,7 @@ import {
   GREENHOUSE_STORY,
   panelBeside,
   runStatus,
-  skipCard,
+  skipTo,
   type StandIn,
 } from './sites';
 
@@ -112,13 +112,7 @@ async function atTheCard(
   const asked = await count(panel);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/, { timeout: 60_000 });
-  const heading = cardIn(panel).getByRole('heading');
-  // Each skip waits for the next card, so the one asked for is never skipped while it loads.
-  for (let now = await heading.textContent(); now !== question; now = await heading.textContent()) {
-    await skipCard(panel);
-    await expect(heading).not.toHaveText(now ?? '');
-  }
-  await expect(heading).toHaveText(question);
+  await skipTo(panel, question);
   return { panel, job, asked, card: cardIn(panel) };
 }
 

@@ -349,6 +349,23 @@ export async function skipCard(panel: Page): Promise<void> {
 }
 
 /**
+ * Skips each card in turn until the panel asks `question`. Each card is read once and, once
+ * skipped, waited on to go, so a card still showing is never pressed twice and the one asked for
+ * is never skipped while it renders. Where the cards run out first, it fails naming the question.
+ */
+export async function skipTo(panel: Page, question: string): Promise<void> {
+  const heading = cardIn(panel).getByRole('heading');
+  for (;;) {
+    await expect(heading, `a card still to come asks “${question}”`).toBeVisible();
+    const asked = await heading.textContent();
+    if (asked === question) return;
+    await skipCard(panel);
+    // Its heading's words gone: another card's, or none where it was the last.
+    await expect.poll(() => heading.allTextContents()).not.toEqual([asked ?? '']);
+  }
+}
+
+/**
  * Skips each card in turn until the panel asks no more and lists what's left for the page. Says
  * how many it skipped. A list is read before its card shows, so each press is followed by a wait
  * for the next card or for the list. A capture card is passed to its question's own card, which

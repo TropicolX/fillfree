@@ -3,7 +3,7 @@ import { API_SITES } from '../src/ai/sites';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume, putSetting, storedSetting } from './onboarding-steps';
-import { cardIn, GREENHOUSE_STORY, panelBeside, runStatus, skipCard } from './sites';
+import { cardIn, GREENHOUSE_STORY, panelBeside, runStatus, skipTo } from './sites';
 import { hears, speechStandIn } from './speech-stand-in';
 
 /*
@@ -66,8 +66,7 @@ async function atTheStoryCard(
   const writings = await serveAnthropic(panel);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== LED) await skipCard(panel);
+  await skipTo(panel, LED);
   return { panel, job, writings, card: cardIn(panel) };
 }
 

@@ -11,7 +11,7 @@ import {
   panelBeside,
   runStatus,
   siteSaw,
-  skipCard,
+  skipTo,
 } from './sites';
 
 /*
@@ -182,8 +182,7 @@ async function atTheWhyCard(
   });
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== WHY) await skipCard(panel);
+  await skipTo(panel, WHY);
   // The posting's own words, read first.
   await expect(cardIn(panel).getByText(/^From their job posting\./)).toBeVisible();
   return { panel, job, ...anthropic, local };

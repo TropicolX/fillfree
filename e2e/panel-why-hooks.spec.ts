@@ -1,14 +1,6 @@
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
-import {
-  answerBoards,
-  cardIn,
-  GREENHOUSE,
-  panelBeside,
-  runStatus,
-  siteSaw,
-  skipCard,
-} from './sites';
+import { answerBoards, cardIn, GREENHOUSE, panelBeside, runStatus, siteSaw, skipTo } from './sites';
 
 /*
  * The company's hooks on the why card (SPEC 4.14, "Company research for "why us"": "The person
@@ -44,8 +36,7 @@ test('offers the posting’s hooks on the why card, and the answer has their tic
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== WHY) await skipCard(panel);
+  await skipTo(panel, WHY);
 
   // The company's own words, none ticked; the role's aren't the company's.
   const hooks = cardIn(panel)

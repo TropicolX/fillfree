@@ -11,7 +11,7 @@ import {
   panelBeside,
   runStatus,
   siteSaw,
-  skipCard,
+  skipTo,
   type StandIn,
 } from './sites';
 
@@ -63,8 +63,7 @@ async function atTheCard(
   const { panel, job } = await panelBeside(context, extensionId, site);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== question) await skipCard(panel);
+  await skipTo(panel, question);
   return { panel, job, card: cardIn(panel) };
 }
 

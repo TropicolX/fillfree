@@ -7,7 +7,7 @@ import {
   panelBeside,
   runStatus,
   siteSaw,
-  skipCard,
+  skipTo,
 } from './sites';
 
 /*
@@ -75,8 +75,7 @@ test('shows the lines written for an AI in a form and its posting, and their AI 
   await expect(panel.getByText(`“${FORM_LINE}”`)).toBeVisible();
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== QUESTION) await skipCard(panel);
+  await skipTo(panel, QUESTION);
 
   // The why card: the hooks their AI found in the posting, and the posting's line it was sent.
   await expect(cardIn(panel).getByRole('checkbox', { name: /four-day week/i })).not.toBeChecked();

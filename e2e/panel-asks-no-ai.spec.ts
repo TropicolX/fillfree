@@ -9,7 +9,7 @@ import {
   panelBeside,
   runStatus,
   siteSaw,
-  skipCard,
+  skipTo,
   type StandIn,
 } from './sites';
 
@@ -102,8 +102,7 @@ async function filling(context: BrowserContext, extensionId: string, site: Stand
 
 /** Skips the panel's cards up to the why card, and writes its answer from "The people". */
 async function writeWhy(panel: Page) {
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== WHY) await skipCard(panel);
+  await skipTo(panel, WHY);
   const card = cardIn(panel);
   await card.getByRole('button', { name: 'The people' }).click();
   await card.getByRole('button', { name: 'Write it' }).click();
