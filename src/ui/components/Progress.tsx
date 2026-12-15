@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import moment from './moment.module.css';
 import styles from './progress.module.css';
@@ -10,22 +11,31 @@ export interface Step {
 }
 
 /**
- * The fit score, 0 to 100, with "Fit" under it: on the highlighter where it's a strong fit, and in
- * ink with no fill under that, as a weak fit on the brand's yellow would read as good news. A
- * list's row has it smaller. Said as "Fit 82 of 100".
+ * The fit score, 0 to 100: on the highlighter where it's a strong fit, and in ink with no fill
+ * under that, as a weak fit on the brand's yellow would read as good news. Alone it has "Fit"
+ * under it. A list's row has it smaller, muted where it's weak, over a bar of it out of 100.
+ * Said as "Fit 82 of 100".
  */
 export function FitScore({
   score,
   strong,
+  weak = false,
   size = 'alone',
 }: {
   score: number;
   /** Whether it's a strong fit, on the highlighter. */
   strong: boolean;
+  /** Whether it's a weak fit, muted. */
+  weak?: boolean;
   size?: 'alone' | 'row';
 }) {
   const shown = Math.round(score);
-  const className = [styles['fit'], size === 'row' && styles['fitRow'], strong && styles['strong']]
+  const className = [
+    styles['fit'],
+    size === 'row' && styles['fitRow'],
+    strong && styles['strong'],
+    weak && styles['weak'],
+  ]
     .filter(Boolean)
     .join(' ');
   return (
@@ -34,9 +44,17 @@ export function FitScore({
       <span className={styles['fitNumber']} aria-hidden="true">
         {shown}
       </span>
-      <span className={styles['fitLabel']} aria-hidden="true">
-        Fit
-      </span>
+      {size === 'row' ? (
+        <span
+          className={styles['fitBar']}
+          style={{ '--fit': `${String(Math.min(100, Math.max(0, shown)))}%` } as CSSProperties}
+          aria-hidden="true"
+        />
+      ) : (
+        <span className={styles['fitLabel']} aria-hidden="true">
+          Fit
+        </span>
+      )}
     </p>
   );
 }

@@ -23,7 +23,7 @@
   color: var(--on-highlighter);
 }
 
-/* A list's row: the number smaller, its box with it. */
+/* A list's row: the number smaller, its box with it, over its bar. */
 .fitRow .fitNumber {
   padding: var(--space-0-5) var(--space-2) var(--space-1);
   border-radius: var(--radius-highlight-title);
@@ -31,7 +31,29 @@
 }
 
 .fitRow {
-  gap: var(--space-0-5);
+  gap: var(--space-1-5);
+}
+
+/* A weak fit, muted: a number to know, not one to read first. */
+.weak .fitNumber {
+  color: var(--panel-muted);
+}
+
+/* The fit out of 100, as a bar under the number: the accent, or muted where the fit is weak. It
+   only repeats the number, so it's hidden from screen readers. One box, filled to its --fit, as a
+   list draws many of them while it scrolls. */
+.fitBar {
+  --fill: var(--accent);
+
+  display: block;
+  inline-size: var(--fit-bar-width);
+  block-size: var(--fit-bar-height);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--fill) var(--fit), var(--upcoming-segment) var(--fit));
+}
+
+.weak .fitBar {
+  --fill: var(--panel-muted);
 }
 
 .fitLabel {

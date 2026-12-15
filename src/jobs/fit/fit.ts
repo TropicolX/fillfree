@@ -48,6 +48,8 @@ export interface FitAgainst {
 
 /** A score at or over this is a strong fit, on the highlighter. */
 export const STRONG_FIT = 70;
+/** A score under this is a weak fit, muted in a list's row. */
+export const WEAK_FIT = 50;
 const MOST_POINTS = 3;
 const MOST_WORDS = 8;
 /** How much of the number each part is. */

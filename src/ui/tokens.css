@@ -28,6 +28,7 @@
   --panel-text: #0e0f1a;
   --panel-muted: #5b5f7a;
   --panel-divider: #eef0f6;
+  --row-hover: #f7f8fc; /* added: a list's row under the pointer, a step off the panel */
   --control-border: #e3e5f0;
   --card-edge: #e3e5f0; /* added: a card's edge on onboarding's steps, as its reference draws it */
   --input-border: #80849e; /* added: 3:1 or better */
@@ -120,6 +121,9 @@
   --type-wordmark-tracking: -0.04em;
   --type-fit: 800 30px / 1 var(--font-display);
   --type-fit-row: 800 20px / 1 var(--font-display); /* added: the fit score in a list's row */
+  --type-job-title: 700 19px / 1.2 var(--font-display); /* added: a job's title in the feed's rows */
+  --type-job-title-tracking: -0.015em;
+  --type-initials: 800 15px / 1 var(--font-display); /* added: a company's initials on its tile */
   --type-stat: 800 48px / 1 var(--font-display); /* added: a number on practice done, as its reference sets it */
   --type-title: 800 26px / 1.05 var(--font-display);
   --type-employer-title: 600 24px / 1.2 var(--font-text); /* added: an employer's own form's title, not fillfree's face */
@@ -225,6 +229,9 @@
   --count-height: 20px; /* added: a count beside a page's name in the dashboard's rail */
   --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
   --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
+  --feed-mark: 44px; /* added: a job's tile with its company's initials, in the feed */
+  --fit-bar-width: 44px; /* added: the bar under a row's fit, out of 100 */
+  --fit-bar-height: 4px;
   --feed-sources-width: 240px; /* added: the sources a job is on, beside it in the feed */
   --board-column-width: 220px; /* added: a stage's column on the tracker's board */
   --icon-grip: 16px; /* added: the grip a board card is picked up by from the keyboard */
@@ -380,6 +387,7 @@
   --panel-text: #f3f5ff;
   --panel-muted: #a9b0d6;
   --panel-divider: #262a42;
+  --row-hover: #1c2034;
   --control-border: #343954;
   --card-edge: #262a42;
   --input-border: #6e7491;

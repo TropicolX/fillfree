@@ -129,7 +129,7 @@ const PAIRS: [string, string, number][] = [
   ['--brand-muted', '--head-ground', TEXT],
   ['--highlighter', '--head-ground', TEXT],
   ['--focus-on-brand', '--head-ground', NON_TEXT],
-  ...['--panel', '--canvas'].flatMap((ground): [string, string, number][] => [
+  ...['--panel', '--canvas', '--row-hover'].flatMap((ground): [string, string, number][] => [
     ['--panel-text', ground, TEXT],
     ['--panel-muted', ground, TEXT],
     ['--status-text', ground, TEXT],
@@ -144,6 +144,8 @@ const PAIRS: [string, string, number][] = [
   ]),
   ['--on-primary', '--primary', TEXT],
   ['--on-accent', '--accent', TEXT],
+  // A company's initials on its tile in the feed.
+  ['--accent', '--upcoming-segment', TEXT],
   ['--on-agent-mark', '--agent-mark', TEXT],
   ['--on-agent-mark-dark-page', '--agent-mark-dark-page', TEXT],
   ['--on-done', '--done', NON_TEXT],
