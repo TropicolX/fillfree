@@ -517,7 +517,7 @@ test('applications imported from a CSV are on the board at the stage chosen, kep
     'Harbourline,Purser,,,\r\n' +
     'Northwind Freight,Fleet Planner,,https://jobs.lever.co/northwind/r7/apply,';
   const choosing = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Import CSV' }).click();
+  await page.getByRole('button', { name: 'Import a CSV' }).click();
   await (
     await choosing
   ).setFiles({ name: 'job-search.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
@@ -533,7 +533,7 @@ test('applications imported from a CSV are on the board at the stage chosen, kep
   await expect(page.getByText('Imported 2 applications.')).toBeVisible();
   const board = page.getByRole('region', { name: 'Your applications 3' });
   await expect(board.getByRole('grid', { name: 'Interviewing 2' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Import CSV' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Import a CSV' })).toBeFocused();
   const ids = (await readStore(page, 'fillfree', 'records')) as string[];
   expect(ids).toHaveLength(3);
   const kept = await Promise.all(ids.map((id) => readStore(page, 'fillfree', 'records', id)));

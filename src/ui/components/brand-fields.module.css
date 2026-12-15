@@ -56,3 +56,9 @@
 .between {
   opacity: var(--deck-between-opacity);
 }
+
+/* The Applications head's board: its columns in the ground's light tint, under their fields. */
+.column {
+  fill: var(--mark-field);
+  opacity: var(--board-column-opacity);
+}

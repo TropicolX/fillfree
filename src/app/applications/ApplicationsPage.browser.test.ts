@@ -1091,7 +1091,7 @@ describe('the Applications page', () => {
 
   it('shows its empty state with no queue, and a skeleton until it’s read', async () => {
     show([]);
-    await expect.element(page.getByRole('heading', { name: 'no applications yet.' })).toBeVisible();
+    await expect.element(page.getByText('no applications yet.')).toBeVisible();
     root?.unmount();
     document.body.replaceChildren();
 

@@ -211,7 +211,7 @@ const firstRows = () =>
     .map((row) => row.textContent);
 /** A part's select, named by its value then its part. */
 const picker = (part: string) => sheet().getByRole('button', { name: new RegExp(`${part}$`, 'u') });
-const importButton = () => page.getByRole('button', { name: 'Import CSV' });
+const importButton = () => page.getByRole('button', { name: 'Import a CSV' });
 const logs = () => {
   const logged: { level: LogLevel; message: string }[] = [];
   restore = setLogSink((level, message) => logged.push({ level, message }));
@@ -554,15 +554,16 @@ describe('importing applications from a CSV', () => {
     ]);
   });
 
-  it('imports from the empty page, focus going to "Import CSV" as the board shows, and back to the empty page with Undo', async () => {
+  it('imports from the empty page, focus going to "Import a CSV" as the board shows, and staying there as Undo empties it again', async () => {
     show([]);
 
-    await expect.element(page.getByRole('heading', { name: 'no applications yet.' })).toBeVisible();
+    await expect.element(page.getByText('no applications yet.')).toBeVisible();
     await choose(SHEET);
     await userEvent.click(sheet().getByRole('button', { name: 'Import 2 applications' }));
     await expect.element(importButton()).toHaveFocus();
 
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
-    await expect.element(page.getByRole('heading', { name: 'no applications yet.' })).toHaveFocus();
+    await expect.element(page.getByText('no applications yet.')).toBeVisible();
+    await expect.element(importButton()).toHaveFocus();
   });
 });

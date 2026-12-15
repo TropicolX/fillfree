@@ -59,6 +59,21 @@
   margin-block-start: var(--space-5);
 }
 
+/* The head's ways to start: the main one as the white pill, then "or" and the others as links,
+   which go to the next line together when they don't fit beside it, never one link on its own. */
+.ways,
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+}
+
+.or {
+  color: var(--brand-muted);
+  font: var(--type-body);
+}
+
 /* The sentence's link: the ground's text, underlined, as on the welcome screen. */
 .sentence a {
   color: inherit;

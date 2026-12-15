@@ -59,7 +59,7 @@ for (const scheme of SCHEMES) {
 
     // What opens over the pages.
     await openPage(page, extensionId, 'applications', true);
-    await page.getByRole('button', { name: 'Add application' }).click();
+    await page.getByRole('button', { name: 'Add an application' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await shoot(page, folder, 'applications-add');
     await page.keyboard.press('Escape');
