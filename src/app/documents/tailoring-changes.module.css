@@ -35,7 +35,6 @@
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-small);
-  text-wrap: pretty;
 }
 
 /* Theirs, this job's, and the switch: the two lines share the room, the switch takes its own. */

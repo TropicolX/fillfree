@@ -38,7 +38,8 @@ export function headSentence(
     const soon = soonWords(interview.start, now);
     return (
       `Next: ${application.title}${company === '' ? '' : ` at ${company}`}. ` +
-      `${soon === undefined ? '' : `${soon} · `}${timeWords(interview.start, interview.end, now, locale)}.`
+      // The dot stays with the words before it, so no line starts with it.
+      `${soon === undefined ? '' : `${soon}\u00a0· `}${timeWords(interview.start, interview.end, now, locale)}.`
     );
   }
   if (unplaced === 1)

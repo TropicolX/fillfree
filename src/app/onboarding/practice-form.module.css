@@ -55,6 +55,11 @@
   margin: 0;
   color: var(--site-muted);
   font: var(--type-choice-line);
+
+  /* Running text: `pretty` where the browser has it, plain wrapping where it hasn't, never the
+     balance short text takes. */
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 /* Two boxes a row, never more, so a pair stays a pair; one under another where two won't fit. */

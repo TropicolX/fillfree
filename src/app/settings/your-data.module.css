@@ -42,7 +42,6 @@
 .line {
   color: var(--panel-muted);
   font: var(--type-small);
-  text-wrap: pretty;
 }
 
 /* Said once, on the visit right after a restore: what was restored. */
@@ -62,7 +61,6 @@
   gap: var(--space-1);
   color: var(--panel-muted);
   font: var(--type-small);
-  text-wrap: pretty;
 }
 
 .result:not([data-status]) {

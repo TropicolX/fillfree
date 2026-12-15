@@ -37,7 +37,6 @@
   margin: 0;
   color: var(--panel-text);
   font: var(--type-choice-line);
-  text-wrap: pretty;
 }
 
 /* The read's line, and its code under it where the read failed. */
@@ -53,7 +52,6 @@
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-choice-line);
-  text-wrap: pretty;
 }
 
 /* A download the card follows, across the card's width. */
@@ -75,7 +73,6 @@
   margin: 0;
   color: var(--error-text);
   font: var(--type-choice-line);
-  text-wrap: pretty;
 }
 
 .problem[data-quiet='true'] {

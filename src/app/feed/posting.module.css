@@ -6,6 +6,11 @@
   flex-direction: column;
   gap: var(--space-4);
   max-width: var(--measure);
+
+  /* Running text: `pretty` where the browser has it, plain wrapping where it hasn't, never the
+     balance short text takes. */
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 .part {

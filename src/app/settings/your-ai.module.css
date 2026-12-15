@@ -63,7 +63,6 @@
   grid-column: 1 / -1;
   color: var(--panel-muted);
   font: var(--type-small);
-  text-wrap: pretty;
 }
 
 .result[data-status='answered'] {

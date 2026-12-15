@@ -1050,7 +1050,7 @@ describe('an application’s interviews on its page', () => {
         'Northwind House, 4 Quay Street' +
         'With Ama Mensah and 1 other' +
         'Join the call',
-      `In 3 days ${timeWords(PANEL.start, PANEL.end, NOW)}` +
+      `In\u00a03\u00a0days ${timeWords(PANEL.start, PANEL.end, NOW)}` +
         'Panel with the planning team' +
         'With 3 people' +
         'Join the call',
