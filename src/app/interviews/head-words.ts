@@ -20,16 +20,26 @@ export function comingWords(coming: number, locale?: string): string {
   return coming === 0 ? 'none' : coming.toLocaleString(locale);
 }
 
+/** What waits besides the next one. */
+export interface Waiting {
+  /** How many "Not on your board" shows. */
+  unplaced: number;
+  /** How many of those aren't over yet, as the line counts them. */
+  unplacedComing: number;
+  /** How many calendars are added. */
+  calendars: number;
+}
+
 /**
  * The sentence: the soonest on an application, with when it is as its card says it ("Next: Fleet
- * Planner at Northwind Freight. Tomorrow · Wed 16 Dec, 14:00 to 14:45."); with none, how many found
- * in the calendar aren't on the board yet; else how the calendar is read, or, with no calendar,
- * what one gives.
+ * Planner at Northwind Freight. Tomorrow · Wed 16 Dec, 14:00 to 14:45."), then how many more
+ * coming up aren't on the board, so the line's count adds up with "Coming up" under it; with none,
+ * how many found in the calendar aren't on the board yet; else how the calendar is read, or, with
+ * no calendar, what one gives.
  */
 export function headSentence(
   next: Listed | undefined,
-  unplaced: number,
-  calendars: number,
+  { unplaced, unplacedComing, calendars }: Waiting,
   now: number,
   locale?: string,
 ): string {
@@ -37,11 +47,15 @@ export function headSentence(
     const { interview, application } = next;
     const company = application.company?.trim() ?? '';
     const soon = soonWords(interview.start, now);
-    return (
-      `Next: ${application.title}${company === '' ? '' : ` at ${company}`}. ` +
-      // The dot stays with the words before it, so no line starts with it.
-      `${soon === undefined ? '' : `${soon}${DOT}`}${timeWords(interview.start, interview.end, now, locale)}.`
-    );
+    const more =
+      unplacedComing === 0
+        ? ''
+        : unplacedComing === 1
+          ? ' 1 more isn’t on your board yet.'
+          : ` ${unplacedComing.toLocaleString(locale)} more aren’t on your board yet.`;
+    // The dot stays with the words before it, so no line starts with it.
+    const when = `${soon === undefined ? '' : `${soon}${DOT}`}${timeWords(interview.start, interview.end, now, locale)}`;
+    return `Next: ${application.title}${company === '' ? '' : ` at ${company}`}. ${when}.${more}`;
   }
   if (unplaced === 1)
     return '1 in your calendar isn’t on your board. Say which application it’s for.';

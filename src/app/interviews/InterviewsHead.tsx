@@ -3,7 +3,7 @@ import { BrandMonth } from '../../ui/components/BrandMonth';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { HeadWays, PageHead } from '../PageHead';
 import { hrefOf } from '../router';
-import { CALENDAR_READ, comingWords, headSentence, NO_CALENDAR } from './head-words';
+import { CALENDAR_READ, comingWords, headSentence, NO_CALENDAR, type Waiting } from './head-words';
 import type { Listed } from './interviews-read';
 
 /*
@@ -17,15 +17,11 @@ import type { Listed } from './interviews-read';
 export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
 
 /** What the head is about, once the interviews are read. */
-export interface HeadRead {
+export interface HeadRead extends Waiting {
   /** How many aren't over yet, on the board or not. */
   coming: number;
   /** The soonest not over on an application. */
   next: Listed | undefined;
-  /** How many "Not on your board" shows. */
-  unplaced: number;
-  /** How many calendars are added. */
-  calendars: number;
   /** Whether there's nothing at all to show. */
   empty: boolean;
 }
@@ -46,7 +42,7 @@ export function InterviewsHead({
   // They can't be read: the body says so.
   if (shown === 'unread') return <PageHead title="Interviews" picture={picture} />;
 
-  const { coming, next, unplaced, calendars, empty } = shown;
+  const { coming, next, calendars, empty } = shown;
   const calendar = (variant: 'cta' | 'link') => (
     <ButtonLink variant={variant} href={ADD_CALENDAR}>
       Add a calendar
@@ -89,7 +85,7 @@ export function InterviewsHead({
           <Highlighter size="step">{comingWords(coming)}</Highlighter> coming up.
         </>
       }
-      sentence={headSentence(next, unplaced, calendars, now)}
+      sentence={headSentence(next, shown, now)}
       picture={picture}
     >
       {ways === false ? undefined : ways}
