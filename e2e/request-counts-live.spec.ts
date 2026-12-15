@@ -113,7 +113,12 @@ async function atTheCard(
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/, { timeout: 60_000 });
   const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== question) await skipCard(panel);
+  // Each skip waits for the next card, so the one asked for is never skipped while it loads.
+  for (let now = await heading.textContent(); now !== question; now = await heading.textContent()) {
+    await skipCard(panel);
+    await expect(heading).not.toHaveText(now ?? '');
+  }
+  await expect(heading).toHaveText(question);
   return { panel, job, asked, card: cardIn(panel) };
 }
 
@@ -129,7 +134,7 @@ async function tell(story: Locator) {
   await expect(story.getByText('Step 5 of 5: the facts')).toBeVisible({ timeout: 60_000 });
 }
 
-test('a new story takes two requests and a reused one takes one, with a real AI', async ({
+test('a new story takes two requests, three where its draft trips a tell-tale, and a reused one takes one, with a real AI', async ({
   context,
   page,
   extensionId,
