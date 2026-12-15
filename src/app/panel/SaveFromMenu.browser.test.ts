@@ -220,6 +220,23 @@ describe('a job saved from the page’s menu, beside a page fillfree reads by it
     expect(page.getByRole('button', { name: 'Save this job' }).elements()).toHaveLength(0);
   });
 
+  it('keeps a run’s account after “Done” on a job saved from the menu once the form is filled', async () => {
+    const { menu, press } = pressesOf();
+    await besideOf(form, menu);
+    const FILLED = 'Filled all 1 field. Check it before you go on.';
+    const run = page.getByRole('status').filter({ hasText: /^(Ready to fill|Filled)/ });
+    await userEvent.click(page.getByRole('button', { name: 'Fill it' }));
+    await expect.element(run).toHaveTextContent(FILLED);
+
+    press(7, { is: 'saved', job: SAVED });
+    await expect.element(said()).toHaveFocus();
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await settled();
+    await expect.element(run).toHaveTextContent(FILLED);
+  });
+
   it('forgets what went wrong with a press once the panel’s own “Save this job” saves it', async () => {
     const kept: Record<string, string> = {};
     const { menu, dropped } = pressesOf({ 7: { is: 'failed', error: ERRORS.jobUnread } });

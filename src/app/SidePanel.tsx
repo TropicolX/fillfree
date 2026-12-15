@@ -117,6 +117,13 @@ export function SidePanel({
   const typed = useTypedOffers(application.typedOffers, tabHere, sentHere);
   const idle = applying.state.is === 'ready';
   const fromMenu = idle && pressed.save?.is === 'saved' ? pressed.save.job : undefined;
+  // What drew them, kept as the job was saved, is read as the panel looks at the page, and the
+  // look beside a form that's also the posting came before the save: at "Done" it looks again,
+  // so the form's why question opens with what they tapped (SPEC 4.14). Not once a run has
+  // begun, as a new look would put its cards back.
+  const lookAfterSaving = () => {
+    if (seen.is === 'application' && seen.run.state === 'ready') void application.again();
+  };
   // What went wrong with it, while the job isn't found kept another way: then it's no longer
   // so. The panel's own "Save this job" forgets it as it's pressed.
   const unsavedByMenu =
@@ -169,6 +176,7 @@ export function SidePanel({
             onDone={() => {
               pressed.done();
               saved.lookAgain();
+              lookAfterSaving();
             }}
           />
         )}
@@ -237,7 +245,10 @@ export function SidePanel({
               job={saved.pressed.job}
               keepWhy={saved.keepWhy}
               speech={speech}
-              onDone={saved.done}
+              onDone={() => {
+                saved.done();
+                lookAfterSaving();
+              }}
             />
           )}
         {applying.state.is === 'ready' &&
