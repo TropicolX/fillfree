@@ -8,6 +8,8 @@ import answer from '../app/applications/application.module.css';
 import report from '../app/report/report-page.module.css';
 import stories from '../app/stories/stories.module.css';
 import posting from '../app/feed/posting.module.css';
+import fit from '../app/feed/fit.module.css';
+import tailoring from '../app/documents/tailoring-ask.module.css';
 import practice from '../app/onboarding/practice-form.module.css';
 
 /* How lines end: short text balanced, running text and what's typed not. */
@@ -93,12 +95,14 @@ describe('short text', () => {
 });
 
 describe('running text', () => {
-  it('isn’t balanced: a posting, an answer, a story and the report wrap as text does', () => {
+  it('isn’t balanced: a posting, an answer, their AI’s read, a story and the report wrap as text does', () => {
     // Firefox has no `pretty`, so there it wraps as it would anyway.
     const wanted = CSS.supports('text-wrap', 'pretty') ? 'pretty' : 'auto';
     for (const name of [
       posting['posting'],
       practice['posting'],
+      fit['said'],
+      tailoring['said'],
       told['said'],
       answers['said'],
       answer['said'],

@@ -93,6 +93,11 @@
   margin: 0;
   color: var(--panel-text);
   font: var(--type-body-wrap);
+
+  /* Running text: `pretty` where the browser has it, plain wrapping where it hasn't, never the
+     balance short text takes. */
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 /* What went wrong with a read, in the error's colour, as the Jobs page's other failures are. */
