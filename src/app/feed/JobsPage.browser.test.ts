@@ -166,6 +166,26 @@ function show(
 
 const rows = () => page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
 
+/** The row's company name, at the start of the line under its title. */
+const company = (row: number) =>
+  rows().nth(row).getByText('Northwind Freight', { exact: true }).element();
+
+/** Whether two things sit on one line, their middles within a pixel. */
+const level = (one: Element, other: Element) => {
+  const middle = (it: Element) => {
+    const { top, height } = it.getBoundingClientRect();
+    return top + height / 2;
+  };
+  return Math.abs(middle(one) - middle(other)) <= 1;
+};
+
+/** How far in from the list's start a row's company mark sits, in pixels. */
+const markFrom = (row: number) =>
+  Math.round(
+    rows().nth(row).getByText('NF', { exact: true }).element().getBoundingClientRect().left -
+      page.getByRole('list', { name: 'Jobs' }).element().getBoundingClientRect().left,
+  );
+
 /** A colour token as the browser gives a computed colour. */
 const token = (name: string) => {
   const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -189,9 +209,17 @@ describe('the feed’s page', () => {
     await expect.element(page.getByText('2 jobs')).toBeVisible();
     await expect.element(rows().first()).toMatchTextContent(/^NFNewSenior Fleet Planner/);
     await expect.element(rows().nth(1)).not.toMatchTextContent(/New/);
-    await expect.element(rows().first()).toMatchTextContent(/Northwind Freight · Ystad, Sweden/);
-    await expect.element(rows().nth(1)).toMatchTextContent(/Northwind Freight(?! ·)/);
+    // Who and where, then the boards it's on, on the one line under the title.
+    await expect
+      .element(rows().first())
+      .toMatchTextContent(
+        /Northwind Freight · Ystad, Sweden · via Greenhouse and Remote OK \(job board\)/,
+      );
+    await expect
+      .element(rows().nth(1))
+      .toMatchTextContent(/Fleet Planner 1Northwind Freight · via Remote OK \(job board\)/);
     const greenhouse = rows().first().getByRole('link', { name: 'Greenhouse' });
+    expect(level(greenhouse.element(), company(0))).toBe(true);
     await expect.element(greenhouse).toHaveAttribute('href', both.listing);
     await expect.element(greenhouse).toHaveAttribute('target', '_blank');
     // A board whose name alone reads as a promise of remote work says what it is.
@@ -237,6 +265,8 @@ describe('the feed’s page', () => {
     await expect.element(rows().first()).toMatchTextContent(/^Fit 82 of 100.*Fleet Planner 1/);
     await expect.element(rows().nth(1)).toMatchTextContent(/^Fit 54 of 100.*Fleet Planner 2/);
     await expect.element(rows().nth(2)).not.toMatchTextContent(/Fit/);
+    // A job with no fit among those with one keeps its cell, empty, so the rows stay level.
+    expect(markFrom(2)).toBe(markFrom(0));
     // The rows' postings are read in one go.
     expect(asked).toEqual([['j1', 'j2', 'j3']]);
     // Strong on the highlighter; weak in ink with nothing under it.
@@ -256,6 +286,60 @@ describe('the feed’s page', () => {
     });
     await expect.element(rows().first()).toMatchTextContent(/^NFNewFleet Planner 1/);
     expect(asked).toHaveLength(1);
+  });
+
+  it('keeps a column for the fits while they come in, and none once all are in and none has one', async () => {
+    let read: () => void = () => undefined;
+    const fit = {
+      ...NO_FIT,
+      fitAgainst: () =>
+        Promise.resolve<FitInUse>({ of: () => ({ score: 82, fits: [], gaps: [], words: [] }) }),
+      // Postings read only at the test's word, and none found.
+      postings: (ids: readonly string[]) =>
+        new Promise<readonly (KeptPosting | undefined)[]>((resolve) => {
+          read = () => {
+            resolve(ids.map(() => undefined));
+          };
+        }),
+    };
+    show(() => Promise.resolve([job(1, 100), job(2, 50)]), 0, undefined, undefined, undefined, fit);
+    await expect.element(rows()).toHaveLength(2);
+    const column = ['--feed-fit', '--space-4']
+      .map((name) =>
+        Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)),
+      )
+      .reduce((sum, each) => sum + each);
+
+    // While the postings are read, each row keeps a cell for its fit.
+    await expect.poll(() => markFrom(0)).toBe(column);
+    read();
+
+    // None has one: the rows start at the list's edge, and the head says why.
+    await expect.element(page.getByText(/so none is scored yet/)).toBeVisible();
+    expect(markFrom(0)).toBe(0);
+    expect(markFrom(1)).toBe(0);
+  });
+
+  it('cuts who and where short before the boards it’s on, which stay whole on their line', async () => {
+    await page.viewport(1024, 768);
+    try {
+      const far = 'Ystad, Malmö, Trelleborg, Helsingborg, Karlshamn, Karlskrona and Kalmar, Sweden';
+      show(() => Promise.resolve([job(1, 100, { place: `${far}; ${far}` })]));
+      const board = rows().first().getByRole('link', { name: 'Remote OK (job board)' });
+      await expect.element(board).toBeVisible();
+
+      const where = company(0).parentElement;
+      const via = board.element().parentElement;
+      const title = rows().first().getByRole('link', { name: 'Fleet Planner 1' }).element();
+      expect(where !== null && where.scrollWidth > where.clientWidth).toBe(true);
+      expect(via !== null && via.scrollWidth <= via.clientWidth).toBe(true);
+      expect(level(board.element(), company(0))).toBe(true);
+      // Within the job's own column, clear of its ways (to the browser's rounding of a pixel).
+      const end = title.parentElement?.parentElement?.getBoundingClientRect().right ?? 0;
+      expect(board.element().getBoundingClientRect().right).toBeLessThanOrEqual(end + 0.5);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('adds a job to the queue at the person’s press where its page is known, and says so once it’s in', async () => {

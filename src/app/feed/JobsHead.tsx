@@ -1,10 +1,11 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { PageHead } from '../PageHead';
 import { hrefOf } from '../router';
-import type { FitInUse, FitScores, Tally } from './fit-scores';
+import type { FitInUse, FitScores } from './fit-scores';
+import { useTally } from './use-tally';
 
 /*
  * The Jobs page's head (DESIGN 7, "The Jobs head"): how many of the jobs read fit the profile in
@@ -13,23 +14,6 @@ import type { FitInUse, FitScores, Tally } from './fit-scores';
  */
 
 const jobsCount = (count: number) => (count === 1 ? '1 job' : `${count.toLocaleString()} jobs`);
-
-const NO_SCORES = () => () => undefined;
-const NOT_COUNTED = () => 0;
-
-/**
- * How many of these jobs have a score and fit well, once every one is worked out; after that,
- * the last count until the next is in, so more jobs coming in don't blank the line.
- */
-function useTally(scores: FitScores | undefined, jobs: readonly Job[]): Tally | undefined {
-  useSyncExternalStore(scores?.subscribe ?? NO_SCORES, scores?.version ?? NOT_COUNTED);
-  const [kept, setKept] = useState<Tally>();
-  const now = scores?.tally(jobs);
-  if (now !== undefined && (now.scored !== kept?.scored || now.strong !== kept.strong)) {
-    setKept(now);
-  }
-  return now ?? kept;
-}
 
 export function JobsHead({
   jobs,
