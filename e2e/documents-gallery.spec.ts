@@ -15,6 +15,8 @@ import { putRecord, readStore } from './storage';
  * put the pictures:
  *
  *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/documents-gallery.spec.ts
+ *
+ * or with every other gallery, built first: `GALLERY_DIR=<folder> pnpm gallery`.
  */
 
 const OUT = process.env['GALLERY_DIR'];

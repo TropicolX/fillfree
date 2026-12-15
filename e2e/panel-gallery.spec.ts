@@ -31,6 +31,8 @@ import { PRESSABLE_ICON, pressIcon } from './toolbar';
  *
  *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/panel-gallery.spec.ts
  *
+ * or with every other gallery, built first: `GALLERY_DIR=<folder> pnpm gallery`.
+ *
  * Each picture is the whole panel, its name the state and the width, in a folder for the theme.
  */
 

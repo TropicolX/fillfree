@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
+import { MARKS_FOLDER } from './gallery';
 import { findTraces } from './page-traces';
 import { GREENHOUSE, LINKEDIN, panelBeside, ringed, runStatus } from './sites';
 
@@ -9,7 +10,7 @@ import { GREENHOUSE, LINKEDIN, panelBeside, ringed, runStatus } from './sites';
  * before, and none once the panel shuts.
  */
 
-const SCREENSHOTS = process.env['MARKS_SCREENSHOTS'];
+const SCREENSHOTS = MARKS_FOLDER;
 
 test('after a run, rings what’s left on the page, and the rings go when the panel shuts', async ({
   context,
@@ -28,10 +29,6 @@ test('after a run, rings what’s left on the page, and the rings go when the pa
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   await expect.poll(() => ringed(job)).toBe(true);
   expect(await job.evaluate(findTraces)).toEqual([]);
-  if (SCREENSHOTS !== undefined) {
-    await job.setViewportSize({ width: 1280, height: 2000 });
-    await job.screenshot({ path: `${SCREENSHOTS}/rings-after-run.png`, fullPage: true });
-  }
 
   await panel.close();
 
@@ -50,4 +47,21 @@ test('rings nothing on LinkedIn, run or not', async ({ context, page, extensionI
   await job.waitForTimeout(300);
 
   expect(await ringed(job)).toBe(false);
+});
+
+// For looking at, when asked for: the rings a run leaves on the page, as the person sees them.
+// Kept apart from the tests above, which check the page holds nothing of fillfree's own.
+test('a picture of the rings after a run', async ({ context, page, extensionId }) => {
+  test.skip(
+    SCREENSHOTS === undefined,
+    'Only when GALLERY_DIR or MARKS_SCREENSHOTS names a folder.',
+  );
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(runStatus(panel)).toHaveText(/^Filled/);
+  await expect.poll(() => ringed(job)).toBe(true);
+  await job.setViewportSize({ width: 1280, height: 2000 });
+  await job.screenshot({ path: `${String(SCREENSHOTS)}/rings-after-run.png`, fullPage: true });
 });
