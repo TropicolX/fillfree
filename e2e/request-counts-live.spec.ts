@@ -1,8 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { expect, test } from './fixtures';
+import { connectLive, liveKey } from './live-ai';
 import { giveResume, putSetting } from './onboarding-steps';
 import { beside, card, TAKE, URGENT } from './panel-page';
 import {
@@ -40,13 +39,6 @@ const POSTING = [
   .replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;');
 
-/** The Anthropic key, or nothing where there's none to read. */
-function liveKey(): string | undefined {
-  const file = process.env['LIVE_ENV_FILE'] ?? resolve(import.meta.dirname, '../.env');
-  if (!existsSync(file)) return undefined;
-  return /^ANTHROPIC_API_KEY=(.+)$/m.exec(readFileSync(file, 'utf8'))?.[1]?.trim();
-}
-
 test.skip(process.env['LIVE_CHECKS'] !== '1', 'a live check: LIVE_CHECKS=1 runs it');
 test.skip(liveKey() === undefined, 'no Anthropic key to run it with');
 // Traces record what pages send and show; a live check keeps none.
@@ -56,15 +48,7 @@ test.use({ grantedSites: [API_SITES.anthropic], trace: 'off' });
 async function connect(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/connect/anthropic`);
-  await page.getByLabel('Key', { exact: true }).fill(liveKey() ?? '');
-  await page.getByRole('button', { name: 'Find my models' }).click();
-  await page.getByRole('button', { name: /Model/ }).click();
-  await page.getByRole('option', { name: /Haiku/ }).first().click();
-  await page.getByRole('button', { name: 'Test and connect' }).click();
-  await expect(page.getByRole('heading', { name: /is connected\.$/ })).toBeVisible({
-    timeout: 30_000,
-  });
+  await connectLive(page, extensionId);
   // Past the first three cards that show two versions to pick from: each draft is one request.
   await putSetting(page, 'twoVersionsShown', 3);
 }
