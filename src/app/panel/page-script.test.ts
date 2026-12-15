@@ -7,10 +7,20 @@ import { putPageScriptIn, type Putting } from './page-script';
 const TAB = 7;
 const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
 
-/** The browser, with the tab at `url` and scripting that goes in or `refuses`; what it was asked. */
-function browserWith(url: string | undefined, refuses?: Error) {
+/**
+ * The browser, with the tab at `url`, the employer's site allowed or not, and scripting that goes
+ * in or `refuses`; what it was asked.
+ */
+function browserWith(url: string | undefined, refuses?: Error, allowed = true) {
   const put: unknown[] = [];
+  const asked: string[][] = [];
   const api: Putting = {
+    permissions: {
+      contains: ({ origins }) => {
+        asked.push(origins);
+        return Promise.resolve(allowed);
+      },
+    },
     tabs: {
       get: (tabId) =>
         tabId === TAB
@@ -24,7 +34,7 @@ function browserWith(url: string | undefined, refuses?: Error) {
       },
     },
   };
-  return { api, put };
+  return { api, put, asked };
 }
 
 let unsink: (() => void) | undefined;
@@ -35,9 +45,10 @@ afterEach(() => {
 
 describe('putting fillfree’s page script into a tab', () => {
   it('puts it into every frame of a page on a site the person allowed', async () => {
-    const { api, put } = browserWith(EMPLOYER);
+    const { api, put, asked } = browserWith(EMPLOYER);
 
     expect(await putPageScriptIn(TAB, api)).toBe(true);
+    expect(asked).toEqual([['https://careers.practice-studio.example/*']]);
     expect(put).toEqual([
       { target: { tabId: TAB, allFrames: true }, files: ['/content-scripts/job-page.js'] },
     ]);
@@ -53,6 +64,13 @@ describe('putting fillfree’s page script into a tab', () => {
     ['the browser’s own page', 'chrome://newtab/'],
   ])('leaves %s alone', async (_what, url) => {
     const { api, put } = browserWith(url);
+
+    expect(await putPageScriptIn(TAB, api)).toBe(false);
+    expect(put).toEqual([]);
+  });
+
+  it('leaves a page the browser shows fillfree for a press alone, as the page’s menu does', async () => {
+    const { api, put } = browserWith(EMPLOYER, undefined, false);
 
     expect(await putPageScriptIn(TAB, api)).toBe(false);
     expect(put).toEqual([]);
