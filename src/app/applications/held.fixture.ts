@@ -1,0 +1,41 @@
+import { vi } from 'vitest';
+import { HELD_FOR } from './held';
+
+/**
+ * Holds a ticked step's moment (`HELD_FOR`) until the test says it's over, so a test acts in it at
+ * its own pace. On a slow machine more than the moment passed between a tick and the next click,
+ * and the row left from under the click. Only timers set for the moment's length are held; every
+ * other runs as it would.
+ */
+export function holdMoments() {
+  const { setTimeout: set, clearTimeout: clear } = globalThis;
+  const waiting = new Map<number, () => void>();
+  let next = 0;
+  const setting = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+    handler: TimerHandler,
+    delay?: number,
+    ...rest: unknown[]
+  ) => {
+    if (delay !== HELD_FOR || typeof handler !== 'function') return set(handler, delay, ...rest);
+    const run = handler as (...given: unknown[]) => void;
+    next -= 1;
+    waiting.set(next, () => {
+      run(...rest);
+    });
+    return next;
+  }) as typeof setTimeout);
+  const clearing = vi.spyOn(globalThis, 'clearTimeout').mockImplementation((id) => {
+    if (typeof id !== 'number' || !waiting.delete(id)) clear(id);
+  });
+  return {
+    /** Ends every moment held so far, then gives the page as long as it had after a moment. */
+    async pass() {
+      setting.mockRestore();
+      clearing.mockRestore();
+      const due = [...waiting.values()];
+      waiting.clear();
+      for (const run of due) run();
+      await new Promise((resolve) => set(resolve, 200));
+    },
+  };
+}
