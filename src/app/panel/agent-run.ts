@@ -18,6 +18,7 @@ import type { LogEntry } from '../../ui/components/ActivityLog';
 import type { ProviderRef } from '../../ai/providers';
 import type { SiteName } from '../../report/report';
 import type { Totals } from '../../totals/totals';
+import { clockTime } from '../clock';
 import { failedSaid, movedLine, type Said } from './agent-words';
 
 /*
@@ -127,10 +128,6 @@ export const reachedTheEnd = (ending: Ending): boolean =>
 /** How much one application may take: turns of the model, and time. */
 const BUDGET = { turns: 60, ms: 15 * 60_000 };
 
-/** A time as the activity log shows it: hours and minutes, on the person's clock. */
-const clock = (at: Date) =>
-  `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
-
 /** Whether two pages' lines written for an AI are the same lines, from the same page. */
 const samePlanted = (one: readonly PlantedInstruction[], other: readonly PlantedInstruction[]) =>
   one.length === other.length &&
@@ -181,13 +178,13 @@ export function agentRun(
     const line = lineOf(event);
     // What was under way is done, or didn't take: its "Now" line goes either way.
     lines = lines.filter(({ time }) => time !== 'Now');
-    if (line !== undefined) add(line, event.is === 'doing' ? 'Now' : clock(now()));
+    if (line !== undefined) add(line, event.is === 'doing' ? 'Now' : clockTime(now()));
     set({ is: 'working', lines, planted });
   };
 
   /** The work moved to another AI as one's allowance was used up: the log says which, and why. */
   const moved: Moved = (to, from, until) => {
-    add(movedLine(to, from, clock(new Date(until))), clock(now()));
+    add(movedLine(to, from, clockTime(until)), clockTime(now()));
     if (state.is === 'working') set({ is: 'working', lines, planted });
   };
 

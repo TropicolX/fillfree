@@ -1,6 +1,7 @@
 import { AI_STOPPED_THE_RUN } from '../../errors/ai';
 import { ERRORS } from '../../errors/errors';
 import type { QueueItem } from '../../queue/item';
+import { clockTime } from '../clock';
 import { quoted } from '../panel/agent-words';
 import { named } from '../panel/assessment-words';
 
@@ -63,13 +64,6 @@ export function wayOn(why: string | undefined): 'Carry on' | 'Try again' | 'Allo
   if (why === 'site-access') return 'Allow it';
   return why.startsWith('ai-') || why === 'stopped-before-submit' ? 'Try again' : undefined;
 }
-
-/** A time on the person's clock, as the page shows it. */
-/** A time on the person's clock, as the queue's rows and notifications say it: "01:00". */
-export const clock = (at: number) => {
-  const time = new Date(at);
-  return `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`;
-};
 
 /** Why a paused application needs the person, in a sentence. */
 function pausedWords(
@@ -154,8 +148,8 @@ export function queueWords(item: QueueItem, now: number): { group: Group; words?
         group: 'applying',
         words:
           item.limited === undefined
-            ? `Your free AIs have used up today’s allowance. It carries on at ${clock(item.notBefore)}.`
-            : `Your AI asked fillfree to slow down. It carries on at ${clock(item.notBefore)}.`,
+            ? `Your free AIs have used up today’s allowance. It carries on at ${clockTime(item.notBefore)}.`
+            : `Your AI asked fillfree to slow down. It carries on at ${clockTime(item.notBefore)}.`,
       };
     case 'paused': {
       const why = item.why ?? '';

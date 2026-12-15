@@ -5,6 +5,7 @@ import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { AgentElement } from '../../agent/action';
 import type { AgentPage, Ending, Outcome } from '../../agent/loop';
+import { clockTime } from '../clock';
 import { agentRun, reachedTheEnd, type AgentServices, type AgentState } from './agent-run';
 
 /* The agent's run on the application beside the panel, on a made-up page and a scripted model. */
@@ -12,6 +13,8 @@ import { agentRun, reachedTheEnd, type AgentServices, type AgentState } from './
 const GOAL = 'Fill the application for Fleet Planner at Northwind up to its submit button.';
 const step = (action: object): ScriptStep => ({ value: { step: action } });
 const AT = new Date(2026, 11, 1, 14, 2);
+/** AT as the log says it, on the person's clock. */
+const T = clockTime(AT);
 
 /** A made-up page whose name code fills first, an open question and a "Next". */
 function application(fill: () => Promise<Outcome> = () => Promise.resolve({ done: true })) {
@@ -80,13 +83,13 @@ describe('the agent’s run in the panel', () => {
 
     expect(states.at(-1)).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
     expect(linesOf(states.at(-1))).toEqual([
-      'Filled 1 field for you @14:02',
-      'Filled “Why Northwind?” @14:02',
-      'Pressed “Next” @14:02',
+      `Filled 1 field for you @${T}`,
+      `Filled “Why Northwind?” @${T}`,
+      `Pressed “Next” @${T}`,
     ]);
     // While it wrote the answer, that was the line under way.
     expect(states.map(linesOf)).toContainEqual([
-      'Filled 1 field for you @14:02',
+      `Filled 1 field for you @${T}`,
       'Writing “Why Northwind?” @Now',
     ]);
     expect(rings).toEqual([
@@ -196,13 +199,13 @@ describe('the agent’s run in the panel', () => {
     const last = states.at(-1);
     expect(last).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
     expect(linesOf(last)).toEqual([
-      'Filled 1 field for you @14:02',
-      'Filled “Why Northwind?” @14:02',
-      'Using your Gemini key @14:02',
-      'Pressed “Next” @14:02',
+      `Filled 1 field for you @${T}`,
+      `Filled “Why Northwind?” @${T}`,
+      `Using your Gemini key @${T}`,
+      `Pressed “Next” @${T}`,
     ]);
     expect(last && 'lines' in last && last.lines[2]?.detail).toBe(
-      'The free AI with OpenRouter is used up until 01:00',
+      `The free AI with OpenRouter is used up until ${clockTime(back)}`,
     );
     expect([free.requests.length, google.requests.length, mine.requests.length]).toEqual([2, 2, 0]);
   });
@@ -230,8 +233,8 @@ describe('the agent’s run in the panel', () => {
     await agentRun(given, GOAL, changed).start();
 
     expect(linesOf(states.at(-1))).toEqual([
-      'Using Home Gemini @14:02',
-      'Filled 1 field for you @14:02',
+      `Using Home Gemini @${T}`,
+      `Filled 1 field for you @${T}`,
     ]);
     expect(free.requests).toHaveLength(0);
   });

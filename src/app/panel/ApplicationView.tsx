@@ -9,6 +9,7 @@ import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
 import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
+import { clockTime } from '../clock';
 import { narrate } from '../onboarding/narrate';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { Seen } from './application';
@@ -56,10 +57,6 @@ function noticeOf(
       return ERRORS.changeRefused;
   }
 }
-
-/** A time as the person's clock shows it: "2:04 PM", or "14:04". */
-const clockTime = (at: Date) =>
-  new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at);
 
 const phaseOf = (run: RunState): RunPhase =>
   run.state === 'filling'

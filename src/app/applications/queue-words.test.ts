@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QueueItem } from '../../queue/item';
+import { clockTime } from '../clock';
 import { queueWords, readyToSend, wayOn } from './queue-words';
 
 /* What the Applications page says of each application in the queue. */
@@ -27,13 +28,13 @@ describe('the queue’s words', () => {
       [
         { state: 'running', notBefore: NOW + 3 * 60_000, limited: 1 },
         'applying',
-        'Your AI asked fillfree to slow down. It carries on at 14:03.',
+        `Your AI asked fillfree to slow down. It carries on at ${clockTime(NOW + 3 * 60_000)}.`,
       ],
       // Resting till a used-up free allowance is back, which isn't counted as a rate limit.
       [
         { state: 'running', notBefore: new Date(2026, 11, 3, 1, 0).getTime() },
         'applying',
-        'Your free AIs have used up today’s allowance. It carries on at 01:00.',
+        `Your free AIs have used up today’s allowance. It carries on at ${clockTime(new Date(2026, 11, 3, 1, 0))}.`,
       ],
       [
         { state: 'paused', why: 'ready-to-submit' },

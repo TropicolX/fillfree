@@ -16,6 +16,7 @@ import { PracticeForm } from './PracticeForm';
 import { PracticePanel, type PracticeRun } from './PracticePanel';
 import { StepPage } from './StepPage';
 import { useSpeech } from '../../ui/components/use-speech';
+import { clockTime } from '../clock';
 import { whichBrowser } from './pin-words';
 import { sentenceOf } from './why';
 import { draftWords, historyOf, type WhyDraft, type WhyRequest } from './why-draft';
@@ -51,10 +52,6 @@ function planOf(shown: HTMLFormElement, read: Answers) {
   const why = steps.find(isWhy);
   return { steps, whyControl: why === undefined ? undefined : ids.elementOf(why.field.id)?.id };
 }
-
-/** A time as the person's clock shows it: "2:04 PM", or "14:04". */
-const clockTime = (at: Date) =>
-  new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at);
 
 /**
  * "watch it work." (SPEC 4.1, step 7): the practice run, a made-up employer's application for the
