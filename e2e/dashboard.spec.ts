@@ -75,9 +75,9 @@ test('the dashboard follows the system theme until the user picks one', async ({
 
 test('an empty state keeps to the lead measure on a wide page', async ({ page, extensionId }) => {
   await page.setViewportSize({ width: 2560, height: 900 });
-  // Applications' and Interviews' empty states are their heads; Profiles keeps the card.
-  await open(page, extensionId, 'profiles');
-  const empty = page.getByRole('region', { name: 'no profile yet.' });
+  // The working pages' empty states are their heads; Documents keeps the card.
+  await open(page, extensionId, 'documents');
+  const empty = page.getByRole('region', { name: 'no resume yet.' });
   expect((await empty.boundingBox())?.width).toBe(540);
 });
 

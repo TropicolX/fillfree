@@ -1,4 +1,12 @@
-import { useContext, useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  type Ref,
+  type RefObject,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { ERRORS } from '../../errors/errors';
@@ -721,6 +729,11 @@ export function doubtsIn(profile: Profile, unsure: readonly Unsure[]): Unsure[] 
   });
 }
 
+/** What the page asks of the panel: opening the first line left to check. */
+export interface PanelHandle {
+  fixFirst: () => void;
+}
+
 /**
  * A profile as setup's "check your profile" shows it (SPEC 4.1), built to the onboarding
  * reference: what fillfree read from the resume, grouped, with counts. Only what it doubts is on
@@ -734,6 +747,7 @@ export function ProfilePanel({
   onwards,
   framed = true,
   whole = false,
+  handle,
 }: {
   profile: Profile;
   unsure: readonly Unsure[];
@@ -750,6 +764,8 @@ export function ProfilePanel({
   onRemove?: (target: Removing) => Promise<void>;
   /** Where focus goes when an editor closes and nothing in the panel takes it. */
   onwards?: RefObject<HTMLElement | null>;
+  /** For the Profiles head's "Check the first one". */
+  handle?: Ref<PanelHandle>;
 }) {
   const doubt = (field: string) => unsure.find((entry) => entry.field === field)?.reason;
   /** A part's doubt and the field it's about, for its mark and its fix. */
@@ -918,6 +934,13 @@ export function ProfilePanel({
                 },
               }),
         };
+  useImperativeHandle(handle, () => ({
+    // The first doubt shown, opened as its "Fix" opens it, its fields taking the focus.
+    fixFirst: () => {
+      const fix = panel.current?.querySelector<HTMLElement>('[data-fix]')?.dataset['fix'];
+      if (fixing !== undefined && fix !== undefined) fixing.start(fix);
+    },
+  }));
   const plain = (list: readonly { id: string; name: string }[]) =>
     list.map(({ id, name }) => ({ key: id, parts: [{ text: name }] }));
   /** A line of one value, edited whole by its list and id ("links.link-0") and named for it. */
