@@ -16,18 +16,18 @@
   gap: var(--space-1);
 }
 
-/* The job's title, in a card title's size: under the page's title, over its parts'. */
+/* The job's title, in a job detail's size, so one job's two pages read as one. */
 .title {
   margin: 0;
-  font: var(--type-choice-title);
-  letter-spacing: var(--type-choice-title-tracking);
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
   overflow-wrap: anywhere;
 }
 
+/* Who it's for, in the body's type, as a job detail's is. */
 .about {
   margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-small);
+  font: var(--type-body);
   overflow-wrap: anywhere;
 }
 
@@ -44,17 +44,9 @@
   gap: var(--space-2);
 }
 
-/* Where it stands, with "Move" on its right, beside the words it changes. */
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-  align-items: center;
-  margin-top: var(--space-2);
-}
-
+/* Where it stands, a little apart from who it's for. */
 .where {
-  margin: 0;
+  margin: var(--space-2) 0 0;
   color: var(--panel-muted);
   font: var(--type-body);
   overflow-wrap: anywhere;
@@ -65,10 +57,13 @@
   font: var(--type-body-strong);
 }
 
+/* Its ways, "Move" and the way to the job, as far under the head as a job detail's are. */
 .ways {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  margin-top: var(--space-5);
 }
 
 /* Its parts, 32px apart, each under a small title, as a story's are. */

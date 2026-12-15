@@ -188,7 +188,10 @@ function useFound(
   return found;
 }
 
-/** Who it's for, where it stands with "Move", and the way to the job. */
+/**
+ * Who it's for and where it stands, then its ways: "Move" and the way to the job, as a job
+ * detail's head is.
+ */
 function Head({
   opened: { record, job },
   now,
@@ -203,38 +206,37 @@ function Head({
   return (
     <>
       {about !== '' && <p className={styles['about']}>{about}</p>}
-      <div className={styles['line']}>
-        <p className={styles['where']}>
-          {!SAID_BY_THE_DAY.has(card.stage) && (
-            <>
-              <span className={styles['stage']}>{STAGE_NAMES[card.stage]}</span>
-              {' · '}
-            </>
-          )}
-          {dayWords(card, now)}
-        </p>
+      <p className={styles['where']}>
+        {!SAID_BY_THE_DAY.has(card.stage) && (
+          <>
+            <span className={styles['stage']}>{STAGE_NAMES[card.stage]}</span>
+            {' · '}
+          </>
+        )}
+        {dayWords(card, now)}
+      </p>
+      <div className={styles['ways']}>
         <MoveMenu
           id={card.id}
           title={card.title}
           stage={card.stage}
+          look="pill"
           onMove={(_id, to) => {
             onMove(to);
           }}
         />
-      </div>
-      {(job !== undefined || record.address !== undefined) && (
-        <div className={styles['ways']}>
-          {job === undefined ? (
+        {job !== undefined ? (
+          <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
+            See the job
+          </ButtonLink>
+        ) : (
+          record.address !== undefined && (
             <ButtonLink variant="link" href={record.address} target="_blank" rel="noreferrer">
               Open its page
             </ButtonLink>
-          ) : (
-            <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
-              See the job
-            </ButtonLink>
-          )}
-        </div>
-      )}
+          )
+        )}
+      </div>
     </>
   );
 }

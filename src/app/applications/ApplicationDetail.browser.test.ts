@@ -12,6 +12,7 @@ import { Job } from '../../jobs/job';
 import { type LogLevel, setLogSink } from '../../lib/logger';
 import { ApplicationRecord, type Contact } from '../../tracker/record';
 import type { Live } from '../live';
+import buttons from '../../ui/components/button.module.css';
 import shell from '../shell.module.css';
 import { shortDay } from '../short-day';
 import { ApplicationsPage } from './ApplicationsPage';
@@ -243,6 +244,33 @@ describe('an application’s page', () => {
       .element(opened.getByRole('link', { name: 'See the job' }))
       .toHaveAttribute('href', '#/jobs/j7');
     await expect.element(opened.getByRole('button', { name: 'Move: Fleet Planner' })).toBeVisible();
+  });
+
+  it('heads it as a job’s detail is: the title in its size, who it’s for in the body’s type, and “Move” a pill', async () => {
+    location.hash = '#/applications/a1';
+    show();
+
+    const opened = detail('Fleet Planner');
+    const heading = opened.getByRole('heading', { level: 2, name: 'Fleet Planner' });
+    await expect.element(heading).toBeVisible();
+    const title = heading.element();
+    // What the job detail's title is set in.
+    const probe = document.createElement('p');
+    probe.style.font = 'var(--type-title)';
+    document.body.append(probe);
+    const { fontSize, fontWeight, fontFamily } = getComputedStyle(probe);
+    probe.remove();
+    expect(getComputedStyle(title)).toMatchObject({ fontSize, fontWeight, fontFamily });
+
+    // Who it's for in the title's colour, not the stage line's muted one.
+    const about = opened.getByText('Northwind Freight · Ystad, Sweden').element();
+    const where = opened.getByText(`Screening · Applied ${shortDay(SENT, NOW)}`).element();
+    expect(getComputedStyle(about).color).toBe(getComputedStyle(title).color);
+    expect(getComputedStyle(about).color).not.toBe(getComputedStyle(where).color);
+
+    const move = opened.getByRole('button', { name: 'Move: Fleet Planner' }).element();
+    expect(move.classList.contains(buttons['secondary'] ?? '')).toBe(true);
+    expect(move.querySelector('svg')).not.toBeNull();
   });
 
   it('says only the day at Saved and Applied, the company alone without its job, and opens its own page', async () => {
@@ -1126,7 +1154,9 @@ describe('an application’s interviews on its page', () => {
     await expect.element(heading).toHaveFocus();
     // At the window's top, its answers under it, not just inside the window at its foot.
     const top = heading.element().getBoundingClientRect().top;
-    expect(top).toBeGreaterThanOrEqual(0);
+    // The window scrolls by whole pixels, so a heading at a fractional place can land under one
+    // above its top.
+    expect(top).toBeGreaterThan(-1);
     expect(top).toBeLessThan(40);
 
     await card.getByText('Look up who you’re meeting').click();
