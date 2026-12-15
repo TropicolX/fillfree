@@ -104,7 +104,7 @@
   /* Elevation. */
   --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
   --pin-frame: var(--canvas); /* added: the drawn browser's tab strip, address and pressed button */
-  --pin-menu: var(--panel); /* added: the extensions menu drawn on "pin it" */
+  --pin-menu: #ffffff; /* added: the extensions menu drawn on "pin it", the panel's white */
   --pin-menu-edge: var(--card-edge); /* added */
   --pin-menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu drawn small, on "pin it" */
   --panel-edge: transparent;
