@@ -27,6 +27,7 @@ export function EditMenu({
       </AriaButton>
       <Menu
         label={`More: ${named}`}
+        align="end"
         items={[
           { id: 'edit', label: 'Edit' },
           { id: 'delete', label: 'Delete' },

@@ -32,6 +32,8 @@ export function MoveMenu({
       </Button>
       <Menu
         label="Move to"
+        // The card's link sits at the end of its row, the page's pill at the start of its own.
+        align={look === 'link' ? 'end' : 'start'}
         items={[
           {
             title: 'Move to',

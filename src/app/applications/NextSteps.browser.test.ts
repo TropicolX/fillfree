@@ -407,6 +407,24 @@ describe('an application’s next steps', () => {
     expect(items.map((each) => each.textContent)).toEqual(['Edit', 'Delete']);
   });
 
+  it('opens a step’s menu under its mark, lined up with the mark’s end at the row’s end', async () => {
+    await page.viewport(1024, 768);
+    try {
+      show({ steps: [step('call', 'Call the recruiter back')] });
+      const mark = page.getByRole('button', { name: 'More: Call the recruiter back' });
+      await mark.click();
+      const menu = page.getByRole('menu', { name: 'More: Call the recruiter back' });
+      await expect.element(menu).toBeVisible();
+
+      const under = menu.element().closest('[data-placement]')?.getBoundingClientRect();
+      const from = mark.element().getBoundingClientRect();
+      expect(Math.abs((under?.right ?? 0) - from.right)).toBeLessThanOrEqual(1);
+      expect(under?.top ?? 0).toBeGreaterThanOrEqual(from.bottom);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('edits a step in its row’s place, its words and day kept, focus back on its box', async () => {
     const { replace } = show({
       steps: [
