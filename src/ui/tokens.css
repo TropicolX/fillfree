@@ -10,6 +10,7 @@
 
   /* Colour: brand surfaces. */
   --brand-ground: #2b3bff;
+  --brand-edge: #2b3bff; /* added: a brand card's edge, the ground's cobalt; unseen in light */
   --brand-text: #ffffff;
   --brand-muted: #e3e6ff;
   --brand-tag: #dce0ff; /* the small tag on the welcome screen */
