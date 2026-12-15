@@ -7,7 +7,7 @@ import { followUps, PIECES, piecesIn, type Piece } from '../../questions/gaps';
 import type { StoryDraft } from './story';
 import styles from './story-card.module.css';
 
-/** The strength bar's labels, under its four segments (DESIGN 6). */
+/** What the story has, a piece each, as its checklist names them (DESIGN 6). */
 const LABELS: Readonly<Record<Piece, string>> = {
   situation: 'What was going on',
   part: 'Your part',
@@ -60,7 +60,7 @@ const piecesOf = (story: StoryDraft): ReadonlySet<Piece> => {
 };
 
 /**
- * The story card's gaps (SPEC 4.14; DESIGN 6): the strength bar, filled for what the story has,
+ * The story card's gaps (SPEC 4.14; DESIGN 6): what the story has, ticked off piece by piece,
  * and a tap question for each piece it's missing, two at most, found in code from their words.
  * Each answer joins the story as it's given (`onGive`).
  */
@@ -101,10 +101,16 @@ export function StoryGaps({
 
   return (
     <>
-      <ul className={styles['strength']} aria-label="What your story has">
+      <ul className={styles['pieces']} aria-label="What your story has">
         {PIECES.map((piece) => (
           <li key={piece} className={styles['piece']} data-has={has.has(piece) || undefined}>
-            <span className={styles['bar']} aria-hidden="true" />
+            <span className={styles['mark']} aria-hidden="true">
+              {has.has(piece) && (
+                <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </span>
             {LABELS[piece]}
             <VisuallyHidden>{has.has(piece) ? ': said' : ': not yet'}</VisuallyHidden>
           </li>

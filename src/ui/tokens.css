@@ -303,9 +303,12 @@
      checkbox level with the first of them. */
   --target-line-inset: calc((var(--target) - 1lh) / 2);
   --box-first-line: calc((1lh - var(--step-marker)) / 2);
+  --piece-mark-first-line: calc((1lh - var(--piece-mark)) / 2); /* added: level with its label */
 
   --icon-check: 12px;
   --icon-mic: 16px; /* added: the microphone on "Say it" */
+  --piece-mark: 16px; /* added: a piece of a story, ticked or not, in the story card */
+  --piece-mark-check: 10px;
   --connect-badge: 26px; /* added: the check on a connected card */
   --connect-badge-check: 14px;
   --connect-card-min: 300px; /* added: the narrowest a card gets before the cards wrap */
