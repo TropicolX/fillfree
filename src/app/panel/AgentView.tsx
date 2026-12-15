@@ -8,6 +8,7 @@ import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { AgentShown } from './agent-panel';
 import { agentFinishOf, agentStatus, handOverOf } from './agent-words';
 import { AskedFields } from './AskedFields';
+import { PanelFooter } from './PanelFooter';
 import { RunSaid } from './RunSaid';
 import styles from './application.module.css';
 import own from './agent-view.module.css';
@@ -80,7 +81,7 @@ export function AgentView({
     state.is === 'ended' && state.ending.why === 'paused' && state.ending.pause.why === 'asks-no-ai'
       ? state.ending.pause
       : undefined;
-  return (
+  const view = (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
         {/* Over the title, as on the form's view: the heading is a row, for the form's fit. */}
@@ -123,23 +124,29 @@ export function AgentView({
           <ActivityLog entries={lines} rise />
         </div>
       )}
-      {!busy && (
-        <div className={own['actions']}>
-          {state.is === 'no-ai' && (
-            <Button variant="primary" onPress={onConnect}>
-              Connect an AI
-            </Button>
-          )}
-          {state.is === 'failed' && (
-            <Button variant="primary" onPress={onAgain}>
-              Try again
-            </Button>
-          )}
-          <Button variant="secondary" onPress={onBack}>
-            Back to the form
-          </Button>
-        </div>
-      )}
     </article>
+  );
+  if (busy) return view;
+  // Its way on once a run is over, after the view in the panel's footer (DESIGN 7): pinned, but
+  // while a card asks, as the card has its own.
+  return (
+    <>
+      {view}
+      <PanelFooter pinned={handOver === undefined}>
+        {state.is === 'no-ai' && (
+          <Button variant="primary" onPress={onConnect}>
+            Connect an AI
+          </Button>
+        )}
+        {state.is === 'failed' && (
+          <Button variant="primary" onPress={onAgain}>
+            Try again
+          </Button>
+        )}
+        <Button variant="secondary" onPress={onBack}>
+          Back to the form
+        </Button>
+      </PanelFooter>
+    </>
   );
 }

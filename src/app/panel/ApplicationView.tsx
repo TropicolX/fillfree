@@ -33,6 +33,7 @@ import { WhatGoesIn } from './WhatGoesIn';
 import type { ApplicationActions } from './application-actions';
 import { cardNow, cardProblem, cardsFor } from './cards';
 import { askedBy, finishOf, leftFor, quoted, statusOf, type RunState } from './run-words';
+import { PanelFooter } from './PanelFooter';
 import { RunSaid } from './RunSaid';
 import styles from './application.module.css';
 
@@ -244,6 +245,16 @@ function Run({
       : card;
   const left = asks && card === undefined && opening === null ? leftFor(steps) : [];
   const finish = card === undefined ? finishOf(run) : undefined;
+  // The view's way on, in its footer (DESIGN 7, "The panel's footer"): the fill, then the agent.
+  const primary = run.state === 'ready' || run.state === 'stopped' || run.state === 'empty';
+  // The agent goes on past what code knows, with the person's AI, and stops before the submit
+  // (SPEC 4.9). A way beside the fill, never in place of it; not once a fill has left nothing
+  // here, when a run could only stop at the submit.
+  const applying =
+    onApply !== undefined &&
+    run.state !== 'filling' &&
+    run.state !== 'empty' &&
+    finish === undefined;
   const setAside = cardsFor(steps, { resumeKept, typed }).some(({ id }) => aside.includes(id));
   // The question a notice is about, in the form's words.
   const about = steps.find((step) => step.field.id === said?.id);
@@ -261,7 +272,7 @@ function Run({
   // A send by hand is said in the place of the line that there's no form; while it is, the job is
   // kept, so it isn't offered to save: kept at its form's address, it isn't found at this one.
   const sent = steps.length === 0 ? sentByHand : undefined;
-  return (
+  const view = (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
         <div className={styles['named']}>
@@ -591,37 +602,41 @@ function Run({
             </div>
           )}
           {(run.state === 'ready' || run.state === 'stopped') && <WhatGoesIn rows={proposed} />}
-          {run.state === 'ready' && (
-            <Button variant="primary" onPress={onFill}>
-              Fill it
-            </Button>
-          )}
-          {run.state === 'stopped' && (
-            <Button variant="primary" onPress={onFill} ref={rest}>
-              Fill the rest
-            </Button>
-          )}
-          {run.state === 'empty' && (
-            <Button variant="primary" onPress={onAddResume}>
-              Add your resume
-            </Button>
-          )}
-          {/* The agent: fillfree goes on past what code knows, with the person's AI, and stops
-              before the submit (SPEC 4.9). A way beside the fill, never in place of it; not once a
-              fill has left nothing here, when a run could only stop at the submit. */}
-          {onApply !== undefined &&
-            run.state !== 'filling' &&
-            run.state !== 'empty' &&
-            finish === undefined && (
-              <div className={styles['apply']}>
-                <Button variant="secondary" onPress={onApply}>
-                  Let fillfree apply
-                </Button>
-                <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>
-              </div>
-            )}
         </>
       )}
     </article>
+  );
+  if (steps.length === 0 || !(primary || applying)) return view;
+  // After the view, not in it: across the panel's body to its edges, pinned while the view runs on
+  // under it (DESIGN 7, "The panel's footer").
+  return (
+    <>
+      {view}
+      <PanelFooter pinned={card === undefined}>
+        {run.state === 'ready' && (
+          <Button variant="primary" onPress={onFill}>
+            Fill it
+          </Button>
+        )}
+        {run.state === 'stopped' && (
+          <Button variant="primary" onPress={onFill} ref={rest}>
+            Fill the rest
+          </Button>
+        )}
+        {run.state === 'empty' && (
+          <Button variant="primary" onPress={onAddResume}>
+            Add your resume
+          </Button>
+        )}
+        {applying && (
+          <div className={styles['apply']}>
+            <Button variant="secondary" onPress={onApply}>
+              Let fillfree apply
+            </Button>
+            <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>
+          </div>
+        )}
+      </PanelFooter>
+    </>
   );
 }

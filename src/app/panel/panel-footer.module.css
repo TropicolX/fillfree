@@ -1,0 +1,24 @@
+/* The panel's footer (DESIGN 7; section 5's panel, "the footer is pinned to the bottom behind a
+   1px divider"): across the panel's width, out to the body's gutters, its buttons stacked full
+   width, the main one first. Its divider is there pinned or not, so it's one thing that stops
+   moving rather than a look that switches. */
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: var(--border-hairline) solid var(--panel-divider);
+  background: var(--panel);
+}
+
+.footer[data-pinned] {
+  position: sticky;
+  bottom: 0;
+}
+
+/* The page keeps the footer's height clear at its bottom for what takes focus; what's in the footer
+   is always in that strip, so it doesn't count it. */
+.footer[data-pinned] * {
+  scroll-margin-bottom: calc(-1 * var(--pinned-height));
+}
