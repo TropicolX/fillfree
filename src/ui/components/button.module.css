@@ -219,10 +219,13 @@
 
 /* OpenAI's sign-in button: its own black or white, with its logo, as its guidelines ask. */
 .chatgpt {
+  --own-fill: var(--chatgpt-button);
+  --own-ink: var(--on-chatgpt-button);
+
   height: var(--target);
   padding: 0 var(--space-5);
-  background: var(--chatgpt-button);
-  color: var(--on-chatgpt-button);
+  background: var(--own-fill);
+  color: var(--own-ink);
   font: var(--type-button);
 }
 

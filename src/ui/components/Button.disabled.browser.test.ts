@@ -73,6 +73,42 @@ describe('an unavailable button', () => {
     expect(secondary.opacity).toBe('0.4');
   });
 
+  it('in light, of every kind with a fill, is that kind’s own look, faded', () => {
+    const kinds = ['primary', 'secondary', 'cta', 'stop', 'answer', 'chatgpt'] as const;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shown = createRoot(host);
+    root = shown;
+    flushSync(() => {
+      shown.render(
+        kinds.flatMap((variant) =>
+          [false, true].map((isDisabled) =>
+            createElement(Button, {
+              key: `${variant}${String(isDisabled)}`,
+              variant,
+              isDisabled,
+              children: variant,
+            }),
+          ),
+        ),
+      );
+    });
+    const drawn = Array.from(document.querySelectorAll('button'), (button) =>
+      getComputedStyle(button),
+    );
+    kinds.forEach((kind, index) => {
+      const [own, unavailable] = [drawn[2 * index], drawn[2 * index + 1]];
+      for (const part of ['backgroundColor', 'color', 'borderTopStyle'] as const) {
+        expect(unavailable?.[part], `${kind}’s ${part}`).toBe(own?.[part]);
+      }
+      // A border's colour only where one is drawn: one with none reports its words' colour.
+      if (own?.borderTopStyle !== 'none') {
+        expect(unavailable?.borderTopColor, `${kind}’s border`).toBe(own?.borderTopColor);
+      }
+      expect(unavailable?.opacity, kind).toBe('0.4');
+    });
+  });
+
   it('takes the colours of a step not reached yet in dark, unfaded, as a faded yellow turns khaki', () => {
     const { primary, secondary } = show('dark');
     for (const button of [primary, secondary]) {
