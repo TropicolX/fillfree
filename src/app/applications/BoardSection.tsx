@@ -9,6 +9,7 @@ import { type Card, columnsOf, STAGE_NAMES } from './board';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
 import { StageColumn } from './StageColumn';
+import { useSideways } from './use-sideways';
 
 /*
  * "Your applications" on the Applications page (SPEC 4.11): "Download CSV" at the end of its
@@ -44,6 +45,8 @@ export function BoardSection({
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
+  // The sides the board has more past, for its edges to fade there.
+  const [sideways, more] = useSideways();
   // The card just moved or put back, which takes focus once it shows in its new place; and
   // what's waiting for that, told once it has, or after a while where it never shows.
   const [settled, setSettled] = useState<Settled>();
@@ -93,7 +96,7 @@ export function BoardSection({
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && (
-        <div className={styles['board']}>
+        <div ref={sideways} className={styles['board']} data-more={more}>
           {columnsOf(cards).map((column) => (
             <StageColumn
               key={column.stage}

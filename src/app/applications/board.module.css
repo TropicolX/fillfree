@@ -33,18 +33,45 @@
 }
 
 /*
- * Wider than the page, it scrolls sideways inside its section, the column at the edge cut. It
- * keeps room round its columns, inside the scroll, for a column's ring, which it would cut.
+ * Wider than the page, it scrolls sideways inside its section. It runs on to the panel's edges
+ * through its inset, so the column there goes on under the edge rather than stopping short of it,
+ * and it fades out across that inset on a side with more past it, so the cut reads as more to
+ * scroll to. It keeps room round its columns, inside the scroll, for a column's ring, which it
+ * would cut; a card brought into view comes clear of the fade.
  */
 .board {
   --focus-room: calc(var(--focus-width) + var(--focus-offset));
 
+  /* The panel's inset, or, outside a page's panel, only the ring's room. */
+  --board-inset: var(--body-inset, var(--focus-room));
+  --board-fade: calc(var(--board-inset) + var(--space-4));
+
   display: flex;
   gap: var(--space-3);
-  margin: calc(-1 * var(--focus-room));
-  padding: var(--focus-room);
+  margin: calc(-1 * var(--focus-room)) calc(-1 * var(--board-inset));
+  padding: var(--focus-room) var(--board-inset);
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--board-fade);
+}
+
+/* A mask reads only how opaque it is: `currentcolor` stands for opaque, whatever it is. */
+.board[data-more='end'] {
+  mask-image: linear-gradient(to left, transparent, currentcolor var(--board-fade));
+}
+
+.board[data-more='start'] {
+  mask-image: linear-gradient(to right, transparent, currentcolor var(--board-fade));
+}
+
+.board[data-more='both'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentcolor var(--board-fade),
+    currentcolor calc(100% - var(--board-fade)),
+    transparent
+  );
 }
 
 /*
