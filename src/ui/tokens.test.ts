@@ -52,8 +52,8 @@ const REFERENCE: [role: string, token: string, light: string, dark: string][] = 
   ['Upcoming step ring', '--upcoming-ring', '#c9ccdc', '#4a5070'],
   ['Status text', '--status-text', '#2b2e45', '#daddf5'],
   ['Timestamps', '--timestamp', '#6a6e88', '#a9b0d6'],
-  ["Attention card ('one for you')", '--attention', '#fff8d6', '#2e2914'],
-  ['Attention card border', '--attention-border', '#f2dc6a', '#5c5124'],
+  ["Attention card ('one for you')", '--attention', '#fff8d6', '#1c2034'],
+  ['Attention card border', '--attention-border', '#f2dc6a', '#8f7c2c'],
   ['Attention card title', '--attention-title', '#5c4a00', '#ffe45c'],
   ['Attention card caption', '--attention-caption', '#5c5338', '#cfc79e'],
   ['Mark caret and bottom field', '--mark-caret', '#0e0f1a', '#2b3bff'],
@@ -180,7 +180,7 @@ const EXEMPT: Record<string, string> = {
   '--card-edge': 'a card is told apart by its fill and named by its title',
   '--brand-edge': 'a brand card is named by its title; its edge only marks it off the panel',
   '--site-edge': 'the practice form is told apart by its fill and named by its title',
-  '--attention-border': 'the card is known by its fill and its "one for you" title',
+  '--attention-border': 'under 3:1 in light, where the card is known by its fill and its title',
   '--upcoming-segment': 'progress always says its state in words',
   '--upcoming-ring': 'every step says its state in words',
   '--disabled-edge': 'an unavailable button shows no edge in dark: it reads by its fill and words',
@@ -226,6 +226,17 @@ describe('contrast, WCAG 2.2 AA', () => {
         `${foreground} on ${background} in ${theme}: ${ratio.toFixed(2)}:1, needs ${minimum}:1`,
       ).toBeGreaterThanOrEqual(minimum);
     }
+  });
+
+  it('in dark, the attention card is the panel’s navy, its gold edge showing at 3:1', () => {
+    // Yellow brought down to the dark theme's lightness is olive, so the card's fill keeps to the
+    // panel's blue and its edge carries the yellow.
+    const fill = dark.get('--attention') ?? '';
+    const [red = 0, green = 0, blue = 0] = [0, 1, 2].map((index) =>
+      Number.parseInt(fill.slice(1 + 2 * index, 3 + 2 * index), 16),
+    );
+    expect(blue).toBeGreaterThan(Math.max(red, green));
+    expect(contrast(dark.get('--attention-border') ?? '', fill)).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
   it('checks every colour token, or says why it is exempt', () => {
