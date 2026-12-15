@@ -4,6 +4,8 @@ import type { Provider } from '../../ai/provider';
 import type { ProviderRef } from '../../ai/providers';
 import type { Action, AgentElement } from '../../agent/action';
 import type { Ask } from '../../agent/loop';
+import type { Mode } from '../../agent/policy';
+import { postingAt } from '../../boards/posting';
 import { oneLine } from '../../agent/view';
 import type { RunLine } from '../../agent/words';
 import { ERRORS } from '../../errors/errors';
@@ -30,6 +32,27 @@ export const quoted = (words: string) => {
 
 /** A run the person stopped. */
 const STOPPED = 'Stopped. Nothing more will be done.';
+
+/** What a run does where it stops at the submit for the person. */
+const STOPS = 'It fills what it knows, answers the rest with your AI, and stops before submitting.';
+
+/**
+ * What "Let fillfree apply" does from the page it's under, in the mode they chose (SPEC 4.9),
+ * for the line under it: a run sends by itself only in "Submit for me", and only on an
+ * employer's board fillfree knows (`judged`); anywhere else it stops at the submit.
+ */
+export function applyCaption(mode: Mode, address: string | undefined): string {
+  switch (mode) {
+    case 'review-every-step':
+      return 'It fills what it knows, asks your OK before each step your AI takes, and stops before submitting.';
+    case 'auto-submit':
+      return address !== undefined && postingAt(address) !== undefined
+        ? 'It fills what it knows, answers the rest with your AI, and submits for you. If an answer isn’t from your profile or saved answers, it stops for you to check it first.'
+        : STOPS;
+    case 'review-before-submit':
+      return STOPS;
+  }
+}
 
 /** Ready to submit, and in "Submit for me", why it didn't go by itself, as they chose it would. */
 function readyWords(held: 'not-a-board' | 'new-words' | undefined): string {

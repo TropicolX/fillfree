@@ -1,4 +1,5 @@
 import type { PlantedInstruction } from '../../ai/planted-instructions';
+import type { Mode } from '../../agent/policy';
 import type { BankEntry, Said, StoryFields } from '../../bank/entry';
 import type { Kept } from '../../bank/kept';
 import type { Settled } from '../../bank/settle';
@@ -105,6 +106,11 @@ export interface PanelServices {
    * (`toldTo`): what they told it (SPEC 2.4). Left out, or failing, the panel says nothing of it.
    */
   told?: (company: CompanyHere, address: string) => Promise<readonly Sent[]>;
+  /**
+   * How far the agent goes by itself, as the person chose it in Settings (SPEC 4.9), for the line
+   * under "Let fillfree apply". Left out, or failing, it's the default, "Review before submit".
+   */
+  agentMode?: () => Promise<Mode>;
   /** The form in one frame of a tab, for a run. */
   formIn: (tabId: number, frame: string) => FormPage;
   /** Loads a tab again. */
@@ -489,6 +495,8 @@ export type Seen =
       noAi: NoAiHere | null;
       /** Where they've sent an application to this company before, what they told it; else none. */
       told: ToldHere | null;
+      /** The agent's mode as the person chose it when the page was looked at (SPEC 4.9). */
+      agentMode: Mode;
       /** The job's fit score against the profile in use, where its posting gives one. */
       fit?: number;
       /**

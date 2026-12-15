@@ -149,6 +149,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     noAiKept: [],
     sentBefore: [],
     toldAsked: [],
+    agentMode: 'review-before-submit',
     noAiKeepHeld: null,
     hooksHeld: null,
     sites: {},
@@ -531,6 +532,10 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         ? Promise.reject(new Error('The store can’t be read.'))
         : Promise.resolve(world.sentBefore);
     },
+    agentMode: () =>
+      world.agentMode === 'fails'
+        ? Promise.reject(new Error('The store can’t be read.'))
+        : Promise.resolve(world.agentMode),
     noAi: {
       asked: (address) => Promise.resolve(world.noAiSaid[address]),
       chosenAt: (company) => Promise.resolve(world.noAiChosen[company]),

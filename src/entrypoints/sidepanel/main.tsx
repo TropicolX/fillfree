@@ -441,6 +441,8 @@ async function start() {
     whyAt: (address) => saving.whyAt(address),
     // What they told the company before, from the tracker's records (SPEC 2.4).
     told: async (company, address) => toldTo(await records.list(), company, address),
+    // How far the agent goes by itself, for the line under "Let fillfree apply" (SPEC 4.9).
+    agentMode: () => settings.get('agentMode'),
     totals,
     pace: fillPace,
   });

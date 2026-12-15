@@ -54,6 +54,7 @@ const beside = (
   canTone: false,
   noAi: null,
   told: null,
+  agentMode: 'review-before-submit',
   changeable: false,
   changing: null,
   story: null,

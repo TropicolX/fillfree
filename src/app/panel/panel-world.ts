@@ -1,4 +1,5 @@
 import type { UsageApplication } from '../../ai/usage-log';
+import type { Mode } from '../../agent/policy';
 import type { Counted } from '../../totals/totals';
 import type { Answers } from '../../engine/plan';
 import type { BankEntry, StoryFields } from '../../bank/entry';
@@ -204,6 +205,8 @@ export interface World {
   sentBefore: Sent[] | 'fails';
   /** Each read of what they told a company: its name, and the page it was read at. */
   toldAsked: [string, string][];
+  /** How far the agent goes by itself, as Settings has it; or a failed read. */
+  agentMode: Mode | 'fails';
   /** Where a test holds a choice's keeping back: how to let each go, in the order they were made. */
   noAiKeepHeld: (() => void)[] | null;
   /** Where a test holds the reads back: how to let each go, in the order they were asked. */
