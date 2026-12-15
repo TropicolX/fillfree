@@ -370,27 +370,9 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
   // With more than one reason on a line, each starts with what it's about, so none is matched to
   // its highlight by order alone.
   const named = reasons.size > 1;
-  return (
+  // What follows the line's last word: "fixed" and "Edit", kept on its line, never one alone.
+  const tail = (
     <>
-      {parts.map(({ text, doubt, fixed, plain, landing, prose }, index) => (
-        <span key={index} className={prose ? styles['prose'] : styles['part']}>
-          {/* What was edited or added with no doubt on it had no highlight, so it keeps no
-              highlight's room, and none wipes. */}
-          <span
-            className={
-              doubt !== undefined
-                ? styles['mark']
-                : fixed && plain !== true
-                  ? `${styles['cleared'] ?? ''} ${landing ? (styles['clearing'] ?? '') : ''}`
-                  : undefined
-            }
-          >
-            {text}
-          </span>
-          {/* The dot ends the part before it, so a wrapped line never starts with one. */}
-          {index < parts.length - 1 && <span className={styles['dot']}>·</span>}
-        </span>
-      ))}
       {(entry.fixed === true || parts.some(({ fixed }) => fixed)) && (
         <Fixed
           landing={entry.landing === true || parts.some(({ landing }) => landing)}
@@ -416,6 +398,42 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
             Edit
           </AriaButton>
         )}
+    </>
+  );
+  const line = (
+    <>
+      {parts.map(({ text, doubt, fixed, plain, landing, prose }, index) => (
+        <span key={index} className={prose ? styles['prose'] : styles['part']}>
+          {/* The dot starts the part after it, in room the line's clip cuts away at a line's
+              start, so a wrapped line neither starts nor ends with one. */}
+          {index > 0 && <span className={styles['dot']}>·</span>}
+          {/* What was edited or added with no doubt on it had no highlight, so it keeps no
+              highlight's room, and none wipes. */}
+          <span
+            className={
+              doubt !== undefined
+                ? styles['mark']
+                : fixed && plain !== true
+                  ? `${styles['cleared'] ?? ''} ${landing ? (styles['clearing'] ?? '') : ''}`
+                  : undefined
+            }
+          >
+            {text}
+          </span>
+          {index === parts.length - 1 && tail}
+        </span>
+      ))}
+      {parts.length === 0 && tail}
+    </>
+  );
+  return (
+    <>
+      {/* Prose runs on from the row's edge, so only a line of parts is drawn in its dots' room. */}
+      {parts.some(({ prose }) => prose === true) ? (
+        line
+      ) : (
+        <span className={styles['line']}>{line}</span>
+      )}
       {reasons.size > 0 && (
         <span className={styles['reasons']}>
           {[...reasons].map(([doubt, field]) => (
