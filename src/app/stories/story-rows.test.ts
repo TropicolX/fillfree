@@ -28,7 +28,12 @@ describe('a kept story as the Stories page lists it', () => {
           ],
         }),
       ),
-    ).toEqual({ id: 's1', title: 'Crossed in fog', meta: 'Harbour Ferries · 2 facts', on: '' });
+    ).toEqual({
+      id: 's1',
+      title: 'Crossed in fog',
+      meta: 'Harbour Ferries\u00a0· 2 facts',
+      on: '',
+    });
     expect(
       storyRow(
         story({ label: 'Crossed in fog', facts: [{ id: 'f1', text: 'two', confirmed: true }] }),
@@ -46,7 +51,7 @@ describe('a kept story as the Stories page lists it', () => {
           private: true,
         }),
       ).meta,
-    ).toBe('Harbour Ferries · 1 fact · Private');
+    ).toBe('Harbour Ferries\u00a0· 1 fact\u00a0· Private');
     expect(storyRow(story({ private: true })).meta).toBe('Private');
   });
 
@@ -100,7 +105,7 @@ describe('a kept story as the Stories page lists it', () => {
           private: true,
         }),
       ).meta,
-    ).toBe('Harbour Ferries · 1 fact · Used in 2 applications · Private');
+    ).toBe('Harbour Ferries\u00a0· 1 fact\u00a0· Used in 2 applications\u00a0· Private');
   });
 
   it('names the common questions it’s on, the first in their order and how many more', () => {

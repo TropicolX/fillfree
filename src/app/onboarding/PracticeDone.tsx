@@ -10,6 +10,7 @@ import { PRACTICE_EMPLOYER } from './practice';
 import { secondsWords, statWords, type PracticeOutcome } from './practice-done';
 import styles from './practice-done.module.css';
 import { StepPage } from './StepPage';
+import { DOT } from '../../lib/text';
 
 /** One of practice done's numbers, rolling up, with the words that read on from it. */
 function Stat({
@@ -53,7 +54,10 @@ function Stamped({ sent }: { sent: PracticeOutcome['sent'] }) {
   return (
     <div className={styles['stamped']} aria-hidden="true">
       <div className={`${styles['sheet'] ?? ''} ${moment['up'] ?? ''}`}>
-        <span className={styles['employer']}>{PRACTICE_EMPLOYER} · Practice application</span>
+        <span className={styles['employer']}>
+          {PRACTICE_EMPLOYER}
+          {DOT}Practice application
+        </span>
         <span className={styles['job']}>{sent.job}</span>
         {sent.rows.map(({ label, value }) => (
           <span key={label} className={styles['row']}>

@@ -1,5 +1,6 @@
 import { soonWords, timeWords } from '../applications/interview-words';
 import type { Listed } from './interviews-read';
+import { DOT } from '../../lib/text';
 
 /*
  * What the Interviews head says (DESIGN 7, "The Interviews head"): how many interviews are coming
@@ -39,7 +40,7 @@ export function headSentence(
     return (
       `Next: ${application.title}${company === '' ? '' : ` at ${company}`}. ` +
       // The dot stays with the words before it, so no line starts with it.
-      `${soon === undefined ? '' : `${soon}\u00a0· `}${timeWords(interview.start, interview.end, now, locale)}.`
+      `${soon === undefined ? '' : `${soon}${DOT}`}${timeWords(interview.start, interview.end, now, locale)}.`
     );
   }
   if (unplaced === 1)

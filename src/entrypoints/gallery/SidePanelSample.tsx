@@ -4,6 +4,7 @@ import { Button } from '../../ui/components/Button';
 import { OneForYou } from '../../ui/components/OneForYou';
 import { FitScore, Progress, Steps } from '../../ui/components/Progress';
 import styles from './side-panel.module.css';
+import { DOT } from '../../lib/text';
 
 const noop = () => undefined;
 
@@ -20,9 +21,9 @@ export function SidePanelSample() {
         </header>
         <div className={styles['heading']}>
           <div className={styles['headingText']}>
-            <span className={styles['eyebrow']}>Applying · Parcel</span>
+            <span className={styles['eyebrow']}>{`Applying${DOT}Parcel`}</span>
             <h2 className={styles['title']}>Product Designer</h2>
-            <span className={styles['meta']}>Remote · via Lever</span>
+            <span className={styles['meta']}>{`Remote${DOT}via Lever`}</span>
           </div>
           <FitScore score={82} strong />
         </div>

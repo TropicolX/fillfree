@@ -3,6 +3,7 @@ import { Back } from '../Back';
 import feed from '../feed/feed.module.css';
 import { hrefOf } from '../router';
 import styles from './documents-page.module.css';
+import { DOT } from '../../lib/text';
 
 /* What a job's pages on the Documents page share: the job named, and its absence. */
 
@@ -12,7 +13,7 @@ export function JobNamed({ of, job }: { of: string; job: Job }) {
     <header className={feed['named']}>
       <span className={feed['eyebrow']}>{of}</span>
       <h2 className={feed['detailTitle']}>{job.title}</h2>
-      <p className={feed['detailMeta']}>{[job.company, job.place].filter(Boolean).join(' · ')}</p>
+      <p className={feed['detailMeta']}>{[job.company, job.place].filter(Boolean).join(DOT)}</p>
     </header>
   );
 }

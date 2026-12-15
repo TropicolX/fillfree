@@ -120,7 +120,7 @@ test('with nothing saved, “Skip the rest” is the one way on; once one is, �
   extensionId,
 }) => {
   await atAnswers(page, extensionId);
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText(/^Saved · 0 of/);
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText(/^Saved\u00a0· 0 of/);
   await expect(page.getByRole('button', { name: 'Skip the rest' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
   await page.keyboard.press('1');

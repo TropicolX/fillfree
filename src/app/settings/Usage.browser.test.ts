@@ -199,10 +199,10 @@ describe('settings’ “Usage”', () => {
     // Today's by its time; an earlier day's by its date too. A task with no words of its own
     // yet is shown as the log names it.
     expect(textsOf(latest())).toEqual([
-      '9:36 AMWrote what you’re looking for nextYour Gemini key · Answered',
-      '9:35 AMWrote what you’re looking for nextYour Gemini key · Too many requests just then',
-      'Nov 29, 9:37 AMFilled in what your resume left unclearFree AI with OpenRouter · Out of allowance',
-      'Nov 27, 9:41 AMTailor resumeYour OpenAI key, removed · The key or sign-in was refused',
+      '9:36 AMWrote what you’re looking for nextYour Gemini key\u00a0· Answered',
+      '9:35 AMWrote what you’re looking for nextYour Gemini key\u00a0· Too many requests just then',
+      'Nov 29, 9:37 AMFilled in what your resume left unclearFree AI with OpenRouter\u00a0· Out of allowance',
+      'Nov 27, 9:41 AMTailor resumeYour OpenAI key, removed\u00a0· The key or sign-in was refused',
     ]);
     // No "Show all" for a list that's all there.
     expect(section().getByRole('button').all()).toHaveLength(0);

@@ -16,6 +16,7 @@ import { Button } from '../../ui/components/Button';
 import shell from '../shell.module.css';
 import { connectionName, removedName } from './connection-name';
 import styles from './usage.module.css';
+import { DOT } from '../../lib/text';
 
 /** What went wrong with a request, in a few plain words. */
 const WENT: Readonly<Record<ProviderErrorKind, string>> = {
@@ -178,7 +179,7 @@ export function Usage({
                   <span className={styles['what']}>{taskWords(entry.task)}</span>
                   <span className={styles['detail']}>
                     {nameOf(entry.connectionId, entry.kind)}
-                    {' · '}
+                    {DOT}
                     <span
                       className={styles['went']}
                       data-outcome={entry.outcome === 'ok' ? 'ok' : 'failed'}

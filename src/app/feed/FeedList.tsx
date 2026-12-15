@@ -10,6 +10,7 @@ import type { FitScores } from './fit-scores';
 import { QueueAction } from './QueueAction';
 import styles from './feed.module.css';
 import { useWindowed } from './window';
+import { DOT } from '../../lib/text';
 
 /*
  * The feed's jobs as a list (SPEC 4.3): the job's fit against the profile in use, where
@@ -124,7 +125,7 @@ export function FeedList({
               </p>
               <p className={styles['meta']}>
                 <span className={styles['company']}>{job.company}</span>
-                {job.place !== '' && ` · ${job.place}`}
+                {job.place !== '' && `${DOT}${job.place}`}
               </p>
             </div>
             <div className={styles['ways']}>

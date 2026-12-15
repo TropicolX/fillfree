@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Button } from './Button';
 import moment from './moment.module.css';
 import styles from './log.module.css';
+import { DOT } from '../../lib/text';
 
 export type LogIcon = 'done' | 'attached' | 'writing';
 
@@ -65,7 +66,10 @@ export function ActivityLog({
           <span className={styles['text']}>
             {entry.text}
             {entry.detail !== undefined && (
-              <span className={styles['detail']}> · {entry.detail}</span>
+              <span className={styles['detail']}>
+                {DOT}
+                {entry.detail}
+              </span>
             )}
           </span>{' '}
           {folds && entry === last ? (

@@ -155,7 +155,7 @@ test('what fillfree asked their AI for is listed in settings’ “Usage” afte
   const usage = page.getByRole('region', { name: 'Usage' });
   const latest = usage.getByRole('list', { name: 'Latest requests' }).getByRole('listitem');
   const when = String.raw`\d{1,2}:\d{2}\s?[AP]M\s*`;
-  const which = String.raw`\s*Free AI with OpenRouter · Answered`;
+  const which = String.raw`\s*Free AI with OpenRouter\u00a0· Answered`;
   // Newest first: the draft just written, and before it the resume's gaps, filled as the AI
   // connected.
   await expect(latest).toHaveText([

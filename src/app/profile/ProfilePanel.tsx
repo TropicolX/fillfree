@@ -33,6 +33,7 @@ import {
 import { PointsField } from './PointsField';
 import { SkillsField } from './SkillsField';
 import styles from './profile-panel.module.css';
+import { DOT } from '../../lib/text';
 
 /**
  * One part of an entry, such as its dates: why fillfree doubts it, the doubt's field, whether the
@@ -657,7 +658,7 @@ function Row({
   return (
     <div className={styles['row']}>
       <span className={styles['label']}>
-        {count === undefined ? label : `${label} · ${String(count)}`}
+        {count === undefined ? label : `${label}${DOT}${String(count)}`}
       </span>
       <div className={chips ? styles['chips'] : styles['entries']}>
         {shown.map(({ key, parts, ...rest }) =>

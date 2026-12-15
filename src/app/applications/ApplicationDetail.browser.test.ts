@@ -233,8 +233,8 @@ describe('an application’s page', () => {
           [
             'Back to your applications',
             'Fleet Planner',
-            'Northwind Freight · Ystad, Sweden',
-            `Screening · Applied ${shortDay(SENT, NOW)}`,
+            'Northwind Freight\u00a0· Ystad, Sweden',
+            `Screening\u00a0· Applied ${shortDay(SENT, NOW)}`,
             'Move',
             'See the job',
           ].join(''),
@@ -301,7 +301,7 @@ describe('an application’s page', () => {
       .poll(() => detail('Harbour Pilot').element().textContent)
       .toMatch(
         headed(
-          `Back to your applicationsHarbour PilotScreening · Applied ${shortDay(SENT, NOW)}MoveOpen its page`,
+          `Back to your applicationsHarbour PilotScreening\u00a0· Applied ${shortDay(SENT, NOW)}MoveOpen its page`,
         ),
       );
   });
@@ -324,7 +324,7 @@ describe('an application’s page', () => {
       .poll(() => detail('Deck Officer').element().textContent)
       .toMatch(
         headed(
-          `Back to your applicationsDeck OfficerIsland LinesScreening · Applied ${shortDay(SENT, NOW)}Move`,
+          `Back to your applicationsDeck OfficerIsland LinesScreening\u00a0· Applied ${shortDay(SENT, NOW)}Move`,
         ),
       );
   });

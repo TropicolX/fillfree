@@ -343,15 +343,15 @@ describe('importing applications from a CSV', () => {
     await expect.element(picker('Left empty · 1')).toHaveTextContent('Applied');
     await expect.element(picker('Phone screen · 2')).toHaveTextContent('Screening');
     expect(firstRows()).toEqual([
-      `Deck OfficerIsland Lines · ${imported(NOW)}Screening`,
-      `PurserHarbourline · ${imported(NOW)}Applied`,
-      `StewardBrightwater Ports · ${imported(NOW)}Screening`,
+      `Deck OfficerIsland Lines\u00a0· ${imported(NOW)}Screening`,
+      `PurserHarbourline\u00a0· ${imported(NOW)}Applied`,
+      `StewardBrightwater Ports\u00a0· ${imported(NOW)}Screening`,
     ]);
 
     await userEvent.click(picker('Maybe later · 1'));
     await userEvent.click(page.getByRole('option', { name: 'Saved' }));
     await expect.element(picker('Maybe later · 1')).toHaveTextContent('Saved');
-    expect(firstRows()[1]).toBe(`PurserHarbourline · ${imported(NOW)}Saved`);
+    expect(firstRows()[1]).toBe(`PurserHarbourline\u00a0· ${imported(NOW)}Saved`);
 
     await userEvent.click(sheet().getByRole('button', { name: 'Import 4 applications' }));
     await expect.element(page.getByText('Imported 4 applications.')).toBeVisible();
@@ -468,8 +468,8 @@ describe('importing applications from a CSV', () => {
     await expect.element(picker('Company')).toHaveTextContent('Company: Island Lines');
     await expect.element(picker('Stage')).toHaveTextContent('Status: Applied');
     expect(firstRows()).toEqual([
-      `Deck OfficerIsland Lines · ${applied(new Date(2026, 11, 3, 12).getTime())}Applied`,
-      `PurserHarbourline · ${applied(new Date(2026, 11, 8, 12).getTime())}Interviewing`,
+      `Deck OfficerIsland Lines\u00a0· ${applied(new Date(2026, 11, 3, 12).getTime())}Applied`,
+      `PurserHarbourline\u00a0· ${applied(new Date(2026, 11, 8, 12).getTime())}Interviewing`,
     ]);
   });
 

@@ -31,6 +31,7 @@ import type { PostingPeople, SiteLook } from './people-reads';
 import type { WritingToThem } from './writing-to-them';
 import type { Site } from '../../research/site';
 import styles from './application.module.css';
+import { DOT } from '../../lib/text';
 
 /*
  * An application's own page (SPEC 4.11), opened from its card's title at its own address
@@ -208,7 +209,7 @@ function Head({
   onMove: (to: Stage) => void;
 }) {
   const card = cardOf(record, job);
-  const about = [card.company, job?.place.trim()].filter(Boolean).join(' · ');
+  const about = [card.company, job?.place.trim()].filter(Boolean).join(DOT);
   return (
     <>
       {about !== '' && <p className={styles['about']}>{about}</p>}
@@ -216,7 +217,7 @@ function Head({
         {!SAID_BY_THE_DAY.has(card.stage) && (
           <>
             <span className={styles['stage']}>{STAGE_NAMES[card.stage]}</span>
-            {' · '}
+            {DOT}
           </>
         )}
         {dayWords(card, now)}

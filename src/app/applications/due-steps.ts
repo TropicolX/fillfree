@@ -1,4 +1,5 @@
 import type { Card, DueBy } from './board';
+import { DOT } from '../../lib/text';
 
 /*
  * Every next step due across applications, as the Applications page lists them (SPEC 4.11;
@@ -31,4 +32,4 @@ export function dueAcross(cards: readonly Card[]): DueStep[] {
 
 /** The application a step is for, as its link says it: "Harbour Pilot · Practice Studio". */
 export const applicationWords = ({ title, company }: DueStep['application']): string =>
-  company === undefined ? title : `${title} · ${company}`;
+  company === undefined ? title : `${title}${DOT}${company}`;

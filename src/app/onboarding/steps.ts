@@ -1,3 +1,4 @@
+import { DOT } from '../../lib/text';
 /**
  * Onboarding's screens, in order (SPEC 4.1), each at its own address (`#/resume`), so the browser's
  * back button goes back a step. Screens 2 to 8 are the six numbered steps of the top bar; the
@@ -133,6 +134,6 @@ export const unfinished = (done: readonly string[]) =>
 export function stepWords(step: StepId): string | undefined {
   const found = STEPS.find(({ id }) => id === step);
   return found && 'number' in found
-    ? `Step ${String(found.number)} of ${String(NUMBERED)} · ${found.name}`
+    ? `Step ${String(found.number)} of ${String(NUMBERED)}${DOT}${found.name}`
     : undefined;
 }

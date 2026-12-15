@@ -58,7 +58,7 @@ describe('the next steps due across applications', () => {
     expect(dueAcross(cards).map(({ application }) => applicationWords(application))).toEqual([
       'Deck Officer',
       'Deck Officer',
-      'Harbour Pilot · Practice Studio',
+      'Harbour Pilot\u00a0· Practice Studio',
     ]);
   });
 
