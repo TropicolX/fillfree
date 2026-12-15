@@ -88,6 +88,28 @@ function useFirsts(setIn: SetIn): Partial<Record<TemplateId, Page>> {
   return firsts.of === setIn ? firsts.pages : {};
 }
 
+/** A profile as set in the template chosen, and each template's first page, for the picker. */
+export interface ResumeSet {
+  /** The profile set in the template chosen; none where it can't be. */
+  readonly set: SetPages | undefined;
+  readonly firsts: Partial<Record<TemplateId, Page>>;
+}
+
+/**
+ * A profile as set in a template, set again when the profile or the faces change, and each
+ * template's first page as it's set. Each template is set once for a profile, so a template chosen
+ * again is shown at once.
+ */
+export function useResumeSet(
+  profile: Profile,
+  faces: FacesByTypeface,
+  template: TemplateId,
+): ResumeSet {
+  const setIn = useMemo(() => setsOf(profile, faces), [profile, faces]);
+  const firsts = useFirsts(setIn);
+  return { set: setOrNot(setIn, template), firsts };
+}
+
 const yet = <Highlighter size="title">yet.</Highlighter>;
 
 /** What's said where a resume's PDF or Word file can't be made. */
@@ -102,6 +124,8 @@ interface ResumeViewProps {
   readonly faces: FacesByTypeface;
   /** The template it's set in. */
   readonly template: TemplateId;
+  /** The profile as set in it, from `useResumeSet`. */
+  readonly typeset: ResumeSet;
   readonly onTemplate: (template: TemplateId) => void;
   readonly save: (name: string, bytes: Uint8Array, type: string) => void;
   readonly openProfile: (profileId: string) => void;
@@ -116,13 +140,11 @@ export function ResumeView({
   profile,
   faces,
   template,
+  typeset: { set, firsts },
   onTemplate,
   save,
   openProfile,
 }: ResumeViewProps) {
-  const setIn = useMemo(() => setsOf(profile, faces), [profile, faces]);
-  const firsts = useFirsts(setIn);
-  const set = setOrNot(setIn, template);
   const picker = (first?: Page) => (
     <TemplatePicker
       chosen={template}

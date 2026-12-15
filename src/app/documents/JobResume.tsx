@@ -19,7 +19,7 @@ import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
 import { Back } from '../Back';
 import { JobGone, JobNamed } from './JobHeader';
-import { ResumeView } from './ResumeView';
+import { ResumeView, useResumeSet } from './ResumeView';
 import { TailoringAsk } from './TailoringAsk';
 import { TailoringChanges } from './TailoringChanges';
 
@@ -326,6 +326,7 @@ function ThisJobsResume({
       ),
     [profile, tailoring, on],
   );
+  const typeset = useResumeSet(resume, faces, template);
   return (
     <section className={styles['resume']} aria-labelledby="this-jobs-resume">
       <h2 id="this-jobs-resume" className={styles['heading']}>
@@ -335,6 +336,7 @@ function ThisJobsResume({
         profile={resume}
         faces={faces}
         template={template}
+        typeset={typeset}
         onTemplate={onTemplate}
         save={save}
         openProfile={openProfile}
