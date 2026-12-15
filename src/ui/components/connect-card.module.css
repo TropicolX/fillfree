@@ -86,10 +86,12 @@
 }
 
 /* As big as the card's line, since what happens to what's sent is its weightiest fact. Wrapped
-   plainly: balancing its lines would split a sentence from the link after it. */
+   plainly, not balanced as the page's short text is: its link keeps together, so balancing split
+   the sentence before it to even the lines. */
 .note {
   color: var(--panel-muted);
   font: var(--type-choice-line);
+  text-wrap: wrap;
 }
 
 .note a {

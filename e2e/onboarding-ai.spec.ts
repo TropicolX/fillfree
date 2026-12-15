@@ -137,6 +137,46 @@ test('"How this works" says where free requests go, and folds away again', async
   await expect(more).toHaveAttribute('aria-expanded', 'false');
 });
 
+/** The lines some words of a card take, by where each line's part of them starts. */
+const linesTaken = (page: Page, title: string, words: string) =>
+  card(page, title).evaluate((element, words) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(words) ?? -1;
+      if (at < 0) continue;
+      const said = document.createRange();
+      said.setStart(node, at);
+      said.setEnd(node, at + words.length);
+      return new Set([...said.getClientRects()].map((line) => Math.round(line.top))).size;
+    }
+    throw new Error(`Nothing in the card says ${words}.`);
+  }, words);
+
+test('a card’s note keeps its sentence whole, its “How this works” after it', async ({
+  page,
+  extensionId,
+}) => {
+  // The step's first view, OpenRouter's card a third of the row.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openAiStep(page, extensionId);
+  const sentence = 'Free models may keep what you send.';
+  expect(await linesTaken(page, 'Free AI with OpenRouter', sentence)).toBe(1);
+
+  // Connected, and the window narrower, the note half the card.
+  await page.setViewportSize({ width: 760, height: 900 });
+  await putSetting(page, 'aiConnections', [
+    {
+      id: 'openrouter-free',
+      kind: 'openrouter',
+      model: 'heron/lark-70b:free',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
+    },
+  ]);
+  await page.reload();
+  await expect(card(page, 'Free AI with OpenRouter')).toContainText('using its free models');
+  expect(await linesTaken(page, 'Free AI with OpenRouter', sentence)).toBe(1);
+});
+
 test('connects OpenRouter in place: its page in a tab, the key kept, a free model answering', async ({
   page,
   context,
