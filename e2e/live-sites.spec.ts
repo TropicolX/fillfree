@@ -34,6 +34,21 @@ async function panelSays(panel: Page) {
 }
 
 /**
+ * Whether the panel shows another card. Between cards it may read the next question's choices
+ * from the page with no card shown ("Reading its choices…"), so none counts only once it has
+ * shown neither for a moment.
+ */
+async function nextCard(panel: Page): Promise<boolean> {
+  const reading = panel.getByText(/^Reading (?:its choices|the next question)…$/);
+  for (let quiet = 0, looked = 0; quiet < 3 && looked < 120; looked += 1) {
+    if ((await cardIn(panel).count()) > 0) return true;
+    quiet = (await reading.count()) > 0 ? 0 : quiet + 1;
+    await panel.waitForTimeout(500);
+  }
+  return false;
+}
+
+/**
  * Each card the panel asks, in turn, as the made-up person would: a capture card passed to its
  * question's own card, a draft from the resume asked for where that card offers one, a draft in
  * the box filled in, and any other card skipped. Says what it did with each, and what's left to
@@ -42,7 +57,7 @@ async function panelSays(panel: Page) {
 async function answerCards(panel: Page) {
   const asked: { question: string; did: 'filled in' | 'skipped' | 'stopped' }[] = [];
   const card = cardIn(panel);
-  for (let each = 0; each < 40 && (await card.count()) > 0; each += 1) {
+  for (let each = 0; each < 40 && (await nextCard(panel)); each += 1) {
     const question = (await card.getByRole('heading').first().textContent()) ?? '';
     const typeIt = card.getByRole('button', { name: 'I’ll type it myself' });
     if (await typeIt.isVisible()) {
