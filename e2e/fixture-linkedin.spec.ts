@@ -77,6 +77,18 @@ test.describe('fillfree on the LinkedIn stand-in', () => {
     // The account filled the name and the email; the phone and its country code are the
     // profile's.
     await expect(runStatus(panel)).toHaveText('Ready to fill 2 of 5 fields.');
+    // What goes in, before "Fill it", and nothing of fillfree's in the dialog until it's pressed.
+    const proposed = panel.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
+    await expect(proposed).toHaveCount(2);
+    await expect(proposed).toContainText([
+      /^Phone country code.*United States \(\+1\)$/,
+      /^Mobile phone number.*\+1 555 0100 200$/,
+    ]);
+    expect(await held(job)).toEqual({
+      firstName: 'Alex',
+      lastName: 'Rivera',
+      email: 'alex.rivera@example.com',
+    });
     await panel.getByRole('button', { name: 'Fill it' }).click();
     await expect(runStatus(panel)).toHaveText('Filled 2 of 5 fields. Check it before you go on.');
     expect(await held(job)).toMatchObject({

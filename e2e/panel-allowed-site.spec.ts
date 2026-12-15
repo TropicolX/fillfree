@@ -29,8 +29,19 @@ test.describe('on a site the person allowed', () => {
     );
     const run = panel.getByRole('status').filter({ hasText: /^(Ready to fill|Filled)/ });
     await expect(run).toHaveText('Ready to fill 5 of 7 fields.');
+    // What goes in, before "Fill it": a row for each of the five, by the form's question.
+    const proposed = panel.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
+    await expect(proposed).toHaveCount(5);
+    await expect(proposed).toContainText([
+      /^First name.*Alex$/,
+      /^Last name.*Rivera$/,
+      /^Email.*alex\.rivera@example\.com$/,
+      /^Phone.*\+1 555 0100 200$/,
+      /^Your CV.*alex-rivera\.pdf$/,
+    ]);
     // Nothing goes in before the person says.
     await expect(job.getByLabel('First name')).toHaveValue('');
+    expect((await siteSaw(job)).state).toEqual({});
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
 
