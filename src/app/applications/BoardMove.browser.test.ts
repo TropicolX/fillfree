@@ -113,6 +113,27 @@ describe('moving a card on the board', () => {
     await expect.element(moved).not.toHaveAttribute('data-focus-visible');
   });
 
+  it('opens its menu under the card, lined up with the end of its link, not the window’s edge', async () => {
+    await page.viewport(1024, 768);
+    try {
+      await board();
+      // A card in the second column, as on the page there's room on the menu's left for it.
+      const link = page.getByRole('button', { name: 'Move: Fleet Planner' });
+      await link.click();
+      const menu = page.getByRole('menu', { name: 'Move: Fleet Planner' });
+      await expect.element(menu).toBeVisible();
+
+      const panel = menu.element().closest('[data-placement]');
+      expect(panel?.getAttribute('data-placement')).toBe('bottom');
+      const under = panel?.getBoundingClientRect();
+      const from = link.element().getBoundingClientRect();
+      expect(Math.abs((under?.right ?? 0) - from.right)).toBeLessThanOrEqual(1);
+      expect(under?.top ?? 0).toBeGreaterThanOrEqual(from.bottom);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('puts it back where and as it was with Undo, and focus follows the card back', async () => {
     const { records, pilot } = await board();
     await page.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
