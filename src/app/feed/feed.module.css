@@ -20,6 +20,11 @@
   font: var(--type-body);
 }
 
+/* The list's order, at the count line's end. */
+.order {
+  margin-inline-start: auto;
+}
+
 /* Rows of one height, placed where they'd be, so only those near the screen are drawn. */
 .list {
   position: relative;
