@@ -56,21 +56,28 @@
 }
 
 .primary {
+  --own-fill: var(--primary);
+  --own-ink: var(--on-primary);
+
   height: var(--button-primary-height);
   padding: 0 var(--space-6);
-  background: var(--primary);
-  color: var(--on-primary);
+  background: var(--own-fill);
+  color: var(--own-ink);
   font: var(--type-button-primary);
   letter-spacing: var(--type-button-tracking);
 }
 
 .secondary,
 .stop {
+  --own-edge: var(--control-border);
+  --own-fill: var(--panel);
+  --own-ink: var(--panel-text);
+
   height: var(--target);
   padding: 0 var(--space-4);
-  border: var(--border-control) solid var(--control-border);
-  background: var(--panel);
-  color: var(--panel-text);
+  border: var(--border-control) solid var(--own-edge);
+  background: var(--own-fill);
+  color: var(--own-ink);
   font: var(--type-button);
 }
 
@@ -78,13 +85,17 @@
    answers share a row at equal widths, as in the reference. A longer one takes a row of its own and
    wraps its words, so no answer leaves the card. */
 .answer {
+  --own-edge: var(--attention-border);
+  --own-fill: var(--panel);
+  --own-ink: var(--panel-text);
+
   flex: 1 1 calc(50% - var(--space-1));
   min-width: fit-content;
   min-height: var(--target);
   padding: var(--space-2-5) var(--space-4);
-  border: var(--border-control) solid var(--attention-border);
-  background: var(--panel);
-  color: var(--panel-text);
+  border: var(--border-control) solid var(--own-edge);
+  background: var(--own-fill);
+  color: var(--own-ink);
   font: var(--type-button);
   text-align: center;
   white-space: normal;
@@ -92,10 +103,13 @@
 
 /* The call to action on a brand ground; the ground's data-surface="brand" turns its focus ring yellow. */
 .cta {
+  --own-fill: var(--brand-cta);
+  --own-ink: var(--on-brand-cta);
+
   height: var(--cta-height);
   padding: 0 var(--space-7);
-  background: var(--brand-cta);
-  color: var(--on-brand-cta);
+  background: var(--own-fill);
+  color: var(--own-ink);
   font: var(--type-cta);
   letter-spacing: var(--type-button-tracking);
 }
@@ -170,11 +184,17 @@
   outline-offset: var(--focus-offset);
 }
 
-/* Unavailable reads like a step not reached yet, not like a faded colour. */
+/*
+ * Unavailable, a button keeps its own look, faded, so a card's "Fill it in" reads as itself not
+ * ready yet rather than as a third kind of button. In dark a faded yellow turns khaki, so there the
+ * tokens give it the colours of a step not reached yet, unfaded (`--disabled-fill` and the rest,
+ * unset in light). Each kind of button names its own colours (`--own-fill` and the rest) for it.
+ */
 .button[data-disabled] {
-  border-color: transparent;
-  background: var(--upcoming-segment);
-  color: var(--panel-muted);
+  border-color: var(--disabled-edge, var(--own-edge, transparent));
+  background: var(--disabled-fill, var(--own-fill));
+  color: var(--disabled-ink, var(--own-ink));
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 
@@ -188,16 +208,24 @@
   text-decoration: none;
 }
 
+.link[data-disabled] {
+  color: var(--panel-muted);
+  opacity: 1;
+}
+
 [data-surface='brand'] .link[data-disabled] {
   color: var(--brand-muted);
 }
 
 /* OpenAI's sign-in button: its own black or white, with its logo, as its guidelines ask. */
 .chatgpt {
+  --own-fill: var(--chatgpt-button);
+  --own-ink: var(--on-chatgpt-button);
+
   height: var(--target);
   padding: 0 var(--space-5);
-  background: var(--chatgpt-button);
-  color: var(--on-chatgpt-button);
+  background: var(--own-fill);
+  color: var(--own-ink);
   font: var(--type-button);
 }
 
