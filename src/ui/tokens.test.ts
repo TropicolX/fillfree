@@ -136,6 +136,7 @@ const PAIRS: [string, string, number][] = [
     ['--timestamp', ground, TEXT],
     ['--accent', ground, TEXT],
     ['--error-text', ground, TEXT],
+    ['--destructive', ground, TEXT],
     ['--input-border', ground, NON_TEXT],
     ['--focus', ground, NON_TEXT],
     ['--done', ground, NON_TEXT],
@@ -143,6 +144,7 @@ const PAIRS: [string, string, number][] = [
     ['--stop', ground, NON_TEXT],
   ]),
   ['--on-primary', '--primary', TEXT],
+  ['--on-destructive', '--destructive', TEXT],
   ['--on-accent', '--accent', TEXT],
   // A company's initials on its tile in the feed.
   ['--accent', '--upcoming-segment', TEXT],

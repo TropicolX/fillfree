@@ -83,6 +83,16 @@ const download = () => page.getByRole('button', { name: 'Download a backup' });
 
 const deleting = () => page.getByRole('dialog', { name: 'Delete all your data?' });
 
+/** A token's colour as the page computes it. */
+function token(name: string) {
+  const probe = document.createElement('i');
+  probe.style.color = `var(${name})`;
+  document.body.append(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+}
+
 describe('settings’ “Your data”', () => {
   it('asks before deleting everything, offering a backup first, and starts again once it’s all gone', async () => {
     const { saved, wiped } = show();
@@ -99,6 +109,31 @@ describe('settings’ “Your data”', () => {
     await deleting().getByRole('button', { name: 'Delete everything' }).click();
 
     await expect.poll(() => wiped).toEqual({ times: 1, startedOver: 1 });
+  });
+
+  it('marks the presses that delete or replace their data for good in red, and no others', async () => {
+    show();
+    const colour = (button: ReturnType<typeof page.getByRole>) =>
+      getComputedStyle(button.element());
+    const red = token('--destructive');
+    expect(colour(page.getByRole('button', { name: 'Delete all my data' })).color).toBe(red);
+    expect(colour(page.getByRole('button', { name: 'Choose a backup' })).color).not.toBe(red);
+    expect(colour(download()).color).not.toBe(red);
+
+    await page.getByRole('button', { name: 'Delete all my data' }).click();
+    const yes = deleting().getByRole('button', { name: 'Delete everything' });
+    await expect.element(yes).toBeVisible();
+    expect(colour(yes).backgroundColor).toBe(red);
+    expect(colour(deleting().getByRole('button', { name: 'Download a backup' })).color).not.toBe(
+      red,
+    );
+    await userEvent.click(deleting().getByRole('button', { name: 'Cancel' }));
+    await expect.element(deleting()).not.toBeInTheDocument();
+
+    await chooseFile(JSON.stringify(FILE));
+    const replace = dialog().getByRole('button', { name: 'Replace everything' });
+    await expect.element(replace).toBeVisible();
+    expect(colour(replace).backgroundColor).toBe(red);
   });
 
   it('deletes nothing where the person cancels', async () => {

@@ -22,6 +22,11 @@ export type ButtonVariant =
 
 export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style' | 'children'> {
   variant: ButtonVariant;
+  /**
+   * It deletes what can't come back, after asking: a secondary one's words and edge in the
+   * destructive red, a primary one's fill.
+   */
+  destructive?: boolean;
   children: ReactNode;
   /** For moving focus to it after something the person did, such as connecting. */
   ref?: Ref<HTMLButtonElement>;
@@ -62,12 +67,18 @@ function useSaidWithButton(id: string, named: boolean) {
 
 /** A pill button. React Aria gives it hover, press and keyboard focus states that behave the same
  * for mouse, touch and keyboard. */
-export function Button({ variant, children, id, ...props }: ButtonProps) {
+export function Button({ variant, destructive = false, children, id, ...props }: ButtonProps) {
   const own = useId();
   const buttonId = id ?? own;
   useSaidWithButton(buttonId, props['aria-labelledby'] !== undefined);
   return (
-    <AriaButton {...props} id={buttonId} className={[styles['button'], styles[variant]].join(' ')}>
+    <AriaButton
+      {...props}
+      id={buttonId}
+      className={[styles['button'], styles[variant], destructive ? styles['destructive'] : '']
+        .join(' ')
+        .trim()}
+    >
       {variant === 'stop' && (
         <svg className={styles['stopMark']} viewBox="0 0 12 12" aria-hidden="true">
           <rect x="1" y="1" width="10" height="10" rx="3" />
