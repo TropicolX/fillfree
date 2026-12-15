@@ -1,22 +1,28 @@
 import { createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import '../ui/tokens.css';
 import '../ui/base.css';
 import { ErrorCode, ShownAt } from '../errors/Failure';
 import { expectReportIt } from '../errors/report-it.fixture';
+import type { Live } from './live';
 import type { NewJobs } from './new-jobs';
 import { PageBody, PageHead } from './PageHead';
 import { ROUTES, type Route } from './router';
 import { Shell } from './Shell';
+import type { Waiting } from './waiting';
 
-/* The dashboard's rail, with the feed's new jobs counted beside "Jobs" (SPEC 4.3). */
+/*
+ * The dashboard's rail, with the feed's new jobs counted beside "Jobs" (SPEC 4.3), and what's
+ * waiting beside "Applications" and "Interviews" (DESIGN 7, "The rail").
+ */
 
 let root: Root | undefined;
 
 afterEach(() => {
+  vi.useRealTimers();
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -52,7 +58,30 @@ function Coded() {
   return createElement(ErrorCode, { error: { code: 'E507' }, ...useContext(ShownAt) });
 }
 
-function show(fresh: NewJobs, at: Route = 'applications', coded = false) {
+/** What's waiting as the rail hears of it, and a way to change it. */
+function waitingFor(start: Waiting) {
+  let waiting = start;
+  const listeners = new Set<() => void>();
+  const read: Live<Waiting> = {
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    value: () => waiting,
+  };
+  const set = (next: Waiting) => {
+    waiting = next;
+    for (const each of listeners) each();
+  };
+  return { read, set };
+}
+
+function show(
+  fresh: NewJobs,
+  at: Route = 'applications',
+  coded = false,
+  more: { waiting?: Live<Waiting>; clock?: () => number } = {},
+) {
   location.hash = `#/${at}`;
   const pages = Object.fromEntries(
     ROUTES.map((each) => [each, coded ? createElement(Coded) : null]),
@@ -62,7 +91,7 @@ function show(fresh: NewJobs, at: Route = 'applications', coded = false) {
   const shown = createRoot(host);
   root = shown;
   flushSync(() => {
-    shown.render(createElement(Shell, { pages, fresh }));
+    shown.render(createElement(Shell, { pages, fresh, ...more }));
   });
 }
 
@@ -92,6 +121,60 @@ describe('the rail’s new jobs', () => {
     show(fresh, 'jobs');
 
     await expect.element(jobs()).toHaveAccessibleName('Jobs');
+  });
+});
+
+describe('what’s waiting, counted in the rail', () => {
+  const HOUR = 3_600_000;
+  /** Noon on 15 December, in the device's own time, as the days steps are due by are. */
+  const NOON = new Date(2026, 11, 15, 12).getTime();
+  const link = (name: string) =>
+    page.getByRole('navigation').getByRole('link', { name: new RegExp(`^${name}`) });
+  const countOf = (name: string) => () => link(name).element().firstElementChild?.textContent;
+
+  it('counts the next steps due today or before beside “Applications”, on its page too', async () => {
+    const { read, set } = waitingFor({
+      due: ['2026-12-01', '2026-12-15', '2026-12-16'],
+      ends: [],
+    });
+    show(counting(0).fresh, 'applications', false, { waiting: read, clock: () => NOON });
+
+    await expect.element(link('Applications')).toHaveAccessibleName('Applications 2 steps due');
+    await expect.poll(countOf('Applications')).toBe('2');
+    expect(link('Applications').element().getAttribute('aria-current')).toBe('page');
+    await expect.element(link('Interviews')).toHaveAccessibleName('Interviews');
+    set({ due: ['2026-12-15', '2026-12-20'], ends: [] });
+    await expect.element(link('Applications')).toHaveAccessibleName('Applications 1 step due');
+    set({ due: ['2026-12-20'], ends: [] });
+    await expect.element(link('Applications')).toHaveAccessibleName('Applications');
+    expect(link('Applications').element().textContent).toBe('Applications');
+  });
+
+  it('counts the interviews not over yet beside “Interviews”, on its page too', async () => {
+    const { read } = waitingFor({
+      due: [],
+      ends: [NOON - HOUR, NOON + HOUR, NOON + 72 * HOUR],
+    });
+    show(counting(0).fresh, 'interviews', false, { waiting: read, clock: () => NOON });
+
+    await expect.element(link('Interviews')).toHaveAccessibleName('Interviews 2 coming up');
+    await expect.poll(countOf('Interviews')).toBe('2');
+    await expect.element(link('Applications')).toHaveAccessibleName('Applications');
+  });
+
+  it('looks at the clock each minute: a step falls due at midnight, an interview goes as it ends', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let now = new Date(2026, 11, 15, 23, 59, 30).getTime();
+    const { read } = waitingFor({ due: ['2026-12-16'], ends: [now + 40_000] });
+    show(counting(0).fresh, 'jobs', false, { waiting: read, clock: () => now });
+    await expect.element(link('Interviews')).toHaveAccessibleName('Interviews 1 coming up');
+    await expect.element(link('Applications')).toHaveAccessibleName('Applications');
+
+    now += 60_000;
+    vi.advanceTimersByTime(60_000);
+
+    await expect.element(link('Applications')).toHaveAccessibleName('Applications 1 step due');
+    await expect.element(link('Interviews')).toHaveAccessibleName('Interviews');
   });
 });
 

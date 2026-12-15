@@ -11,11 +11,13 @@ import { AskCard } from '../asks/AskCard';
 import type { RailAsk } from '../asks/rail-ask';
 import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
+import type { Live } from './live';
 import type { NewJobs } from './new-jobs';
 import { PageFrameContext, type PageFrame } from './PageHead';
 import { SHOWN_ON, TITLES } from './pages';
 import { hrefOf, RAIL, useRoute, type Route } from './router';
 import styles from './shell.module.css';
+import { NOTHING, useWaiting, type Waiting } from './waiting';
 
 /**
  * The dashboard (DESIGN.md section 7): a left rail on the canvas, with the logo and the pages, and
@@ -23,6 +25,9 @@ import styles from './shell.module.css';
  */
 /** No new jobs, for a dashboard that counts none. */
 const NONE: NewJobs = { subscribe: () => () => undefined, count: () => 0, seen: () => undefined };
+
+/** Nothing waiting, for a dashboard that counts none on Applications and Interviews. */
+const NONE_WAITING: Live<Waiting> = { subscribe: () => () => undefined, value: () => NOTHING };
 
 /**
  * The pages that draw their own head on the brand ground and their body under it (DESIGN 7, "The
@@ -37,18 +42,32 @@ export function Shell({
   pages,
   notice,
   fresh = NONE,
+  waiting = NONE_WAITING,
+  clock = Date.now,
   ask,
 }: {
   pages: Readonly<Record<Route, ReactNode>>;
   notice?: ReactNode;
   /** The feed's new jobs, counted beside "Jobs" until the person looks at them (SPEC 4.3). */
   fresh?: NewJobs;
+  /** What's waiting on Applications and Interviews, counted beside them (DESIGN 7, "The rail"). */
+  waiting?: Live<Waiting>;
+  /** The time now, as what's waiting is counted against it. */
+  clock?: () => number;
   /** The ask fillfree makes for itself, under the pages, where one is due (SPEC 4.16). */
   ask?: RailAsk;
 }) {
   const route = useRoute();
-  // Not counted on the feed itself: the feed's page shows what's new, and marks it seen.
   const newJobs = useSyncExternalStore(fresh.subscribe, fresh.count);
+  const { due, coming } = useWaiting(waiting, clock);
+  // Each page's count, and what it says to screen readers after its number. New jobs aren't
+  // counted on the feed itself, whose page shows what's new and marks it seen; what's waiting is
+  // counted on its own page too, as looking at it leaves it waiting.
+  const counted: Partial<Record<Route, readonly [number, string]>> = {
+    jobs: [route === 'jobs' ? 0 : newJobs, 'new'],
+    applications: [due, due === 1 ? 'step due' : 'steps due'],
+    interviews: [coming, 'coming up'],
+  };
   const heading = useRef<HTMLHeadingElement>(null);
   const opened = useRef(false);
 
@@ -103,7 +122,7 @@ export function Shell({
           <PanelLogo />
           <ul className={styles['links']}>
             {RAIL.map((page) => {
-              const count = page === 'jobs' && route !== 'jobs' ? newJobs : 0;
+              const [count, said] = counted[page] ?? [0, ''];
               return (
                 <li key={page}>
                   <a
@@ -113,11 +132,12 @@ export function Shell({
                   >
                     {TITLES[page]}
                     {/* Named from what it shows, count and all, so a voice press of the
-                        words on screen finds it (WCAG 2.5.3): "Jobs 12 new", "Jobs 99+ new". */}
+                        words on screen finds it (WCAG 2.5.3): "Jobs 12 new", "Jobs 99+ new",
+                        "Applications 2 steps due", "Interviews 1 coming up". */}
                     {count > 0 && (
                       <>
                         <span className={styles['count']}>{shownCount(count)}</span>
-                        <VisuallyHidden elementType="span">new</VisuallyHidden>
+                        <VisuallyHidden elementType="span">{said}</VisuallyHidden>
                       </>
                     )}
                   </a>
