@@ -57,34 +57,37 @@ export function FilterPill<T extends string>({
         </SelectValue>
         <Chevron />
       </AriaButton>
-      <Popover className={styles['popover']} placement="bottom start" maxHeight={LIST_HEIGHT}>
-        <ListBox className={select['list']} items={items}>
-          {(option) => (
-            <ListBoxItem id={option.id} className={select['item']} textValue={option.label}>
-              {({ isSelected }) => (
-                <>
-                  <span className={select['itemLabel']}>{option.label}</span>
-                  {isSelected && (
-                    <svg
-                      className={select['check']}
-                      viewBox="0 0 24 24"
-                      strokeWidth="2.5"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M5 12.5l4.5 4.5L19 7.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  )}
-                </>
-              )}
-            </ListBoxItem>
-          )}
-        </ListBox>
-      </Popover>
+      <PillList items={items} />
     </Select>
+  );
+}
+
+/** A pill's floating list, under it, the chosen choice bold with a check. */
+export function PillList({ items }: { items: readonly { id: string; label: string }[] }) {
+  return (
+    <Popover className={styles['popover']} placement="bottom start" maxHeight={LIST_HEIGHT}>
+      <ListBox className={select['list']} items={items}>
+        {(option) => (
+          <ListBoxItem id={option.id} className={select['item']} textValue={option.label}>
+            {({ isSelected }) => (
+              <>
+                <span className={select['itemLabel']}>{option.label}</span>
+                {isSelected && (
+                  <svg
+                    className={select['check']}
+                    viewBox="0 0 24 24"
+                    strokeWidth="2.5"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </>
+            )}
+          </ListBoxItem>
+        )}
+      </ListBox>
+    </Popover>
   );
 }
 

@@ -1418,3 +1418,151 @@ describe('the feed’s rows', () => {
     expect(location.hash).toBe('#/jobs/j2');
   });
 });
+
+describe('the feed’s order', () => {
+  beforeEach(() => {
+    history.replaceState(null, '', '#/jobs');
+  });
+
+  /** Each posting line, and the fit it scores. */
+  const SCORED = new Map([
+    ['Deck watch', 95],
+    ['Tidal modelling', 82],
+    ['Sonar mapping', 54],
+    ['Cargo stowage', 31],
+  ]);
+
+  /**
+   * Jobs newest first, as read, with fits of 31, 82, none (no posting), 54 and 82; the first and
+   * fourth at Harbour Ferries. Best fit first, they're 2, 5, 4, 1, 3.
+   */
+  const five = () => [
+    job(1, 500, { company: 'Harbour Ferries' }),
+    job(2, 400),
+    job(3, 300),
+    job(4, 200, { company: 'Harbour Ferries' }),
+    job(5, 100),
+  ];
+  const LINES: Readonly<Record<string, string>> = {
+    j1: 'Cargo stowage',
+    j2: 'Tidal modelling',
+    j4: 'Sonar mapping',
+    j5: 'Tidal modelling',
+    j6: 'Deck watch',
+    j7: 'Cargo stowage',
+  };
+
+  /** The fit against a profile, its postings read once `gate` lets them through. */
+  const fitting = (gate: Promise<void> = Promise.resolve()) => ({
+    ...NO_FIT,
+    fitAgainst: () =>
+      Promise.resolve<FitInUse>({
+        of: (asks) => {
+          const said = JSON.stringify(asks).toLowerCase();
+          const line = [...SCORED.keys()].find((each) => said.includes(each.toLowerCase()));
+          return { score: SCORED.get(line ?? '') ?? 0, fits: [], gaps: [], words: [] };
+        },
+      }),
+    postings: async (ids: readonly string[]) => {
+      await gate;
+      return ids.map((id): KeptPosting | undefined => {
+        const line = LINES[id];
+        return line === undefined
+          ? undefined
+          : {
+              jobId: id,
+              from: `remote-ok|${id}`,
+              stamp: '0'.repeat(64),
+              parts: [{ headings: ['Requirements'], lines: [line] }],
+            };
+      });
+    },
+  });
+
+  const order = () => page.getByRole('button', { name: /first/ });
+  /** The rows' titles, in the list's order. */
+  const titles = () =>
+    [...document.querySelectorAll('ol[aria-label="Jobs"] li p:first-child a')].map(
+      (title) => title.textContent,
+    );
+  const numbers = (...each: number[]) => each.map((at) => `Fleet Planner ${String(at)}`);
+
+  it('offers "Best fit first" only where there’s a profile to measure', async () => {
+    show(() => Promise.resolve(five()));
+    await expect.element(rows()).toHaveLength(5);
+    await expect.element(order()).not.toBeInTheDocument();
+    root?.unmount();
+
+    show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
+    await expect.element(order()).toHaveTextContent('Newest first');
+    expect(titles()).toEqual(numbers(1, 2, 3, 4, 5));
+  });
+
+  it('puts the best fits first at a press, equal ones and those with none newest first, kept in the address', async () => {
+    show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
+    await expect.element(order()).toBeVisible();
+
+    await userEvent.click(order());
+    await userEvent.click(page.getByRole('option', { name: 'Best fit first' }));
+    await expect.element(order()).toHaveTextContent('Best fit first');
+    expect(titles()).toEqual(numbers(2, 5, 4, 1, 3));
+    expect(location.hash).toBe('#/jobs?order=fit');
+
+    // A search keeps the order, and so does a job opened from it and closed.
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'harbour');
+    await expect.poll(titles).toEqual(numbers(4, 1));
+    expect(location.hash).toBe('#/jobs?role=harbour&order=fit');
+    await userEvent.click(page.getByRole('link', { name: 'Fleet Planner 4' }));
+    expect(location.hash).toBe('#/jobs/j4?role=harbour&order=fit');
+    await userEvent.click(page.getByRole('link', { name: 'Back to jobs' }));
+    await expect.poll(titles).toEqual(numbers(4, 1));
+    expect(location.hash).toBe('#/jobs?role=harbour&order=fit');
+
+    await userEvent.click(order());
+    await userEvent.click(page.getByRole('option', { name: 'Newest first' }));
+    await expect.poll(titles).toEqual(numbers(1, 4));
+    expect(location.hash).toBe('#/jobs?role=harbour');
+  });
+
+  it('opens with the order its address holds, the rows held in place until every fit is in', async () => {
+    history.replaceState(null, '', '#/jobs?order=fit');
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => {
+      open = done;
+    });
+    show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting(gate));
+
+    await expect.element(order()).toHaveTextContent('Best fit first');
+    await expect
+      .element(page.getByLabelText('Putting the best fits first'))
+      .toHaveAttribute('aria-busy', 'true');
+    expect(titles()).toEqual([]);
+
+    open();
+    await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
+    await expect
+      .element(page.getByLabelText('Putting the best fits first'))
+      .not.toBeInTheDocument();
+  });
+
+  it('puts new jobs in their place by fit once they’re shown', async () => {
+    history.replaceState(null, '', '#/jobs?order=fit');
+    let kept = five();
+    const { arrive } = show(
+      () => Promise.resolve(kept),
+      0,
+      undefined,
+      undefined,
+      undefined,
+      fitting(),
+    );
+    await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
+
+    // One fits best of all; the other as well as the first, and is newer.
+    kept = [job(7, 700), job(6, 600), ...kept];
+    arrive(2);
+    await userEvent.click(page.getByRole('button', { name: 'Show 2 new jobs' }));
+
+    await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 7, 1, 3));
+  });
+});

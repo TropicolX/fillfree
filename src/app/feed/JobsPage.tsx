@@ -31,21 +31,24 @@ import { PageBody, PageHead } from '../PageHead';
 import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
+import { useFitOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { JobDetail } from './JobDetail';
 import { JobsHead } from './JobsHead';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
+import { OrderPill } from './OrderPill';
 import { OtherBoards } from './OtherBoards';
 import { SaveSearch } from './SaveSearch';
-import { jobsAddress, useSearchAddress } from './search-address';
+import { jobsAddress, useJobsAddress } from './search-address';
 import { SearchBar } from './SearchBar';
 import { isWide, useWide } from './wide';
 
 /*
- * The feed's page (SPEC 4.3): every job fillfree keeps, newest first. It's read once
- * as the page opens, and again only at the person's word, so the list never moves under them
- * while the background's refresh keeps more: "Show 3 new jobs" brings those in. Opening it is
- * looking at the feed, so the rail's count goes, and what's new since the last look says so.
+ * The feed's page (SPEC 4.3): every job fillfree keeps, newest first or best fit first. It's
+ * read once as the page opens, and again only at the person's word, so the list never moves
+ * under them while the background's refresh keeps more: "Show 3 new jobs" brings those in.
+ * Opening it is looking at the feed, so the rail's count goes, and what's new since the last
+ * look says so.
  * Over the list, its search: the list shows what it finds, and the count line how many of all.
  */
 
@@ -136,6 +139,20 @@ type Shown =
       country?: string | undefined;
     };
 
+/** Rows held in their place while the jobs, or their order, come in, `waiting` said of them. */
+function Rows({ waiting }: { waiting: string }) {
+  return (
+    <div className={styles['loading']} aria-busy="true" aria-label={waiting}>
+      {[0, 1, 2].map((each) => (
+        <div key={each} className={styles['skeletonRow']}>
+          <Skeleton type="body" width="long" />
+          <Skeleton type="small" width="medium" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function JobsPage({
   jobs,
   seenAt,
@@ -155,7 +172,7 @@ export function JobsPage({
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
-  const [search, setSearch] = useSearchAddress();
+  const { search, order, setSearch, setOrder } = useJobsAddress();
   const searching = isSet(search);
   const all = shown.is === 'shown' ? shown.jobs : NONE;
   const readAt = shown.is === 'shown' ? shown.readAt : 0;
@@ -164,6 +181,10 @@ export function JobsPage({
   // from when the jobs were read, as the list is them as they were then.
   const fits = useMemo(() => finder(search, readAt), [search, readAt]);
   const found = useMemo(() => (searching ? all.filter(fits) : all), [all, fits, searching]);
+  // Best fit first only where there's a profile to measure; none while the fits come in.
+  const byFit = order === 'fit' && scores !== undefined;
+  const best = useFitOrder(all, found, byFit ? scores : undefined);
+  const listed = byFit ? best : found;
   const countLine = searching
     ? `${found.length.toLocaleString()} of ${jobsCount(all.length)}`
     : jobsCount(all.length);
@@ -191,7 +212,7 @@ export function JobsPage({
   const returned = useCallback(() => {
     setReturning(undefined);
   }, []);
-  const addressOf = useCallback((id: string) => jobsAddress(search, id), [search]);
+  const addressOf = useCallback((id: string) => jobsAddress(search, id, order), [search, order]);
 
   useEffect(() => {
     if (!listShown) return;
@@ -300,14 +321,7 @@ export function JobsPage({
       <>
         <PageHead title="Jobs" counting picture={<BrandFields still />} />
         <PageBody>
-          <div className={styles['loading']} aria-busy="true" aria-label="Loading your jobs">
-            {[0, 1, 2].map((each) => (
-              <div key={each} className={styles['skeletonRow']}>
-                <Skeleton type="body" width="long" />
-                <Skeleton type="small" width="medium" />
-              </div>
-            ))}
-          </div>
+          <Rows waiting="Loading your jobs" />
         </PageBody>
       </>
     );
@@ -330,7 +344,7 @@ export function JobsPage({
       resumeVisit={resumeVisit}
       postings={postings}
       readAt={shown.readAt}
-      back={jobsAddress(search)}
+      back={jobsAddress(search, undefined, order)}
       beside={beside}
       heading={named}
       find={find}
@@ -418,6 +432,11 @@ export function JobsPage({
                 {waiting === 1 ? 'Show 1 new job' : `Show ${waiting.toLocaleString()} new jobs`}
               </Button>
             )}
+            {scores !== undefined && (
+              <div className={styles['order']}>
+                <OrderPill order={order} onChange={setOrder} />
+              </div>
+            )}
           </div>
           {/* One element open or not, so the list stays as it is when a job opens beside it. */}
           <div className={beside ? styles['beside'] : undefined}>
@@ -428,9 +447,11 @@ export function JobsPage({
               >
                 Try fewer words, or fewer filters.
               </NothingFound>
+            ) : listed === undefined ? (
+              <Rows waiting="Putting the best fits first" />
             ) : (
               <FeedList
-                jobs={found}
+                jobs={listed}
                 since={shown.since}
                 scores={shown.scores}
                 addressOf={addressOf}
