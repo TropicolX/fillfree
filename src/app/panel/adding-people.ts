@@ -37,7 +37,7 @@ export type Opened =
   | { is: 'none' }
   | { is: 'failed'; error: ErrorEntry };
 
-/** "Add to contacts"' answer. Where the application was gone, `gone` says so. */
+/** "Add them"'s answer. Where the application was gone, `gone` says so. */
 export type Added = { is: 'added' } | { is: 'failed'; error: ErrorEntry; gone: boolean };
 
 /** Adding someone whose LinkedIn page is open beside the panel to an application (SPEC 4.10). */

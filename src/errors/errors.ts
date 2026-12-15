@@ -579,7 +579,7 @@ export const ERRORS = {
   personUnkept: {
     code: 'E313',
     cause:
-      '“Add to contacts” was pressed in the side panel beside someone’s LinkedIn page, and they weren’t kept as a contact on the application chosen: the database refused it, or the application was gone.',
+      '“Add them” was pressed in the side panel beside someone’s LinkedIn page, and they weren’t kept as a contact on the application chosen: the database refused it, or the application was gone.',
     words: 'fillfree couldn’t add them. Try again.',
   },
   personUnlisted: {

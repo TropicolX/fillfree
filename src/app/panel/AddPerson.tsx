@@ -37,9 +37,8 @@ type Step =
  * On someone's LinkedIn page, the panel's LinkedIn state offers to add them to an application
  * (SPEC 4.10), and the page is read only at that press (SPEC 2.4). The card that comes in its
  * place shows who the page is of, the application to add them to, one at the company they work at
- * now chosen, else the most recently changed, and "Add to contacts", or says they're a contact
- * there already. Added, "Done" puts the
- * state back. With no application yet, nothing is offered.
+ * now chosen, else the most recently changed, and "Add them", or says they're a contact there
+ * already. Added, its heading says so, and "Done" puts the state back. With no application yet, nothing is offered.
  */
 export function AddPerson({
   tabId,
@@ -225,7 +224,7 @@ function PersonCard({
           <OpenIt id={chosen.id} variant="secondary" />
         ) : (
           <Button variant="primary" isPending={adding} onPress={onAdd}>
-            {adding ? 'Adding…' : 'Add to contacts'}
+            {adding ? 'Adding…' : 'Add them'}
           </Button>
         )}
         <Button variant="link" isDisabled={adding} onPress={onCancel}>
@@ -239,7 +238,10 @@ function PersonCard({
   );
 }
 
-/** Added: the line that says where, which takes focus, the way to it, and "Done". */
+/**
+ * Added: the heading says it's done, as a story kept does; the line says where, in the words a
+ * contact there already has, and takes focus; then the way to it, and "Done".
+ */
 function PersonAdded({ them, to, onDone }: { them: PersonToAdd; to: ToAddTo; onDone: () => void }) {
   const heading = useId();
   const said = useRef<HTMLParagraphElement>(null);
@@ -249,12 +251,12 @@ function PersonAdded({ them, to, onDone }: { them: PersonToAdd; to: ToAddTo; onD
   return (
     <section className={styles['card']} aria-labelledby={heading}>
       <h2 id={heading} className={styles['heading']}>
-        Add to an application
+        Added to an application
       </h2>
       <Person {...them} />
       <p role="status" ref={said} tabIndex={-1} className={tap['saved']}>
         <KeptTick />
-        Added to {to.named}.
+        {them.person.name} is a contact on {to.named}.
       </p>
       <div className={styles['ways']}>
         <Button variant="secondary" onPress={onDone}>
