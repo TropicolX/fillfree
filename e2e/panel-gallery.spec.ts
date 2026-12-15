@@ -1,0 +1,250 @@
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { BrowserContext, Page } from '@playwright/test';
+import { SCHEMES } from './accessibility';
+import { idsOn, setUp, test } from './agent-setup';
+import { expect } from './fixtures';
+import { giveResume, settled } from './onboarding-steps';
+import { beside, card, SPONSORSHIP, WHY, withResume } from './panel-page';
+import {
+  answerBoards,
+  cardIn,
+  EMPLOYER_FORM,
+  GREENHOUSE,
+  GREENHOUSE_STORY,
+  LINKEDIN,
+  LINKEDIN_PERSON,
+  openStandIn,
+  panelBeside,
+  runStatus,
+  skipTo,
+  type StandIn,
+} from './sites';
+import { PRESSABLE_ICON, pressIcon } from './toolbar';
+
+/*
+ * The side panel's gallery (SPEC 5, "Every screen and key state ... is screenshotted"): the
+ * states it shows beside a page, at its narrowest (320) and at 480 wide, in light and dark. The
+ * same walks as the panel's axe spec, from its first look to a form filled, a job saved and
+ * someone added to it, the why and story cards, then the agent's run and the ask on a site
+ * fillfree may not use yet. It runs only when asked, with somewhere to put the pictures:
+ *
+ *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/panel-gallery.spec.ts
+ *
+ * Each picture is the whole panel, its name the state and the width, in a folder for the theme.
+ */
+
+const OUT = process.env['GALLERY_DIR'];
+const WIDTHS = [320, 480] as const;
+const LED = 'Tell us about a time you took the lead on a crossing.';
+
+test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
+
+type Scheme = (typeof SCHEMES)[number];
+
+/** Pictures of the panel as it rests now, at each width, the pointer out of the way. */
+async function shoot(panel: Page, scheme: Scheme, name: string) {
+  const folder = join(OUT ?? '', 'panel', scheme);
+  await mkdir(folder, { recursive: true });
+  for (const width of WIDTHS) {
+    await panel.setViewportSize({ width, height: 900 });
+    await panel.mouse.move(width - 4, 896);
+    await settled(panel);
+    await panel.screenshot({
+      path: join(folder, `${name}-${String(width)}.png`),
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+}
+
+/** The side panel in `scheme`, motion reduced, with `site` showing beside it. */
+async function panelIn(
+  context: BrowserContext,
+  extensionId: string,
+  scheme: Scheme,
+  site: StandIn,
+): Promise<{ panel: Page; job: Page }> {
+  const panel = await context.newPage();
+  await panel.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  await panel.setViewportSize({ width: 380, height: 900 });
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  const job = await context.newPage();
+  await openStandIn(job, site);
+  return { panel, job };
+}
+
+for (const scheme of SCHEMES) {
+  test(`the side panel's gallery from its first look to a form filled, ${scheme}`, async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await withResume(page, extensionId);
+    const alone = await context.newPage();
+    await alone.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await alone.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+    await expect(alone.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+    await shoot(alone, scheme, 'alone');
+    await alone.close();
+
+    const { panel } = await beside(context, extensionId, {
+      before: (opening) => opening.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' }),
+    });
+    await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
+    await shoot(panel, scheme, 'ready');
+
+    await panel.getByRole('button', { name: 'Fill it' }).click();
+    await expect(card(panel).getByRole('heading')).toHaveText(SPONSORSHIP);
+    await shoot(panel, scheme, 'card-choices');
+
+    await card(panel).getByRole('button', { name: 'No' }).click();
+    await expect(card(panel).getByRole('heading')).toHaveText(WHY);
+    await shoot(panel, scheme, 'card-words');
+
+    await card(panel).getByRole('textbox', { name: WHY }).fill('The tides, mostly.');
+    await card(panel).getByRole('button', { name: 'Fill it in' }).click();
+    await expect(runStatus(panel)).toHaveText('Filled all 7 fields. Check it before you go on.');
+    await shoot(panel, scheme, 'filled');
+  });
+
+  test(`the side panel's gallery saving a job and adding someone to it, ${scheme}`, async ({
+    context,
+    extensionId,
+  }) => {
+    const { panel, job } = await panelIn(context, extensionId, scheme, LINKEDIN);
+    const save = panel.getByRole('button', { name: 'Save this job' });
+    await expect(save).toBeVisible();
+    await shoot(panel, scheme, 'job');
+
+    await save.click();
+    await expect(panel.getByText('Saved to your applications.')).toBeFocused();
+    await shoot(panel, scheme, 'job-saved');
+    await panel.getByRole('button', { name: 'Done' }).click();
+    await expect(
+      panel.getByRole('status').filter({ hasText: 'In your applications' }),
+    ).toBeVisible();
+    await shoot(panel, scheme, 'job-in-applications');
+
+    await openStandIn(job, LINKEDIN_PERSON);
+    const add = panel.getByRole('button', { name: 'Add to an application' });
+    await expect(add).toBeVisible();
+    await shoot(panel, scheme, 'person');
+
+    await add.click();
+    const adding = panel.getByRole('region', { name: 'Add to an application' });
+    await expect(adding.getByRole('button', { name: 'Add to contacts' })).toBeVisible();
+    await shoot(panel, scheme, 'person-adding');
+
+    await adding.getByRole('button', { name: 'Add to contacts' }).click();
+    await expect(adding.getByRole('status')).toHaveText(
+      'Added to Harbour Pilot at Practice Studio.',
+    );
+    await shoot(panel, scheme, 'person-added');
+  });
+
+  test(`the side panel's gallery of the why and story cards, ${scheme}`, async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    // No AI, and none in the browser, so each card's next step is the same in every run.
+    await context.addInitScript(() => {
+      Reflect.deleteProperty(globalThis, 'LanguageModel');
+    });
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+
+    /** The panel beside `site`, filled, at the card for `question`. */
+    const atTheCard = async (site: StandIn, question: string) => {
+      const { panel } = await panelIn(context, extensionId, scheme, site);
+      await panel.getByRole('button', { name: 'Fill it' }).click();
+      await expect(runStatus(panel)).toHaveText(/^Filled/u);
+      await skipTo(panel, question);
+      return { panel, card: cardIn(panel) };
+    };
+
+    const why = await atTheCard(GREENHOUSE, WHY);
+    await shoot(why.panel, scheme, 'why');
+    await why.card.getByRole('button', { name: 'The people' }).click();
+    await shoot(why.panel, scheme, 'why-picked');
+    await why.card.getByRole('button', { name: 'Write it' }).click();
+    await expect(why.card.getByRole('textbox', { name: 'The answer' })).not.toHaveValue('');
+    await shoot(why.panel, scheme, 'why-answer');
+    await why.panel.close();
+
+    const story = await atTheCard(GREENHOUSE_STORY, LED);
+    await shoot(story.panel, scheme, 'story');
+    await story.card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
+    await story.card.getByRole('button', { name: 'Parcel' }).click();
+    const told = story.card.getByLabel('Tell me what happened, like you’d tell a friend.');
+    await expect(told).toBeVisible();
+    await shoot(story.panel, scheme, 'story-telling');
+    await told.fill('The crew was short on the night run and the skipper was stuck');
+    await story.card.getByRole('button', { name: 'Next' }).click();
+    await story.card
+      .getByRole('textbox', { name: 'What was your part?' })
+      .fill('I ran the handover');
+    await story.card.getByRole('button', { name: 'Next' }).click();
+    await expect(story.card.getByRole('button', { name: 'Shipped on time' })).toBeVisible();
+    await shoot(story.panel, scheme, 'story-ending');
+    await story.card.getByRole('button', { name: 'Shipped on time' }).click();
+    await expect(story.card.getByRole('textbox', { name: LED })).not.toHaveValue('');
+    await shoot(story.panel, scheme, 'story-answer');
+  });
+
+  test(`the side panel's gallery of the agent's run, ${scheme}`, async ({
+    context,
+    page,
+    extensionId,
+    serviceWorker,
+    openRouter,
+  }) => {
+    await setUp(page, extensionId);
+    await answerBoards(context, {
+      'https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/4100': {
+        location: { name: 'Oslo, Norway' },
+      },
+    });
+    const { panel } = await panelBeside(context, extensionId, GREENHOUSE);
+    await panel.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await expect(runStatus(panel)).toHaveText(/^Ready to fill/);
+    await shoot(panel, scheme, 'agent-before');
+    const { why, submit } = await idsOn(serviceWorker, GREENHOUSE);
+    openRouter.agentSteps.push(
+      { action: 'fill', id: why, value: 'The harbour at first light.' },
+      { action: 'click', id: submit },
+    );
+
+    await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+    await expect(runStatus(panel)).toHaveText(
+      'Ready to submit. Check it, then submit it yourself.',
+    );
+    await shoot(panel, scheme, 'agent-ready-to-submit');
+  });
+
+  test.describe(() => {
+    test.use({ browserArgs: PRESSABLE_ICON });
+
+    test(`the side panel's gallery asking to be allowed on a site, ${scheme}`, async ({
+      context,
+      page,
+      extensionId,
+    }) => {
+      await withResume(page, extensionId);
+      const { panel } = await panelBeside(context, extensionId, EMPLOYER_FORM);
+      await panel.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await expect(panel.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+      // The browser's prompt, answered no in the panel: a test can't reach the prompt itself.
+      await panel.evaluate(() => {
+        chrome.permissions.request = () => Promise.resolve(false);
+      });
+      await pressIcon(context, extensionId, EMPLOYER_FORM.address);
+      await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
+      await shoot(panel, scheme, 'allow');
+      await panel.getByRole('button', { name: 'Allow this site' }).click();
+      await expect(panel.getByText('fillfree didn’t read')).toBeVisible();
+      await shoot(panel, scheme, 'allow-refused');
+    });
+  });
+}
