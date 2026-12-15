@@ -256,6 +256,9 @@ test('the Interviews page reads a calendar not read in ten minutes as it opens',
   );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
+  // Written past the dashboard's database: the open page's live reads see it once it's
+  // loaded again.
+  await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
   await section.getByRole('button', { name: 'Add calendar' }).click();
@@ -308,6 +311,7 @@ async function addWithAScreen(page: Page, context: BrowserContext, extensionId: 
   );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
+  await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
   await section.getByRole('button', { name: 'Add calendar' }).click();
@@ -418,6 +422,7 @@ test('an interview moved to another application in “Change application” stay
 }) => {
   await addWithAScreen(page, context, extensionId);
   await putRecord(page, 'fillfree', 'records', STEWARD);
+  await page.reload();
   await page.getByRole('link', { name: 'Interviews' }).click();
   const coming = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
   const toasts = page.getByRole('region', { name: 'notifications' });
@@ -574,6 +579,7 @@ test('how an interview went, said on the Interviews page, is kept through later 
   );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
+  await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
   await section.getByRole('button', { name: 'Add calendar' }).click();
@@ -612,6 +618,7 @@ test('what to remember about an interview, typed on its application’s page, is
   );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
+  await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
   await section.getByRole('button', { name: 'Add calendar' }).click();
@@ -656,6 +663,7 @@ test('each calendar is read again at the hour’s alarm, its row saying how that
   );
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
+  await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
   await section.getByRole('button', { name: 'Add calendar' }).click();
