@@ -932,6 +932,33 @@ test('when the why card is the first thing left, it arrives with focus', async (
   await expect(nextRole).toBeFocused();
 });
 
+test('the segments mark Questions while the why card asks, and fill once its answer is the last one in', async ({
+  page,
+  extensionId,
+}) => {
+  await withAlexAtPractice(page, extensionId);
+  const form = page.getByRole('form');
+  await form.getByLabel(QUESTIONS[8] ?? '').selectOption('No');
+  const panel = panelOf(page);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  // The segments stay in view while the card is there; the steps under them make way.
+  const segments = panel.locator('[aria-hidden="true"] > span[data-state]');
+  const states = () =>
+    segments.evaluateAll((all) => all.map((segment) => segment.getAttribute('data-state')));
+  await expect.poll(states).toEqual(['done', 'done', 'current']);
+
+  const card = cardOf(panel);
+  await card.getByRole('button', { name: 'Growth' }).click();
+  await card.getByRole('button', { name: 'Write it' }).click();
+  await card.getByRole('button', { name: 'Use this' }).click();
+  // The card stays to say the answer was saved, but asks nothing now: the run is whole.
+  await expect(card.getByRole('status')).toHaveText(
+    'Saved. fillfree will use this when a form asks what you want.',
+  );
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. Check it before you go on.');
+  await expect.poll(states).toEqual(['done', 'done', 'done']);
+});
+
 test('an answer taken out of the form brings the why card back to ask again', async ({
   page,
   extensionId,
