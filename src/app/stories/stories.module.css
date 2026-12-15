@@ -1,23 +1,31 @@
-/* The Stories page (DESIGN 7): its line, the ways to add a story and their steps, then the stories
-   kept, a row each. */
+/* The Stories page (DESIGN 7, "The Stories head"): the ways to add a story in its head and their
+   steps, the common questions, then the stories kept, a row each. */
 
-.page {
+/*
+ * The head's ways in: the main one as the white pill, then "or" and the others as links. Those go
+ * to the next line together when they don't fit beside the pill, never one link on its own.
+ */
+.ways,
+.others {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
 }
 
-/* Kept while a story is open over it, so a way in part told is still there on the way back. */
-.page[hidden] {
-  display: none;
-}
-
-.lead {
-  max-width: var(--measure-lead);
-  margin: 0;
-  margin-top: calc(var(--space-3) - var(--space-6));
-  color: var(--panel-muted);
+.or {
+  color: var(--brand-muted);
   font: var(--type-body);
+}
+
+/* What the last way in kept, under them. Empty, it takes no room, and stays a live region. */
+.keptSaid {
+  margin: 0;
+  font: var(--type-body);
+}
+
+.keptSaid:not(:empty) {
+  margin-block-start: var(--space-4);
 }
 
 .kept {
@@ -204,20 +212,6 @@
   flex-wrap: wrap;
   gap: 0 var(--space-4);
   align-items: center;
-}
-
-/* "Add a story": its title, what a way in kept, the ways in as cards, and where what's told goes. */
-.add {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-/* The ways in, wrapping as the AI step's cards do. */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--connect-card-min), 100%), 1fr));
-  gap: var(--space-4);
 }
 
 /* The common questions the stories cover: a title with its count, a line, then the seven themes,

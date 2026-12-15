@@ -1,26 +1,32 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { BankEntry } from '../../bank/entry';
+import { ERRORS, withCode } from '../../errors/errors';
+import type { Profile } from '../../profiles/profile';
+import { practiceRound } from '../../questions/practice';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { useSpeech } from '../../ui/components/use-speech';
+import { namedOn } from '../../writing/people';
 import type { Live } from '../live';
 import { whichBrowser } from '../onboarding/pin-words';
+import { PageBody } from '../PageHead';
 import { hrefOf, useOpen } from '../router';
-import { AddStory, type Stocking } from './AddStory';
-import { storyRow } from './story-rows';
+import { linesOf } from './behind';
 import type { StoryChanges } from './changes';
-import { StoryCoverage } from './StoryCoverage';
+import { StoriesHead, startId, type Start } from './StoriesHead';
+import { storyRow } from './story-rows';
+import { commonId, StoryCoverage } from './StoryCoverage';
 import { StoryView } from './StoryView';
 import type { Applications } from './used-in';
+import { keptWords, WayIn, type Stocking, type Way } from './WayIn';
 import styles from './stories.module.css';
-import { namedOn } from '../../writing/people';
-import { ERRORS, withCode } from '../../errors/errors';
 
 /*
- * The Stories page (DESIGN 7; SPEC 4.14's "your stories" page): the stories the person told
- * fillfree beyond their resume, newest first, read again as they keep more; above them, stocking
- * up's ways in, then the common questions they cover. A story opens whole in place of them, at its
- * own address ("#/stories/<id>"), so back and bookmarks work for it.
+ * The Stories page (DESIGN 7, "The Stories head"; SPEC 4.14's "your stories" page): a head with
+ * how many of the common questions have a story, the one to tell next and the ways to add
+ * stories; under it the common questions, then the stories the person told fillfree beyond their
+ * resume, newest first, read again as they keep more. A way in shows alone in their place, as
+ * does a story opened whole, at its own address ("#/stories/<id>") so back and bookmarks work.
  */
 
 export function StoriesPage({
@@ -39,6 +45,7 @@ export function StoriesPage({
   const kept = useSyncExternalStore(stories.subscribe, stories.value);
   // One for the page, so a yes to the browser hearing them holds for every way in on it.
   const speech = useSpeech(whichBrowser());
+  const base = useId();
   const heading = useId();
   const open = useOpen();
   const named = useRef<HTMLHeadingElement>(null);
@@ -99,87 +106,154 @@ export function StoriesPage({
     showToast({ text: 'Story deleted.', undo });
   };
 
-  // What the profile in use names, and its skills: never one of a story's people.
-  const [known, setKnown] = useState<readonly string[]>([]);
+  const [profile, setProfile] = useState<{ read: Profile | undefined }>();
   useEffect(() => {
     let live = true;
     stocking.profile().then(
-      (profile) => {
-        if (live)
-          setKnown([...namedOn(profile), ...(profile?.skills ?? []).map(({ name }) => name)]);
+      (read) => {
+        if (live) setProfile({ read });
       },
-      () => undefined,
+      () => {
+        if (live) setProfile({ read: undefined });
+      },
     );
     return () => {
       live = false;
     };
   }, [stocking]);
+  // What the profile in use names, and its skills: never one of a story's people.
+  const known = useMemo(
+    () => [...namedOn(profile?.read), ...(profile?.read?.skills ?? []).map(({ name }) => name)],
+    [profile],
+  );
+  // The resume's lines with no story yet, which "From your resume" asks about.
+  const lines =
+    profile === undefined || kept === undefined ? undefined : linesOf(profile.read, kept);
+
+  const [way, setWay] = useState<Way>();
+  const [rounds, setRounds] = useState(0);
+  const [said, setSaid] = useState('');
+  // The control that started the way under way, which the keyboard goes back to, and where it goes
+  // where that's gone; and what the way kept, said once the head is back, so it's heard to change.
+  const startedBy = useRef<{ from: string; else: string }>(undefined);
+  const told = useRef<string>(undefined);
+  const start = (begin: Start, from: string, otherwise: string) => {
+    startedBy.current = { from, else: otherwise };
+    setSaid('');
+    if (begin === 'resume') setWay({ from: 'resume', lines: lines ?? [] });
+    else if (begin === 'writing') setWay({ from: 'writing' });
+    else if (begin === 'practice') {
+      setWay({ from: 'practice', questions: practiceRound(rounds) });
+      setRounds(rounds + 1);
+    } else setWay({ from: 'theme', ...begin });
+  };
+  const done = (count: number) => {
+    if (way !== undefined) told.current = keptWords(count, way);
+    setWay(undefined);
+  };
+  // Back from a way in, the keyboard goes to what started it; where that's gone (every line told,
+  // a question covered), to the head's main action, or to the common questions' title from theirs.
+  useEffect(() => {
+    const started = startedBy.current;
+    if (way !== undefined || started === undefined) return;
+    startedBy.current = undefined;
+    (document.getElementById(started.from) ?? document.getElementById(started.else))?.focus();
+    const words = told.current ?? '';
+    told.current = undefined;
+    setSaid(words);
+  }, [way, base]);
+
+  const alone = open !== undefined || way !== undefined;
   return (
     <>
-      {open !== undefined && (
-        <StoryView
-          story={
-            kept === undefined
-              ? 'loading'
-              : (kept.find(({ id }) => id === open) ?? (leaving?.id === open ? leaving : 'gone'))
-          }
-          others={kept?.filter(({ id }) => id !== open) ?? []}
-          heading={named}
-          applications={applications}
-          onDelete={remove}
-          changes={changes}
-          known={known}
+      {!alone && (
+        <StoriesHead
+          kept={kept}
+          resume={lines === undefined ? undefined : lines.length > 0}
+          said={said}
+          base={base}
+          onStart={(begin, from) => {
+            start(begin, from, startId(base, 'main'));
+          }}
         />
       )}
-      <div className={styles['page']} hidden={open !== undefined}>
-        <p className={styles['lead']}>
-          What happened, at work and beyond, in your words. fillfree answers “tell us about a time”
-          questions from these.
-        </p>
-        {kept !== undefined && (
-          <>
-            <AddStory stocking={stocking} kept={kept} speech={speech} />
-            <StoryCoverage kept={kept} hear={stocking.hear} keep={stocking.keep} speech={speech} />
-          </>
+      <PageBody {...(alone ? { plain: 'Stories' } : {})}>
+        {open !== undefined && (
+          <StoryView
+            story={
+              kept === undefined
+                ? 'loading'
+                : (kept.find(({ id }) => id === open) ?? (leaving?.id === open ? leaving : 'gone'))
+            }
+            others={kept?.filter(({ id }) => id !== open) ?? []}
+            heading={named}
+            applications={applications}
+            onDelete={remove}
+            changes={changes}
+            known={known}
+          />
         )}
-        <section className={styles['kept']} aria-labelledby={heading}>
-          <h2 id={heading} ref={yours} tabIndex={-1} className={styles['title']}>
-            Your stories
-            {kept !== undefined && kept.length > 0 && (
-              <span className={styles['count']}>{kept.length.toLocaleString()}</span>
+        {way !== undefined && (
+          // Kept while a story is open over it, so a way in part told is still there on the way back.
+          <div hidden={open !== undefined}>
+            <WayIn way={way} stocking={stocking} speech={speech} onDone={done} />
+          </div>
+        )}
+        {!alone && kept !== undefined && (
+          <StoryCoverage
+            kept={kept}
+            base={base}
+            onTell={(theme, question, from) => {
+              start({ theme, question }, from, commonId(base));
+            }}
+          />
+        )}
+        {!alone && (
+          <section className={styles['kept']} aria-labelledby={heading}>
+            <h2 id={heading} ref={yours} tabIndex={-1} className={styles['title']}>
+              Your stories
+              {kept !== undefined && kept.length > 0 && (
+                <span className={styles['count']}>{kept.length.toLocaleString()}</span>
+              )}
+            </h2>
+            {kept === undefined ? (
+              <div className={styles['loading']} aria-busy="true" aria-label="Loading your stories">
+                <Skeleton type="body" width="long" />
+                <Skeleton type="small" width="medium" />
+              </div>
+            ) : kept.length === 0 ? (
+              <p className={styles['none']}>
+                None yet. Stories you keep above, or in the side panel, show up here.
+              </p>
+            ) : (
+              <ul ref={list} className={styles['list']}>
+                {kept.map((entry) => {
+                  const { id, title, meta } = storyRow(entry);
+                  return (
+                    <li key={id} className={styles['row']}>
+                      <a className={styles['open']} href={hrefOf('stories', id)}>
+                        <span className={styles['text']}>
+                          <span className={styles['story']}>{title}</span>
+                          {meta !== '' && <span className={styles['meta']}>{meta}</span>}
+                        </span>
+                        <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M9.5 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </h2>
-          {kept === undefined ? (
-            <div className={styles['loading']} aria-busy="true" aria-label="Loading your stories">
-              <Skeleton type="body" width="long" />
-              <Skeleton type="small" width="medium" />
-            </div>
-          ) : kept.length === 0 ? (
-            <p className={styles['none']}>
-              None yet. Stories you keep above, or in the side panel, show up here.
-            </p>
-          ) : (
-            <ul ref={list} className={styles['list']}>
-              {kept.map((entry) => {
-                const { id, title, meta } = storyRow(entry);
-                return (
-                  <li key={id} className={styles['row']}>
-                    <a className={styles['open']} href={hrefOf('stories', id)}>
-                      <span className={styles['text']}>
-                        <span className={styles['story']}>{title}</span>
-                        {meta !== '' && <span className={styles['meta']}>{meta}</span>}
-                      </span>
-                      <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M9.5 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+          </section>
+        )}
+        {!alone && (
+          <p className={styles['note']}>
+            Kept on this device. With an AI connected, your AI reads what you tell or paste here, to
+            find the stories and their facts.
+          </p>
+        )}
+      </PageBody>
       <Toasts />
     </>
   );

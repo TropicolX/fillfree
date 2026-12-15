@@ -42,3 +42,17 @@
   stroke-width: 3.5;
   transform-origin: center;
 }
+
+/* The Stories head's deck: the story fields behind the front one, paler the further back. */
+.behind,
+.between {
+  fill: var(--mark-field);
+}
+
+.behind {
+  opacity: var(--deck-behind-opacity);
+}
+
+.between {
+  opacity: var(--deck-between-opacity);
+}

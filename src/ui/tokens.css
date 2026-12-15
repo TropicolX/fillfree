@@ -178,6 +178,8 @@
   --head-fields-width: 280px; /* added: the fields at half size in a working page's head */
   --head-fields-right: 45px;
   --head-fields-overhang: 35px;
+  --deck-behind-opacity: 0.4; /* added: the furthest story field in the Stories head's deck */
+  --deck-between-opacity: 0.7; /* added: the story field between it and the front one */
   --link-underline-offset: 5px;
   --link-underline-active: 2px; /* added: a link's underline under the pointer or pressed */
 
