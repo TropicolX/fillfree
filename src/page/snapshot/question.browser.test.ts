@@ -319,6 +319,32 @@ describe('reading what a control asks', () => {
     expect(questionOf(control(root, '[name=unasked]')).label).toBe('');
   });
 
+  it('takes the words before a box over a placeholder that only says to type', () => {
+    // As Lever draws its own questions: the words in a block above, the box's placeholder its own.
+    const root = page(`
+      <div>
+        <div><div class="words">Preferred name | What should we call you?</div></div>
+        <div><input name="called" placeholder="Type your response"></div>
+      </div>
+      <div>
+        <div><div class="words">Anything else we should know?</div></div>
+        <div><textarea name="else" placeholder="Type here…"></textarea></div>
+      </div>
+      <div><span>Notice period</span></div><div><input name="notice" placeholder="Enter your answer"></div>
+      <div><span>Where can we see your work?</span></div><div><input name="site" placeholder="Your website"></div>
+      <div><input name="alone" placeholder="Type your response"></div>`);
+
+    expect(questionOf(control(root, '[name=called]')).label).toBe(
+      'Preferred name | What should we call you?',
+    );
+    expect(questionOf(control(root, '[name=else]')).label).toBe('Anything else we should know?');
+    expect(questionOf(control(root, '[name=notice]')).label).toBe('Notice period');
+    // A placeholder that says what's asked still names the box, over the words before it.
+    expect(questionOf(control(root, '[name=site]')).label).toBe('Your website');
+    // With nothing else to name it, a box that only says to type asks nothing a person can read.
+    expect(questionOf(control(root, '[name=alone]')).label).toBe('');
+  });
+
   it('reads labels in an open shadow root, by ids in that root', () => {
     const root = page('<x-field></x-field>');
     const host = control(root, 'x-field');

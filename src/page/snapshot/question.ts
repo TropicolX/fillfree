@@ -200,10 +200,24 @@ export const askedBefore = (members: readonly Element[]): string => {
 };
 
 /**
+ * A placeholder that only says to type, never what: "Type your response" (on each of Lever's own
+ * questions, whose words sit in a block above the box), "Type here…", "Enter your answer". It
+ * names no question, so the text set before the box does.
+ */
+const ONLY_TYPE =
+  /^(?:please\s+)?(?:(?:type|enter|write|add|start typing)(?:\s+(?:in\s+)?(?:your|an?|the))?(?:\s+(?:response|answer|reply|text))?(?:\s+here)?|your\s+(?:response|answer|reply))\s*[.…:]*$/iu;
+
+/** A control's placeholder, where it names what's asked. */
+function placeholderOf(control: Element): string {
+  const placeholder = attribute(control, 'placeholder');
+  return ONLY_TYPE.test(placeholder) ? '' : placeholder;
+}
+
+/**
  * What a person reads for a control. Its label is the first a page gives of what a person can see:
  * the elements its `aria-labelledby` names, its own `<label>`s, its own words (a custom radio
- * button's), a label before it that names no control, its placeholder, the text set just before
- * it. Only when none does, its `aria-label`
+ * button's), a label before it that names no control, its placeholder where that names what's
+ * asked, the text set just before it. Only when none does, its `aria-label`
  * or its title, which a page never draws: a name nobody sees never beats one they do, so text a
  * page hides can't stand in for the question (SPEC 2.4).
  */
@@ -217,7 +231,7 @@ export function questionOf(control: Element): Question {
     labelsOf(control) ||
     ownWords ||
     textOf(labelBefore(control)) ||
-    attribute(control, 'placeholder') ||
+    placeholderOf(control) ||
     textBefore(control) ||
     attribute(control, 'aria-label') ||
     attribute(control, 'title');
