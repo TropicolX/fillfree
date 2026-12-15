@@ -232,6 +232,96 @@ describe('an application’s next steps', () => {
     await expect.element(page.getByRole('button', { name: 'Show done steps (1)' })).toBeVisible();
   });
 
+  it('keeps a ticked step where it is a moment, ticked and struck through, then says it’s done with “Undo”', async () => {
+    const { replace } = show({
+      steps: [
+        step('thank', 'Send a thank-you note', { due: '2026-12-14' }),
+        step('form', 'Send the right-to-work form', { due: '2026-12-18' }),
+      ],
+    });
+
+    await press('Send a thank-you note');
+    // Kept at once, and still where it was, ticked, its words struck through.
+    await expect.poll(() => replace.mock.calls.length).toBe(1);
+    await expect.element(box('Send a thank-you note')).toBeChecked();
+    expect(named()).toEqual(['Send a thank-you note', 'Send the right-to-work form']);
+    const words = page.getByText('Send a thank-you note', { exact: true }).element();
+    expect(getComputedStyle(words).textDecorationLine).toBe('line-through');
+    expect(page.getByRole('button', { name: /done steps/u }).elements()).toHaveLength(0);
+
+    // Then it goes under what's done, and the toast says so.
+    await expect.element(box('Send a thank-you note')).not.toBeInTheDocument();
+    await expect.element(page.getByText('Next step done.')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Show done steps (1)' })).toBeVisible();
+
+    // "Undo" puts it back where it stood, focused.
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(box('Send a thank-you note')).toHaveFocus();
+    await expect.element(box('Send a thank-you note')).not.toBeChecked();
+    expect(named()).toEqual(['Send a thank-you note', 'Send the right-to-work form']);
+    expect(replace.mock.calls[1]?.[2]).not.toHaveProperty('doneAt');
+  });
+
+  it('keeps a step unticked in its moment where it is, with nothing said', async () => {
+    const { replace } = show({ steps: [step('call', 'Call the recruiter back')] });
+
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+
+    // Past the moment, it's still there, not done, and no toast came.
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(page.getByText('Next step done.').elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: /done steps/u }).elements()).toHaveLength(0);
+    expect(replace.mock.calls.at(-1)?.[2]).not.toHaveProperty('doneAt');
+  });
+
+  it('keeps a step unticked in its moment where it is, focus on it, until the list has it so', async () => {
+    let saved: () => void = () => undefined;
+    let read: () => void = () => undefined;
+    show({
+      steps: [step('call', 'Call the recruiter back'), step('mail', 'Send the portfolio')],
+      // The tick kept at once; the untick kept later, and read back later still.
+      replace: (kept, set) => (_id, _list, item) => {
+        const store = () => {
+          set(kept().map((each) => (each.id === item.id ? item : each)));
+        };
+        if (item.doneAt !== undefined) {
+          store();
+          return Promise.resolve(true);
+        }
+        read = store;
+        return new Promise((resolve) => {
+          saved = () => {
+            resolve(true);
+          };
+        });
+      },
+    });
+    const both = ['Call the recruiter back', 'Send the portfolio'];
+
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(named()).toEqual(both);
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    saved();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(named()).toEqual(both);
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    read();
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(named()).toEqual(both);
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+    expect(page.getByRole('button', { name: /done steps/u }).elements()).toHaveLength(0);
+  });
+
   it('from the keyboard, sends focus to the step before where none follows, then to the add row', async () => {
     show({
       steps: [
@@ -644,6 +734,22 @@ describe('an application’s next steps', () => {
     await expect
       .element(page.getByRole('button', { name: 'Hide done steps' }))
       .toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('gives a step deleted in its moment back under what’s done, opened, as it was kept ticked', async () => {
+    show({
+      steps: [step('call', 'Call the recruiter back'), step('read', 'Read the fleet report')],
+    });
+
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await pick('Call the recruiter back', 'Delete');
+    await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect.element(page.getByRole('button', { name: 'Hide done steps' })).toBeVisible();
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
   });
 
   it('says so under the part where a step can’t be deleted, the step staying', async () => {

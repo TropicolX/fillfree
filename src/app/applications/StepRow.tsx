@@ -23,12 +23,15 @@ export function StepRow({
   step,
   now,
   dayId,
+  held = false,
   onTick,
   onEdit,
   onDelete,
 }: {
   step: Step;
   now: number;
+  /** Ticked a moment ago, and still where it was: shown ticked. */
+  held?: boolean;
   /** The day's id, as it describes the step. */
   dayId: string;
   /** Ticked or unticked, and when. */
@@ -37,7 +40,7 @@ export function StepRow({
   onDelete: () => void;
 }) {
   const day = dueOf(step, now);
-  const ticked = step.doneAt !== undefined;
+  const ticked = held || step.doneAt !== undefined;
   return (
     <li data-step={step.id} className={styles['step']}>
       <Checkbox

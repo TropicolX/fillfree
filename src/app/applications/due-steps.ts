@@ -25,10 +25,12 @@ export function dueAcross(cards: readonly Card[]): DueStep[] {
         application: { id, title, ...(company === undefined ? {} : { company }) },
       })),
     )
-    .sort(
-      (one, other) => one.step.due.localeCompare(other.step.due) || one.step.at - other.step.at,
-    );
+    .sort(byDay);
 }
+
+/** The soonest first; of one day, the first added first. */
+export const byDay = (one: DueStep, other: DueStep): number =>
+  one.step.due.localeCompare(other.step.due) || one.step.at - other.step.at;
 
 /** The application a step is for, as its link says it: "Harbour Pilot · Practice Studio". */
 export const applicationWords = ({ title, company }: DueStep['application']): string =>

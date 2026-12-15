@@ -77,9 +77,17 @@ const RECORDS = [
  * The section over `first`, its steps changed through a stand-in for the records that fails where
  * told to; what was asked of it is kept.
  */
-function show(first: ApplicationRecord[], { failing = false, opensHere = false } = {}) {
+function show(
+  first: ApplicationRecord[],
+  { failing = false, opensHere = false, slowUnticks = false } = {},
+) {
   const asked: [string, Step][] = [];
   let change: (records: ApplicationRecord[]) => void = () => undefined;
+  /** With slow unticks, the last untick: kept as `saved` is called, read back as `read` is. */
+  const untick: { saved: () => void; read: () => void } = {
+    saved: () => undefined,
+    read: () => undefined,
+  };
   const host = document.createElement('div');
   host.style.width = '900px';
   document.body.append(host);
@@ -92,17 +100,30 @@ function show(first: ApplicationRecord[], { failing = false, opensHere = false }
         asked.push([id, item as Step]);
         if (failing)
           return Promise.reject(new Error('DatabaseClosedError: the database is closed'));
-        setRecords((now) =>
-          now.map((each) =>
-            each.id === id
-              ? {
-                  ...each,
-                  steps: each.steps.map((one) => (one.id === item.id ? (item as Step) : one)),
-                }
-              : each,
-          ),
-        );
-        return Promise.resolve(true);
+        const store = () => {
+          setRecords((now) =>
+            now.map((each) =>
+              each.id === id
+                ? {
+                    ...each,
+                    steps: each.steps.map((one) => (one.id === item.id ? (item as Step) : one)),
+                  }
+                : each,
+            ),
+          );
+        };
+        if (!slowUnticks || (item as Step).doneAt !== undefined) {
+          store();
+          return Promise.resolve(true);
+        }
+        untick.read = () => {
+          flushSync(store);
+        };
+        return new Promise((resolve) => {
+          untick.saved = () => {
+            resolve(true);
+          };
+        });
       },
     };
     return createElement(
@@ -126,7 +147,7 @@ function show(first: ApplicationRecord[], { failing = false, opensHere = false }
       change(records);
     });
   };
-  return { asked, elsewhere };
+  return { asked, elsewhere, untick };
 }
 
 const section = () => page.getByRole('region', { name: 'Next steps' });
@@ -184,6 +205,61 @@ describe('the next steps due across applications', () => {
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
     await expect.element(box('Call the recruiter back')).toHaveFocus();
     expect(asked[1]?.[1]).not.toHaveProperty('doneAt');
+  });
+
+  it('keeps one ticked in its row a moment, ticked and struck through, before it leaves', async () => {
+    const { asked } = show(RECORDS);
+
+    await tick('Call the recruiter back');
+    // Kept at once, and still in its row, ticked, its words struck through.
+    await expect.poll(() => asked.length).toBe(1);
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    const words = section().getByText('Call the recruiter back', { exact: true }).element();
+    expect(getComputedStyle(words).textDecorationLine).toBe('line-through');
+    expect(page.getByText('Next step done.').elements()).toHaveLength(0);
+
+    // Then it leaves, and the toast says so.
+    await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
+    await expect.element(page.getByText('Next step done.')).toBeVisible();
+  });
+
+  it('keeps one unticked in its moment in its row, kept as not done, with nothing said', async () => {
+    const { asked } = show(RECORDS);
+
+    await tick('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await tick('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(page.getByText('Next step done.').elements()).toHaveLength(0);
+    expect(asked.at(-1)?.[1]).not.toHaveProperty('doneAt');
+  });
+
+  it('keeps one unticked in its moment in its row, focus on it, until the list has it so', async () => {
+    const { untick } = show(RECORDS, { slowUnticks: true });
+    const rows = () => section().getByRole('checkbox').elements().length;
+    const shown = rows();
+
+    await tick('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    await tick('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(rows()).toBe(shown);
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    // Kept, but not read back yet: still in its row.
+    untick.saved();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(rows()).toBe(shown);
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+
+    untick.read();
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(rows()).toBe(shown);
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
   });
 
   it('takes focus to the one before when the last is ticked', async () => {
