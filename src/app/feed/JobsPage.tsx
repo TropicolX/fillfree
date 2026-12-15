@@ -367,31 +367,32 @@ export function JobsPage({
   }
   return (
     <>
-      <JobsHead jobs={shown.jobs} fit={shown.fit} scores={shown.scores} resumeVisit={resumeVisit} />
+      <JobsHead jobs={shown.jobs} fit={shown.fit} scores={shown.scores} resumeVisit={resumeVisit}>
+        <SearchBar
+          ref={bar}
+          saved={
+            <YourSearches
+              searches={searches}
+              saved={saved}
+              inUse={inUse?.id}
+              jobs={shown.jobs}
+              since={shown.since}
+              now={shown.readAt}
+              focus={focusSaved}
+              onFocus={setFocusSaved}
+              onUse={(chosen) => {
+                setSearch(searchOf(chosen));
+              }}
+              onEmptied={toFirstField}
+            />
+          }
+          search={search}
+          jobs={shown.jobs}
+          onChange={setSearch}
+        />
+      </JobsHead>
       <PageBody>
         <div className={styles['feed']}>
-          <SearchBar
-            ref={bar}
-            saved={
-              <YourSearches
-                searches={searches}
-                saved={saved}
-                inUse={inUse?.id}
-                jobs={shown.jobs}
-                since={shown.since}
-                now={shown.readAt}
-                focus={focusSaved}
-                onFocus={setFocusSaved}
-                onUse={(chosen) => {
-                  setSearch(searchOf(chosen));
-                }}
-                onEmptied={toFirstField}
-              />
-            }
-            search={search}
-            jobs={shown.jobs}
-            onChange={setSearch}
-          />
           <div className={styles['summary']}>
             <p className={styles['count']}>{countLine}</p>
             {/* With nothing found, the state's own "Clear search" is the way. */}

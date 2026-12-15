@@ -54,7 +54,7 @@ export function PageHead({
           line !== undefined && <p className={styles['line']}>{line}</p>
         )}
         {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
-        {children}
+        {children !== undefined && <div className={styles['action']}>{children}</div>}
       </div>
       {picture !== undefined && (
         <div className={styles['picture']} aria-hidden="true">
