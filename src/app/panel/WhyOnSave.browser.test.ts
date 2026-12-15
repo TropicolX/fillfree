@@ -128,8 +128,12 @@ describe('what drew them to a job, asked as it’s saved', () => {
         'For when the job’s form asks why you want it. The pay stays out of your answer.',
       );
 
-    await chip('The mission').click();
-    await chip('The pay').click();
+    // Two taps inside the moment it waits after a tap. A click driven from outside the page can take
+    // longer than that moment on a slow machine, so these are the element's own, the second once the
+    // first shows as pressed.
+    (chip('The mission').element() as HTMLElement).click();
+    await expect.element(chip('The mission')).toHaveAttribute('aria-pressed', 'true');
+    (chip('The pay').element() as HTMLElement).click();
 
     // Kept a moment after the last tap, before "Done".
     await expect
