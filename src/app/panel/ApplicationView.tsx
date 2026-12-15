@@ -207,7 +207,6 @@ function Run({
     if (run.state === 'filled' && before === 'filling') name.current?.focus();
   }, [run.state]);
 
-  const sections = sectionsOf(steps, phaseOf(run));
   // What's left is the person's once fillfree has done what it can, or has nothing to do: a
   // card a question first, then the list of what's for the page.
   const asks = run.state === 'filled' || run.state === 'nothing';
@@ -220,6 +219,8 @@ function Run({
   const card = asks ? (again ?? cardNow(steps, aside, { resumeKept, kept, typed })) : undefined;
   const asked =
     again === undefined ? steps.find((step) => step.field.id === card?.id) : changing?.step;
+  // The steps mark where the card asks, once it does.
+  const sections = sectionsOf(steps, phaseOf(run), asked?.topic);
   // The question that gets the story card asks for a story first (SPEC 4.14). Once it's closed,
   // the question's own card offers what they told it, to use or change.
   const forStory = again === undefined && card !== undefined && story?.id === card.id;
