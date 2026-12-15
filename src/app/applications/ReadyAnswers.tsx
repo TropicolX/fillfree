@@ -1,22 +1,40 @@
 import { useId, useState } from 'react';
-import type { Answered } from '../../tracker/record';
+import type { Answered, ApplicationRecord } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import styles from './applications.module.css';
 import { bySource, freshLine, paragraphs, sameLine, sortedAnswers } from './answer-words';
+import { DOCUMENT_NAMES } from './application-parts';
 
 /*
  * What an application ready to submit holds, under its row (SPEC 2.4's "Reviewing many at once";
- * DESIGN 7, "A ready row's answers"): its new answers in full, their words on the highlighter, so
- * the person can read many before sending them; and folded under them, the answers the same as
- * they approved before, under where they came from. Nothing here changes an answer.
+ * DESIGN 7, "A ready row's answers"): the files in its form, each by what it is, as the
+ * application's page names them once it's sent; its new answers in full, their words on the
+ * highlighter, so the person can read many before sending them; and folded under them, the
+ * answers the same as they approved before, under where they came from. Nothing here changes an
+ * answer.
  */
-export function ReadyAnswers({ answers }: { answers: readonly Answered[] }) {
+export function ReadyAnswers({
+  answers,
+  documents = [],
+}: {
+  answers: readonly Answered[];
+  documents?: ApplicationRecord['documents'] | undefined;
+}) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const { fresh, same } = sortedAnswers(answers);
-  if (fresh.length === 0 && same.length === 0) return null;
+  if (documents.length === 0 && fresh.length === 0 && same.length === 0) return null;
   return (
     <div className={styles['answers']}>
+      {documents.length > 0 && (
+        <div className={styles['files']}>
+          {documents.map(({ kind, name }, index) => (
+            <p key={index} className={styles['file']}>
+              {DOCUMENT_NAMES[kind]}: {name}
+            </p>
+          ))}
+        </div>
+      )}
       {fresh.length > 0 && (
         <div className={styles['fresh']} role="group" aria-labelledby={`${id}-fresh`}>
           <p id={`${id}-fresh`} className={styles['freshLine']}>

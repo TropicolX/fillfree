@@ -163,6 +163,24 @@
   margin-top: var(--space-2);
 }
 
+/*
+ * The files in its form, a line each in the muted small type: what goes with the answers. Set
+ * apart from the answers under them as the fold is from those above it.
+ */
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.file {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
 .fresh {
   display: flex;
   flex-direction: column;
