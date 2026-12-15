@@ -25,6 +25,7 @@ export interface SavedJob {
 /** A job kept already: its application's ID, and the job by name. */
 export interface KeptJob {
   id: string;
+  /** None as `''`, where no listing of it was kept. */
   title: string;
   /** Where fillfree knew it. */
   company?: string;
@@ -151,13 +152,16 @@ export function savingIn(db: AppDb, read: Read, ask?: AskPlaceAndPay): Saving {
   return {
     keptAt: async (page) => {
       const kept = await savedFor(db, page);
-      return (
-        kept && {
-          id: kept.id,
-          title: kept.title,
-          ...(kept.company === undefined ? {} : { company: kept.company }),
-        }
-      );
+      if (kept === undefined) return undefined;
+      // By the listing kept for it, as the page named the job: an application begun by an answer
+      // has only its tab's title ("(2) Second Officer | Brightwater Ports | LinkedIn"), no name.
+      const job = kept.jobId === undefined ? undefined : await db.jobs.get(kept.jobId);
+      if (job === undefined) return { id: kept.id, title: '' };
+      return {
+        id: kept.id,
+        title: job.title,
+        ...(job.company === '' ? {} : { company: job.company }),
+      };
     },
     whyAt: async (page) => (await savedFor(db, page))?.why,
     save: (tabId, frame) => saveRead(db, () => read(tabId, frame), 'Side panel', ask),

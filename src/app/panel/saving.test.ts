@@ -303,6 +303,17 @@ describe('saving the job beside the panel', () => {
     });
     expect(await saving.keptAt('https://www.linkedin.com/jobs/view/4100000001/')).toBeUndefined();
   });
+
+  it('names a job by its listing alone, never by the tab title an answer kept there gave it', async () => {
+    const db = freshDb();
+    const saving = savingIn(db, () => Promise.resolve({ job: JOB, address: ADDRESS }));
+    const answered = await new RecordsRepository(db).keepAnswered(
+      { address: ADDRESS, title: '(2) Second Officer | Brightwater Ports | LinkedIn' },
+      { question: 'Why Brightwater?', answer: 'The routes.' },
+    );
+
+    expect(await saving.keptAt(ADDRESS)).toEqual({ id: answered.id, title: '' });
+  });
 });
 
 describe('keeping what drew them to a job just saved', () => {
