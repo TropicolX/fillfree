@@ -14,7 +14,7 @@ import { oneLine } from './view';
 export interface RunLine {
   icon: 'done' | 'writing';
   text: string;
-  /** What went in, where that helps. */
+  /** What went in, quoted, where that helps. */
   detail?: string;
 }
 
@@ -69,7 +69,12 @@ export function lineOf(event: RunEvent): RunLine | undefined {
   if (!event.outcome.done) return undefined;
   switch (action.action) {
     case 'fill':
-      return { icon: 'done', text: `Filled ${named(element)}`, detail: cut(action.value) };
+      return {
+        icon: 'done',
+        text: `Filled ${named(element)}`,
+        // Quoted, as their answers are wherever fillfree shows one; none where it left it empty.
+        ...(oneLine(action.value) === '' ? {} : { detail: `“${cut(action.value)}”` }),
+      };
     case 'click':
       return { icon: 'done', text: `Pressed ${named(element)}` };
     case 'go_to':

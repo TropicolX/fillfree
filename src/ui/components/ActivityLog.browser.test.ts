@@ -48,6 +48,33 @@ describe('the activity log', () => {
     expect(page.getByRole('button').all()).toHaveLength(0);
   });
 
+  it('puts what went in on its own line under what it did, its time kept on the first', () => {
+    const said: LogEntry = {
+      id: 'why',
+      icon: 'done',
+      text: 'Filled “Why Northwind?”',
+      detail: '“The routes.”',
+      time: '14:04',
+    };
+    show([said], false);
+    const answer = page.getByText('“The routes.”').element();
+    const did = answer.parentElement?.firstChild;
+    if (did === null || did === undefined) throw new Error('No words before the answer');
+    const range = document.createRange();
+    range.selectNodeContents(did);
+    const first = range.getBoundingClientRect();
+    const under = answer.getBoundingClientRect();
+    const time = page.getByText('14:04').element().getBoundingClientRect();
+
+    // No dot runs it on, and a space keeps the two apart where the line is read as text.
+    expect(lines().first().element().textContent).toBe(
+      'Filled “Why Northwind?” “The routes.” 14:04',
+    );
+    expect(under.top - first.bottom).toBeCloseTo(2, 0);
+    expect(under.left).toBeCloseTo(first.left, 1);
+    expect(time.top).toBeCloseTo(first.top, 0);
+  });
+
   it('folded, shows the newest, one line tall, with “Show all” where its time was', async () => {
     show(ENTRIES, false);
     const whole = lines().nth(2).element().getBoundingClientRect().height;

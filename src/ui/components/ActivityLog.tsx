@@ -2,7 +2,6 @@ import { useId, useState } from 'react';
 import { Button } from './Button';
 import moment from './moment.module.css';
 import styles from './log.module.css';
-import { DOT } from '../../lib/text';
 
 export type LogIcon = 'done' | 'attached' | 'writing';
 
@@ -14,7 +13,10 @@ export interface LogEntry {
    * that writes entries describes the field by its label.
    */
   text: string;
-  /** What it was, when that helps ("alex@example.com"). */
+  /**
+   * What went in or why, where that helps, on its own line under it: an answer quoted as it's
+   * written ("“The routes.”"), or a note ("The free AI is used up until 9:00 PM").
+   */
   detail?: string;
   /** The time it happened ("14:02"), or "Now" for the step in progress. */
   time: string;
@@ -65,11 +67,12 @@ export function ActivityLog({
           </svg>
           <span className={styles['text']}>
             {entry.text}
+            {/* On its own line, and a space before it, so the two never run on when read as text. */}
             {entry.detail !== undefined && (
-              <span className={styles['detail']}>
-                {DOT}
-                {entry.detail}
-              </span>
+              <>
+                {' '}
+                <span className={styles['detail']}>{entry.detail}</span>
+              </>
             )}
           </span>{' '}
           {folds && entry === last ? (

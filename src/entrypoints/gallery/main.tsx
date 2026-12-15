@@ -234,7 +234,7 @@ function Gallery() {
               id: 'email',
               icon: 'done',
               text: 'Filled your email',
-              detail: 'alexandra.konstantinopoulou@example.com',
+              detail: '“alexandra.konstantinopoulou@example.com”',
               time: '14:02',
             },
             { id: 'resume', icon: 'attached', text: 'Attached resume.pdf', time: '14:03' },
