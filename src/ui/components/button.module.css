@@ -81,6 +81,20 @@
   font: var(--type-button);
 }
 
+/*
+ * A press that deletes what can't come back, and asks first: its words and edge in the destructive
+ * red, or, as the yes that deletes, the red as its fill. A delete with "Undo" after stays a link.
+ */
+.secondary.destructive {
+  --own-edge: var(--destructive);
+  --own-ink: var(--destructive);
+}
+
+.primary.destructive {
+  --own-fill: var(--destructive);
+  --own-ink: var(--on-destructive);
+}
+
 /* An answer in a "one for you" card: the panel's fill inside the card's own border colour. Two short
    answers share a row at equal widths, as in the reference. A longer one takes a row of its own and
    wraps its words, so no answer leaves the card. */

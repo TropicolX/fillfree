@@ -257,6 +257,7 @@ export function YourData({
           </span>
           <Button
             variant="secondary"
+            destructive
             aria-describedby={`${id}-delete`}
             onPress={() => {
               setLeft(undefined);
@@ -283,7 +284,7 @@ export function YourData({
             </p>
             <p>To keep a copy, download a backup first. Keys and sign-ins are never in it.</p>
             <OverlayActions>
-              <Button variant="primary" onPress={() => void deleteAll()}>
+              <Button variant="primary" destructive onPress={() => void deleteAll()}>
                 {wiping ? 'Deleting…' : 'Delete everything'}
               </Button>
               <Button variant="secondary" onPress={() => void download()}>
@@ -312,7 +313,7 @@ export function YourData({
               <ErrorCode error={ERRORS.dataLeft} step="settings" />
             </div>
             <OverlayActions>
-              <Button variant="primary" onPress={() => void deleteAll()}>
+              <Button variant="primary" destructive onPress={() => void deleteAll()}>
                 {wiping ? 'Deleting…' : 'Try again'}
               </Button>
               <Button variant="secondary" onPress={startOver}>
@@ -341,7 +342,7 @@ export function YourData({
               download a backup of it first.
             </p>
             <OverlayActions>
-              <Button variant="primary" onPress={() => void replace()}>
+              <Button variant="primary" destructive onPress={() => void replace()}>
                 {restoring ? 'Restoring…' : 'Replace everything'}
               </Button>
               <Button

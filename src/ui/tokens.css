@@ -57,6 +57,8 @@
   --site-input-border: #85858f; /* 3:1 or better */
   --timestamp: #6a6e88;
   --error-text: #c7252b; /* added */
+  --destructive: #c7252b; /* added: a press that deletes for good, its words and edge or its fill */
+  --on-destructive: #ffffff;
   --stop: #e5484d;
 
   /* Colour: progress and steps. */
@@ -421,6 +423,8 @@
   --site-input-border: #74747e;
   --timestamp: #a9b0d6;
   --error-text: #ff8a8f;
+  --destructive: #ff8a8f;
+  --on-destructive: #0e0f1a;
 
   --done: #6e86ff;
   --on-done: #0e0f1a;
