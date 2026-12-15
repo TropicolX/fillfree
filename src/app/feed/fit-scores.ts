@@ -1,9 +1,10 @@
 import type { BankRepository } from '../../bank/repository';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
-import { fitter, type JobFit } from '../../jobs/fit/fit';
+import { fitter, STRONG_FIT, type JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
+import { logger } from '../../lib/logger';
 import { profileInUse, type AnswerSources } from '../answers';
 
 /** A job's fit from what its posting asks, against the profile in use (`fitter`). */
@@ -43,6 +44,15 @@ export async function fitInUse(
   return of && { of, ...(kept > 1 && { named: profile.name }) };
 }
 
+/** How many jobs `askAll` works out at a time: the rows asked for meanwhile wait at most that. */
+const AT_A_TIME = 100;
+
+/** Of some jobs, how many have a fit score, and how many of those fit well (`STRONG_FIT`). */
+export interface Tally {
+  scored: number;
+  strong: number;
+}
+
 /**
  * The fit score of each job the list draws, against the profile in use, worked out as its row is
  * first drawn, from its kept posting: the rows' postings read in one go, and each job worked out
@@ -52,6 +62,8 @@ export async function fitInUse(
 export class FitScores {
   /** Each job asked for, by its id: its score, or null where it has none or isn't in yet. */
   private readonly scores = new Map<string, number | null>();
+  /** The jobs asked for whose postings are still being read. */
+  private readonly pending = new Set<string>();
   private readonly listeners = new Set<() => void>();
   private seenCount = 0;
 
@@ -65,16 +77,50 @@ export class FitScores {
     const wanted = jobs.filter(({ id }) => !this.scores.has(id));
     if (wanted.length === 0) return;
     // Asked once: a row drawn again while its posting is read doesn't read it twice.
-    for (const { id } of wanted) this.scores.set(id, null);
+    for (const { id } of wanted) {
+      this.scores.set(id, null);
+      this.pending.add(id);
+    }
     const postings = await this.postingsOf(wanted.map(({ id }) => id)).catch(() => []);
     wanted.forEach((job, at) => {
-      const parts = postings[at]?.parts ?? [];
-      const asks = parts.length === 0 ? undefined : asksOf(job, parts);
-      const score = asks === undefined ? undefined : this.fit(asks)?.score;
-      if (score !== undefined) this.scores.set(job.id, score);
+      // One posting that can't be measured leaves that job without a score, not the rest, nor
+      // the page's count waiting on it.
+      try {
+        const parts = postings[at]?.parts ?? [];
+        const asks = parts.length === 0 ? undefined : asksOf(job, parts);
+        const score = asks === undefined ? undefined : this.fit(asks)?.score;
+        if (score !== undefined) this.scores.set(job.id, score);
+      } catch (error) {
+        logger.warn('Jobs: a job’s fit wasn’t worked out', error);
+      }
+      this.pending.delete(job.id);
     });
     this.seenCount += 1;
     for (const listener of this.listeners) listener();
+  }
+
+  /**
+   * Works out the fit of every one of these jobs, in their order, `AT_A_TIME` at a time, so the
+   * rows on screen, asked for first, aren't kept waiting behind the rest. Stops once `signal` is.
+   */
+  async askAll(jobs: readonly Job[], signal?: AbortSignal): Promise<void> {
+    for (let at = 0; at < jobs.length && signal?.aborted !== true; at += AT_A_TIME) {
+      await this.ask(jobs.slice(at, at + AT_A_TIME));
+    }
+  }
+
+  /** Of these jobs, how many have a score, and how many fit well: none until every one is in. */
+  tally(jobs: readonly Job[]): Tally | undefined {
+    let scored = 0;
+    let strong = 0;
+    for (const { id } of jobs) {
+      if (!this.scores.has(id) || this.pending.has(id)) return undefined;
+      const score = this.scores.get(id) ?? undefined;
+      if (score === undefined) continue;
+      scored += 1;
+      if (score >= STRONG_FIT) strong += 1;
+    }
+    return { scored, strong };
   }
 
   /** A job's fit score, where it has one worked out. */

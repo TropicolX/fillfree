@@ -1,0 +1,109 @@
+/* A working page (DESIGN 7, "The working pages: a brand head, a calm body"): a head on the brand
+   ground, then the page's body on a calm panel. */
+
+.head {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow: hidden;
+  padding: var(--space-10);
+  border: var(--panel-edge-width) solid var(--head-edge);
+  border-radius: var(--radius-panel);
+  background: var(--head-ground);
+  color: var(--brand-text);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The page's name, small, over its line. */
+.title {
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-tag);
+}
+
+.line {
+  margin: 0;
+  font: var(--type-step);
+  letter-spacing: var(--type-step-tracking);
+  overflow-wrap: anywhere;
+  animation: appear var(--duration-base) var(--ease-out) both;
+}
+
+/* The line's place while its number is worked out: its height, in the ground's tint. */
+.held {
+  block-size: 1lh;
+  inline-size: 8em;
+  max-inline-size: 100%;
+  border-radius: var(--radius-card);
+  background: var(--brand-muted);
+  font: var(--type-step);
+  opacity: var(--veil-press);
+}
+
+.sentence {
+  max-width: var(--measure);
+  margin: 0;
+  font: var(--type-step-lead);
+}
+
+/* The sentence's link: the ground's text, underlined, as on the welcome screen. */
+.sentence a {
+  color: inherit;
+}
+
+/* The picture's column; the picture itself sits on the head's foot, cropped by its edge. */
+.picture {
+  --brand-fields-width: var(--head-fields-width);
+  --brand-fields-right: var(--head-fields-right);
+  --brand-fields-overhang: var(--head-fields-overhang);
+
+  width: calc(var(--head-fields-width) + var(--head-fields-right));
+}
+
+@media (width < 1280px) {
+  .picture {
+    display: none;
+  }
+}
+
+/* The page's body: the calm panel the dashboard's pages sit on. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-7);
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+/* Nothing in it, as when the head is the page's empty state and no notice is due. */
+.body:empty {
+  display: none;
+}
+
+/* An empty state keeps to the lead's measure here, rather than stretching into a banner. */
+.body > [data-surface='brand'] {
+  max-width: var(--measure-lead);
+}
+
+/* The page's name as a plain heading, where the body shows one thing in its list's place. */
+.plain {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

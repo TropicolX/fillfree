@@ -1,10 +1,11 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { AskCard } from '../asks/AskCard';
 import type { RailAsk } from '../asks/rail-ask';
 import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
 import type { NewJobs } from './new-jobs';
+import { PageFrameContext, type PageFrame } from './PageHead';
 import { SHOWN_ON, TITLES } from './pages';
 import { hrefOf, RAIL, useRoute, type Route } from './router';
 import styles from './shell.module.css';
@@ -15,6 +16,12 @@ import styles from './shell.module.css';
  */
 /** No new jobs, for a dashboard that counts none. */
 const NONE: NewJobs = { subscribe: () => () => undefined, count: () => 0, seen: () => undefined };
+
+/**
+ * The pages that draw their own head on the brand ground and their body under it (DESIGN 7, "The
+ * working pages"); the others keep the page's name over their panel.
+ */
+const HEADED: ReadonlySet<Route> = new Set<Route>(['jobs']);
 
 /** A count as the rail shows it: past 99, "99+". */
 const shownCount = (count: number) => (count > 99 ? '99+' : String(count));
@@ -45,8 +52,19 @@ export function Shell({
     opened.current = true;
   }, [route]);
 
+  const frame = useMemo<PageFrame>(
+    () => ({ heading, notice: route === 'jobs' ? notice : undefined }),
+    [route, notice],
+  );
+
   // A page's errors report it as their step: a card or SayIt can't know which page it's on.
   const shownOn = SHOWN_ON[route];
+  const page =
+    shownOn === undefined ? (
+      pages[route]
+    ) : (
+      <ShownAt.Provider value={shownOn}>{pages[route]}</ShownAt.Provider>
+    );
   return (
     <div className={styles['shell']}>
       {/* A button, not a #main link: the address is the router's, so a link would change pages. */}
@@ -96,17 +114,18 @@ export function Shell({
           />
         )}
       </div>
-      <main className={styles['page']}>
-        <h1 ref={heading} tabIndex={-1} className={styles['heading']}>
-          {TITLES[route]}
-        </h1>
-        {route === 'jobs' && notice}
-        {shownOn === undefined ? (
-          pages[route]
-        ) : (
-          <ShownAt.Provider value={shownOn}>{pages[route]}</ShownAt.Provider>
-        )}
-      </main>
+      {HEADED.has(route) ? (
+        <main className={styles['headed']}>
+          <PageFrameContext.Provider value={frame}>{page}</PageFrameContext.Provider>
+        </main>
+      ) : (
+        <main className={styles['page']}>
+          <h1 ref={heading} tabIndex={-1} className={styles['heading']}>
+            {TITLES[route]}
+          </h1>
+          {page}
+        </main>
+      )}
     </div>
   );
 }

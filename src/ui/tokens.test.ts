@@ -125,6 +125,10 @@ const PAIRS: [string, string, number][] = [
   ['--on-brand-cta', '--brand-cta', TEXT],
   ['--on-chatgpt-button', '--chatgpt-button', TEXT],
   ['--focus-on-brand', '--brand-ground', NON_TEXT],
+  ['--brand-text', '--head-ground', TEXT],
+  ['--brand-muted', '--head-ground', TEXT],
+  ['--highlighter', '--head-ground', TEXT],
+  ['--focus-on-brand', '--head-ground', NON_TEXT],
   ...['--panel', '--canvas'].flatMap((ground): [string, string, number][] => [
     ['--panel-text', ground, TEXT],
     ['--panel-muted', ground, TEXT],
@@ -171,6 +175,7 @@ const EXEMPT: Record<string, string> = {
   '--upcoming-segment': 'progress always says its state in words',
   '--upcoming-ring': 'every step says its state in words',
   '--panel-edge': 'panels are told apart by their fill',
+  '--head-edge': 'a page’s head is told apart by its fill and its words',
   '--scrim': 'the dim layer behind a dialog is decoration',
   '--mark-caret': 'part of the logo and the decorative brand fields',
   '--mark-field': 'part of the logo',

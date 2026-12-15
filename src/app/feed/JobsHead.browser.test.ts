@@ -1,0 +1,169 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import { Job } from '../../jobs/job';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
+import { JobsHead } from './JobsHead';
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const job = (id: number, more: Partial<Job> = {}): Job =>
+  Job.parse({
+    id: `j${String(id)}`,
+    createdAt: id,
+    updatedAt: id,
+    source: 'remote-ok',
+    sourceId: String(id),
+    title: `Fleet Planner ${String(id)}`,
+    company: 'Northwind Freight',
+    place: 'Ystad, Sweden',
+    listing: `https://remoteok.com/remote-jobs/${String(id)}`,
+    ...more,
+  });
+
+/** One job on Remote OK and on Lever, so the jobs below come from two boards. */
+const onTwo = job(1, {
+  alsoOn: [{ source: 'lever', sourceId: 'northwind/1', listing: 'https://jobs.lever.co/n/1' }],
+});
+
+/** Each job's posting, by its id: one line it asks for, or none kept. */
+const postingsOf =
+  (kept: Record<string, string>): PostingsOf =>
+  (ids) =>
+    Promise.resolve(
+      ids.map((id) => {
+        const line = kept[id];
+        return line === undefined
+          ? undefined
+          : {
+              jobId: id,
+              from: `remote-ok|${id}`,
+              stamp: '0'.repeat(64),
+              parts: [{ headings: ['What you bring'], lines: [line] }],
+            };
+      }),
+    );
+
+/** A fit that scores a posting asking for tidal modelling 82, and any other 54. */
+const fitOf = (named?: string): FitInUse => ({
+  of: (asks) => ({
+    score: JSON.stringify(asks).includes('tidal') ? 82 : 54,
+    fits: [],
+    gaps: [],
+    words: [],
+  }),
+  ...(named !== undefined && { named }),
+});
+
+/** The head, once every job's fit is worked out. */
+async function show(jobs: Job[], kept: Record<string, string>, fit: FitInUse | undefined) {
+  const scores = fit && new FitScores(fit.of, postingsOf(kept));
+  await scores?.askAll(jobs);
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(JobsHead, { jobs, fit, scores, resumeVisit: 'https://setup.example/#/resume' }),
+    );
+  });
+}
+
+const head = () => page.getByRole('banner');
+
+describe('the Jobs page’s head', () => {
+  it('says how many of the jobs read fit well, out of how many, from how many boards', async () => {
+    await show(
+      [onTwo, job(2), job(3)],
+      { j1: 'Tidal modelling', j2: 'Tidal charts', j3: 'Sonar mapping' },
+      fitOf(),
+    );
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
+    await expect
+      .element(head())
+      .toHaveTextContent(
+        'Jobs2 fit you well.Of 3 jobs from 2 boards, each scored out of 100 for your profile.',
+      );
+    // The word on the highlighter.
+    expect(getComputedStyle(head().getByText('well.').element()).backgroundColor).not.toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+  });
+
+  it('counts only the jobs with a posting to read, and names the profile where more than one is kept', async () => {
+    await show(
+      [onTwo, job(2), job(3)],
+      { j1: 'Tidal modelling', j2: 'Sonar mapping' },
+      fitOf('Deck officer'),
+    );
+    await expect
+      .element(head())
+      .toHaveTextContent(
+        'Jobs1 fits you well.Of the 2 jobs from 2 boards with a posting to read, each scored out ' +
+          'of 100 for your Deck officer profile.',
+      );
+  });
+
+  it('says none fit well yet, and where to add employers in their field', async () => {
+    await show([job(1), job(2)], { j1: 'Sonar mapping', j2: 'Sonar charts' }, fitOf());
+    await expect
+      .element(head())
+      .toHaveTextContent(
+        'Jobsnone fit you well yet.Of 2 jobs from 1 board, each scored out of 100 for your ' +
+          'profile. Add employers in your field under Job feed in Settings.',
+      );
+    await expect
+      .element(head().getByRole('link', { name: 'Settings' }))
+      .toHaveAttribute('href', '#/settings');
+  });
+
+  it('says none is scored where no job has a posting to read', async () => {
+    await show([job(1), job(2)], {}, fitOf());
+    await expect
+      .element(head())
+      .toHaveTextContent(
+        'Jobsnone fit you well yet.None of the 2 jobs from 1 board has a posting to read, so ' +
+          'none is scored yet.',
+      );
+  });
+
+  it('says how many were found, and to add a resume, with no profile to measure', async () => {
+    await show([onTwo, job(2), job(3)], {}, undefined);
+    await expect
+      .element(head())
+      .toHaveTextContent(
+        'Jobs3 jobs found.From 2 boards. Add your resume to see how each one fits you.',
+      );
+    await expect
+      .element(head().getByRole('link', { name: 'Add your resume' }))
+      .toHaveAttribute('href', 'https://setup.example/#/resume');
+  });
+
+  it('holds the line’s place until every job is worked out', async () => {
+    const jobs = [job(1), job(2)];
+    const scores = new FitScores(fitOf().of, postingsOf({ j1: 'Tidal modelling' }));
+    // One asked for, as a row on screen would be; the other not yet.
+    await scores.ask(jobs.slice(0, 1));
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(createElement(JobsHead, { jobs, fit: fitOf(), scores, resumeVisit: '' }));
+    });
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(head().element().textContent).toBe('Jobs');
+
+    await scores.askAll(jobs);
+    await expect.element(head()).toMatchTextContent(/^Jobs1 fits you well\./);
+  });
+});
