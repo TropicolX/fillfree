@@ -92,6 +92,60 @@ async function measured(page: Page, selector: string): Promise<string | null> {
         if (Number(alpha) >= 1) return null;
       }
     }
+    // Where every line of it is drawn straight on one solid ground that holds it, with nothing
+    // between, nothing fading or blending it and nothing drawn over its letters, its contrast is
+    // its colours' (WCAG's own measure), as axe finds it when it can. Axe gives up where the
+    // lines of one text lie over different things under that ground, as a footer's pinned over a
+    // list, and the pixels of small letters, smoothed into their ground, would understate it.
+    const plain = ((): { text: string; ground: string } | null => {
+      const style = getComputedStyle(element);
+      const [, , , textAlpha = '1'] = style.color.match(/[\d.]+/gu) ?? [];
+      if (Number(textAlpha) < 1 || style.textShadow !== 'none') return null;
+      if (style.getPropertyValue('-webkit-text-fill-color') !== style.color) return null;
+      const lines: DOMRect[] = [];
+      const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+        if ((node.textContent ?? '').trim() === '') continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        lines.push(...Array.from(range.getClientRects()));
+      }
+      let ground: Element | undefined;
+      for (const line of lines) {
+        const stack = document.elementsFromPoint(
+          line.left + line.width / 2,
+          line.top + line.height / 2,
+        );
+        const under = stack.find((on) => {
+          const [, , , alpha = '1'] = getComputedStyle(on).backgroundColor.match(/[\d.]+/gu) ?? [];
+          return Number(alpha) > 0 || getComputedStyle(on).backgroundImage !== 'none';
+        });
+        if (!under?.contains(element)) return null;
+        // Only the text, its own parts and what holds it lie over its ground.
+        const between = stack.slice(0, stack.indexOf(under));
+        if (between.some((on) => !on.contains(element) && !element.contains(on))) return null;
+        if (ground !== undefined && under !== ground) return null;
+        ground = under;
+      }
+      if (ground === undefined) return null;
+      const [, , , groundAlpha = '1'] =
+        getComputedStyle(ground).backgroundColor.match(/[\d.]+/gu) ?? [];
+      if (Number(groundAlpha) < 1 || getComputedStyle(ground).backgroundImage !== 'none') {
+        return null;
+      }
+      for (let on: Element | null = element; on !== null; on = on.parentElement) {
+        const own = getComputedStyle(on);
+        if (Number(own.opacity) < 1 || own.filter !== 'none' || own.mixBlendMode !== 'normal') {
+          return null;
+        }
+        for (const part of ['::before', '::after']) {
+          const { content } = getComputedStyle(on, part);
+          if (content !== 'none' && content !== 'normal') return null;
+        }
+        if (on === ground) break;
+      }
+      return { text: style.color, ground: getComputedStyle(ground).backgroundColor };
+    })();
     const { left, top, right, bottom } = element.getBoundingClientRect();
     const x = Math.max(0, Math.floor(left));
     const y = Math.max(0, Math.floor(top));
@@ -103,10 +157,18 @@ async function measured(page: Page, selector: string): Promise<string | null> {
       width: Math.min(window.innerWidth, Math.ceil(right) + 1) - x,
       height: Math.min(window.innerHeight, Math.ceil(bottom) + 1) - y,
       large: size >= 24 || (Number(style.fontWeight) >= 700 && size >= 18.66),
+      plain,
     };
   }, selector);
   if (box === null) return null;
-  const { large, ...clip } = box;
+  const { large, plain, ...clip } = box;
+  if (plain !== null) {
+    const ratio = contrast(plain.text, plain.ground);
+    const bar = large ? 3 : 4.5;
+    return ratio >= bar
+      ? null
+      : `color-contrast (measured): ${selector} ${ratio.toFixed(2)}:1 on ${plain.ground}, needs ${String(bar)}:1`;
+  }
   const nothing = `color-contrast (measured): ${selector} has nothing drawn to measure`;
   if (clip.width <= 0 || clip.height <= 0) return nothing;
   const drawn = await page.screenshot({ clip });
