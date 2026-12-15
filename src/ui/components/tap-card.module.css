@@ -218,6 +218,12 @@ textarea.box.gives {
   flex: none;
 }
 
+/* A button and the link beside it are two choices: 16px apart, as the panel's other buttons and
+   links are, not the 8px that keeps two buttons a pair. Wrapped, the rows keep 8px. */
+.actions:has(> .skip) {
+  column-gap: var(--space-4);
+}
+
 /* Its answer saved: a line, with the check that pops as the small moment does (SPEC 4.1). */
 .saved {
   display: flex;

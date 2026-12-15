@@ -488,8 +488,8 @@ describe('the why card', () => {
     const words = write.element().scrollWidth;
     expect(button.width).toBeLessThanOrEqual(words + 1);
     expect(button.width).toBeLessThan(150);
-    // The link right after it, their middles level.
-    expect(link.left).toBeGreaterThan(button.right);
+    // The link right after it, their middles level, 16 pixels on, as a link beside a button is.
+    expect(link.left - button.right).toBeCloseTo(16, 0);
     expect(Math.abs(link.top + link.height / 2 - (button.top + button.height / 2))).toBeLessThan(1);
   });
 
