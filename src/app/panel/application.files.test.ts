@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Answers } from '../../engine/plan';
 import { KEPT_FILE_LIMIT } from '../../files/kept-file';
 import type { Field } from '../../page/snapshot/fields';
-import { AT, PERSON, application, field, opened, settled } from './application-world';
+import { AT, PERSON, TITLE, application, field, opened, panel, settled } from './application-world';
 import { cardNow } from './cards';
 
 /* The side panel taking a file on a card, and putting it into the form's own file input. */
@@ -179,5 +179,86 @@ describe('a file chosen on a card in the side panel', () => {
 
     expect(app.seen()).toEqual({ is: 'elsewhere' });
     expect(world.kept).toEqual([]);
+  });
+});
+
+const ADDRESS = 'https://jobs.example/practice-studio/harbour-pilot';
+const KEPT_LETTER = {
+  file: {
+    name: 'Linnea Haverkamp, cover letter, Practice Studio.pdf',
+    type: 'application/pdf',
+    data: 'JVBERgD/gAo=',
+  },
+  words: 312,
+  changed: false,
+};
+
+/** The panel beside the form at ADDRESS, where `letter` is kept for its job, if anything is. */
+async function besideLetter(letter?: typeof KEPT_LETTER) {
+  const fields = WITH_FILES();
+  const made = panel(fields, PERSON);
+  made.world.beside = {
+    is: 'application',
+    tabId: 7,
+    frame: 'board',
+    title: TITLE,
+    fields,
+    address: ADDRESS,
+  };
+  if (letter !== undefined) made.world.letters[ADDRESS] = letter;
+  made.app.start();
+  await settled();
+  return made;
+}
+
+describe('their cover letter for the job, at “Fill it”', () => {
+  it('shows it in what goes in, counts it, and attaches it with the run', async () => {
+    const { app, world } = await besideLetter(KEPT_LETTER);
+
+    expect(world.lettersAsked).toEqual([[ADDRESS, 'p1']]);
+    const before = application(app.seen());
+    expect(before.proposed.find(({ id }) => id === 'e3')).toEqual({
+      id: 'e3',
+      asked: LETTER,
+      value: KEPT_LETTER.file.name,
+      from: 'letter',
+      said: 'Your cover letter for this job, 312 words.',
+      sure: true,
+    });
+    expect(before.run).toMatchObject({ state: 'ready', fillable: 2 });
+
+    await app.fill();
+
+    expect(world.attached).toEqual([['e3', KEPT_LETTER.file.name]]);
+    const seen = application(app.seen());
+    expect(seen.filled.map(({ topic, from }) => `${topic} ${from}`)).toEqual([
+      'cover-letter file',
+      'first-name profile',
+    ]);
+    // Only the resume is left to them: its card asks for it.
+    expect(card(app)).toMatchObject({ question: RESUME });
+  });
+
+  it('says a letter was written before their profile or the posting changed, and still puts it in', async () => {
+    const { app, world } = await besideLetter({ ...KEPT_LETTER, changed: true });
+
+    expect(application(app.seen()).proposed.find(({ id }) => id === 'e3')).toMatchObject({
+      said: 'Your cover letter for this job, written before your profile or the posting changed.',
+    });
+    await app.fill();
+    expect(world.attached).toEqual([['e3', KEPT_LETTER.file.name]]);
+  });
+
+  it('leaves the cover letter to them where none is kept for the job, or the page’s job isn’t known', async () => {
+    const none = await besideLetter();
+    await none.app.fill();
+    const unknown = await opened(WITH_FILES());
+    await unknown.app.fill();
+
+    expect(none.world.attached).toEqual([]);
+    expect(card(none.app)).toMatchObject({ question: RESUME });
+    // With no address there's no job to ask after.
+    expect(unknown.world.lettersAsked).toEqual([]);
+    expect(unknown.world.attached).toEqual([]);
   });
 });

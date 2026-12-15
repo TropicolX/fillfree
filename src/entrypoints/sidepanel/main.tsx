@@ -5,6 +5,9 @@ import { InUiLanguage } from '../../ui/InUiLanguage';
 import { fitInUse } from '../../app/feed/fit-scores';
 import { jobReads } from '../../app/job-reads';
 import { fitHere } from '../../app/panel/fit-here';
+import { letterHere } from '../../app/panel/letter-here';
+import type { TemplateId } from '../../documents/template-ids';
+import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { addressOf } from '../../app/onboarding/steps';
@@ -121,6 +124,7 @@ async function start() {
   const records = new RecordsRepository(getDb());
   // The feed's jobs, for the company an application the tracker keeps is for.
   const jobs = new JobsRepository(getDb());
+  const keptLetters = new KeptLetters(getDb());
   // The queue's applications, for whose names count where an answer is checked.
   const queue = new QueueRepository(getDb());
   // Site access (SPEC 2.7): for the agent's run, and for the why card to read a company's own site.
@@ -417,6 +421,16 @@ async function start() {
       jobAt: (jobId) => jobs.get(jobId),
       keptAt: (jobId) => getDb().postings.get(jobId),
       postingFor,
+    }),
+    // Their cover letter for the job, attached at "Fill it" as its page's "Download PDF" makes
+    // it, in their resume's template (a template that can't be read is Plain, as there).
+    letterAt: letterHere({
+      recordAt: (address) => records.at(address),
+      stampAt: async (jobId) => (await getDb().postings.get(jobId))?.stamp,
+      letterOf: (jobId, profile, stamp) => keptLetters.of(jobId, profile, stamp),
+      template: () => settings.get('resumeTemplate').catch((): TemplateId => 'plain'),
+      // Loaded only for a letter to attach: the panel's own script carries no PDF maker.
+      pdf: async (...letter) => (await import('../../app/panel/letter-pdf')).letterPdf(...letter),
     }),
     // What drew them to a job they saved, for the why card at its question (SPEC 4.14).
     whyAt: (address) => saving.whyAt(address),

@@ -33,7 +33,7 @@ export function WhatGoesIn({ rows }: { rows: readonly Row[] }) {
         What goes in
       </h2>
       <ul className={styles['leftList']}>
-        {rows.map(({ id, asked, value, sure, from, company }) => (
+        {rows.map(({ id, asked, value, sure, from, company, said }) => (
           <li key={id} className={styles['leftItem']}>
             <span className={styles['why']}>{quoted(asked)}</span>
             <span className={styles['question']}>
@@ -44,6 +44,7 @@ export function WhatGoesIn({ rows }: { rows: readonly Row[] }) {
             {from === 'kept' && (
               <span className={styles['why']}>{`${cameWords({ from, company })}.`}</span>
             )}
+            {said !== undefined && <span className={styles['why']}>{said}</span>}
             {!sure && (
               <span className={styles['why']}>
                 fillfree isn’t sure of this. Check it once it’s in.

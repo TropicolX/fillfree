@@ -26,6 +26,62 @@ import { putRecord, readStore } from './storage';
  * at present.
  */
 
+const LETTER_FILE = 'Alex Rivera, cover letter, Practice Studio.pdf';
+
+/**
+ * A cover letter kept for the stand-in's job and the resume's profile, of `paragraphs`: the job
+ * known at the page's address through its application's record, as saving it from the panel
+ * leaves it, and its posting as it was when the letter was written.
+ */
+async function keepLetter(page: Page, paragraphs: readonly string[]): Promise<void> {
+  const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
+  const profile = (await readStore(page, 'fillfree', 'profiles', profileId)) as {
+    updatedAt: number;
+  };
+  const stamp = '0'.repeat(64);
+  await putRecord(page, 'fillfree', 'records', {
+    id: 'r1',
+    createdAt: 1,
+    updatedAt: 1,
+    address: GREENHOUSE.address,
+    title: 'Harbour Pilot',
+    jobId: 'job-1',
+    company: 'Practice Studio',
+    stage: 'saved',
+    moves: [],
+    documents: [],
+    answers: [],
+    notes: '',
+    steps: [],
+    contacts: [],
+  });
+  await putRecord(page, 'fillfree', 'postings', {
+    jobId: 'job-1',
+    from: 'greenhouse|practice-studio/4100',
+    stamp,
+    reader: 2,
+    parts: [{ headings: ['What you bring'], lines: ['Night pilotage in a busy harbour'] }],
+  });
+  await putRecord(page, 'fillfree', 'letters', {
+    key: `job-1\u0000${profileId}`,
+    jobId: 'job-1',
+    profileId,
+    posting: stamp,
+    profile: profile.updatedAt,
+    at: 1,
+    job: { title: 'Harbour Pilot', company: 'Practice Studio', place: 'Portland, OR' },
+    frame: {
+      date: '12 December 2026',
+      to: ['Practice Studio', 'Portland, OR'],
+      greeting: 'Dear hiring team at Practice Studio,',
+      signOff: 'Kind regards,',
+      name: 'Alex Rivera',
+    },
+    paragraphs: paragraphs.map((words) => ({ words, flags: [] })),
+    planted: [],
+  });
+}
+
 /** The resume's profile with its place replaced by `location`, every part of it given. */
 async function placeNamed(page: Page, location: Record<string, string>): Promise<void> {
   const { profileId } = (await storedSetting(page, 'resumeImport')) as { profileId: string };
@@ -396,6 +452,57 @@ test.describe('fillfree on the Greenhouse stand-in', () => {
       panel.getByRole('region', { name: 'Still to do on the page' }).getByRole('listitem'),
     ).toHaveCount(8);
     await expect(job.getByRole('option')).toHaveCount(0);
+    expect((await siteSaw(job)).submissions).toBe(0);
+  });
+
+  test('from the side panel, attaches the cover letter they wrote for this job after the resume, as the PDF its page makes', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+    await keepLetter(page, [
+      'I have brought ships into busy harbours by night for six years.',
+      'I would be glad to talk.',
+    ]);
+    const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+    // The job's application is kept, so the panel says so in a status of its own above the run's.
+    const run = panel.getByRole('status').filter({ hasText: /^(Ready to fill|Filled)/ });
+
+    // One more than the profile fills alone: the letter, shown before "Fill it" with its length.
+    await expect(run).toHaveText('Ready to fill 8 of 16 fields.');
+    const letter = panel
+      .getByRole('region', { name: 'What goes in' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Cover Letter' });
+    await expect(letter).toContainText(LETTER_FILE);
+    await expect(letter).toContainText('Your cover letter for this job, 18 words.');
+
+    await panel.getByRole('button', { name: 'Fill it' }).click();
+
+    await expect(run).toHaveText('Filled 8 of 16 fields. 8 for you.');
+    const held = (id: string) =>
+      job.locator(`#${id}`).evaluate(async (input: HTMLInputElement) =>
+        Promise.all(
+          [...(input.files ?? [])].map(async (file) => ({
+            name: file.name,
+            type: file.type,
+            head: new TextDecoder().decode((await file.arrayBuffer()).slice(0, 5)),
+            size: file.size,
+          })),
+        ),
+      );
+    expect(await held('resume')).toMatchObject([{ name: 'alex-rivera.pdf' }]);
+    const [file] = await held('cover_letter');
+    expect(file).toMatchObject({ name: LETTER_FILE, type: 'application/pdf', head: '%PDF-' });
+    expect(file?.size).toBeGreaterThan(1_000);
+    // In the run's list with the paperclip, as a letter chosen on its card is.
+    const did = panel.getByRole('list', { name: 'What fillfree did' });
+    await did.getByRole('button', { name: /^Show all/ }).click();
+    await expect(did.getByText('Attached your cover letter')).toBeVisible();
+    // Its card isn't asked: the next is the first list's.
+    await expect(card(panel).getByRole('heading')).toHaveText(/legally authorised/);
     expect((await siteSaw(job)).submissions).toBe(0);
   });
 

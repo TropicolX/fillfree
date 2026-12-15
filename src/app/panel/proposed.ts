@@ -18,13 +18,18 @@ export interface Proposed {
   id: string;
   /** The field's question, in the form's words. */
   asked: string;
-  /** What goes in: words, a choice, the resume's file name, or the saved answer a list is chosen by. */
+  /**
+   * What goes in: words, a choice, the resume's or the cover letter's file name, or the saved
+   * answer a list is chosen by.
+   */
   value: string;
   /**
-   * Where it's from: the profile, a saved answer, an answer kept from an earlier form, or the
-   * resume's own file.
+   * Where it's from: the profile, a saved answer, an answer kept from an earlier form, the
+   * resume's own file, or their cover letter for the job.
    */
-  from: 'profile' | 'saved' | 'kept' | 'file' | 'job';
+  from: 'profile' | 'saved' | 'kept' | 'file' | 'job' | 'letter';
+  /** What a cover letter is, said under its file's name. */
+  said?: string;
   /** The company a kept answer's words named as the one it was for, where they named one. */
   company?: string;
   /** Whether fillfree is sure of it. One bent to fit (a year written as a whole date) isn't. */
@@ -32,11 +37,11 @@ export interface Proposed {
 }
 
 /**
- * The values a run will put in, in the form's order: each field code fills, the resume where the
- * form asks for one and fillfree kept it (once, as a run attaches it once), and each list a run
- * opens for a saved answer, by that answer. As many as "Ready to fill" counts. Then each job and
- * school a run adds with the form's own "Add" (`adds`), under what the button adds, as many as
- * "and add" counts.
+ * The values a run will put in, in the form's order: each field code fills, the resume and the
+ * cover letter where the form asks for one and fillfree kept it (each once, as a run attaches
+ * each once), and each list a run opens for a saved answer, by that answer. As many as "Ready to
+ * fill" counts. Then each job and school a run adds with the form's own "Add" (`adds`), under
+ * what the button adds, as many as "and add" counts.
  */
 export function proposedOf(
   steps: readonly Step[],
@@ -71,8 +76,14 @@ function entryRows(
   });
 }
 
+/** What a cover letter kept for the job is: its length, and whether it was written before now. */
+const letterLine = ({ words, changed }: { words: number; changed: boolean }) =>
+  changed
+    ? 'Your cover letter for this job, written before your profile or the posting changed.'
+    : `Your cover letter for this job, ${words.toLocaleString('en-GB')} words.`;
+
 function fieldRows(steps: readonly Step[], answers: Answers): Proposed[] {
-  let attached = false;
+  const attached = new Set<string>();
   return steps.flatMap((step): Proposed[] => {
     const { id } = step.field;
     const asked = askedBy(step.field);
@@ -85,10 +96,25 @@ function fieldRows(steps: readonly Step[], answers: Answers): Proposed[] {
         { id, asked, value, from: 'kept', ...(company === undefined ? {} : { company }), sure },
       ];
     }
-    const { resume } = answers;
-    if (!attached && resume !== undefined && mayAttach(step, answers)) {
-      attached = true;
-      return [{ id, asked, value: resume.name, from: 'file', sure: true }];
+    const { resume, coverLetter } = answers;
+    if (!attached.has(step.topic) && mayAttach(step, answers)) {
+      attached.add(step.topic);
+      if (step.topic === 'resume' && resume !== undefined) {
+        return [{ id, asked, value: resume.name, from: 'file', sure: true }];
+      }
+      if (step.topic === 'cover-letter' && coverLetter !== undefined) {
+        const { file } = coverLetter;
+        return [
+          {
+            id,
+            asked,
+            value: file.name,
+            from: 'letter',
+            said: letterLine(coverLetter),
+            sure: true,
+          },
+        ];
+      }
     }
     if (mayOpen(step, answers) && isNeverGuessed(step.topic)) {
       const words = savedWords(

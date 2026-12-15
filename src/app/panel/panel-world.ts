@@ -1,5 +1,6 @@
 import type { UsageApplication } from '../../ai/usage-log';
 import type { Counted } from '../../totals/totals';
+import type { Answers } from '../../engine/plan';
 import type { BankEntry, StoryFields } from '../../bank/entry';
 import type { Settled } from '../../bank/settle';
 import type { CompanyHere } from '../../companies/here';
@@ -75,6 +76,10 @@ export interface World {
   whys: Record<string, Why>;
   /** Each address and page title a fit was asked for. */
   fitsAsked: [string, string][];
+  /** The cover letter kept for the job at each address, as the file a run attaches. */
+  letters: Record<string, NonNullable<Answers['coverLetter']>>;
+  /** Each address and profile ID a cover letter was asked for. */
+  lettersAsked: [string, string][];
   /** Whether keeping an answer fails, as a store that can't be written to would. */
   cannotKeep: boolean;
   /**

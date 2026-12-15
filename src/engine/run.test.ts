@@ -479,3 +479,101 @@ describe('a run on a form that asks for the resume as a file', () => {
     expect(plain.asked.map(({ id }) => id)).toEqual(['e1', 'e2']);
   });
 });
+
+const LETTER = {
+  name: 'Linnea Haverkamp, cover letter, Practice Studio.pdf',
+  type: 'application/pdf',
+  data: 'JVBERgD/gAo=',
+};
+const withLetter: Answers = {
+  ...withResume,
+  coverLetter: { file: LETTER, words: 312, changed: false },
+};
+
+describe('a run on a form that asks for a cover letter as a file', () => {
+  it('attaches the letter kept for this job after the resume, once, then fills', async () => {
+    const { page, did } = formWithFile([
+      ...WITH_FILE(),
+      fileField('e5', 'Anything else? Cover letter, portfolio'),
+    ]);
+    const told: string[] = [];
+
+    const run = await runOn(page, withLetter, {
+      ...noWait,
+      onAttached: (step, name) => told.push(`attached ${name} to ${step.field.label}`),
+    });
+
+    expect(did).toEqual([
+      'attach linnea-haverkamp.pdf to e3',
+      `attach ${LETTER.name} to e4`,
+      'fill e1',
+      'fill e2',
+    ]);
+    expect(told).toEqual([
+      'attached linnea-haverkamp.pdf to Resume/CV',
+      `attached ${LETTER.name} to Cover letter`,
+    ]);
+    expect(run.letter).toMatchObject({ name: LETTER.name });
+    expect(run.attached).toMatchObject({ name: 'linnea-haverkamp.pdf' });
+    // Both file inputs ask for a cover letter: it goes in the first, and the second is theirs.
+    expect(stepsLeft(run.after).map(({ field: left }) => left.label)).toEqual([
+      'Anything else? Cover letter, portfolio',
+    ]);
+  });
+
+  it('attaches the letter on a form with no resume to give', async () => {
+    const { page, did } = formWithFile(WITH_FILE());
+
+    const run = await runOn(page, { ...answers, coverLetter: withLetter.coverLetter }, noWait);
+
+    expect(did).toEqual([`attach ${LETTER.name} to e4`, 'fill e1', 'fill e2']);
+    expect(run.attached).toBeUndefined();
+    expect(run.letter).toMatchObject({ name: LETTER.name });
+  });
+
+  it.each([
+    ['no letter was kept for this job', withResume, WITH_FILE()],
+    [
+      'the input doesn’t take a PDF',
+      withLetter,
+      [field('e1', 'First name'), fileField('e4', 'Cover letter', '.docx')],
+    ],
+    [
+      'the input holds a file already',
+      withLetter,
+      [field('e1', 'First name'), { ...fileField('e4', 'Cover letter'), value: ['mine.pdf'] }],
+    ],
+  ])('attaches no letter when %s', async (_why, said, fields) => {
+    const { page, did } = formWithFile(fields);
+
+    const run = await runOn(page, said, noWait);
+
+    expect(did.filter((each) => each.includes('cover letter'))).toEqual([]);
+    expect(run.letter).toBeUndefined();
+  });
+
+  it('notes a letter the page turned down, and goes on to fill', async () => {
+    const { page, did } = formWithFile(
+      [field('e1', 'First name'), fileField('e4', 'Cover letter')],
+      { refuse: { done: false, why: 'refused' } },
+    );
+
+    const run = await runOn(page, withLetter, noWait);
+
+    expect(run.letter).toMatchObject({ why: 'refused' });
+    expect(did).toEqual([`attach ${LETTER.name} to e4`, 'fill e1']);
+  });
+
+  it('attaches no letter once stopped after the resume, and keeps the resume’s word', async () => {
+    const { page, did } = formWithFile(WITH_FILE());
+    let asked = 0;
+
+    // Stopped at the second ask: the resume went in at the first.
+    const run = await runOn(page, withLetter, { ...noWait, stopped: () => (asked += 1) > 1 });
+
+    expect(did).toEqual(['attach linnea-haverkamp.pdf to e3']);
+    expect(run.stopped).toBe(true);
+    expect(run.attached).toMatchObject({ name: 'linnea-haverkamp.pdf' });
+    expect(run.letter).toBeUndefined();
+  });
+});

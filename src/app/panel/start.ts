@@ -8,7 +8,8 @@ import type { RunState } from './run-words';
  * Where a form stands before any run: what code can fill of it, if anything. A list a run may
  * open for a saved answer counts: it's filled once the run opens it and finds the choice that
  * says the answer, so a form with nothing else to fill still has a run to offer.
- * So does the resume's own file, where the form asks for one and fillfree kept it.
+ * So do the resume's own file and their cover letter for the job, where the form asks for one and
+ * fillfree kept it.
  * `named`, where the person keeps more than one profile, has it say which it fills from.
  */
 export function startOf(
@@ -20,8 +21,8 @@ export function startOf(
   const fillable =
     codeSteps(steps).length +
     steps.filter((step) => mayOpen(step, answers)).length +
-    // One resume a form: the first input that takes it.
-    (steps.some((step) => mayAttach(step, answers)) ? 1 : 0);
+    // One resume and one cover letter a form: the first input that takes each.
+    new Set(steps.filter((step) => mayAttach(step, answers)).map((step) => step.topic)).size;
   // The jobs and schools a run adds with the form's own "Add", and fills.
   const added =
     answers.profile === undefined
