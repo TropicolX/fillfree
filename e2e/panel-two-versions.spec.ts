@@ -4,7 +4,7 @@ import { ENDS, voiceLines, type VoiceChoice } from '../src/writing/voice';
 import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect, test } from './fixtures';
 import { giveResume, storedSetting } from './onboarding-steps';
-import { cardIn, GREENHOUSE_STORIES, panelBeside, runStatus, skipCard } from './sites';
+import { cardIn, GREENHOUSE_STORIES, panelBeside, runStatus, skipTo } from './sites';
 import { putRecord } from './storage';
 
 /*
@@ -154,11 +154,10 @@ test('asks which sounds more like them on the first three drafts and not after, 
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   const card = cardIn(panel);
-  const heading = card.getByRole('heading');
 
   const picks: VoiceChoice[] = [];
   for (const [at, question] of QUESTIONS.slice(0, 3).entries()) {
-    while ((await heading.textContent()) !== question) await skipCard(panel);
+    await skipTo(panel, question);
     await expect(card.getByText('Which sounds more like you?')).toBeVisible();
 
     // One request for the two, at the two ends of a trait not asked about yet.
@@ -195,7 +194,7 @@ test('asks which sounds more like them on the first three drafts and not after, 
   // Three shown and counted. The fourth draft is one, with no question to pick.
   await expect.poll(() => storedSetting(page, 'twoVersionsShown')).toBe(3);
   const last = QUESTIONS[3];
-  while ((await heading.textContent()) !== last) await skipCard(panel);
+  await skipTo(panel, last);
   await expect(card.getByRole('textbox', { name: last })).toHaveValue(ONE);
   await expect(
     card.getByText('Your AI wrote this. Change anything before you fill it in.'),

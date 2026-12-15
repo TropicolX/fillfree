@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
-import { ASHBY, cardIn, LEVER, panelBeside, siteSaw, skipCard, type StandIn } from './sites';
+import { ASHBY, cardIn, LEVER, panelBeside, siteSaw, skipTo, type StandIn } from './sites';
 
 /*
  * Boxes ticked from the side panel on the stand-ins for Lever's and Ashby's application pages,
@@ -11,19 +11,6 @@ import { ASHBY, cardIn, LEVER, panelBeside, siteSaw, skipCard, type StandIn } fr
  */
 
 const LANGUAGES = 'Which languages do you work in?';
-
-/** Skips cards until the one that asks this, which every stand-in asks somewhere after a run. */
-async function skipTo(panel: Page, question: string): Promise<void> {
-  const heading = cardIn(panel).getByRole('heading');
-  for (let skipped = 0; skipped < 20; skipped += 1) {
-    await expect(heading).toBeVisible();
-    const asked = await heading.innerText();
-    if (asked === question) return;
-    await skipCard(panel);
-    await expect(heading).not.toHaveText(asked);
-  }
-  throw new Error(`no card asked “${question}”`);
-}
 
 /** The words beside each box that's ticked on the page, in the page's order. */
 const tickedOn = (job: Page) =>

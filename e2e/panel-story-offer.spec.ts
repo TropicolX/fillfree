@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { bankShelf, giveResume } from './onboarding-steps';
-import { cardIn, GREENHOUSE, panelBeside, runStatus, skipCard } from './sites';
+import { cardIn, GREENHOUSE, panelBeside, runStatus, skipTo } from './sites';
 
 /*
  * "Keep this as a story?" in the side panel (SPEC 4.14's passive capture: "when a typed answer
@@ -23,8 +23,7 @@ test('offers the new fact in a typed answer, and keeps a story of it with one ta
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== WHY) await skipCard(panel);
+  await skipTo(panel, WHY);
 
   // Typed on the question's own card, and put into the form.
   await cardIn(panel).getByRole('button', { name: 'I’ll type it myself' }).click();

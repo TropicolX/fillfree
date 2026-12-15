@@ -10,7 +10,7 @@ import {
   GREENHOUSE_STORY,
   panelBeside,
   runStatus,
-  skipCard,
+  skipTo,
   type StandIn,
 } from './sites';
 
@@ -64,8 +64,7 @@ async function atTheCard(
   const asked = await serveAnthropic(panel, written);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== question) await skipCard(panel);
+  await skipTo(panel, question);
   return { panel, job, asked, card: cardIn(panel) };
 }
 

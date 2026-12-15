@@ -11,7 +11,7 @@ import {
   readFields,
   runStatus,
   siteSaw,
-  skipCard,
+  skipTo,
   typeInto,
 } from './sites';
 
@@ -436,9 +436,7 @@ test.describe('fillfree on the Ashby stand-in', () => {
     const { panel, job } = await panelBeside(context, extensionId, ASHBY);
     await panel.getByRole('button', { name: 'Fill it' }).click();
     await expect(runStatus(panel)).toHaveText(/^Filled/);
-    while ((await cardIn(panel).getByRole('heading').textContent()) !== CONSENT) {
-      await skipCard(panel);
-    }
+    await skipTo(panel, CONSENT);
 
     // The question as its words, what ticking says beneath it, and one press: no choice to pick.
     await expect(cardIn(panel)).toContainText(

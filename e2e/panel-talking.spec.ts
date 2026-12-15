@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { hears, speechStandIn } from './speech-stand-in';
-import { cardIn, GREENHOUSE, panelBeside, runStatus, skipCard } from './sites';
+import { cardIn, GREENHOUSE, panelBeside, runStatus, skipTo } from './sites';
 
 /*
  * Talking on a card in the side panel (SPEC 4.14: "a mic on every card, with a live transcript
@@ -83,8 +83,7 @@ test('talks a card’s line in the side panel, live and fixable, and keeps no so
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
-  const heading = cardIn(panel).getByRole('heading');
-  while ((await heading.textContent()) !== WHY) await skipCard(panel);
+  await skipTo(panel, WHY);
   const before = await kept(panel);
 
   // Said: the words show in the line as they're heard, with what's kept said beside them.

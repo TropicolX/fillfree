@@ -9,7 +9,7 @@ import {
   GREENHOUSE_STORIES,
   panelBeside,
   runStatus,
-  skipCard,
+  skipTo,
   type StandIn,
 } from './sites';
 import { putRecord, readStore } from './storage';
@@ -95,8 +95,7 @@ async function atTheLead(
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   const card = cardIn(panel);
-  const heading = card.getByRole('heading');
-  while ((await heading.textContent()) !== question) await skipCard(panel);
+  await skipTo(panel, question);
   return { panel, job, asked, card, box: card.getByRole('textbox', { name: question }) };
 }
 

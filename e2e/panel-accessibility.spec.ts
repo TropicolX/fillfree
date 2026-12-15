@@ -11,7 +11,7 @@ import {
   LINKEDIN_PERSON,
   openStandIn,
   runStatus,
-  skipCard,
+  skipTo,
   type StandIn,
 } from './sites';
 
@@ -135,8 +135,7 @@ for (const colorScheme of SCHEMES) {
       const { panel } = await panelIn(context, extensionId, colorScheme, site);
       await panel.getByRole('button', { name: 'Fill it' }).click();
       await expect(runStatus(panel)).toHaveText(/^Filled/u);
-      const heading = cardIn(panel).getByRole('heading');
-      while ((await heading.textContent()) !== question) await skipCard(panel);
+      await skipTo(panel, question);
       return { panel, card: cardIn(panel) };
     };
 
