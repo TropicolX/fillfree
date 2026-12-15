@@ -161,6 +161,52 @@ test('its picture starts level with the title, and each number’s words break w
   ]);
 });
 
+test('its picture’s heading keeps clear of the stamp, its eyebrow on one line', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/practice`);
+  const panel = page.getByRole('region', { name: 'fillfree’s side panel' });
+  const form = page.getByRole('form');
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await panel
+    .getByRole('region', { name: 'One for you' })
+    .getByRole('button', { name: 'I’ll type it myself' })
+    .click();
+  await form
+    .getByLabel('Will you now or in the future need visa sponsorship to work in the UK?')
+    .selectOption('No');
+  await form.getByRole('button', { name: 'Submit application' }).click();
+  await expect(page).toHaveURL(/#\/practice-done$/);
+  await settled(page);
+
+  // The eyebrow's words as drawn, against the stamp's farthest left with the ring of the page round
+  // it: the stamp is turned, so its box is the most it reaches. One line is under two of its type,
+  // measured unturned.
+  const picture = page.locator('main > div:nth-child(2)');
+  const { height, size, end, ring } = await picture.evaluate((element) => {
+    const eyebrow = [...element.querySelectorAll('span')].find((each) =>
+      each.textContent.endsWith('Practice application'),
+    );
+    const stamp = element.querySelector('svg')?.parentElement ?? undefined;
+    if (eyebrow === undefined || stamp === undefined) throw new Error('No eyebrow or stamp.');
+    const range = document.createRange();
+    range.selectNodeContents(eyebrow);
+    const spread = /(\d+(?:\.\d+)?)px\s*$/.exec(getComputedStyle(stamp).boxShadow)?.[1];
+    return {
+      height: eyebrow.offsetHeight,
+      size: Number.parseFloat(getComputedStyle(eyebrow).fontSize),
+      end: Math.max(...[...range.getClientRects()].map(({ right }) => right)),
+      ring: stamp.getBoundingClientRect().left - Number(spread),
+    };
+  });
+  expect(height).toBeLessThan(2 * size);
+  expect(end).toBeLessThanOrEqual(ring - 16);
+});
+
 test('a number that rolled up leaves nothing of an earlier digit beside it', async ({
   page,
   extensionId,
