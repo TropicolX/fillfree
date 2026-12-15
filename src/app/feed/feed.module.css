@@ -120,13 +120,36 @@
   vertical-align: var(--space-0-5);
 }
 
+/* Who and where, then the boards it was found on, each cut short with "…" where the row is
+   short of room: who and where first, then the boards, as some boards' terms ask for the link. */
 .meta {
+  display: flex;
   margin: 0;
-  overflow: hidden;
   color: var(--panel-muted);
   font: var(--type-small);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Over the title's link, as the ways are, so its links take the press. Whole until who and where
+   are gone, then cut short at the line's end: clipped only sideways, and past the room a ring takes
+   after the last name, so a link's ring shows whole. */
+.via {
+  --ring-room: calc(var(--focus-width) + var(--focus-offset));
+
+  position: relative;
+  z-index: 1;
+  flex: none;
+  max-width: 100%;
+  margin-inline-end: calc(-1 * var(--ring-room));
+  padding-inline-end: var(--ring-room);
+  overflow-x: clip;
+  text-overflow: ellipsis;
 }
 
 .company {
@@ -134,19 +157,12 @@
   font: var(--type-small-strong);
 }
 
-/* The way to apply, then the sources it's on, at the row's end, over the title's link. */
+/* The way to apply, then the way into the queue, side by side at the row's end, over the
+   title's link, level at the top: a way that failed has its code under it, and the other stays
+   where it was. */
 .ways {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: flex-end;
-}
-
-/* The way to apply, then the way into the queue, side by side, level at the top: a way that
-   failed has its code under it, and the other stays where it was. */
-.actions {
   display: flex;
   gap: var(--space-4);
   align-items: flex-start;
@@ -197,15 +213,6 @@
 
 .apply:hover:not(:disabled) {
   text-decoration-thickness: var(--border-fill-ring);
-}
-
-.sources {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  justify-content: flex-end;
-  max-width: var(--feed-sources-width);
-  margin: 0;
 }
 
 .source {

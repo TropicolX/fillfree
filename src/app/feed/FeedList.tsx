@@ -30,6 +30,35 @@ function rowHeight(): number {
   return Number.isFinite(set) && set > 0 ? set : 96;
 }
 
+const BOARDS = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+/** Each board the job is on, by name, as a list in words, each name a link to its listing there. */
+function FoundOn({ job }: { job: Job }) {
+  const listed = [job, ...job.alsoOn];
+  // The names, in order, between the list's own words: the nth name is the nth board's.
+  const parts = BOARDS.formatToParts(listed.map(foundOnName));
+  const names = parts.filter(({ type }) => type === 'element');
+  return (
+    <>
+      {parts.map((part) => {
+        if (part.type === 'literal') return part.value;
+        const { source, sourceId, listing } = listed[names.indexOf(part)] ?? job;
+        return (
+          <a
+            key={`${source}|${sourceId}`}
+            href={listing}
+            target="_blank"
+            rel="noreferrer"
+            className={styles['source']}
+          >
+            {part.value}
+          </a>
+        );
+      })}
+    </>
+  );
+}
+
 export function FeedList({
   jobs,
   since,
@@ -37,6 +66,7 @@ export function FeedList({
   queued,
   add,
   scores,
+  fitColumn = false,
   addressOf,
   current,
   focusOn,
@@ -54,6 +84,8 @@ export function FeedList({
   onFocused?: () => void;
   /** Each job's fit against the profile in use; none where there's no profile to measure. */
   scores?: FitScores | undefined;
+  /** Whether the rows keep a column for the fits: not once every job is worked out and none has one. */
+  fitColumn?: boolean;
   /** Looks for a job's own page on the employers' boards, and keeps what's found. */
   find: (job: Job) => Promise<unknown>;
   /** Where each job's application stands in the queue, by the job's ID, if it's there. */
@@ -99,7 +131,7 @@ export function FeedList({
             aria-setsize={jobs.length}
             aria-posinset={index + 1}
           >
-            {scores !== undefined && (
+            {fitColumn && (
               <div className={styles['fit']}>
                 {score !== undefined && (
                   <FitScore
@@ -124,28 +156,19 @@ export function FeedList({
                 </a>
               </p>
               <p className={styles['meta']}>
-                <span className={styles['company']}>{job.company}</span>
-                {job.place !== '' && `${DOT}${job.place}`}
+                <span className={styles['where']}>
+                  <span className={styles['company']}>{job.company}</span>
+                  {job.place !== '' && `${DOT}${job.place}`}
+                </span>
+                <span className={styles['via']}>
+                  {`${DOT}via `}
+                  <FoundOn job={job} />
+                </span>
               </p>
             </div>
             <div className={styles['ways']}>
-              <div className={styles['actions']}>
-                <ApplyAction job={job} find={find} />
-                <QueueAction job={job} queued={queued.get(job.id)} add={add} />
-              </div>
-              <p className={styles['sources']}>
-                {[job, ...job.alsoOn].map((listed) => (
-                  <a
-                    key={`${listed.source}|${listed.sourceId}`}
-                    href={listed.listing}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={styles['source']}
-                  >
-                    {foundOnName(listed)}
-                  </a>
-                ))}
-              </p>
+              <ApplyAction job={job} find={find} />
+              <QueueAction job={job} queued={queued.get(job.id)} add={add} />
             </div>
           </li>
         );

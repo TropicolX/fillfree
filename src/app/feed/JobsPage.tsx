@@ -33,6 +33,7 @@ import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { useFitOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
+import { useTally } from './use-tally';
 import { JobDetail } from './JobDetail';
 import { JobsHead } from './JobsHead';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
@@ -184,6 +185,10 @@ export function JobsPage({
   // Best fit first only where there's a profile to measure; none while the fits come in.
   const byFit = order === 'fit' && scores !== undefined;
   const best = useFitOrder(all, found, byFit ? scores : undefined);
+  // The rows keep a column for the fits while they come in, and go without once none has one:
+  // counted over every job read, as the head is, so it holds still while they search.
+  const tally = useTally(scores, all);
+  const fitColumn = scores !== undefined && tally?.scored !== 0;
   const listed = byFit ? best : found;
   const countLine = searching
     ? `${found.length.toLocaleString()} of ${jobsCount(all.length)}`
@@ -454,6 +459,7 @@ export function JobsPage({
                 jobs={listed}
                 since={shown.since}
                 scores={shown.scores}
+                fitColumn={fitColumn}
                 addressOf={addressOf}
                 current={open}
                 focusOn={returning}

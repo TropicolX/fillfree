@@ -249,7 +249,6 @@
   --card-mark: 32px; /* added: an application's tile with its company's initials, on the board */
   --fit-bar-width: 44px; /* added: the bar under a row's fit, out of 100 */
   --fit-bar-height: 4px;
-  --feed-sources-width: 240px; /* added: the sources a job is on, beside it in the feed */
   --board-column-width: 220px; /* added: a stage's column on the tracker's board */
   --icon-grip: 16px; /* added: the grip a board card is picked up by from the keyboard */
   --icon-grip-height: 24px; /* added: the grip's height, beside Move */
