@@ -7,7 +7,12 @@
   flex-direction: column;
   gap: var(--space-3);
   align-items: flex-start;
-  padding: var(--space-6);
+
+  /* Its edge is cobalt, so in dark the near-black card stands off the panel's navy and keeps the
+     brand's colour; in light it's the card's own ground. The padding gives the hairline back, so
+     the card is the size it was. */
+  padding: calc(var(--space-6) - var(--border-hairline));
+  border: var(--border-hairline) solid var(--brand-edge);
   border-radius: var(--radius-card);
   background: var(--brand-ground);
   color: var(--brand-text);

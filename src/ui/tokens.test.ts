@@ -172,6 +172,7 @@ const EXEMPT: Record<string, string> = {
   '--panel-divider': 'hairlines only separate sections',
   '--control-border': 'every pill button is named by its label',
   '--card-edge': 'a card is told apart by its fill and named by its title',
+  '--brand-edge': 'a brand card is named by its title; its edge only marks it off the panel',
   '--site-edge': 'the practice form is told apart by its fill and named by its title',
   '--attention-border': 'the card is known by its fill and its "one for you" title',
   '--upcoming-segment': 'progress always says its state in words',
