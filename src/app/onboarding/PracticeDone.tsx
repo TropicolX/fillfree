@@ -4,6 +4,7 @@ import { Button } from '../../ui/components/Button';
 import { CountUp } from '../../ui/components/CountUp';
 import { at, type Stagger } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
+import { Stamp } from '../../ui/components/Stamp';
 import { useEnterToContinue } from './enter';
 import { PRACTICE_EMPLOYER } from './practice';
 import { secondsWords, statWords, type PracticeOutcome } from './practice-done';
@@ -63,11 +64,7 @@ function Stamped({ sent }: { sent: PracticeOutcome['sent'] }) {
           </span>
         ))}
       </div>
-      <span className={styles['stamp']} {...at(2)}>
-        <svg viewBox="0 0 24 24">
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
-      </span>
+      <Stamp className={styles['stamp']} startAt={2} />
     </div>
   );
 }

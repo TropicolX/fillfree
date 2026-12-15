@@ -6,8 +6,9 @@ import { OneForYou } from '../../ui/components/OneForYou';
 import { ErrorCode } from '../../errors/Failure';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { AgentShown } from './agent-panel';
-import { agentStatus, handOverOf } from './agent-words';
+import { agentFinishOf, agentStatus, handOverOf } from './agent-words';
 import { AskedFields } from './AskedFields';
+import { RunSaid } from './RunSaid';
 import styles from './application.module.css';
 import own from './agent-view.module.css';
 
@@ -92,11 +93,9 @@ export function AgentView({
         </div>
       </header>
       {/* Where the run is, and a failure's code close under it (DESIGN 7). The status is always
-          there, so each change is heard. */}
+          there, so each change is heard. At the submit, or sent, it's a finish, with the stamp. */}
       <div className={own['said']}>
-        <p role="status" className={styles['status']}>
-          {agentStatus(state)}
-        </p>
+        <RunSaid said={agentFinishOf(state) ?? agentStatus(state)} className={styles['status']} />
         {state.is === 'failed' && state.said.code !== undefined && (
           <ErrorCode error={{ code: state.said.code }} step="form" site={where} />
         )}

@@ -210,6 +210,7 @@
   /* Size. Every target is at least 44px. */
   --target: 44px;
   --stamp-size: 132px; /* added: practice done's stamp */
+  --stamp-size-panel: 40px; /* added: the side panel's finish, beside its status line */
   --target-inner: 36px; /* a button inside a 44px field, whose box is the target */
   --button-primary-height: 52px;
   --cta-height: 56px;
@@ -321,6 +322,7 @@
   --radius-card: 16px;
   --radius-panel: 24px;
   --radius-stamp: 30px; /* added: practice done's stamp, as its reference draws it */
+  --radius-stamp-panel: 10px; /* added: the panel's stamp, its corners in proportion */
   --radius-input: 12px;
   --radius-item: 10px; /* a menu item: the card's 16px less the menu's 6px padding */
   --radius-checkbox: 6px;

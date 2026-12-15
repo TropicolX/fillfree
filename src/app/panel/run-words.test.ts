@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Step } from '../../engine/plan';
 import type { Field } from '../../page/snapshot/fields';
 import type { Assessment } from '../../questions/assessment';
-import { leftFor, statusOf } from './run-words';
+import { finishOf, leftFor, statusOf } from './run-words';
 
 /* What the panel says about a run, and about what the run leaves for the person. */
 
@@ -65,6 +65,27 @@ describe('a run’s state in a sentence', () => {
     ],
   ])('%o', (run, words) => {
     expect(statusOf(run)).toBe(words);
+  });
+});
+
+describe('a run’s finish', () => {
+  it('is a fill that left nothing for the person: what it filled, then what’s theirs', () => {
+    expect(finishOf({ state: 'filled', filled: 9, total: 9, yours: 0 })).toEqual({
+      done: 'Filled all 9 fields.',
+      next: 'Check it before you go on.',
+    });
+    expect(finishOf({ state: 'filled', filled: 6, total: 9, yours: 0 })).toEqual({
+      done: 'Filled 6 of 9 fields.',
+      next: 'Check it before you go on.',
+    });
+  });
+
+  it('isn’t one while anything is left for them, or before a fill has ended', () => {
+    expect(finishOf({ state: 'filled', filled: 6, total: 9, yours: 3 })).toBeUndefined();
+    expect(finishOf({ state: 'stopped', filled: 6, total: 9 })).toBeUndefined();
+    expect(finishOf({ state: 'filling' })).toBeUndefined();
+    expect(finishOf({ state: 'ready', fillable: 9, total: 9 })).toBeUndefined();
+    expect(finishOf({ state: 'nothing', yours: 0 })).toBeUndefined();
   });
 });
 

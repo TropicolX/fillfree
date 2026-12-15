@@ -127,51 +127,11 @@
   -webkit-line-clamp: 2;
 }
 
-/* The stamp: a yellow tile with the check, cut out of the page by a ring of the canvas. */
+/* The stamp on the sheet's corner, cut out of the page by a ring of the canvas. The numbers beside
+   it finish as it lands. */
 .stamp {
   position: absolute;
   top: 0;
   right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--stamp-size);
-  height: var(--stamp-size);
-  border-radius: var(--radius-stamp);
-  background: var(--highlighter);
-  color: var(--on-highlighter);
   box-shadow: 0 0 0 var(--space-1-5) var(--canvas);
-  rotate: -4deg;
-  animation: stamp var(--moment-stamp) var(--ease-out) var(--at, 0s) both;
-}
-
-.stamp svg {
-  width: 50%;
-  height: 50%;
-  fill: none;
-  stroke: currentcolor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3;
-}
-
-/* It lands: there at full in 90 ms, large and turned, pressing down past its size and settling, never
-   fading in pale. The numbers beside it finish as it lands. */
-@keyframes stamp {
-  0% {
-    opacity: 0;
-    transform: scale(1.7) rotate(-6deg);
-  }
-
-  15% {
-    opacity: 1;
-  }
-
-  55% {
-    transform: scale(0.94);
-  }
-
-  100% {
-    transform: none;
-  }
 }

@@ -9,6 +9,7 @@ import type { LogEntry } from '../../ui/components/ActivityLog';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import type { AgentShown } from './agent-panel';
 import { AgentView } from './AgentView';
+import { finishLayout, stampOf } from './finish.fixture';
 
 /* The agent's run in the side panel, as a person sees it in each state, in a real browser. */
 
@@ -145,6 +146,46 @@ describe('the agent’s run in the side panel', () => {
     await page.getByRole('button', { name: 'Back to the form' }).click();
     expect(pressed).toEqual(['back']);
     expect(page.getByRole('button').elements()).toHaveLength(1);
+  });
+
+  it('at the submit, and once sent, ends on a finish with the stamp; where its AI stopped by itself, on none', async () => {
+    const CLICK = { action: 'click' as const, id: 'e9' };
+    const { draw } = show({ title: TITLE, state: { is: 'working', lines: [] } });
+    // The same status element from the run to its end, so the change is heard.
+    const before = page.getByRole('status').element();
+    expect(stampOf(before)).toBeUndefined();
+
+    draw(ended({ why: 'paused', pause: { why: 'ready-to-submit', action: CLICK } }));
+    const status = page.getByRole('status');
+    await expect
+      .element(status)
+      .toHaveTextContent('Ready to submit. Check it, then submit it yourself.');
+    expect(status.element()).toBe(before);
+    expect(status.element().querySelector('strong')?.textContent).toBe('Ready to submit.');
+    expect(stampOf(status.element())).toBeDefined();
+    const { offCentre, room, nextUnder } = await finishLayout(status.element());
+    expect(offCentre).toBeLessThan(1);
+    expect(room).toBeGreaterThan(8);
+    expect(nextUnder).toBeGreaterThanOrEqual(0);
+
+    draw(ended({ why: 'paused', pause: { why: 'daily-cap', action: CLICK } }));
+    await expect.element(status.getByText('Ready to submit.', { exact: true })).toBeVisible();
+    expect(stampOf(status.element())).toBeDefined();
+
+    draw(ended({ why: 'sent' }));
+    await expect.element(status).toHaveTextContent('Sent. The page said it went through.');
+    expect(status.element().querySelector('strong')?.textContent).toBe('Sent.');
+    expect(stampOf(status.element())).toBeDefined();
+
+    // Nothing in code says the form is done where the model stopped: no finish.
+    draw(ended({ why: 'stopped', reason: 'This job is closed.' }));
+    await expect
+      .element(status)
+      .toHaveTextContent(
+        'It stopped, saying “This job is closed.” Check the page before you submit it yourself.',
+      );
+    expect(stampOf(status.element())).toBeUndefined();
+    expect(status.element().querySelector('strong')).toBeNull();
   });
 
   it('with no AI that can drive a page, offers to connect one; where the AI failed, to try again', async () => {

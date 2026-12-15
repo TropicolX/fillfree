@@ -957,6 +957,11 @@ test('the segments mark Questions while the why card asks, and fill once its ans
   );
   await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. Check it before you go on.');
   await expect.poll(states).toEqual(['done', 'done', 'done']);
+  // The finish, as the real panel's: what it filled in bold, and the stamp beside the line.
+  await expect(statusOf(panel).locator('strong')).toHaveText('Filled 8 of 10 fields.');
+  await expect(
+    statusOf(panel).locator('xpath=preceding-sibling::*[@aria-hidden="true"]'),
+  ).toBeVisible();
 });
 
 test('an answer taken out of the form brings the why card back to ask again', async ({

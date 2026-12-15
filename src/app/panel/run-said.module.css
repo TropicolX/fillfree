@@ -1,0 +1,20 @@
+/* The status line, with the stamp at its start at a finish, centred on its two lines. */
+.said {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* Practice done's stamp at the panel's size. */
+.stamp {
+  --stamp-size: var(--stamp-size-panel);
+  --radius-stamp: var(--radius-stamp-panel);
+
+  flex: none;
+}
+
+/* What was done, on its own line over what's theirs. */
+.done {
+  display: block;
+  font: var(--type-body-strong);
+}

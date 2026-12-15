@@ -32,7 +32,8 @@ import { TapCard } from './TapCard';
 import { WhatGoesIn } from './WhatGoesIn';
 import type { ApplicationActions } from './application-actions';
 import { cardNow, cardProblem, cardsFor } from './cards';
-import { askedBy, leftFor, quoted, statusOf, type RunState } from './run-words';
+import { askedBy, finishOf, leftFor, quoted, statusOf, type RunState } from './run-words';
+import { RunSaid } from './RunSaid';
 import styles from './application.module.css';
 
 /**
@@ -242,6 +243,7 @@ function Run({
       ? { ...card, last: { words: story.told, from: 'story' as const } }
       : card;
   const left = asks && card === undefined && opening === null ? leftFor(steps) : [];
+  const finish = card === undefined ? finishOf(run) : undefined;
   const setAside = cardsFor(steps, { resumeKept, typed }).some(({ id }) => aside.includes(id));
   // The question a notice is about, in the form's words.
   const about = steps.find((step) => step.field.id === said?.id);
@@ -315,9 +317,9 @@ function Run({
         </>
       ) : (
         <>
-          <p role="status" className={styles['status']}>
-            {statusOf(run)}
-          </p>
+          {/* At a finish, what was done over what's theirs, with the stamp (DESIGN 7, "The
+              finish"); not while a card is back to change an answer. */}
+          <RunSaid said={finish ?? statusOf(run)} className={styles['status']} />
           {/* Where a run is, so only where there's one to follow (DESIGN 6: progress goes with a
               status line about it): not for a form fillfree has nothing to put in. */}
           {run.state !== 'empty' && run.state !== 'nothing' && (
@@ -605,15 +607,19 @@ function Run({
             </Button>
           )}
           {/* The agent: fillfree goes on past what code knows, with the person's AI, and stops
-              before the submit (SPEC 4.9). A way beside the fill, never in place of it. */}
-          {onApply !== undefined && run.state !== 'filling' && run.state !== 'empty' && (
-            <div className={styles['apply']}>
-              <Button variant="secondary" onPress={onApply}>
-                Let fillfree apply
-              </Button>
-              <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>
-            </div>
-          )}
+              before the submit (SPEC 4.9). A way beside the fill, never in place of it; not once a
+              fill has left nothing here, when a run could only stop at the submit. */}
+          {onApply !== undefined &&
+            run.state !== 'filling' &&
+            run.state !== 'empty' &&
+            finish === undefined && (
+              <div className={styles['apply']}>
+                <Button variant="secondary" onPress={onApply}>
+                  Let fillfree apply
+                </Button>
+                <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>
+              </div>
+            )}
         </>
       )}
     </article>

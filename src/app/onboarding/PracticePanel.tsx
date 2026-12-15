@@ -6,7 +6,8 @@ import { ActivityLog, type LogEntry } from '../../ui/components/ActivityLog';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { Segments, Steps, type StepState } from '../../ui/components/Progress';
-import { statusOf, type RunState } from '../panel/run-words';
+import { finishOf, statusOf, type RunState } from '../panel/run-words';
+import { RunSaid } from '../panel/RunSaid';
 import { PRACTICE_EMPLOYER } from './practice';
 import styles from './practice-panel.module.css';
 
@@ -96,9 +97,8 @@ export function PracticePanel({
           <p className={styles['title']}>{job}</p>
         </div>
         <div className={styles['body']}>
-          <p role="status" className={styles['status']}>
-            {statusOf(run)}
-          </p>
+          {/* At its finish, as the real panel's (DESIGN 7, "The finish"). */}
+          <RunSaid said={finishOf(run) ?? statusOf(run)} className={styles['status']} />
           <div className={styles['progress']}>
             <Segments
               states={states}
