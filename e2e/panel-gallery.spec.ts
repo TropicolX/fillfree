@@ -184,9 +184,10 @@ for (const scheme of SCHEMES) {
     await shoot(story.panel, scheme, 'story-telling');
     await told.fill('The crew was short on the night run and the skipper was stuck');
     await story.card.getByRole('button', { name: 'Next' }).click();
-    await story.card
-      .getByRole('textbox', { name: 'What was your part?' })
-      .fill('I ran the handover');
+    const part = story.card.getByRole('textbox', { name: 'What was your part?' });
+    await expect(part).toBeFocused();
+    await shoot(story.panel, scheme, 'story-part');
+    await part.fill('I ran the handover');
     await story.card.getByRole('button', { name: 'Next' }).click();
     await expect(story.card.getByRole('button', { name: 'Shipped on time' })).toBeVisible();
     await shoot(story.panel, scheme, 'story-ending');

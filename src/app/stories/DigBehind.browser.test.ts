@@ -89,6 +89,10 @@ describe('"From your resume", a line at a time', () => {
       .element(page.getByRole('region', { name: 'From your resume Line 1 of 2' }))
       .toBeVisible();
     await expect.element(page.getByText('Deck officer, Harbour Ferries')).toBeVisible();
+    // The grey story in the box says it's one, so it isn't read as told already.
+    await expect
+      .element(box())
+      .toHaveAttribute('placeholder', expect.stringMatching(/^For example, \S/u));
     await tell();
     await page.getByRole('button', { name: 'Remove for a month' }).click();
     await page.getByRole('button', { name: 'These are right' }).click();

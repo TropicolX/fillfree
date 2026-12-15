@@ -194,6 +194,10 @@ describe('"Interview practice"', () => {
       .element(page.getByRole('region', { name: 'Interview practice Question 1 of 5' }))
       .toBeVisible();
     await expect.element(page.getByText(examplesFor(first))).toBeVisible();
+    // The grey story in the box says it's one, so it isn't read as told already.
+    await expect
+      .element(page.getByRole('textbox', { name: 'What happened?' }))
+      .toHaveAttribute('placeholder', expect.stringMatching(/^For example, \S/u));
     await expect.element(page.getByText(TIP)).not.toBeInTheDocument();
     await page.getByRole('textbox', { name: 'What happened?' }).fill(WE);
     await page.getByRole('button', { name: 'Next' }).click();

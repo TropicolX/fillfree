@@ -13,7 +13,7 @@ const TITLE = 'From a letter or review';
 
 /** The shape of a story, in the grey of the box if they clear what was found. */
 const EXAMPLE =
-  'Our two leads wanted different launch dates, so I put both plans side by side, and we went with the later one.';
+  'For example, our two leads wanted different launch dates, so I put both plans side by side, and we went with the later one.';
 
 /** Why the paste step asks again: nothing pasted, or no story found in it. */
 const AGAIN = {

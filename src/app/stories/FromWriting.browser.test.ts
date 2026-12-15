@@ -99,6 +99,10 @@ describe('"From a letter or review"', () => {
       .toBeVisible();
     await expect.element(asked()).toHaveFocus();
     await expect.element(story()).toHaveValue(FLOOD);
+    // If it's cleared, the grey story in its place says it's one, so it isn't read as found.
+    await expect
+      .element(story())
+      .toHaveAttribute('placeholder', expect.stringMatching(/^For example, \S/u));
     const changed = FLOOD.replace('forty', 'about forty');
     await story().fill(changed);
     await page.getByRole('button', { name: 'Next' }).click();
