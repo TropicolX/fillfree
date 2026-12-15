@@ -171,7 +171,17 @@ test.describe('fillfree on the Workday stand-in', () => {
     // resume is at Practice Studio, so they've not worked there before.
     const proposed = panel.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
     await expect(proposed).toHaveCount(6);
+    await expect(proposed).toContainText([
+      /^Have you previously worked for Practice Studio\?.*No$/,
+      /^First Name.*Alex$/,
+      /^Last Name.*Rivera$/,
+      /^City.*Portland$/,
+      /^Email Address.*alex\.rivera@example\.com$/,
+      /^Phone Number.*\+1 555 0100 200$/,
+    ]);
     await expect(proposed.filter({ hasText: 'Phone Device Type' })).toHaveCount(0);
+    // Nothing of theirs is in the page until "Fill it": only the country the site chose.
+    expect(await held(job)).toEqual({ country: 'Norway' });
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
     await expect(runStatus(panel)).toHaveText('Filled 6 of 10 fields. 3 for you.');

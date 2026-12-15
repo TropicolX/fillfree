@@ -413,6 +413,20 @@ test.describe('fillfree on the Lever stand-in', () => {
     await giveResume(page, 'alex-rivera.pdf');
     const { panel, job } = await panelBeside(context, extensionId, LEVER);
     await expect(runStatus(panel)).toHaveText('Ready to fill 7 of 16 fields.');
+    // What goes in, before "Fill it": a row for each of the seven, by the form's question.
+    const proposed = panel.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
+    await expect(proposed).toHaveCount(7);
+    await expect(proposed).toContainText([
+      /^Resume\/CV.*alex-rivera\.pdf$/,
+      /^Full name.*Alex Rivera$/,
+      /^Email.*alex\.rivera@example\.com$/,
+      /^Phone.*\+1 555 0100 200$/,
+      /^Current location.*Portland, OR$/,
+      /^Current company.*Parcel$/,
+      /^LinkedIn URL.*linkedin\.com\/in\/alex-rivera-example$/,
+    ]);
+    // Nothing is in the page until "Fill it".
+    expect(await sent(job)).toEqual({});
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
 

@@ -408,7 +408,20 @@ test.describe('fillfree on the Ashby stand-in', () => {
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
     await giveResume(page, 'alex-rivera.pdf');
     const { panel, job } = await panelBeside(context, extensionId, ASHBY);
-    await expect(panel.getByRole('button', { name: 'Fill it' })).toBeVisible();
+    await expect(runStatus(panel)).toHaveText('Ready to fill 6 of 14 fields.');
+    // What goes in, before "Fill it": a row for each of the six, by the form's question.
+    const proposed = panel.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
+    await expect(proposed).toHaveCount(6);
+    await expect(proposed).toContainText([
+      /^Name.*Alex Rivera$/,
+      /^Email.*alex\.rivera@example\.com$/,
+      /^Resume.*alex-rivera\.pdf$/,
+      /^LinkedIn profile.*linkedin\.com\/in\/alex-rivera-example$/,
+      /^Current company.*Parcel$/,
+      /^Which country will you work from\?.*United States$/,
+    ]);
+    // Nothing is in the page until "Fill it".
+    expect(await held(job)).toEqual({});
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
     await expect(runStatus(panel)).toContainText('Filled');
