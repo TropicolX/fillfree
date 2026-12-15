@@ -67,18 +67,6 @@ export function sentInWeek(
   return cards.filter(({ day }) => day.sent && day.at >= from && day.at < to).length;
 }
 
-/**
- * The goal's line, a fact about the week said plainly: "This week: 3 of 10 applications sent",
- * and once it's reached, "Goal met." after it.
- */
-export function goalWords(sent: number, goal: number): string {
-  const line = `This week: ${String(sent)} of ${String(goal)} ${goal === 1 ? 'application' : 'applications'} sent`;
-  return sent >= goal ? `${line}. Goal met.` : line;
-}
-
-/** How full the goal's bar is, from 0 to 1: full once the goal is met, and past it. */
-export const goalShare = (sent: number, goal: number): number => Math.min(sent / goal, 1);
-
 /** The goal as typed, where it's one the field takes: a whole number from 1 to 100. */
 export function goalOf(typed: string): number | undefined {
   const words = typed.trim();

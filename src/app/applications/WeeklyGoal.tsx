@@ -1,17 +1,16 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
-import type { Card } from './board';
 import styles from './weekly-goal.module.css';
-import { firstDayOf, GOAL, goalOf, goalShare, goalWords, sentInWeek } from './weekly-goal';
+import { GOAL, goalOf } from './weekly-goal';
 
 /*
- * The weekly goal at the head of "Your applications" (SPEC 4.11; DESIGN 7, "Next steps, reminders
- * and a weekly goal"): with none set, "Set a weekly goal"; set, the week's sent applications
- * against it, with a bar, and "Change". Either opens the form in the line's place.
+ * The weekly goal, in the Applications head (SPEC 4.11; DESIGN 7, "The Applications head"): read
+ * as the page opens, then "Set a weekly goal" or "Change the goal" among the head's links. Either
+ * opens the goal's form in place of the head's ways, and focus goes back to the link as it closes.
  */
 
 export interface GoalServices {
@@ -23,34 +22,39 @@ export interface GoalServices {
 
 const GOAL_WRONG = `Enter a whole number from ${String(GOAL.least)} to ${String(GOAL.most)}.`;
 
-export function WeeklyGoal({
-  cards,
-  now,
-  read,
-  keep,
-}: GoalServices & {
-  /** Every application as its card, for the ones sent this week. */
-  cards: readonly Card[];
-  now: number;
-}) {
-  const [goal, setGoal] = useState<number | null | 'unread'>();
+export interface HeadGoal {
+  /**
+   * The goal, none set, or "off" where there's no goal to offer (it can't be read, or the page
+   * has no setting for it); not yet known while it's read.
+   */
+  goal: number | null | 'off' | undefined;
+  /** "Set a weekly goal" or "Change the goal", where there's a goal to offer. */
+  link: ReactNode;
+  /** The goal's form, while it's open, for the head to show in place of its ways. */
+  form: ReactNode;
+}
+
+export function useHeadGoal(services: GoalServices | undefined): HeadGoal {
+  const [goal, setGoal] = useState<HeadGoal['goal']>(services === undefined ? 'off' : undefined);
   const [editing, setEditing] = useState(false);
   const [failed, setFailed] = useState(false);
-  // The line's button, "Set a weekly goal" or "Change", which focus goes back to as the form closes.
+  // The link, which focus goes back to as the form closes.
   const opener = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
-  const [firstDay] = useState(() => firstDayOf());
+  const read = services?.read;
+  const keep = services?.keep;
 
   useEffect(() => {
+    if (read === undefined) return;
     let live = true;
     read().then(
       (kept) => {
         if (live) setGoal(kept);
       },
       (error: unknown) => {
-        // Without it, the board stands as it is: the goal is no more than a line at its head.
+        // Without it, the head counts the week on its own: the goal is no more than a measure.
         logger.error('Applications: the weekly goal couldn’t be read', error);
-        if (live) setGoal('unread');
+        if (live) setGoal('off');
       },
     );
     return () => {
@@ -64,7 +68,8 @@ export function WeeklyGoal({
     opener.current?.focus();
   });
 
-  if (goal === undefined || goal === 'unread') return null;
+  if (goal === undefined || goal === 'off' || keep === undefined)
+    return { goal, link: undefined, form: undefined };
 
   const close = () => {
     setFailed(false);
@@ -83,63 +88,33 @@ export function WeeklyGoal({
       },
     );
   };
-
-  if (editing) {
-    return (
-      <GoalForm
-        goal={goal}
-        failed={failed}
-        onSave={save}
-        onRemove={() => {
-          save(null);
-        }}
-        onCancel={close}
-      />
-    );
-  }
-  const open = () => {
-    setEditing(true);
-  };
-  if (goal === null) {
-    return (
-      <div className={styles['goal']}>
-        <Button variant="link" ref={opener} onPress={open}>
-          Set a weekly goal
-        </Button>
-      </div>
-    );
-  }
-  const sent = sentInWeek(cards, now, firstDay);
-  return (
-    <div className={styles['goal']}>
-      <div className={styles['week']}>
-        <p className={styles['line']}>
-          {sent >= goal && (
-            <span className={styles['tick']} aria-hidden="true">
-              <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
-                <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-          )}
-          {goalWords(sent, goal)}
-        </p>
-        {/* The line says it in words; the bar only shows it. */}
-        <div className={styles['bar']} aria-hidden="true">
-          <div
-            className={styles['fill']}
-            style={{ inlineSize: `${String(goalShare(sent, goal) * 100)}%` }}
-          />
-        </div>
-      </div>
-      <Button variant="link" ref={opener} onPress={open}>
-        Change
-      </Button>
-    </div>
+  const link = (
+    <Button
+      variant="link"
+      ref={opener}
+      onPress={() => {
+        setEditing(true);
+      }}
+    >
+      {goal === null ? 'Set a weekly goal' : 'Change the goal'}
+    </Button>
   );
+  const form = editing ? (
+    <GoalForm
+      goal={goal}
+      failed={failed}
+      onSave={save}
+      onRemove={() => {
+        save(null);
+      }}
+      onCancel={close}
+    />
+  ) : undefined;
+  return { goal, link, form };
 }
 
 /**
- * The goal's form, in its line's place: its number, focused as it opens, with "Save goal",
+ * The goal's form, in place of the head's ways: its number, focused as it opens, with "Save goal",
  * "Remove goal" where there's one to remove, and "Cancel". Enter saves; Escape leaves it as it was.
  */
 function GoalForm({

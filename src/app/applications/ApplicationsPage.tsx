@@ -19,7 +19,7 @@ import { ApplicationsHead } from './ApplicationsHead';
 import { type Importing, useImport } from './ImportApplications';
 import { type Card, STAGE_NAMES } from './board';
 import { BoardSection } from './BoardSection';
-import type { GoalServices } from './WeeklyGoal';
+import { type GoalServices, useHeadGoal } from './WeeklyGoal';
 import { DueSteps } from './DueSteps';
 import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
@@ -89,7 +89,7 @@ export function ApplicationsPage({
   allowance?: () => Promise<AllowanceToday>;
   /** The page was opened for "Next steps" (a reminder of several steps due). */
   stepsOpened?: boolean;
-  /** The weekly goal at the head of the board, kept as it's set. */
+  /** The weekly goal, in the page's head, kept as it's set. */
   goal?: GoalServices;
   /** Adding an application by hand, and taking it off again with "Undo". */
   adding?: Adding;
@@ -172,6 +172,8 @@ export function ApplicationsPage({
       clearTimeout(timer);
     };
   }, [lined, current]);
+  // Read here, not in the head, which an open application takes off the page: it's read once.
+  const headGoal = useHeadGoal(goal);
   const [addOpen, setAddOpen] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const openAdd = () => {
@@ -239,6 +241,7 @@ export function ApplicationsPage({
         <ApplicationsHead
           shown={loading ? 'loading' : empty ? 'empty' : (cards ?? 'loading')}
           now={current}
+          goal={headGoal}
           {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}
           {...(importing === undefined ? {} : { onImport: chooseFile, importButton })}
         />
@@ -294,7 +297,6 @@ export function ApplicationsPage({
                 moving={moving}
                 returning={returning}
                 onReturned={returned}
-                {...(goal === undefined ? {} : { goal })}
                 {...(csv === undefined
                   ? {}
                   : {

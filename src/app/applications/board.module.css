@@ -26,11 +26,6 @@
   font: var(--type-card-title);
 }
 
-/* The weekly goal's line while the board is read, as far from the wells as the goal stands. */
-.goalLoading {
-  margin-block: calc(-1 * var(--space-2)) var(--space-4);
-}
-
 /* A count after a heading, as "Applied 4" says it. */
 .count {
   color: var(--panel-muted);
