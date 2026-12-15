@@ -214,7 +214,7 @@ describe('the Interviews page', () => {
         'With Ama Mensah' +
         'Join the call' +
         'Get ready',
-      `In 4 days ${timeWords(LATER.interview.start, LATER.interview.end, NOW)}` +
+      `In\u00a04\u00a0days ${timeWords(LATER.interview.start, LATER.interview.end, NOW)}` +
         'Harbour Pilot' +
         'Pilotage assessment' +
         'Brightwater pilot station' +
@@ -520,12 +520,12 @@ describe('“Not on your board”', () => {
         .map((each) => each.querySelector('h2')?.textContent),
     ).toEqual(['Coming up 1', 'Past 1', 'Not on your board 3']);
     expect(cards('Not on your board')).toEqual([
-      `In 2 days ${timeWords(SCREEN.start, SCREEN.end, NOW)}` +
+      `In\u00a02\u00a0days ${timeWords(SCREEN.start, SCREEN.end, NOW)}` +
         'Phone screen' +
         'With 2 people' +
         'Join the call' +
         'Not an interview',
-      `In 6 days ${timeWords(PANEL.start, PANEL.end, NOW)}` +
+      `In\u00a06\u00a0days ${timeWords(PANEL.start, PANEL.end, NOW)}` +
         'Panel interview' +
         'Harbourline offices' +
         'Not an interview',
@@ -1859,7 +1859,7 @@ describe('the Interviews head', () => {
       'Interviews' +
         '4 coming up.' +
         'Next: Fleet Planner at Northwind Freight. ' +
-        `Tomorrow · ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}.` +
+        `Tomorrow\u00a0· ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}.` +
         'Get ready for it' +
         'or' +
         'Add a calendar',

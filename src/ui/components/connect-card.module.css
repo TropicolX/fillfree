@@ -56,7 +56,6 @@
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-choice-line);
-  text-wrap: pretty;
 }
 
 /* Who a way in is for, before what it is ("Paying for ChatGPT?"): in the text's colour. */

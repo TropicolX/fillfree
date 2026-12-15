@@ -403,6 +403,11 @@
   font: var(--type-body);
   white-space: pre-line;
   overflow-wrap: anywhere;
+
+  /* Running text: `pretty` where the browser has it, plain wrapping where it hasn't, never the
+     balance short text takes. */
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 .facts {

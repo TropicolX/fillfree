@@ -225,6 +225,11 @@
   font: var(--type-small-wrap);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+
+  /* Running text: `pretty` where the browser has it, plain wrapping where it hasn't, never the
+     balance short text takes. */
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 .paragraph {

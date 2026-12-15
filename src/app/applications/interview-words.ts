@@ -28,7 +28,8 @@ export function soonWords(start: number, now: number): string | undefined {
   if (days < 0) return undefined;
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
-  return `In ${days} days`;
+  // Said as one: a line never breaks inside it.
+  return `In\u00a0${days}\u00a0days`;
 }
 
 /** Whether it's today or tomorrow, the next thing to get ready for. */

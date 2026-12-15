@@ -14,6 +14,11 @@
   margin: 0;
   color: var(--panel-text);
   font: var(--type-body-wrap);
+
+  /* Running text: `pretty` where the browser has it, plain wrapping where it hasn't, never the
+     balance short text takes. */
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 /* What's said beside the card's own words: a press that sent nothing. */

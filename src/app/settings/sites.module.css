@@ -43,7 +43,6 @@
 .use {
   color: var(--panel-muted);
   font: var(--type-small);
-  text-wrap: pretty;
 }
 
 /* What the last press did, under the list. With nothing to say it takes no room. */

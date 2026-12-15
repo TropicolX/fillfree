@@ -10,25 +10,30 @@
   text-size-adjust: 100%;
 }
 
+/* Most of what fillfree says is short: headings, labels, captions, a button's words, a page's
+   sentence. Balanced, no line of it ends on a word or two alone, which `pretty` lets through in
+   Chromium and Firefox doesn't have. Running text, a posting or an answer, says `pretty` where it's
+   drawn. */
 :where(body) {
   margin: 0;
   background: var(--canvas);
   color: var(--panel-text);
   font: var(--type-body);
+  text-wrap: balance;
 }
 
 :where(h1, h2, h3, h4, p, figure, blockquote, dl, dd) {
   margin: 0;
 }
 
-/* No one-word last lines in running text, as the reference's lead. */
-:where(p, li, figcaption, blockquote) {
-  text-wrap: pretty;
-}
-
 :where(button, input, select, textarea) {
   font: inherit;
   color: inherit;
+}
+
+/* What's typed wraps as it's typed: balanced, its lines would move under the caret. */
+:where(textarea) {
+  text-wrap: wrap;
 }
 
 :where(img, svg) {

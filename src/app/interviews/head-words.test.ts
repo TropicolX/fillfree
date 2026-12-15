@@ -42,23 +42,23 @@ describe('the Interviews head’s line', () => {
 describe('the Interviews head’s sentence', () => {
   it('names the next one and its company, then when it is as its card says it', () => {
     expect(headSentence(listed({}, 'Northwind Freight'), 0, 1, NOW, 'en-GB')).toBe(
-      'Next: Fleet Planner at Northwind Freight. Tomorrow · Wed 16 Dec, 14:00 to 14:45.',
+      'Next: Fleet Planner at Northwind Freight. Tomorrow\u00a0· Wed 16 Dec, 14:00 to 14:45.',
     );
   });
 
   it('leaves out the company where the application has none, or only spaces', () => {
     expect(headSentence(listed({}), 0, 1, NOW, 'en-GB')).toBe(
-      'Next: Fleet Planner. Tomorrow · Wed 16 Dec, 14:00 to 14:45.',
+      'Next: Fleet Planner. Tomorrow\u00a0· Wed 16 Dec, 14:00 to 14:45.',
     );
     expect(headSentence(listed({}, '  '), 0, 1, NOW, 'en-GB')).toBe(
-      'Next: Fleet Planner. Tomorrow · Wed 16 Dec, 14:00 to 14:45.',
+      'Next: Fleet Planner. Tomorrow\u00a0· Wed 16 Dec, 14:00 to 14:45.',
     );
   });
 
   it('says today for one under way, and only its time for one that began on an earlier day', () => {
     expect(
       headSentence(listed({ start: at(15, 8, 30), end: at(15, 9, 30) }), 0, 1, NOW, 'en-GB'),
-    ).toBe('Next: Fleet Planner. Today · Tue 15 Dec, 08:30 to 09:30.');
+    ).toBe('Next: Fleet Planner. Today\u00a0· Tue 15 Dec, 08:30 to 09:30.');
     expect(headSentence(listed({ start: at(14, 9), end: at(15, 17) }), 0, 1, NOW, 'en-GB')).toBe(
       'Next: Fleet Planner. Mon 14 Dec, 09:00 to Tue 15 Dec, 17:00.',
     );

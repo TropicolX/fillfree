@@ -14,7 +14,6 @@
   margin-top: calc(var(--space-3) - var(--space-6));
   color: var(--panel-muted);
   font: var(--type-body);
-  text-wrap: pretty;
 }
 
 /* The select of profiles, as wide as Profiles' whatever the name. */

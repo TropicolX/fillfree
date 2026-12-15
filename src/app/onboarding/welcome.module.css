@@ -58,7 +58,6 @@
   margin: 0;
   color: var(--brand-muted);
   font: var(--type-lead);
-  text-wrap: pretty;
 }
 
 .promises {

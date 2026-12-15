@@ -21,7 +21,7 @@ describe('how soon an interview is', () => {
     expect(soonWords(at(15, 8), NOW)).toBe('Today');
     expect(soonWords(at(15, 23, 30), NOW)).toBe('Today');
     expect(soonWords(at(16, 0, 15), NOW)).toBe('Tomorrow');
-    expect(soonWords(at(18, 14), NOW)).toBe('In 3 days');
+    expect(soonWords(at(18, 14), NOW)).toBe('In\u00a03\u00a0days');
     expect(soonWords(at(14, 23, 59), NOW)).toBeUndefined();
     // A day late at night is still that day's, and the next morning tomorrow.
     expect(soonWords(at(16, 0, 15), at(15, 23, 50))).toBe('Tomorrow');
@@ -30,8 +30,8 @@ describe('how soon an interview is', () => {
   it('counts whole days across a change of the clocks', () => {
     // Clocks go forward in London early on Sunday 29 March 2026, and back on 25 October.
     process.env['TZ'] = 'Europe/London';
-    expect(soonWords(at(30, 10, 0, 2), at(28, 23, 30, 2))).toBe('In 2 days');
-    expect(soonWords(at(26, 0, 30, 9), at(24, 23, 30, 9))).toBe('In 2 days');
+    expect(soonWords(at(30, 10, 0, 2), at(28, 23, 30, 2))).toBe('In\u00a02\u00a0days');
+    expect(soonWords(at(26, 0, 30, 9), at(24, 23, 30, 9))).toBe('In\u00a02\u00a0days');
   });
 });
 
