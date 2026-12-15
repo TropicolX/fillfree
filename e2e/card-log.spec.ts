@@ -100,7 +100,7 @@ for (const theme of ['light', 'dark'] as const) {
     const log = page.getByRole('list', { name: 'What fillfree did' });
     const entries = log.getByRole('listitem');
     await expect(entries).toHaveText([
-      'Filled your email · alexandra.konstantinopoulou@example.com 14:02',
+      'Filled your email “alexandra.konstantinopoulou@example.com” 14:02',
       'Attached resume.pdf 14:03',
       'Writing “why Parcel?” Now',
     ]);

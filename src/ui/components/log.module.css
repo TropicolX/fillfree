@@ -48,7 +48,11 @@
   overflow-wrap: anywhere;
 }
 
+/* What went in, on its own line under what it did and 2px clear of it, never run on after a dot:
+   an answer, quoted where it's written, or a note such as an AI used up. */
 .detail {
+  display: block;
+  margin-block-start: var(--space-0-5);
   color: var(--panel-muted);
   font: var(--type-small);
 }

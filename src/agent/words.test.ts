@@ -35,7 +35,7 @@ describe('the activity log’s lines for the agent', () => {
       { icon: 'done', text: 'Chose 3 answers from your resume' },
       { icon: 'done', text: 'Chose 1 answer from your resume' },
       { icon: 'writing', text: 'Writing “Why Northwind?”' },
-      { icon: 'done', text: 'Filled “Why Northwind?”', detail: 'The routes.' },
+      { icon: 'done', text: 'Filled “Why Northwind?”', detail: '“The routes.”' },
       { icon: 'writing', text: 'Pressing “Next”' },
       { icon: 'done', text: 'Pressed “Next”' },
       { icon: 'writing', text: 'Opening jobs.lever.co' },
@@ -57,6 +57,16 @@ describe('the activity log’s lines for the agent', () => {
     expect(line?.text).toMatch(/^Writing “Tell us about a time you led led .*…”$/);
     expect(line?.text.length).toBeLessThanOrEqual('Writing “”'.length + 60);
     expect(lineOf({ is: 'doing', action: fill })?.text).toBe('Writing a field');
+  });
+
+  it('quotes what went in, cut to one short line, and shows nothing where it left a field empty', () => {
+    const filled = (value: string) =>
+      lineOf({ is: 'done', action: { ...fill, value }, element: WHY, outcome: DONE });
+
+    expect(filled(`The routes\nand the ${'night crew '.repeat(10)}`)?.detail).toMatch(
+      /^“The routes and the night crew .*…”$/,
+    );
+    expect(filled(' \n ')).toEqual({ icon: 'done', text: 'Filled “Why Northwind?”' });
   });
 });
 
