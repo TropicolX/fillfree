@@ -55,4 +55,17 @@ describe('what goes in', () => {
     expect(whole.height).toBeGreaterThan(one.getBoundingClientRect().height * 2.5);
     expect(whole.right).toBeLessThanOrEqual(host.getBoundingClientRect().right);
   });
+
+  it('breaks a question with no spaces in it, as an address, inside the list', async () => {
+    const asked = 'Portfolio (https://example.com/work/harbourpilot/ferrytimetablesredrawn)';
+    const host = show([{ id: 'e1', asked, value: 'Linnea', from: 'profile', sure: true }]);
+    const question = page.getByText(asked, { exact: true });
+    await expect.element(question).toBeVisible();
+    // Where its words are drawn, not its box, which the list stretches to its own width.
+    const words = document.createRange();
+    words.selectNodeContents(question.element());
+    expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(
+      host.getBoundingClientRect().right,
+    );
+  });
 });
