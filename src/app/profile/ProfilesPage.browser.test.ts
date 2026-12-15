@@ -277,9 +277,7 @@ describe('the Profiles page', () => {
     const cut = { field: 'projects.0.summary', reason: 'It was too long, so the end was left out' };
     const dates = { field: 'experience.experience-1.dates', reason: 'The dates were unclear' };
     show(services({ profile: withProject, unsure: [dates, cut] }));
-    await expect
-      .element(page.getByText('1 of these needs a look. It’s on the highlighter.'))
-      .toBeVisible();
+    await expect.element(headLine('1 to check.')).toBeVisible();
     expect(fixes().elements()).toHaveLength(1);
   });
 
