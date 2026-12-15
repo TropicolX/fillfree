@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { Page, Worker } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { findTraces } from './page-traces';
@@ -18,7 +19,10 @@ import {
  * itself sees one bare div while they're marked, and nothing once they're not (SPEC 2.6).
  */
 
-const SCREENSHOTS = process.env['MARKS_SCREENSHOTS'];
+/** Where the pictures go: a folder of their own, or the galleries' (see `pnpm gallery`). */
+const GALLERY = process.env['GALLERY_DIR'];
+const SCREENSHOTS =
+  process.env['MARKS_SCREENSHOTS'] ?? (GALLERY === undefined ? undefined : join(GALLERY, 'page'));
 
 /** The page as fillfree's script reads it: its frame's name and its fields. */
 async function read(worker: Worker, site: StandIn) {
@@ -186,7 +190,10 @@ for (const dark of [false, true]) {
     page,
     serviceWorker,
   }) => {
-    test.skip(SCREENSHOTS === undefined, 'Only when MARKS_SCREENSHOTS names a folder.');
+    test.skip(
+      SCREENSHOTS === undefined,
+      'Only when GALLERY_DIR or MARKS_SCREENSHOTS names a folder.',
+    );
     await page.setViewportSize({ width: 1280, height: 900 });
     await openStandIn(page, GREENHOUSE);
     if (dark) {
@@ -221,7 +228,10 @@ for (const [name, site] of [
   ['workday', WORKDAY],
 ] as const) {
   test(`a picture of every field ringed on ${name}`, async ({ page, serviceWorker }) => {
-    test.skip(SCREENSHOTS === undefined, 'Only when MARKS_SCREENSHOTS names a folder.');
+    test.skip(
+      SCREENSHOTS === undefined,
+      'Only when GALLERY_DIR or MARKS_SCREENSHOTS names a folder.',
+    );
     await page.setViewportSize({ width: 1280, height: 2400 });
     await openStandIn(page, site);
     const { frame, fields } = await read(serviceWorker, site);

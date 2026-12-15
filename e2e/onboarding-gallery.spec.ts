@@ -12,6 +12,8 @@ import { putSetting, settled, storedSetting } from './onboarding-steps';
  *
  *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/onboarding-gallery.spec.ts
  *
+ * or with every other gallery, built first: `GALLERY_DIR=<folder> pnpm gallery`.
+ *
  * A moment's frames hold the animations it starts at each time, leaving the screen's own as they
  * were. Where the moment counts up or fills fields at a pace, the page's clock is held at the
  * moment's start and moved on to each frame too; a ring that starts between frames runs on its own,
@@ -66,7 +68,7 @@ interface Moment {
 for (const theme of ['light', 'dark'] as const) {
   test(`onboarding's gallery, ${theme}`, async ({ page, context, extensionId, openRouter }) => {
     test.setTimeout(240_000);
-    const dir = join(OUT ?? '', theme);
+    const dir = join(OUT ?? '', 'onboarding', theme);
     await mkdir(dir, { recursive: true });
     await page.emulateMedia({ colorScheme: theme });
     await page.addInitScript(() => {

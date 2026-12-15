@@ -14,6 +14,8 @@ import { settled } from './onboarding-steps';
  *
  *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/dashboard-gallery.spec.ts
  *
+ * or with every other gallery, built first: `GALLERY_DIR=<folder> pnpm gallery`.
+ *
  * Each picture is the whole page, its name the state and the width, in a folder for the theme.
  */
 
