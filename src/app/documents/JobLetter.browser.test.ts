@@ -603,6 +603,19 @@ describe('a job’s cover letter as it prints', () => {
     });
   });
 
+  it('offers its downloads once it has words, and says so in their place until then', async () => {
+    await show();
+    await expect.element(line('Plain · A4 · 1 page · 0 words')).toBeVisible();
+    await expect.element(line('You can download it once it has words.')).toBeVisible();
+    expect(downloadPdf().elements()).toHaveLength(0);
+    expect(downloadWord().elements()).toHaveLength(0);
+
+    await part('Paragraph 1').fill('I plan routes.');
+    await expect.element(downloadPdf()).toBeVisible();
+    await expect.element(downloadWord()).toBeVisible();
+    expect(line('You can download it once it has words.').elements()).toHaveLength(0);
+  });
+
   it('shows what they type as it prints, a moment after', async () => {
     await show({ kept: WRITTEN });
     await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();

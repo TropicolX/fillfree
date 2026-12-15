@@ -58,6 +58,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Why there's nothing to download yet, in the downloads' place: muted, as it's no way on. */
+.held {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
 .sheets {
   display: flex;
   flex-direction: column;
