@@ -24,7 +24,7 @@ const LED = 'Tell us about a time you led a change in how your team worked.';
 
 /** A made-up story at the fixture resume's earlier job, as the bank keeps one: every field. */
 const STORY = {
-  id: 'reviews',
+  id: 'story-1',
   createdAt: 1,
   updatedAt: 1,
   profileId: null,
