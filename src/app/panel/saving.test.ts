@@ -92,6 +92,8 @@ describe('saving the job beside the panel', () => {
     if (saved.is !== 'saved') throw new Error('Not saved');
     expect('pay' in saved.job).toBe(false);
     expect(saved.job.company).toBe('');
+    // Kept, it's named by its title alone.
+    expect(await saving.keptAt(ADDRESS)).toEqual({ id: saved.job.id, title: 'Second Officer' });
   });
 
   it('keeps nothing where nothing on the page read as a job, and logs it', async () => {
@@ -285,7 +287,7 @@ describe('saving the job beside the panel', () => {
     });
   });
 
-  it('finds the job kept from the address alone, from any list it’s open in', async () => {
+  it('finds the job kept from the address alone, by name, from any list it’s open in', async () => {
     const db = freshDb();
     const saving = savingIn(db, () => Promise.resolve({ job: JOB, address: ADDRESS }));
     const list = 'https://www.linkedin.com/jobs/search/?currentJobId=4100000000&keywords=officer';
@@ -293,8 +295,24 @@ describe('saving the job beside the panel', () => {
 
     const saved = await saving.save(7);
 
-    expect(await saving.keptAt(list)).toBe(saved.is === 'saved' ? saved.job.id : 'unsaved');
+    if (saved.is !== 'saved') throw new Error('Not saved');
+    expect(await saving.keptAt(list)).toEqual({
+      id: saved.job.id,
+      title: 'Second Officer',
+      company: 'Brightwater Ports',
+    });
     expect(await saving.keptAt('https://www.linkedin.com/jobs/view/4100000001/')).toBeUndefined();
+  });
+
+  it('names a job by its listing alone, never by the tab title an answer kept there gave it', async () => {
+    const db = freshDb();
+    const saving = savingIn(db, () => Promise.resolve({ job: JOB, address: ADDRESS }));
+    const answered = await new RecordsRepository(db).keepAnswered(
+      { address: ADDRESS, title: '(2) Second Officer | Brightwater Ports | LinkedIn' },
+      { question: 'Why Brightwater?', answer: 'The routes.' },
+    );
+
+    expect(await saving.keptAt(ADDRESS)).toEqual({ id: answered.id, title: '' });
   });
 });
 

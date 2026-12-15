@@ -64,7 +64,12 @@ function pressesOf(first: Record<number, MenuSave> = {}) {
 
 /** A stand-in for saving: only what's kept at each address, and what drew them, always kept. */
 const savingOf = (kept: Record<string, string> = {}): Saving => ({
-  keptAt: (at) => Promise.resolve(kept[at]),
+  keptAt: (at) => {
+    const id = kept[at];
+    return Promise.resolve(
+      id === undefined ? undefined : { id, title: 'Second Officer', company: 'Brightwater Ports' },
+    );
+  },
   keepWhy: () => Promise.resolve(true),
   whyAt: () => Promise.resolve(undefined),
   save: () => Promise.reject(new Error('Not pressed in these tests.')),

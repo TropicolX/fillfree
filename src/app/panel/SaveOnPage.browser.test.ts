@@ -42,7 +42,12 @@ function savingOf(kept: Record<string, string> = {}) {
   const saving: Saving = {
     keptAt: (at) => {
       looked.push(at);
-      return Promise.resolve(kept[at]);
+      const id = kept[at];
+      return Promise.resolve(
+        id === undefined
+          ? undefined
+          : { id, title: 'Second Officer', company: 'Brightwater Ports' },
+      );
     },
     keepWhy: () => Promise.resolve(true),
     whyAt: () => Promise.resolve(undefined),
@@ -127,9 +132,10 @@ describe('saving the job on a page fillfree reads by itself', () => {
     const { saving } = savingOf({ [ADDRESS]: 'a1' });
     await beside(saving);
 
+    // Not by name: the form's own heading says which job it is.
     await expect
       .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
-      .toBeVisible();
+      .toMatchTextContent(/^In your applicationsOpen it$/u);
     expect(saveButton().elements()).toHaveLength(0);
   });
 

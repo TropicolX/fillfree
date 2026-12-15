@@ -22,13 +22,22 @@ export interface SavedJob {
   pay?: Pay;
 }
 
+/** A job kept already: its application's ID, and the job by name. */
+export interface KeptJob {
+  id: string;
+  /** None as `''`, where no listing of it was kept. */
+  title: string;
+  /** Where fillfree knew it. */
+  company?: string;
+}
+
 /** How saving the job open beside the panel ended. */
 export type Saved = { is: 'saved'; job: SavedJob } | { is: 'failed'; error: ErrorEntry };
 
 /** Saving the job open beside the panel (SPEC 4.11), and what's kept already. */
 export interface Saving {
-  /** The ID of the application kept for the job at a page's address, known from it alone. */
-  keptAt: (page: string) => Promise<string | undefined>;
+  /** The application kept for the job at a page's address, known from it alone. */
+  keptAt: (page: string) => Promise<KeptJob | undefined>;
   /** What drew them to the job at a page's address, where they said as they saved it. */
   whyAt: (page: string) => Promise<Why | undefined>;
   /**
@@ -141,7 +150,19 @@ export async function saveRead(
 /** Saving into `db`, with `read` asking the page's script and `ask` their AI. */
 export function savingIn(db: AppDb, read: Read, ask?: AskPlaceAndPay): Saving {
   return {
-    keptAt: async (page) => (await savedFor(db, page))?.id,
+    keptAt: async (page) => {
+      const kept = await savedFor(db, page);
+      if (kept === undefined) return undefined;
+      // By the listing kept for it, as the page named the job: an application begun by an answer
+      // has only its tab's title ("(2) Second Officer | Brightwater Ports | LinkedIn"), no name.
+      const job = kept.jobId === undefined ? undefined : await db.jobs.get(kept.jobId);
+      if (job === undefined) return { id: kept.id, title: '' };
+      return {
+        id: kept.id,
+        title: job.title,
+        ...(job.company === '' ? {} : { company: job.company }),
+      };
+    },
     whyAt: async (page) => (await savedFor(db, page))?.why,
     save: (tabId, frame) => saveRead(db, () => read(tabId, frame), 'Side panel', ask),
     keepWhy: async (id, why) => {
