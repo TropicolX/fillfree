@@ -53,6 +53,10 @@ const NOT_ERRORS = new Map([
   ],
   ['Add what wasn’t found', 'the profile step’s way to add what the resume didn’t have'],
   [
+    'Setup wasn’t sure of these when it read your resume. They’re on the highlighter below.',
+    'the Profiles head pointing at the lines setup doubted, there to check',
+  ],
+  [
     'fillfree couldn’t find its … on the page.',
     'says what a job saved from its page didn’t show (the side panel’s saved job); it was saved',
   ],

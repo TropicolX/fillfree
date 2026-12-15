@@ -37,6 +37,7 @@ const HEADED: ReadonlySet<Route> = new Set<Route>([
   'jobs',
   'applications',
   'interviews',
+  'profiles',
   'stories',
 ]);
 

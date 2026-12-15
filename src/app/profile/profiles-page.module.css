@@ -1,18 +1,10 @@
-/* The Profiles page (DESIGN.md section 7): its lead, what's left to check, then the profile. */
+/* The Profiles page's body (DESIGN.md section 7): which profile is shown, then the profile. */
 
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   max-width: var(--measure-lead);
-}
-
-.lead {
-  margin: 0;
-  margin-top: calc(var(--space-3) - var(--space-6));
-  color: var(--panel-muted);
-  font: var(--type-body);
-  text-wrap: pretty;
 }
 
 /* Which profile is shown, and what forms get, over the panel. */
@@ -22,8 +14,8 @@
   gap: var(--space-2);
 }
 
-/* The select, and beside it what's done to the one it shows, level with its box, with "New
-   profile" at the row's end. Narrow, all three go under the select together. */
+/* The select, and beside it what's done to the one it shows, level with its box. Narrow, both go
+   under the select together. */
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -37,15 +29,6 @@
   max-width: var(--select-name-width);
 }
 
-.actions {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: var(--space-4);
-}
-
 .manage {
   display: flex;
   align-items: center;
@@ -55,25 +38,6 @@
 
 .manage > * {
   margin-left: 0;
-}
-
-/* With one profile, why they might keep another, and "New profile" beside it. */
-.more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-}
-
-.moreLine {
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-body);
-}
-
-/* The question, then what to do about it, each on its own line. */
-.moreLine > span {
-  display: block;
 }
 
 /* "Rename profile" and "New profile": their fields, what couldn't be kept, then their buttons. */
@@ -98,16 +62,11 @@
   font: var(--type-body);
 }
 
-/* What's left to check, close over the profile it's about. */
+/* The profile shown. */
 .profile {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.toCheck {
-  margin: 0;
-  font: var(--type-body);
 }
 
 .problem {

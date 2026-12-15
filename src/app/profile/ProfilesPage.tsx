@@ -4,15 +4,14 @@ import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
 import type { NewProfile as Made, TakenOut } from '../../profiles/profiles-repository';
-import { Highlighter } from '../../ui/components/Brand';
-import { Button } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
-import { EmptyState } from '../../ui/components/States';
 import { showToast, Toasts } from '../../ui/components/Toast';
+import { PageBody } from '../PageHead';
 import type { NextRole, ProfileName, ProfileWithDoubts } from './changes';
 import type { Removed } from './fix-profile';
 import { NewProfile, type Making } from './NewProfile';
-import { doubtsIn, ProfilePanel } from './ProfilePanel';
+import { doubtsIn, type PanelHandle, ProfilePanel } from './ProfilePanel';
+import { ProfilesHead } from './ProfilesHead';
 import { ProfileSwitch } from './ProfileSwitch';
 import styles from './profiles-page.module.css';
 
@@ -68,12 +67,6 @@ export interface ProfileServices {
 const deletedWords = ({ inUseNow }: TakenOut) =>
   inUseNow ? `Profile deleted. Forms get ${inUseNow.name} now.` : 'Profile deleted.';
 
-/** "2 of these need a look. They’re on the highlighter." */
-const toCheck = (count: number) =>
-  count === 1
-    ? '1 of these needs a look. It’s on the highlighter.'
-    : `${count.toLocaleString()} of these need a look. They’re on the highlighter.`;
-
 type Shown = ProfileWithDoubts | null | 'unread' | undefined;
 
 /** Whether the page shows that profile. */
@@ -120,6 +113,8 @@ export function ProfilesPage({
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
   const page = useRef<HTMLDivElement>(null);
+  /** The profile shown, for the head's "Check the first one". */
+  const panel = useRef<PanelHandle>(null);
   /** "New profile" while it's open, with what they want next under the one shown. */
   const [asking, setAsking] = useState<{ lookingFor: NextRole | undefined }>();
   /**
@@ -197,187 +192,184 @@ export function ProfilesPage({
     };
   }, [read, list, open, showFirst]);
 
+  const nothing = () => undefined;
   if (shown === null) {
     return (
-      <EmptyState
-        title={
-          <>
-            no profile <Highlighter size="title">yet.</Highlighter>
-          </>
-        }
-        action={{
-          label: 'add your resume',
+      <>
+        <ProfilesHead
+          shown="none"
+          onCheck={nothing}
+          onNew={nothing}
           // Into the one forms get: there's none yet, so it's that one.
-          onPress: () => {
+          onAdd={() => {
             addResume();
-          },
-        }}
-      >
-        fillfree fills in forms from your resume. add it and check what it read.
-      </EmptyState>
+          }}
+        />
+        <PageBody />
+      </>
     );
   }
-  const lead = (
-    <p className={styles['lead']}>
-      What fillfree fills in for you on application forms. Change it here and the next form gets it.
-    </p>
-  );
   if (shown === 'unread') {
     return (
-      <div className={styles['page']}>
-        {lead}
-        <Failure error={ERRORS.profileUnread} className={styles['problem']} step="profiles" />
-      </div>
+      <>
+        <ProfilesHead shown="unread" onCheck={nothing} onNew={nothing} onAdd={nothing} />
+        <PageBody>
+          <Failure error={ERRORS.profileUnread} className={styles['problem']} step="profiles" />
+        </PageBody>
+      </>
     );
   }
   if (shown === undefined) {
     return (
-      <div className={styles['page']}>
-        {lead}
-        <div className={styles['loading']} aria-busy="true" aria-label="Loading your profile">
-          <Skeleton type="body" width="long" />
-          <Skeleton type="body" width="medium" />
-          <Skeleton type="body" width="long" />
-        </div>
-      </div>
+      <>
+        <ProfilesHead shown="loading" onCheck={nothing} onNew={nothing} onAdd={nothing} />
+        <PageBody>
+          <div className={styles['loading']} aria-busy="true" aria-label="Loading your profile">
+            <Skeleton type="body" width="long" />
+            <Skeleton type="body" width="medium" />
+            <Skeleton type="body" width="long" />
+          </div>
+        </PageBody>
+      </>
     );
   }
   const { profile, unsure } = shown;
-  const count = doubtsIn(profile, unsure).length;
   return (
-    <div ref={page} className={styles['page']}>
-      {lead}
-      {listed?.names.length === 1 && (
-        <div className={styles['more']}>
-          <p className={styles['moreLine']}>
-            <span>Applying for more than one kind of role?</span>{' '}
-            <span>Keep a profile for each.</span>
-          </p>
-          <Button variant="secondary" onPress={() => void startNew(profile.id)}>
-            New profile
-          </Button>
-        </div>
-      )}
-      {listed !== undefined && listed.names.length > 1 && (
-        <ProfileSwitch
-          names={listed.names}
-          shown={profile.id}
-          inUse={listed.inUse}
-          onShow={async (profileId) => {
-            chosen.current = profileId;
-            const opened = await open(profileId).catch(() => null);
-            if (chosen.current !== profileId) return;
-            if (opened === null) {
-              chosen.current = profile.id;
-              showToast({ text: withCode(ERRORS.profileUnopened) });
-            } else setShown(opened);
-          }}
-          onUse={async () => {
-            try {
-              await putInUse(profile.id);
-            } catch {
-              showToast({ text: withCode(ERRORS.profileUnused) });
-              return false;
-            }
-            setListed((now) => now && { ...now, inUse: profile.id });
-            return true;
-          }}
-          onRename={async (name) => {
-            const renamed = await rename(profile.id, name);
-            setShown(withProfile(renamed));
-            setListed(
-              (now) =>
-                now && {
-                  ...now,
-                  names: now.names.map((each) =>
-                    each.id === renamed.id ? { ...each, name: renamed.name } : each,
-                  ),
-                },
-            );
-          }}
-          onDelete={async () => {
-            const gone = profile.id;
-            let taken: TakenOut | undefined;
-            try {
-              taken = await deleteProfile(gone);
-            } catch {
-              showToast({ text: withCode(ERRORS.profileUndeleted) });
-              return;
-            }
-            await reread().catch(() => {
-              setShown('unread');
-            });
-            focusSwitch();
-            // Already gone, as from another tab: there's nothing to put back.
-            if (taken === undefined) return;
-            const back = taken;
-            // Where it can't be put back, the toast says so, and its "Undo" tries again.
-            const undo = async () => {
-              try {
-                await putBack(back);
-              } catch {
-                showToast({ text: withCode(ERRORS.profileUnrestored), undo });
-                return;
-              }
-              await reread(gone).catch(() => {
-                setShown('unread');
-              });
-              focusSwitch();
-            };
-            showToast({ text: deletedWords(taken), undo });
-          }}
-          onNew={() => void startNew(profile.id)}
-        />
-      )}
-      <NewProfile
-        isOpen={asking !== undefined}
-        shown={profile.name}
-        names={listed?.names.map(({ name }) => name) ?? [profile.name]}
-        lookingFor={asking?.lookingFor}
-        onMake={(making) => makeFrom(profile.id, making)}
-        onClose={() => {
-          setAsking(undefined);
+    <>
+      <ProfilesHead
+        shown={{
+          toCheck: doubtsIn(profile, unsure).length,
+          profiles: listed?.names.length ?? 1,
         }}
+        onCheck={() => {
+          panel.current?.fixFirst();
+        }}
+        onNew={() => void startNew(profile.id)}
+        onAdd={nothing}
       />
-      <div className={styles['profile']}>
-        {count > 0 && <p className={styles['toCheck']}>{toCheck(count)}</p>}
-        <ProfilePanel
-          // Another profile shown starts with every line closed.
-          key={profile.id}
-          framed={false}
-          whole
-          profile={profile}
-          unsure={unsure}
-          onFix={async (field, values) => {
-            const fixed = await fix(profile.id, field, values);
-            setShown((now) => (showing(now, profile.id) ? fixed : now));
-          }}
-          onRemove={async ({ field, line, name }) => {
-            const taken = await remove(profile.id, field);
-            if (taken === undefined) return;
-            setShown(withProfile(taken.profile));
-            showToast({
-              text: `Removed ${name}.`,
-              undo: async () => {
-                const back = await restore(profile.id, taken.removed);
-                flushSync(() => {
-                  setShown(withProfile(back));
+      <PageBody>
+        <div ref={page} className={styles['page']}>
+          {listed !== undefined && listed.names.length > 1 && (
+            <ProfileSwitch
+              names={listed.names}
+              shown={profile.id}
+              inUse={listed.inUse}
+              onShow={async (profileId) => {
+                chosen.current = profileId;
+                const opened = await open(profileId).catch(() => null);
+                if (chosen.current !== profileId) return;
+                if (opened === null) {
+                  chosen.current = profile.id;
+                  showToast({ text: withCode(ERRORS.profileUnopened) });
+                } else setShown(opened);
+              }}
+              onUse={async () => {
+                try {
+                  await putInUse(profile.id);
+                } catch {
+                  showToast({ text: withCode(ERRORS.profileUnused) });
+                  return false;
+                }
+                setListed((now) => now && { ...now, inUse: profile.id });
+                return true;
+              }}
+              onRename={async (name) => {
+                const renamed = await rename(profile.id, name);
+                setShown(withProfile(renamed));
+                setListed(
+                  (now) =>
+                    now && {
+                      ...now,
+                      names: now.names.map((each) =>
+                        each.id === renamed.id ? { ...each, name: renamed.name } : each,
+                      ),
+                    },
+                );
+              }}
+              onDelete={async () => {
+                const gone = profile.id;
+                let taken: TakenOut | undefined;
+                try {
+                  taken = await deleteProfile(gone);
+                } catch {
+                  showToast({ text: withCode(ERRORS.profileUndeleted) });
+                  return;
+                }
+                await reread().catch(() => {
+                  setShown('unread');
                 });
-                // Put back after another profile was chosen, it's there when this one is again.
-                if (chosen.current !== profile.id) return;
-                // Back where it was, its "Edit" has focus, taken before the toast closes and the
-                // region hands focus back.
-                document
-                  .querySelector<HTMLElement>(
-                    `[data-edit="${CSS.escape(line)}"], [data-fix^="${CSS.escape(line)}."]`,
-                  )
-                  ?.focus();
-              },
-            });
-          }}
-        />
-      </div>
+                focusSwitch();
+                // Already gone, as from another tab: there's nothing to put back.
+                if (taken === undefined) return;
+                const back = taken;
+                // Where it can't be put back, the toast says so, and its "Undo" tries again.
+                const undo = async () => {
+                  try {
+                    await putBack(back);
+                  } catch {
+                    showToast({ text: withCode(ERRORS.profileUnrestored), undo });
+                    return;
+                  }
+                  await reread(gone).catch(() => {
+                    setShown('unread');
+                  });
+                  focusSwitch();
+                };
+                showToast({ text: deletedWords(taken), undo });
+              }}
+            />
+          )}
+          <NewProfile
+            isOpen={asking !== undefined}
+            shown={profile.name}
+            names={listed?.names.map(({ name }) => name) ?? [profile.name]}
+            lookingFor={asking?.lookingFor}
+            onMake={(making) => makeFrom(profile.id, making)}
+            onClose={() => {
+              setAsking(undefined);
+            }}
+          />
+          <div className={styles['profile']}>
+            <ProfilePanel
+              handle={panel}
+              // Another profile shown starts with every line closed.
+              key={profile.id}
+              framed={false}
+              whole
+              profile={profile}
+              unsure={unsure}
+              onFix={async (field, values) => {
+                const fixed = await fix(profile.id, field, values);
+                setShown((now) => (showing(now, profile.id) ? fixed : now));
+              }}
+              onRemove={async ({ field, line, name }) => {
+                const taken = await remove(profile.id, field);
+                if (taken === undefined) return;
+                setShown(withProfile(taken.profile));
+                showToast({
+                  text: `Removed ${name}.`,
+                  undo: async () => {
+                    const back = await restore(profile.id, taken.removed);
+                    flushSync(() => {
+                      setShown(withProfile(back));
+                    });
+                    // Put back after another profile was chosen, it's there when this one is again.
+                    if (chosen.current !== profile.id) return;
+                    // Back where it was, its "Edit" has focus, taken before the toast closes and the
+                    // region hands focus back.
+                    document
+                      .querySelector<HTMLElement>(
+                        `[data-edit="${CSS.escape(line)}"], [data-fix^="${CSS.escape(line)}."]`,
+                      )
+                      ?.focus();
+                  },
+                });
+              }}
+            />
+          </div>
+        </div>
+      </PageBody>
       <Toasts />
-    </div>
+    </>
   );
 }

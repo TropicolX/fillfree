@@ -13,6 +13,7 @@ import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
 import type { ProfileWithDoubts } from './changes';
 import { applyFix, removeEntry, restoreEntry, SKILL_TOO_LONG, type Removed } from './fix-profile';
+import { FORMS_GET, KEEP_ONE_EACH, NO_PROFILE, TO_CHECK } from './head-words';
 import { ProfilesPage, type ProfileServices } from './ProfilesPage';
 
 /*
@@ -214,18 +215,18 @@ function show(profile: ProfileServices) {
 
 const fixes = () => page.getByRole('button', { name: 'Fix', exact: true });
 
+/** The head's words, its heading's first. */
+const headText = () => document.querySelector('header')?.textContent;
+
+/** The head's line, saying how many lines are left to check. */
+const headLine = (words: string) => page.getByText(words, { exact: true });
+
 describe('the Profiles page', () => {
-  it('shows the profile in use, says how much is left to check, and keeps a fix', async () => {
+  it('shows the profile in use, says in its head how much is left to check, and keeps a fix', async () => {
     const profile = services();
     show(profile);
-    await expect
-      .element(
-        page.getByText('What fillfree fills in for you on application forms.', { exact: false }),
-      )
-      .toBeVisible();
-    await expect
-      .element(page.getByText('2 of these need a look. They’re on the highlighter.'))
-      .toBeVisible();
+    await expect.element(headLine('2 to check.')).toBeVisible();
+    expect(headText()).toBe(`Profiles2 to check.${TO_CHECK}Check the first oneorNew profile`);
     await expect.element(page.getByText('Linnea Haverkamp')).toBeVisible();
 
     await userEvent.click(fixes().first());
@@ -233,9 +234,7 @@ describe('the Profiles page', () => {
     await userEvent.fill(page.getByRole('textbox', { name: 'To' }), '2023');
     await userEvent.click(page.getByRole('button', { name: 'Done' }));
 
-    await expect
-      .element(page.getByText('1 of these needs a look. It’s on the highlighter.'))
-      .toBeVisible();
+    await expect.element(headLine('1 to check.')).toBeVisible();
     expect(profile.fix).toHaveBeenCalledWith('p1', 'experience.experience-1.dates', {
       start: '2021',
       end: '2023',
@@ -243,10 +242,29 @@ describe('the Profiles page', () => {
     });
   });
 
-  it('has no line to check where setup’s doubts are all done', async () => {
+  it('says none to check where setup’s doubts are all done, with New profile its one way on', async () => {
     show(services({ profile: linnea, unsure: [] }));
     await expect.element(page.getByText('Linnea Haverkamp')).toBeVisible();
+    expect(headText()).toBe(`Profilesnone to check.${KEEP_ONE_EACH}New profile`);
     expect(page.getByText('on the highlighter', { exact: false }).elements()).toHaveLength(0);
+    expect(fixes().elements()).toHaveLength(0);
+  });
+
+  it('opens the first line to check from the head, with focus in its first field', async () => {
+    show(services());
+    await userEvent.click(page.getByRole('button', { name: 'Check the first one' }));
+    await expect.element(page.getByRole('textbox', { name: 'From' })).toHaveFocus();
+  });
+
+  it('takes the focus back into a line being checked, keeping what was typed', async () => {
+    show(services());
+    await userEvent.click(fixes().first());
+    await userEvent.fill(page.getByRole('textbox', { name: 'From' }), '2020');
+    await userEvent.click(page.getByRole('button', { name: 'Check the first one' }));
+    await expect.element(page.getByRole('textbox', { name: 'From' })).toHaveFocus();
+    await expect.element(page.getByRole('textbox', { name: 'From' })).toHaveValue('2020');
+    // The other line to check is still closed, with its own "Fix".
+    expect(fixes().elements()).toHaveLength(1);
   });
 
   it('counts only the doubts shown with a Fix, not a value cut at import', async () => {
@@ -259,9 +277,7 @@ describe('the Profiles page', () => {
     const cut = { field: 'projects.0.summary', reason: 'It was too long, so the end was left out' };
     const dates = { field: 'experience.experience-1.dates', reason: 'The dates were unclear' };
     show(services({ profile: withProject, unsure: [dates, cut] }));
-    await expect
-      .element(page.getByText('1 of these needs a look. It’s on the highlighter.'))
-      .toBeVisible();
+    await expect.element(headLine('1 to check.')).toBeVisible();
     expect(fixes().elements()).toHaveLength(1);
   });
 
@@ -508,8 +524,9 @@ describe('the Profiles page', () => {
   it('offers to add a resume where there’s no profile yet', async () => {
     const profile = services(null);
     show(profile);
-    await expect.element(page.getByRole('heading', { name: 'no profile yet.' })).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: 'add your resume' }));
+    await expect.element(headLine('no profile yet.')).toBeVisible();
+    expect(headText()).toBe(`Profilesno profile yet.${NO_PROFILE}Add your resume`);
+    await userEvent.click(page.getByRole('button', { name: 'Add your resume' }));
     expect(profile.addResume).toHaveBeenCalledOnce();
     // Into the one forms get, as there's none yet: no profile named.
     expect(profile.addResume).toHaveBeenCalledWith();
@@ -531,7 +548,7 @@ describe('the Profiles page with more than one profile', () => {
     show(profiles);
     await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
     await expect.element(page.getByText('Forms get this one.')).toBeVisible();
-    await expect.element(page.getByText('2 of these need a look', { exact: false })).toBeVisible();
+    await expect.element(headLine('2 to check.')).toBeVisible();
 
     await userEvent.click(profileSelect());
     await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
@@ -542,7 +559,8 @@ describe('the Profiles page with more than one profile', () => {
       .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
       .toBeVisible();
     // Setup's doubts are about the resume read into the other one.
-    expect(page.getByText('need a look', { exact: false }).elements()).toHaveLength(0);
+    await expect.element(headLine('none to check.')).toBeVisible();
+    expect(headText()).toBe(`Profilesnone to check.${FORMS_GET}New profile`);
     expect(profiles.putInUse).not.toHaveBeenCalled();
   });
 
@@ -600,7 +618,7 @@ describe('the Profiles page with more than one profile', () => {
     await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
     await userEvent.click(profileSelect());
     await userEvent.click(page.getByRole('option', { name: 'Linnea Haverkamp' }));
-    const doubts = page.getByText('2 of these need a look', { exact: false });
+    const doubts = headLine('2 to check.');
     await expect.element(doubts).toBeVisible();
 
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
@@ -697,7 +715,7 @@ describe('the Profiles page with more than one profile', () => {
     await expect.element(page.getByText('Profile deleted.', { exact: true })).toBeVisible();
     expect(profiles.deleteProfile).toHaveBeenCalledWith('p2');
     // One is left: the one forms get, with no select, and focus on the page's title.
-    await expect.element(page.getByText('2 of these need a look', { exact: false })).toBeVisible();
+    await expect.element(headLine('2 to check.')).toBeVisible();
     expect(profileSelect().elements()).toHaveLength(0);
     await expect.element(page.getByRole('heading', { level: 1 })).toHaveFocus();
 
@@ -728,7 +746,7 @@ describe('the Profiles page with more than one profile', () => {
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
     await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
     await expect.element(page.getByText('Forms get this one.')).toBeVisible();
-    await expect.element(page.getByText('2 of these need a look', { exact: false })).toBeVisible();
+    await expect.element(headLine('2 to check.')).toBeVisible();
   });
 
   it('says so, with its code, where the one shown can’t be deleted, and keeps it', async () => {
@@ -783,12 +801,9 @@ describe('a new profile on the Profiles page', () => {
   };
   const newDialog = () => page.getByRole('dialog', { name: 'New profile' });
 
-  it('says why to keep another with one, and makes a copy, shown but not what forms get', async () => {
+  it('makes a copy of the one there is, shown but not what forms get', async () => {
     const profiles = many([linnea]);
     show(profiles);
-    await expect
-      .element(page.getByText('Applying for more than one kind of role? Keep a profile for each.'))
-      .toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'New profile' }));
 
     const dialog = newDialog();
@@ -811,7 +826,8 @@ describe('a new profile on the Profiles page', () => {
     await expect
       .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
       .toBeVisible();
-    expect(page.getByText('Applying for more', { exact: false }).elements()).toHaveLength(0);
+    // Setup's doubts are about the resume read into the first, and now there are two.
+    expect(headText()).toBe(`Profilesnone to check.${FORMS_GET}New profile`);
   });
 
   it('turns back an empty name, or another profile’s, and Cancel makes nothing', async () => {
