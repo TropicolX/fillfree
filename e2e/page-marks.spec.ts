@@ -1,6 +1,6 @@
-import { join } from 'node:path';
 import type { Page, Worker } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { MARKS_FOLDER } from './gallery';
 import { findTraces } from './page-traces';
 import {
   ASHBY,
@@ -19,10 +19,7 @@ import {
  * itself sees one bare div while they're marked, and nothing once they're not (SPEC 2.6).
  */
 
-/** Where the pictures go: a folder of their own, or the galleries' (see `pnpm gallery`). */
-const GALLERY = process.env['GALLERY_DIR'];
-const SCREENSHOTS =
-  process.env['MARKS_SCREENSHOTS'] ?? (GALLERY === undefined ? undefined : join(GALLERY, 'page'));
+const SCREENSHOTS = MARKS_FOLDER;
 
 /** The page as fillfree's script reads it: its frame's name and its fields. */
 async function read(worker: Worker, site: StandIn) {

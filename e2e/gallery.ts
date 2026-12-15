@@ -1,4 +1,14 @@
+import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
+
+const GALLERY = process.env['GALLERY_DIR'];
+
+/**
+ * Where pictures of fillfree's marks on a job's page go, when asked for: a folder of their own,
+ * or the galleries' (`pnpm gallery`), in its "page" folder.
+ */
+export const MARKS_FOLDER =
+  process.env['MARKS_SCREENSHOTS'] ?? (GALLERY === undefined ? undefined : join(GALLERY, 'page'));
 
 /** Opens the component gallery (src/entrypoints/gallery) in one theme, fonts loaded. */
 export async function openGallery(page: Page, extensionId: string, theme: 'light' | 'dark') {
