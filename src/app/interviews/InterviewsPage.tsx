@@ -350,14 +350,16 @@ export function InterviewsPage({
     readyChange(uid, true);
   };
   const empty = coming.length === 0 && past.length === 0 && unplaced.length === 0;
+  const unplacedComing = unplaced.filter(({ end }) => end > current).length;
   return (
     <div ref={whole} className={styles['whole']}>
       <InterviewsHead
         shown={{
           // As the rail counts them: those not over, on the board or not.
-          coming: coming.length + unplaced.filter(({ end }) => end > current).length,
+          coming: coming.length + unplacedComing,
           next,
           unplaced: unplaced.length,
+          unplacedComing,
           calendars: read.calendars,
           empty,
         }}

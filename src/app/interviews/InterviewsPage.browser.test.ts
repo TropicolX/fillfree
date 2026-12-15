@@ -1842,7 +1842,7 @@ describe('“What to remember”', () => {
 describe('the Interviews head', () => {
   const CLEAR = 'rgba(0, 0, 0, 0)';
 
-  it('counts those not over, on the board or not, as the rail does, and names the next on an application', async () => {
+  it('counts those not over, on the board or not, as the rail does, and names the next on an application and how many more aren’t on the board', async () => {
     show(
       fixed({
         listed: [LAST_WEEK, LATER, TOMORROW],
@@ -1859,7 +1859,9 @@ describe('the Interviews head', () => {
       'Interviews' +
         '4 coming up.' +
         'Next: Fleet Planner at Northwind Freight. ' +
-        `Tomorrow\u00a0· ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}.` +
+        `Tomorrow\u00a0· ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}. ` +
+        // The two off the board that are still coming up, so "4" adds up with "Coming up 2".
+        '2 more aren’t on your board yet.' +
         'Get ready for it' +
         'or' +
         'Add a calendar',
