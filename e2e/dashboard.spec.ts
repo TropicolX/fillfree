@@ -23,7 +23,7 @@ test('the dashboard opens on jobs, with every page in the rail', async ({ page, 
   ]);
   await expect(rail.getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jobs');
-  await expect(page.getByRole('heading', { name: 'no jobs yet.' })).toBeVisible();
+  await expect(page.getByText('no jobs yet.', { exact: true })).toBeVisible();
   for (const link of await rail.getByRole('link').all()) {
     expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }

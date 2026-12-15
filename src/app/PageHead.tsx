@@ -1,0 +1,93 @@
+import { createContext, useContext, type ReactNode, type Ref } from 'react';
+import styles from './page-head.module.css';
+
+/*
+ * A working page as DESIGN 7 draws it ("The working pages: a brand head, a calm body"): a head on
+ * the brand ground with the page's name, its one number said as a thing, a sentence of what's
+ * counted and the page's one main action, and under it the page's body on a calm panel.
+ */
+
+/** What the dashboard gives a page that draws its own head. */
+export interface PageFrame {
+  /**
+   * The page's heading, which the dashboard focuses after a move and from "Skip to the page", and
+   * which hands its focus on to the heading drawn in its place.
+   */
+  heading: Ref<HTMLHeadingElement>;
+  /** What the dashboard shows at the top of the page's body, where something is due. */
+  notice?: ReactNode;
+}
+
+export const PageFrameContext = createContext<PageFrame | undefined>(undefined);
+
+export function PageHead({
+  title,
+  line,
+  counting = false,
+  sentence,
+  children,
+  picture,
+}: {
+  /** The page's name, as the rail says it: its heading. */
+  title: string;
+  /** One lowercase line saying the page's number as a thing, one word on the highlighter. */
+  line?: ReactNode;
+  /** While the line's number is worked out: its place is held, at its height. */
+  counting?: boolean;
+  /** What's counted, in a sentence. */
+  sentence?: ReactNode;
+  /** The page's one main action, or its search. */
+  children?: ReactNode;
+  /** The page's own picture at the head's right edge, from the window's 1280px. */
+  picture?: ReactNode;
+}) {
+  const frame = useContext(PageFrameContext);
+  return (
+    <header className={styles['head']} data-surface="brand">
+      <div className={styles['words']}>
+        <h1 ref={frame?.heading} tabIndex={-1} className={styles['title']}>
+          {title}
+        </h1>
+        {counting ? (
+          <span className={styles['held']} aria-hidden="true" />
+        ) : (
+          line !== undefined && <p className={styles['line']}>{line}</p>
+        )}
+        {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
+        {children}
+      </div>
+      {picture !== undefined && (
+        <div className={styles['picture']} aria-hidden="true">
+          {picture}
+        </div>
+      )}
+    </header>
+  );
+}
+
+/**
+ * The page's body under its head: a calm panel, with the dashboard's notice at its top. With
+ * `plain`, it has no head over it, and starts with the page's name as a plain heading instead:
+ * where it shows one thing in its list's place, which the head's count and search aren't about.
+ */
+export function PageBody({
+  children,
+  plain,
+}: {
+  children?: ReactNode;
+  /** The page's name, as the rail says it. */
+  plain?: string;
+}) {
+  const frame = useContext(PageFrameContext);
+  return (
+    <div className={styles['body']}>
+      {plain !== undefined && (
+        <h1 ref={frame?.heading} tabIndex={-1} className={styles['plain']}>
+          {plain}
+        </h1>
+      )}
+      {frame?.notice}
+      {children}
+    </div>
+  );
+}

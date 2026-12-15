@@ -1,4 +1,4 @@
-import { createElement, useContext, type ReactNode } from 'react';
+import { createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,6 +8,7 @@ import '../ui/base.css';
 import { ErrorCode, ShownAt } from '../errors/Failure';
 import { expectReportIt } from '../errors/report-it.fixture';
 import type { NewJobs } from './new-jobs';
+import { PageBody, PageHead } from './PageHead';
 import { ROUTES, type Route } from './router';
 import { Shell } from './Shell';
 
@@ -103,5 +104,55 @@ describe('a page’s errors', () => {
 
     show(counting(0).fresh, 'applications', true);
     await expectReportIt('E507', 'applications');
+  });
+});
+
+describe('a page’s heading', () => {
+  it('keeps the focus a move gives it as the page draws its heading anew', async () => {
+    // A page that draws its heading three ways, one after another, as the Jobs page does while it
+    // loads, once its jobs are in, and when they can't be read.
+    let next = () => undefined as unknown;
+    function Loading() {
+      return createElement(PageHead, { title: 'Jobs', counting: true });
+    }
+    function Shown() {
+      return createElement(PageHead, { title: 'Jobs', line: '2 fit you well.' });
+    }
+    function Failed() {
+      return createElement(PageBody, { plain: 'Jobs' }, createElement('p', null, 'Not read.'));
+    }
+    function Jobs() {
+      const [step, setStep] = useState(0);
+      useEffect(() => {
+        next = () => {
+          flushSync(() => {
+            setStep((now) => now + 1);
+          });
+        };
+      }, []);
+      return createElement([Loading, Shown, Failed][step] ?? Failed);
+    }
+    location.hash = '#/applications';
+    const pages = Object.fromEntries(
+      ROUTES.map((each) => [each, each === 'jobs' ? createElement(Jobs) : null]),
+    ) as Record<Route, ReactNode>;
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+    });
+
+    location.hash = '#/jobs';
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect.element(heading).toHaveFocus();
+
+    next();
+    await expect.element(page.getByText('2 fit you well.')).toBeVisible();
+    expect(document.activeElement).toBe(heading.element());
+
+    next();
+    await expect.element(page.getByText('Not read.')).toBeVisible();
+    expect(document.activeElement).toBe(heading.element());
   });
 });

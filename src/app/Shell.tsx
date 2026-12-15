@@ -1,10 +1,18 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { AskCard } from '../asks/AskCard';
 import type { RailAsk } from '../asks/rail-ask';
 import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
 import type { NewJobs } from './new-jobs';
+import { PageFrameContext, type PageFrame } from './PageHead';
 import { SHOWN_ON, TITLES } from './pages';
 import { hrefOf, RAIL, useRoute, type Route } from './router';
 import styles from './shell.module.css';
@@ -15,6 +23,12 @@ import styles from './shell.module.css';
  */
 /** No new jobs, for a dashboard that counts none. */
 const NONE: NewJobs = { subscribe: () => () => undefined, count: () => 0, seen: () => undefined };
+
+/**
+ * The pages that draw their own head on the brand ground and their body under it (DESIGN 7, "The
+ * working pages"); the others keep the page's name over their panel.
+ */
+const HEADED: ReadonlySet<Route> = new Set<Route>(['jobs']);
 
 /** A count as the rail shows it: past 99, "99+". */
 const shownCount = (count: number) => (count > 99 ? '99+' : String(count));
@@ -45,8 +59,33 @@ export function Shell({
     opened.current = true;
   }, [route]);
 
+  // A page that draws its own heading draws it anew as it changes (loading, then its list), so
+  // the one that had the focus hands it to the next, rather than leaving it on the page's body.
+  const handedOn = useRef(false);
+  const attach = useCallback((element: HTMLHeadingElement | null) => {
+    if (element === null) {
+      handedOn.current = heading.current !== null && document.activeElement === heading.current;
+      heading.current = null;
+      return;
+    }
+    heading.current = element;
+    if (handedOn.current) element.focus({ preventScroll: true });
+    handedOn.current = false;
+  }, []);
+
+  const frame = useMemo<PageFrame>(
+    () => ({ heading: attach, notice: route === 'jobs' ? notice : undefined }),
+    [attach, route, notice],
+  );
+
   // A page's errors report it as their step: a card or SayIt can't know which page it's on.
   const shownOn = SHOWN_ON[route];
+  const page =
+    shownOn === undefined ? (
+      pages[route]
+    ) : (
+      <ShownAt.Provider value={shownOn}>{pages[route]}</ShownAt.Provider>
+    );
   return (
     <div className={styles['shell']}>
       {/* A button, not a #main link: the address is the router's, so a link would change pages. */}
@@ -96,17 +135,18 @@ export function Shell({
           />
         )}
       </div>
-      <main className={styles['page']}>
-        <h1 ref={heading} tabIndex={-1} className={styles['heading']}>
-          {TITLES[route]}
-        </h1>
-        {route === 'jobs' && notice}
-        {shownOn === undefined ? (
-          pages[route]
-        ) : (
-          <ShownAt.Provider value={shownOn}>{pages[route]}</ShownAt.Provider>
-        )}
-      </main>
+      {HEADED.has(route) ? (
+        <main className={styles['headed']}>
+          <PageFrameContext.Provider value={frame}>{page}</PageFrameContext.Provider>
+        </main>
+      ) : (
+        <main className={styles['page']}>
+          <h1 ref={heading} tabIndex={-1} className={styles['heading']}>
+            {TITLES[route]}
+          </h1>
+          {page}
+        </main>
+      )}
     </div>
   );
 }

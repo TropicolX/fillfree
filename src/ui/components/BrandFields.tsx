@@ -8,15 +8,23 @@ import moment from './moment.module.css';
  * appears. With `celebrating` (you're set, SPEC 4.1's biggest moment), the middle one also fills
  * like the logo, its caret moving across, and the top one's check pops.
  */
-export function BrandFields({ celebrating = false }: { celebrating?: boolean }) {
+export function BrandFields({
+  celebrating = false,
+  still = false,
+}: {
+  celebrating?: boolean;
+  /** Drawn in place, without rising: a working page's head, opened many times a day. */
+  still?: boolean;
+}) {
   // Celebrating, the headline leads and the fields follow it, rather than rising in the corner
   // before any words show.
   const after = celebrating ? 2 : 0;
-  const rise = (stagger: 1 | 2 | 3) => at((stagger + after) as Stagger);
+  const rise = (stagger: 1 | 2 | 3) => (still ? {} : at((stagger + after) as Stagger));
+  const rising = still ? undefined : moment['rise'];
   return (
     <svg className={brand['fields']} viewBox="0 0 560 416" aria-hidden="true">
       <rect
-        className={`${brand['bottom'] ?? ''} ${moment['rise'] ?? ''}`}
+        className={`${brand['bottom'] ?? ''} ${rising ?? ''}`}
         {...rise(1)}
         x="0"
         y="246"
@@ -24,7 +32,7 @@ export function BrandFields({ celebrating = false }: { celebrating?: boolean }) 
         height="170"
         rx="34"
       />
-      <g className={moment['rise']} {...rise(2)}>
+      <g className={rising} {...rise(2)}>
         <rect className={brand['field']} x="70" y="106" width="420" height="120" rx="28" />
         <rect
           className={`${brand['fill'] ?? ''} ${celebrating ? (moment['grow'] ?? '') : ''}`}
@@ -45,7 +53,7 @@ export function BrandFields({ celebrating = false }: { celebrating?: boolean }) 
           rx="4"
         />
       </g>
-      <g className={moment['rise']} {...rise(3)}>
+      <g className={rising} {...rise(3)}>
         <rect className={brand['top']} x="150" y="0" width="260" height="84" rx="22" />
         <path
           className={`${brand['check'] ?? ''} ${celebrating ? (moment['pop'] ?? '') : ''}`}

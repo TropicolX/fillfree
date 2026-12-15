@@ -13,6 +13,8 @@
   --brand-text: #ffffff;
   --brand-muted: #e3e6ff;
   --brand-tag: #dce0ff; /* the small tag on the welcome screen */
+  --head-ground: #2b3bff; /* added: a working page's head, the brand ground */
+  --head-edge: #2b3bff;
   --brand-cta: #ffffff;
   --on-brand-cta: #0e0f1a;
   --chatgpt-button: #000000; /* added: OpenAI's sign-in button, black on a light page */
@@ -169,6 +171,9 @@
   --brand-fields-right: clamp(40px, 5.5vw, 80px);
   --brand-fields-overhang: clamp(45px, 4.9vw, 70px);
   --brand-fields-caret-travel: -264px; /* the caret starts where the fill starts */
+  --head-fields-width: 280px; /* added: the fields at half size in a working page's head */
+  --head-fields-right: 45px;
+  --head-fields-overhang: 35px;
   --link-underline-offset: 5px;
   --link-underline-active: 2px; /* added: a link's underline under the pointer or pressed */
 
@@ -367,6 +372,8 @@
   --on-chatgpt-button: #000000;
   --brand-muted: #b8bcd6;
   --brand-tag: #b8bcd6;
+  --head-ground: #05060c; /* under the canvas, which is the brand ground in dark */
+  --head-edge: #262a42;
 
   --canvas: #0e0f1a;
   --panel: #171a2b;

@@ -92,6 +92,81 @@ describe('the list’s fit scores', () => {
   });
 });
 
+describe('every job’s fit, for the page’s count', () => {
+  /** A fit of 82 for a posting that asks for tidal modelling, and 54 for any other. */
+  const tidal: FitOf = (asks) => ({
+    score: JSON.stringify(asks).includes('tidal') ? 82 : 54,
+    fits: [],
+    gaps: [],
+    words: [],
+  });
+  const many = (count: number) => Array.from({ length: count }, (_, at) => job(`j${String(at)}`));
+
+  it('works out every job a hundred at a time, in their order, past those asked for already', async () => {
+    const asked: string[][] = [];
+    const scores = new FitScores(tidal, (ids) => {
+      asked.push([...ids]);
+      return Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling')));
+    });
+    const jobs = many(250);
+    // The rows on screen ask first.
+    await scores.ask(jobs.slice(0, 5));
+    await scores.askAll(jobs);
+
+    expect(asked.map((ids) => ids.length)).toEqual([5, 95, 100, 50]);
+    expect(asked[1]?.[0]).toBe('j5');
+    expect(scores.tally(jobs)).toEqual({ scored: 250, strong: 250 });
+  });
+
+  it('tallies only once every job is in: how many have a score, and how many fit well', async () => {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => {
+      open = done;
+    });
+    const kept = new Map([
+      ['j0', posting('j0', 'Tidal modelling')],
+      ['j1', posting('j1', 'Sonar mapping')],
+    ]);
+    const scores = new FitScores(tidal, async (ids) => {
+      await gate;
+      return ids.map((id) => kept.get(id));
+    });
+    const jobs = many(3);
+    expect(scores.tally(jobs)).toBeUndefined();
+    const all = scores.askAll(jobs);
+    expect(scores.tally(jobs)).toBeUndefined();
+
+    open();
+    await all;
+    expect(scores.tally(jobs)).toEqual({ scored: 2, strong: 1 });
+  });
+
+  it('stops once its signal is', async () => {
+    const asked: number[] = [];
+    const stop = new AbortController();
+    const scores = new FitScores(tidal, (ids) => {
+      asked.push(ids.length);
+      stop.abort();
+      return Promise.resolve(ids.map(() => undefined));
+    });
+    await scores.askAll(many(250), stop.signal);
+    expect(asked).toEqual([100]);
+  });
+
+  it('leaves a job whose fit can’t be worked out without a score, and counts the rest', async () => {
+    const scores = new FitScores(
+      (asks) => {
+        if (JSON.stringify(asks).includes('sonar')) throw new Error('No terms to weigh.');
+        return tidal(asks);
+      },
+      (ids) => Promise.resolve(ids.map((id) => posting(id, id === 'j1' ? 'Sonar' : 'Tidal'))),
+    );
+    const jobs = many(3);
+    await scores.askAll(jobs);
+    expect(scores.tally(jobs)).toEqual({ scored: 2, strong: 2 });
+  });
+});
+
 describe('the fit against the profile in use', () => {
   /** The stores with `inUse` as the profile in use, and what was asked of the bank. */
   const stores = (inUse: string | null, kept = 1) => {

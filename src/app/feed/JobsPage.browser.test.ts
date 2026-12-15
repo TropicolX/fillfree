@@ -332,7 +332,14 @@ describe('the feed’s page', () => {
 
   it('says so when there are no jobs yet, or they can’t be read', async () => {
     show(() => Promise.resolve([]));
-    await expect.element(page.getByRole('heading', { name: 'no jobs yet.' })).toBeVisible();
+    // The head is the empty state: the page's name, then its line and what fills it.
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
+    await expect.element(page.getByText('no jobs yet.', { exact: true })).toBeVisible();
+    await expect
+      .element(
+        page.getByText('fillfree fills this from the job boards you pick, every 20 minutes.'),
+      )
+      .toBeVisible();
     root?.unmount();
     document.body.replaceChildren();
 
@@ -844,6 +851,12 @@ describe('a job’s detail', () => {
       ],
     });
   const article = () => page.getByRole('article', { name: 'Harbour Pilot' });
+  /** Where the page is scrolled `rows` rows down the list, from where the list starts. */
+  const rowsDown = (rows: number) =>
+    Math.round(
+      page.getByRole('list', { name: 'Jobs' }).element().getBoundingClientRect().top + scrollY,
+    ) +
+    96 * rows;
 
   it('opens at its title in the list’s place, and back puts the list where it was, at its title', async () => {
     const many = Array.from({ length: 2_000 }, (_, at) => listed(at));
@@ -851,7 +864,8 @@ describe('a job’s detail', () => {
     show(() => Promise.resolve(many));
     await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
     // The list scrolled a long way down.
-    scrollTo(0, 96 * 1_195);
+    const down = rowsDown(1_195);
+    scrollTo(0, down);
     const title = page.getByRole('link', { name: 'Harbour Pilot' });
     await userEvent.click(title);
 
@@ -876,7 +890,7 @@ describe('a job’s detail', () => {
     await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
     await expect.element(title).toHaveFocus();
     expect(location.hash).toBe('#/jobs');
-    expect(scrollY).toBe(96 * 1_195);
+    expect(scrollY).toBe(down);
   });
 
   it('names where a job saved from a page was found by that page’s site', async () => {
@@ -999,7 +1013,8 @@ describe('a job’s detail', () => {
       history.replaceState(null, '', '#/jobs');
       show(() => Promise.resolve(many));
       await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
-      scrollTo(0, 96 * 1_195);
+      const down = rowsDown(1_195);
+      scrollTo(0, down);
       const title = page.getByRole('link', { name: 'Harbour Pilot' });
       await userEvent.click(title);
 
@@ -1008,7 +1023,7 @@ describe('a job’s detail', () => {
       await expect.element(article().getByRole('heading', { name: 'Harbour Pilot' })).toHaveFocus();
       // The list stays where it was, the open job chosen in it.
       await expect.element(page.getByRole('list', { name: 'Jobs' })).toBeVisible();
-      expect(scrollY).toBe(96 * 1_195);
+      expect(scrollY).toBe(down);
       await expect.element(title).toHaveAttribute('aria-current', 'page');
       await expect
         .element(page.getByRole('link', { name: 'Fleet Planner 1201' }))
@@ -1027,7 +1042,7 @@ describe('a job’s detail', () => {
       await userEvent.click(next.getByRole('link', { name: 'Close' }));
       await expect.element(next).not.toBeInTheDocument();
       expect(location.hash).toBe('#/jobs');
-      expect(scrollY).toBe(96 * 1_195);
+      expect(scrollY).toBe(down);
       await expect.element(page.getByRole('link', { name: 'Fleet Planner 1201' })).toHaveFocus();
     } finally {
       await page.viewport(414, 896);
@@ -1199,5 +1214,61 @@ describe('a job’s detail', () => {
     await expect
       .element(page.getByRole('link', { name: 'Back to jobs' }))
       .toHaveAttribute('href', '#/jobs');
+  });
+});
+
+describe('the feed’s head', () => {
+  it('counts every job read, a hundred at a time, and holds still as the search changes', async () => {
+    const many = Array.from({ length: 250 }, (_, at) => job(at + 1, 1_000 - at));
+    const read: number[] = [];
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => {
+      open = done;
+    });
+    const fit = {
+      ...NO_FIT,
+      fitAgainst: () =>
+        Promise.resolve<FitInUse>({
+          of: (asks) => ({
+            score: JSON.stringify(asks).includes('tidal') ? 82 : 54,
+            fits: [],
+            gaps: [],
+            words: [],
+          }),
+        }),
+      postings: async (ids: readonly string[]) => {
+        read.push(ids.length);
+        await gate;
+        return ids.map((id): KeptPosting => ({
+          jobId: id,
+          from: `remote-ok|${id}`,
+          stamp: '0'.repeat(64),
+          parts: [
+            {
+              headings: ['What you bring'],
+              lines: [id === 'j2' ? 'Sonar mapping' : 'Tidal modelling'],
+            },
+          ],
+        }));
+      },
+    };
+    show(() => Promise.resolve(many), 0, undefined, undefined, undefined, fit);
+    const head = page.getByRole('banner');
+    await expect.element(page.getByText('250 jobs', { exact: true })).toBeVisible();
+    // Its place held while the postings are read.
+    expect(head.element().textContent).toBe('Jobs');
+
+    open();
+    await expect
+      .element(head)
+      .toMatchTextContent(/^Jobs249 fit you well\.Of 250 jobs from 1 board, each scored/);
+    // Each job's posting read once, at most a hundred at a time.
+    expect(read.reduce((sum, each) => sum + each, 0)).toBe(250);
+    expect(Math.max(...read)).toBeLessThanOrEqual(100);
+
+    // The search's count changes; the head's doesn't.
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'Fleet Planner 2');
+    await expect.element(page.getByText(/^\d+ of 250 jobs$/)).toBeVisible();
+    await expect.element(head).toMatchTextContent(/^Jobs249 fit you well\./);
   });
 });

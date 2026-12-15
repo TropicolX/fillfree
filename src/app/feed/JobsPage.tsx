@@ -16,9 +16,10 @@ import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
 import { finder, isSet, type JobSearch } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
+import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
-import { EmptyState, NothingFound } from '../../ui/components/States';
+import { NothingFound } from '../../ui/components/States';
 import { Toasts } from '../../ui/components/Toast';
 import type { QueueItem } from '../../queue/item';
 import type { Letters } from '../documents/letters';
@@ -26,11 +27,13 @@ import type { Tailorings } from '../documents/tailorings';
 import type { Live } from '../live';
 import { openOf, useOpen } from '../router';
 import type { NewJobs } from '../new-jobs';
+import { PageBody, PageHead } from '../PageHead';
 import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { JobDetail } from './JobDetail';
+import { JobsHead } from './JobsHead';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { OtherBoards } from './OtherBoards';
 import { SaveSearch } from './SaveSearch';
@@ -156,6 +159,7 @@ export function JobsPage({
   const searching = isSet(search);
   const all = shown.is === 'shown' ? shown.jobs : NONE;
   const readAt = shown.is === 'shown' ? shown.readAt : 0;
+  const scores = shown.is === 'shown' ? shown.scores : undefined;
   // Compiled once a search, so typing over thousands of jobs stays quick; "Posted" counts back
   // from when the jobs were read, as the list is them as they were then.
   const fits = useMemo(() => finder(search, readAt), [search, readAt]);
@@ -253,6 +257,16 @@ export function JobsPage({
     };
   }, [jobs, seenAt, fresh, fitAgainst, postings, homeCountry]);
 
+  // Every job's fit, for the head's count, after the rows on screen have asked for theirs.
+  useEffect(() => {
+    if (scores === undefined) return;
+    const gone = new AbortController();
+    void scores.askAll(all, gone.signal);
+    return () => {
+      gone.abort();
+    };
+  }, [scores, all]);
+
   const showNew = async () => {
     if (shown.is !== 'shown') return;
     const all = await jobs().catch(() => undefined);
@@ -283,18 +297,27 @@ export function JobsPage({
 
   if (shown.is === 'loading') {
     return (
-      <div className={styles['loading']} aria-busy="true" aria-label="Loading your jobs">
-        {[0, 1, 2].map((each) => (
-          <div key={each} className={styles['skeletonRow']}>
-            <Skeleton type="body" width="long" />
-            <Skeleton type="small" width="medium" />
+      <>
+        <PageHead title="Jobs" counting picture={<BrandFields still />} />
+        <PageBody>
+          <div className={styles['loading']} aria-busy="true" aria-label="Loading your jobs">
+            {[0, 1, 2].map((each) => (
+              <div key={each} className={styles['skeletonRow']}>
+                <Skeleton type="body" width="long" />
+                <Skeleton type="small" width="medium" />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </PageBody>
+      </>
     );
   }
   if (shown.is === 'failed') {
-    return <Failure error={ERRORS.jobsUnread} className={styles['problem']} step="jobs" />;
+    return (
+      <PageBody plain="Jobs">
+        <Failure error={ERRORS.jobsUnread} className={styles['problem']} step="jobs" />
+      </PageBody>
+    );
   }
   const detail = (id: string) => (
     <JobDetail
@@ -317,101 +340,112 @@ export function JobsPage({
   );
   if (open !== undefined && !beside) {
     return (
-      <div className={styles['feed']}>
-        {detail(open)}
-        <Toasts />
-      </div>
+      <PageBody plain="Jobs">
+        <div className={styles['feed']}>
+          {detail(open)}
+          <Toasts />
+        </div>
+      </PageBody>
     );
   }
   if (shown.jobs.length === 0) {
     return (
-      <EmptyState
-        title={
-          <>
-            no jobs <Highlighter size="title">yet.</Highlighter>
-          </>
-        }
-      >
-        fillfree fills this from the job boards you pick, every 20 minutes.
-      </EmptyState>
+      <>
+        <PageHead
+          title="Jobs"
+          line={
+            <>
+              no jobs <Highlighter size="step">yet.</Highlighter>
+            </>
+          }
+          sentence="fillfree fills this from the job boards you pick, every 20 minutes."
+          picture={<BrandFields still />}
+        />
+        <PageBody />
+      </>
     );
   }
   return (
-    <div className={styles['feed']}>
-      <SearchBar
-        ref={bar}
-        saved={
-          <YourSearches
-            searches={searches}
-            saved={saved}
-            inUse={inUse?.id}
-            jobs={shown.jobs}
-            since={shown.since}
-            now={shown.readAt}
-            focus={focusSaved}
-            onFocus={setFocusSaved}
-            onUse={(chosen) => {
-              setSearch(searchOf(chosen));
-            }}
-            onEmptied={toFirstField}
-          />
-        }
-        search={search}
-        jobs={shown.jobs}
-        onChange={setSearch}
-      />
-      <div className={styles['summary']}>
-        <p className={styles['count']}>{countLine}</p>
-        {/* With nothing found, the state's own "Clear search" is the way. */}
-        {searching && found.length > 0 && (
-          <Button variant="link" onPress={clear}>
-            Clear search
-          </Button>
-        )}
-        {searching && inUse === undefined && (
-          <SaveSearch
+    <>
+      <JobsHead jobs={shown.jobs} fit={shown.fit} scores={shown.scores} resumeVisit={resumeVisit} />
+      <PageBody>
+        <div className={styles['feed']}>
+          <SearchBar
+            ref={bar}
+            saved={
+              <YourSearches
+                searches={searches}
+                saved={saved}
+                inUse={inUse?.id}
+                jobs={shown.jobs}
+                since={shown.since}
+                now={shown.readAt}
+                focus={focusSaved}
+                onFocus={setFocusSaved}
+                onUse={(chosen) => {
+                  setSearch(searchOf(chosen));
+                }}
+                onEmptied={toFirstField}
+              />
+            }
             search={search}
-            saved={saved}
-            onSave={searches.save}
-            onSaved={(kept) => {
-              setFocusSaved(kept.id);
-            }}
+            jobs={shown.jobs}
+            onChange={setSearch}
           />
-        )}
-        {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
-        <VisuallyHidden role="status">{said}</VisuallyHidden>
-        {waiting > 0 && (
-          <Button variant="secondary" onPress={() => void showNew()}>
-            {waiting === 1 ? 'Show 1 new job' : `Show ${waiting.toLocaleString()} new jobs`}
-          </Button>
-        )}
-      </div>
-      {/* One element open or not, so the list stays as it is when a job opens beside it. */}
-      <div className={beside ? styles['beside'] : undefined}>
-        {found.length === 0 ? (
-          <NothingFound
-            title="No jobs match this search."
-            action={{ label: 'Clear search', onPress: clear }}
-          >
-            Try fewer words, or fewer filters.
-          </NothingFound>
-        ) : (
-          <FeedList
-            jobs={found}
-            since={shown.since}
-            scores={shown.scores}
-            addressOf={addressOf}
-            current={open}
-            focusOn={returning}
-            onFocused={returned}
-            find={find}
-            queued={inQueue}
-            add={addToQueue}
-          />
-        )}
-        {beside && detail(open)}
-      </div>
-      <Toasts />
-    </div>
+          <div className={styles['summary']}>
+            <p className={styles['count']}>{countLine}</p>
+            {/* With nothing found, the state's own "Clear search" is the way. */}
+            {searching && found.length > 0 && (
+              <Button variant="link" onPress={clear}>
+                Clear search
+              </Button>
+            )}
+            {searching && inUse === undefined && (
+              <SaveSearch
+                search={search}
+                saved={saved}
+                onSave={searches.save}
+                onSaved={(kept) => {
+                  setFocusSaved(kept.id);
+                }}
+              />
+            )}
+            {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
+            <VisuallyHidden role="status">{said}</VisuallyHidden>
+            {waiting > 0 && (
+              <Button variant="secondary" onPress={() => void showNew()}>
+                {waiting === 1 ? 'Show 1 new job' : `Show ${waiting.toLocaleString()} new jobs`}
+              </Button>
+            )}
+          </div>
+          {/* One element open or not, so the list stays as it is when a job opens beside it. */}
+          <div className={beside ? styles['beside'] : undefined}>
+            {found.length === 0 ? (
+              <NothingFound
+                title="No jobs match this search."
+                action={{ label: 'Clear search', onPress: clear }}
+              >
+                Try fewer words, or fewer filters.
+              </NothingFound>
+            ) : (
+              <FeedList
+                jobs={found}
+                since={shown.since}
+                scores={shown.scores}
+                addressOf={addressOf}
+                current={open}
+                focusOn={returning}
+                onFocused={returned}
+                find={find}
+                queued={inQueue}
+                add={addToQueue}
+              />
+            )}
+            {beside && detail(open)}
+          </div>
+          <Toasts />
+        </div>
+      </PageBody>
+    </>
   );
 }
