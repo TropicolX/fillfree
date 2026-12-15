@@ -49,18 +49,22 @@ describe('when a next step is due', () => {
     expect(dueOf({ due: '2026-12-18' }, NOW, 'en-GB')).toEqual({
       words: 'Due 18 Dec',
       overdue: false,
+      byToday: false,
     });
     expect(dueOf({ due: '2026-12-12' }, NOW, 'en-GB')).toEqual({
       words: 'Due 12 Dec',
       overdue: false,
+      byToday: true,
     });
     expect(dueOf({ due: '2026-12-11' }, NOW, 'en-GB')).toEqual({
       words: 'Overdue since 11 Dec',
       overdue: true,
+      byToday: true,
     });
     expect(dueOf({ due: '2026-12-11', doneAt: NOW }, NOW, 'en-GB')).toEqual({
       words: 'Due 11 Dec',
       overdue: false,
+      byToday: false,
     });
   });
 

@@ -6,6 +6,7 @@ import { DateField } from '../../ui/components/DateField';
 import { Field } from '../../ui/components/Field';
 import { EditMenu } from './EditMenu';
 import { dueOf, WORDS_MOST } from './next-steps';
+import { StepDay } from './StepDay';
 import styles from './application.module.css';
 
 /** What's written in a step's edit, before it's saved. */
@@ -51,13 +52,7 @@ export function StepRow({
           <span className={ticked ? styles['ticked'] : styles['stepWords']}>{step.words}</span>
           {day !== undefined && (
             // Said as what describes the step, not as its name.
-            <span
-              id={dayId}
-              aria-hidden="true"
-              className={day.overdue ? styles['overdue'] : styles['day']}
-            >
-              {day.words}
-            </span>
+            <StepDay id={dayId} day={day} hidden />
           )}
         </span>
       </Checkbox>
