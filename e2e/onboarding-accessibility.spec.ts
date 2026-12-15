@@ -3,7 +3,7 @@ import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { expectKeyboardWalk, SCHEMES, violations } from './accessibility';
 import { test as base, expect } from './fixtures';
 import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
-import { putSetting, storedSetting } from './onboarding-steps';
+import { MORE_ABOUT_YOU, putSetting, storedSetting } from './onboarding-steps';
 
 /*
  * Onboarding against WCAG 2.2 A and AA (SPEC section 5: contrast in both themes, and a visible
@@ -122,7 +122,8 @@ for (const colorScheme of SCHEMES) {
     await button('Looks right').click();
 
     // Answer once: the first question, then all of them answered. The ones between are answered
-    // by keys pressed on the question that has the keyboard, which a walk would move.
+    // by keys pressed on the question that has the keyboard, which a walk would move. Each waits
+    // for its question: a key pressed while the answer before is still saving is ignored.
     const question = (name: string) => page.getByRole('heading', { level: 2, name });
     await expect(question('Where can you already work?')).toBeVisible();
     await check('answer once');
@@ -131,10 +132,19 @@ for (const colorScheme of SCHEMES) {
       .getByText('No sponsorship needed')
       .click();
     await button('Save').click();
-    await expect(question('And everywhere else?')).toBeFocused();
-    for (const key of ['1', '1', '3', '1', '4', '8', '2', '2', '2']) {
+    for (const [asked, key] of [
+      ['And everywhere else?', '1'],
+      ['Would you move for a job?', '1'],
+      ['When could you start?', '3'],
+      ['What salary are you after?', '1'],
+      ['How do you describe your gender?', '4'],
+      ['Which of these describe you?', '8'],
+      ['Do you have a disability?', '2'],
+      ['Are you a veteran?', '2'],
+      [MORE_ABOUT_YOU, '2'],
+    ] as const) {
+      await expect(question(asked)).toBeFocused();
       await page.keyboard.press(key);
-      await page.waitForTimeout(50);
     }
     await expect(question('That’s all of them.')).toBeFocused();
     await expect(page.getByRole('main').locator('[inert]')).toHaveCount(0);
