@@ -1,3 +1,8 @@
+/* The head and the body, laid out by the page around them. */
+.whole {
+  display: contents;
+}
+
 /* The Interviews page (DESIGN 7, "Interviews"): "Coming up", then "Past", each a small title over
    its cards, as an application's parts are, at a list's width. */
 .page {

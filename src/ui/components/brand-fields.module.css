@@ -62,3 +62,9 @@
   fill: var(--mark-field);
   opacity: var(--board-column-opacity);
 }
+
+/* The Interviews head's month: the days gone by paler than those to come. */
+.gone {
+  fill: var(--mark-field);
+  opacity: var(--month-gone-opacity);
+}

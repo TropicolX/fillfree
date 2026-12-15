@@ -225,9 +225,9 @@ test('the Interviews page asks for a calendar, opens Settings at it, and lists w
   // Written beside the page's own database code, which saw it as it opened: read again, as an
   // application saved anywhere in the extension is.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'no interviews yet.' })).toBeVisible();
+  await expect(page.getByText('no interviews yet.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'add a calendar' }).click();
+  await page.getByRole('link', { name: 'Add a calendar' }).click();
   const section = page.getByRole('region', { name: 'Calendars' });
   await expect(section.getByRole('heading', { name: 'Calendars' })).toBeFocused();
   await expect(section.getByRole('heading', { name: 'Calendars' })).toBeInViewport();
