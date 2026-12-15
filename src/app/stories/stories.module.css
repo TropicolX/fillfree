@@ -250,10 +250,12 @@
   border-color: var(--highlighter);
 }
 
+/* The marker stays level with the name's first line, as a name of two lines would otherwise pull
+   it down between them. */
 .themeHead {
   display: flex;
   gap: var(--space-2-5);
-  align-items: center;
+  align-items: flex-start;
 }
 
 /* Covered: a filled disc with a check, as a step that's done is; next, the current step's yellow
@@ -287,8 +289,10 @@
   stroke: currentcolor;
 }
 
+/* Its first line centred on the marker, which is the taller. */
 .themeName {
   min-width: 0;
+  padding-block-start: var(--line-by-marker);
   font: var(--type-card-title);
   overflow-wrap: anywhere;
 }
