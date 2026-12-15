@@ -267,6 +267,22 @@ describe('the Profiles page', () => {
     expect(fixes().elements()).toHaveLength(1);
   });
 
+  it('counts only the doubts shown with a Fix, not a value cut at import', async () => {
+    const withProject = Profile.parse({
+      ...linnea,
+      projects: [
+        { id: 'project-1', name: 'Tide tables', summary: 'Printed tables for the pilots' },
+      ],
+    });
+    const cut = { field: 'projects.0.summary', reason: 'It was too long, so the end was left out' };
+    const dates = { field: 'experience.experience-1.dates', reason: 'The dates were unclear' };
+    show(services({ profile: withProject, unsure: [dates, cut] }));
+    await expect
+      .element(page.getByText('1 of these needs a look. It’s on the highlighter.'))
+      .toBeVisible();
+    expect(fixes().elements()).toHaveLength(1);
+  });
+
   it('shows every entry, none folded away', async () => {
     const skills = ['Pilotage', 'Radar', 'First aid', 'Knots', 'Charts', 'Radio', 'Tides'];
     const many = Profile.parse({
