@@ -188,6 +188,25 @@ describe('the agent’s run in the side panel', () => {
     expect(status.element().querySelector('strong')).toBeNull();
   });
 
+  it('once over, keeps its way on at the panel’s bottom edge, however long the log above it', async () => {
+    await page.viewport(380, 480);
+    try {
+      const lines = Array.from({ length: 24 }, (_, at) =>
+        line(String(at), `Pressed “Next” on page ${String(at + 1)}`, '14:03'),
+      );
+      show({ title: TITLE, state: { is: 'ended', ending: { why: 'sent' }, lines } });
+      const back = page.getByRole('button', { name: 'Back to the form' });
+      await expect.element(back).toBeVisible();
+      expect(document.documentElement.scrollHeight).toBeGreaterThan(window.innerHeight);
+      const footer = back.element().parentElement;
+      if (footer === null) throw new Error('“Back to the form” is in nothing.');
+      expect(Math.round(footer.getBoundingClientRect().bottom)).toBe(window.innerHeight);
+      expect(back.element().getBoundingClientRect().top).toBeGreaterThan(0);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('with no AI that can drive a page, offers to connect one; where the AI failed, to try again', async () => {
     const { pressed, draw } = show({ title: TITLE, state: { is: 'no-ai', why: 'none-connected' } });
     await page.getByRole('button', { name: 'Connect an AI' }).click();

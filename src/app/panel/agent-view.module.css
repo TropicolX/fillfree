@@ -1,9 +1,4 @@
-/* The agent's run in the side panel: its ways on, once it's over, one under the other. */
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
+/* The agent's run in the side panel. Its ways on, once it's over, are in the panel's footer. */
 
 /* What the run says, and under it a failure's code. */
 .said {
