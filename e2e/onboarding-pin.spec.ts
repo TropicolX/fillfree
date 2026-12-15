@@ -132,6 +132,41 @@ test('draws fillfree’s icon as the browser shows it, cobalt in dark mode too',
   ).toBe('#05060c');
 });
 
+test('in dark mode, the drawing’s frame sits below the page and its open menu above it', async ({
+  page,
+  extensionId,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await atPin(page, extensionId);
+  // How light each part is drawn: the page round the drawing, the window, its tab strip, and the
+  // menu open over the window. A shadow barely shows on dark, so lighter is what lifts.
+  const light = await page.locator('[data-menu]').evaluate((menu) => {
+    const lightness = (element: Element) => {
+      const [r = 0, g = 0, b = 0] = (getComputedStyle(element).backgroundColor.match(/\d+/g) ?? [])
+        .slice(0, 3)
+        .map((each) => Number(each) / 255)
+        .map((each) => (each <= 0.04045 ? each / 12.92 : ((each + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const drawing = menu.closest('[aria-hidden="true"]');
+    const strip = drawing?.firstElementChild;
+    let ground = drawing?.parentElement;
+    while (ground != null && getComputedStyle(ground).backgroundColor === 'rgba(0, 0, 0, 0)') {
+      ground = ground.parentElement;
+    }
+    if (drawing == null || strip == null || ground == null) throw new Error('No drawing.');
+    return {
+      ground: lightness(ground),
+      window: lightness(drawing),
+      strip: lightness(strip),
+      menu: lightness(menu),
+    };
+  });
+  expect(light.strip).toBeLessThan(light.ground);
+  expect(light.window).toBeGreaterThan(light.ground);
+  expect(light.menu).toBeGreaterThan(light.window);
+});
+
 test('says so at once when fillfree is pinned already, and Enter goes on', async ({
   page,
   extensionId,

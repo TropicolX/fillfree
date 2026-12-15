@@ -103,6 +103,9 @@
 
   /* Elevation. */
   --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
+  --pin-frame: var(--canvas); /* added: the drawn browser's tab strip, address and pressed button */
+  --pin-menu: var(--panel); /* added: the extensions menu drawn on "pin it" */
+  --pin-menu-edge: var(--card-edge); /* added */
   --pin-menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu drawn small, on "pin it" */
   --panel-edge: transparent;
   --panel-edge-width: 0; /* the light panel has no edge, as in the reference */
@@ -447,6 +450,9 @@
   --focus-on-inverse: #2b3bff; /* added: a ring on the light toast */
 
   --panel-shadow: 0 30px 70px rgb(0 0 0 / 50%);
+  --pin-frame: var(--head-ground); /* below the page, as a dark browser's frame is */
+  --pin-menu: #22263c; /* lifted off the page under it: a shadow barely shows on dark */
+  --pin-menu-edge: var(--control-border);
   --pin-menu-shadow: 0 8px 20px rgb(0 0 0 / 40%);
   --panel-edge: #262a42;
   --panel-edge-width: var(--border-hairline);
