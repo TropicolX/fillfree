@@ -6,15 +6,15 @@ import { Button } from '../../ui/components/Button';
 import { HeadWays, PageHead } from '../PageHead';
 import type { Card } from './board';
 import { CSV_TYPES } from './csv-table';
-import { nextWords, sentWords } from './head-words';
+import { COUNTED_WORDS, countedOf, nextWords, weekWords } from './head-words';
 import { firstDayOf, sentInWeek } from './weekly-goal';
 import type { HeadGoal } from './WeeklyGoal';
 
 /*
- * The Applications page's head (DESIGN 7, "The Applications head"): how many applications were
- * sent this week, against the weekly goal where there's one, the soonest next step, and "Add an
- * application" as the white pill, with "Import a CSV" and the goal's link after "or". The goal's
- * form takes the ways' place while it's open.
+ * The Applications page's head (DESIGN 7, "The Applications head"): how many applications are in
+ * play, the soonest next step, the week's sent applications against the weekly goal where there's
+ * one, and "Add an application" as the white pill, with "Import a CSV" and the goal's link after
+ * "or". The goal's form takes the ways' place while it's open.
  */
 
 /** What the head is about: the board while it's read, none at all, or every application. */
@@ -109,15 +109,22 @@ export function ApplicationsHead({
     );
   const set = typeof target === 'number' ? target : null;
   const sent = sentInWeek(shown, now, firstDay);
+  const week = weekWords(sent, set);
+  const { counted, count } = countedOf(shown);
   return (
     <PageHead
       title="Applications"
       line={
         <>
-          <Highlighter size="step">{sentWords(sent, set)}</Highlighter> sent this week.
+          <Highlighter size="step">{count.toLocaleString()}</Highlighter> {COUNTED_WORDS[counted]}.
         </>
       }
-      sentence={nextWords(shown, now, firstDay, set !== null && sent >= set)}
+      sentence={nextWords(shown, now, counted)}
+      progress={
+        week === undefined
+          ? undefined
+          : { words: week, bar: set === null ? undefined : { done: sent, of: set } }
+      }
       picture={picture}
     >
       {goal?.form ?? ways(goal?.link)}

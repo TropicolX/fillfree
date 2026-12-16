@@ -1,10 +1,12 @@
-import { createContext, useContext, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { Segments } from '../ui/components/Progress';
 import styles from './page-head.module.css';
 
 /*
  * A working page as DESIGN 7 draws it ("The working pages: a brand head, a calm body"): a head on
  * the brand ground with the page's name, its one number said as a thing, a sentence of what's
- * counted and the page's one main action, and under it the page's body on a calm panel.
+ * counted, its progress toward a target where it has one, and the page's one main action, and
+ * under it the page's body on a calm panel.
  */
 
 /** What the dashboard gives a page that draws its own head. */
@@ -20,11 +22,23 @@ export interface PageFrame {
 
 export const PageFrameContext = createContext<PageFrame | undefined>(undefined);
 
+/** How far toward its target a page is, as its head says it under the sentence. */
+export interface HeadProgress {
+  /** What's done, in words: "2 of 10 sent this week". */
+  words: string;
+  /** Its bar, where there's a target: how many are done, of how many. */
+  bar?: { done: number; of: number } | undefined;
+}
+
+/** The most a target can be and still take a segment each: thinner ones don't read. */
+const SEGMENTS_MOST = 15;
+
 export function PageHead({
   title,
   line,
   counting = false,
   sentence,
+  progress,
   children,
   picture,
 }: {
@@ -36,6 +50,8 @@ export function PageHead({
   counting?: boolean;
   /** What's counted, in a sentence. */
   sentence?: ReactNode;
+  /** How far toward its target the page is, under the sentence. */
+  progress?: HeadProgress | undefined;
   /** The page's one main action, or its search. */
   children?: ReactNode;
   /** The page's own picture at the head's right edge, from the window's 1280px. */
@@ -54,6 +70,12 @@ export function PageHead({
           line !== undefined && <p className={styles['line']}>{line}</p>
         )}
         {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
+        {progress !== undefined && (
+          <div className={styles['progress']}>
+            {progress.bar !== undefined && <HeadBar {...progress.bar} />}
+            <p className={styles['progressWords']}>{progress.words}</p>
+          </div>
+        )}
         {children !== undefined && <div className={styles['action']}>{children}</div>}
       </div>
       {picture !== undefined && (
@@ -106,6 +128,27 @@ export function PageBody({
       )}
       {frame?.notice}
       {children}
+    </div>
+  );
+}
+
+/**
+ * A head's progress bar: a segment for each of its target, done ones filled; past 15, one bar
+ * filled to its share. It only repeats the words beside it, so screen readers skip it.
+ */
+function HeadBar({ done, of }: { done: number; of: number }) {
+  return (
+    <div className={styles['bar']} aria-hidden="true">
+      {of <= SEGMENTS_MOST ? (
+        <Segments
+          states={Array.from({ length: of }, (_, index) => (index < done ? 'done' : 'upcoming'))}
+        />
+      ) : (
+        <span
+          className={styles['share']}
+          style={{ '--share': `${String(Math.min(100, (done / of) * 100))}%` } as CSSProperties}
+        />
+      )}
     </div>
   );
 }

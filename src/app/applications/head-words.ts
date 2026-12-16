@@ -1,23 +1,76 @@
+import type { Stage } from '../../tracker/record';
 import type { Card } from './board';
 import { dueAcross } from './due-steps';
 import { dueOf } from './next-steps';
 
 /*
- * What the Applications head says (DESIGN 7, "The Applications head"): the week's sent
- * applications as its line, against the weekly goal where there's one, and the soonest next step
- * as its sentence, else what's counted.
+ * What the Applications head says (DESIGN 7, "The Applications head" and "Lead with what's
+ * there"): what's in play as its line, else what's been sent so far, else what's saved; the soonest
+ * next step as its sentence, else what the line counts; and the week's sent applications under it,
+ * against the weekly goal where there's one.
  */
 
 /** The most characters of a step's words the sentence takes: a line, not a paragraph. */
 const STEP_LONGEST = 80;
 
+/** The stages of an application sent and still open. */
+const OPEN: ReadonlySet<Stage> = new Set(['applied', 'screening', 'interviewing', 'offer']);
+
 /**
- * The line's words on the highlighter: the week's sent applications against the goal where
- * there's one ("4 of 10"), else on their own ("4", or "none").
+ * The stages that say an application was sent, as the tracker has them: all but Saved and
+ * Withdrawn.
  */
-export function sentWords(sent: number, goal: number | null, locale?: string): string {
-  if (goal !== null) return `${sent.toLocaleString(locale)} of ${goal.toLocaleString(locale)}`;
-  return sent === 0 ? 'none' : sent.toLocaleString(locale);
+const SENT: ReadonlySet<Stage> = new Set([...OPEN, 'rejected']);
+
+/**
+ * What the line counts: those in play, else those sent so far, else those saved, else those
+ * withdrawn before they were sent, as that's all there is.
+ */
+export type Counted = 'play' | 'sent' | 'saved' | 'withdrawn';
+
+/** The line's words after its number, by what it counts. */
+export const COUNTED_WORDS: Record<Counted, string> = {
+  play: 'in play',
+  sent: 'sent so far',
+  saved: 'saved',
+  withdrawn: 'withdrawn',
+};
+
+/** The sentence where no step has a day: what the line counts. */
+const COUNTED_SENTENCE: Record<Counted, string> = {
+  play: 'Sent and still open, from Applied to Offer.',
+  sent: 'Sent by fillfree or by you, none in play now.',
+  saved: 'Saved to apply to.',
+  withdrawn: 'Withdrawn before they were sent.',
+};
+
+/**
+ * What the line counts, and how many: the applications in play, else those sent (a day they went,
+ * or a stage that says they did, as the tracker counts them), else those saved, else those
+ * withdrawn before they were sent. Never none: with no applications the head is the empty state.
+ */
+export function countedOf(cards: readonly Pick<Card, 'stage' | 'day'>[]): {
+  counted: Counted;
+  count: number;
+} {
+  const play = cards.filter(({ stage }) => OPEN.has(stage)).length;
+  if (play > 0) return { counted: 'play', count: play };
+  const sent = cards.filter(({ stage, day }) => day.sent || SENT.has(stage)).length;
+  if (sent > 0) return { counted: 'sent', count: sent };
+  const saved = cards.filter(({ stage }) => stage === 'saved').length;
+  if (saved > 0) return { counted: 'saved', count: saved };
+  return { counted: 'withdrawn', count: cards.length };
+}
+
+/**
+ * The week's sent applications in words, against the goal where there's one ("2 of 10 sent this
+ * week", "Goal met: 10 of 10 sent this week"); without one, nothing where none is sent.
+ */
+export function weekWords(sent: number, goal: number | null, locale?: string): string | undefined {
+  const count = sent.toLocaleString(locale);
+  if (goal === null) return sent === 0 ? undefined : `${count} sent this week`;
+  const said = `${count} of ${goal.toLocaleString(locale)} sent this week`;
+  return sent >= goal ? `Goal met: ${said}` : said;
 }
 
 /** A step's words to fit the sentence: cut at a word with "…", and with no stop of their own. */
@@ -28,30 +81,20 @@ function stepWords(words: string): string {
     : `${one.slice(0, STEP_LONGEST - 1).replace(/\s+\S*$/, '')}…`;
 }
 
-/** The name of the week's first day, from 1 (Monday) to 7 (Sunday): "Monday". */
-export function dayName(firstDay: number, locale?: string): string {
-  // 1 January 2024 was a Monday, so the first week of that January has each day in its place.
-  return new Date(2024, 0, firstDay).toLocaleDateString(locale, { weekday: 'long' });
-}
-
 /**
  * The head's sentence: the soonest next step with a day, as its row says the day ("Next: Follow
- * up about the role. Due Dec 15."), else what the line counts; "Goal met." first once the week's
- * goal is.
+ * up about the role. Due Dec 15."), else what the line counts.
  */
 export function nextWords(
   cards: readonly Card[],
   now: number,
-  firstDay: number,
-  met: boolean,
+  counted: Counted,
   locale?: string,
 ): string {
-  const first = met ? 'Goal met. ' : '';
   const [soonest] = dueAcross(cards);
   const day = soonest === undefined ? undefined : dueOf(soonest.step, now, locale);
-  if (soonest === undefined || day === undefined)
-    return `${first}Counted from ${dayName(firstDay, locale)}, sent by fillfree or by you.`;
+  if (soonest === undefined || day === undefined) return COUNTED_SENTENCE[counted];
   const words = stepWords(soonest.step.words);
   // A step that ends in its own mark, or cut with "…", takes no stop after it.
-  return `${first}Next: ${words}${/[…?!]$/u.test(words) ? '' : '.'} ${day.words}.`;
+  return `Next: ${words}${/[…?!]$/u.test(words) ? '' : '.'} ${day.words}.`;
 }
