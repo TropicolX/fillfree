@@ -35,7 +35,10 @@ export interface Card {
   title: string;
   /** The company it's for, where that's known. */
   company?: string;
-  /** The day it was sent, where it was; else the day it was saved, or imported. */
+  /**
+   * The day it was sent, or the day they gave for it (a move to a stage that says it went gives
+   * one), where there's one; else the day it came in, and whether it was imported.
+   */
   day: { sent: boolean; at: number; imported?: true };
   /** When it came to the stage it's at. */
   came: number;
@@ -117,12 +120,13 @@ export function columnsOf(cards: readonly Card[]): Column[] {
 
 /**
  * "Interview 18 Dec", the day of the soonest interview on it not over yet, with the year only
- * where it's half a year off or more; else "Applied 3 Dec", or "Saved 1 Dec" for one not sent,
- * "Imported 13 Dec" for one imported with no day it was sent, with the year where it isn't this
- * one.
+ * where it's half a year off or more. Else by its stage, so it never names one it has left or not
+ * reached: at Saved, "Saved 1 Dec", the day it came there; past it, "Applied 3 Dec", the day it
+ * was sent or given; else "Imported 13 Dec" or "Added 11 Dec", the day it came in (added past
+ * Saved with no day, or withdrawn unsent). With the year where it isn't this one.
  */
 export function dayWords(
-  { day, interviews = [] }: Pick<Card, 'day' | 'interviews'>,
+  { stage, came, day, interviews = [] }: Pick<Card, 'stage' | 'came' | 'day' | 'interviews'>,
   now: number,
   locale?: string,
 ): string {
@@ -130,8 +134,9 @@ export function dayWords(
   // `shortDay` leaves the year out where the day is in the year of the `now` it's given.
   if (next !== Infinity)
     return `Interview ${shortDay(next, next - now < NO_YEAR_AHEAD ? next : now, locale)}`;
-  const words = day.sent ? 'Applied' : day.imported ? 'Imported' : 'Saved';
-  return `${words} ${shortDay(day.at, now, locale)}`;
+  if (stage === 'saved' && day.imported !== true) return `Saved ${shortDay(came, now, locale)}`;
+  if (stage !== 'saved' && day.sent) return `Applied ${shortDay(day.at, now, locale)}`;
+  return `${day.imported === true ? 'Imported' : 'Added'} ${shortDay(day.at, now, locale)}`;
 }
 
 /**

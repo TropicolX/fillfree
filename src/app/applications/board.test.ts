@@ -52,6 +52,25 @@ describe('an application’s card', () => {
     expect(dayWords(saved, now, 'en-GB')).toBe('Saved 1\u00a0Dec\u00a02025');
   });
 
+  it('never names a stage it has left or not reached', () => {
+    const now = new Date(2026, 11, 16).getTime();
+    const on = (day: number) => new Date(2026, 11, day).getTime();
+    const says = (over: Partial<ApplicationRecord>) =>
+      dayWords(cardOf(record({ createdAt: on(1), ...over })), now, 'en-GB');
+
+    // Added past Saved with no day they applied: the day it came in, never "Saved".
+    expect(says({ stage: 'applied' })).toBe('Added 1\u00a0Dec');
+    // Withdrawn before it was sent, as a move there keeps no day: the same.
+    const withdrawn = [{ to: 'withdrawn' as const, at: on(9) }];
+    expect(says({ stage: 'withdrawn', moves: withdrawn })).toBe('Added 1\u00a0Dec');
+    // Sent by fillfree, then moved back to Saved: the day it came back, never "Applied".
+    const back = [{ to: 'saved' as const, at: on(12) }];
+    const sent = { sentAt: on(3), sentBy: 'agent' as const };
+    expect(says({ stage: 'saved', ...sent, moves: back })).toBe('Saved 12\u00a0Dec');
+    // Imported at Saved: imported, as before.
+    expect(says({ imported: { stage: 'saved' } })).toBe('Imported 1\u00a0Dec');
+  });
+
   it('says the day one imported with no day it was sent was imported, never that it was saved', () => {
     const now = new Date(2026, 11, 13).getTime();
     const imported = {
