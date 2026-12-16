@@ -321,6 +321,8 @@ export function ImportSheet({
                       application.company,
                       dayWords(
                         {
+                          stage: application.stage,
+                          came: today,
                           day:
                             application.sentAt === undefined
                               ? { sent: false, at: today, imported: true }

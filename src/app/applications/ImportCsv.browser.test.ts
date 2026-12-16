@@ -188,8 +188,10 @@ const TEMPLATE =
   ',,FALSE,,\r\n';
 
 /** A day as the card says it, in the browser's own language. */
-const applied = (at: number) => dayWords({ day: { sent: true, at } }, NOW);
-const imported = (at: number) => dayWords({ day: { sent: false, at, imported: true } }, NOW);
+const applied = (at: number) =>
+  dayWords({ stage: 'applied', came: at, day: { sent: true, at } }, NOW);
+const imported = (at: number) =>
+  dayWords({ stage: 'applied', came: at, day: { sent: false, at, imported: true } }, NOW);
 
 /** Chooses a file as the picker would hand it over. */
 async function choose(contents: BlobPart, name = 'job-search.csv') {
