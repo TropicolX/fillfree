@@ -19,7 +19,18 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  delete document.documentElement.dataset['theme'];
 });
+
+/** The colour `value` is drawn in on the page, a token resolved. */
+function drawn(value: string) {
+  const probe = document.createElement('span');
+  probe.style.color = value;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
 
 function show(browser: Browser, pinned = false) {
   const host = document.createElement('div');
@@ -46,6 +57,17 @@ describe('the drawing on "pin it"', () => {
       expect(menu?.querySelector('[data-control]')?.getAttribute('data-control')).toBe(control);
     });
   }
+
+  it('rings what to click in the colour a press takes, in dark too', () => {
+    // The ring says "click here", so it's drawn as the theme's buttons are: dark's accent is a
+    // pale periwinkle that the menu's white words outshine. (In light the two are one cobalt.)
+    document.documentElement.dataset['theme'] = 'dark';
+    const control = show('chrome').querySelector('[data-control]');
+    const primary = drawn('var(--primary)');
+    const { color, boxShadow } = getComputedStyle(control ?? document.body);
+    expect(color).toBe(primary);
+    expect(boxShadow).toContain(primary);
+  });
 
   it('draws no menu once fillfree is pinned', () => {
     expect(show('chrome', true).querySelector('[data-menu]')).toBeNull();
