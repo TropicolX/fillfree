@@ -402,6 +402,32 @@ const lineOf = (page: Page, title: string, text: string) =>
     throw new Error(`Nothing in the card says ${text}.`);
   }, text);
 
+/** How many lines a card's note runs to, where its furthest line ends, and the card's content edge. */
+const endOf = (page: Page, title: string, text: string) =>
+  card(page, title).evaluate((element, text) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const note = node.parentElement;
+      if (note === null || !(node.textContent ?? '').includes(text)) continue;
+      // Its words' own boxes, the link's included, not the link's padded box.
+      const rects: DOMRect[] = [];
+      const words = document.createTreeWalker(note, NodeFilter.SHOW_TEXT);
+      for (let each = words.nextNode(); each !== null; each = words.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(each);
+        rects.push(...[...range.getClientRects()].filter(({ width }) => width > 0));
+      }
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        lines: new Set(rects.map(({ bottom }) => Math.round(bottom))).size,
+        end: Math.max(...rects.map(({ right }) => right)),
+        edge: box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight),
+      };
+    }
+    throw new Error(`Nothing in the card says ${text}.`);
+  }, text);
+
 const NOTED = [
   {
     title: 'Free AI with OpenRouter',
@@ -458,6 +484,11 @@ for (const { title, inUse, note, connection } of NOTED) {
       await lineOf(page, title, note),
     ];
     expect(Math.abs(noteAt - connectedAt)).toBeLessThanOrEqual(0.5);
+    // At its half's end: a note on one line ends at the card's content edge, under the check, not
+    // short of it, lined up with nothing; a longer one fills the half and runs no further.
+    const { lines, end, edge } = await endOf(page, title, note);
+    if (lines === 1) expect(Math.abs(end - edge)).toBeLessThanOrEqual(1);
+    else expect(end).toBeLessThanOrEqual(edge + 0.5);
   });
 }
 
