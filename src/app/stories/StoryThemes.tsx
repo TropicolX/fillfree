@@ -44,7 +44,7 @@ export function StoryThemes({
           tap(next, () => changes.themes(story.id, next));
         }}
         aria-labelledby={heading}
-        className={chips['chips']}
+        className={`${chips['chips'] ?? ''} ${styles['topics'] ?? ''}`}
       >
         {STORY_THEMES.map(({ id, name }) => (
           <ToggleButton key={id} id={id} className={chips['chip']}>

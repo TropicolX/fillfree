@@ -101,6 +101,7 @@ function show(
   flushSync(() => {
     root?.render(createElement(StoriesPage, { stories: read, stocking, applications, changes }));
   });
+  return host;
 }
 
 describe('the Stories page', () => {
@@ -219,6 +220,22 @@ describe('a story seen whole', () => {
     await expect
       .element(page.getByRole('link', { name: 'Crossed in fog Harbour Ferries · 2 facts' }))
       .toHaveFocus();
+  });
+
+  it('wraps the questions it’s good for where the line with “Edit story” ends, on a wide page', async () => {
+    location.hash = '#/stories/s2';
+    show(stories([FOG]).read).style.width = '1000px';
+    const whole = page.getByRole('article', { name: 'Crossed in fog' });
+    const edit = whole.getByRole('button', { name: 'Edit story' });
+    await expect.element(edit).toBeVisible();
+    const end = edit.element().getBoundingClientRect().right;
+    const chips = whole
+      .getByRole('toolbar', { name: 'Good for questions about' })
+      .getByRole('button');
+
+    const rights = chips.elements().map((chip) => chip.getBoundingClientRect().right);
+    expect(rights).toHaveLength(7);
+    expect(Math.max(...rights)).toBeLessThanOrEqual(end);
   });
 
   it('says what’s not there yet in a story only started', async () => {
