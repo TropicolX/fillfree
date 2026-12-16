@@ -358,6 +358,10 @@ export function NextSteps({
     />
   );
   const lost = editing !== undefined && edited === undefined;
+  // While a step is edited, the add row waits where it is, out of reach in the fields' unavailable
+  // look, keeping what's written in it: two step boxes, two dates, Save and Add at once read as one
+  // form twice. Taking the row away would move everything under it, a done step's edit too.
+  const paused = editing !== undefined;
 
   const row = (step: Step, from: readonly Step[]) =>
     editing?.id === step.id ? (
@@ -407,7 +411,7 @@ export function NextSteps({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            add();
+            if (!paused) add();
           }}
         >
           <div className={styles['addingWords']} data-adding>
@@ -416,14 +420,16 @@ export function NextSteps({
               value={words}
               maxLength={WORDS_MOST}
               onChange={setWords}
+              isDisabled={paused}
             />
           </div>
           <DateField
             label="Due (optional)"
             value={due}
             onChange={setDue}
+            disabled={paused}
             action={
-              <Button variant="secondary" type="submit">
+              <Button variant="secondary" type="submit" isDisabled={paused}>
                 Add
               </Button>
             }

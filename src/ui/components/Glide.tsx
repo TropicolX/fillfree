@@ -192,17 +192,17 @@ function glideFrom(
 }
 
 /**
- * Fades in a part that's new, rising 4px, or one that took a smaller one's place, from `from`,
- * after `wait`: how long the parts in its way take to make its room, so it never shows over one
- * still on its way out of it. With reduced motion nothing moves, so it only fades in, at once.
+ * Fades in a part that's new, rising 4px, from `from`, after `wait`: how long the parts in its way
+ * take to make its room, so it never shows over one still on its way out of it. With reduced motion
+ * nothing moves, so it only fades in, at once.
  */
 function fadeUp(
   part: Element,
-  { rise, still, wait, from }: { rise: boolean; still: boolean; wait: number; from: number },
+  { still, wait, from }: { still: boolean; wait: number; from: number },
   scope: Element,
 ): Animation {
   return part.animate(
-    still || !rise
+    still
       ? [{ opacity: from }, { opacity: 1 }]
       : [
           { opacity: from, transform: 'translateY(4px)' },
@@ -224,9 +224,10 @@ type Started = Going & { part: Element };
 
 /**
  * Starts the glides from `was` to `places`: each part that moved goes from where it's drawn to its
- * place, and one that's new, or took a smaller one's place, fades in once what's in its way has
- * moved. A part `carried` there by a pointer and dropped is in its place at once, over any part
- * still making its room. What's started, whether any part moved, and the parts dropped, landed.
+ * place; one that's new fades in once what's in its way has moved, and one that took a smaller
+ * one's place is there at once, over it. A part `carried` there by a pointer and dropped is in its
+ * place at once, over any part still making its room. What's started, whether any part moved, and
+ * the parts dropped, landed.
  */
 function glidesFor(
   scope: Element,
@@ -278,23 +279,16 @@ function glidesFor(
     const wait = waitFor(part);
     const box = places.get(part)?.box;
     const replaces = wait === 0 && box !== undefined && gone.some((each) => overlap(each, box));
-    const animation = fadeUp(
-      part,
-      { rise: true, still, wait, from: replaces ? arrival : 0 },
-      scope,
-    );
+    const animation = fadeUp(part, { still, wait, from: replaces ? arrival : 0 }, scope);
     started.push({ part, animation, fades: true, lands: false });
   }
-  // One in a smaller one's place shows at once unless something has to move out of its way.
+  // One in a smaller one's place shows at once, as it took that one's place: over what has to move
+  // out of its way, until it has, so nothing shows where the smaller one was while it waits. Its
+  // look gives it the page's ground, so what slides out from under it doesn't show through.
   for (const part of grown) {
-    const wait = waitFor(part);
-    if (wait > 0) {
-      started.push({
-        part,
-        animation: fadeUp(part, { rise: false, still, wait, from: 0 }, scope),
-        fades: true,
-        lands: false,
-      });
+    if (waitFor(part) > 0) {
+      const animation = part.animate([{ zIndex: 1 }, { zIndex: 1 }], { duration: move });
+      started.push({ part, animation, fades: false, lands: false });
     }
   }
   // One dropped has landed, and stays over the parts making its room until they're there. Under

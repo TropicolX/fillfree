@@ -15,6 +15,7 @@ export function DateField({
   max,
   error,
   focusOnShow = false,
+  disabled = false,
   action,
 }: {
   label: string;
@@ -28,6 +29,8 @@ export function DateField({
   error?: string | undefined;
   /** Takes focus when it appears, after the press that opened it. */
   focusOnShow?: boolean;
+  /** Out of reach for now, in a field's unavailable look. */
+  disabled?: boolean;
   /** A button beside the input, such as "Save", so an error under them doesn't move it. */
   action?: ReactNode;
 }) {
@@ -48,6 +51,7 @@ export function DateField({
           type="date"
           className={`${field['input'] ?? ''} ${styles['date'] ?? ''}`}
           value={value}
+          disabled={disabled}
           min={min}
           max={max}
           aria-invalid={error === undefined ? undefined : true}

@@ -14,6 +14,14 @@
   border-color: var(--error-text);
 }
 
+/* As a text field out of reach (field.module.css), last so the hover above doesn't show on it. */
+.date:disabled {
+  border-color: var(--upcoming-ring);
+  background: var(--upcoming-segment);
+  color: var(--panel-muted);
+  cursor: not-allowed;
+}
+
 .message {
   margin: 0;
 }
