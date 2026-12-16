@@ -1,0 +1,79 @@
+/* Settings: "On this page", its sections by name, then the sections, at the list's measure so no
+   line runs past it. Under 1280px the names are a line over the sections; from 1280px a list
+   beside them, after a hairline rule, that stays in view as the page scrolls, the sections as wide
+   as the list's measure and the names the rail's width at least. */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.sections {
+  max-width: var(--measure-list);
+}
+
+.index {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A section's name, in the muted small type until it's under the pointer, grown past its words to
+   the 24px the smallest target may be. */
+.name {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  text-align: start;
+  cursor: pointer;
+}
+
+.name:hover {
+  color: var(--panel-text);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+@media (width >= 1280px) {
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure-list)) minmax(var(--rail-width), 1fr);
+    column-gap: var(--space-10);
+    align-items: start;
+  }
+
+  .index {
+    position: sticky;
+    top: var(--space-7);
+    grid-row: 1;
+    grid-column: 2;
+    padding-inline-start: var(--space-6);
+    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+  }
+
+  .sections {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .names {
+    flex-direction: column;
+  }
+}
