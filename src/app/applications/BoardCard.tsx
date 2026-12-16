@@ -7,12 +7,14 @@ import { hrefOf } from '../router';
 import { type Card, dayWords, stepNote } from './board';
 import styles from './board.module.css';
 import { MoveMenu } from './MoveMenu';
+import ways from '../../ui/components/row-ways.module.css';
 
 /*
  * An application on the tracker's board (DESIGN 7, "The Applications head", step (c)): the
  * company's initials on its tile, its job, whose title opens its page, the company, a step due
  * today or overdue on the highlighter with the card's edge in yellow, then the day and "Move",
- * whose menu lists the other six stages. The card itself can be dragged to another column.
+ * whose menu lists the other six stages, shown on the card's hover or focus as the grip is. The
+ * card itself can be dragged to another column.
  */
 
 export function BoardCard({
@@ -36,7 +38,7 @@ export function BoardCard({
       id={card.id}
       data-glide={card.id}
       textValue={card.title}
-      className={[styles['card'], due && styles['due']].filter(Boolean).join(' ')}
+      className={[styles['card'], ways['row'], due && styles['due']].filter(Boolean).join(' ')}
     >
       <CardFace card={card} now={now} linked>
         <span className={styles['move']}>
@@ -52,7 +54,9 @@ export function BoardCard({
               <circle cx="15" cy="18" r="1.6" />
             </svg>
           </AriaButton>
-          <MoveMenu id={card.id} title={card.title} stage={card.stage} onMove={onMove} />
+          <span className={ways['later']}>
+            <MoveMenu id={card.id} title={card.title} stage={card.stage} onMove={onMove} />
+          </span>
         </span>
       </CardFace>
       {focus && <FocusRow onFocused={onFocused} />}

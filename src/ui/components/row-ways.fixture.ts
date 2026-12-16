@@ -17,7 +17,10 @@ export function tapped(at: Element): Element | null {
  * Presses a way that shows only while its row is in use as a pointer does: on the row first, so
  * it shows and takes the press. Playwright looks at what's under the press before it moves there.
  */
-export async function pressInRow(way: Locator): Promise<void> {
-  await userEvent.hover(page.getByRole('listitem').filter({ has: way }));
+export async function pressInRow(
+  way: Locator,
+  row: 'listitem' | 'row' = 'listitem',
+): Promise<void> {
+  await userEvent.hover(page.getByRole(row).filter({ has: way }));
   await userEvent.click(way);
 }

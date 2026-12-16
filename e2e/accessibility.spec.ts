@@ -46,6 +46,7 @@ test('what opens over the pages passes axe’s WCAG 2.2 A and AA rules, in light
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
 
+    await page.getByRole('link', { name: 'Fleet Planner', exact: true }).hover();
     await page.getByRole('button', { name: /^Move: Fleet Planner/u }).click();
     await expect(page.getByRole('menu')).toBeVisible();
     expect.soft(await violations(page), `“Move”, ${colorScheme}`).toEqual([]);
