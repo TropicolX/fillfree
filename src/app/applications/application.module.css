@@ -51,17 +51,67 @@
   background: var(--upcoming-segment);
 }
 
-/* Where it stands, a little apart from who it's for. */
-.where {
-  margin: var(--space-2) 0 0;
-  color: var(--panel-muted);
-  font: var(--type-body);
-  overflow-wrap: anywhere;
+/* Where it stands, a little apart from who it's for: its way from Saved to Offer, each stage a
+   segment as the side panel's bar draws one, its name and day under it. */
+.track {
+  display: grid;
+
+  /* Each as wide as the others, and never narrower than its words, which don't break. */
+  grid-auto-columns: minmax(min-content, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1-5);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.stage {
+.trackStage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
   color: var(--panel-text);
-  font: var(--type-body-strong);
+  font: var(--type-small);
+}
+
+.trackSegment {
+  height: var(--segment-height);
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
+}
+
+.trackDay {
+  color: var(--panel-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A stage with no day keeps the line's height. */
+.trackDay:empty::before {
+  content: '\00a0';
+}
+
+.trackStage[data-state='done'] .trackSegment {
+  background: var(--done);
+}
+
+.trackStage[data-state='current'] .trackSegment {
+  background: var(--highlighter);
+  box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
+}
+
+/* Rejected or Withdrawn: where it ended, in the muted ink, an end and not an alarm. */
+.trackStage[data-end] .trackSegment {
+  background: var(--panel-muted);
+  box-shadow: none;
+}
+
+.trackStage[data-state='current'] .trackName {
+  font: var(--type-small-strong);
+}
+
+.trackStage[data-state='upcoming'] {
+  color: var(--panel-muted);
 }
 
 /* Its ways, "Move" and the way to the job, as far under the head as a job detail's are. */
