@@ -88,4 +88,24 @@ describe('the profile step', () => {
     await expect.element(page.getByRole('button', { name: '1 more' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Add a role' }).elements()).toHaveLength(0);
   });
+
+  it('draws “1 more” as quiet as the “Edit” on the line before it', async () => {
+    const roles = Profile.parse({
+      ...profile,
+      experience: [
+        { id: 'experience-1', company: 'Harbour Ferries', title: 'Deck officer' },
+        { id: 'experience-2', company: 'Northwind', title: 'Deckhand' },
+      ],
+    });
+    show(vi.fn(), roles);
+    const more = page.getByRole('button', { name: '1 more' });
+    await expect.element(more).toBeVisible();
+    const colour = (element: Element) => getComputedStyle(element).color;
+    const edit = page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' });
+    expect(colour(more.element())).toBe(colour(edit.element()));
+    const accent = document.createElement('span');
+    accent.style.color = 'var(--accent)';
+    document.body.append(accent);
+    expect(colour(more.element())).not.toBe(colour(accent));
+  });
 });

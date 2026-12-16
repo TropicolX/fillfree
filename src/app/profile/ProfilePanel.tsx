@@ -399,7 +399,7 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
       )}
       {fixing && editShown && entry.field !== undefined && (
         <AriaButton
-          className={styles['fix']}
+          className={`${styles['fix'] ?? ''} ${styles['edit'] ?? ''}`}
           data-edit={entry.field}
           // Each "Edit" says what it edits, for those who move from button to button.
           aria-label={`Edit ${entry.name ?? 'this'}`}
@@ -670,7 +670,7 @@ function Row({
         )}
         {chips !== undefined && chips.doubt === undefined && fixing && (
           <AriaButton
-            className={styles['fix']}
+            className={`${styles['fix'] ?? ''} ${styles['edit'] ?? ''}`}
             data-edit={chips.field}
             aria-label={`Edit ${label.toLowerCase()}`}
             onPress={() => {
