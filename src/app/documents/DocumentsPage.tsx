@@ -24,7 +24,7 @@ import { JobLetter } from './JobLetter';
 import { JobResume } from './JobResume';
 import { type JobRow, rowsOf } from './job-rows';
 import type { LetterForAJob, Letters } from './letters';
-import { FAILURES, isBlank, ResumeView, type SetPages, useResumeSet } from './ResumeView';
+import { Controls, FAILURES, isBlank, ResumeView, type SetPages, useResumeSet } from './ResumeView';
 import { DocumentsHead } from './DocumentsHead';
 import { resumeSentence } from './head-words';
 import { fileNameOf, nameOf, paperNameOf } from './resume-words';
@@ -262,14 +262,16 @@ function ProfileResume({
       <>
         <DocumentsHead shown="loading" />
         <PageBody>
-          <div className={styles['page']}>
-            <Loading label="Loading your resume">
-              <TemplatePicker chosen={null} firsts={{}} paper={A4} />
-              <div className={styles['resume']}>
+          <Loading label="Loading your resume">
+            <div className={`${styles['page'] ?? ''} ${styles['columns'] ?? ''}`}>
+              <Controls>
+                <TemplatePicker chosen={null} firsts={{}} paper={A4} />
+              </Controls>
+              <div className={styles['pages']}>
                 <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
               </div>
-            </Loading>
-          </div>
+            </div>
+          </Loading>
         </PageBody>
       </>
     );
@@ -351,9 +353,7 @@ function ResumeShown({
         />
       )}
       <PageBody>
-        <div className={styles['page']}>
-          {select}
-          <ForJobs key={profile.id} jobs={shown.forJobs} />
+        <div className={`${styles['page'] ?? ''} ${styles['columns'] ?? ''}`}>
           <ResumeView
             profile={profile}
             faces={shown.faces}
@@ -363,6 +363,12 @@ function ResumeShown({
             save={save}
             openProfile={openProfile}
             headed
+            above={
+              <>
+                {select}
+                <ForJobs key={profile.id} jobs={shown.forJobs} />
+              </>
+            }
           />
         </div>
       </PageBody>

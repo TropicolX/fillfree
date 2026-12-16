@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { pagesOf, paperFor, type Page } from '../../documents/pages';
 import type { SetResume } from '../../documents/plain';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
@@ -131,15 +131,19 @@ interface ResumeViewProps {
   readonly openProfile: (profileId: string) => void;
   /**
    * Under a page head that says how many pages it runs to and has its downloads, and that is the
-   * empty state where nothing's set: only the picker, what the faces lack, and the pages.
+   * empty state where nothing's set: only the picker, what the faces lack, and the pages, the
+   * picker in a column of its own and the pages in another.
    */
   readonly headed?: boolean;
+  /** Where it's headed, what goes over the picker in its column: the profile and its jobs. */
+  readonly above?: ReactNode;
 }
 
 /**
  * A profile as a resume in the template chosen: the picker, the characters its faces lack, a line
  * naming it with "Download PDF" and "Download Word" beside it, and its pages. With nothing to set,
- * a way to the profile instead.
+ * a way to the profile instead. Under a page head, the picker and what goes over it make one
+ * column and the pages another, which sit beside each other on a wide page.
  */
 export function ResumeView({
   profile,
@@ -150,6 +154,7 @@ export function ResumeView({
   save,
   openProfile,
   headed = false,
+  above,
 }: ResumeViewProps) {
   const picker = (first?: Page) => (
     <TemplatePicker
@@ -162,17 +167,18 @@ export function ResumeView({
   );
   // The picker stays, for another template to be chosen.
   if (set === undefined) {
-    return (
+    const failed = (
       <>
         {picker()}
         <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
       </>
     );
+    return headed ? <Controls above={above}>{failed}</Controls> : failed;
   }
   const { resume, pages, missing } = set;
 
   if (pages.every(isBlank)) {
-    if (headed) return null;
+    if (headed) return above === undefined ? null : <Controls above={above} />;
     return (
       <EmptyState
         title={<>nothing to show {yet}</>}
@@ -188,38 +194,57 @@ export function ResumeView({
     );
   }
   const lacking = missing.length > 0 ? lackingWords(missing) : undefined;
+  const notice = lacking !== undefined && (
+    <Notice
+      title={lacking.title}
+      action={{
+        label: 'Open your profile',
+        onPress: () => {
+          openProfile(profile.id);
+        },
+      }}
+    >
+      {lacking.text}
+    </Notice>
+  );
+  if (headed) {
+    return (
+      <>
+        <Controls above={above}>{picker(pages[0])}</Controls>
+        <div className={styles['pages']}>
+          {notice}
+          <Sheets pages={pages} faces={faces} />
+        </div>
+      </>
+    );
+  }
   return (
     <>
       {picker(pages[0])}
-      {lacking !== undefined && (
-        <Notice
-          title={lacking.title}
-          action={{
-            label: 'Open your profile',
-            onPress: () => {
-              openProfile(profile.id);
-            },
-          }}
-        >
-          {lacking.text}
-        </Notice>
-      )}
-      {headed ? (
-        <div className={styles['resume']}>
-          <Sheets pages={pages} faces={faces} />
-        </div>
-      ) : (
-        <Printed
-          set={resume}
-          pages={pages}
-          faces={faces}
-          summary={summaryOf(TEMPLATES[template].name, pages)}
-          title={nameOf(profile)}
-          fileName={(kind) => fileNameOf(profile, kind)}
-          failures={FAILURES}
-          save={save}
-        />
-      )}
+      {notice}
+      <Printed
+        set={resume}
+        pages={pages}
+        faces={faces}
+        summary={summaryOf(TEMPLATES[template].name, pages)}
+        title={nameOf(profile)}
+        fileName={(kind) => fileNameOf(profile, kind)}
+        failures={FAILURES}
+        save={save}
+      />
     </>
+  );
+}
+
+/**
+ * The picker's column on a page with a head: what goes over it, then the picker and anything said
+ * under it, one after another.
+ */
+export function Controls({ above, children }: { above?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className={styles['controls']}>
+      {above}
+      {children}
+    </div>
   );
 }

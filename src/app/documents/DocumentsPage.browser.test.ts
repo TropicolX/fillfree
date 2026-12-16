@@ -20,6 +20,7 @@ import { readDocx } from '../../resume/docx';
 import { readZipEntry } from '../../resume/zip';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
+import shell from '../shell.module.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
 import { NO_PROFILE, NOTHING_SET, resumeSentence } from './head-words';
 import { NO_LETTERS } from './letters.fixture';
@@ -189,6 +190,22 @@ const headText = () => document.querySelector('header')?.textContent;
  */
 const setAs = (template: string, pages: string, named?: string) =>
   `Documents${pages} to send.${resumeSentence(template, 'A4', named)}Download PDForDownload Word`;
+
+/**
+ * Puts the page shown in the dashboard beside its rail, as a page with a head is shown, so it's as
+ * narrow as it gets.
+ */
+function besideTheRail() {
+  const host = document.body.lastElementChild;
+  if (host === null) throw new Error('No page shown');
+  const frame = document.createElement('div');
+  frame.className = shell['shell'] ?? '';
+  const shown = document.createElement('main');
+  shown.className = shell['headed'] ?? '';
+  shown.append(host);
+  frame.append(document.createElement('div'), shown);
+  document.body.append(frame);
+}
 
 describe('the Documents page', () => {
   it('shows the profile in use as a resume, page by page, and saves its PDF under their name', async () => {
@@ -552,6 +569,71 @@ describe('the Documents page', () => {
     expect(headText()).toBe('Documents');
     expect(download().query()).toBeNull();
     expect(downloadWord().query()).toBeNull();
+  });
+
+  it('puts the pages beside the profile, its jobs and the templates from 1280px, and under them below', async () => {
+    await page.viewport(1_280, 900);
+    const first = page.getByRole('group', { name: 'Page 1 of 2' });
+    const jobs = page.getByRole('region', { name: 'For a job' });
+    const box = (element: Element) => element.getBoundingClientRect();
+    try {
+      show({
+        list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))),
+        tailorings: tailoredTo(
+          vi.fn(() =>
+            Promise.resolve([
+              { jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries', at: 1 },
+            ]),
+          ),
+        ),
+      });
+      besideTheRail();
+      await expect.element(first).toBeVisible();
+      await expect.element(jobs).toBeVisible();
+
+      const sheet = box(first.element());
+      // From the body's top, beside the rest, at about its whole width.
+      expect(sheet.top).toBeLessThan(box(profileSelect().element()).top);
+      for (const before of [profileSelect(), jobs, picker()]) {
+        expect(sheet.left).toBeGreaterThan(box(before.element()).right);
+      }
+      expect(sheet.width).toBeGreaterThan(680);
+      // Two of the picker's cards a row at least.
+      expect(box(cardName('Banner').element()).top).toBe(box(cardName('Plain').element()).top);
+    } finally {
+      await page.viewport(414, 896);
+    }
+    // Under 1280px, the pages after the picker.
+    await expect
+      .poll(() => box(first.element()).top)
+      .toBeGreaterThan(box(picker().element()).bottom);
+    // At the picker's left, inside the sheet's hairline edge.
+    const inset = box(first.element()).left - box(picker().element()).left;
+    expect(inset).toBeGreaterThanOrEqual(0);
+    expect(inset).toBeLessThanOrEqual(1);
+  });
+
+  it('keeps the profile and its jobs at the page’s width from 1280px where there are no pages', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      show({
+        read: vi.fn(() => Promise.resolve(empty)),
+        list: vi.fn(() => Promise.resolve(namesOf(empty, linnea))),
+        tailorings: tailoredTo(
+          vi.fn(() =>
+            Promise.resolve([
+              { jobId: 'job-1', title: 'Harbour Pilot', company: 'Harbour Ferries', at: 1 },
+            ]),
+          ),
+        ),
+      });
+      besideTheRail();
+      const jobs = page.getByRole('region', { name: 'For a job' });
+      await expect.element(jobs).toBeVisible();
+      expect(jobs.element().getBoundingClientRect().width).toBeGreaterThan(600);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 });
 
