@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http';
+import type { Locator } from '@playwright/test';
 import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { challengeFor } from '../src/ai/pkce';
@@ -15,6 +16,19 @@ import { throwawayTls } from './tls';
 
 /** The key the stand-in hands out. Made up, and in no real key's shape past its prefix. */
 export const STAND_IN_KEY = 'sk-or-v1-stand-in-key-not-a-real-one-0001';
+
+/**
+ * Presses "Connect OpenRouter" on its card and waits for the sign-in tab to open on the stand-in's
+ * page and close at its callback. A new tab can take seconds to open on a CI runner (4.4 s on one
+ * run, where the free model's check after it took 0.1 s), so a test waits on the tab itself and
+ * then gives the card the usual time to say it's connected.
+ */
+export async function signInOn(card: Locator): Promise<void> {
+  const opened = card.page().context().waitForEvent('page');
+  await card.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  const tab = await opened;
+  if (!tab.isClosed()) await tab.waitForEvent('close');
+}
 
 export interface MockOpenRouter {
   /** What the person does on OpenRouter's page next: say no, or stay on it. */

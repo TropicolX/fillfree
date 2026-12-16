@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
-import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
 import { putSetting } from './onboarding-steps';
 
 /*
@@ -44,7 +44,7 @@ async function openAiStep(page: Page, extensionId: string) {
 
 const connectOpenRouter = async (page: Page) => {
   const card = page.getByRole('group', { name: OPENROUTER });
-  await card.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  await signInOn(card);
   await expect(card).toContainText('Connected using its free models');
 };
 

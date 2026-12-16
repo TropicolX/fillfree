@@ -1,7 +1,12 @@
 import type { Page } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
-import { STAND_IN_KEY, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import {
+  signInOn,
+  STAND_IN_KEY,
+  startMockOpenRouter,
+  type MockOpenRouter,
+} from './mock-openrouter';
 import { putSetting, settled, storedSetting } from './onboarding-steps';
 import { livesInSettings } from './provider-life';
 import { readStore } from './storage';
@@ -226,7 +231,7 @@ test('in settings, the free AI is tested, switched away from and back to, and re
 }) => {
   await openAiStep(page, extensionId);
   const openRouterCard = card(page, 'Free AI with OpenRouter');
-  await openRouterCard.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  await signInOn(openRouterCard);
   await expect(openRouterCard).toContainText('Connected using its free models');
 
   await livesInSettings(page, extensionId, {
@@ -244,9 +249,7 @@ test('moves past a free model that is busy to the next one', async ({
 }) => {
   openRouter.busy.add('heron/lark-70b:free');
   await openAiStep(page, extensionId);
-  await card(page, 'Free AI with OpenRouter')
-    .getByRole('button', { name: 'Connect OpenRouter' })
-    .click();
+  await signInOn(card(page, 'Free AI with OpenRouter'));
 
   await expect(card(page, 'Free AI with OpenRouter')).toContainText('Connected');
   expect(openRouter.seen.chats).toEqual(['heron/lark-70b:free', 'wren/two-8b:free']);
@@ -264,7 +267,7 @@ test('says so, with its code, when every free model is busy, and keeps nothing',
   openRouter.busy.add('wren/two-8b:free');
   await openAiStep(page, extensionId);
   const openRouterCard = card(page, 'Free AI with OpenRouter');
-  await openRouterCard.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  await signInOn(openRouterCard);
 
   await expect(
     openRouterCard.getByText("OpenRouter's free models are busy right now. Try again in a minute."),
@@ -295,7 +298,7 @@ test("says so when the person says no on OpenRouter's page, and keeps nothing", 
   openRouter.person.declines = true;
   await openAiStep(page, extensionId);
   const openRouterCard = card(page, 'Free AI with OpenRouter');
-  await openRouterCard.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  await signInOn(openRouterCard);
 
   const said = openRouterCard.getByText(
     'Nothing was connected. You can try again whenever you like.',
