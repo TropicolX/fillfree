@@ -225,11 +225,14 @@
   width: 54%;
 }
 
+/* Running text, as a step's lead is: it fills its measure. */
 .hint {
   max-width: 700px;
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-question);
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 .hint a {

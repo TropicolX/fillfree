@@ -95,11 +95,15 @@
   overflow-wrap: anywhere;
 }
 
+/* A step's lead is two sentences, so it fills its measure with no last word alone: balanced, it
+   broke mid-sentence to even its lines ("Skip / any, and it'll ask"). */
 .lead {
   max-width: var(--measure-step);
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-step-lead);
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 .footer {

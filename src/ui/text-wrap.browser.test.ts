@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import './tokens.css';
 import './base.css';
 import tap from './components/tap-card.module.css';
@@ -11,12 +12,18 @@ import posting from '../app/feed/posting.module.css';
 import fit from '../app/feed/fit.module.css';
 import tailoring from '../app/documents/tailoring-ask.module.css';
 import practice from '../app/onboarding/practice-form.module.css';
+import step from '../app/onboarding/step.module.css';
+import onboarding from '../app/onboarding/onboarding.module.css';
+import welcome from '../app/onboarding/welcome.module.css';
+import resume from '../app/onboarding/resume-step.module.css';
+import connect from './components/connect-card.module.css';
 import { DOT } from '../lib/text';
 
 /* How lines end: short text balanced, running text and what's typed not. */
 
-afterEach(() => {
+afterEach(async () => {
   document.body.replaceChildren();
+  await page.viewport(414, 896);
 });
 
 /** The words of `element`'s text, a list for each line they're drawn on. */
@@ -118,6 +125,37 @@ describe('running text', () => {
         wanted,
       ]);
     }
+  });
+
+  it('isn’t balanced in a step’s lead or a way-in card’s line, which run two sentences', async () => {
+    const wanted = CSS.supports('text-wrap', 'pretty') ? 'pretty' : 'auto';
+    for (const name of [
+      step['lead'],
+      onboarding['lead'],
+      welcome['lead'],
+      resume['hint'],
+      connect['line'],
+    ]) {
+      const text = document.createElement('p');
+      text.className = name ?? '';
+      document.body.append(text);
+      expect([name, getComputedStyle(text).getPropertyValue('text-wrap-style')]).toEqual([
+        name,
+        wanted,
+      ]);
+    }
+    // As drawn at a step's measure: the first line runs to it, where balanced it stopped short
+    // of it at "Skip" and started the next line at "any".
+    await page.viewport(1280, 900);
+    const lead = document.createElement('p');
+    lead.className = step['lead'] ?? '';
+    lead.textContent = 'fillfree never guesses these. Skip any, and it’ll ask when one comes up.';
+    document.body.append(lead);
+    await document.fonts.ready;
+    const [first, ...rest] = linesOf(lead);
+    expect(rest.length).toBeGreaterThan(0);
+    expect(widthOf(lead, first?.join(' ') ?? '')).toBeGreaterThan(0.85 * lead.clientWidth);
+    expect(first).toContain('any,');
   });
 
   it('isn’t balanced where it’s typed, so lines don’t move under the caret', () => {

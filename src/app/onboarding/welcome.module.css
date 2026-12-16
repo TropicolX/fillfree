@@ -53,11 +53,14 @@
   display: block;
 }
 
+/* Running text, as a step's lead is: it fills its measure. */
 .lead {
   max-width: var(--measure-lead);
   margin: 0;
   color: var(--brand-muted);
   font: var(--type-lead);
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 .promises {

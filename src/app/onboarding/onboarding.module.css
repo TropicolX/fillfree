@@ -43,11 +43,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Running text, as a step's lead is: it fills its measure. */
 .lead {
   max-width: var(--measure);
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-question);
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 .actions {
