@@ -425,6 +425,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The questions it's good for, wrapping at the reading width, where the line with "Edit story"
+   ends, as the story's other parts do. */
+.topics {
+  max-width: var(--measure-lead);
+}
+
 /* Keeping it private: the switch, with what that means under it in the muted small type. */
 .private {
   display: flex;
