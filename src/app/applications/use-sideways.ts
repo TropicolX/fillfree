@@ -16,10 +16,7 @@ export function useSideways(): [(box: HTMLElement | null) => void, More, HTMLEle
   useEffect(() => {
     if (box === null) return;
     const measure = () => {
-      const { paddingLeft, paddingRight } = getComputedStyle(box);
-      const start = box.scrollLeft - parseFloat(paddingLeft) > 1;
-      const end = box.scrollWidth - parseFloat(paddingRight) - box.clientWidth - box.scrollLeft > 1;
-      setMore(start && end ? 'both' : start ? 'start' : end ? 'end' : undefined);
+      setMore(moreOf(box));
     };
     measure();
     box.addEventListener('scroll', measure, { passive: true });
@@ -31,4 +28,12 @@ export function useSideways(): [(box: HTMLElement | null) => void, More, HTMLEle
     };
   }, [box]);
   return [setBox, more, box];
+}
+
+/** The sides a box has more past, where it's scrolled to now, as `useSideways` reads them. */
+export function moreOf(box: HTMLElement): More {
+  const { paddingLeft, paddingRight } = getComputedStyle(box);
+  const start = box.scrollLeft - parseFloat(paddingLeft) > 1;
+  const end = box.scrollWidth - parseFloat(paddingRight) - box.clientWidth - box.scrollLeft > 1;
+  return start && end ? 'both' : start ? 'start' : end ? 'end' : undefined;
 }
