@@ -1,4 +1,4 @@
-import type { Route } from '@playwright/test';
+import type { Locator, Route } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { putSetting, storedSetting } from './onboarding-steps';
 import { splitAtHyphens } from '../src/ui/components/whole.fixture';
@@ -70,6 +70,55 @@ test('no word on Settings breaks at its hyphen, at any width the dashboard takes
     split.push(...words.map((word) => `${word} at ${String(width)}px`));
   }
   expect(split).toEqual([]);
+});
+
+test('“On this page” names each section, beside them from 1280px and in view as the page scrolls, and over them under it', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const index = page.getByRole('navigation', { name: 'On this page' });
+  const ai = page.getByRole('region', { name: 'Your AI' });
+  const box = async (shown: Locator) => {
+    const found = await shown.boundingBox();
+    if (found === null) throw new Error('Not on screen');
+    return found;
+  };
+  await expect(index.getByRole('button', { name: 'Report a problem' })).toBeVisible();
+
+  // Every section by its heading's name, in the page's order.
+  const headings = page.getByRole('main').locator('section > h2');
+  await expect
+    .poll(async () => index.getByRole('button').allTextContents())
+    .toEqual(await headings.allTextContents());
+
+  // Beside the sections, which are at the list's measure.
+  const section = await box(ai);
+  expect(section.width).toBeLessThanOrEqual(720);
+  expect((await box(index)).x).toBeGreaterThan(section.x + section.width);
+
+  // Still at the window's top as the page scrolls.
+  await page.evaluate(() => {
+    window.scrollTo(0, 3000);
+  });
+  await expect.poll(async () => (await box(index)).y).toBeLessThan(60);
+  expect((await box(index)).y).toBeGreaterThanOrEqual(0);
+
+  // A name pressed brings its section to the top, the keyboard on its heading.
+  await index.getByRole('button', { name: 'Usage' }).click();
+  const usage = page.getByRole('heading', { name: 'Usage', level: 2 });
+  await expect(usage).toBeFocused();
+  expect((await box(usage)).y).toBeLessThan(60);
+
+  // Under 1280px, a line over the sections.
+  await page.setViewportSize({ width: 1279, height: 900 });
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await expect
+    .poll(async () => (await box(ai)).y - ((await box(index)).y + (await box(index)).height))
+    .toBeGreaterThan(0);
 });
 
 test('reminders are on as installed, and turned off they stay off after a reload', async ({
