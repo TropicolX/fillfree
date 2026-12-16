@@ -8,6 +8,7 @@ import {
   type StandingTopic,
 } from '../../bank/standing';
 import type { BankRepository } from '../../bank/repository';
+import { DOT } from '../../lib/text';
 import { profileInUse } from '../answers';
 import { countryOfState } from '../../bank/states';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
@@ -265,9 +266,9 @@ export function AnswerOnce({
   const shown = [...listed.map((country) => `work:${country}`), ...LISTED].flatMap(
     (key) => saved?.filter((each) => standingKey(each) === key) ?? [],
   );
-  // The questions of MORE count as one while they stand as one.
-  const total =
-    (workIn === null ? 1 : listed.length) + questions.length - (asOne ? MORE.length - 1 : 0);
+  // Every question counts from the start, MORE's four too while they stand as one card, so the
+  // count never changes its total as they're answered ("0 of 10" read wrong against "13 of 13").
+  const total = (workIn === null ? 1 : listed.length) + questions.length;
   const count = `${String(shown.length)} of ${String(total)}`;
   // What's still to come on this step, under what's saved: the card asking now first. A question
   // left for a form is done with here, so it isn't one of them. It waits, as the card does, for
@@ -281,7 +282,8 @@ export function AnswerOnce({
             key === 'work'
               ? 'Right to work'
               : key === 'more'
-                ? 'More about you'
+                ? // Its four questions, so the list adds up to the count.
+                  `More about you${DOT}${String(MORE.length)}`
                 : questionOf(key).label,
         }));
 
