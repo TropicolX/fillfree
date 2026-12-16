@@ -404,3 +404,19 @@ it('keeps its height while its parts glide, where it got shorter, so none is cut
   expect(scope()?.style.minHeight).toBe('');
   expect(scope()?.getBoundingClientRect().height).toBe(tall / 2);
 });
+
+it('keeps the height it has since it was resized, not the one it had before', async () => {
+  await withMotion();
+  const { show, row, scope } = board();
+  await show(['One', 'Two', 'Three'], ['Four']);
+  // Its parts change size with no change shown, as when the window narrows.
+  const three = row('Three');
+  if (three !== undefined) three.style.height = '0px';
+  await twoFrames();
+  const resized = scope()?.getBoundingClientRect().height ?? 0;
+
+  press();
+  await show(['Two', 'Three'], ['Four']);
+
+  expect(scope()?.style.minHeight).toBe(`${String(resized)}px`);
+});

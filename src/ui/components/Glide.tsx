@@ -303,10 +303,15 @@ export function GlideScope({
       dropped.current = pressed.current;
     };
     scope?.addEventListener('drop', drop, true);
-    // A window made wider or narrower moves its parts with no change to glide: they're read again.
+    // A window made wider or narrower moves its parts with no change to glide: they're read again,
+    // and its height, so it's never held taller than it was shown.
     const resized = new ResizeObserver(() => {
       if (scope !== null && shown.current !== undefined) {
-        shown.current = { ...shown.current, places: placesIn(scope, gliding.current) };
+        shown.current = {
+          ...shown.current,
+          places: placesIn(scope, gliding.current),
+          height: scope.getBoundingClientRect().height,
+        };
       }
     });
     if (scope !== null) resized.observe(scope);
