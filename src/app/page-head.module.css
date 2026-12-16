@@ -57,6 +57,46 @@
   font: var(--type-step-lead);
 }
 
+/* How far toward its target the page is, its bar first and its words after: done segments in the
+   ground's text, the rest in its tint. The words say it all, so the bar is hidden from screen
+   readers. */
+.progress {
+  --done: var(--brand-text);
+  --upcoming-segment: var(--head-segment);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  align-self: stretch;
+  color: var(--brand-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.progressWords {
+  margin: 0;
+}
+
+/* Its bar the same width whatever the words beside it say, and the words under it where the head
+   is too narrow for both. */
+.bar {
+  flex: 0 0 var(--head-bar-width);
+  max-width: 100%;
+}
+
+/* A target too big for a segment each: one bar, filled to its share. */
+.share {
+  display: block;
+  height: var(--segment-height);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--done) var(--share),
+    var(--upcoming-segment) var(--share)
+  );
+}
+
 /* The page's main action, or its search, across the words' width, set apart from the sentence. */
 .action {
   align-self: stretch;

@@ -129,6 +129,7 @@ const PAIRS: [string, string, number][] = [
   ['--brand-muted', '--head-ground', TEXT],
   ['--highlighter', '--head-ground', TEXT],
   ['--focus-on-brand', '--head-ground', NON_TEXT],
+  ['--brand-text', '--head-segment', NON_TEXT],
   ...['--panel', '--canvas', '--row-hover'].flatMap((ground): [string, string, number][] => [
     ['--panel-text', ground, TEXT],
     ['--panel-muted', ground, TEXT],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './board';
-import { dayName, nextWords, sentWords } from './head-words';
+import { countedOf, nextWords, weekWords } from './head-words';
 
 /* A made-up deck officer's applications, as the Applications head speaks of them. */
 
@@ -19,22 +19,44 @@ const card = (id: string, due: Card['due']): Card => ({
 const step = (id: string, words: string, due: string, at = 1) => ({ id, words, due, at });
 
 describe('the Applications head’s words', () => {
-  it('says the week’s sent applications as a number, or “none”', () => {
-    expect(sentWords(0, null)).toBe('none');
-    expect(sentWords(1, null)).toBe('1');
-    expect(sentWords(1200, null, 'en-GB')).toBe('1,200');
+  it('counts what’s in play, from Applied to Offer, whatever was sent this week', () => {
+    const at = (stage: Card['stage']) => ({ stage });
+    expect(
+      countedOf([
+        at('saved'),
+        at('applied'),
+        at('screening'),
+        at('interviewing'),
+        at('offer'),
+        at('rejected'),
+        at('withdrawn'),
+      ]),
+    ).toEqual({ counted: 'play', count: 4 });
   });
 
-  it('says them against the goal where there’s one, none sent as 0', () => {
-    expect(sentWords(4, 10)).toBe('4 of 10');
-    expect(sentWords(0, 10)).toBe('0 of 10');
-    expect(sentWords(12, 10)).toBe('12 of 10');
+  it('counts those sent so far where none is in play, then those saved', () => {
+    const at = (stage: Card['stage']) => ({ stage });
+    expect(countedOf([at('rejected'), at('withdrawn'), at('saved')])).toEqual({
+      counted: 'sent',
+      count: 2,
+    });
+    expect(countedOf([at('saved'), at('saved'), at('saved')])).toEqual({
+      counted: 'saved',
+      count: 3,
+    });
   });
 
-  it('names the week’s first day', () => {
-    expect(dayName(1, 'en-GB')).toBe('Monday');
-    expect(dayName(7, 'en-GB')).toBe('Sunday');
-    expect(dayName(6, 'en-GB')).toBe('Saturday');
+  it('says the week against the goal, and when it’s met', () => {
+    expect(weekWords(0, 10)).toBe('0 of 10 sent this week');
+    expect(weekWords(4, 10)).toBe('4 of 10 sent this week');
+    expect(weekWords(10, 10)).toBe('Goal met: 10 of 10 sent this week');
+    expect(weekWords(12, 10)).toBe('Goal met: 12 of 10 sent this week');
+  });
+
+  it('says the week on its own without a goal, and nothing where none is sent', () => {
+    expect(weekWords(1, null)).toBe('1 sent this week');
+    expect(weekWords(1200, null, 'en-GB')).toBe('1,200 sent this week');
+    expect(weekWords(0, null)).toBeUndefined();
   });
 
   it('names the soonest next step with a day, as its row says the day', () => {
@@ -42,15 +64,14 @@ describe('the Applications head’s words', () => {
       card('a1', [step('s1', 'Send the references', '2026-12-18')]),
       card('a2', [step('s2', 'Follow up about the role.', '2026-12-15')]),
     ];
-    expect(nextWords(cards, NOW, 1, false, 'en-GB')).toBe(
+    expect(nextWords(cards, NOW, 'play', 'en-GB')).toBe(
       'Next: Follow up about the role. Due 15\u00a0Dec.',
     );
     expect(
       nextWords(
         [card('a3', [step('s3', 'Call the crewing office', '2026-12-12')])],
         NOW,
-        1,
-        false,
+        'play',
         'en-GB',
       ),
     ).toBe('Next: Call the crewing office. Overdue since 12\u00a0Dec.');
@@ -58,39 +79,30 @@ describe('the Applications head’s words', () => {
 
   it('adds no stop after a step that ends in its own question or exclamation mark', () => {
     const asked = [card('a1', [step('s1', 'Ask about the salary?', '2026-12-15')])];
-    expect(nextWords(asked, NOW, 1, false, 'en-GB')).toBe(
+    expect(nextWords(asked, NOW, 'play', 'en-GB')).toBe(
       'Next: Ask about the salary? Due 15\u00a0Dec.',
     );
     const said = [card('a1', [step('s1', 'Say thank you!', '2026-12-15')])];
-    expect(nextWords(said, NOW, 1, false, 'en-GB')).toBe('Next: Say thank you! Due 15\u00a0Dec.');
+    expect(nextWords(said, NOW, 'play', 'en-GB')).toBe('Next: Say thank you! Due 15\u00a0Dec.');
   });
 
   it('cuts a long step at a word', () => {
     const long =
       'Write to the crewing manager about the winter rota, the radar course and the start day ' +
       'they asked about';
-    const said = nextWords([card('a1', [step('s1', long, '2026-12-16')])], NOW, 1, false, 'en-GB');
+    const said = nextWords([card('a1', [step('s1', long, '2026-12-16')])], NOW, 'play', 'en-GB');
     expect(said).toBe(
       'Next: Write to the crewing manager about the winter rota, the radar course and the… Due 16\u00a0Dec.',
     );
   });
 
-  it('says what’s counted where no step has a day', () => {
-    expect(nextWords([card('a1', [])], NOW, 1, false, 'en-GB')).toBe(
-      'Counted from Monday, sent by fillfree or by you.',
+  it('says what the line counts where no step has a day', () => {
+    expect(nextWords([card('a1', [])], NOW, 'play', 'en-GB')).toBe(
+      'Sent and still open, from Applied to Offer.',
     );
-    expect(nextWords([], NOW, 7, false, 'en-GB')).toBe(
-      'Counted from Sunday, sent by fillfree or by you.',
+    expect(nextWords([], NOW, 'sent', 'en-GB')).toBe(
+      'Sent by fillfree or by you, each closed since.',
     );
-  });
-
-  it('says the goal met first, before the step or what’s counted', () => {
-    const cards = [card('a1', [step('s1', 'Book the medical check', '2026-12-16')])];
-    expect(nextWords(cards, NOW, 1, true, 'en-GB')).toBe(
-      'Goal met. Next: Book the medical check. Due 16\u00a0Dec.',
-    );
-    expect(nextWords([], NOW, 1, true, 'en-GB')).toBe(
-      'Goal met. Counted from Monday, sent by fillfree or by you.',
-    );
+    expect(nextWords([], NOW, 'saved', 'en-GB')).toBe('Saved to apply to.');
   });
 });

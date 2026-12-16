@@ -64,7 +64,7 @@ const words = () =>
   [...head().element().querySelectorAll('p, button')].map((each) => each.textContent);
 
 describe('the Applications head', () => {
-  it('counts the week’s sent applications and names the soonest next step', async () => {
+  it('counts what’s in play, names the soonest next step, and says the week under it', async () => {
     show([
       card('a1', NOW - 60 * 60 * 1000, [
         { id: 's1', words: 'Send the references', due: '2026-12-18', at: 1 },
@@ -77,26 +77,41 @@ describe('the Applications head', () => {
     ]);
     await expect.element(head().getByRole('heading', { name: 'Applications' })).toBeVisible();
     expect(words()).toEqual([
-      '2 sent this week.',
+      '3 in play.',
       `Next: Follow up about the role. Due ${new Date(2026, 11, 17).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).replace(/ /g, '\u00a0')}.`,
+      '2 sent this week',
       'Add an application',
       'Import a CSV',
     ]);
     // The number is the thing: on the highlighter, the line's only painted words.
-    const marked = head().getByText('2', { exact: true }).element();
+    const marked = head().getByText('3', { exact: true }).element();
     expect(getComputedStyle(marked).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 
-  it('says “none” for a week with nothing sent, and what’s counted where no step has a day', async () => {
+  it('leads with what’s in play where nothing was sent this week, saying nothing of the week', async () => {
     show([card('a3', LAST_WEEK), card('a4', undefined)]);
-    const firstDay = new Date(2024, 0, firstDayOf()).toLocaleDateString(undefined, {
-      weekday: 'long',
-    });
-    await expect.element(head().getByText('none sent this week.')).toBeVisible();
-    expect(words().slice(0, 2)).toEqual([
-      'none sent this week.',
-      `Counted from ${firstDay}, sent by fillfree or by you.`,
+    await expect.element(head().getByText('1 in play.')).toBeVisible();
+    expect(words()).toEqual([
+      '1 in play.',
+      'Sent and still open, from Applied to Offer.',
+      'Add an application',
+      'Import a CSV',
     ]);
+  });
+
+  it('counts those sent so far where none is in play, then those saved, never none', async () => {
+    show([{ ...card('a5', LAST_WEEK), stage: 'rejected' }, card('a4', undefined)]);
+    await expect.element(head().getByText('1 sent so far.')).toBeVisible();
+    expect(words().slice(0, 2)).toEqual([
+      '1 sent so far.',
+      'Sent by fillfree or by you, each closed since.',
+    ]);
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show([card('a4', undefined), card('a6', undefined)]);
+    await expect.element(head().getByText('2 saved.')).toBeVisible();
+    expect(words().slice(0, 2)).toEqual(['2 saved.', 'Saved to apply to.']);
   });
 
   it('is the page’s empty state with no applications, keeping its ways', async () => {
@@ -131,7 +146,7 @@ describe('the Applications head', () => {
       root?.render(createElement(ApplicationsHead, { shown: [card('a1', NOW)], now: NOW }));
     });
 
-    const line = head().getByText('1 sent this week.').element();
+    const line = head().getByText('1 in play.').element();
     const [fade] = line.getAnimations();
     fade?.pause();
     if (fade !== undefined) fade.currentTime = 0;
@@ -140,7 +155,7 @@ describe('the Applications head', () => {
 
   it('offers no ways where neither adding nor importing is there', async () => {
     show([card('a1', NOW)], false);
-    await expect.element(head().getByText('1 sent this week.')).toBeVisible();
+    await expect.element(head().getByText('1 in play.')).toBeVisible();
     expect(head().getByRole('button').elements()).toHaveLength(0);
   });
 });

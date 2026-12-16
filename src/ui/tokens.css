@@ -16,6 +16,7 @@
   --brand-tag: #dce0ff; /* the small tag on the welcome screen */
   --head-ground: #2b3bff; /* added: a working page's head, the brand ground */
   --head-edge: #2b3bff;
+  --head-segment: #6b76ff; /* added: a step still to come in a head's progress bar, the ground's tint */
   --brand-cta: #ffffff;
   --on-brand-cta: #0e0f1a;
   --chatgpt-button: #000000; /* added: OpenAI's sign-in button, black on a light page */
@@ -189,6 +190,7 @@
   --head-fields-width: 280px; /* added: the fields at half size in a working page's head */
   --head-fields-right: 45px;
   --head-fields-overhang: 35px;
+  --head-bar-width: 240px; /* added: a head's progress bar, beside its words */
   --deck-behind-opacity: 0.4; /* added: the furthest story field in the Stories head's deck */
   --deck-between-opacity: 0.7; /* added: the story field between it and the front one */
   --board-column-opacity: 0.18; /* added: the Applications head board's columns, under their fields */
@@ -404,6 +406,7 @@
   --brand-tag: #b8bcd6;
   --head-ground: #05060c; /* under the canvas, which is the brand ground in dark */
   --head-edge: #262a42;
+  --head-segment: #323858;
 
   --canvas: #0e0f1a;
   --panel: #171a2b;
