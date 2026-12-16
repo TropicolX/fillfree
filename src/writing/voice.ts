@@ -375,6 +375,12 @@ export function voiceOf(writing: readonly string[], spelt: readonly string[] = [
   return voice;
 }
 
+/**
+ * What answers and letters are written with until their writing shows it or they choose: every
+ * request's rules ask for contractions and everyday words, and say nothing of the rest.
+ */
+export const UNTIL_KNOWN: VoiceChoice = { contractions: 'use', tone: 'everyday' };
+
 /** What their writing shows, in a choice's terms: what settings lights where they haven't chosen. */
 export function foundIn({ sentences, contractions, spelling, tone, self }: Voice): VoiceChoice {
   const found: VoiceChoice = {};

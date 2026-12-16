@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BankEntry } from '../bank/entry';
 import { Profile } from '../profiles/profile';
+import { RULES } from '../letters/request';
+import { TONE_SYSTEM, WRITE_SYSTEM } from './write';
 import {
   bulletsOf,
   CALIBRATED,
@@ -13,6 +15,7 @@ import {
   withChoice,
   writingOf,
   type VoiceChoice,
+  UNTIL_KNOWN,
 } from './voice';
 
 /* How a made-up person writes, measured from their own writing (SPEC 4.14's voice profile). */
@@ -108,6 +111,14 @@ describe('a voice profile in plain words', () => {
 });
 
 describe('their choices over what their writing shows', () => {
+  it('lights what every request asks for, where neither their writing nor a choice says', () => {
+    // Settings lights these as what fillfree uses, so each kind of request has to ask for them.
+    expect(UNTIL_KNOWN).toEqual({ contractions: 'use', tone: 'everyday' });
+    for (const rules of [WRITE_SYSTEM, TONE_SYSTEM, RULES.join(' ')]) {
+      expect(rules).toContain('with contractions and everyday words');
+    }
+  });
+
   it('keeps their words where a choice is what their writing shows, and drops them against it', () => {
     expect(
       voiceLines(voiceOf(DECKHAND), {
