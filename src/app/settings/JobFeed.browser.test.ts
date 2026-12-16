@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { pressInRow, seen, tapped } from '../../ui/components/row-ways.fixture';
 import type { Added } from '../../feed/add-employer';
 import type { Employer } from '../../feed/employer-board';
 import { expectReportIt } from '../../errors/report-it.fixture';
@@ -62,10 +63,28 @@ describe('settings’ “Job feed”', () => {
 
     await expect.element(listed().first()).toHaveTextContent('Northwind · GreenhouseRemove');
     await expect.element(listed()).toHaveLength(2);
-    await userEvent.click(page.getByRole('button', { name: 'Remove Northwind' }));
+    await pressInRow(page.getByRole('button', { name: 'Remove Northwind' }));
 
     await expect.element(listed()).toHaveLength(1);
     expect(kept).toEqual([[PIKE]]);
+  });
+
+  it('shows a row’s “Remove” only while the pointer or the keyboard is on it, and takes no press unseen', async () => {
+    show([NORTHWIND, PIKE]);
+    const remove = page.getByRole('button', { name: 'Remove Northwind' });
+    await expect.element(listed()).toHaveLength(2);
+
+    await userEvent.hover(field());
+    await expect.poll(() => seen(remove.element())).toBe(0);
+    // A tap there, as on a touch screen that has a pointer too, doesn't remove what can't be seen.
+    expect(remove.element().contains(tapped(remove.element()))).toBe(false);
+    await userEvent.hover(listed().first());
+    await expect.poll(() => seen(remove.element())).toBe(1);
+    expect(remove.element().contains(tapped(remove.element()))).toBe(true);
+    await userEvent.hover(field());
+    await expect.poll(() => seen(remove.element())).toBe(0);
+    remove.element().focus();
+    await expect.poll(() => seen(remove.element())).toBe(1);
   });
 
   it('adds an employer from its jobs page, and says why where it can’t', async () => {
@@ -120,7 +139,7 @@ describe('settings’ “Job feed”', () => {
 
     await userEvent.fill(field(), 'jobs.lever.co/tidewater');
     await userEvent.click(page.getByRole('button', { name: 'Add' }));
-    await userEvent.click(page.getByRole('button', { name: 'Remove Northwind' }));
+    await pressInRow(page.getByRole('button', { name: 'Remove Northwind' }));
     await userEvent.fill(field(), 'jobs.lever.co/kelpline');
     answered.resolve({ is: 'employer', employer: TIDEWATER });
 
@@ -131,7 +150,7 @@ describe('settings’ “Job feed”', () => {
 
   it('puts the list back and says so where a change doesn’t save', async () => {
     show([NORTHWIND, PIKE], { failing: true });
-    await userEvent.click(page.getByRole('button', { name: 'Remove Pike And Harrow' }));
+    await pressInRow(page.getByRole('button', { name: 'Remove Pike And Harrow' }));
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
     await expectReportIt('E109', 'settings');

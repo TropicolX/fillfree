@@ -32,6 +32,7 @@ import {
   STAYS_REMOVED,
 } from './calendar-words';
 import styles from './calendars.module.css';
+import ways from '../../ui/components/row-ways.module.css';
 
 /*
  * Settings' "Calendars" (SPEC 4.12; DESIGN 7, "Interviews"): the calendars interviews are read
@@ -304,6 +305,13 @@ export function CalendarsSetting({
     );
   };
 
+  /**
+   * Whether the row's line asks them to remove it, as a restored calendar's and one whose address
+   * no longer opens a calendar do: then "Remove" is what's asked, kept in sight as "Allow" is.
+   */
+  const asksToRemove = (calendar: CalendarShown) =>
+    calendar.missing || (calendar.allowed && calendar.failed === 'notCalendar');
+
   const drop = (calendar: CalendarShown) => {
     setUnsaved(false);
     setAdded(undefined);
@@ -335,7 +343,11 @@ export function CalendarsSetting({
           {shown.length > 0 && (
             <ul ref={rows} className={styles['calendars']} aria-label="Your calendars">
               {shown.map((calendar) => (
-                <li key={calendar.id} data-id={calendar.id} className={styles['calendar']}>
+                <li
+                  key={calendar.id}
+                  data-id={calendar.id}
+                  className={`${styles['calendar'] ?? ''} ${ways['row'] ?? ''}`}
+                >
                   <div className={styles['what']}>
                     <span className={styles['name']}>{calendar.shown}</span>
                     {lineOf(calendar)}
@@ -352,15 +364,17 @@ export function CalendarsSetting({
                         {ALLOW}
                       </Button>
                     )}
-                    <Button
-                      variant="link"
-                      aria-label={`Remove ${calendar.shown}`}
-                      onPress={() => {
-                        drop(calendar);
-                      }}
-                    >
-                      Remove
-                    </Button>
+                    <span className={asksToRemove(calendar) ? undefined : ways['later']}>
+                      <Button
+                        variant="link"
+                        aria-label={`Remove ${calendar.shown}`}
+                        onPress={() => {
+                          drop(calendar);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    </span>
                   </div>
                 </li>
               ))}

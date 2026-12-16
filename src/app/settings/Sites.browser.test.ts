@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { pressInRow, seen } from '../../ui/components/row-ways.fixture';
 import type { Connection } from '../../ai/connection';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
@@ -111,6 +112,17 @@ const allowed = () => page.getByRole('list', { name: 'Sites you allowed' }).getB
 const cameWith = () => page.getByRole('list', { name: 'Sites it came with' }).getByRole('listitem');
 
 describe('settings’ “Sites fillfree may use”', () => {
+  it('shows a site’s “Remove” only while the pointer is on its row', async () => {
+    show(browserSites([...CAME_WITH, CAREERS]).services);
+    const remove = page.getByRole('button', { name: 'Remove careers.example.com' });
+    await expect.element(allowed()).toHaveLength(1);
+
+    await userEvent.hover(page.getByRole('heading', { name: 'Sites you allowed' }));
+    await expect.poll(() => seen(remove.element())).toBe(0);
+    await userEvent.hover(allowed().first());
+    await expect.poll(() => seen(remove.element())).toBe(1);
+  });
+
   it('lists the sites the person allowed, with the AI that uses one, and removes one at its press', async () => {
     const browser = browserSites([...CAME_WITH, GEMINI, CAREERS]);
     show(browser.services, [GEMINI_KEY]);
@@ -121,7 +133,7 @@ describe('settings’ “Sites fillfree may use”', () => {
       .element(allowed().last())
       .toHaveTextContent('generativelanguage.googleapis.comFor your Gemini keyRemove');
 
-    await userEvent.click(page.getByRole('button', { name: 'Remove careers.example.com' }));
+    await pressInRow(page.getByRole('button', { name: 'Remove careers.example.com' }));
 
     await expect.element(allowed()).toHaveLength(1);
     await expect
@@ -238,7 +250,7 @@ describe('settings’ “Sites fillfree may use”', () => {
   it('says so where the browser kept a site, which stays listed', async () => {
     show(browserSites([...CAME_WITH, CAREERS], { keeps: true }).services);
 
-    await userEvent.click(page.getByRole('button', { name: 'Remove careers.example.com' }));
+    await pressInRow(page.getByRole('button', { name: 'Remove careers.example.com' }));
 
     await expect
       .element(page.getByRole('alert'))
