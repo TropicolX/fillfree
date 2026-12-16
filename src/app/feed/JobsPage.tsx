@@ -214,6 +214,9 @@ export function JobsPage({
   const before = useRef(open);
   const wasWide = useRef(wide);
   const [returning, setReturning] = useState<string>();
+  // The job a press just brought beside the list, and how: opened there, or in another's place.
+  // Not as the page opens with one, nor as the window crosses 1440px: nothing was pressed.
+  const [arrived, setArrived] = useState<{ job: string; how: 'opened' | 'other' }>();
   const returned = useCallback(() => {
     setReturning(undefined);
   }, []);
@@ -243,10 +246,14 @@ export function JobsPage({
     // The window crossing 1440px with a job open: the job takes the list's place from its top,
     // or the list comes back beside it where it was.
     if (was === open) {
-      if (open !== undefined && widened) scrollTo(0, wide ? listScroll.current : 0);
+      if (open !== undefined && widened) {
+        setArrived(undefined);
+        scrollTo(0, wide ? listScroll.current : 0);
+      }
       return;
     }
     if (open !== undefined) {
+      setArrived(wide ? { job: open, how: was === undefined ? 'opened' : 'other' } : undefined);
       if (!wide) scrollTo(0, 0);
       named.current?.focus({ preventScroll: true });
     } else if (was !== undefined) {
@@ -351,6 +358,7 @@ export function JobsPage({
       readAt={shown.readAt}
       back={jobsAddress(search, undefined, order)}
       beside={beside}
+      arrived={arrived?.job === id ? arrived.how : undefined}
       heading={named}
       find={find}
       queued={inQueue.get(id)}

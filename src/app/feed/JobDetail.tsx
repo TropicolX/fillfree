@@ -58,6 +58,7 @@ export function JobDetail({
   readAt,
   back,
   beside = false,
+  arrived,
   heading,
   find,
   queued,
@@ -83,6 +84,11 @@ export function JobDetail({
   back: string;
   /** Beside the list, which shows as it is: "Close" in place of "Back to jobs". */
   beside?: boolean;
+  /**
+   * How it came to be beside the list, where a press just brought it: `opened` there, or chosen in
+   * place of the `other` job it shows now.
+   */
+  arrived?: 'opened' | 'other' | undefined;
   /** Its title, which takes focus as it opens. */
   heading: Ref<HTMLHeadingElement>;
   find: (job: Job) => Promise<unknown>;
@@ -129,6 +135,7 @@ export function JobDetail({
   return (
     <article
       className={beside ? `${styles['detail']} ${styles['detailBeside']}` : styles['detail']}
+      data-arrived={beside ? arrived : undefined}
       aria-labelledby={named}
     >
       <a className={styles['back']} href={back}>
