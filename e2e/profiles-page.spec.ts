@@ -25,7 +25,7 @@ test('shows the profile the resume was read into, and keeps a fix there', async 
   await page.getByRole('button', { name: 'Fix', exact: true }).click();
   await page.getByLabel('Name').fill('Alex Q. Rivera');
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText('none to check.', { exact: true })).toBeVisible();
+  await expect(page.getByText('8 of 13 filled in.', { exact: true })).toBeVisible();
   await expect(page.getByText('on the highlighter', { exact: false })).toHaveCount(0);
 
   expect(await storedSetting(page, 'resumeImport')).toMatchObject({ unsure: [] });

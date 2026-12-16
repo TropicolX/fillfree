@@ -11,6 +11,7 @@ import type { NextRole, ProfileName, ProfileWithDoubts } from './changes';
 import type { Removed } from './fix-profile';
 import { NewProfile, type Making } from './NewProfile';
 import { doubtsIn, type PanelHandle, ProfilePanel } from './ProfilePanel';
+import { missingOf, PARTS } from './missing';
 import { ProfilesHead } from './ProfilesHead';
 import { ProfileSwitch } from './ProfileSwitch';
 import styles from './profiles-page.module.css';
@@ -240,6 +241,7 @@ export function ProfilesPage({
         shown={{
           toCheck: doubtsIn(profile, unsure).length,
           profiles: listed?.names.length ?? 1,
+          filled: PARTS - missingOf(profile).length,
         }}
         onCheck={() => {
           panel.current?.fixFirst();

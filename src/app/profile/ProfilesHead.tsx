@@ -2,13 +2,14 @@ import { Highlighter } from '../../ui/components/Brand';
 import { BrandPerson } from '../../ui/components/BrandPerson';
 import { Button } from '../../ui/components/Button';
 import { HeadWays, PageHead } from '../PageHead';
-import { checkWords, NO_PROFILE, profileSentence } from './head-words';
+import { NO_PROFILE, profileLine, profileSentence } from './head-words';
 
 /*
  * The Profiles page's head (DESIGN 7, "The Profiles head"): how many lines setup doubted are left
  * to check in the profile shown, and "Check the first one" as the white pill, opening the first,
- * with "New profile" after "or"; with none to check, "New profile" is the pill. With no profile,
- * it's the page's empty state, its pill "Add your resume".
+ * with "New profile" after "or"; with none to check, how much of the profile is filled in, and
+ * "New profile" is the pill. With no profile, it's the page's empty state, its pill "Add your
+ * resume".
  */
 
 /** What the head is about, once the profiles are read. */
@@ -17,6 +18,8 @@ export interface HeadRead {
   toCheck: number;
   /** How many profiles are kept. */
   profiles: number;
+  /** How many of the profile's parts have something in them, of the parts "Not found" names. */
+  filled: number;
 }
 
 export function ProfilesHead({
@@ -60,7 +63,8 @@ export function ProfilesHead({
       </PageHead>
     );
 
-  const { toCheck, profiles } = shown;
+  const { toCheck, profiles, filled } = shown;
+  const { before, lit, after } = profileLine(toCheck, filled);
   const make = (variant: 'cta' | 'link') => (
     <Button variant={variant} onPress={onNew}>
       New profile
@@ -71,10 +75,12 @@ export function ProfilesHead({
       title="Profiles"
       line={
         <>
-          <Highlighter size="step">{checkWords(toCheck)}</Highlighter> to check.
+          {before}
+          <Highlighter size="step">{lit}</Highlighter>
+          {after}
         </>
       }
-      sentence={profileSentence(toCheck, profiles)}
+      sentence={profileSentence(toCheck, profiles, filled)}
       picture={picture}
     >
       {toCheck > 0 ? (

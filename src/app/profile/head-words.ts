@@ -1,6 +1,9 @@
+import { PARTS } from './missing';
+
 /*
  * The Profiles head's words (DESIGN 7, "The Profiles head"): how many lines are left to check in
- * the profile shown, and a sentence of what the page is for.
+ * the profile shown or, with none, how much of it is filled in, and a sentence of what the page
+ * is for.
  */
 
 /** With lines setup doubted, on the highlighter in the profile below. */
@@ -8,20 +11,39 @@ export const TO_CHECK =
   'Setup wasn’t sure of these when it read your resume. They’re on the highlighter below.';
 /** With none to check, and more than one profile kept. */
 export const FORMS_GET =
-  'What fillfree fills in on application forms. Change it here and the next form gets it.';
+  'What fillfree puts on application forms. Change it here and the next form gets it.';
 /** With none to check and one profile, why they might keep another. */
 export const KEEP_ONE_EACH =
-  'What fillfree fills in on application forms. Applying for more than one kind of role? Keep a profile for each.';
+  'What fillfree puts on application forms. Applying for more than one kind of role? Keep a profile for each.';
+/** With nothing filled in, as a profile started from nothing is. */
+export const NOTHING_FILLED =
+  'Add your details below, and fillfree puts them on application forms.';
 /** With no profile yet. */
 export const NO_PROFILE =
   'fillfree fills in forms from your resume. Add it and check what it read.';
 
-/** The number the line says: "2", or "none". */
-export const checkWords = (count: number, locale?: string): string =>
-  count === 0 ? 'none' : count.toLocaleString(locale);
+/** The line, with what goes on the highlighter apart from the words before and after it. */
+export interface ProfileLine {
+  before: string;
+  lit: string;
+  after: string;
+}
+
+/**
+ * The line for the profile shown: "2 to check."; with none to check, "10 of 13 filled in.", the
+ * parts the "Not found" row names once empty; with none of them filled in, "nothing filled in
+ * yet.".
+ */
+export function profileLine(toCheck: number, filled: number, locale?: string): ProfileLine {
+  if (toCheck > 0) return { before: '', lit: toCheck.toLocaleString(locale), after: ' to check.' };
+  if (filled === 0) return { before: 'nothing filled in ', lit: 'yet.', after: '' };
+  const of = `${filled.toLocaleString(locale)} of ${PARTS.toLocaleString(locale)}`;
+  return { before: '', lit: of, after: ' filled in.' };
+}
 
 /** The sentence under the line, for the profile shown. */
-export function profileSentence(toCheck: number, profiles: number): string {
+export function profileSentence(toCheck: number, profiles: number, filled: number): string {
   if (toCheck > 0) return TO_CHECK;
+  if (filled === 0) return NOTHING_FILLED;
   return profiles > 1 ? FORMS_GET : KEEP_ONE_EACH;
 }
