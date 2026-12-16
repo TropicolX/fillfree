@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button, ButtonLink } from './Button';
 import styles from './states.module.css';
+import { keptWhole } from './Whole';
 
 interface Action {
   label: string;
@@ -99,8 +100,10 @@ export function ErrorState({
         <path d="M12 7.5v5.5M12 16.5v.01" strokeLinecap="round" />
       </svg>
       <div className={styles['errorBody']}>
-        <p className={styles['errorTitle']}>{title}</p>
-        <p className={styles['errorText']}>{children}</p>
+        <p className={styles['errorTitle']}>{keptWhole(title)}</p>
+        <p className={styles['errorText']}>
+          {typeof children === 'string' ? keptWhole(children) : children}
+        </p>
         {action !== undefined && (
           <Button variant="secondary" onPress={action.onPress}>
             {action.label}
@@ -136,7 +139,7 @@ export function NothingFound({
 }) {
   return (
     <div className={styles['errorBody']}>
-      <p className={styles['errorTitle']}>{title}</p>
+      <p className={styles['errorTitle']}>{keptWhole(title)}</p>
       <p className={styles['errorText']}>{children}</p>
       <Button variant="secondary" onPress={action.onPress}>
         {action.label}

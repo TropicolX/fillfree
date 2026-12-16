@@ -3,6 +3,7 @@ import { reportAddress } from '../report/report';
 import { ButtonLink } from '../ui/components/Button';
 import { Segmented } from '../ui/components/Tabs';
 import { Toasts } from '../ui/components/Toast';
+import { Whole } from '../ui/components/Whole';
 import type { ThemePreference } from '../ui/theme';
 import { AnonymousTotals } from './settings/AnonymousTotals';
 import { ApplyingForYou } from './settings/ApplyingForYou';
@@ -111,7 +112,7 @@ export function SettingsPage({
       <p className={styles['about']}>
         fillfree {version}, free software under the{' '}
         <a href="/LICENSE.txt" target="_blank" rel="noreferrer">
-          AGPL-3.0-or-later
+          <Whole>AGPL-3.0-or-later</Whole>
         </a>
         . Source code at{' '}
         <a href="https://github.com/TropicolX/fillfree" target="_blank" rel="noreferrer">
@@ -119,7 +120,7 @@ export function SettingsPage({
         </a>
         .{' '}
         <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
-          Third-party notices
+          <Whole>Third-party</Whole> notices
         </a>
         .
       </p>

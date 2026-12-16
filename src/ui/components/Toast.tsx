@@ -11,6 +11,7 @@ import { codeIn } from '../../errors/errors';
 import { useErrorShown } from '../../totals/shown';
 import { Button } from './Button';
 import styles from './toast.module.css';
+import { keptWhole } from './Whole';
 
 export interface ToastMessage {
   /** What happened: "Job saved." */
@@ -41,7 +42,7 @@ export function showToast(message: ToastMessage): void {
 /** A toast's words. One that says an error is counted by its code as it's shown (SPEC 2.9). */
 function ToastWords({ text }: { text: string }) {
   useErrorShown(codeIn(text));
-  return <Text slot="title">{text}</Text>;
+  return <Text slot="title">{keptWhole(text)}</Text>;
 }
 
 /**

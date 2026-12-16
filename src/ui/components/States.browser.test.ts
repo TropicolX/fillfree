@@ -8,6 +8,7 @@ import '../base.css';
 import { ErrorCode } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { ErrorState } from './States';
+import { splitAtHyphens } from './whole.fixture';
 
 /*
  * An error state's code (DESIGN.md section 7): under the state, lined up with its words, and kept
@@ -67,4 +68,27 @@ it('sits close under the words where there’s no button', async () => {
   const gap = code.getBoundingClientRect().top - words.getBoundingClientRect().bottom;
   expect(gap).toBeGreaterThan(0);
   expect(gap).toBeLessThan(10);
+});
+
+it('keeps a hyphen-joined word on one line, at every width', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(
+      createElement(ErrorState, {
+        title: 'Your sign-in to Harbour AI has ended',
+        children: 'Sign in again from Settings, or switch to the browser’s built-in AI.',
+      }),
+    );
+  });
+  await expect.element(page.getByRole('alert')).toBeVisible();
+
+  const split: string[] = [];
+  for (let width = 140; width <= 480; width += 1) {
+    host.style.width = `${String(width)}px`;
+    split.push(...splitAtHyphens(host).map((word) => `${word} at ${String(width)}px`));
+  }
+  expect(split).toEqual([]);
 });

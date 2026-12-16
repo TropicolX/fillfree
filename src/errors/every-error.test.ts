@@ -239,6 +239,9 @@ const unreadIn = (text: string) =>
     .filter(([, name]) => !name.startsWith('#') && ENTITIES[name] === undefined)
     .map(([whole]) => whole);
 
+/** A word kept on one line (`<Whole>sign-ins</Whole>`), read as part of its sentence. */
+const KEPT_WHOLE = /<Whole>([^<{]*)<\/Whole>/gu;
+
 /**
  * The lines in a file that read as a failure, strings and JSX text with a space in them, and the
  * entities in its JSX text that can't be read.
@@ -246,7 +249,7 @@ const unreadIn = (text: string) =>
 function failuresIn(file: string): { failures: string[]; unread: string[] } {
   const source = ts.createSourceFile(
     file,
-    readFileSync(file, 'utf8'),
+    readFileSync(file, 'utf8').replace(KEPT_WHOLE, '$1'),
     ts.ScriptTarget.Latest,
     true,
   );

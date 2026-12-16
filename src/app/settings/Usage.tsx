@@ -13,6 +13,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { applicationName } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
+import { keptWhole } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
 import { connectionName, removedName } from './connection-name';
 import styles from './usage.module.css';
@@ -185,7 +186,7 @@ export function Usage({
                       className={styles['went']}
                       data-outcome={entry.outcome === 'ok' ? 'ok' : 'failed'}
                     >
-                      {entry.outcome === 'ok' ? 'Answered' : WENT[entry.outcome]}
+                      {entry.outcome === 'ok' ? 'Answered' : keptWhole(WENT[entry.outcome])}
                     </span>
                   </span>
                 </li>
