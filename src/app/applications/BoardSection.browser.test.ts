@@ -95,6 +95,13 @@ const card = (id: string, title: string, over: Partial<Card> = {}): Card => ({
   ...over,
 });
 
+/** The box the board scrolls sideways in, round `element`. */
+function scrollerOf(element: Element): HTMLElement {
+  let each = element.parentElement;
+  while (each !== null && getComputedStyle(each).overflowX !== 'auto') each = each.parentElement;
+  return each ?? document.body;
+}
+
 function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lined[] = []) {
   // Inside the dashboard's page, as it's shown.
   const host = document.createElement('main');
@@ -244,7 +251,7 @@ describe('the tracker’s board', () => {
     // Shown whole: the board leaves room for it round its columns, inside its sideways scroll.
     const ring = getComputedStyle(well);
     const reach = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
-    const room = getComputedStyle(well.parentElement ?? document.body);
+    const room = getComputedStyle(scrollerOf(well));
     for (const side of [room.paddingTop, room.paddingRight, room.paddingBottom, room.paddingLeft]) {
       expect(parseFloat(side)).toBeGreaterThanOrEqual(reach);
     }
@@ -273,8 +280,8 @@ describe('the tracker’s board', () => {
     expect(offer.getBoundingClientRect().width).toBe(220 - 2 * 12);
     expect(offer.scrollWidth).toBe(offer.clientWidth);
     // The seven don't fit at 1024px: the board scrolls sideways, and the page doesn't.
-    const row = board.getByRole('heading', { level: 3 }).first().element().parentElement;
-    expect(row?.parentElement?.scrollWidth).toBeGreaterThan(row?.parentElement?.clientWidth ?? 0);
+    const row = scrollerOf(board.getByRole('heading', { level: 3 }).first().element());
+    expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
   });
 
@@ -287,7 +294,7 @@ describe('the tracker’s board', () => {
       .getByRole('heading', { level: 3 })
       .elements()
       .map((heading) => heading.parentElement ?? document.body);
-    const board = wells[0]?.parentElement ?? document.body;
+    const board = scrollerOf(wells[0] ?? document.body);
     // The page's panel, round it.
     const panel = board.closest(`.${pageHead['body'] ?? ''}`) ?? document.body;
     expect(panel).not.toBe(document.body);

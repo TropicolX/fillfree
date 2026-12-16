@@ -77,7 +77,10 @@ test('the board shows each application in its stage, by its job where the feed h
 
   // The seven are wider than the page at 1024px: the board scrolls sideways, the page doesn't.
   const sideways = await board.evaluate((section) => {
-    const row = section.querySelector('h3')?.parentElement?.parentElement;
+    let row = section.querySelector('h3')?.parentElement;
+    while (row !== null && row !== undefined && getComputedStyle(row).overflowX !== 'auto') {
+      row = row.parentElement;
+    }
     return row !== null && row !== undefined && row.scrollWidth > row.clientWidth;
   });
   expect(sideways).toBe(true);
@@ -877,7 +880,16 @@ test('a card dragged by pointer isn’t offered its own column', async ({ page, 
 const inSight = (page: Page, name: string) =>
   page.getByRole('grid', { name }).evaluate((grid) => {
     const column = grid.parentElement?.getBoundingClientRect();
-    const board = grid.parentElement?.parentElement?.getBoundingClientRect();
+    // The box it scrolls sideways in.
+    let scroller = grid.parentElement?.parentElement;
+    while (
+      scroller !== null &&
+      scroller !== undefined &&
+      getComputedStyle(scroller).overflowX !== 'auto'
+    ) {
+      scroller = scroller.parentElement;
+    }
+    const board = scroller?.getBoundingClientRect();
     const html = document.documentElement;
     return (
       column !== undefined &&

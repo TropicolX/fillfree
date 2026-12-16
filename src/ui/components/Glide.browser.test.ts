@@ -309,3 +309,114 @@ it('moves nothing that changes long after a press', async () => {
   expect(starts(row('One'))).toEqual([]);
   expect(starts(row('New'))).toEqual([]);
 });
+
+/** Two columns side by side in a slow scope, 200px wide, of rows named by their words. */
+function board() {
+  const host = document.createElement('div');
+  const look = document.createElement('style');
+  look.textContent = '.glide-board { display: flex; }';
+  document.body.append(look, host);
+  const shown = createRoot(host);
+  root = shown;
+  const column = (rows: readonly string[], key: string) =>
+    createElement(
+      'div',
+      { key, style: { width: '200px', flex: 'none' } },
+      rows.map((row) =>
+        createElement(
+          'p',
+          { key: row, 'data-glide': row, style: { height: '40px', margin: 0 } },
+          row,
+        ),
+      ),
+    );
+  const show = async (first: readonly string[], second: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          pace: 'slow',
+          className: 'glide-board',
+          children: [column(first, 'first'), column(second, 'second')],
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const scope = () => host.querySelector<HTMLElement>('.glide-board');
+  const row = (name: string) =>
+    [...host.querySelectorAll('p')].find((each) => each.textContent === name);
+  return { host, show, row, scope };
+}
+
+/** What the first frame of each animation running on `element` puts it over or under: words. */
+const layers = (element: Element | undefined) =>
+  (element?.getAnimations() ?? []).map(
+    (animation) => (animation.effect as KeyframeEffect).getKeyframes()[0]?.['zIndex'],
+  );
+
+it('takes a part across to another column from where it was, over the rest, at the slow pace', async () => {
+  await withMotion();
+  const { show, row } = board();
+  await show(['One', 'Two'], []);
+
+  press();
+  await show(['Two'], ['One']);
+
+  // Firefox writes a translate with no move down as one number.
+  const [across = 0, down = 0] = (
+    String(starts(row('One'))[0]?.transform).match(/-?[\d.]+(?=px)/gu) ?? []
+  ).map(Number);
+  expect([across, down]).toEqual([-200, 0]);
+  expect(layers(row('One'))).toEqual(['1']);
+  expect(row('One')?.getAnimations()[0]?.effect?.getTiming().duration).toBe(320);
+  expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+  expect(layers(row('Two'))).toEqual([undefined]);
+});
+
+it('lands a part a pointer carried and dropped where it was dropped, at once where nothing’s in its way', async () => {
+  await withMotion();
+  const { show, row } = board();
+  await show(['One', 'Two'], []);
+
+  press();
+  row('One')?.dispatchEvent(new Event('drop', { bubbles: true }));
+  await show(['Two'], ['One']);
+
+  // Where it was let go, it fades up there: nothing in the second column is moving out of its way.
+  expect(starts(row('One'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  expect(delays(row('One'))).toEqual([0]);
+  expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+});
+
+it('keeps its height while its parts glide, where it got shorter, so none is cut off', async () => {
+  await withMotion();
+  const { show, row, scope } = board();
+  await show(['One', 'Two'], ['Three']);
+  const tall = scope()?.getBoundingClientRect().height ?? 0;
+
+  press();
+  await show(['Two'], ['Three']);
+
+  expect(scope()?.style.minHeight).toBe(`${String(tall)}px`);
+  for (const animation of row('Two')?.getAnimations() ?? []) animation.finish();
+  await twoFrames();
+  expect(scope()?.style.minHeight).toBe('');
+  expect(scope()?.getBoundingClientRect().height).toBe(tall / 2);
+});
+
+it('keeps the height it has since it was resized, not the one it had before', async () => {
+  await withMotion();
+  const { show, row, scope } = board();
+  await show(['One', 'Two', 'Three'], ['Four']);
+  // Its parts change size with no change shown, as when the window narrows.
+  const three = row('Three');
+  if (three !== undefined) three.style.height = '0px';
+  await twoFrames();
+  const resized = scope()?.getBoundingClientRect().height ?? 0;
+
+  press();
+  await show(['Two', 'Three'], ['Four']);
+
+  expect(scope()?.style.minHeight).toBe(`${String(resized)}px`);
+});

@@ -13,25 +13,32 @@ import { timeOf } from './moment';
  * What a press changes on a page goes from where it was to where it is (DESIGN.md section 5.4,
  * "The dashboard's changes move, never cut"). A scope keeps where each of its parts marked
  * `data-glide` was as it was last shown; once a part that changes has shown its change, each part
- * that moved glides from its old place to its new one, and one that's new fades up 4px once they've
- * made its room. A glide still going when the page changes again carries on, or goes on from where
- * it's drawn. Only a change soon after a press moves, and only once the page's own content is read:
- * a page opening, or reading what it shows, is still.
+ * that moved glides from its old place to its new one, and one that's new fades up 4px once the
+ * parts in its way have made its room. A glide still going when the page changes again carries on,
+ * or goes on from where it's drawn. Only a change soon after a press moves, and only once the
+ * page's own content is read: a page opening, or reading what it shows, is still.
  */
 
 /** How long after a press what changes on the page is taken as the press's. */
 const AFTER_A_PRESS = 2000;
 
+/** A part's box against its scope's. */
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 /**
  * Where a part is: against the nearest marked part it's `within`, else the scope, so a scroll moves
- * nothing.
+ * nothing; and its box, to tell which parts are in a new one's way.
  */
 interface Place {
   x: number;
   y: number;
   within: Element;
-  /** How tall it is, so one taking a smaller one's place waits for its room. */
-  height: number;
+  box: Box;
 }
 
 /** A glide going: its animation, and whether it fades the part in as well as moving it. */
@@ -55,24 +62,36 @@ function offsetOf(part: Element): { x: number; y: number; opacity: number } {
 const apart = (one: Place, other: Place) =>
   Math.abs(one.x - other.x) > 0.5 || Math.abs(one.y - other.y) > 0.5;
 
+/** Whether two boxes share any of their area. */
+const overlap = (one: Box, other: Box) =>
+  one.left < other.left + other.width &&
+  other.left < one.left + one.width &&
+  one.top < other.top + other.height &&
+  other.top < one.top + one.height;
+
 /**
  * The name a part is marked with, as `data-glide="<name>"`, if it has one: a part shown in the
- * place of one gone under the same name, as a step's edit form takes its row's, is that part.
+ * place of one gone under the same name, as a step's edit form takes its row's, or a card shown in
+ * another column, is that part.
  */
 const nameOf = (part: Element) => {
   const name = part.getAttribute('data-glide');
   return name === null || name === '' || name === 'true' ? undefined : name;
 };
 
-/** Where `part`, now `at`, was as last shown: as itself, else as a part gone with its name. */
+/**
+ * Where `part`, now `at`, was as last shown: as itself, else, `byName`, as a part gone with its
+ * name.
+ */
 function placeBefore(
   part: Element,
   at: Place,
   was: ReadonlyMap<Element, Place>,
+  byName: boolean,
 ): Place | undefined {
   const place = was.get(part);
   const name = nameOf(part);
-  if (place !== undefined || name === undefined) return place;
+  if (place !== undefined || name === undefined || !byName) return place;
   for (const [other, before] of was) {
     if (!other.isConnected && before.within === at.within && nameOf(other) === name) return before;
   }
@@ -94,7 +113,12 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
       x: at.left - from.left - off.x,
       y: at.top - from.top - off.y,
       within,
-      height: at.height,
+      box: {
+        left: at.left - origin.left - off.x,
+        top: at.top - origin.top - off.y,
+        width: at.width,
+        height: at.height,
+      },
     });
   }
   return places;
@@ -104,33 +128,53 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
 const tokenOf = (scope: Element, name: string) =>
   getComputedStyle(scope).getPropertyValue(name).trim();
 
-/** Glides `part` to its place from `from` against it, fading it on from `opacity`. */
+/** How long a scope's parts take to move, and how long one that's new waits for its room. */
+interface Pace {
+  move: number;
+  room: number;
+}
+
+/** Each pace's times, as `scope` has them. */
+const paceOf = (pace: 'base' | 'slow', scope: Element): Pace =>
+  pace === 'slow'
+    ? { move: timeOf('--duration-slow', 320, scope), room: timeOf('--duration-base', 200, scope) }
+    : { move: timeOf('--duration-base', 200, scope), room: timeOf('--duration-quick', 120, scope) };
+
+/**
+ * Glides `part` to its place from `from` against it, fading it on from `opacity`; `above` the
+ * parts it passes, for one that left its place for another's, as a card for another column.
+ */
 function glideFrom(
   part: Element,
   from: { x: number; y: number },
-  opacity: number,
-  scope: Element,
+  {
+    opacity,
+    above,
+    duration,
+    scope,
+  }: { opacity: number; above: boolean; duration: number; scope: Element },
 ): Animation {
-  const away = `translate(${String(from.x)}px, ${String(from.y)}px)`;
-  return part.animate(
-    opacity < 1
-      ? [
-          { opacity, transform: away },
-          { opacity: 1, transform: 'none' },
-        ]
-      : [{ transform: away }, { transform: 'none' }],
-    { duration: timeOf('--duration-base', 200, scope), easing: tokenOf(scope, '--ease-in-out') },
-  );
+  const first: Keyframe = { transform: `translate(${String(from.x)}px, ${String(from.y)}px)` };
+  const last: Keyframe = { transform: 'none' };
+  if (opacity < 1) {
+    first['opacity'] = opacity;
+    last['opacity'] = 1;
+  }
+  if (above) {
+    first['zIndex'] = 1;
+    last['zIndex'] = 1;
+  }
+  return part.animate([first, last], { duration, easing: tokenOf(scope, '--ease-in-out') });
 }
 
 /**
- * Fades in a part that's new, rising 4px, or one that took a smaller one's place: once the parts
- * that moved have made its room, so it never shows over one still on its way out of it. With
- * reduced motion nothing moves, so it only fades in, at once.
+ * Fades in a part that's new, rising 4px, or one that took a smaller one's place, after `wait`:
+ * how long the parts in its way take to make its room, so it never shows over one still on its
+ * way out of it. With reduced motion nothing moves, so it only fades in, at once.
  */
 function fadeUp(
   part: Element,
-  { rise, still, afterRoom }: { rise: boolean; still: boolean; afterRoom: boolean },
+  { rise, still, wait }: { rise: boolean; still: boolean; wait: number },
   scope: Element,
 ): Animation {
   return part.animate(
@@ -144,34 +188,108 @@ function fadeUp(
       duration: still
         ? timeOf('--duration-quick', 120, scope)
         : timeOf('--duration-base', 200, scope),
-      delay: afterRoom ? timeOf('--duration-quick', 120, scope) : 0,
+      delay: wait,
       fill: 'backwards',
       easing: tokenOf(scope, '--ease-out'),
     },
   );
 }
 
+/** A glide started on a part. */
+type Started = Going & { part: Element };
+
+/**
+ * Starts the glides from `was` to `places`: each part that moved goes from where it's drawn to its
+ * place, and one that's new, or took a smaller one's place, fades in once what's in its way has
+ * moved. A part `carried` there by a pointer and dropped lands where it is, as a new one would.
+ * What's started, and whether any part moved.
+ */
+function glidesFor(
+  scope: Element,
+  was: ReadonlyMap<Element, Place>,
+  places: ReadonlyMap<Element, Place>,
+  going: ReadonlyMap<Element, Going>,
+  { carried, pace }: { carried: boolean; pace: 'base' | 'slow' },
+): { started: Started[]; moved: boolean } {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const { move, room } = paceOf(pace, scope);
+  const started: Started[] = [];
+  const added: Element[] = [];
+  const grown: Element[] = [];
+  // Where each part that moved was: a new part there waits for it to go.
+  const left: Box[] = [];
+  for (const [part, at] of places) {
+    const before = placeBefore(part, at, was, !carried);
+    if (before === undefined) added.push(part);
+    else if (!was.has(part) && !apart(before, at) && at.box.height > before.box.height + 0.5) {
+      grown.push(part);
+    } else if (!still && apart(before, at)) {
+      // One gliding already goes on from where it's drawn, faded in as far as it is; one whose
+      // place didn't change keeps its glide as it was.
+      const now = going.get(part);
+      const off = now === undefined ? { x: 0, y: 0, opacity: 1 } : offsetOf(part);
+      now?.animation.cancel();
+      const fades = now?.fades === true;
+      const animation = glideFrom(
+        part,
+        { x: before.x + off.x - at.x, y: before.y + off.y - at.y },
+        { opacity: fades ? off.opacity : 1, above: !was.has(part), duration: move, scope },
+      );
+      started.push({ part, animation, fades });
+      left.push(before.box);
+    }
+  }
+  const waitFor = (part: Element) => {
+    const box = places.get(part)?.box;
+    return box !== undefined && left.some((each) => overlap(each, box)) ? room : 0;
+  };
+  for (const part of added) {
+    const animation = fadeUp(part, { rise: true, still, wait: waitFor(part) }, scope);
+    started.push({ part, animation, fades: true });
+  }
+  // One in a smaller one's place shows at once unless something has to move out of its way.
+  for (const part of grown) {
+    const wait = waitFor(part);
+    if (wait > 0) {
+      started.push({
+        part,
+        animation: fadeUp(part, { rise: false, still, wait }, scope),
+        fades: true,
+      });
+    }
+  }
+  return { started, moved: left.length > 0 };
+}
+
 const Settle = createContext<() => void>(() => undefined);
 
 /**
  * Where the parts that glide are, as a box: `ready` once what it shows is read, so reading it moves
- * nothing.
+ * nothing. Its parts move at the base duration, or at the slow one for a part that travels further.
  */
 export function GlideScope({
   className,
   ready,
+  pace = 'base',
   children,
 }: {
   className?: string | undefined;
   ready: boolean;
+  pace?: 'base' | 'slow';
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  /** Where its parts were as last shown, and whether its content was read then. */
-  const shown = useRef<{ places: Map<Element, Place>; ready: boolean } | undefined>(undefined);
+  /** Where its parts were as last shown, how tall it was, and whether its content was read then. */
+  const shown = useRef<{ places: Map<Element, Place>; height: number; ready: boolean } | undefined>(
+    undefined,
+  );
   const pressed = useRef(Number.NEGATIVE_INFINITY);
+  // When a pointer last dropped something carried in it: a press too, and the last one when its
+  // change shows. What it carried is where it was dropped, so it lands there, not travels.
+  const dropped = useRef(Number.NEGATIVE_INFINITY);
   const gliding = useRef(new Map<Element, Going>());
   const readyNow = useRef(ready);
+  const paceNow = useRef(pace);
 
   useEffect(() => {
     const press = () => {
@@ -179,17 +297,28 @@ export function GlideScope({
     };
     addEventListener('pointerdown', press, true);
     addEventListener('keydown', press, true);
-    // A window made wider or narrower moves its parts with no change to glide: they're read again.
     const scope = box.current;
+    const drop = () => {
+      pressed.current = performance.now();
+      dropped.current = pressed.current;
+    };
+    scope?.addEventListener('drop', drop, true);
+    // A window made wider or narrower moves its parts with no change to glide: they're read again,
+    // and its height, so it's never held taller than it was shown.
     const resized = new ResizeObserver(() => {
       if (scope !== null && shown.current !== undefined) {
-        shown.current = { places: placesIn(scope, gliding.current), ready: shown.current.ready };
+        shown.current = {
+          ...shown.current,
+          places: placesIn(scope, gliding.current),
+          height: scope.getBoundingClientRect().height,
+        };
       }
     });
     if (scope !== null) resized.observe(scope);
     return () => {
       removeEventListener('pointerdown', press, true);
       removeEventListener('keydown', press, true);
+      scope?.removeEventListener('drop', drop, true);
       resized.disconnect();
     };
   }, []);
@@ -204,51 +333,30 @@ export function GlideScope({
         going.delete(part);
       }
     }
+    // A height it's kept at while its parts glide is let go, to read the one layout gives it.
+    let keep = Number.parseFloat(scope.style.minHeight) || 0;
+    scope.style.minHeight = '';
     const was = shown.current;
     const places = placesIn(scope, going);
-    shown.current = { places, ready: readyNow.current };
-    if (was?.ready !== true || performance.now() - pressed.current > AFTER_A_PRESS) return;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const start = (part: Element, each: Going) => {
-      going.set(part, each);
-      each.animation.addEventListener('finish', () => {
-        if (going.get(part) === each) going.delete(part);
+    const height = scope.getBoundingClientRect().height;
+    shown.current = { places, height, ready: readyNow.current };
+    if (was?.ready === true && performance.now() - pressed.current <= AFTER_A_PRESS) {
+      const { started, moved } = glidesFor(scope, was.places, places, going, {
+        carried: dropped.current === pressed.current,
+        pace: paceNow.current,
       });
-    };
-    const added: Element[] = [];
-    const grown: Element[] = [];
-    let moved = false;
-    for (const [part, at] of places) {
-      const before = placeBefore(part, at, was.places);
-      if (before === undefined) added.push(part);
-      else if (!was.places.has(part) && at.height > before.height + 0.5) grown.push(part);
-      else if (!still && apart(before, at)) {
-        // One gliding already goes on from where it's drawn, faded in as far as it is; one whose
-        // place didn't change keeps its glide as it was.
-        const now = going.get(part);
-        const off = now === undefined ? { x: 0, y: 0, opacity: 1 } : offsetOf(part);
-        now?.animation.cancel();
-        const from = { x: before.x + off.x - at.x, y: before.y + off.y - at.y };
-        const fades = now?.fades === true;
-        start(part, { animation: glideFrom(part, from, fades ? off.opacity : 1, scope), fades });
-        moved = true;
-      }
-    }
-    for (const part of added) {
-      start(part, {
-        animation: fadeUp(part, { rise: true, still, afterRoom: moved }, scope),
-        fades: true,
-      });
-    }
-    // One in a smaller one's place shows at once unless something has to move out of its way.
-    if (moved) {
-      for (const part of grown) {
-        start(part, {
-          animation: fadeUp(part, { rise: false, still, afterRoom: true }, scope),
-          fades: true,
+      for (const { part, animation, fades } of started) {
+        const each = { animation, fades };
+        going.set(part, each);
+        animation.addEventListener('finish', () => {
+          if (going.get(part) === each) going.delete(part);
+          if (going.size === 0) scope.style.minHeight = '';
         });
       }
+      if (moved) keep = Math.max(keep, was.height);
     }
+    // Shorter now, it keeps its height until its parts are in place, so none is cut off on its way.
+    if (going.size > 0 && keep > height + 0.5) scope.style.minHeight = `${String(keep)}px`;
   }, []);
 
   /**
@@ -269,6 +377,7 @@ export function GlideScope({
   // the showing that reads it glides from places taken before it was, so it moves nothing.
   useLayoutEffect(() => {
     readyNow.current = ready;
+    paceNow.current = pace;
   });
   useLayoutEffect(settle);
 
