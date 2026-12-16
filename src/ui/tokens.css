@@ -101,6 +101,7 @@
   --focus-on-inverse: #ffe45c; /* added: a ring on the ink toast */
   --focus-width: 2px;
   --focus-offset: 2px;
+  --focus-offset-field: calc(-1 * var(--border-control)); /* added: over a text box's border */
 
   /* Elevation. */
   --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);

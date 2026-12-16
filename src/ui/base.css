@@ -56,9 +56,11 @@
 }
 
 /* A brand ground (data-surface="brand") turns every ring inside it yellow: cobalt on cobalt can't be
-   seen. */
+   seen. A box to type in keeps its ring outside there, on the ground, as yellow against the box's
+   white can't be seen either. */
 :where([data-surface='brand']) {
   --focus: var(--focus-on-brand);
+  --focus-offset-field: var(--focus-offset);
 }
 
 /* An inverse surface (a toast: ink in light, near-white in dark) takes the ring that shows on it. */
@@ -183,4 +185,25 @@
     transition-duration: var(--duration-quick) !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* A box to type in takes the ring in its border's place, one edge, where a ring 2px out from the
+   border reads as two (DESIGN.md section 6). Its own rules say the same for a text field, a select
+   and a combo box (field.module.css, combobox.module.css). Buttons, links and markers keep the
+   ring outside. */
+:is(
+  textarea,
+  input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='file'],
+    [type='color'],
+    [type='button'],
+    [type='submit'],
+    [type='reset'],
+    [type='image']
+  )
+):focus-visible {
+  outline-offset: var(--focus-offset-field);
 }

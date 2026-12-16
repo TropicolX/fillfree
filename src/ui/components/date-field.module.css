@@ -7,7 +7,7 @@
 
 .date:focus-visible {
   outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  outline-offset: var(--focus-offset-field);
 }
 
 .date[aria-invalid='true'] {
@@ -31,4 +31,9 @@
   display: flex;
   gap: var(--space-3);
   align-items: center;
+}
+
+/* Invalid, the ring stays outside, so the error's edge still shows while it has focus. */
+.date[aria-invalid='true']:focus-visible {
+  outline-offset: var(--focus-offset);
 }
