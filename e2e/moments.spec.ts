@@ -97,6 +97,17 @@ function inksOf({ width, data }: Picture, reached: number) {
   return { behind, ahead };
 }
 
+/**
+ * Stops the page's clock for animations, so a moment starts only when the test moves it. Left to
+ * run, the sweep is over 760 ms after the word is drawn, and a slow machine can get there before
+ * the test holds it: the word then draws itself in ink, as once the sweep is done.
+ */
+async function stillAnimations(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Animation.enable');
+  await session.send('Animation.setPlaybackRate', { playbackRate: 0 });
+}
+
 /** Holds the word's sweep once the yellow is behind `share` of it; says how far it has reached. */
 const holdAt = (word: Locator, share: number) =>
   word.evaluate((element, share) => {
@@ -118,6 +129,7 @@ for (const theme of ['light', 'dark'] as const) {
     page,
     extensionId,
   }) => {
+    await stillAnimations(page);
     await openGallery(page, extensionId, theme);
     const word = page.getByRole('region', { name: 'moments' }).locator('[data-sweep]');
 
