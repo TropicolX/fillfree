@@ -52,7 +52,7 @@ export function ProfileSwitch({
         </div>
         <div className={styles['manage']}>
           <AriaButton
-            className={panel['fix']}
+            className={`${panel['fix'] ?? ''} ${panel['edit'] ?? ''}`}
             onPress={() => {
               setRenaming(true);
             }}
@@ -60,7 +60,7 @@ export function ProfileSwitch({
             Rename
           </AriaButton>
           <AriaButton
-            className={panel['fix']}
+            className={`${panel['fix'] ?? ''} ${panel['edit'] ?? ''}`}
             onPress={() => {
               void onDelete();
             }}
@@ -88,7 +88,7 @@ export function ProfileSwitch({
           <>
             {`Forms get ${using}. `}
             <AriaButton
-              className={panel['fix']}
+              className={`${panel['fix'] ?? ''} ${panel['edit'] ?? ''}`}
               onPress={() => {
                 void onUse().then((kept) => {
                   if (kept) switcher.current?.querySelector<HTMLElement>('button')?.focus();

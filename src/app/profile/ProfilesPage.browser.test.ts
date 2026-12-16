@@ -682,6 +682,18 @@ describe('the Profiles page with more than one profile', () => {
     expect(profiles.putInUse).not.toHaveBeenCalled();
   });
 
+  it('draws “Rename”, “Delete” and “Use this one instead” as quiet as each line’s “Edit”', async () => {
+    show(both({ showFirst: 'p2' }));
+    const use = page.getByRole('button', { name: 'Use this one instead' });
+    await expect.element(use).toBeVisible();
+    const colour = (element: Element) => getComputedStyle(element).color;
+    for (const name of ['Rename', 'Delete', 'Use this one instead']) {
+      expect(colour(page.getByRole('button', { name, exact: true }).element()), name).toBe(
+        token('--panel-muted'),
+      );
+    }
+  });
+
   it('opens on the one setup just read a resume into, and on the one forms get if it’s gone', async () => {
     show(both({ showFirst: 'p2' }));
     await expect.element(profileSelect()).toHaveTextContent('Pilotage roles');
