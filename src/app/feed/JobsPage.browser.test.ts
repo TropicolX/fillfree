@@ -366,6 +366,8 @@ describe('the feed’s page', () => {
     );
     await expect.element(page.getByText('4 jobs')).toBeVisible();
 
+    // It shows, and takes a press, once the pointer is on its row.
+    await userEvent.hover(rows().first());
     await userEvent.click(
       rows().first().getByRole('button', { name: 'Add to queue: Fleet Planner 4' }),
     );
@@ -530,6 +532,7 @@ describe('the feed’s page', () => {
     });
     show(() => Promise.resolve([onBoard]), 0, undefined, queueOf(new Map(), true));
 
+    await userEvent.hover(rows().first());
     await userEvent.click(page.getByRole('button', { name: 'Add to queue: Fleet Planner 4' }));
 
     await expect
@@ -1645,14 +1648,25 @@ describe('the feed’s rows', () => {
       add.element().compareDocumentPosition(apply.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
+    /** What a tap at its middle lands on. */
+    const tapped = (at: Element) => {
+      const box = at.getBoundingClientRect();
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    };
+    const title = first.getByRole('link', { name: 'Fleet Planner 2' }).element();
+
     await userEvent.hover(page.getByText('2 jobs', { exact: true }));
     await expect.poll(() => seen(add.element())).toBe(0);
     expect(seen(apply.element())).toBe(1);
+    // Unseen, it can't be pressed: a tap there, as on a touch screen that has a pointer too,
+    // opens the job.
+    expect(tapped(add.element())).toBe(title);
     await userEvent.hover(first);
     await expect.poll(() => seen(add.element())).toBe(1);
+    expect(add.element().contains(tapped(add.element()))).toBe(true);
     await userEvent.hover(page.getByText('2 jobs', { exact: true }));
     await expect.poll(() => seen(add.element())).toBe(0);
-    first.getByRole('link', { name: 'Fleet Planner 2' }).element().focus();
+    title.focus();
     await expect.poll(() => seen(add.element())).toBe(1);
   });
 
