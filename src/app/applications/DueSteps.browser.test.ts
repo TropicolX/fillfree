@@ -6,6 +6,8 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { ApplicationRecord, Step } from '../../tracker/record';
+import { withMotion } from '../../ui/browser-test-motion';
+import { GlideScope } from '../../ui/components/Glide';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import { cardOf } from './board';
@@ -80,7 +82,7 @@ const RECORDS = [
  */
 function show(
   first: ApplicationRecord[],
-  { failing = false, opensHere = false, slowUnticks = false } = {},
+  { failing = false, opensHere = false, slowUnticks = false, glide = false } = {},
 ) {
   const asked: [string, Step][] = [];
   let change: (records: ApplicationRecord[]) => void = () => undefined;
@@ -127,15 +129,17 @@ function show(
         });
       },
     };
+    const due = createElement(DueSteps, {
+      cards: records.map((each) => cardOf(each)),
+      now: NOW,
+      changes,
+      opensHere,
+    });
     return createElement(
       'div',
       null,
-      createElement(DueSteps, {
-        cards: records.map((each) => cardOf(each)),
-        now: NOW,
-        changes,
-        opensHere,
-      }),
+      // As the page has it: in its sections, which glide at a press.
+      glide ? createElement(GlideScope, { ready: true, children: due }) : due,
       createElement(Toasts),
     );
   }
@@ -303,6 +307,62 @@ describe('the next steps due across applications', () => {
     expect(section().getByRole('checkbox').elements()).toHaveLength(7);
     await userEvent.click(section().getByRole('button', { name: 'Show fewer' }));
     expect(section().getByRole('checkbox').elements()).toHaveLength(5);
+  });
+
+  /** A step's row, by its words. */
+  const rowOf = (words: string) => box(words).element().closest('li') ?? undefined;
+  /** The first frame of each animation running on `element`, as the browser gives it: words. */
+  const starts = (element: Element | undefined) =>
+    (element?.getAnimations() ?? []).map((animation) => {
+      const [first] = (animation.effect as KeyframeEffect).getKeyframes();
+      return { transform: first?.['transform'], opacity: first?.['opacity'] };
+    });
+  const seven = () => [
+    record('d', {
+      steps: Array.from({ length: 7 }, (_, at) =>
+        step(`m${String(at)}`, `Step ${String(at + 1)}`, `2026-12-${String(17 + at)}`),
+      ),
+    }),
+  ];
+
+  it('closes its rows up behind one that leaves, and fades up the one that comes into the five', async () => {
+    await withMotion();
+    show(seven(), { glide: true });
+    const moments = holdMoments();
+    await expect.element(box('Step 5')).toBeInTheDocument();
+    const gap =
+      (rowOf('Step 2')?.getBoundingClientRect().top ?? 0) -
+      (rowOf('Step 1')?.getBoundingClientRect().top ?? 0);
+
+    await tick('Step 1');
+    await moments.pass();
+    await expect.element(box('Step 1')).not.toBeInTheDocument();
+
+    expect(starts(rowOf('Step 2'))).toEqual([
+      { transform: `translate(0px, ${String(gap)}px)`, opacity: undefined },
+    ]);
+    expect(starts(rowOf('Step 6'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  });
+
+  it('opens up for the rest at “Show all next steps”, the press going down', async () => {
+    await withMotion();
+    show(seven(), { glide: true });
+    const more = page.getByRole('button', { name: 'Show all next steps (7)' });
+    await expect.element(more).toBeVisible();
+    const gap =
+      (rowOf('Step 2')?.getBoundingClientRect().top ?? 0) -
+      (rowOf('Step 1')?.getBoundingClientRect().top ?? 0);
+
+    await userEvent.click(more);
+
+    expect(starts(rowOf('Step 7'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+    const press = page
+      .getByRole('button', { name: 'Show fewer' })
+      .element()
+      .closest('[data-glide]');
+    expect(starts(press ?? undefined)).toEqual([
+      { transform: `translate(0px, ${String(-2 * gap)}px)`, opacity: undefined },
+    ]);
   });
 
   it('isn’t there with none due', async () => {

@@ -4,6 +4,7 @@ import { Failure, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { Button } from '../../ui/components/Button';
 import { Checkbox } from '../../ui/components/Choice';
+import { useGlide } from '../../ui/components/Glide';
 import { showToast } from '../../ui/components/Toast';
 import { hrefOf } from '../router';
 import type { ApplicationChanges } from './application-changes';
@@ -63,6 +64,8 @@ export function DueSteps({
   const heading = useId();
   const named = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  // A step that leaves closes its rows up, and the sections under them, as more shown open them.
+  useGlide();
   const [all, setAll] = useState(false);
   const [failed, setFailed] = useState<ErrorEntry>();
   const follow = useRef<Follow>(undefined);
@@ -194,12 +197,14 @@ export function DueSteps({
   };
 
   return (
-    <section className={board['section']} aria-labelledby={heading}>
+    <section data-glide className={board['section']} aria-labelledby={heading}>
       <h2 id={heading} ref={named} tabIndex={-1} className={board['title']}>
         Next steps
       </h2>
       {listed.length === 0 ? (
-        <p className={styles['none']}>Nothing else is due.</p>
+        <p data-glide className={styles['none']}>
+          Nothing else is due.
+        </p>
       ) : (
         <ul ref={list} className={styles['list']}>
           {rows.map((due) => (
@@ -217,7 +222,7 @@ export function DueSteps({
         </ul>
       )}
       {listed.length > DUE_SHOWN && (
-        <span className={styles['more']}>
+        <span data-glide className={styles['more']}>
           <Button
             variant="link"
             onPress={() => {
@@ -250,7 +255,7 @@ function DueRow({
   const dayId = useId();
   const day = dueOf(step, now);
   return (
-    <li data-step={step.id} className={styles['row']}>
+    <li data-step={step.id} data-glide={step.id} className={styles['row']}>
       <Checkbox
         long
         isSelected={held}

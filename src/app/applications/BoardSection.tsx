@@ -80,7 +80,7 @@ export function BoardSection({
     void moveCard(moving, id, to, { say: showToast, settled: settle });
   };
   return (
-    <section className={styles['section']} aria-labelledby={heading}>
+    <section data-glide className={styles['section']} aria-labelledby={heading}>
       <div className={styles['head']}>
         <h2 id={heading} className={styles['title']}>
           Your applications{' '}

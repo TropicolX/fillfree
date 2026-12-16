@@ -73,7 +73,7 @@ export function QueueSection({
   // How far today's free allowance goes for what's up next (SPEC 4.9's "Show what's left").
   const left = allowance === undefined ? undefined : allowanceWords(allowance, counts.next);
   return (
-    <section className={styles['queue']} aria-labelledby={heading}>
+    <section data-glide className={styles['queue']} aria-labelledby={heading}>
       <h2 id={heading} className={styles['queueTitle']}>
         Applying for you
       </h2>

@@ -98,14 +98,18 @@ function placeBefore(
   return undefined;
 }
 
-/** Where each marked part in `scope` is laid out, with no glide going counted in. */
+/**
+ * Where each marked part in `scope` is laid out, with no glide going counted in: its own, not
+ * those of a scope inside it, which glides them itself, as a page's section holds the board.
+ */
 function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<Element, Place> {
   const places = new Map<Element, Place>();
   const origin = scope.getBoundingClientRect();
   for (const part of scope.querySelectorAll('[data-glide]')) {
-    const parent = part.parentElement?.closest('[data-glide]');
-    const within =
-      parent !== null && parent !== undefined && scope.contains(parent) ? parent : scope;
+    const holder = part.parentElement;
+    if (holder?.closest('[data-glide-scope]') !== scope) continue;
+    const parent = holder.closest('[data-glide]');
+    const within = parent !== null && scope.contains(parent) ? parent : scope;
     const from = within === scope ? origin : within.getBoundingClientRect();
     const at = part.getBoundingClientRect();
     const off = going.has(part) ? offsetOf(part) : { x: 0, y: 0 };
@@ -275,11 +279,14 @@ const Settle = createContext<() => void>(() => undefined);
  */
 export function GlideScope({
   className,
+  hidden,
   ready,
   pace = 'base',
   children,
 }: {
   className?: string | undefined;
+  /** Hidden while the page shows something else in its place. */
+  hidden?: boolean | undefined;
   ready: boolean;
   pace?: 'base' | 'slow';
   children: ReactNode;
@@ -394,7 +401,7 @@ export function GlideScope({
 
   return (
     <Settle value={settle}>
-      <div ref={box} className={className}>
+      <div ref={box} className={className} hidden={hidden} data-glide-scope>
         {children}
       </div>
     </Settle>
