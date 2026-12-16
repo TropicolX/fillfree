@@ -7,9 +7,9 @@ export type More = 'start' | 'end' | 'both' | undefined;
  * A box that scrolls sideways, watched for the sides where what it holds runs on past its edge,
  * where it's scrolled to: "start", "end", "both", or none where all it holds shows. Its padding is
  * room, not more to see: what reaches into it still shows. Kept as it scrolls and as it's resized.
- * Its first answer goes on the box as its `ref`.
+ * Its first answer goes on the box as its `ref`; its last is the box, once it's there.
  */
-export function useSideways(): [(box: HTMLElement | null) => void, More] {
+export function useSideways(): [(box: HTMLElement | null) => void, More, HTMLElement | null] {
   // Held as state, not a ref: the box is there only once what it holds is read.
   const [box, setBox] = useState<HTMLElement | null>(null);
   const [more, setMore] = useState<More>(undefined);
@@ -30,5 +30,5 @@ export function useSideways(): [(box: HTMLElement | null) => void, More] {
       watching.disconnect();
     };
   }, [box]);
-  return [setBox, more];
+  return [setBox, more, box];
 }

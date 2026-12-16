@@ -336,6 +336,95 @@ describe('the tracker’s board', () => {
     expect(fade()).toBe('none');
   });
 
+  it('shows a way on over an edge with more past it, a page of whole columns at a press', async () => {
+    await page.viewport(1024, 768);
+    try {
+      show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
+      const region = page.getByRole('region', { name: 'Your applications 5' });
+      await expect.element(region).toBeVisible();
+      const wells = region
+        .getByRole('heading', { level: 3 })
+        .elements()
+        .map((heading) => heading.parentElement ?? document.body);
+      const board = scrollerOf(wells[0] ?? document.body);
+      const onward = (way: string) =>
+        region.element().querySelector<HTMLElement>(`[data-way="${way}"]`);
+      await expect.poll(() => board.dataset['more']).toBe('end');
+      await expect.poll(() => onward('end')).not.toBeNull();
+      expect(onward('start')).toBeNull();
+      // For a pointer only: screen readers and Tab reach every column already.
+      expect(onward('end')?.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(onward('end')?.tabIndex).toBe(-1);
+      // Level with the columns' names, inside the panel, over the faded edge.
+      const button = onward('end')?.getBoundingClientRect();
+      const name = region
+        .getByRole('heading', { name: /^Saved/ })
+        .element()
+        .getBoundingClientRect();
+      expect(
+        Math.abs((button?.top ?? 0) + (button?.height ?? 0) / 2 - (name.top + name.height / 2)),
+      ).toBeLessThan(12);
+      expect(button?.right ?? 0).toBeLessThanOrEqual(board.getBoundingClientRect().right);
+
+      // The first column not wholly clear of the end's fade comes to just inside the start's.
+      const fade = parseFloat(getComputedStyle(board).scrollPaddingInlineStart);
+      const edge = board.getBoundingClientRect();
+      const firstCut = wells.find(
+        (well) => well.getBoundingClientRect().right > edge.right - fade + 1,
+      );
+      expect(firstCut).toBeDefined();
+      await userEvent.click(onward('end') ?? document.body);
+      await expect
+        .poll(() => firstCut?.getBoundingClientRect().left)
+        .toBeCloseTo(edge.left + fade, 0);
+      await expect.poll(() => onward('start')).not.toBeNull();
+
+      // At the end, only the way back.
+      board.scrollLeft = board.scrollWidth;
+      await expect.poll(() => board.dataset['more']).toBe('start');
+      await expect.poll(() => onward('end')).toBeNull();
+      await userEvent.click(onward('start') ?? document.body);
+      await expect.poll(() => board.dataset['more']).not.toBe('start');
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('moves on at every press where no whole column fits between the fades', async () => {
+    await page.viewport(360, 800);
+    try {
+      show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
+      const region = page.getByRole('region', { name: 'Your applications 5' });
+      await expect.element(region).toBeVisible();
+      const wells = region.getByRole('heading', { level: 3 }).elements();
+      const well = wells[0]?.parentElement ?? document.body;
+      const board = scrollerOf(well);
+      const fade = parseFloat(getComputedStyle(board).scrollPaddingInlineStart);
+      // The narrow case itself: less than a column between the fades.
+      expect(board.clientWidth - 2 * fade).toBeLessThan(well.getBoundingClientRect().width);
+      const onward = (way: string) =>
+        region.element().querySelector<HTMLElement>(`[data-way="${way}"]`);
+      const settled = (way: string) =>
+        (onward(way) !== null) === ['both', way].includes(board.dataset['more'] ?? '');
+
+      for (const way of ['end', 'start']) {
+        for (let press = 0; onward(way) !== null; press += 1) {
+          // A column a press at least, so no more presses than columns.
+          expect(press).toBeLessThan(wells.length);
+          const before = board.scrollLeft;
+          await userEvent.click(onward(way) ?? document.body);
+          await expect
+            .poll(() => (way === 'end' ? board.scrollLeft - before : before - board.scrollLeft))
+            .toBeGreaterThan(0);
+          await expect.poll(() => settled(way)).toBe(true);
+        }
+      }
+      expect(board.dataset['more']).toBe('end');
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('comes after the queue while it has anything, and is the page without one', async () => {
     show(BOARD, [sent]);
     await expect.element(page.getByRole('region', { name: 'Your applications 4' })).toBeVisible();
