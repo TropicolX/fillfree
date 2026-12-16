@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import '../tokens.css';
 import '../base.css';
 import { withMotion } from '../browser-test-motion';
-import { GlideScope, useGlide } from './Glide';
+import { GlideScope, land, useGlide, useLanded } from './Glide';
 
 /* What a press changes moves from where it was (DESIGN.md section 5.4). */
 
@@ -345,7 +345,8 @@ it('moves nothing that changes long after a press', async () => {
 });
 
 /** Two columns side by side in a slow scope, 200px wide, of rows named by their words. */
-function board() {
+/** Two columns of rows in a scope, each with its count over it where `counted`. */
+function board({ counted = false } = {}) {
   const host = document.createElement('div');
   const look = document.createElement('style');
   look.textContent = '.glide-board { display: flex; }';
@@ -356,6 +357,7 @@ function board() {
     createElement(
       'div',
       { key, style: { width: '200px', flex: 'none' } },
+      counted && createElement(Counted, { value: rows.length }),
       rows.map((row) =>
         createElement(
           'p',
@@ -380,8 +382,20 @@ function board() {
   const scope = () => host.querySelector<HTMLElement>('.glide-board');
   const row = (name: string) =>
     [...host.querySelectorAll('p')].find((each) => each.textContent === name);
-  return { host, show, row, scope };
+  /** Each column's count, as it shows. */
+  const counts = () => [...host.querySelectorAll('[data-count]')].map((each) => each.textContent);
+  return { host, show, row, scope, counts };
 }
+
+/** A column's count, as its head shows it: changed as what it counts lands. */
+function Counted({ value }: { value: number }) {
+  return createElement('span', { 'data-count': true }, String(useLanded(value)));
+}
+
+/** Ends each glide running on `element`, as if it had played to its end. */
+const finish = (element: Element | undefined) => {
+  for (const animation of element?.getAnimations() ?? []) animation.finish();
+};
 
 /** What the first frame of each animation running on `element` puts it over or under: words. */
 const layers = (element: Element | undefined) =>
@@ -417,8 +431,10 @@ it('has a part a pointer carried and dropped in its place at once, over the part
   row('One')?.dispatchEvent(new Event('drop', { bubbles: true }));
   await show(['Two'], ['One', 'Three']);
 
-  // Neither moved nor faded: drawn where it is from the first frame, above "Three" moving down.
+  // Neither moved nor faded: drawn where it is from the first frame, above "Three" moving down,
+  // and marked where it landed.
   expect(starts(row('One'))).toEqual([{ transform: undefined, opacity: undefined }]);
+  expect(row('One')?.hasAttribute('data-landed')).toBe(true);
   expect(layers(row('One'))).toEqual(['1']);
   expect(row('One')?.getAnimations()[0]?.effect?.getTiming().duration).toBe(320);
   expect(starts(row('Three'))).toEqual([
@@ -438,6 +454,80 @@ it('has a part a pointer dropped there at once with reduced motion, nothing movi
 
   expect(starts(row('One'))).toEqual([]);
   expect(starts(row('Three'))).toEqual([]);
+  expect(row('One')?.hasAttribute('data-landed')).toBe(false);
+});
+
+it('marks a part taken across to another column where it lands, as its glide ends', async () => {
+  await withMotion();
+  const { show, row } = board();
+  await show(['One', 'Two'], []);
+
+  press();
+  await show(['Two'], ['One']);
+  expect(row('One')?.hasAttribute('data-landed')).toBe(false);
+  finish(row('One'));
+
+  await expect.poll(() => row('One')?.hasAttribute('data-landed')).toBe(true);
+});
+
+it('keeps a part’s mark as it lands again while the mark shows, and takes it off as its look ends', async () => {
+  await withMotion();
+  const look = document.createElement('style');
+  look.textContent = `
+    @keyframes zz-landed { from { opacity: 1; } to { opacity: 0; } }
+    [data-landed]::after { content: ''; animation: zz-landed 300ms both; }`;
+  const part = document.createElement('p');
+  part.textContent = 'One';
+  document.body.append(look, part);
+
+  land(part);
+  await twoFrames();
+  land(part);
+  await twoFrames();
+  await twoFrames();
+  expect(part.hasAttribute('data-landed')).toBe(true);
+
+  await expect.poll(() => part.hasAttribute('data-landed')).toBe(false);
+});
+
+it('counts a part taken across to another column as it lands, in both columns', async () => {
+  await withMotion();
+  const { show, row, counts } = board({ counted: true });
+  await show(['One', 'Two'], []);
+  expect(counts()).toEqual(['2', '0']);
+
+  press();
+  await show(['Two'], ['One']);
+  await twoFrames();
+  expect(counts()).toEqual(['2', '0']);
+  finish(row('Two'));
+  await twoFrames();
+  expect(counts()).toEqual(['2', '0']);
+  finish(row('One'));
+
+  await expect.poll(counts).toEqual(['1', '1']);
+});
+
+it('counts a part dropped in another column at once, as it has landed', async () => {
+  await withMotion();
+  const { show, row, counts } = board({ counted: true });
+  await show(['One', 'Two'], []);
+
+  press();
+  row('One')?.dispatchEvent(new Event('drop', { bubbles: true }));
+  await show(['Two'], ['One']);
+
+  await expect.poll(counts).toEqual(['1', '1']);
+});
+
+it('counts a part taken across at once with reduced motion, nothing on its way', async () => {
+  const { show, counts } = board({ counted: true });
+  await show(['One', 'Two'], []);
+
+  press();
+  await show(['Two'], ['One']);
+
+  await expect.poll(counts).toEqual(['1', '1']);
 });
 
 it('keeps its height while its parts glide, where it got shorter, so none is cut off', async () => {
