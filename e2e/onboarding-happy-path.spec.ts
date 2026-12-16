@@ -12,7 +12,9 @@ import { MORE_ABOUT_YOU as MORE } from './onboarding-steps';
  *
  * An action is one thing the person does: a click, a key, a file dropped on the page, a choice in
  * the browser's own toolbar. A wait is the time from an action until what they need next can be
- * used. SPEC's target: 25 actions or fewer, and under 5 seconds of waiting.
+ * used. The target: under 5 seconds of waiting, and 27 actions or fewer. SPEC set 25 on the path
+ * as it was; "answer once" has since asked two self-ID cards more (ethnicity's groups, and the
+ * questions fewer forms ask, as one card), each answered with one key.
  */
 
 const test = base.extend<{ openRouter: MockOpenRouter }>({
@@ -256,7 +258,7 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
   console.log(
     `The happy path: ${person.actions.length} actions, ${person.waited} ms of waiting, the first ${String(person.waits[0]?.ms)} of them for the welcome.`,
   );
-  expect(person.actions.length).toBeLessThanOrEqual(25);
+  expect(person.actions.length).toBeLessThanOrEqual(27);
   expect(person.waited).toBeLessThan(5000);
   // Ready to use within 300 ms of opening (SPEC 4.1, "How it feels").
   expect(person.waits[0]).toMatchObject({ after: 'opening onboarding' });
