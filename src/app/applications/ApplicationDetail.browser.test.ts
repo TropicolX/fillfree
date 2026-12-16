@@ -199,6 +199,23 @@ const literal = (text: string) => text.replace(/[.*+?^$(){}|[\]\\]/gu, '\\$&');
 /** An article's text from its start that's its head, as said, and then its parts. */
 const headed = (head: string) => new RegExp(`^${literal(head)}Next steps`, 'u');
 
+/** The stage track's words: each stage's name, then its day or that it's not yet. */
+const track = (...stages: [name: string, at?: number | 'not yet'][]) =>
+  stages
+    .map(([name, at]) =>
+      at === undefined ? name : `${name}${at === 'not yet' ? at : shortDay(at, NOW)}`,
+    )
+    .join('');
+
+/** Fleet Planner's track: kept, sent, and at Screening with no move to it kept. */
+const PLANNER_TRACK = track(
+  ['Saved', NOW - 12 * DAY],
+  ['Applied', SENT],
+  ['Screening'],
+  ['Interviewing', 'not yet'],
+  ['Offer', 'not yet'],
+);
+
 describe('an application’s page', () => {
   it('opens from its card’s title at its own address, and goes back to its card', async () => {
     show();
@@ -236,7 +253,7 @@ describe('an application’s page', () => {
             'Back to your applications',
             'Fleet Planner',
             'Northwind Freight\u00a0· Ystad, Sweden',
-            `Screening\u00a0· Applied ${shortDay(SENT, NOW)}`,
+            PLANNER_TRACK,
             'Move',
             'See the job',
           ].join(''),
@@ -264,9 +281,12 @@ describe('an application’s page', () => {
     probe.remove();
     expect(getComputedStyle(title)).toMatchObject({ fontSize, fontWeight, fontFamily });
 
-    // Who it's for in the title's colour, not the stage line's muted one.
+    // Who it's for in the title's colour, not the muted one of the stage track's days.
     const about = opened.getByText('Northwind Freight · Ystad, Sweden').element();
-    const where = opened.getByText(`Screening · Applied ${shortDay(SENT, NOW)}`).element();
+    const where = opened
+      .getByRole('list', { name: 'Stages' })
+      .getByText(shortDay(SENT, NOW), { exact: true })
+      .element();
     expect(getComputedStyle(about).color).toBe(getComputedStyle(title).color);
     expect(getComputedStyle(about).color).not.toBe(getComputedStyle(where).color);
 
@@ -275,7 +295,7 @@ describe('an application’s page', () => {
     expect(move.querySelector('svg')).not.toBeNull();
   });
 
-  it('says only the day at Saved and Applied, the company alone without its job, and opens its own page', async () => {
+  it('shows the track from Saved, the company alone without its job, and opens its own page', async () => {
     location.hash = '#/applications/a2';
     show();
 
@@ -284,7 +304,13 @@ describe('an application’s page', () => {
       .poll(() => opened.element().textContent)
       .toMatch(
         headed(
-          `Back to your applicationsHarbour PilotBrightwater PortsSaved ${shortDay(PILOT.createdAt, NOW)}MoveOpen its page`,
+          `Back to your applicationsHarbour PilotBrightwater Ports${track(
+            ['Saved', PILOT.createdAt],
+            ['Applied', 'not yet'],
+            ['Screening', 'not yet'],
+            ['Interviewing', 'not yet'],
+            ['Offer', 'not yet'],
+          )}MoveOpen its page`,
         ),
       );
     const own = opened.getByRole('link', { name: 'Open its page' });
@@ -301,11 +327,7 @@ describe('an application’s page', () => {
 
     await expect
       .poll(() => detail('Harbour Pilot').element().textContent)
-      .toMatch(
-        headed(
-          `Back to your applicationsHarbour PilotScreening\u00a0· Applied ${shortDay(SENT, NOW)}MoveOpen its page`,
-        ),
-      );
+      .toMatch(headed(`Back to your applicationsHarbour Pilot${PLANNER_TRACK}MoveOpen its page`));
   });
 
   it('has no way to a page where it was added by hand with no link', async () => {
@@ -326,9 +348,84 @@ describe('an application’s page', () => {
       .poll(() => detail('Deck Officer').element().textContent)
       .toMatch(
         headed(
-          `Back to your applicationsDeck OfficerIsland LinesScreening\u00a0· Applied ${shortDay(SENT, NOW)}Move`,
+          `Back to your applicationsDeck OfficerIsland Lines${track(
+            ['Saved'],
+            ['Applied', SENT],
+            ['Screening', NOW - 12 * DAY],
+            ['Interviewing', 'not yet'],
+            ['Offer', 'not yet'],
+          )}Move`,
         ),
       );
+  });
+
+  it('shows where it stands as a list of stages, the one it’s at the current step', async () => {
+    location.hash = '#/applications/a1';
+    show({
+      records: [
+        record('a1', {
+          stage: 'interviewing',
+          moves: [
+            { to: 'screening', at: NOW - 7 * DAY },
+            { to: 'interviewing', at: NOW - 3 * DAY },
+          ],
+        }),
+      ],
+    });
+
+    const stages = detail('Fleet Planner').getByRole('list', { name: 'Stages' });
+    await expect.element(stages).toBeVisible();
+    const items = stages.getByRole('listitem');
+    expect(items.elements()).toHaveLength(5);
+    expect(items.nth(3).element().textContent).toBe(`Interviewing${shortDay(NOW - 3 * DAY, NOW)}`);
+    await expect.element(items.nth(3)).toHaveAttribute('aria-current', 'step');
+    for (const at of [0, 1, 2, 4])
+      expect(items.nth(at).element()).not.toHaveAttribute('aria-current');
+    // The one it's at in the strong type, and the ones to come muted.
+    const weight = (at: number, name: string) =>
+      Number(getComputedStyle(items.nth(at).getByText(name).element()).fontWeight);
+    expect(weight(3, 'Interviewing')).toBeGreaterThan(weight(2, 'Screening'));
+    expect(getComputedStyle(items.nth(4).element()).color).not.toBe(
+      getComputedStyle(items.nth(2).element()).color,
+    );
+  });
+
+  it('ends the track where it was rejected, after the furthest stage it reached, its end muted', async () => {
+    location.hash = '#/applications/a1';
+    show({
+      records: [
+        record('a1', {
+          stage: 'rejected',
+          moves: [
+            { to: 'screening', at: NOW - 7 * DAY },
+            { to: 'rejected', at: NOW - 2 * DAY },
+          ],
+        }),
+      ],
+    });
+
+    const stages = detail('Fleet Planner').getByRole('list', { name: 'Stages' });
+    await expect
+      .poll(() => stages.element().textContent)
+      .toBe(
+        track(
+          ['Saved', NOW - 12 * DAY],
+          ['Applied', SENT],
+          ['Screening', NOW - 7 * DAY],
+          ['Rejected', NOW - 2 * DAY],
+        ),
+      );
+    const end = stages.getByRole('listitem').last();
+    await expect.element(end).toHaveAttribute('aria-current', 'step');
+    // Its segment in the muted ink, not the highlighter of a stage it's at on the way.
+    const segment = end.element().firstElementChild;
+    if (segment === null) throw new Error('The end has no segment');
+    const probe = document.createElement('p');
+    probe.style.color = 'var(--panel-muted)';
+    document.body.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    expect(getComputedStyle(segment).backgroundColor).toBe(muted);
   });
 
   it('moves it from the page, with a toast and Undo, as its card does', async () => {

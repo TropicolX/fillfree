@@ -24,9 +24,10 @@ import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
 import type { CardChanges } from './Interviews';
 import type { Opened, Reading } from './application-view';
-import { cardOf, dayWords, STAGE_NAMES } from './board';
+import { cardOf } from './board';
 import { moveCard, type Moving } from './board-moves';
 import { MoveMenu } from './MoveMenu';
+import { StageTrack, StageTrackHeld } from './StageTrack';
 import type { PostingPeople, SiteLook } from './people-reads';
 import type { WritingToThem } from './writing-to-them';
 import type { Site } from '../../research/site';
@@ -46,9 +47,6 @@ const NO_INTERVIEWS: Live<readonly KeptInterview[]> = {
   subscribe: () => () => undefined,
   value: () => NONE,
 };
-
-/** Stages the day says on its own: "Applied 3 Dec" says Applied, and Saved is where it starts. */
-const SAID_BY_THE_DAY = new Set<Stage>(['saved', 'applied']);
 
 export function ApplicationDetail({
   id,
@@ -128,9 +126,7 @@ export function ApplicationDetail({
               // The head's shape, line for line: who it's for, where it stands, and its ways.
               <div className={styles['loading']} aria-hidden="true">
                 <Skeleton type="body" width="long" />
-                <div className={styles['where']}>
-                  <Skeleton type="body" width="short" />
-                </div>
+                <StageTrackHeld />
                 <div className={styles['ways']}>
                   <span className={styles['wayLoading']} />
                 </div>
@@ -213,15 +209,7 @@ function Head({
   return (
     <>
       {about !== '' && <p className={styles['about']}>{about}</p>}
-      <p className={styles['where']}>
-        {!SAID_BY_THE_DAY.has(card.stage) && (
-          <>
-            <span className={styles['stage']}>{STAGE_NAMES[card.stage]}</span>
-            {DOT}
-          </>
-        )}
-        {dayWords(card, now)}
-      </p>
+      <StageTrack record={record} now={now} />
       <div className={styles['ways']}>
         <MoveMenu
           id={card.id}
