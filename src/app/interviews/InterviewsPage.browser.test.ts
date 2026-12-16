@@ -206,7 +206,7 @@ describe('the Interviews page', () => {
         .getByRole('region')
         .elements()
         .map((each) => each.querySelector('h2')?.textContent),
-    ).toEqual(['Coming up 2', 'Past 2']);
+    ).toEqual(['Coming up', 'Past']);
     expect(cards('Coming up')).toEqual([
       `Tomorrow ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}` +
         'Fleet Planner\u00a0· Northwind Freight' +
@@ -234,7 +234,7 @@ describe('the Interviews page', () => {
     ]);
   });
 
-  it('puts today’s and tomorrow’s day on the highlighter, later ones quiet, and counts each part', async () => {
+  it('puts today’s and tomorrow’s day on the highlighter, later ones quiet, and counts no part', async () => {
     show(
       fixed({
         listed: [LAST_WEEK, LATER, TOMORROW, YESTERDAY],
@@ -255,11 +255,10 @@ describe('the Interviews page', () => {
     const when = later.element().parentElement;
     if (when === null) throw new Error('no line');
     expect(getComputedStyle(later.element()).color).not.toBe(getComputedStyle(when).color);
-    // Each part's count on its chip, read with its heading.
-    await expect.element(coming.getByRole('heading')).toHaveTextContent('Coming up 2');
-    await expect.element(part('Past').getByRole('heading')).toHaveTextContent('Past 2');
-    const count = coming.getByRole('heading').getByText('2', { exact: true });
-    expect(getComputedStyle(count.element()).backgroundColor).not.toBe(clear);
+    // Each part is its title alone: the head's count is the page's one, as the parts' counts
+    // can't add up to it (it counts those not on the board too, and none of the past).
+    expect(coming.getByRole('heading').element().textContent).toBe('Coming up');
+    expect(part('Past').getByRole('heading').element().textContent).toBe('Past');
   });
 
   it('opens each application’s page from its name, and each call in a new tab', async () => {
@@ -518,7 +517,7 @@ describe('“Not on your board”', () => {
         .getByRole('region')
         .elements()
         .map((each) => each.querySelector('h2')?.textContent),
-    ).toEqual(['Coming up 1', 'Past 1', 'Not on your board 3']);
+    ).toEqual(['Coming up', 'Past', 'Not on your board']);
     expect(cards('Not on your board')).toEqual([
       `In\u00a02\u00a0days ${timeWords(SCREEN.start, SCREEN.end, NOW)}` +
         'Phone screen' +
@@ -1860,7 +1859,8 @@ describe('the Interviews head', () => {
         '4 coming up.' +
         'Next: Fleet Planner at Northwind Freight. ' +
         `Tomorrow\u00a0· ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}. ` +
-        // The two off the board that are still coming up, so "4" adds up with "Coming up 2".
+        // The two off the board that are still coming up, so "4" adds up with the two under
+        // "Coming up".
         '2 more aren’t on your board yet.' +
         'Get ready for it' +
         'or' +
