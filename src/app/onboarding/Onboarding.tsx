@@ -297,22 +297,26 @@ export function Onboarding({
     ai: undefined,
     answers: 0,
   });
+  const readSoFar = useCallback(
+    () =>
+      Promise.all([connections.default(), bank.onShelf('answers'), bank.onShelf('why')]).then(
+        ([connection, standing, why]) => ({
+          ai: connection === undefined ? undefined : connectionName(connection),
+          answers: standing.length + why.length,
+        }),
+      ),
+    [connections, bank],
+  );
   useEffect(() => {
     if (visit !== undefined) return;
     let open = true;
-    void Promise.all([connections.default(), bank.onShelf('answers'), bank.onShelf('why')]).then(
-      ([connection, standing, why]) => {
-        if (!open) return;
-        setSoFar({
-          ai: connection === undefined ? undefined : connectionName(connection),
-          answers: standing.length + why.length,
-        });
-      },
-    );
+    void readSoFar().then((read) => {
+      if (open) setSoFar(read);
+    });
     return () => {
       open = false;
     };
-  }, [visit, connections, bank, current, answersJustFinished, pinJustFinished]);
+  }, [visit, readSoFar, current]);
   /**
    * What setup has so far, beside the title of `step`, for StepPage or a step's own page: the step
    * finished on this visit, `fresh`, takes the highlighter. First setup only: a visit has none.
@@ -608,8 +612,15 @@ export function Onboarding({
         }
         {...soFarBeside('answers', answersJustFinished)}
         onFinished={(now) => {
-          if (now && !done.includes('answers')) setAnswersJustFinished(true);
-          void finish('answers');
+          const news = now && !done.includes('answers');
+          // The count first, so the summary's row says the step's own when it comes in, not the
+          // one read as the step opened. A count it couldn't read never holds up the step.
+          const counted =
+            visit === undefined ? readSoFar().then(setSoFar, () => undefined) : Promise.resolve();
+          void counted.then(() => {
+            if (news) setAnswersJustFinished(true);
+            return finish('answers');
+          });
         }}
         onContinue={(all) => {
           // Finished once each question is answered or left for a form; else "finish setting up" keeps it.

@@ -113,6 +113,15 @@ describe('what setup has so far', () => {
     ]);
   });
 
+  it('keeps the answers row’s bar on its own step until it’s finished, whatever was saved before', () => {
+    const before = show({ step: 'answers', answers: 3, done: ['ai', 'profile'] });
+    expect(rowsOf(before)[3]).toEqual(['Answers', 'Not yet']);
+    root?.unmount();
+    document.body.replaceChildren();
+    const after = show({ step: 'answers', answers: 13, done: ['ai', 'profile', 'answers'] });
+    expect(rowsOf(after)[3]).toEqual(['Answers', '13 saved']);
+  });
+
   it('sweeps the highlighter in behind the words of the step finished on this visit only', () => {
     const host = show({ step: 'ai', ai: 'Free AI with OpenRouter', fresh: 'ai' });
     const swept = host.querySelectorAll('[data-sweep]');

@@ -108,6 +108,8 @@ export function SoFar({
         if (done.includes('profile')) return words(row, 'Checked');
         return passed ? notNow : bar();
       case 'answers':
+        // On its own step, until it's finished, its bar: the step counts them as they're saved.
+        if (index === here && !done.includes('answers')) return bar();
         if (answers > 0) return words(row, `${String(answers)} saved`);
         return passed || done.includes('answers') ? notNow : bar();
       case 'pin':

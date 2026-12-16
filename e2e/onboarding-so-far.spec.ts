@@ -239,6 +239,19 @@ test('on the steps after, it says what each gave as it’s finished, beside each
     .getByText('No sponsorship needed')
     .click();
   await button('Save').click();
+  // Every state of the answers row from here on, and whether it was sweeping in.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(globalThis, { seen });
+    const words = () =>
+      [...document.querySelectorAll('dt')].find((label) => label.textContent === 'Answers')
+        ?.nextElementSibling;
+    new MutationObserver(() => {
+      const row = words();
+      if (row)
+        seen.push(`${row.textContent}|${String(row.querySelector('[data-sweep]') !== null)}`);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   for (const [asked, key, next] of [
     ['And everywhere else?', '1', 'Would you move for a job?'],
     ['Would you move for a job?', '1', 'When could you start?'],
@@ -256,6 +269,10 @@ test('on the steps after, it says what each gave as it’s finished, beside each
   }
   await expect(row(page, 'Answers')).toHaveText('13 saved');
   await expect(row(page, 'Answers').locator('[data-sweep]')).toHaveCount(1);
+  // Its bar until the step is done, then the count: never "Not now", nor a count that's not yet
+  // the step's.
+  const seen = await page.evaluate(() => (globalThis as unknown as { seen: string[] }).seen);
+  expect(new Set(seen)).toEqual(new Set(['Not yet|false', '13 saved|true']));
 
   // Pin it: what came before, settled, and the toolbar to come.
   await button('Continue').click();
