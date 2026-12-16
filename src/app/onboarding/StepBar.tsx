@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { PanelLogo } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import { Segments } from '../../ui/components/Progress';
@@ -16,7 +15,6 @@ export function StepBar({
   step,
   done,
   justFinished = false,
-  news,
   onSkip,
   skipWords = 'Skip setup',
 }: {
@@ -25,8 +23,6 @@ export function StepBar({
   done: readonly string[];
   /** This step was finished on this visit, so its segment plays the fill. */
   justFinished?: boolean;
-  /** News from an earlier step's background work, such as how the resume read went. */
-  news?: ReactNode;
   onSkip: () => void;
   /** The way out's words: "Back to settings" when settings opened the step. */
   skipWords?: string;
@@ -49,7 +45,6 @@ export function StepBar({
         </div>
       </div>
       <div className={styles['end']}>
-        {news}
         <Button variant="link" onPress={onSkip}>
           {skipWords}
         </Button>

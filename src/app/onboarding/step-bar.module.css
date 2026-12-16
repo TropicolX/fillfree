@@ -1,7 +1,7 @@
 /*
  * The bar across onboarding's steps (SPEC 4.1). Where the person is, in words over six segments,
  * sits in the middle column, between two of the same width, so it stays in one place on every step,
- * whatever the step's words or the news beside "skip setup".
+ * whatever the step's words or the way out's.
  */
 
 .bar {
@@ -40,8 +40,6 @@
 }
 
 .end {
-  /* The news beside "skip setup" fits itself to the room this side has (resume-news.module.css). */
-  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-6);
@@ -51,8 +49,8 @@
 }
 
 /*
- * Narrower, the sides of one row get too little room for "skip setup" and its news, so: the logo,
- * the news and "skip setup" on one row, and where the person is across the row under them.
+ * Narrower, the sides of one row get too little room for where the person is between them, so: the
+ * logo and "skip setup" on one row, and where the person is across the row under them.
  */
 @media (width <= 960px) {
   .bar {

@@ -99,8 +99,10 @@ test('the whole flow works with AI turned off, from onboarding to the tracker, a
   await expect(step.getByRole('status')).toContainText(`Found ${found}.`);
   await button('Continue').click();
 
-  // 3. Your AI: none. The bar says how the resume read went, in the same numbers.
-  await expect(page.getByRole('banner').getByRole('status')).toHaveText(`Resume read: ${found}`);
+  // 3. Your AI: none. What setup has so far says how the resume read went, in the same numbers.
+  await expect(page.getByRole('region', { name: 'So far' }).getByRole('status')).toHaveText(
+    `Resume read: ${found}`,
+  );
   await button('Go on without AI').click();
   expect((await storedSetting(page, 'aiConnections')) ?? []).toEqual([]);
 

@@ -100,10 +100,7 @@ test('marks the step on screen when the person comes back to it, though it is fi
   expect(await segments(page)).toEqual(['done', 'done', 'done', 'done', 'current', 'upcoming']);
 });
 
-test('keeps where the person is in one place on every step, with news beside it or none', async ({
-  page,
-  extensionId,
-}) => {
+test('keeps where the person is in one place on every step', async ({ page, extensionId }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
@@ -112,21 +109,7 @@ test('keeps where the person is in one place on every step, with news beside it 
       await at(page, extensionId, step);
       places.push(await segmentsBox(page));
     }
-    // Step 2 with how the resume read went beside "skip setup".
-    await at(page, extensionId, 'resume');
-    await giveResume(page);
-    await page.getByRole('button', { name: 'continue' }).click();
-    const bar = page.getByRole('banner');
-    await expect(bar.getByRole('status')).toHaveText(/^Resume read/);
-    places.push(await segmentsBox(page));
-
     expect(places.every((place) => place.join() === places[0]?.join())).toBe(true);
-    if (width === 1280) {
-      const news = await bar.locator('[data-status]').boundingBox();
-      const skip = await bar.getByRole('button', { name: 'Skip setup' }).boundingBox();
-      expect(news?.x).toBeGreaterThan(places[0]?.[1] ?? 0);
-      expect((news?.x ?? 0) + (news?.width ?? 0)).toBeLessThan(skip?.x ?? 0);
-    }
   }
 });
 
