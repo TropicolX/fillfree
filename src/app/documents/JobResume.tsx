@@ -130,6 +130,8 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
     services;
   const [here, setHere] = useState<Here>();
   const [template, setTemplate] = useState<TemplateId>('plain');
+  /** Whether the pages shown took others' place at a press: another template or profile. */
+  const [swapped, setSwapped] = useState(false);
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
   const changesHeading = useRef<HTMLHeadingElement>(null);
@@ -212,6 +214,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
       showToast({ text: withCode(ERRORS.resumeUnopened) });
       return;
     }
+    setSwapped(true);
     setHere(opened.here);
   };
 
@@ -226,6 +229,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   // Shown at once; where it can't be kept, the one before it comes back, to be chosen again.
   const pickTemplate = (picked: TemplateId) => {
     const before = template;
+    setSwapped(true);
     setTemplate(picked);
     services.keepTemplate(picked).catch((error: unknown) => {
       logger.error('Documents: the chosen template couldn’t be kept', error);
@@ -287,6 +291,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
       <ThisJobsResume
         shown={here}
         template={template}
+        swapped={swapped}
         onTemplate={pickTemplate}
         save={services.save}
         openProfile={services.openProfile}
@@ -308,12 +313,15 @@ function profileHelp({ names, inUse, profile }: Shown) {
 function ThisJobsResume({
   shown: { profile, tailoring, on, faces },
   template,
+  swapped,
   onTemplate,
   save,
   openProfile,
 }: {
   shown: Shown;
   template: TemplateId;
+  /** Whether its pages took others' place at a press. */
+  swapped: boolean;
   onTemplate: (template: TemplateId) => void;
   save: DocumentServices['save'];
   openProfile: DocumentServices['openProfile'];
@@ -340,6 +348,7 @@ function ThisJobsResume({
         onTemplate={onTemplate}
         save={save}
         openProfile={openProfile}
+        swapped={swapped}
       />
     </section>
   );

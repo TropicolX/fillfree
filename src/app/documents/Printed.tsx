@@ -10,17 +10,21 @@ interface PrintedProps extends Downloadable {
   readonly summary: string;
   /** Why there's nothing to download yet, said in the downloads' place until there is. */
   readonly held?: string | undefined;
+  /** What its pages show, so another's are drawn anew in their place rather than changed. */
+  readonly showing?: string;
+  /** Whether they took another's place at a press: they fade in where the others were. */
+  readonly swapped?: boolean;
 }
 
 /**
  * A document as it prints: a line naming it with "Download PDF" and "Download Word" beside it,
  * or why they're not offered yet, and its pages.
  */
-export function Printed({ summary, held, ...file }: PrintedProps) {
+export function Printed({ summary, held, showing, swapped = false, ...file }: PrintedProps) {
   const { making, download } = useDownloads(file);
 
   return (
-    <div className={styles['resume']}>
+    <div className={styles['resume']} data-swapped={swapped ? '' : undefined}>
       <div className={styles['bar']}>
         <p className={styles['summary']}>{summary}</p>
         {held !== undefined ? (
@@ -44,7 +48,7 @@ export function Printed({ summary, held, ...file }: PrintedProps) {
           </div>
         )}
       </div>
-      <Sheets pages={file.pages} faces={file.faces} />
+      <Sheets key={showing} pages={file.pages} faces={file.faces} />
     </div>
   );
 }

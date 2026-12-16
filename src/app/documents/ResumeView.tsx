@@ -137,6 +137,11 @@ interface ResumeViewProps {
   readonly headed?: boolean;
   /** Where it's headed, what goes over the picker in its column: the profile and its jobs. */
   readonly above?: ReactNode;
+  /**
+   * Whether its pages took others' place at a press, another template or profile chosen: they
+   * fade in where the others were. Still as the page opens.
+   */
+  readonly swapped?: boolean;
 }
 
 /**
@@ -155,6 +160,7 @@ export function ResumeView({
   openProfile,
   headed = false,
   above,
+  swapped = false,
 }: ResumeViewProps) {
   const picker = (first?: Page) => (
     <TemplatePicker
@@ -211,9 +217,9 @@ export function ResumeView({
     return (
       <>
         <Controls above={above}>{picker(pages[0])}</Controls>
-        <div className={styles['pages']}>
+        <div className={styles['pages']} data-swapped={swapped ? '' : undefined}>
           {notice}
-          <Sheets pages={pages} faces={faces} />
+          <Sheets key={`${profile.id} ${template}`} pages={pages} faces={faces} />
         </div>
       </>
     );
@@ -231,6 +237,8 @@ export function ResumeView({
         fileName={(kind) => fileNameOf(profile, kind)}
         failures={FAILURES}
         save={save}
+        showing={`${profile.id} ${template}`}
+        swapped={swapped}
       />
     </>
   );
