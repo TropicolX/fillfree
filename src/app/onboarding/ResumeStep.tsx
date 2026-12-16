@@ -182,13 +182,16 @@ const FILLS_AT = [2, 3, 4] as const;
 function FoundFields({ found }: { found: Found }) {
   const { name, role, skills, more } = found;
   const rows: [string, ReactNode][] = [];
-  if (name !== undefined) rows.push(['Name', name]);
-  if (role !== undefined) rows.push(['Role', role]);
+  // Each box's words in a span of their own: an ellipsis is drawn only in a box that clips its
+  // own text, never in the flex row that keeps "and 2 more" beside the skills.
+  const words = (text: string) => <span className={styles['words']}>{text}</span>;
+  if (name !== undefined) rows.push(['Name', words(name)]);
+  if (role !== undefined) rows.push(['Role', words(role)]);
   if (skills.length > 0) {
     rows.push([
       'Skills',
       <>
-        <span className={styles['named']}>{skills.join(', ')}</span>
+        {words(skills.join(', '))}
         {more > 0 && <span className={styles['more']}> and {more} more</span>}
       </>,
     ]);

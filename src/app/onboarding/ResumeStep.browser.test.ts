@@ -76,6 +76,9 @@ const rows = (zone: Element) =>
     row.querySelector('dd')?.textContent,
   ]);
 
+/** The first words drawn in `box`. */
+const textIn = (box: Element) => document.createTreeWalker(box, NodeFilter.SHOW_TEXT).nextNode();
+
 /** The brand's field, drawn while a file is read. */
 const fieldOf = (zone: Element) =>
   zone.querySelector<HTMLElement>(`.${styles['field'] ?? 'field'}`);
@@ -128,6 +131,18 @@ describe('the resume step once a file is read', () => {
     const more = page.getByText('and 2 more').element().getBoundingClientRect();
     const last = boxes.at(-1)?.getBoundingClientRect();
     expect(more.right).toBeLessThanOrEqual((last?.right ?? 0) - 12);
+    // An ellipsis is drawn only by a block box that clips its own words, so the role's and the
+    // skills' words each sit in one, and are cut there.
+    for (const box of boxes.slice(1)) {
+      const cut = textIn(box)?.parentElement;
+      expect(cut?.scrollWidth).toBeGreaterThan(cut?.clientWidth ?? 0);
+      const { display, overflowX, textOverflow } = getComputedStyle(cut ?? box);
+      expect({ display, overflowX, textOverflow }).toEqual({
+        display: 'block',
+        overflowX: 'hidden',
+        textOverflow: 'ellipsis',
+      });
+    }
   });
 
   it('draws the reading field, and what was found, on the page’s ground in dark, not the brand’s white', async () => {

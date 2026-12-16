@@ -340,8 +340,7 @@
   white-space: nowrap;
 }
 
-.value,
-.named {
+.words {
   overflow: hidden;
   text-overflow: ellipsis;
 }
