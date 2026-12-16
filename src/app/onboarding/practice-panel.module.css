@@ -116,14 +116,15 @@
   animation: steps-leave var(--moment-out) ease calc(3 * var(--moment-stagger)) backwards;
 }
 
-/* Back in the flow when the card goes (skipped), fading in. */
+/* Back in the flow when the card goes (skipped), fading in where it was from part of the way, so
+   no frame shows neither. */
 .steps[data-back] {
   animation: steps-back var(--moment-in) ease both;
 }
 
 @keyframes steps-back {
   from {
-    opacity: 0;
+    opacity: var(--arrival-opacity);
   }
 }
 

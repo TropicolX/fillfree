@@ -364,6 +364,7 @@
   --duration-slow: 320ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --arrival-opacity: 0.4; /* what shows where something else just was fades in from here */
 
   /* Onboarding's moments (SPEC 4.1), as its reference times them. */
   --moment-stagger: 100ms; /* between things that arrive one after another */

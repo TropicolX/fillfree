@@ -278,7 +278,7 @@
 }
 
 /* Opened beside the list at a press, it slides in from the right; another job chosen in its place
-   keeps the pane where it is and fades its words in. */
+   keeps the pane where it is and fades its words in, from part of the way so no frame is empty. */
 .detailBeside[data-arrived='opened'] {
   animation: pane-in var(--duration-base) var(--ease-out);
 }
@@ -296,7 +296,7 @@
 
 @keyframes words-in {
   from {
-    opacity: 0;
+    opacity: var(--arrival-opacity);
   }
 }
 
