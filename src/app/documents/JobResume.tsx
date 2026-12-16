@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import type { FacesByTypeface } from '../../documents/templates';
@@ -238,17 +238,8 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
     });
   };
 
-  return (
-    <div className={styles['page']}>
-      {toJob}
-      {named}
-      {typeof here.tailoring === 'string' ? (
-        <p className={styles['said']}>{UNTAILORED[here.tailoring]}</p>
-      ) : (
-        <p className={styles['lead']}>
-          What you choose here makes this job’s resume. Your profile stays as it is.
-        </p>
-      )}
+  const choices = (
+    <>
       {here.names.length > 1 && (
         <div className={styles['choose']}>
           <Select
@@ -288,8 +279,23 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
         ) : (
           <p className={styles['said']}>Your resume already leads with what this job asks.</p>
         ))}
+    </>
+  );
+
+  return (
+    <div className={styles['page']}>
+      {toJob}
+      {named}
+      {typeof here.tailoring === 'string' ? (
+        <p className={styles['said']}>{UNTAILORED[here.tailoring]}</p>
+      ) : (
+        <p className={styles['lead']}>
+          What you choose here makes this job’s resume. Your profile stays as it is.
+        </p>
+      )}
       <ThisJobsResume
         shown={here}
+        chosen={choices}
         template={template}
         swapped={swapped}
         onTemplate={pickTemplate}
@@ -309,9 +315,13 @@ function profileHelp({ names, inUse, profile }: Shown) {
     : `Forms get ${using}.`;
 }
 
-/** The resume the changes in use make, as the Documents page shows a resume. */
+/**
+ * The resume the changes in use make, as the Documents page shows a resume, with what's chosen for
+ * it over the picker: from 1280px, in a column beside its pages.
+ */
 function ThisJobsResume({
   shown: { profile, tailoring, on, faces },
+  chosen,
   template,
   swapped,
   onTemplate,
@@ -319,6 +329,8 @@ function ThisJobsResume({
   openProfile,
 }: {
   shown: Shown;
+  /** The profile, the ask and the changes, over the picker. */
+  chosen: ReactNode;
   template: TemplateId;
   /** Whether its pages took others' place at a press. */
   swapped: boolean;
@@ -336,10 +348,7 @@ function ThisJobsResume({
   );
   const typeset = useResumeSet(resume, faces, template);
   return (
-    <section className={styles['resume']} aria-labelledby="this-jobs-resume">
-      <h2 id="this-jobs-resume" className={styles['heading']}>
-        This job’s resume
-      </h2>
+    <div className={styles['chosen']}>
       <ResumeView
         profile={resume}
         faces={faces}
@@ -348,8 +357,10 @@ function ThisJobsResume({
         onTemplate={onTemplate}
         save={save}
         openProfile={openProfile}
+        above={chosen}
+        title="This job’s resume"
         swapped={swapped}
       />
-    </section>
+    </div>
   );
 }

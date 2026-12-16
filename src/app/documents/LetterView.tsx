@@ -94,7 +94,10 @@ export function LetterView({
   letters: Letters;
   /** The select of profiles, under the lead, where there's more than one. */
   select?: ReactNode;
-  /** The letter as it prints, under it, given its words as they are on the page. */
+  /**
+   * The letter as it prints, given its words as they are on the page: under it, or from 1440px in
+   * a column beside it.
+   */
   printed?: (words: Words) => ReactNode;
   /** Where the job, its posting's words or the profile went while it was open. */
   onGone: () => void;
@@ -284,40 +287,44 @@ export function LetterView({
   return (
     <>
       <p className={styles['lead']}>{leadWords(letter)}</p>
-      {select}
-      {!under && ask}
-      {running === undefined && anyAgain && can.again !== undefined && (
-        <p className={editorStyles['price']}>{againPriceWords(can.again)}</p>
-      )}
-      <WrittenForAnAI planted={letter.planted} />
-      <LetterEditor
-        key={drawn}
-        ref={editor}
-        letter={letter}
-        edit={letters.edit}
-        writing={running !== undefined}
-        rewriting={paragraphs.rewriting}
-        under={(at, words) => {
-          const paragraph = letter.paragraphs[at];
-          return (
-            paragraph !== undefined && (
-              <ParagraphAgain
-                at={at}
-                paragraph={paragraph}
-                words={words}
-                again={paragraphs.agains.get(at)}
-                offer={can.again}
-                onAgain={paragraphs.press}
-                onUndo={paragraphs.undo}
-              />
-            )
-          );
-        }}
-        onType={typed}
-        onWords={setWords}
-      />
-      {under && ask}
-      {printed?.(printing)}
+      <div className={styles['written']}>
+        <div className={styles['controls']}>
+          {select}
+          {!under && ask}
+          {running === undefined && anyAgain && can.again !== undefined && (
+            <p className={editorStyles['price']}>{againPriceWords(can.again)}</p>
+          )}
+          <WrittenForAnAI planted={letter.planted} />
+          <LetterEditor
+            key={drawn}
+            ref={editor}
+            letter={letter}
+            edit={letters.edit}
+            writing={running !== undefined}
+            rewriting={paragraphs.rewriting}
+            under={(at, words) => {
+              const paragraph = letter.paragraphs[at];
+              return (
+                paragraph !== undefined && (
+                  <ParagraphAgain
+                    at={at}
+                    paragraph={paragraph}
+                    words={words}
+                    again={paragraphs.agains.get(at)}
+                    offer={can.again}
+                    onAgain={paragraphs.press}
+                    onUndo={paragraphs.undo}
+                  />
+                )
+              );
+            }}
+            onType={typed}
+            onWords={setWords}
+          />
+          {under && ask}
+        </div>
+        {printed?.(printing)}
+      </div>
       <VisuallyHidden>
         <p role="status">{landed}</p>
       </VisuallyHidden>

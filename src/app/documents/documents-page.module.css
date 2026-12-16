@@ -14,7 +14,9 @@
    the picker's cards at least. The sheet's own edge is the line between the two. With no pages
    (nothing to set, or a template that can't set it), one column at the list's measure. */
 .controls,
-.pages {
+.pages,
+.chosen,
+.written {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -29,6 +31,39 @@
     gap: var(--space-8);
     align-items: start;
     max-width: calc(var(--measure-lead) + var(--space-8) + var(--measure-list));
+  }
+}
+
+/* A job's resume in two parts under its name: what's chosen for it (the profile, the ask, the
+   changes and the picker), then the resume they make, under its title with its line and
+   downloads. From 1280px the resume goes beside what makes it, at the list's measure at most, the
+   column before it as wide as what's left and the side panel's width at least, so the changes
+   read as they do in a narrow place. With nothing to set, one column. */
+@media (width >= 1280px) {
+  .page:has(> .chosen > .controls) {
+    max-width: calc(var(--measure-lead) + var(--space-8) + var(--measure-list));
+  }
+
+  .chosen:has(> .controls) {
+    display: grid;
+    grid-template-columns: minmax(var(--panel-width), 1fr) minmax(0, var(--measure-list));
+    gap: var(--space-8);
+    align-items: start;
+  }
+}
+
+/* A job's letter the same way: the editor and what's over it, then the letter as it prints. The
+   editor keeps the lead's measure to write in, so the two fit beside each other from 1440px. */
+@media (width >= 1440px) {
+  .page:has(> .written > .resume) {
+    max-width: calc(var(--measure-lead) + var(--space-8) + var(--measure-list));
+  }
+
+  .written:has(> .resume) {
+    display: grid;
+    grid-template-columns: minmax(var(--measure-lead), 1fr) minmax(0, var(--measure-list));
+    gap: var(--space-8);
+    align-items: start;
   }
 }
 

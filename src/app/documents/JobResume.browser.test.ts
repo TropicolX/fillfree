@@ -17,6 +17,7 @@ import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { withMotion } from '../../ui/browser-test-motion';
+import shell from '../shell.module.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
 import { NO_LETTERS } from './letters.fixture';
 import { tailorings } from './tailorings';
@@ -183,6 +184,23 @@ async function leads(first: string, then: string) {
 const useIn = (words: string) =>
   page.getByRole('listitem').filter({ hasText: words }).getByText('Use this', { exact: true });
 
+/**
+ * Puts the page shown in the dashboard beside its rail, as it's shown there, so it's as wide as the
+ * window leaves it.
+ */
+function besideTheRail() {
+  const host = document.body.lastElementChild;
+  if (!(host instanceof HTMLElement)) throw new Error('No page shown');
+  host.style.width = '';
+  const frame = document.createElement('div');
+  frame.className = shell['shell'] ?? '';
+  const shown = document.createElement('main');
+  shown.className = shell['headed'] ?? '';
+  shown.append(host);
+  frame.append(document.createElement('div'), shown);
+  document.body.append(frame);
+}
+
 describe('the Documents page for a job', () => {
   it('names the job, and opens on code’s order with each change in use', async () => {
     const { store } = show();
@@ -301,6 +319,39 @@ describe('the Documents page for a job', () => {
     const chosen = sheets();
     expect(chosen).not.toBe(opened);
     expect(getComputedStyle(first.element()).animationName).not.toBe('none');
+  });
+
+  it('puts the resume beside what’s chosen for it from 1280px, and under it below', async () => {
+    await page.viewport(1_280, 900);
+    const first = page.getByRole('group', { name: /^Page 1 of / });
+    const changes = page.getByRole('region', { name: 'Changes' });
+    const templates = page.getByRole('radiogroup', { name: 'Template' });
+    const box = (element: Element) => element.getBoundingClientRect();
+    try {
+      show();
+      besideTheRail();
+      await expect.element(first).toBeVisible();
+      await expect.element(changes).toBeVisible();
+
+      // From the changes' top, under its title and line, beside the changes and the templates.
+      const title = page.getByRole('heading', { name: 'This job’s resume' });
+      expect(box(title.element()).top).toBeLessThanOrEqual(box(changes.element()).top);
+      const sheet = box(first.element());
+      for (const before of [changes, templates]) {
+        expect(sheet.left).toBeGreaterThan(box(before.element()).right);
+      }
+      expect(sheet.width).toBeGreaterThan(540);
+      // The changes as wide as the side panel at least.
+      expect(box(changes.element()).width).toBeGreaterThanOrEqual(380);
+
+      // Under 1280px, the resume after the templates.
+      await page.viewport(1_279, 900);
+      await expect
+        .poll(() => box(first.element()).top)
+        .toBeGreaterThan(box(templates.element()).bottom);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('shows another profile’s resume for the job, and says which forms get', async () => {

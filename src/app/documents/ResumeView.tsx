@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { pagesOf, paperFor, type Page } from '../../documents/pages';
 import type { SetResume } from '../../documents/plain';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
@@ -135,8 +135,13 @@ interface ResumeViewProps {
    * picker in a column of its own and the pages in another.
    */
   readonly headed?: boolean;
-  /** Where it's headed, what goes over the picker in its column: the profile and its jobs. */
+  /**
+   * What goes over the picker in its column: where it's headed, the profile and its jobs; on a
+   * job's page, what's chosen for the job's resume.
+   */
   readonly above?: ReactNode;
+  /** Where it isn't headed, what names the pages, over them in their own column. */
+  readonly title?: string;
   /**
    * Whether its pages took others' place at a press, another template or profile chosen: they
    * fade in where the others were. Still as the page opens.
@@ -147,8 +152,9 @@ interface ResumeViewProps {
 /**
  * A profile as a resume in the template chosen: the picker, the characters its faces lack, a line
  * naming it with "Download PDF" and "Download Word" beside it, and its pages. With nothing to set,
- * a way to the profile instead. Under a page head, the picker and what goes over it make one
- * column and the pages another, which sit beside each other on a wide page.
+ * a way to the profile instead. The picker and what goes over it make one column and the pages
+ * another, which sit beside each other on a wide page: under a page head, the pages alone; on a
+ * job's page, under their title, with the line and its downloads over them.
  */
 export function ResumeView({
   profile,
@@ -160,8 +166,18 @@ export function ResumeView({
   openProfile,
   headed = false,
   above,
+  title,
   swapped = false,
 }: ResumeViewProps) {
+  const titled = useId();
+  const made = (shown: ReactNode) => (
+    <section className={styles['resume']} aria-labelledby={titled}>
+      <h2 id={titled} className={styles['heading']}>
+        {title}
+      </h2>
+      {shown}
+    </section>
+  );
   const picker = (first?: Page) => (
     <TemplatePicker
       chosen={template}
@@ -174,29 +190,45 @@ export function ResumeView({
   // The picker stays, for another template to be chosen.
   if (set === undefined) {
     const failed = (
-      <>
-        {picker()}
-        <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
-      </>
+      <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
     );
-    return headed ? <Controls above={above}>{failed}</Controls> : failed;
+    if (!headed) {
+      return (
+        <>
+          <Controls above={above}>{picker()}</Controls>
+          {made(failed)}
+        </>
+      );
+    }
+    return (
+      <Controls above={above}>
+        {picker()}
+        {failed}
+      </Controls>
+    );
   }
   const { resume, pages, missing } = set;
 
   if (pages.every(isBlank)) {
     if (headed) return above === undefined ? null : <Controls above={above} />;
+    // No picker, as there's nothing to set in one: what's over it, then the way to the profile.
     return (
-      <EmptyState
-        title={<>nothing to show {yet}</>}
-        action={{
-          label: 'open your profile',
-          onPress: () => {
-            openProfile(profile.id);
-          },
-        }}
-      >
-        add your name and what you’ve done to your profile, and your resume shows here.
-      </EmptyState>
+      <>
+        {above}
+        {made(
+          <EmptyState
+            title={<>nothing to show {yet}</>}
+            action={{
+              label: 'open your profile',
+              onPress: () => {
+                openProfile(profile.id);
+              },
+            }}
+          >
+            add your name and what you’ve done to your profile, and your resume shows here.
+          </EmptyState>,
+        )}
+      </>
     );
   }
   const lacking = missing.length > 0 ? lackingWords(missing) : undefined;
@@ -226,20 +258,24 @@ export function ResumeView({
   }
   return (
     <>
-      {picker(pages[0])}
-      {notice}
-      <Printed
-        set={resume}
-        pages={pages}
-        faces={faces}
-        summary={summaryOf(TEMPLATES[template].name, pages)}
-        title={nameOf(profile)}
-        fileName={(kind) => fileNameOf(profile, kind)}
-        failures={FAILURES}
-        save={save}
-        showing={`${profile.id} ${template}`}
-        swapped={swapped}
-      />
+      <Controls above={above}>{picker(pages[0])}</Controls>
+      {made(
+        <>
+          {notice}
+          <Printed
+            set={resume}
+            pages={pages}
+            faces={faces}
+            summary={summaryOf(TEMPLATES[template].name, pages)}
+            title={nameOf(profile)}
+            fileName={(kind) => fileNameOf(profile, kind)}
+            failures={FAILURES}
+            save={save}
+            showing={`${profile.id} ${template}`}
+            swapped={swapped}
+          />
+        </>,
+      )}
     </>
   );
 }

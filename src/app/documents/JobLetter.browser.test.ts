@@ -22,6 +22,7 @@ import { DocumentsPage, type DocumentServices } from './DocumentsPage';
 import { KEEP_AFTER } from './LetterEditor';
 import { letters, type Letters } from './letters';
 import { tailorings } from './tailorings';
+import shell from '../shell.module.css';
 
 /*
  * A job's cover letter page, as someone about to apply reads and changes their letter: an invented
@@ -232,6 +233,23 @@ async function show({
 }
 
 const part = (name: string) => page.getByRole('textbox', { name, exact: true });
+
+/**
+ * Puts the page shown in the dashboard beside its rail, as it's shown there, so it's as wide as the
+ * window leaves it.
+ */
+function besideTheRail() {
+  const host = document.body.lastElementChild;
+  if (!(host instanceof HTMLElement)) throw new Error('No page shown');
+  host.style.width = '';
+  const frame = document.createElement('div');
+  frame.className = shell['shell'] ?? '';
+  const shown = document.createElement('main');
+  shown.className = shell['headed'] ?? '';
+  shown.append(host);
+  frame.append(document.createElement('div'), shown);
+  document.body.append(frame);
+}
 
 /** Keys pressed at the end of a part's words, as someone adding to them does. */
 async function typeAtEnd(name: string, keys: string) {
@@ -576,6 +594,32 @@ describe('a job’s cover letter as it prints', () => {
     if (bytes === undefined) throw new Error('Nothing was saved.');
     const saved = await PDFDocument.load(bytes, { updateMetadata: false });
     expect([saved.getPageCount(), saved.getTitle()]).toEqual([1, TITLE]);
+  });
+
+  it('sits beside the letter as it’s written from 1440px, and under it below', async () => {
+    await page.viewport(1_440, 900);
+    const box = (element: Element) => element.getBoundingClientRect();
+    try {
+      await show({ kept: WRITTEN });
+      besideTheRail();
+      await expect.element(sheets()).toBeVisible();
+
+      // From the letter's top, under its title and line, with room to write in beside it.
+      const title = page.getByRole('heading', { name: 'This job’s cover letter' });
+      expect(box(title.element()).top).toBeLessThan(box(part('Date').element()).top);
+      const printed = box(sheets().element());
+      expect(printed.left).toBeGreaterThan(box(part('Paragraph 1').element()).right);
+      expect(printed.width).toBeGreaterThan(540);
+      expect(box(part('Paragraph 1').element()).width).toBeGreaterThan(400);
+
+      // Under 1440px, after it.
+      await page.viewport(1_439, 900);
+      await expect
+        .poll(() => box(sheets().element()).top)
+        .toBeGreaterThan(box(part('Your name').element()).bottom);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('follows the template their resume is in, and saves its Word file', async () => {
