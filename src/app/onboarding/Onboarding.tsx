@@ -391,14 +391,13 @@ export function Onboarding({
           state={resume}
           onFile={readResume}
           onContinue={goOn}
-          onSkip={
-            forResume
-              ? backFromVisit
-              : () => {
-                  if (visit === undefined) void totals.countOnce('resume skipped');
-                  goOn();
-                }
-          }
+          // On a visit to add a resume, the top bar's way back is the way out without one.
+          {...(!forResume && {
+            onSkip: () => {
+              if (visit === undefined) void totals.countOnce('resume skipped');
+              goOn();
+            },
+          })}
         />
       </StepPage>
     );
