@@ -206,7 +206,7 @@ export function gemini(config: GeminiConfig): Provider {
     const parsed = Answer.safeParse(json);
     if (!parsed.success) throw unknownShape();
     const { text, finished, usage } = read(parsed.data);
-    if (!finished) throw new ProviderError('overloaded', "Gemini's answer didn't finish.");
+    if (!finished) throw new ProviderError('overloaded', 'Gemini’s answer didn’t finish.');
     return { text, model: parsed.data.modelVersion ?? config.model, usage };
   }
 
@@ -237,11 +237,11 @@ export function gemini(config: GeminiConfig): Provider {
       try {
         json = JSON.parse(answer.text);
       } catch {
-        throw new ProviderError('invalid-output', `The answer for ${request.name} wasn't JSON.`);
+        throw new ProviderError('invalid-output', `The answer for ${request.name} wasn’t JSON.`);
       }
       const parsed = request.schema.safeParse(json);
       if (!parsed.success) {
-        throw new ProviderError('invalid-output', `The answer didn't match ${request.name}.`);
+        throw new ProviderError('invalid-output', `The answer didn’t match ${request.name}.`);
       }
       return { value: parsed.data, model: answer.model, usage: answer.usage };
     },

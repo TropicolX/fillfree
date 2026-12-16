@@ -15,7 +15,7 @@ import { readStore } from './storage';
  * Onboarding's AI step (SPEC 4.1, step 2), with OpenRouter connecting in place against a stand-in
  * for openrouter.ai: SPEC 2.3's "free AI in one click". Chromium can't answer its own permission
  * prompt in a test, so this loads a build whose manifest already grants OpenRouter's sites, as the
- * person's "Allow" would. Chrome's built-in AI is a stand-in, in the state each test needs, so its
+ * person's "Allow" would. Chrome’s built-in AI is a stand-in, in the state each test needs, so its
  * card is the same in every run.
  */
 
@@ -33,7 +33,7 @@ const test = base.extend<{ openRouter: MockOpenRouter }>({
 });
 test.use({ grantedSites: OPENROUTER_SITES });
 
-/** What Chrome's built-in AI is like here: none at all, or what its `availability()` says. */
+/** What Chrome’s built-in AI is like here: none at all, or what its `availability()` says. */
 type ChromeAi = 'none' | 'unavailable' | 'downloadable';
 
 async function openAiStep(page: Page, extensionId: string, chromeAi: ChromeAi = 'unavailable') {
@@ -66,7 +66,7 @@ test('offers the ways in, in order, and goes on without an AI', async ({ page, e
     'Your ChatGPT plan',
     'Free AI with OpenRouter',
     'A free Gemini key',
-    "Chrome's built-in AI",
+    'Chrome’s built-in AI',
     'No AI for now',
     // Providers 4 and 5, the grid's last card.
     'More ways',
@@ -111,9 +111,9 @@ test('each way in says what it is and what it costs, in one plain line, and no A
       'Free AI with OpenRouter',
       'Not paying? Free models with a free OpenRouter account. No card needed.',
     ],
-    ['A free Gemini key', "Free from Google. You copy a key from Google's site."],
+    ['A free Gemini key', 'Free from Google. You copy a key from Google’s site.'],
     [
-      "Chrome's built-in AI",
+      'Chrome’s built-in AI',
       'Free, on this computer, for small tasks. Chrome downloads it to this computer once.',
     ],
     ['No AI for now', 'fillfree still fills everything it knows and asks you the rest.'],
@@ -270,7 +270,7 @@ test('says so, with its code, when every free model is busy, and keeps nothing',
   await signInOn(openRouterCard);
 
   await expect(
-    openRouterCard.getByText("OpenRouter's free models are busy right now. Try again in a minute."),
+    openRouterCard.getByText('OpenRouter’s free models are busy right now. Try again in a minute.'),
   ).toBeVisible();
   const report = openRouterCard.getByRole('link', { name: 'Report it' });
   await expect(report.locator('..')).toHaveText('Code E227 · Report it');
@@ -329,7 +329,7 @@ test('stops a sign-in the person leaves, and closes its tab', async ({
   const signIn = await opened;
 
   await expect(openRouterCard).toContainText(
-    "Finish on OpenRouter's page, in the tab fillfree opened.",
+    'Finish on OpenRouter’s page, in the tab fillfree opened.',
   );
   await openRouterCard.getByRole('button', { name: 'stop' }).click();
   await expect.poll(() => signIn.isClosed()).toBe(true);
@@ -605,7 +605,7 @@ test('each card’s button stands at its foot, a row’s on one line, with what�
     'Your ChatGPT plan',
     'Free AI with OpenRouter',
     'A free Gemini key',
-    "Chrome's built-in AI",
+    'Chrome’s built-in AI',
     'No AI for now',
     'More ways',
   ]) {
@@ -663,7 +663,7 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
     'Your ChatGPT plan',
     'Free AI with OpenRouter',
     'A free Gemini key',
-    "Chrome's built-in AI",
+    'Chrome’s built-in AI',
     'More ways',
   ]);
   await different.click();

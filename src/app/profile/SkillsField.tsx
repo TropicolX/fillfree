@@ -73,7 +73,7 @@ export function SkillsField({
           });
         }}
       />
-      <p className={styles['tagsHelp']}>Remove what isn&apos;t yours. fillfree keeps the rest.</p>
+      <p className={styles['tagsHelp']}>Remove what isn’t yours. fillfree keeps the rest.</p>
       {adding !== undefined && (
         <div className={styles['addTag']}>
           <Field

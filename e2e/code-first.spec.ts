@@ -78,7 +78,7 @@ async function everythingSaved(
   openRouter: MockOpenRouter,
   ai: boolean,
 ) {
-  // Chrome's built-in AI can't run here, so its card is the same in every run.
+  // Chrome’s built-in AI can't run here, so its card is the same in every run.
   await page.addInitScript(() => {
     Object.assign(globalThis, {
       LanguageModel: {

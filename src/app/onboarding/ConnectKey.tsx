@@ -53,7 +53,7 @@ export function ConnectKey({
   // A refused key is shown on the key field, where it's fixed; anything else below the form.
   const flow = useConnectFlow(kind, connections, (failure) =>
     failure.kind === 'auth'
-      ? { field: `${name} didn't accept this key. Check that the whole key was copied.` }
+      ? { field: `${name} didn’t accept this key. Check that the whole key was copied.` }
       : { problem: describeError(failure, { kind }) },
   );
 

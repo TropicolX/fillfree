@@ -567,10 +567,10 @@ describe('editing a project, certification, language or link', () => {
 
   it("asks for what a profile can't keep empty, and a link that's a web address", () => {
     expect(checkFix('projects.project-0', { name: ' ' })).toEqual({
-      name: "Write the project's name.",
+      name: 'Write the project’s name.',
     });
     expect(checkFix('certifications.certification-0', { name: '' })).toEqual({
-      name: "Write the certification's name.",
+      name: 'Write the certification’s name.',
     });
     expect(checkFix('languages.language-0', { name: '' })).toEqual({
       name: 'Write the language.',

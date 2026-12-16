@@ -148,7 +148,7 @@ function failureIn(
     return new ProviderError('invalid-output', 'The answer was cut off at the length limit.');
   }
   if (finishReason === 'content_filter') {
-    return new ProviderError('refused', "The provider's content filter stopped the answer.");
+    return new ProviderError('refused', 'The provider’s content filter stopped the answer.');
   }
   return undefined;
 }
@@ -282,11 +282,11 @@ export function openAiCompatible(config: CompatibleConfig): Provider {
       try {
         json = JSON.parse(answer.content);
       } catch {
-        throw new ProviderError('invalid-output', `The answer for ${request.name} wasn't JSON.`);
+        throw new ProviderError('invalid-output', `The answer for ${request.name} wasn’t JSON.`);
       }
       const parsed = request.schema.safeParse(json);
       if (!parsed.success) {
-        throw new ProviderError('invalid-output', `The answer didn't match ${request.name}.`);
+        throw new ProviderError('invalid-output', `The answer didn’t match ${request.name}.`);
       }
       return { value: parsed.data, model: answer.model, usage: answer.usage };
     },

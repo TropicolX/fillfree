@@ -27,7 +27,7 @@ test.use({ grantedSites: OPENROUTER_SITES });
 
 /**
  * Alex Rivera's resume read, OpenRouter connected, and the practice run filled to its why card.
- * Chrome's built-in AI can't run during the AI step, so its card is the same in every run. With
+ * Chrome’s built-in AI can't run during the AI step, so its card is the same in every run. With
  * `onDevice` it's ready from the practice run on, and answers every prompt with those words. One
  * stand-in does both: Playwright doesn't say in which order two would run.
  */

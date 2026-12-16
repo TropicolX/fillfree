@@ -596,7 +596,7 @@ export const ERRORS = {
   pdfUnopened: {
     code: 'E403',
     cause: 'A PDF chosen as the resume wouldn’t open: damaged, locked, or a page in it broken.',
-    words: "fillfree couldn't open that PDF. It may be damaged or locked.",
+    words: 'fillfree couldn’t open that PDF. It may be damaged or locked.',
   },
   pdfNoText: {
     code: 'E404',
@@ -607,23 +607,23 @@ export const ERRORS = {
   wordUnopened: {
     code: 'E405',
     cause: 'A Word file chosen as the resume had no document in it that would open.',
-    words: "fillfree couldn't open that Word file.",
+    words: 'fillfree couldn’t open that Word file.',
   },
   wordDamaged: {
     code: 'E406',
     cause: 'A Word file chosen as the resume opened, but its document couldn’t be read.',
-    words: "fillfree couldn't read that Word file. It may be damaged.",
+    words: 'fillfree couldn’t read that Word file. It may be damaged.',
   },
   resumeMadeNoSense: {
     code: 'E407',
     cause: 'A resume was read, but what was found in it couldn’t be made into a profile.',
-    words: "fillfree couldn't make sense of that resume. Try another file, or type the basics.",
+    words: 'fillfree couldn’t make sense of that resume. Try another file, or type the basics.',
   },
   resumeUnread: {
     code: 'E408',
     cause:
       'Reading a resume failed in a way the other resume codes don’t name: the browser couldn’t hand over the file, or what was read couldn’t be saved.',
-    words: "fillfree couldn't read that file. Try another, or type the basics.",
+    words: 'fillfree couldn’t read that file. Try another, or type the basics.',
   },
   backupMade: {
     code: 'E402',

@@ -10,7 +10,7 @@ import { livesInSettings, secretsKept } from './provider-life';
  * and removed"): connected on its own page, then, in settings, tested, switched away from and back
  * to, and removed with its key. Each provider's API is a stand-in routed in the page, answering in
  * that provider's own shapes, and the build grants their sites up front, as the person's "Allow"
- * would. The ChatGPT plan, Chrome's built-in AI and "Connect with OpenRouter" have ways in of
+ * would. The ChatGPT plan, Chrome’s built-in AI and "Connect with OpenRouter" have ways in of
  * their own, so their lives are in their own specs.
  */
 
@@ -399,7 +399,7 @@ test('a connection’s key is changed in settings: the new one tried in its plac
   const row = page.getByRole('region', { name: 'Your AI' }).getByRole('listitem');
   await row.getByRole('button', { name: 'Test it' }).click();
   await expect(row).toContainText(
-    "OpenRouter didn't accept the key. Check that the whole key was copied, then paste it again with “Change key”.",
+    'OpenRouter didn’t accept the key. Check that the whole key was copied, then paste it again with “Change key”.',
   );
 
   // A key that doesn't work either is said on the field, and the one kept is left alone.
@@ -410,7 +410,7 @@ test('a connection’s key is changed in settings: the new one tried in its plac
   await field.fill('a-key-nobody-takes-not-real');
   await dialog.getByRole('button', { name: 'Test and keep it' }).click();
   await expect(dialog).toContainText(
-    "OpenRouter didn't accept the key. Check that the whole key was copied, then paste it again.",
+    'OpenRouter didn’t accept the key. Check that the whole key was copied, then paste it again.',
   );
 
   // The right one is tried in its place, then kept: the next test goes out with it.

@@ -29,7 +29,7 @@ test.use({ grantedSites: OPENROUTER_SITES, reducedMotion: 'no-preference' });
 const OPENROUTER = 'Free AI with OpenRouter';
 
 async function openAiStep(page: Page, extensionId: string) {
-  // Chrome's built-in AI can't run here, so its card is the same in every run.
+  // Chrome’s built-in AI can't run here, so its card is the same in every run.
   await page.addInitScript(() => {
     Object.assign(globalThis, {
       LanguageModel: {

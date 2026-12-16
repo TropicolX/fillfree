@@ -46,7 +46,7 @@ describe('route', () => {
     expect(chosen(route({}, connected))).toBe('work');
   });
 
-  it("gives a light task to Chrome's built-in AI first, ahead of the default, to save free requests", () => {
+  it('gives a light task to Chrome’s built-in AI first, ahead of the default, to save free requests', () => {
     const connected = [connection('free', 'gemini'), connection('nano', 'chrome-ai', CHROME_AI)];
 
     expect(chosen(route({}, connected, 'free'))).toBe('nano');
@@ -56,7 +56,7 @@ describe('route', () => {
     expect(chosen(route({ inputTokens: 10_000 }, connected, 'free'))).toBe('free');
   });
 
-  it("gives a light task to a light model, such as Chrome's built-in AI", () => {
+  it('gives a light task to a light model, such as Chrome’s built-in AI', () => {
     const connected = [connection('nano', 'chrome-ai', CHROME_AI), connection('free', 'gemini')];
     expect(chosen(route({ strong: false }, connected, 'nano'))).toBe('nano');
   });
@@ -149,7 +149,7 @@ describe('route, while a free allowance is used up', () => {
     );
   });
 
-  it("stands in only a free one that can do the task, not Chrome's built-in AI for a strong one", () => {
+  it('stands in only a free one that can do the task, not Chrome’s built-in AI for a strong one', () => {
     const nano = connection('nano', 'chrome-ai', CHROME_AI);
     const spent = { google: MIDNIGHT_PACIFIC };
 

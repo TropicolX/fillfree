@@ -73,7 +73,7 @@ export class SigningKeys {
       throw errorFromResponse(response.status, body, response.headers);
     }
     const parsed = KeySet.safeParse(await response.json().catch(() => null));
-    if (!parsed.success) throw failed("OpenAI's signing keys couldn't be read.");
+    if (!parsed.success) throw failed('OpenAI’s signing keys couldn’t be read.');
     return parsed.data.keys.filter((key) => key.kty === 'RSA');
   }
 }
@@ -95,7 +95,7 @@ export async function verifyIdToken(
   const key = await keys.find(header.data.kid);
   if (!key) throw failed('The ID token is signed with a key OpenAI does not publish.');
   if (!(await signatureMatches(key, `${headerPart}.${claimsPart}`, signaturePart))) {
-    throw failed("The ID token's signature does not match.");
+    throw failed('The ID token’s signature does not match.');
   }
 
   const claims = Claims.safeParse(decodeJson(claimsPart));

@@ -34,7 +34,7 @@ async function says(page: Page, words: string) {
 
 /** Alex Rivera's resume read, then the AI step, with OpenRouter connected there. */
 async function connectAfterResume(page: Page, extensionId: string) {
-  // Chrome's built-in AI can't run here, so its card is the same in every run.
+  // Chrome’s built-in AI can't run here, so its card is the same in every run.
   await page.addInitScript(() => {
     Object.assign(globalThis, {
       LanguageModel: {
@@ -70,7 +70,7 @@ test('once an AI connects, it fills in what code missed, says so, and marks it t
 
   await connectAfterResume(page, extensionId);
 
-  await says(page, "your AI filled in 1 part of your profile. you'll check it in step 3.");
+  await says(page, 'your AI filled in 1 part of your profile. you’ll check it in step 3.');
   // The resume went once, as marked data.
   expect(openRouter.seen.fillRequests).toHaveLength(1);
   const asked = openRouter.seen.fillRequests[0]?.find(({ role }) => role === 'user')?.content;
@@ -106,6 +106,6 @@ test("says when the AI couldn't read the resume, quietly, and leaves it to try a
 
   await connectAfterResume(page, extensionId);
 
-  await says(page, "your AI couldn't read your resume this time. fillfree will try again later.");
+  await says(page, 'your AI couldn’t read your resume this time. fillfree will try again later.');
   expect(await storedSetting(page, 'resumeImport')).not.toHaveProperty('aiFilledAt');
 });

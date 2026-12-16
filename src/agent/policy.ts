@@ -92,7 +92,7 @@ const onLinkedIn = (address: string) => {
 /** Whether the agent may start on a page: never on LinkedIn, which stays hands-on (SPEC 2.4). */
 export function mayStart(address: string): { ok: true } | { ok: false; why: string } {
   return onLinkedIn(address)
-    ? { ok: false, why: "fillfree's agent doesn't work on LinkedIn: fill it from the side panel." }
+    ? { ok: false, why: 'fillfree’s agent doesn’t work on LinkedIn: fill it from the side panel.' }
     : { ok: true };
 }
 
@@ -116,7 +116,7 @@ export function judged(
 ): Verdict {
   if (action.action === 'ask_user' || action.action === 'stop') return { allow: true };
   if (action.action === 'go_to' && onLinkedIn(action.url)) {
-    return { allow: false, why: "fillfree's agent doesn't go to LinkedIn." };
+    return { allow: false, why: 'fillfree’s agent doesn’t go to LinkedIn.' };
   }
   if (action.action === 'click' && element?.submits === true) {
     if (policy.mode !== 'auto-submit') return { pause: { why: 'ready-to-submit', action } };

@@ -141,7 +141,7 @@ test("says when it couldn't read the resume after the person went on, with a way
   const bar = page.getByRole('banner');
   await expect(bar.getByRole('status')).toHaveText('Reading your resume');
   await releaseReads(page);
-  await expect(bar.getByRole('status')).toHaveText("Couldn't read your resume");
+  await expect(bar.getByRole('status')).toHaveText('Couldn’t read your resume');
   await bar.getByRole('link', { name: 'Try another resume' }).click();
   await expect(page).toHaveURL(/#\/resume$/);
 });

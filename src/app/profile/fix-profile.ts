@@ -104,14 +104,14 @@ const pointsField = (maxItems: number): FixField => ({
  */
 const NAMED: Partial<Record<string, FixField[]>> = {
   projects: [
-    { name: 'name', label: 'Project', max: 200, required: "Write the project's name." },
+    { name: 'name', label: 'Project', max: 200, required: 'Write the project’s name.' },
     { name: 'url', label: 'Link', max: 2048, long: true },
     ...DATES,
     DESCRIPTION,
     pointsField(20),
   ],
   certifications: [
-    { name: 'name', label: 'Certification', max: 200, required: "Write the certification's name." },
+    { name: 'name', label: 'Certification', max: 200, required: 'Write the certification’s name.' },
     { name: 'issuer', label: 'Issuer', max: 200 },
     { name: 'date', label: 'Date', max: 20, kind: 'date' },
     { name: 'credentialId', label: 'Credential ID', max: 200 },

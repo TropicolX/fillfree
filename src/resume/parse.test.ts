@@ -1129,7 +1129,7 @@ describe('finding the name', () => {
     );
 
     expect(profile.contact?.fullName).toBe('Kofi Mensah');
-    expect(unsure).toEqual([{ field: 'contact.fullName', reason: "It wasn't at the top" }]);
+    expect(unsure).toEqual([{ field: 'contact.fullName', reason: 'It wasn’t at the top' }]);
   });
 
   it('skips a document title above the name', () => {
@@ -1146,7 +1146,7 @@ describe('finding the name', () => {
     const { profile, unsure } = parseResume(lines('Senior Product Designer', 'jane@example.com'));
 
     expect(profile.contact?.fullName).toBe('Senior Product Designer');
-    expect(unsure).toEqual([{ field: 'contact.fullName', reason: "It wasn't set as a heading" }]);
+    expect(unsure).toEqual([{ field: 'contact.fullName', reason: 'It wasn’t set as a heading' }]);
   });
 
   it('never takes a role set as a heading for the name', () => {

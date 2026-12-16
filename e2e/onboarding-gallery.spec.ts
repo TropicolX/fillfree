@@ -72,7 +72,7 @@ for (const theme of ['light', 'dark'] as const) {
     await mkdir(dir, { recursive: true });
     await page.emulateMedia({ colorScheme: theme });
     await page.addInitScript(() => {
-      // Chrome's built-in AI can't run here, so its card is the same in every run.
+      // Chrome’s built-in AI can't run here, so its card is the same in every run.
       Object.assign(globalThis, {
         LanguageModel: {
           availability: () => Promise.resolve('unavailable'),

@@ -115,7 +115,7 @@ describe('settings’ “Change key”', () => {
     await expect
       .element(field())
       .toHaveAccessibleDescription(
-        "OpenAI didn't accept the key. Check that the whole key was copied, then paste it again.",
+        'OpenAI didn’t accept the key. Check that the whole key was copied, then paste it again.',
       );
     // About what they typed: no code, and nothing to report.
     expect(dialog().getByRole('link', { name: 'Report it' }).elements()).toHaveLength(0);
@@ -135,7 +135,7 @@ describe('settings’ “Change key”', () => {
     await expect
       .element(dialog().getByRole('alert'))
       .toHaveTextContent(
-        "Gemini is busy right now. This is on Gemini's side. Try again in a few minutes.",
+        'Gemini is busy right now. This is on Gemini’s side. Try again in a few minutes.',
       );
     await expectReportIt('E208', 'settings');
   });

@@ -177,7 +177,7 @@ describe('what the panel says of the agent’s run', () => {
       code: 'E204',
     });
     expect(failedSaid(new ProviderError('network', 'Offline.'), anthropic)).toEqual({
-      words: "fillfree couldn't reach Anthropic. Check your internet connection, then try again.",
+      words: 'fillfree couldn’t reach Anthropic. Check your internet connection, then try again.',
       code: 'E210',
     });
     // Anything else that ended it is the run's own, and so is an AI failing before it was known.

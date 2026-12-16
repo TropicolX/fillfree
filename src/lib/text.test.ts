@@ -11,7 +11,7 @@ describe('a line with a capital at its start', () => {
   });
 
   it('keeps fillfree lowercase, as it always is', () => {
-    expect(capitalized("fillfree couldn't reach Ollama")).toBe("fillfree couldn't reach Ollama");
+    expect(capitalized('fillfree couldn’t reach Ollama')).toBe('fillfree couldn’t reach Ollama');
   });
 });
 

@@ -24,8 +24,8 @@ const CHOOSING = (
     <strong>Paying for ChatGPT?</strong> Use the Plus or Pro plan you already have.
   </>
 );
-const SIGNING_IN = "Finish signing in on OpenAI's page, in the tab fillfree opened.";
-const checking = (who: string) => `Signed in as ${who}. Checking your plan's models.`;
+const SIGNING_IN = 'Finish signing in on OpenAI’s page, in the tab fillfree opened.';
+const checking = (who: string) => `Signed in as ${who}. Checking your plan’s models.`;
 
 /** What went wrong, in the person's words, or nothing when they stopped it themselves. */
 function outcomeOf(error: unknown): Outcome | undefined {
@@ -181,15 +181,15 @@ export function ChatGptCard({
       {card}
       {/* Outside the card, so it stays open if the plan connects while the person reads it. */}
       <Dialog
-        title="You're using your ChatGPT plan"
+        title="You’re using your ChatGPT plan"
         mark={<ChatGptLogo className={styles['mark']} />}
         isOpen={welcome}
         onOpenChange={setWelcome}
         dismissable={false}
       >
         <p>
-          fillfree&apos;s AI requests now use your ChatGPT plan. You can see and manage that usage
-          in your ChatGPT settings.
+          fillfree’s AI requests now use your ChatGPT plan. You can see and manage that usage in
+          your ChatGPT settings.
         </p>
         <OverlayActions>
           <Button

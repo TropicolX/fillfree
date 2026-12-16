@@ -22,7 +22,7 @@ const CHOOSING = (
     <strong>Not paying?</strong> {LINE}
   </>
 );
-const SIGNING_IN = "Finish on OpenRouter's page, in the tab fillfree opened.";
+const SIGNING_IN = 'Finish on OpenRouter’s page, in the tab fillfree opened.';
 const CHECKING = 'Signed in. Checking a free model.';
 
 /** When OpenRouter's free requests come back: midnight UTC, in the person's own time. */
@@ -83,8 +83,8 @@ const dataNote = (
     Free models may keep what you send.{' '}
     <MoreInfo label="How this works">
       OpenRouter passes free requests to the AI companies your OpenRouter privacy settings allow,
-      and some of them keep what they&apos;re sent, or learn from it. fillfree sends your AI only
-      what a question needs.
+      and some of them keep what they’re sent, or learn from it. fillfree sends your AI only what a
+      question needs.
     </MoreInfo>
   </>
 );

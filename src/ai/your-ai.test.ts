@@ -130,7 +130,7 @@ describe("running a task on the person's AI", () => {
   });
 });
 
-describe("Chrome's built-in AI beside the person's AI", () => {
+describe("Chrome’s built-in AI beside the person's AI", () => {
   /** A light task, as the why card's draft is. */
   const light: Task<string> = { ...task, name: 'why draft', needs: { inputTokens: 800 } };
   const free = connection(FREE_CONNECTION_ID, 'openrouter');

@@ -40,7 +40,7 @@ export class ImportError extends Error {
  * `importData` has; this is for saying what a file is before anything is replaced.
  */
 export async function readBackup(file: Blob): Promise<ExportFile> {
-  const notOne = () => new ImportError('not-fillfree', "This file isn't a fillfree export.");
+  const notOne = () => new ImportError('not-fillfree', 'This file isn’t a fillfree export.');
   let contents: unknown;
   try {
     contents = JSON.parse(await file.text());
@@ -107,7 +107,7 @@ export async function importData(
   { migrations = MIGRATIONS }: { migrations?: readonly Migration[] } = {},
 ): Promise<Record<string, number>> {
   const parsed = ExportFile.safeParse(input);
-  if (!parsed.success) throw new ImportError('not-fillfree', "This file isn't a fillfree export.");
+  if (!parsed.success) throw new ImportError('not-fillfree', 'This file isn’t a fillfree export.');
   const file = parsed.data;
   if (file.schemaVersion > (migrations.at(-1)?.version ?? 0)) {
     throw new ImportError(
@@ -139,7 +139,7 @@ async function migrateRows(
       const known = new Set(scratch.tables.map((table) => table.name));
       const unknown = Object.keys(file.tables).filter((table) => !known.has(table));
       if (unknown.length > 0)
-        throw invalid(`it has data fillfree doesn't know (${unknown.join(', ')})`);
+        throw invalid(`it has data fillfree doesn’t know (${unknown.join(', ')})`);
       await scratch.transaction('rw', scratch.tables, async () => {
         for (const table of scratch.tables) await table.bulkPut(file.tables[table.name] ?? []);
       });
@@ -153,14 +153,14 @@ async function migrateRows(
       const rows: Record<string, unknown[]> = {};
       for (const table of upgraded.tables) {
         const schema = ROW_SCHEMAS[table.name];
-        if (!schema) throw invalid(`fillfree can't check the ${table.name} data`);
+        if (!schema) throw invalid(`fillfree can’t check the ${table.name} data`);
         // Opening the scratch database here runs the real upgrades on the imported rows.
         const all: unknown[] = await table.toArray();
         const results = all.map((row) => schema.safeParse(row));
         const bad = results.filter((result) => !result.success);
         if (bad[0] && !DROP_INVALID_ROWS.has(table.name)) {
           const first = bad[0].error.issues[0]?.message ?? 'unreadable';
-          throw invalid(`${bad.length} ${table.name} records aren't valid. The first: ${first}`);
+          throw invalid(`${bad.length} ${table.name} records aren’t valid. The first: ${first}`);
         }
         rows[table.name] = results.flatMap((result) => (result.success ? [result.data] : []));
       }
@@ -168,7 +168,7 @@ async function migrateRows(
     } catch (error) {
       throw error instanceof ImportError
         ? error
-        : invalid("its data couldn't be brought up to date");
+        : invalid('its data couldn’t be brought up to date');
     } finally {
       upgraded.close();
     }
@@ -180,6 +180,6 @@ async function migrateRows(
 function invalid(detail: string): ImportError {
   return new ImportError(
     'invalid',
-    `fillfree can't import this file: ${detail}. Nothing was changed.`,
+    `fillfree can’t import this file: ${detail}. Nothing was changed.`,
   );
 }

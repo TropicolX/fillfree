@@ -674,7 +674,7 @@ export function Onboarding({
         <PanelLogo />
       </header>
       <main className={styles['panel']}>
-        <h1 className={styles['title']}>This step isn&apos;t here.</h1>
+        <h1 className={styles['title']}>This step isn’t here.</h1>
         <p className={styles['lead']}>
           The address may be from an older fillfree. The dashboard has everything.
         </p>

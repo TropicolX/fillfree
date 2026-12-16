@@ -132,7 +132,7 @@ export function readCallback(address: string, pending: PendingSignIn): Callback 
   if (params.get('state') !== pending.state) throw failed('The answer is for another sign-in.');
   const error = params.get('error');
   if (error === 'access_denied') {
-    throw new SignInError('denied', "The person declined on OpenAI's page.");
+    throw new SignInError('denied', 'The person declined on OpenAI’s page.');
   }
   if (error !== null) throw failed(`OpenAI answered with ${error}.`);
   const code = params.get('code');
@@ -141,7 +141,7 @@ export function readCallback(address: string, pending: PendingSignIn): Callback 
   const issued = params.get('client_id');
   let clientId: string;
   if (pending.clientId === undefined) {
-    if (!issued || issued === REGISTRATION_CLIENT) throw failed("The registration didn't finish.");
+    if (!issued || issued === REGISTRATION_CLIENT) throw failed('The registration didn’t finish.');
     clientId = issued;
   } else {
     if (issued !== null && issued !== pending.clientId) {

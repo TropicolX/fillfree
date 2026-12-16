@@ -83,8 +83,8 @@ export function readOpenRouterCallback(address: string, pending: PendingOpenRout
   // OpenRouter leaves the state off when the person declines, so a missing one is no mismatch yet.
   if (state !== null && state !== pending.state) throw failed('The answer is for another sign-in.');
   const code = params.get('code');
-  if (!code) throw new OpenRouterSignInError('denied', "The person declined on OpenRouter's page.");
-  if (state === null) throw failed("The answer has a code but not this sign-in's state.");
+  if (!code) throw new OpenRouterSignInError('denied', 'The person declined on OpenRouter’s page.');
+  if (state === null) throw failed('The answer has a code but not this sign-in’s state.');
   return code;
 }
 

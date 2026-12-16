@@ -101,7 +101,7 @@ export function finished(
   if (response.status === 'incomplete') {
     const reason = response.incomplete_details?.reason;
     if (reason === 'content_filter') {
-      throw new ProviderError('refused', "OpenAI's content filter stopped the answer.");
+      throw new ProviderError('refused', 'OpenAI’s content filter stopped the answer.');
     }
     throw new ProviderError(
       'invalid-output',
@@ -111,7 +111,7 @@ export function finished(
     );
   }
   if (response.status !== 'completed') {
-    throw new ProviderError('overloaded', `The answer didn't finish (${response.status}).`);
+    throw new ProviderError('overloaded', `The answer didn’t finish (${response.status}).`);
   }
   const parts = (response.output ?? []).flatMap((item) => item.content ?? []);
   if (parts.some((part) => part.type === 'refusal')) {
@@ -204,11 +204,11 @@ export function valueFrom<T>(
   try {
     json = JSON.parse(text);
   } catch {
-    throw new ProviderError('invalid-output', `The answer for ${name} wasn't JSON.`);
+    throw new ProviderError('invalid-output', `The answer for ${name} wasn’t JSON.`);
   }
   const parsed = schema.safeParse(json);
   if (!parsed.success) {
-    throw new ProviderError('invalid-output', `The answer didn't match ${name}.`);
+    throw new ProviderError('invalid-output', `The answer didn’t match ${name}.`);
   }
   return parsed.data;
 }

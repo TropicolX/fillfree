@@ -18,7 +18,7 @@ export class RefusedBackup extends Error {
 
 /** What the person is told when a backup can't be restored, in fillfree's voice. */
 const REFUSED: Record<ImportError['problem'], { words: string; code?: string }> = {
-  'not-fillfree': { words: "that file isn't a fillfree backup. nothing changed." },
+  'not-fillfree': { words: 'that file isn’t a fillfree backup. nothing changed.' },
   newer: { words: 'that backup comes from a newer fillfree. update fillfree, then try again.' },
   invalid: { ...ERRORS.backupRead, words: ERRORS.backupRead.words.toLowerCase() },
 };

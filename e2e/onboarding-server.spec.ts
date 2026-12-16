@@ -111,7 +111,7 @@ test("says when nothing answers at the address: Ollama isn't running", async ({
   await page.getByRole('button', { name: 'Find its models' }).click();
 
   await expect(page.getByRole('alert')).toContainText(
-    "fillfree couldn't reach Ollama at localhost:11434",
+    'fillfree couldn’t reach Ollama at localhost:11434',
   );
   await expect(page.getByRole('alert')).toContainText('Check that Ollama is running');
 });

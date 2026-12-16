@@ -61,7 +61,7 @@ function patternOf(address: string): string {
 export class SiteAccessDenied extends Error {
   override name = 'SiteAccessDenied';
   constructor(readonly sites: readonly string[]) {
-    super(`fillfree wasn't allowed on ${sites.join(', ')}.`);
+    super(`fillfree wasn’t allowed on ${sites.join(', ')}.`);
   }
 }
 

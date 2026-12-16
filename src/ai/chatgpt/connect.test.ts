@@ -126,7 +126,7 @@ describe('connecting a ChatGPT plan', () => {
 
   it("lists nothing when the sign-in doesn't finish", async () => {
     const { happened, saved, fetch, account, connections } = setUp(['gpt-sol'], {}, () =>
-      Promise.reject(new SignInError('denied', "The person declined on OpenAI's page.")),
+      Promise.reject(new SignInError('denied', 'The person declined on OpenAI’s page.')),
     );
 
     await expect(connectChatGpt(account, { connections, fetch })).rejects.toMatchObject({

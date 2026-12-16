@@ -82,7 +82,7 @@ test('says "got it. keep going." as a file lands, and reads it on this device wh
     .first()
     .setInputFiles('src/resume/fixtures/alex-rivera.pdf');
   const said = page.getByRole('main').getByRole('status');
-  await expect(said).toHaveText("Got it. Keep going. It'll be ready by the next step.");
+  await expect(said).toHaveText('Got it. Keep going. It’ll be ready by the next step.');
   // A resume is in, so the way to make one goes as it lands, before it's read.
   await expect(page.getByText(/^No resume\?/)).toHaveCount(0);
   // Nothing to watch: the way on is there at once, and there's no spinner.
@@ -173,7 +173,7 @@ test('gives a PDF it couldn’t open its code, and a way to report it on the das
     });
 
   await expect(page.getByRole('status')).toHaveText(
-    "fillfree couldn't open that PDF. It may be damaged or locked.",
+    'fillfree couldn’t open that PDF. It may be damaged or locked.',
   );
   const report = page.getByRole('link', { name: 'Report it' });
   await expect(report.locator('..')).toHaveText('Code E403 · Report it');

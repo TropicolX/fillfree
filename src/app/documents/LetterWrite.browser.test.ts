@@ -350,7 +350,7 @@ describe('their AI writing a job’s cover letter', () => {
     await typeAtEnd('Paragraph 1', 'I plan routes.');
     await userEvent.click(writeButton('Write my cover letter'));
     await expect
-      .element(page.getByText(/^Anthropic couldn't handle that request\./u))
+      .element(page.getByText(/^Anthropic couldn’t handle that request\./u))
       .toBeVisible();
     await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
     expect(logged).toContainEqual({
@@ -782,7 +782,7 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
     });
     await userEvent.click(paragraphAgain(2));
     await expect
-      .element(page.getByText(/^Anthropic couldn't handle that request\./u))
+      .element(page.getByText(/^Anthropic couldn’t handle that request\./u))
       .toBeVisible();
     await expect.element(part('Paragraph 2')).not.toHaveAttribute('readonly');
     expect(logged).toContainEqual({

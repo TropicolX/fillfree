@@ -17,7 +17,7 @@ import { ChromeAiCard } from './ChromeAiCard';
 import { useEnterToContinue } from './enter';
 import { OpenRouterCard } from './OpenRouterCard';
 
-const CHROME = "Chrome's built-in AI";
+const CHROME = 'Chrome’s built-in AI';
 
 /** Whether a connection has a card of its own among the four, rather than one after them. */
 const hasItsOwnCard = ({ id, kind }: Connection) =>
@@ -59,8 +59,8 @@ function readWords(read: AiRead): string {
       return read.filled === 0
         ? 'Your AI read your resume. There was nothing more to fill in.'
         : read.filled === 1
-          ? "Your AI filled in 1 part of your profile. You'll check it in step 3."
-          : `Your AI filled in ${String(read.filled)} parts of your profile. You'll check them in step 3.`;
+          ? 'Your AI filled in 1 part of your profile. You’ll check it in step 3.'
+          : `Your AI filled in ${String(read.filled)} parts of your profile. You’ll check them in step 3.`;
     case 'failed': {
       const { title, body } = RESUME_UNREAD;
       return `${title}. ${body}`;
@@ -204,7 +204,7 @@ export function AiStep({
       card: (
         <ConnectCard
           title="A free Gemini key"
-          line="Free from Google. You copy a key from Google's site."
+          line="Free from Google. You copy a key from Google’s site."
           look={has('gemini') ? 'connected' : 'open'}
           inUse="with your key"
           celebrate={fresh.includes('gemini')}
@@ -237,7 +237,7 @@ export function AiStep({
           onConnected={(connection) => {
             connectedHere(
               connection,
-              "Chrome's built-in AI connected. fillfree gives it small tasks.",
+              'Chrome’s built-in AI connected. fillfree gives it small tasks.',
             );
           }}
         />

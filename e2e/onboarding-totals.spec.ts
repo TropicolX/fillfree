@@ -8,7 +8,7 @@ import { countsToday as today, readStore } from './storage';
  * the kind of AI connected, each counted once however often it happens, and nothing on a visit.
  */
 
-/** Chrome's built-in AI, ready on this computer, so the AI step can connect it. */
+/** Chrome’s built-in AI, ready on this computer, so the AI step can connect it. */
 const chromeAiReady = (page: Page) =>
   page.addInitScript(() => {
     const session = {
@@ -54,7 +54,7 @@ test('setup counts each step reached and finished once, the resume read and the 
   await expect(page).toHaveURL(/#\/resume$/);
   await page.goForward();
   await page
-    .getByRole('group', { name: "Chrome's built-in AI" })
+    .getByRole('group', { name: 'Chrome’s built-in AI' })
     .getByRole('button', { name: 'Use it' })
     .click();
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeFocused();
@@ -112,7 +112,7 @@ test('setup counts a resume it couldn’t read and the step skipped, and an AI c
   // the AI connected: the step is kept as finished, and a second later there's still no count.
   await page.goto(`${onboarding}?from=settings#/ai`);
   await page
-    .getByRole('group', { name: "Chrome's built-in AI" })
+    .getByRole('group', { name: 'Chrome’s built-in AI' })
     .getByRole('button', { name: 'Use it' })
     .click();
   await expect

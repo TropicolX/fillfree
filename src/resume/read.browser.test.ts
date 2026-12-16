@@ -341,7 +341,7 @@ describe('reading a PDF resume, band by band', () => {
 
     await expect(readPdf(new Uint8Array(), brokenPage)).rejects.toMatchObject({
       problem: 'unreadable',
-      message: "fillfree couldn't open that PDF. It may be damaged or locked.",
+      message: 'fillfree couldn’t open that PDF. It may be damaged or locked.',
       code: 'E403',
     });
   });

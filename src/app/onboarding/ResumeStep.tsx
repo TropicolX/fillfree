@@ -149,19 +149,19 @@ const checkIcon = (
 /** What the step says under the file, as the read goes: its first words in bold, then the rest. */
 function messageOf(state: Exclude<ResumeState, { status: 'empty' }>): [string, string] {
   if (state.status === 'reading')
-    return ['Got it.', "Keep going. It'll be ready by the next step."];
+    return ['Got it.', 'Keep going. It’ll be ready by the next step.'];
   if (state.status === 'error') return ['', state.message];
   const counts = countsOf(state.summary.counts);
   return counts === ''
-    ? ['Read.', "You'll check what it found in step 3."]
-    : ['Read.', `Found ${counts}. You'll check them in step 3.`];
+    ? ['Read.', 'You’ll check what it found in step 3.']
+    : ['Read.', `Found ${counts}. You’ll check them in step 3.`];
 }
 
 /** Beside the file's size. "Read." is the message's own first word, so this doesn't say it too. */
 const metaOf = {
   reading: 'Reading it on this device',
   read: 'on this device',
-  error: "Couldn't read it",
+  error: 'Couldn’t read it',
 } as const;
 
 /**

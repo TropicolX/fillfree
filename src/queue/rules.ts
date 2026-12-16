@@ -7,7 +7,7 @@ import { mayStart } from '../agent/policy';
 
 /** Why a job can't be queued, as the queue's screens say it. */
 const ON_LINKEDIN =
-  "LinkedIn jobs can't be queued. They stay hands-on: open the job and fill it from the side panel.";
+  'LinkedIn jobs can’t be queued. They stay hands-on: open the job and fill it from the side panel.';
 
 /** Whether a job's application page can go in the queue, and why not where it can't. */
 export function queueable(address: string): { ok: true } | { ok: false; why: string } {

@@ -65,16 +65,16 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await openGallery(page, extensionId, theme);
     const cards = page.getByRole('region', { name: 'Connect cards' });
-    const unavailable = card(cards, "Chrome's built-in AI");
+    const unavailable = card(cards, 'Chrome’s built-in AI');
 
     await expect(unavailable).toContainText(
-      "This computer can't run it. fillfree checked for you.",
+      'This computer can’t run it. fillfree checked for you.',
     );
     await expect(unavailable.getByRole('button')).toHaveCount(0);
     expect((await style(unavailable)).edgeStyle).toBe('dashed');
     const behind = await pageFill(unavailable);
     const title = await style(unavailable.getByRole('heading'));
-    const line = await style(unavailable.getByText(/^This computer can't run it/));
+    const line = await style(unavailable.getByText(/^This computer can’t run it/));
     expect(contrast(title.color, behind), 'title').toBeGreaterThanOrEqual(4.5);
     expect(contrast(line.color, behind), 'line').toBeGreaterThanOrEqual(4.5);
   });

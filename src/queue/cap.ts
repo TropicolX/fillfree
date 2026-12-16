@@ -34,7 +34,7 @@ export function pressUnderCap(
       .filter((item) => item.id !== id && item.state !== 'ended' && (item.pressedAt ?? -1) >= since)
       .count();
     if (sent + underWay >= cap) {
-      throw new AtCap(`Today's limit of ${String(cap)} applications sent is reached.`);
+      throw new AtCap(`Today’s limit of ${String(cap)} applications sent is reached.`);
     }
     await new QueueRepository(db).learned(id, { pressedAt: at });
   });

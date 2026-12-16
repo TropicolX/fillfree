@@ -44,11 +44,11 @@ const NOT_ERRORS = new Map([
     ', … didn’t go through',
   ].map((record) => [record, 'Settings’ Usage list, a record of what happened'] as const),
   [
-    "… didn't accept this key. Check that the whole key was copied.",
+    '… didn’t accept this key. Check that the whole key was copied.',
     'a key refused on the field it was typed in asks them to change what they typed',
   ],
   [
-    "This computer can't run it. fillfree checked for you.",
+    'This computer can’t run it. fillfree checked for you.',
     'Chrome’s card on the AI step, saying the computer can’t run it before anything was asked of it',
   ],
   ['Add what wasn’t found', 'the profile step’s way to add what the resume didn’t have'],
@@ -61,12 +61,12 @@ const NOT_ERRORS = new Map([
     'says what a job saved from its page didn’t show (the side panel’s saved job); it was saved',
   ],
   [
-    "Couldn't read your resume",
+    'Couldn’t read your resume',
     'the top bar’s line on the steps after the resume, a way back to where the error shows with its code',
   ],
-  ["Couldn't read that file", 'the same line as it shows, before its link back to the resume step'],
+  ['Couldn’t read that file', 'the same line as it shows, before its link back to the resume step'],
   [
-    "Couldn't read it",
+    'Couldn’t read it',
     'the resume step’s note beside the file’s size, over the error and its code',
   ],
   [
@@ -161,10 +161,10 @@ const NOT_ERRORS = new Map([
     'a sample question, as a form asks it',
   ],
   [
-    "LinkedIn jobs can't be queued. They stay hands-on: open the job and fill it from the side panel.",
+    'LinkedIn jobs can’t be queued. They stay hands-on: open the job and fill it from the side panel.',
     'why a LinkedIn job stays out of the queue: a rule, said before anything is tried',
   ],
-  ...["It wasn't at the top", "It wasn't set as a heading"].map(
+  ...['It wasn’t at the top', 'It wasn’t set as a heading'].map(
     (doubt) =>
       [doubt, 'why fillfree isn’t sure of the name on a resume, for them to check'] as const,
   ),
