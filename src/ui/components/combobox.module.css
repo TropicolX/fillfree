@@ -57,3 +57,8 @@
   color: var(--panel-muted);
   font: var(--type-body);
 }
+
+/* Invalid, the ring stays outside, so the error's edge still shows while it has focus. */
+.box[data-invalid]:focus-within {
+  outline-offset: var(--focus-offset);
+}

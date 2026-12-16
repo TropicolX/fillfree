@@ -109,3 +109,8 @@
   fill: none;
   stroke: currentcolor;
 }
+
+/* Invalid, the ring stays outside, so the error's edge still shows while the box has focus. */
+.input[data-invalid][data-focused] {
+  outline-offset: var(--focus-offset);
+}

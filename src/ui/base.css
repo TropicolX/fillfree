@@ -56,9 +56,11 @@
 }
 
 /* A brand ground (data-surface="brand") turns every ring inside it yellow: cobalt on cobalt can't be
-   seen. */
+   seen. A box to type in keeps its ring outside there, on the ground, as yellow against the box's
+   white can't be seen either. */
 :where([data-surface='brand']) {
   --focus: var(--focus-on-brand);
+  --focus-offset-field: var(--focus-offset);
 }
 
 /* An inverse surface (a toast: ink in light, near-white in dark) takes the ring that shows on it. */

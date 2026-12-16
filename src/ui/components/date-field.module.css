@@ -32,3 +32,8 @@
   gap: var(--space-3);
   align-items: center;
 }
+
+/* Invalid, the ring stays outside, so the error's edge still shows while it has focus. */
+.date[aria-invalid='true']:focus-visible {
+  outline-offset: var(--focus-offset);
+}
