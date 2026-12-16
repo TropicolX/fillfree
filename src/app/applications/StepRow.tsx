@@ -42,7 +42,7 @@ export function StepRow({
   const day = dueOf(step, now);
   const ticked = held || step.doneAt !== undefined;
   return (
-    <li data-step={step.id} className={styles['step']}>
+    <li data-step={step.id} data-glide={step.id} className={styles['step']}>
       <Checkbox
         long
         isSelected={ticked}
@@ -103,7 +103,7 @@ export function StepEdit({
     };
   }, []);
   return (
-    <li data-step={id} data-editing className={styles['editing']}>
+    <li data-step={id} data-editing data-glide={id} className={styles['editing']}>
       <form
         ref={form}
         className={styles['adding']}
