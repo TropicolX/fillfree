@@ -9,6 +9,7 @@ import {
   type ContactDraft,
   type ContactErrors,
 } from './contact-details';
+import { Address } from '../../ui/components/Whole';
 import { EditMenu } from './EditMenu';
 import { WriteToThem } from './WriteToThem';
 import type { WritingToThem } from './writing-to-them';
@@ -55,7 +56,7 @@ export function ContactRow({
           <span className={styles['reach']}>
             {contact.email !== undefined && (
               <ButtonLink variant="link" href={`mailto:${contact.email}`}>
-                {contact.email}
+                <Address>{contact.email}</Address>
               </ButtonLink>
             )}
             {contact.phone !== undefined &&
@@ -69,7 +70,7 @@ export function ContactRow({
               ))}
             {contact.link !== undefined && (
               <ButtonLink variant="link" href={contact.link} target="_blank" rel="noreferrer">
-                {shownAddress(contact.link)}
+                <Address>{shownAddress(contact.link)}</Address>
               </ButtonLink>
             )}
           </span>

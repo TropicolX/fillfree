@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { splitAtHyphens } from '../src/ui/components/whole.fixture';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { EMPLOYER_FORM, panelBeside, siteSaw } from './sites';
@@ -58,6 +59,29 @@ test('asks to be allowed on an employer’s site at the icon’s press, and read
   await expect(job.getByLabel('First name')).toHaveValue('Alex');
   await expect(job.getByLabel('Email')).toHaveValue('alex.rivera@example.com');
   expect((await siteSaw(job)).submissions).toBe(0);
+});
+
+test('the site it asks about breaks at a dot, never inside a name joined by hyphens, at any panel width', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  const { panel } = await panelBeside(context, extensionId, EMPLOYER_FORM);
+  await expect(panel.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+
+  await pressIcon(context, extensionId, EMPLOYER_FORM.address);
+
+  await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
+  await panel.evaluate(() => document.fonts.ready);
+  const split: string[] = [];
+  for (let width = 320; width <= 600; width += 2) {
+    await panel.setViewportSize({ width, height: 900 });
+    const words = await panel.evaluate(splitAtHyphens, undefined);
+    split.push(...words.map((word) => `${word} at ${String(width)}px`));
+  }
+  expect(split).toEqual([]);
 });
 
 test('closes the open panel at the icon’s press beside a page with no form, as before', async ({
