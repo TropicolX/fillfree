@@ -18,9 +18,11 @@ const card = (id: string, due: Card['due']): Card => ({
 
 const step = (id: string, words: string, due: string, at = 1) => ({ id, words, due, at });
 
+/** An application at `stage`, sent where `sent`. */
+const at = (stage: Card['stage'], sent = false) => ({ stage, day: { sent, at: NOW } });
+
 describe('the Applications head’s words', () => {
   it('counts what’s in play, from Applied to Offer, whatever was sent this week', () => {
-    const at = (stage: Card['stage']) => ({ stage });
     expect(
       countedOf([
         at('saved'),
@@ -29,20 +31,31 @@ describe('the Applications head’s words', () => {
         at('interviewing'),
         at('offer'),
         at('rejected'),
-        at('withdrawn'),
+        at('withdrawn', true),
       ]),
     ).toEqual({ counted: 'play', count: 4 });
   });
 
-  it('counts those sent so far where none is in play, then those saved', () => {
-    const at = (stage: Card['stage']) => ({ stage });
-    expect(countedOf([at('rejected'), at('withdrawn'), at('saved')])).toEqual({
-      counted: 'sent',
+  it('counts those sent so far where none is in play, as the tracker says they went', () => {
+    // Rejected says it went; withdrawn went only where it has a day it was sent.
+    expect(
+      countedOf([at('rejected'), at('withdrawn', true), at('withdrawn'), at('saved')]),
+    ).toEqual({ counted: 'sent', count: 2 });
+    // Moved back to Saved, one fillfree saw go keeps its day: sent.
+    expect(countedOf([at('saved', true), at('saved')])).toEqual({ counted: 'sent', count: 1 });
+  });
+
+  it('counts those saved where none was sent, a card withdrawn before it went not among them', () => {
+    expect(countedOf([at('saved'), at('withdrawn'), at('saved')])).toEqual({
+      counted: 'saved',
       count: 2,
     });
-    expect(countedOf([at('saved'), at('saved'), at('saved')])).toEqual({
-      counted: 'saved',
-      count: 3,
+  });
+
+  it('counts those withdrawn before they were sent where that’s all there is', () => {
+    expect(countedOf([at('withdrawn'), at('withdrawn')])).toEqual({
+      counted: 'withdrawn',
+      count: 2,
     });
   });
 
@@ -101,8 +114,9 @@ describe('the Applications head’s words', () => {
       'Sent and still open, from Applied to Offer.',
     );
     expect(nextWords([], NOW, 'sent', 'en-GB')).toBe(
-      'Sent by fillfree or by you, each closed since.',
+      'Sent by fillfree or by you, none in play now.',
     );
     expect(nextWords([], NOW, 'saved', 'en-GB')).toBe('Saved to apply to.');
+    expect(nextWords([], NOW, 'withdrawn', 'en-GB')).toBe('Withdrawn before they were sent.');
   });
 });

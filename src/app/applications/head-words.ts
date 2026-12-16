@@ -16,36 +16,50 @@ const STEP_LONGEST = 80;
 /** The stages of an application sent and still open. */
 const OPEN: ReadonlySet<Stage> = new Set(['applied', 'screening', 'interviewing', 'offer']);
 
-/** What the line counts: those in play, else those sent so far, else those saved. */
-export type Counted = 'play' | 'sent' | 'saved';
+/**
+ * The stages that say an application was sent, as the tracker has them: all but Saved and
+ * Withdrawn.
+ */
+const SENT: ReadonlySet<Stage> = new Set([...OPEN, 'rejected']);
+
+/**
+ * What the line counts: those in play, else those sent so far, else those saved, else those
+ * withdrawn before they were sent, as that's all there is.
+ */
+export type Counted = 'play' | 'sent' | 'saved' | 'withdrawn';
 
 /** The line's words after its number, by what it counts. */
 export const COUNTED_WORDS: Record<Counted, string> = {
   play: 'in play',
   sent: 'sent so far',
   saved: 'saved',
+  withdrawn: 'withdrawn',
 };
 
 /** The sentence where no step has a day: what the line counts. */
 const COUNTED_SENTENCE: Record<Counted, string> = {
   play: 'Sent and still open, from Applied to Offer.',
-  sent: 'Sent by fillfree or by you, each closed since.',
+  sent: 'Sent by fillfree or by you, none in play now.',
   saved: 'Saved to apply to.',
+  withdrawn: 'Withdrawn before they were sent.',
 };
 
 /**
- * What the line counts, and how many: the applications in play, else those past Saved (sent, and
- * closed since), else those saved. Never none: with no applications the head is the empty state.
+ * What the line counts, and how many: the applications in play, else those sent (a day they went,
+ * or a stage that says they did, as the tracker counts them), else those saved, else those
+ * withdrawn before they were sent. Never none: with no applications the head is the empty state.
  */
-export function countedOf(cards: readonly Pick<Card, 'stage'>[]): {
+export function countedOf(cards: readonly Pick<Card, 'stage' | 'day'>[]): {
   counted: Counted;
   count: number;
 } {
   const play = cards.filter(({ stage }) => OPEN.has(stage)).length;
   if (play > 0) return { counted: 'play', count: play };
-  const past = cards.filter(({ stage }) => stage !== 'saved').length;
-  if (past > 0) return { counted: 'sent', count: past };
-  return { counted: 'saved', count: cards.length };
+  const sent = cards.filter(({ stage, day }) => day.sent || SENT.has(stage)).length;
+  if (sent > 0) return { counted: 'sent', count: sent };
+  const saved = cards.filter(({ stage }) => stage === 'saved').length;
+  if (saved > 0) return { counted: 'saved', count: saved };
+  return { counted: 'withdrawn', count: cards.length };
 }
 
 /**

@@ -104,7 +104,7 @@ describe('the Applications head', () => {
     await expect.element(head().getByText('1 sent so far.')).toBeVisible();
     expect(words().slice(0, 2)).toEqual([
       '1 sent so far.',
-      'Sent by fillfree or by you, each closed since.',
+      'Sent by fillfree or by you, none in play now.',
     ]);
     root?.unmount();
     document.body.replaceChildren();
