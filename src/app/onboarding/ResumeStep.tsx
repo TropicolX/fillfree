@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import type { ResumeSummary } from '../../resume/summary';
 import { Button } from '../../ui/components/Button';
@@ -6,6 +6,7 @@ import { ErrorCode } from '../../errors/Failure';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { useEnterToContinue } from './enter';
+import { foundAny, type Found } from './found';
 import styles from './resume-step.module.css';
 import { addressOf } from './steps';
 import { DOT } from '../../lib/text';
@@ -20,7 +21,14 @@ export interface ShownFile {
 export type ResumeState =
   | { status: 'empty' }
   | { status: 'reading'; file: ShownFile }
-  | { status: 'read'; file: ShownFile; summary: ResumeSummary; fresh?: boolean }
+  | {
+      status: 'read';
+      file: ShownFile;
+      summary: ResumeSummary;
+      fresh?: boolean;
+      /** What it found, for the card to show; left out where the profile couldn't be read. */
+      found?: Found;
+    }
   | { status: 'error'; file: ShownFile; message: string; code?: string };
 
 const ACCEPTED = [
@@ -164,6 +172,49 @@ const metaOf = {
   error: 'Couldn’t read it',
 } as const;
 
+/* Each box fills a stagger after the one before, once the file has landed beside them. */
+const FILLS_AT = [2, 3, 4] as const;
+
+/**
+ * What the read found, in boxes like a filled form's, where the brand's field was filling: the
+ * field's text is theirs now. The boxes come with the card, then each fills, one after another.
+ */
+function FoundFields({ found }: { found: Found }) {
+  const { name, role, skills, more } = found;
+  const rows: [string, ReactNode][] = [];
+  // Each box's words in a span of their own: an ellipsis is drawn only in a box that clips its
+  // own text, never in the flex row that keeps "and 2 more" beside the skills.
+  const words = (text: string) => <span className={styles['words']}>{text}</span>;
+  if (name !== undefined) rows.push(['Name', words(name)]);
+  if (role !== undefined) rows.push(['Role', words(role)]);
+  if (skills.length > 0) {
+    rows.push([
+      'Skills',
+      <>
+        {words(skills.join(', '))}
+        {more > 0 && <span className={styles['more']}> and {more} more</span>}
+      </>,
+    ]);
+  }
+  return (
+    <dl className={styles['found']}>
+      {rows.map(([label, value], index) => (
+        <div key={label} className={styles['row']}>
+          <dt className={styles['label']}>{label}</dt>
+          <dd className={styles['box']}>
+            <span
+              className={`${styles['value'] ?? ''} ${moment['in'] ?? ''}`}
+              {...at(FILLS_AT[index] ?? 4)}
+            >
+              {value}
+            </span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /**
  * Onboarding's resume step (SPEC 4.1, step 2): a PDF or Word file dropped anywhere on the page or
  * chosen, read on this device while the person keeps going. Its title and lead are the page's.
@@ -196,15 +247,20 @@ export function ResumeStep({
         data-dragging={dragging || undefined}
         {...at(1)}
       >
-        {given && (
-          // The brand's field, filling as fillfree reads the file, and full once it's read: only
-          // once there's a file, or an empty field reads as a box to type in.
-          <div className={styles['field']} aria-hidden="true">
-            <div key={`${state.file.name}-${String(state.file.size)}`} className={styles['fill']}>
-              <span className={styles['ink']} />
-              <span className={styles['caret']} />
+        {state.status === 'read' && state.found !== undefined && foundAny(state.found) ? (
+          <FoundFields key={state.summary.readAt} found={state.found} />
+        ) : (
+          given && (
+            // The brand's field, filling as fillfree reads the file, and full once it's read where
+            // there's nothing found to show: only once there's a file, or an empty field reads as a
+            // box to type in.
+            <div className={styles['field']} aria-hidden="true">
+              <div key={`${state.file.name}-${String(state.file.size)}`} className={styles['fill']}>
+                <span className={styles['ink']} />
+                <span className={styles['caret']} />
+              </div>
             </div>
-          </div>
+          )
         )}
         <div className={styles['body']}>
           {state.status === 'empty' ? (

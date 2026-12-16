@@ -198,7 +198,7 @@ test('shows the resume it read when the person comes back, and Enter goes on', a
   await expect(page).toHaveURL(/#\/ai$/);
 });
 
-test('the field rests two-thirds full while the file is read, and fills to its end once it is', async ({
+test('the field rests two-thirds full while the file is read, and gives way to what it found once it is', async ({
   page,
   extensionId,
 }) => {
@@ -230,15 +230,19 @@ test('the field rests two-thirds full while the file is read, and fills to its e
   await expect(zone).toContainText('30 KB · Reading it on this device');
   expect(await drawn()).toMatchObject({ fill: 190, caret: '1', edge: 'dashed' });
 
-  // Read: full, with as much room after the fill as before it, the caret gone, in a plain panel.
+  // Read: what it found, each in a box under its label, where the field was, in a plain panel.
   // The file's line doesn't say "Read" too: the message under it starts with it.
   await releaseReads(page);
   await expect(page.getByRole('status')).toContainText('Read.');
   await expect(zone).toContainText('30 KB · on this device');
-  const read = await drawn();
-  expect(read).toMatchObject({ caret: '0', edge: 'solid' });
-  expect(read.fill).toBeGreaterThan(260);
-  expect(Math.abs(read.after - read.before)).toBeLessThan(1);
+  await expect(zone.getByRole('term')).toHaveText(['Name', 'Role', 'Skills']);
+  await expect(zone.getByRole('definition')).toHaveText([
+    'Alex Rivera',
+    'Senior Product Designer, Parcel',
+    'Figma, prototyping and 2 more',
+  ]);
+  await expect(zone.locator('[aria-hidden="true"] > div')).toHaveCount(0);
+  expect(await zone.evaluate((area) => getComputedStyle(area).borderTopStyle)).toBe('solid');
 });
 
 test('before a file, the drop area’s drawing, prompt and button sit one over another in its middle', async ({
