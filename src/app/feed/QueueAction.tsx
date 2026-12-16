@@ -12,8 +12,8 @@ import styles from './feed.module.css';
  * A job's way into the agent's queue, in its row of the feed (SPEC 4.9): "Add to
  * queue" where its application page is known and can be queued, "In your queue" once it's in it.
  * Adding starts nothing: the person starts the queue on the Applications page. A job the queue
- * is done with offers neither, so it's never applied to twice by the queue. On the job's detail
- * it's a secondary button beside "Apply".
+ * is done with offers neither, so it's never applied to twice by the queue. In a row it's a link
+ * before "Apply"; on the job's detail, a secondary button beside it.
  */
 export function QueueAction({
   job,
@@ -50,23 +50,18 @@ export function QueueAction({
       },
     );
   };
+  // In a row, a link that shows as the row's in use, but while it's adding or says it couldn't.
+  const later = look === 'row' && !adding && !failed;
   return (
-    <div className={styles['way']}>
-      {look === 'detail' ? (
-        <Button variant="secondary" isDisabled={adding} aria-label={label} onPress={press}>
-          {words}
-        </Button>
-      ) : (
-        <button
-          type="button"
-          className={styles['apply']}
-          disabled={adding}
-          aria-label={label}
-          onClick={press}
-        >
-          {words}
-        </button>
-      )}
+    <div className={later ? `${styles['way'] ?? ''} ${styles['later'] ?? ''}` : styles['way']}>
+      <Button
+        variant={look === 'detail' ? 'secondary' : 'link'}
+        isDisabled={adding}
+        aria-label={label}
+        onPress={press}
+      >
+        {words}
+      </Button>
       {failed && <ErrorCode error={ERRORS.queueAddUnkept} {...shown} />}
     </div>
   );

@@ -1622,6 +1622,40 @@ describe('the feed’s rows', () => {
     expect(getComputedStyle(ferries.element()).color).toBe(token('--accent'));
   });
 
+  it('has one quiet button, “Apply”, and “Add to queue” only while the pointer or the keyboard is on its row', async () => {
+    const onBoard = (id: number) =>
+      job(id, 100 + id, {
+        source: 'greenhouse',
+        sourceId: `northwind/${String(id)}`,
+        listing: `https://job-boards.greenhouse.io/northwind/jobs/${String(id)}`,
+      });
+    show(() => Promise.resolve([onBoard(2), onBoard(1)]));
+    const first = rows().first();
+    const apply = first.getByRole('link', { name: 'Apply: Fleet Planner 2' });
+    const add = first.getByRole('button', { name: 'Add to queue: Fleet Planner 2' });
+    await expect.element(apply).toBeVisible();
+    /** How much of it shows, its own opacity times every box's round it. */
+    const seen = (at: Element | null): number =>
+      at === null ? 1 : Number(getComputedStyle(at).opacity) * seen(at.parentElement);
+
+    // "Apply" is a button with an edge, not underlined words; it ends the row, after "Add to queue".
+    expect(getComputedStyle(apply.element()).borderStyle).toBe('solid');
+    expect(getComputedStyle(apply.element()).textDecorationLine).toBe('none');
+    expect(
+      add.element().compareDocumentPosition(apply.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await userEvent.hover(page.getByText('2 jobs', { exact: true }));
+    await expect.poll(() => seen(add.element())).toBe(0);
+    expect(seen(apply.element())).toBe(1);
+    await userEvent.hover(first);
+    await expect.poll(() => seen(add.element())).toBe(1);
+    await userEvent.hover(page.getByText('2 jobs', { exact: true }));
+    await expect.poll(() => seen(add.element())).toBe(0);
+    first.getByRole('link', { name: 'Fleet Planner 2' }).element().focus();
+    await expect.poll(() => seen(add.element())).toBe(1);
+  });
+
   it('is one target: ringed whole from the keyboard, tinted under the pointer, opened from its tile', async () => {
     show(() => Promise.resolve([job(1, 300), job(2, 200)]));
     const title = rows().first().getByRole('link', { name: 'Fleet Planner 1' });

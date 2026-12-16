@@ -167,8 +167,8 @@ export function FeedList({
               </p>
             </div>
             <div className={styles['ways']}>
-              <ApplyAction job={job} find={find} />
               <QueueAction job={job} queued={queued.get(job.id)} add={add} />
+              <ApplyAction job={job} find={find} />
             </div>
           </li>
         );

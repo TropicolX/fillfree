@@ -157,7 +157,7 @@
   font: var(--type-small-strong);
 }
 
-/* The way to apply, then the way into the queue, side by side at the row's end, over the
+/* The way into the queue, then the way to apply, side by side at the row's end, over the
    title's link, level at the top: a way that failed has its code under it, and the other stays
    where it was. */
 .ways {
@@ -186,33 +186,16 @@
   font: var(--type-small);
 }
 
-/* The row's one way on, a link or a press, looking the same either way: a 44px target. */
-.apply {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target);
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font: var(--type-small-strong);
-  text-decoration: underline;
-  text-underline-offset: var(--space-0-75);
-  cursor: pointer;
+/* "Add to queue", the row's second way on, shows only while the pointer is on its row or the
+   keyboard is in it, so the list isn't a column of the same words. Where nothing hovers, always. */
+.later {
+  transition: opacity var(--duration-quick) var(--ease-out);
 }
 
-.apply:disabled {
-  color: var(--panel-muted);
-  cursor: progress;
-}
-
-.apply:focus-visible {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
-.apply:hover:not(:disabled) {
-  text-decoration-thickness: var(--border-fill-ring);
+@media (hover: hover) {
+  .row:not(:hover, :focus-within) .later {
+    opacity: 0;
+  }
 }
 
 .source {
