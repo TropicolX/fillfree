@@ -167,7 +167,9 @@ test("says plainly when it can't read a file, and keeps the ways on", async ({
   await expect(page.getByRole('link', { name: 'Report it' })).toHaveCount(0);
   // Without a resume it can read, the way to make one stays.
   await expect(page.getByText(/^No resume\?/)).toBeVisible();
-  await page.getByRole('button', { name: 'Skip for now' }).click();
+  // The way on without one says what it skips, where "Skip setup" above skips the rest of setup.
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Skip setup' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go on without a resume' }).click();
   await expect(page).toHaveURL(/#\/ai$/);
 });
 

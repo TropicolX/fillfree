@@ -269,7 +269,11 @@ export function ResumeStep({
   state: ResumeState;
   onFile: (file: File) => void;
   onContinue: () => void;
-  onSkip: () => void;
+  /**
+   * The way on without a file, "Go on without a resume", saying what it skips where the top bar's
+   * "Skip setup" skips the rest of setup. Left out on a visit, where the top bar's leads back.
+   */
+  onSkip?: () => void;
 }) {
   const dragging = useWholePageDrop(onFile);
   const given = state.status === 'reading' || state.status === 'read';
@@ -346,17 +350,19 @@ export function ResumeStep({
           that file here. Or <a href={addressOf('profile')}>type the basics</a>.
         </p>
       )}
-      <div className={`${styles['actions'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
-        {given ? (
-          <Button variant="primary" onPress={onContinue}>
-            Continue
-          </Button>
-        ) : (
-          <Button variant="link" onPress={onSkip}>
-            Skip for now
-          </Button>
-        )}
-      </div>
+      {(given || onSkip !== undefined) && (
+        <div className={`${styles['actions'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
+          {given ? (
+            <Button variant="primary" onPress={onContinue}>
+              Continue
+            </Button>
+          ) : (
+            <Button variant="link" onPress={onSkip}>
+              Go on without a resume
+            </Button>
+          )}
+        </div>
+      )}
       {/* Always on the page, so a screen reader hears each change, not only what was there first. */}
       <p role="status" className={styles['spoken']}>
         {message.join(' ').trim()}

@@ -118,7 +118,7 @@ test("every link's focus ring goes round its words, with small corners, and move
   // A link in a line of text takes the same corners, and focusing it moves nothing below it.
   await at('resume');
   const basics = page.getByRole('link', { name: 'type the basics' });
-  const below = page.getByRole('button', { name: 'Skip for now' });
+  const below = page.getByRole('button', { name: 'Go on without a resume' });
   const before = await below.boundingBox();
   await tabTo(page, basics);
   expect((await ring(basics)).corners).toBe('3px');

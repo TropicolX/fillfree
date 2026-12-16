@@ -125,7 +125,7 @@ test('another profile, chosen and put in use here, is what the next form is fill
   expect((await siteSaw(job)).state['email']).toBe('alex.pilot@example.org');
 });
 
-test('a visit from Profiles leads back there unread, from the top bar or “Skip for now”', async ({
+test('a visit from Profiles leads back there unread, from the top bar, the one way back', async ({
   page,
   extensionId,
 }) => {
@@ -135,8 +135,10 @@ test('a visit from Profiles leads back there unread, from the top bar or “Skip
   await page.getByRole('button', { name: 'Back to profiles' }).click();
   await expect(page).toHaveURL(profiles);
   await page.goto(resume);
-  await page.getByRole('button', { name: 'Skip for now' }).click();
-  await expect(page).toHaveURL(profiles);
+  // No second way out under the box, as in setup, where it goes on without a resume.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Go on without/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);
 });
 
 test('a visit from Profiles to “check your profile” with no resume read leads back there, with nothing marked done', async ({
@@ -332,7 +334,7 @@ test('a resume read from Profiles for a profile of its own goes into it, and lea
     `chrome-extension://${extensionId}/onboarding.html?from=profiles&profile=profile-for-pilotage#/resume`,
   );
   // The resume read for the other profile isn't this one's: the step asks for a file.
-  await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose a file' })).toBeVisible();
   await giveResume(page);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('region', { name: 'What fillfree read' })).toBeVisible();
@@ -352,7 +354,7 @@ test('a resume read from Profiles for a profile of its own goes into it, and lea
 
   // That resume is the other profile's: a visit for the one forms get has none read yet.
   await page.goto(`chrome-extension://${extensionId}/onboarding.html?from=profiles#/resume`);
-  await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose a file' })).toBeVisible();
 });
 
 test('a resume read for a profile deleted meanwhile goes into one of its own, shown after', async ({
