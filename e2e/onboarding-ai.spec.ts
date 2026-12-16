@@ -59,17 +59,25 @@ const card = (page: Page, title: string) => page.getByRole('group', { name: titl
 const moreWays = (page: Page) =>
   card(page, 'More ways').getByRole('button', { name: 'Choose one' });
 
-test('offers the ways in, in order, and goes on without an AI', async ({ page, extensionId }) => {
+test('offers the ways in, in order, the two it recommends first, and goes on without an AI', async ({
+  page,
+  extensionId,
+}) => {
   await openAiStep(page, extensionId);
 
+  // The plan they pay for, or else free models, then the others under their own heading.
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Your ChatGPT plan',
     'Free AI with OpenRouter',
+    'Other ways',
+  ]);
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText([
     'A free Gemini key',
     'Chrome’s built-in AI',
-    'No AI for now',
-    // Providers 4 and 5, the grid's last card.
+    // Providers 4 and 5.
     'More ways',
+    // The way out, last.
+    'No AI for now',
   ]);
   // Where what's sent goes is on OpenRouter's card before anything is sent (SPEC 2.3).
   await expect(card(page, 'Free AI with OpenRouter')).toContainText(
@@ -107,11 +115,9 @@ test('each way in says what it is and what it costs, in one plain line, and no A
   await openAiStep(page, extensionId, 'downloadable');
   for (const [title, line] of [
     ['Your ChatGPT plan', 'Paying for ChatGPT? Use the Plus or Pro plan you already have.'],
-    [
-      'Free AI with OpenRouter',
-      'Not paying? Free models with a free OpenRouter account. No card needed.',
-    ],
-    ['A free Gemini key', 'Free from Google. You copy a key from Google’s site.'],
+    ['Free AI with OpenRouter', 'Not paying? Free models with a free account. No card needed.'],
+    // What Google's free tier costs is what it may do with what's sent, so its line says so.
+    ['A free Gemini key', 'Free from Google, which may use what you send.'],
     [
       'Chrome’s built-in AI',
       'Free, on this computer, for small tasks. Chrome downloads it to this computer once.',
@@ -308,7 +314,7 @@ test("says so when the person says no on OpenRouter's page, and keeps nothing", 
   const colourOf = (text: typeof said) =>
     text.evaluate((element) => getComputedStyle(element).color);
   // The line itself, not its "Not paying?", which is set darker.
-  const line = openRouterCard.getByText(/Free models with a free OpenRouter account/);
+  const line = openRouterCard.getByText(/Free models with a free account/);
   expect(await colourOf(said)).toBe(await colourOf(line));
   await expect(openRouterCard.getByRole('button', { name: 'Connect OpenRouter' })).toBeFocused();
   expect(openRouter.seen.exchanges).toBe(0);
@@ -354,7 +360,7 @@ test('shows what is already connected, and continues', async ({ page, extensionI
   await expect(connected).toContainText('Connected using its free models');
   // Once it's the one in use, its line says what it is; who it's for was for choosing.
   await expect(
-    connected.getByText('Free models with a free OpenRouter account. No card needed.', {
+    connected.getByText('Free models with a free account. No card needed.', {
       exact: true,
     }),
   ).toBeVisible();
@@ -440,7 +446,6 @@ const NOTED = [
     title: 'Free AI with OpenRouter',
     inUse: 'using its free models',
     note: 'Free models may keep what you send.',
-    more: 'How this works',
     connection: {
       id: 'openrouter-free',
       kind: 'openrouter',
@@ -448,21 +453,9 @@ const NOTED = [
       capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
     },
   },
-  {
-    title: 'A free Gemini key',
-    inUse: 'with your key',
-    note: 'Google may use what you send',
-    more: undefined,
-    connection: {
-      id: 'gemini',
-      kind: 'gemini',
-      model: 'gemini-stand-in',
-      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
-    },
-  },
 ] as const;
 
-for (const { title, inUse, note, more, connection } of NOTED) {
+for (const { title, inUse, note, connection } of NOTED) {
   test(`the AI in use has the row to itself once the others fold away, its note to the right on its “Connected” line: ${title}`, async ({
     page,
     extensionId,
@@ -500,48 +493,67 @@ for (const { title, inUse, note, more, connection } of NOTED) {
     else expect(end).toBeLessThanOrEqual(edge + 0.5);
     // Its longer words, opened, wrap in the note's width and don't set it: the line and the button
     // just pressed stay where they were, under the pointer.
-    if (more !== undefined) {
-      const button = chosen.getByRole('button', { name: more });
-      const before = await placesIn(chosen, chosen.getByText(note), button);
-      await button.press('Enter');
-      await expect(button).toHaveAttribute('aria-expanded', 'true');
-      const after = await placesIn(chosen, chosen.getByText(note), button);
-      for (const [index, x] of before.entries()) {
-        expect(Math.abs((after[index] ?? Infinity) - x)).toBeLessThanOrEqual(0.5);
-      }
+    const button = chosen.getByRole('button', { name: 'How this works' });
+    const before = await placesIn(chosen, chosen.getByText(note), button);
+    await button.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    const after = await placesIn(chosen, chosen.getByText(note), button);
+    for (const [index, x] of before.entries()) {
+      expect(Math.abs((after[index] ?? Infinity) - x)).toBeLessThanOrEqual(0.5);
     }
   });
 }
 
-test('an AI in use with no note keeps one column across its row, nothing squeezed into half', async ({
-  page,
-  extensionId,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openAiStep(page, extensionId);
-  await putSetting(page, 'aiConnections', [
-    {
+const UNNOTED = [
+  {
+    title: 'Ollama',
+    said: 'Connected on this computer',
+    connection: {
       id: 'ollama',
       kind: 'ollama',
       model: 'llama-fixture',
       baseUrl: 'http://localhost:11434/v1',
       capabilities: { strong: true, structured: true, streaming: true, contextTokens: 8000 },
     },
-  ]);
-  await page.reload();
-  const chosen = card(page, 'Ollama');
-  await expect(chosen).toContainText('Connected on this computer');
-  const [grid, box, head] = await Promise.all([
-    page.locator('[data-folded]').boundingBox(),
-    chosen.boundingBox(),
-    // The card's title and line together, the block the two-column layout would halve.
-    chosen.getByRole('heading').locator('..').boundingBox(),
-  ]);
-  if (grid === null || box === null || head === null) throw new Error('The card isn’t drawn.');
-  expect(Math.abs(box.width - grid.width)).toBeLessThanOrEqual(1);
-  // Its words have the card's width to run in, not the left half beside a blank one.
-  expect(head.width).toBeGreaterThan(box.width * 0.8);
-});
+  },
+  {
+    // Its line says what Google may do with what's sent, so it has no note.
+    title: 'A free Gemini key',
+    said: 'Connected with your key',
+    connection: {
+      id: 'gemini',
+      kind: 'gemini',
+      model: 'gemini-stand-in',
+      capabilities: { strong: true, structured: true, streaming: true, contextTokens: 131072 },
+    },
+  },
+] as const;
+
+for (const { title, said, connection } of UNNOTED) {
+  test(`an AI in use with no note keeps one column across its row, nothing squeezed into half: ${title}`, async ({
+    page,
+    extensionId,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openAiStep(page, extensionId);
+    await putSetting(page, 'aiConnections', [connection]);
+    await page.reload();
+    const chosen = card(page, title);
+    await expect(chosen).toContainText(said);
+    // From the list under the two, it leads alone, a card at the step's next heading level.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([title]);
+    const [grid, box, head] = await Promise.all([
+      page.locator('[data-folded]').boundingBox(),
+      chosen.boundingBox(),
+      // The card's title and line together, the block the two-column layout would halve.
+      chosen.getByRole('heading').locator('..').boundingBox(),
+    ]);
+    if (grid === null || box === null || head === null) throw new Error('The card isn’t drawn.');
+    expect(Math.abs(box.width - grid.width)).toBeLessThanOrEqual(1);
+    // Its words have the card's width to run in, not the left half beside a blank one.
+    expect(head.width).toBeGreaterThan(box.width * 0.8);
+  });
+}
 
 test('"More ways" lists the other ways in, by kind, and opens each one\'s page', async ({
   page,
@@ -569,21 +581,64 @@ test('"More ways" lists the other ways in, by kind, and opens each one\'s page',
   await expect(page.getByRole('heading', { name: 'Connect Ollama' })).toBeVisible();
 });
 
-test('"More ways" is the grid’s last card, beside the last way in, and the step fits a phone', async ({
+/** The ways in after the two the step leads with, in their order. */
+const OTHERS = ['A free Gemini key', 'Chrome’s built-in AI', 'More ways', 'No AI for now'] as const;
+
+test('the two it recommends stand side by side, the others a list under them, and the step fits a phone', async ({
   page,
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openAiStep(page, extensionId);
+  await openAiStep(page, extensionId, 'downloadable');
   await settled(page);
-  await expect(card(page, 'More ways')).toContainText('A model on this computer, or your own key.');
-  // At the reference's 1440, it fills the cell after "No AI for now".
-  const last = await card(page, 'No AI for now').boundingBox();
-  const more = await card(page, 'More ways').boundingBox();
-  if (last === null || more === null) throw new Error('A card isn’t on screen.');
-  expect(more.y).toBeCloseTo(last.y, 0);
-  expect(more.height).toBeCloseTo(last.height, 0);
-  expect(more.x).toBeGreaterThan(last.x + last.width);
+  const [plan, free] = await Promise.all([
+    card(page, 'Your ChatGPT plan').boundingBox(),
+    card(page, 'Free AI with OpenRouter').boundingBox(),
+  ]);
+  if (plan === null || free === null) throw new Error('A card isn’t on screen.');
+  // Side by side, each half the step, their buttons on one line at their feet.
+  expect(free.y).toBeCloseTo(plan.y, 0);
+  expect(free.width).toBeCloseTo(plan.width, 0);
+  expect(free.x).toBeGreaterThan(plan.x + plan.width);
+  const feet = await Promise.all(
+    ['Your ChatGPT plan', 'Free AI with OpenRouter'].map((title) =>
+      card(page, title).getByRole('button').last().boundingBox(),
+    ),
+  );
+  expect(feet[1]?.y).toBeCloseTo(feet[0]?.y ?? 0, 0);
+  // The others, one row each down the step's width, in order, each button at its row's end and
+  // within it, under the two.
+  let above = plan.y + plan.height;
+  for (const title of OTHERS) {
+    const row = await card(page, title).boundingBox();
+    const button = await card(page, title).getByRole('button').last().boundingBox();
+    if (row === null || button === null) throw new Error(`${title} isn’t on screen.`);
+    expect(row.y, title).toBeGreaterThan(above);
+    expect(row.x, title).toBeCloseTo(plan.x, 0);
+    expect(row.x + row.width, title).toBeCloseTo(free.x + free.width, 0);
+    expect(button.x + button.width, title).toBeCloseTo(row.x + row.width, 0);
+    expect(button.y, title).toBeGreaterThan(row.y);
+    expect(button.y + button.height, title).toBeLessThan(row.y + row.height);
+    above = row.y + row.height - 1;
+  }
+  // What happens to what's sent is said before the button that sends it: over OpenRouter's,
+  // and on the Gemini row's line, left of its button.
+  const [note, connect] = await Promise.all([
+    card(page, 'Free AI with OpenRouter')
+      .getByText('Free models may keep what you send.')
+      .boundingBox(),
+    card(page, 'Free AI with OpenRouter')
+      .getByRole('button', { name: 'Connect OpenRouter' })
+      .boundingBox(),
+  ]);
+  if (note === null || connect === null) throw new Error('OpenRouter’s card isn’t drawn.');
+  expect(note.y + note.height).toBeLessThanOrEqual(connect.y);
+  const [line, setUp] = await Promise.all([
+    card(page, 'A free Gemini key').getByText('which may use what you send').boundingBox(),
+    card(page, 'A free Gemini key').getByRole('button', { name: 'Set it up' }).boundingBox(),
+  ]);
+  if (line === null || setUp === null) throw new Error('Gemini’s row isn’t drawn.');
+  expect(line.x + line.width).toBeLessThan(setUp.x);
   // On a phone, nothing runs past the side of the page.
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(
@@ -592,46 +647,32 @@ test('"More ways" is the grid’s last card, beside the last way in, and the ste
   expect(overflow).toBe(0);
 });
 
-test('each card’s button stands at its foot, a row’s on one line, with what’s sent said above it', async ({
+test('a way this computer can’t use has its “What it needs” where a button would be, opening under its words', async ({
   page,
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openAiStep(page, extensionId, 'downloadable');
+  await openAiStep(page, extensionId);
   await settled(page);
-  // Each card's own button, its last, by the row the card is in.
-  const rows = new Map<number, number[]>();
-  for (const title of [
-    'Your ChatGPT plan',
-    'Free AI with OpenRouter',
-    'A free Gemini key',
-    'Chrome’s built-in AI',
-    'No AI for now',
-    'More ways',
-  ]) {
-    const box = await card(page, title).boundingBox();
-    const button = await card(page, title).getByRole('button').last().boundingBox();
-    if (box === null || button === null) throw new Error(`${title} isn’t on screen.`);
-    rows.set(Math.round(box.y), [...(rows.get(Math.round(box.y)) ?? []), button.y]);
-  }
-  expect([...rows.values()].map((tops) => tops.length)).toEqual([3, 3]);
-  for (const tops of rows.values()) {
-    for (const top of tops) expect(top).toBeCloseTo(tops[0] ?? 0, 0);
-  }
-  // What happens to what's sent is said before the button that sends it.
-  for (const [title, note, action] of [
-    ['Free AI with OpenRouter', 'Free models may keep what you send.', 'Connect OpenRouter'],
-    [
-      'A free Gemini key',
-      'Google may use what you send on its free tier to improve its products, and human reviewers may read it.',
-      'Set it up',
-    ],
-  ] as const) {
-    const said = await card(page, title).getByText(note).boundingBox();
-    const button = await card(page, title).getByRole('button', { name: action }).boundingBox();
-    if (said === null || button === null) throw new Error(`${title} isn’t on screen.`);
-    expect(said.y + said.height, title).toBeLessThanOrEqual(button.y);
-  }
+  const chrome = card(page, 'Chrome’s built-in AI');
+  const needs = chrome.getByRole('button', { name: 'What it needs' });
+  const [row, link, line] = await Promise.all([
+    chrome.boundingBox(),
+    needs.boundingBox(),
+    chrome.getByText('This computer can’t run it.').boundingBox(),
+  ]);
+  if (row === null || link === null || line === null) throw new Error('Chrome’s row isn’t drawn.');
+  expect(link.x + link.width).toBeCloseTo(row.x + row.width, 0);
+  expect(link.y).toBeLessThan(line.y + line.height);
+  // At 1440 by 900 the whole step is in the window, its foot's line too.
+  await expect(page.getByText('Your AI reads your resume once')).toBeInViewport({ ratio: 1 });
+  await needs.click();
+  const opened = chrome.getByText(/^Windows 10 or 11/);
+  await expect(opened).toBeVisible();
+  const said = await opened.boundingBox();
+  if (said === null) throw new Error('What it needs isn’t drawn.');
+  expect(said.x).toBeCloseTo(row.x, 0);
+  expect(said.y).toBeGreaterThan(line.y + line.height);
 });
 
 test('once an AI is connected, the ways not chosen fold under “Use a different AI”, in their places', async ({
@@ -659,9 +700,8 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
   await different.click();
   await expect(different).toHaveAttribute('aria-expanded', 'true');
   // Each in its place, in SPEC 2.3's order; with an AI connected, there's no "No AI for now".
-  await expect(ways).toHaveText([
-    'Your ChatGPT plan',
-    'Free AI with OpenRouter',
+  await expect(ways).toHaveText(['Your ChatGPT plan', 'Free AI with OpenRouter', 'Other ways']);
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText([
     'A free Gemini key',
     'Chrome’s built-in AI',
     'More ways',

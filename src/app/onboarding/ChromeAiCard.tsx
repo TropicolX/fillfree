@@ -15,7 +15,7 @@ import {
 import { describeError } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
 import { Button } from '../../ui/components/Button';
-import { ConnectCard } from '../../ui/components/ConnectCard';
+import { ConnectCard, type ConnectShape } from '../../ui/components/ConnectCard';
 import { Value } from '../../ui/components/OneForYou';
 import { Progress, type StepState } from '../../ui/components/Progress';
 import { Whole } from '../../ui/components/Whole';
@@ -69,6 +69,7 @@ export function ChromeAiCard({
   celebrate,
   onConnected,
   say,
+  place = {},
 }: {
   connections: Pick<Connections, 'save'>;
   connected: boolean;
@@ -76,6 +77,8 @@ export function ChromeAiCard({
   celebrate: boolean;
   onConnected: (connection: Connection) => void;
   say: (words: string) => void;
+  /** Where it sits: a row of the list of other ways in, under its title, or a card of its own. */
+  place?: { shape?: ConnectShape; level?: 2 | 3 };
 }) {
   const [status, setStatus] = useState<Status>('checking');
   /** How much of the download is in, while the card follows it. */
@@ -144,6 +147,7 @@ export function ChromeAiCard({
   if (connected) {
     return (
       <ConnectCard
+        {...place}
         title={TITLE}
         line={LINE}
         look="connected"
@@ -155,6 +159,7 @@ export function ChromeAiCard({
   if (status === 'unsupported') {
     return (
       <ConnectCard
+        {...place}
         title={TITLE}
         look="unavailable"
         line="It’s only in Google Chrome. fillfree checked for you."
@@ -171,6 +176,7 @@ export function ChromeAiCard({
   if (status === 'unavailable') {
     return (
       <ConnectCard
+        {...place}
         title={TITLE}
         look="unavailable"
         line="This computer can’t run it. fillfree checked for you."
@@ -187,10 +193,13 @@ export function ChromeAiCard({
     );
   }
   if (status === 'checking') {
-    return <ConnectCard title={TITLE} line="Checking whether this computer can run it." />;
+    return (
+      <ConnectCard {...place} title={TITLE} line="Checking whether this computer can run it." />
+    );
   }
   return (
     <ConnectCard
+      {...place}
       title={TITLE}
       line={status === 'available' ? LINE : `${LINE} Chrome downloads it to this computer once.`}
       action={

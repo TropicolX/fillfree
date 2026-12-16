@@ -11,6 +11,12 @@ import moment from './moment.module.css';
 export type ConnectLook = 'open' | 'connected' | 'unavailable' | 'quiet';
 
 /**
+ * A card of its own, or a row of the list under the main ways in. Once connected, it's a card
+ * either way: what's in use stands out from what isn't.
+ */
+export type ConnectShape = 'card' | 'row';
+
+/**
  * One way to give fillfree an AI, as onboarding's AI step lays them out (its reference): a title,
  * one plain line on what it is and what it costs, then its action. Once connected, a check sits in
  * the corner and "Connected" says how it's in use. One this device can't use is drawn dashed, with
@@ -27,6 +33,7 @@ export function ConnectCard({
   note,
   celebrate = false,
   level = 2,
+  shape = 'card',
 }: {
   title: string;
   /** What it is and what it costs, in one plain line (SPEC 4.1), or why it can't be used here. */
@@ -42,11 +49,18 @@ export function ConnectCard({
   celebrate?: boolean;
   /** Its title's heading level: 3 where the cards sit under a section's own title. */
   level?: 2 | 3;
+  shape?: ConnectShape;
 }) {
   const id = useId();
   const Title = level === 3 ? 'h3' : 'h2';
   return (
-    <div className={styles['card']} data-look={look} role="group" aria-labelledby={id}>
+    <div
+      className={styles['card']}
+      data-look={look}
+      data-shape={look === 'connected' ? 'card' : shape}
+      role="group"
+      aria-labelledby={id}
+    >
       <div className={styles['head']}>
         <Title id={id} className={styles['title']}>
           {title}

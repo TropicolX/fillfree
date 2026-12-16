@@ -38,6 +38,19 @@ const OTHER_CARDS: Readonly<Record<Connection['kind'], { title: string; inUse: s
   'chrome-ai': { title: CHROME, inUse: 'on this computer' },
 };
 
+/** A way in, in its place on the step, and whether it's the person's now. */
+interface Way {
+  key: string;
+  chosen: boolean;
+  card: ReactNode;
+}
+
+/**
+ * A way in after the two the step leads with: a row of the list under its title. Chosen while the
+ * others are folded away, that title is gone too, so its own heading is the step's next level.
+ */
+const row = (alone: boolean) => ({ shape: 'row', level: alone ? 2 : 3 }) as const;
+
 /** How the person's AI reading the resume for what code missed is going (SPEC 4.1, step 3). */
 export type AiRead =
   | { status: 'idle' }
@@ -87,13 +100,15 @@ const MORE_WAYS: readonly MenuGroup[] = [
 ];
 
 /**
- * Onboarding's AI step (SPEC 4.1, step 2), built to the onboarding reference: the ways in, in SPEC
- * 2.3's order, each with one plain line; ChatGPT, OpenRouter and Chrome's built-in AI connect in
- * place; "No AI for now" while nothing is connected; "More ways", the last card, to the other
- * connect pages; and "Continue" once something is connected. `onConnected` marks the step done, as
- * soon as something is connected, whether here or before; it gets the connection when one is made
- * on this screen. Cards for what's `fresh`, connected on this visit, play SPEC 4.1's medium moment.
- * Under the cards, a line says what the person's AI is doing with their resume (`aiRead`).
+ * Onboarding's AI step (SPEC 4.1, step 2): the ways in, in SPEC 2.3's order, each with one plain
+ * line. The two it recommends lead, side by side: the person's ChatGPT plan, or else OpenRouter's
+ * free models. The others are a list under them, "Other ways": a free Gemini key, Chrome's
+ * built-in AI, "More ways" to the other connect pages, and "No AI for now" while nothing is
+ * connected. ChatGPT, OpenRouter and Chrome's built-in AI connect in place, and "Continue" shows
+ * once something is connected. `onConnected` marks the step done, as soon as something is
+ * connected, whether here or before; it gets the connection when one is made on this screen. Cards
+ * for what's `fresh`, connected on this visit, play SPEC 4.1's medium moment. Under the cards, a
+ * line says what the person's AI is doing with their resume (`aiRead`).
  */
 export function AiStep({
   connections,
@@ -165,8 +180,11 @@ export function AiStep({
     onConnected(connection);
   };
 
-  // The ways in, in SPEC 2.3's order, each with whether it's the person's now.
-  const ways: { key: string; chosen: boolean; card: ReactNode }[] = [
+  // Once something is connected, it leads, and the ways not chosen fold away until asked for.
+  const folded = any && !othersOpen;
+  // The ways in, in SPEC 2.3's order, each with whether it's the person's now: first the two it
+  // recommends, the plan they pay for or else free models, then the others, a list under them.
+  const lead: Way[] = [
     {
       key: 'chatgpt',
       chosen: has('chatgpt'),
@@ -198,20 +216,22 @@ export function AiStep({
         />
       ),
     },
+  ];
+  const others: Way[] = [
     {
       key: 'gemini',
       chosen: has('gemini'),
       card: (
         <ConnectCard
+          {...row(folded && has('gemini'))}
           title="A free Gemini key"
-          line="Free from Google. You copy a key from Google’s site."
+          // What Google's free tier does with what it's sent is its cost, so its line says it,
+          // before the button. The key's page says it whole, and what to do about it, before a
+          // key is pasted.
+          line="Free from Google, which may use what you send."
           look={has('gemini') ? 'connected' : 'open'}
           inUse="with your key"
           celebrate={fresh.includes('gemini')}
-          // What Google's free tier does with what it's sent, said whole before the button, as
-          // OpenRouter's card says its own. The key's page says
-          // what to do about it, before a key is pasted.
-          note="Google may use what you send on its free tier to improve its products, and human reviewers may read it."
           action={
             <Button
               variant="secondary"
@@ -230,6 +250,7 @@ export function AiStep({
       chosen: has('chrome-ai'),
       card: (
         <ChromeAiCard
+          place={row(folded && has('chrome-ai'))}
           connections={connections}
           connected={has('chrome-ai')}
           celebrate={fresh.includes('chrome-ai')}
@@ -243,25 +264,6 @@ export function AiStep({
         />
       ),
     },
-    ...(any
-      ? []
-      : [
-          {
-            key: 'none',
-            chosen: false,
-            card: (
-              <ConnectCard
-                title="No AI for now"
-                line="fillfree still fills everything it knows and asks you the rest."
-                action={
-                  <Button variant="secondary" onPress={onWithoutAi}>
-                    Go on without AI
-                  </Button>
-                }
-              />
-            ),
-          },
-        ]),
     ...connected
       .filter((connection) => !hasItsOwnCard(connection))
       .map((connection) => {
@@ -271,6 +273,7 @@ export function AiStep({
           chosen: true,
           card: (
             <ConnectCard
+              {...row(folded)}
               title={title}
               line={`The model ${connection.model}`}
               look="connected"
@@ -284,8 +287,9 @@ export function AiStep({
       key: 'more',
       chosen: false,
       card: (
-        // The other ways in, the last card: quiet, as they're for fewer people.
+        // The ways in for fewer people, under one button.
         <ConnectCard
+          {...row(false)}
           title="More ways"
           line="A model on this computer, or your own key."
           look="quiet"
@@ -304,20 +308,45 @@ export function AiStep({
         />
       ),
     },
+    ...(any
+      ? []
+      : [
+          {
+            key: 'none',
+            chosen: false,
+            card: (
+              <ConnectCard
+                {...row(false)}
+                title="No AI for now"
+                line="fillfree still fills everything it knows and asks you the rest."
+                action={
+                  <Button variant="secondary" onPress={onWithoutAi}>
+                    Go on without AI
+                  </Button>
+                }
+              />
+            ),
+          },
+        ]),
   ];
-  // Once something is connected, it leads, and the ways not chosen fold away until asked for. Each
-  // way keeps its place in the grid, folded or not, so none is drawn afresh and loses what it
-  // was saying, such as ChatGPT's notice on the plan it's using.
-  const folded = any && !othersOpen;
+  // Each way keeps its place, folded or not, so none is drawn afresh and loses what it was saying,
+  // such as ChatGPT's notice on the plan it's using.
+  const place = ({ key, chosen, card }: Way) => (
+    <div key={key} className={styles['cell']} hidden={folded && !chosen}>
+      {card}
+    </div>
+  );
 
   return (
     <>
-      <div id={grid} className={styles['cards']} data-folded={folded ? '' : undefined}>
-        {ways.map(({ key, chosen, card }) => (
-          <div key={key} className={styles['cell']} hidden={folded && !chosen}>
-            {card}
-          </div>
-        ))}
+      <div id={grid} className={styles['ways']} data-folded={folded ? '' : undefined}>
+        <div className={styles['lead']}>{lead.map(place)}</div>
+        <div className={styles['others']}>
+          <h2 className={styles['othersTitle']} hidden={folded}>
+            Other ways
+          </h2>
+          {others.map(place)}
+        </div>
       </div>
       {aiRead.status !== 'idle' && (
         <div className={styles['read']}>
