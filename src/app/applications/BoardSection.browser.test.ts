@@ -21,6 +21,7 @@ import type { Moving } from './board-moves';
 import type { QueueActions } from './queue-actions';
 import type { QueueControl } from './queue-control';
 import type { Lined } from './queue-view';
+import { moreOf } from './use-sideways';
 /** A day as the text matcher reads it, which takes its no-break spaces for spaces. */
 const spaced = (day: string) => day.replace(/\u00a0/g, ' ');
 
@@ -404,10 +405,14 @@ describe('the tracker’s board', () => {
       expect(board.clientWidth - 2 * fade).toBeLessThan(well.getBoundingClientRect().width);
       const onward = (way: string) =>
         region.element().querySelector<HTMLElement>(`[data-way="${way}"]`);
+      // The board reads a press on the scroll's event, after the press: until then its state and
+      // its buttons agree on where it was. Settled, its state is where it is now.
       const settled = (way: string) =>
+        board.dataset['more'] === moreOf(board) &&
         (onward(way) !== null) === ['both', way].includes(board.dataset['more'] ?? '');
 
       for (const way of ['end', 'start']) {
+        await expect.poll(() => settled(way)).toBe(true);
         for (let press = 0; onward(way) !== null; press += 1) {
           // A column a press at least, so no more presses than columns.
           expect(press).toBeLessThan(wells.length);
