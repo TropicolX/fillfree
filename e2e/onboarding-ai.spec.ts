@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
 import {
@@ -428,11 +428,19 @@ const endOf = (page: Page, title: string, text: string) =>
     throw new Error(`Nothing in the card says ${text}.`);
   }, text);
 
+/** Where each element's left edge sits, from the card's, so a scroll of the page doesn't count. */
+const placesIn = async (card: Locator, ...elements: Locator[]) => {
+  const [from, ...boxes] = await Promise.all([card, ...elements].map((each) => each.boundingBox()));
+  if (from == null || boxes.some((box) => box == null)) throw new Error('The card isn’t drawn.');
+  return boxes.map((box) => (box?.x ?? 0) - from.x);
+};
+
 const NOTED = [
   {
     title: 'Free AI with OpenRouter',
     inUse: 'using its free models',
     note: 'Free models may keep what you send.',
+    more: 'How this works',
     connection: {
       id: 'openrouter-free',
       kind: 'openrouter',
@@ -444,6 +452,7 @@ const NOTED = [
     title: 'A free Gemini key',
     inUse: 'with your key',
     note: 'Google may use what you send',
+    more: undefined,
     connection: {
       id: 'gemini',
       kind: 'gemini',
@@ -453,7 +462,7 @@ const NOTED = [
   },
 ] as const;
 
-for (const { title, inUse, note, connection } of NOTED) {
+for (const { title, inUse, note, more, connection } of NOTED) {
   test(`the AI in use has the row to itself once the others fold away, its note to the right on its “Connected” line: ${title}`, async ({
     page,
     extensionId,
@@ -489,6 +498,18 @@ for (const { title, inUse, note, connection } of NOTED) {
     const { lines, end, edge } = await endOf(page, title, note);
     if (lines === 1) expect(Math.abs(end - edge)).toBeLessThanOrEqual(1);
     else expect(end).toBeLessThanOrEqual(edge + 0.5);
+    // Its longer words, opened, wrap in the note's width and don't set it: the line and the button
+    // just pressed stay where they were, under the pointer.
+    if (more !== undefined) {
+      const button = chosen.getByRole('button', { name: more });
+      const before = await placesIn(chosen, chosen.getByText(note), button);
+      await button.press('Enter');
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      const after = await placesIn(chosen, chosen.getByText(note), button);
+      for (const [index, x] of before.entries()) {
+        expect(Math.abs((after[index] ?? Infinity) - x)).toBeLessThanOrEqual(0.5);
+      }
+    }
   });
 }
 
