@@ -2,6 +2,7 @@ import { type ReactNode, type Ref, useEffect, useId, useRef } from 'react';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { ApplicationRecord } from '../../tracker/record';
 import { Skeleton } from '../../ui/components/Skeleton';
+import { GlideScope } from '../../ui/components/Glide';
 import { shortDay } from '../short-day';
 import type { ApplicationChanges } from './application-changes';
 import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
@@ -67,7 +68,7 @@ export function ApplicationParts({
   const here: CardsHere | undefined =
     interviewChanges === undefined ? undefined : { told: toTold, changes: interviewChanges };
   return (
-    <div className={styles['parts']}>
+    <GlideScope className={styles['parts']} ready={record !== undefined}>
       <Part title="Next steps">
         {record === undefined ? (
           <Held />
@@ -122,7 +123,7 @@ export function ApplicationParts({
           <History record={record} interviews={interviews} now={now} />
         )}
       </Part>
-    </div>
+    </GlideScope>
   );
 }
 
@@ -139,7 +140,7 @@ function Part({
 }) {
   const named = useId();
   return (
-    <section className={styles['part']} aria-labelledby={named}>
+    <section data-glide className={styles['part']} aria-labelledby={named}>
       <h3
         id={named}
         ref={heading}

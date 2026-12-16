@@ -9,6 +9,7 @@ import { DateField } from '../../ui/components/DateField';
 import { Field } from '../../ui/components/Field';
 import { showToast } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
+import { useGlide } from '../../ui/components/Glide';
 import type { ApplicationChanges } from './application-changes';
 import { useHeld } from './held';
 import { listOf, WORDS_MOST } from './next-steps';
@@ -80,6 +81,7 @@ export function NextSteps({
   const part = useRef<HTMLDivElement>(null);
   const panel = useId();
   const follow = useRef<Follow | undefined>(undefined);
+  useGlide();
 
   const boxOf = (step: string) =>
     part.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(step)}"] input`);
@@ -385,7 +387,9 @@ export function NextSteps({
   return (
     <div ref={part} className={styles['steps']}>
       {todo.length === 0 && !lost ? (
-        <p className={styles['none']}>Nothing next yet.</p>
+        <p data-glide className={styles['none']}>
+          Nothing next yet.
+        </p>
       ) : (
         <ul className={styles['stepList']}>
           {todo.map((step) => row(step, todo))}
@@ -393,9 +397,12 @@ export function NextSteps({
         </ul>
       )}
       {steps.length >= MOST_STEPS ? (
-        <p className={styles['none']}>An application keeps up to 100 next steps.</p>
+        <p data-glide className={styles['none']}>
+          An application keeps up to 100 next steps.
+        </p>
       ) : (
         <form
+          data-glide
           className={styles['adding']}
           noValidate
           onSubmit={(event) => {
@@ -425,7 +432,7 @@ export function NextSteps({
       )}
       {failed !== undefined && <Failure error={failed} className={styles['problem']} {...shown} />}
       {done.length > 0 && (
-        <div className={styles['done']} data-done>
+        <div className={styles['done']} data-done data-glide>
           <Button
             variant="link"
             aria-expanded={open}
