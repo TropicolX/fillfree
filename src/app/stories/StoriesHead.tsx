@@ -60,7 +60,7 @@ export function StoriesHead({
   const line =
     kept.length === 0 ? (
       <>
-        Tell it <Highlighter size="step">once.</Highlighter>
+        tell it <Highlighter size="step">once.</Highlighter>
       </>
     ) : (
       <>
