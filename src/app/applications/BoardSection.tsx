@@ -1,4 +1,5 @@
 import { useCallback, useContext, useId, useRef, useState } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { STAGES, type Stage } from '../../tracker/record';
@@ -46,8 +47,8 @@ export function BoardSection({
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
-  // The sides the board has more past, for its edges to fade there.
-  const [sideways, more] = useSideways();
+  // The sides the board has more past, for its edges to fade there and a way past them to show.
+  const [sideways, more, board] = useSideways();
   // The card just moved or put back, which takes focus once it shows in its new place; and
   // what's waiting for that, told once it has, or after a while where it never shows.
   const [settled, setSettled] = useState<Settled>();
@@ -97,24 +98,76 @@ export function BoardSection({
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && (
-        <div ref={sideways} className={styles['board']} data-more={more}>
-          {/* Inside the scroll, so a card's place is read against what scrolls with it. */}
-          <GlideScope className={styles['track']} ready pace="slow">
-            {columnsOf(cards).map((column) => (
-              <StageColumn
-                key={column.stage}
-                column={column}
-                now={now}
-                onMove={onMove}
-                settled={focusOn}
-                onFocused={focused}
-              />
-            ))}
-          </GlideScope>
+        <div className={styles['sideways']}>
+          <div ref={sideways} className={styles['board']} data-more={more}>
+            {/* Inside the scroll, so a card's place is read against what scrolls with it. */}
+            <GlideScope className={styles['track']} ready pace="slow">
+              {columnsOf(cards).map((column) => (
+                <StageColumn
+                  key={column.stage}
+                  column={column}
+                  now={now}
+                  onMove={onMove}
+                  settled={focusOn}
+                  onFocused={focused}
+                />
+              ))}
+            </GlideScope>
+          </div>
+          {(more === 'start' || more === 'both') && <Onward way="start" board={board} />}
+          {(more === 'end' || more === 'both') && <Onward way="end" board={board} />}
         </div>
       )}
     </section>
   );
+}
+
+/**
+ * Over an edge the board runs on past, a round button with a chevron pointing that way: the cue
+ * that there's more to see, and for a pointer the way to it, a page of whole columns at a time.
+ * Hidden from screen readers and from Tab, which reach every column already, card by card.
+ */
+function Onward({ way, board }: { way: 'start' | 'end'; board: HTMLElement | null }) {
+  return (
+    // Hidden round the button, as React Aria's button keeps no aria-hidden of its own.
+    <span aria-hidden="true">
+      <AriaButton
+        className={styles['onward']}
+        data-way={way}
+        excludeFromTabOrder
+        onPress={() => {
+          if (board !== null) turnPage(board, way);
+        }}
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M9.5 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </AriaButton>
+    </span>
+  );
+}
+
+/**
+ * Scrolls the board a page towards `way`: the first column not wholly clear of that edge's fade
+ * comes to just inside the other edge's, so the next ones show whole. Gliding, but for reduced
+ * motion.
+ */
+function turnPage(board: HTMLElement, way: 'start' | 'end') {
+  const box = board.getBoundingClientRect();
+  const fade = parseFloat(getComputedStyle(board).scrollPaddingInlineStart) || 0;
+  const columns = [...board.querySelectorAll(`.${CSS.escape(styles['column'] ?? '')}`)].map(
+    (column) => column.getBoundingClientRect(),
+  );
+  const next =
+    way === 'end'
+      ? columns.find(({ right }) => right > box.right - fade + 1)
+      : columns.findLast(({ left }) => left < box.left + fade - 1);
+  if (next === undefined) return;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  board.scrollBy({
+    left: way === 'end' ? next.left - (box.left + fade) : next.right - (box.right - fade),
+    behavior: still ? 'auto' : 'smooth',
+  });
 }
 
 /** The stages whose wells hold a card's shape while the board is read. */

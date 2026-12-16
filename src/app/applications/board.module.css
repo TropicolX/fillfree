@@ -55,6 +55,12 @@
   scroll-padding-inline: var(--board-fade);
 }
 
+/* The board and, over an edge it runs on past, the way to what's there. */
+.sideways {
+  position: relative;
+  min-width: 0;
+}
+
 /* Its columns, in a row inside its scroll, where a card moved between them travels. */
 .track {
   display: flex;
@@ -314,4 +320,65 @@
   justify-content: flex-end;
   min-width: var(--target);
   font: inherit;
+}
+
+/*
+ * The way on past an edge: the secondary button's look, round, its chevron pointing the way the
+ * board runs on. In the panel's inset over the faded cut, a step in from the panel's edge, and
+ * level with the columns' names, so it's seen with them.
+ */
+.onward {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--panel-text);
+  cursor: pointer;
+}
+
+.onward[data-way='end'] {
+  right: calc(var(--space-2) - var(--body-inset, var(--space-2)));
+}
+
+.onward[data-way='start'] {
+  left: calc(var(--space-2) - var(--body-inset, var(--space-2)));
+}
+
+/* Hover and press lay the system's veil over it, as on every button. */
+.onward::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentcolor;
+  content: '';
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.onward[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.onward[data-pressed]::after {
+  opacity: var(--veil-press);
+}
+
+.onward svg {
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+
+.onward[data-way='start'] svg {
+  transform: scaleX(-1);
 }
