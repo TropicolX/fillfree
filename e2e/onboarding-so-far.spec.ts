@@ -158,10 +158,7 @@ test('says “Not now” for a resume passed over', async ({ page, extensionId }
   await expect(soFar(page).getByRole('status')).toHaveText('');
 });
 
-test('in a narrow window, it’s heard and not seen, but for a read that failed', async ({
-  page,
-  extensionId,
-}) => {
+test('in a narrow window, it’s heard and not seen', async ({ page, extensionId }) => {
   await page.setViewportSize({ width: 900, height: 800 });
   await open(page, extensionId);
   await giveResume(page);
@@ -181,10 +178,16 @@ test('in a narrow window, it’s heard and not seen, but for a read that failed'
   const visitLead = await page.getByRole('main').locator('h1 + p').boundingBox();
   const visitCards = await page.getByRole('group', { name: 'Your ChatGPT plan' }).boundingBox();
   expect(gap).toBe((visitCards?.y ?? 0) - ((visitLead?.y ?? 0) + (visitLead?.height ?? 0)));
+});
 
-  // A read that failed is seen: the resume's row alone, with its way back.
+// Its own test, so no resume is stored from before: one that loads while the file is given redraws
+// the input and loses it.
+test('in a narrow window, a read that failed is seen: the resume’s row alone, with its way back', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 900, height: 800 });
   await holdReads(page);
-  await page.goto('about:blank');
   await open(page, extensionId);
   await giveBroken(page);
   await page.getByRole('button', { name: 'continue' }).click();
