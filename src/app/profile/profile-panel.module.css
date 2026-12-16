@@ -267,6 +267,20 @@
   outline-offset: var(--focus-offset);
 }
 
+/*
+ * "Edit", after a line or a list with nothing in doubt: every line has one, so it's the system's
+ * quiet link, muted until it's hovered or pressed, as "Remove" and "Add to queue" are elsewhere. The
+ * accent is left to what asks something of them: "Fix" after a doubt, and "Add" for what's missing.
+ */
+.edit {
+  color: var(--panel-muted);
+}
+
+.edit[data-hovered],
+.edit[data-pressed] {
+  color: var(--panel-text);
+}
+
 /* Beside its reason, "Fix" is the reason's size, so the two sit on one line as a pair. */
 .reason .fix {
   flex: none;
@@ -415,13 +429,13 @@
   color: var(--on-highlighter);
 }
 
-/* "2 more": unfolds the rest of a row, and folds it away again. */
+/* "2 more": unfolds the rest of a row, and folds it away again; quiet, as "Edit" beside it is. */
 .more {
   align-self: flex-start;
   padding: 0;
   border: none;
   background: none;
-  color: var(--accent);
+  color: var(--panel-muted);
   font: var(--type-small-strong);
   text-decoration: underline;
   text-underline-offset: var(--space-1);
@@ -430,6 +444,7 @@
 
 .more[data-hovered],
 .more[data-pressed] {
+  color: var(--panel-text);
   text-decoration-thickness: var(--link-underline-active);
 }
 

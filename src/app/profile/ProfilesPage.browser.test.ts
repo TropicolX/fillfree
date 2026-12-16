@@ -242,6 +242,13 @@ function glyphsIn(element: HTMLElement) {
   return glyphs;
 }
 
+/** A colour token as the browser draws it, from its hex in tokens.css. */
+const token = (name: string) => {
+  const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
+};
+
 /** Whether two boxes sit on one line of text. */
 const onOneLine = (one: DOMRect, other: DOMRect) =>
   Math.abs(one.top + one.height / 2 - (other.top + other.height / 2)) < 4;
@@ -333,6 +340,24 @@ describe('the Profiles page', () => {
       .toBeVisible();
     await expect.element(page.getByText('Tides', { exact: true })).toBeVisible();
     expect(page.getByRole('button', { name: /more$/ }).elements()).toHaveLength(0);
+  });
+
+  it('draws each line’s “Edit” as a quiet link, darker on hover, and keeps the accent for “Fix” and “Add”', async () => {
+    const doubt = { field: 'contact.fullName', reason: 'It was all in capitals' };
+    show(services({ profile: linnea, unsure: [doubt] }));
+    await expect.element(fixes().first()).toBeVisible();
+    const colour = (element: Element) => getComputedStyle(element).color;
+    const edits = page.getByRole('button', { name: /^Edit / }).elements();
+    expect(edits.length).toBeGreaterThan(1);
+    for (const edit of edits) expect(colour(edit)).toBe(token('--panel-muted'));
+    expect(colour(fixes().first().element())).toBe(token('--accent'));
+    const adds = page.getByRole('button', { name: /^Add / }).elements();
+    expect(adds.length).toBeGreaterThan(0);
+    for (const add of adds) expect(colour(add)).toBe(token('--accent'));
+
+    const edit = page.getByRole('button', { name: /^Edit / }).first();
+    await userEvent.hover(edit);
+    await expect.poll(() => colour(edit.element())).toBe(token('--panel-text'));
   });
 
   it('breaks a line between parts with no dot at either end, and keeps “Edit” with the last part', async () => {
@@ -655,6 +680,18 @@ describe('the Profiles page with more than one profile', () => {
     await expect.element(headLine('3 of 13 filled in.')).toBeVisible();
     expect(headText()).toBe(`Profiles3 of 13 filled in.${FORMS_GET}New profile`);
     expect(profiles.putInUse).not.toHaveBeenCalled();
+  });
+
+  it('draws “Rename”, “Delete” and “Use this one instead” as quiet as each line’s “Edit”', async () => {
+    show(both({ showFirst: 'p2' }));
+    const use = page.getByRole('button', { name: 'Use this one instead' });
+    await expect.element(use).toBeVisible();
+    const colour = (element: Element) => getComputedStyle(element).color;
+    for (const name of ['Rename', 'Delete', 'Use this one instead']) {
+      expect(colour(page.getByRole('button', { name, exact: true }).element()), name).toBe(
+        token('--panel-muted'),
+      );
+    }
   });
 
   it('opens on the one setup just read a resume into, and on the one forms get if it’s gone', async () => {
