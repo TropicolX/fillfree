@@ -98,6 +98,7 @@ const faceOf = (asked: Question, listed: readonly string[]) =>
  */
 export function AnswerOnce({
   bar,
+  beside,
   bank,
   settings,
   profiles,
@@ -106,6 +107,8 @@ export function AnswerOnce({
   continueWords = 'Continue',
 }: {
   bar: ReactNode;
+  /** What setup has given fillfree so far, beside the title: first setup only. */
+  beside?: ReactNode;
   bank: Pick<BankRepository, 'standingAnswers' | 'saveStanding' | 'saveWorkRights'>;
   settings: Pick<SettingsRepository, 'get' | 'update'>;
   /** The profiles, for the country on the resume. */
@@ -444,6 +447,7 @@ export function AnswerOnce({
   return (
     <StepPage
       bar={bar}
+      {...(beside !== undefined && { beside })}
       title={
         <>
           answer once,{' '}

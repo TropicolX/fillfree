@@ -18,7 +18,7 @@ import { CheckProfile } from './ProfileStep';
 import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
 import { ResumeStep, type ResumeState } from './ResumeStep';
-import { SoFar } from './SoFar';
+import { SoFar, type SoFarStep } from './SoFar';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
 import { StepPage } from './StepPage';
@@ -312,7 +312,26 @@ export function Onboarding({
     return () => {
       open = false;
     };
-  }, [visit, connections, bank, current]);
+  }, [visit, connections, bank, current, answersJustFinished, pinJustFinished]);
+  /**
+   * What setup has so far, beside the title of `step`, for StepPage or a step's own page: the step
+   * finished on this visit, `fresh`, takes the highlighter. First setup only: a visit has none.
+   */
+  const soFarBeside = (step: SoFarStep, fresh: boolean) =>
+    visit === undefined
+      ? {
+          beside: (
+            <SoFar
+              step={step}
+              resume={resume}
+              ai={soFar.ai}
+              answers={soFar.answers}
+              done={done}
+              fresh={fresh ? step : undefined}
+            />
+          ),
+        }
+      : {};
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
   const backWords = visit === 'documents' ? 'Back to documents' : 'Back to profiles';
@@ -454,18 +473,7 @@ export function Onboarding({
         // What an AI is for, in the practice run's own question; which one to pick is on the cards
         // it names.
         lead="Your AI writes the answers that need words, like what you’re looking for in your next role. You can change it any time."
-        {...(visit === undefined && {
-          beside: (
-            <SoFar
-              step="ai"
-              resume={resume}
-              ai={soFar.ai}
-              answers={soFar.answers}
-              done={done}
-              fresh={aiJustFinished ? 'ai' : undefined}
-            />
-          ),
-        })}
+        {...soFarBeside('ai', aiJustFinished)}
         footer={
           <>
             {lockIcon}
@@ -510,6 +518,7 @@ export function Onboarding({
       <StepPage
         key={step}
         bar={step === 'set' ? undefined : <StepBar step={step} done={done} {...outOfVisit} />}
+        {...(step === 'profile' && soFarBeside('profile', false))}
         // The title is the step's display headline, which stays lowercase (DESIGN 4).
         title={`${nameOf(step).toLowerCase()}.`}
       >
@@ -547,6 +556,7 @@ export function Onboarding({
         profiles={profiles}
         summary={resume.summary}
         bar={<StepBar step="profile" done={done} {...outOfVisit} />}
+        {...soFarBeside('profile', false)}
         onLooksRight={() => {
           // The person vouches for what was read, doubts and all.
           void settings
@@ -596,6 +606,7 @@ export function Onboarding({
             {...(fromSettings ? { skipWords: 'Back to settings' } : {})}
           />
         }
+        {...soFarBeside('answers', answersJustFinished)}
         onFinished={(now) => {
           if (now && !done.includes('answers')) setAnswersJustFinished(true);
           void finish('answers');
@@ -618,6 +629,7 @@ export function Onboarding({
         bar={
           <StepBar step="pin" done={done} justFinished={pinJustFinished} onSkip={openDashboard} />
         }
+        {...soFarBeside('pin', pinJustFinished)}
         toolbar={toolbar}
         browser={browserName}
         onPinned={(now) => {

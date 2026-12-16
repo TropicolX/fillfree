@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
-import { giveResume, holdReads, releaseReads } from './onboarding-steps';
+import { giveResume, holdReads, MORE_ABOUT_YOU as MORE, releaseReads } from './onboarding-steps';
 
 /* What setup has given fillfree so far, beside step 2's title (SPEC 4.1): the resume read as it
    goes, the AI, and the steps to come. */
@@ -193,6 +193,77 @@ test('in a narrow window, it’s heard and not seen, but for a read that failed'
   await expect(row(page, 'Resume')).toHaveText('Couldn’t read it · Try another');
   await expect(soFar(page).locator('p').first()).toBeHidden();
   await expect(row(page, 'AI')).toBeHidden();
+});
+
+/** The space between the title and its lead, and how tall the title is. */
+const titleAndLead = async (page: Page) => {
+  const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const lead = await page.getByRole('main').locator('h1 + p').boundingBox();
+  return {
+    gap: Math.round((lead?.y ?? 0) - (title?.y ?? 0) - (title?.height ?? 0)),
+    height: Math.round(title?.height ?? 0),
+  };
+};
+
+test('on the steps after, it says what each gave as it’s finished, beside each title', async ({
+  page,
+  extensionId,
+}) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const question = (name: string) => page.getByRole('heading', { level: 2, name });
+  await open(page, extensionId);
+  await giveResume(page);
+  await button('Continue').click();
+  await expect(row(page, 'AI')).toHaveText('Not yet');
+  const onAi = await titleAndLead(page);
+  await button('Go on without AI').click();
+
+  // Check your profile: no AI for now, and this step to come.
+  await expect(page).toHaveURL(/#\/profile$/);
+  await expect(row(page, 'AI')).toHaveText('Not now');
+  await expect(row(page, 'Profile')).toHaveText('Not yet');
+  await expect(soFar(page).locator('[data-current] > dt')).toHaveText('Profile');
+  // Taller than the title and a one-line lead, it takes its room under the lead, not between.
+  const onProfile = await titleAndLead(page);
+  expect(onProfile.gap).toBe(onAi.gap);
+
+  // Answer once: the profile checked; the answers counted once they're all done, as news.
+  await button('Looks right').click();
+  await expect(question('Where can you already work?')).toBeVisible();
+  await expect(row(page, 'Profile')).toHaveText('Checked');
+  await expect(row(page, 'Answers')).toHaveText('Not yet');
+  // The longest title keeps its one line beside it, as the others do.
+  expect((await titleAndLead(page)).height).toBe(onProfile.height);
+  await page
+    .getByRole('radiogroup', { name: 'United States' })
+    .getByText('No sponsorship needed')
+    .click();
+  await button('Save').click();
+  for (const [asked, key, next] of [
+    ['And everywhere else?', '1', 'Would you move for a job?'],
+    ['Would you move for a job?', '1', 'When could you start?'],
+    ['When could you start?', '3', 'What salary are you after?'],
+    ['What salary are you after?', '1', 'How do you describe your gender?'],
+    ['How do you describe your gender?', '4', 'Which of these describe you?'],
+    ['Which of these describe you?', '8', 'Do you have a disability?'],
+    ['Do you have a disability?', '2', 'Are you a veteran?'],
+    ['Are you a veteran?', '2', MORE],
+    [MORE, '2', 'That’s all of them.'],
+  ] as const) {
+    await expect(question(asked)).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(question(next)).toBeVisible();
+  }
+  await expect(row(page, 'Answers')).toHaveText('13 saved');
+  await expect(row(page, 'Answers').locator('[data-sweep]')).toHaveCount(1);
+
+  // Pin it: what came before, settled, and the toolbar to come.
+  await button('Continue').click();
+  await expect(page.getByRole('list', { name: 'How to pin fillfree' })).toBeVisible();
+  await expect(row(page, 'Answers')).toHaveText('13 saved');
+  await expect(soFar(page).locator('[data-sweep]')).toHaveCount(0);
+  await expect(row(page, 'Toolbar')).toHaveText('Not yet');
+  await expect(soFar(page).locator('[data-current] > dt')).toHaveText('Toolbar');
 });
 
 test('isn’t there on a visit from settings, only on first setup', async ({ page, extensionId }) => {
