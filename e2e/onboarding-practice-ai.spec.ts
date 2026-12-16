@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { PRACTICE_POSTING } from '../src/app/onboarding/practice';
 import { test as base, expect } from './fixtures';
-import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
 import { bankShelf, giveResume } from './onboarding-steps';
 
 /*
@@ -50,7 +50,7 @@ async function atTheCardWithAi(page: Page, extensionId: string, onDevice?: strin
   await giveResume(page);
   await page.getByRole('button', { name: 'continue' }).click();
   const ai = page.getByRole('group', { name: 'Free AI with OpenRouter' });
-  await ai.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  await signInOn(ai);
   await expect(ai).toContainText('Connected using its free models');
 
   if (onDevice !== undefined) {

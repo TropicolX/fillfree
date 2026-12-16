@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page, Worker } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
-import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
 import { giveResume, saveAnswers } from './onboarding-steps';
 import { askPage, type StandIn } from './sites';
 
@@ -43,7 +43,7 @@ export async function setUp(page: Page, extensionId: string) {
   await giveResume(page);
   await page.getByRole('button', { name: 'continue' }).click();
   const card = page.getByRole('group', { name: 'Free AI with OpenRouter' });
-  await card.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  await signInOn(card);
   await expect(card).toContainText('Connected using its free models');
   await saveAnswers(
     page,

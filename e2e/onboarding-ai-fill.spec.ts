@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
-import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
 import { giveResume, storedSetting } from './onboarding-steps';
 import { readStore } from './storage';
 
@@ -49,7 +49,7 @@ async function connectAfterResume(page: Page, extensionId: string) {
   await page.getByRole('button', { name: 'continue' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   const card = page.getByRole('group', { name: 'Free AI with OpenRouter' });
-  await card.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  await signInOn(card);
   await expect(card).toContainText('Connected using its free models');
 }
 
