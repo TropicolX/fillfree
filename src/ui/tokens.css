@@ -120,6 +120,7 @@
   --type-hero-tracking: -0.05em;
   --type-step: 800 64px / 1 var(--font-display); /* onboarding step titles */
   --type-step-tracking: -0.045em;
+  --type-apostrophe-room: 0.04em; /* added: around an apostrophe in hero and step type */
   --type-step-lead: 400 18px / 1.5 var(--font-text); /* added: the onboarding reference's lead */
   --type-choice-title: 700 19px / normal var(--font-display); /* added: a card on the AI step */
   --type-choice-title-tracking: -0.01em;
