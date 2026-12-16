@@ -8,6 +8,29 @@
   max-width: var(--measure-list);
 }
 
+/* The resume's page in two parts: the profile, its jobs and the picker, then the pages, one after
+   the other. From 1280px, where the card has room for both, the pages go beside the rest from the
+   body's top, up to the list's measure, the column before them as wide as what's left and two of
+   the picker's cards at least. The sheet's own edge is the line between the two. */
+.controls,
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+@media (width >= 1280px) {
+  .columns {
+    display: grid;
+    grid-template-columns:
+      minmax(calc(var(--thumbnail-width) * 2 + var(--space-4)), 1fr)
+      minmax(0, var(--measure-list));
+    gap: var(--space-8);
+    align-items: start;
+    max-width: calc(var(--measure-lead) + var(--space-8) + var(--measure-list));
+  }
+}
+
 .lead {
   max-width: var(--measure-lead);
   margin: 0;
