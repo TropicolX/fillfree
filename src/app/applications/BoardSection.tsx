@@ -3,6 +3,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
 import { STAGES, type Stage } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
+import { GlideScope } from '../../ui/components/Glide';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
 import { type Card, columnsOf, STAGE_NAMES } from './board';
@@ -97,16 +98,19 @@ export function BoardSection({
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && (
         <div ref={sideways} className={styles['board']} data-more={more}>
-          {columnsOf(cards).map((column) => (
-            <StageColumn
-              key={column.stage}
-              column={column}
-              now={now}
-              onMove={onMove}
-              settled={focusOn}
-              onFocused={focused}
-            />
-          ))}
+          {/* Inside the scroll, so a card's place is read against what scrolls with it. */}
+          <GlideScope className={styles['track']} ready pace="slow">
+            {columnsOf(cards).map((column) => (
+              <StageColumn
+                key={column.stage}
+                column={column}
+                now={now}
+                onMove={onMove}
+                settled={focusOn}
+                onFocused={focused}
+              />
+            ))}
+          </GlideScope>
         </div>
       )}
     </section>

@@ -55,6 +55,13 @@
   scroll-padding-inline: var(--board-fade);
 }
 
+/* Its columns, in a row inside its scroll, where a card moved between them travels. */
+.track {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+}
+
 /* A mask reads only how opaque it is: `currentcolor` stands for opaque, whatever it is. */
 .board[data-more='end'] {
   mask-image: linear-gradient(to left, transparent, currentcolor var(--board-fade));

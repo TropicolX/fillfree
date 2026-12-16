@@ -90,7 +90,11 @@ export function StageColumn({
         dragAndDropHooks={dragAndDropHooks}
         keyboardNavigationBehavior="tab"
         className={styles['cards']}
-        renderEmptyState={() => <p className={styles['none']}>None yet</p>}
+        renderEmptyState={() => (
+          <p data-glide className={styles['none']}>
+            None yet
+          </p>
+        )}
       >
         {(card) => (
           <BoardCard
