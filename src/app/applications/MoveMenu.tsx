@@ -4,6 +4,24 @@ import { Menu, MenuTrigger } from '../../ui/components/Menu';
 import { Chevron } from '../feed/FilterPill';
 import { STAGE_NAMES } from './board';
 
+/*
+ * What React Aria sends from a button as it gives focus back to it, once the menu the button
+ * opened closes. A list catches it from inside one of its items and puts focus on the item, which
+ * on the board is the card. Stopped at "Move", focus goes back to the button, as a menu's does.
+ */
+const GIVEN_BACK = 'react-aria-focus-scope-restore';
+
+function keepFocusBack(button: HTMLButtonElement | null) {
+  if (button === null) return;
+  const stop = (event: Event) => {
+    event.stopPropagation();
+  };
+  button.addEventListener(GIVEN_BACK, stop);
+  return () => {
+    button.removeEventListener(GIVEN_BACK, stop);
+  };
+}
+
 /**
  * "Move", whose menu lists the other six stages: a link on a card, and on an application's page a
  * secondary pill with a chevron, as a job detail's ways are buttons.
@@ -26,7 +44,11 @@ export function MoveMenu({
   const others = STAGES.filter((each) => each !== stage);
   return (
     <MenuTrigger>
-      <Button variant={look === 'pill' ? 'secondary' : 'link'} aria-label={`Move: ${title}`}>
+      <Button
+        ref={keepFocusBack}
+        variant={look === 'pill' ? 'secondary' : 'link'}
+        aria-label={`Move: ${title}`}
+      >
         Move
         {look === 'pill' && <Chevron />}
       </Button>
