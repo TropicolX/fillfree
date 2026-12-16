@@ -307,24 +307,27 @@ function glidesFor(
   return { started, moved: left.length > 0, landed };
 }
 
+/** Parts marked as landed whose mark is waiting for its look to end. */
+const landing = new WeakSet<Element>();
+
 /**
  * Marks `part` as just landed in another's place, `data-landed`, for its scope's look to show
  * where (a board card's highlighter band); the mark goes as that look's animation ends, or, where
- * its look has none, as the part next sets off.
+ * its look has none, as the part next sets off. Marked again while it shows, it carries on: taking
+ * the mark off to start it again would cancel it, and a cancel fired a frame later could take the
+ * new mark with it.
  */
-function land(part: Element) {
-  part.removeAttribute('data-landed');
-  // Read, so a mark still showing from a landing just before starts again.
-  part.getBoundingClientRect();
+export function land(part: Element) {
   part.setAttribute('data-landed', '');
+  if (landing.has(part)) return;
+  landing.add(part);
   const off = (event: Event) => {
     if (event.target !== part) return;
     part.removeAttribute('data-landed');
+    landing.delete(part);
     part.removeEventListener('animationend', off);
-    part.removeEventListener('animationcancel', off);
   };
   part.addEventListener('animationend', off);
-  part.addEventListener('animationcancel', off);
 }
 
 const Settle = createContext<() => void>(() => undefined);

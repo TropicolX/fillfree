@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import '../tokens.css';
 import '../base.css';
 import { withMotion } from '../browser-test-motion';
-import { GlideScope, useGlide, useLanded } from './Glide';
+import { GlideScope, land, useGlide, useLanded } from './Glide';
 
 /* What a press changes moves from where it was (DESIGN.md section 5.4). */
 
@@ -468,6 +468,26 @@ it('marks a part taken across to another column where it lands, as its glide end
   finish(row('One'));
 
   await expect.poll(() => row('One')?.hasAttribute('data-landed')).toBe(true);
+});
+
+it('keeps a part’s mark as it lands again while the mark shows, and takes it off as its look ends', async () => {
+  await withMotion();
+  const look = document.createElement('style');
+  look.textContent = `
+    @keyframes zz-landed { from { opacity: 1; } to { opacity: 0; } }
+    [data-landed]::after { content: ''; animation: zz-landed 300ms both; }`;
+  const part = document.createElement('p');
+  part.textContent = 'One';
+  document.body.append(look, part);
+
+  land(part);
+  await twoFrames();
+  land(part);
+  await twoFrames();
+  await twoFrames();
+  expect(part.hasAttribute('data-landed')).toBe(true);
+
+  await expect.poll(() => part.hasAttribute('data-landed')).toBe(false);
 });
 
 it('counts a part taken across to another column as it lands, in both columns', async () => {
