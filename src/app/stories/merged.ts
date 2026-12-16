@@ -177,6 +177,6 @@ export function merged(kept: MergedParts, other: MergedParts, answers: Answers):
  */
 export function mergeInto(kept: BankEntry, other: BankEntry, answers: Answers): BankEntry {
   const result = merged(kept, other, answers);
-  if (result.kind !== 'merged') throw new Error(`These stories can't be merged: ${result.kind}.`);
+  if (result.kind !== 'merged') throw new Error(`These stories can’t be merged: ${result.kind}.`);
   return { ...kept, ...result.story };
 }

@@ -47,7 +47,7 @@ export function scriptedProvider(
     if (!step) throw new Error(`The script ran out: answer ${requests.length} was asked for.`);
     if ('error' in step) throw step.error;
     if (!(kind in step)) {
-      throw new Error(`Answer ${requests.length} in the script isn't a ${kind} answer.`);
+      throw new Error(`Answer ${requests.length} in the script isn’t a ${kind} answer.`);
     }
     return step as Extract<ScriptStep, Record<K, unknown>>;
   };
@@ -76,7 +76,7 @@ export function scriptedProvider(
         const step = next(request, 'value');
         const parsed = request.schema.safeParse(step.value);
         if (!parsed.success) {
-          throw new ProviderError('invalid-output', `The answer didn't match ${request.name}.`);
+          throw new ProviderError('invalid-output', `The answer didn’t match ${request.name}.`);
         }
         return { value: parsed.data, model: MODEL, usage: step.usage };
       }),

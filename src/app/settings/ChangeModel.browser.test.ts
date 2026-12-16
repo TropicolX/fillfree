@@ -124,7 +124,7 @@ describe('settings’ “Change model”', () => {
     // The AI layer's words send them "to settings", which is where they are.
     await expect
       .element(dialog().getByRole('alert'))
-      .toHaveTextContent("OpenAI doesn't have that model. Choose another one.");
+      .toHaveTextContent('OpenAI doesn’t have that model. Choose another one.');
     await expectReportIt('E213', 'settings');
     expect(seen.changed).toEqual([]);
     // In the error colour, as an error's line is in any dialog.
@@ -148,7 +148,7 @@ describe('settings’ “Change model”', () => {
 
     await expect
       .element(dialog().getByRole('alert'))
-      .toHaveTextContent("Ollama doesn't have that model. Try again in a moment.");
+      .toHaveTextContent('Ollama doesn’t have that model. Try again in a moment.');
   });
 
   it('says so when the list can’t be got, and gets it on “Try again”', async () => {
@@ -165,7 +165,7 @@ describe('settings’ “Change model”', () => {
     await expect
       .element(dialog().getByRole('alert'))
       .toHaveTextContent(
-        "fillfree couldn't reach Ollama. Check that Ollama is running, then try again.",
+        'fillfree couldn’t reach Ollama. Check that Ollama is running, then try again.',
       );
     await expectReportIt('E209', 'settings');
     expect(dialog().getByRole('button', { name: 'Test and use it' }).elements()).toHaveLength(0);
@@ -181,7 +181,7 @@ describe('settings’ “Change model”', () => {
     // No list means nothing to choose from, and the row's "Change" is behind this dialog.
     await expect
       .element(dialog().getByRole('alert'))
-      .toHaveTextContent("OpenAI couldn't handle that request. Try again in a moment.");
+      .toHaveTextContent('OpenAI couldn’t handle that request. Try again in a moment.');
   });
 
   it('says so when the browser wasn’t allowed on the provider’s site, and asks again on “Try again”', async () => {

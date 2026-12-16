@@ -27,7 +27,7 @@ export const KeptFile = z
     data: z.base64(),
   })
   .refine(({ size, data }) => data.length === base64Length(size), {
-    error: "The file's bytes aren't the size it says.",
+    error: 'The file’s bytes aren’t the size it says.',
   });
 export type KeptFile = z.infer<typeof KeptFile>;
 

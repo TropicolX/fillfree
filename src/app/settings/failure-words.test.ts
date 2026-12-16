@@ -21,7 +21,7 @@ describe('what a failed request says in settings', () => {
   it('says what happened, then what to do, in the AI layer’s words', () => {
     expect(
       said(new ProviderError('overloaded', 'Service busy'), connection('gemini'), false, 'row'),
-    ).toBe("Gemini is busy right now. This is on Gemini's side. Try again in a few minutes.");
+    ).toBe('Gemini is busy right now. This is on Gemini’s side. Try again in a few minutes.');
   });
 
   it('says a request that ran out of its minute didn’t answer, not that it took too long', () => {
@@ -36,24 +36,24 @@ describe('what a failed request says in settings', () => {
 
     // On a connection's row, "Change" is beside its model; in "Change model", they're choosing.
     expect(said(gone, openai, false, 'row')).toBe(
-      "OpenAI doesn't have that model. Choose another with “Change”, beside the model.",
+      'OpenAI doesn’t have that model. Choose another with “Change”, beside the model.',
     );
     expect(said(gone, openai, false, 'choosing')).toBe(
-      "OpenAI doesn't have that model. Choose another one.",
+      'OpenAI doesn’t have that model. Choose another one.',
     );
     const refused = new ProviderError('bad-request', 'Bad request');
     expect(said(refused, openai, false, 'row')).toBe(
-      "OpenAI couldn't handle that request. Try again, or choose another model with “Change”.",
+      'OpenAI couldn’t handle that request. Try again, or choose another model with “Change”.',
     );
     expect(said(refused, openai, false, 'choosing')).toBe(
-      "OpenAI couldn't handle that request. Try again, or choose another one.",
+      'OpenAI couldn’t handle that request. Try again, or choose another one.',
     );
     // With no list got, there's nothing to choose from and no "Change" in sight.
     expect(said(refused, openai, false, 'listing')).toBe(
-      "OpenAI couldn't handle that request. Try again in a moment.",
+      'OpenAI couldn’t handle that request. Try again in a moment.',
     );
     expect(said(gone, openai, false, 'listing')).toBe(
-      "OpenAI doesn't have that model. Try again in a moment.",
+      'OpenAI doesn’t have that model. Try again in a moment.',
     );
   });
 
@@ -61,10 +61,10 @@ describe('what a failed request says in settings', () => {
     const chrome = connection('chrome-ai');
 
     expect(said(new ProviderError('bad-request', 'Bad request'), chrome, false, 'row')).toBe(
-      "Chrome's built-in AI couldn't handle that request. Try again in a moment.",
+      'Chrome’s built-in AI couldn’t handle that request. Try again in a moment.',
     );
     expect(said(new ProviderError('model-not-found', 'No such model.'), chrome, false, 'row')).toBe(
-      "Chrome's built-in AI doesn't have that model. Try again in a moment.",
+      'Chrome’s built-in AI doesn’t have that model. Try again in a moment.',
     );
   });
 
@@ -72,23 +72,23 @@ describe('what a failed request says in settings', () => {
     const openai = connection('openai');
 
     expect(said(new ProviderError('auth', 'Incorrect API key.'), openai, false, 'pasting')).toBe(
-      "OpenAI didn't accept the key. Check that the whole key was copied, then paste it again.",
+      'OpenAI didn’t accept the key. Check that the whole key was copied, then paste it again.',
     );
     // The key is tried on the connection's model: with that gone, the key hasn't been judged.
     expect(
       said(new ProviderError('model-not-found', 'No such model.'), openai, false, 'pasting'),
     ).toBe(
-      "OpenAI doesn't have that model. Choose another model with “Change” first, then try the key again.",
+      'OpenAI doesn’t have that model. Choose another model with “Change” first, then try the key again.',
     );
     expect(said(new ProviderError('bad-request', 'Bad request'), openai, false, 'pasting')).toBe(
-      "OpenAI couldn't handle that request. Try again, or choose another model with “Change” first.",
+      'OpenAI couldn’t handle that request. Try again, or choose another model with “Change” first.',
     );
   });
 
   it('says where to paste a refused key again, from wherever the person is', () => {
     const refused = new ProviderError('auth', 'Incorrect API key.');
     const openai = connection('openai');
-    const title = "OpenAI didn't accept the key.";
+    const title = 'OpenAI didn’t accept the key.';
 
     expect(said(refused, openai, false, 'row')).toBe(
       `${title} Check that the whole key was copied, then paste it again with “Change key”.`,
@@ -107,7 +107,7 @@ describe('what a failed request says in settings', () => {
 
     // The key "Connect with OpenRouter" made was signed in for: it's connected again.
     expect(said(refused, connection('openrouter', { id: FREE_CONNECTION_ID }), false, 'row')).toBe(
-      "OpenRouter didn't accept the key. Remove it, then connect OpenRouter again with “Connect another AI”.",
+      'OpenRouter didn’t accept the key. Remove it, then connect OpenRouter again with “Connect another AI”.',
     );
     // The ChatGPT plan's is a sign-in that ended, said as the AI layer says it.
     expect(said(refused, connection('chatgpt'), false, 'row')).toBe(

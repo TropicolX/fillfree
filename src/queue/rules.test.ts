@@ -15,7 +15,7 @@ describe('what may be queued', () => {
     ]) {
       expect(queueable(address)).toEqual({
         ok: false,
-        why: "LinkedIn jobs can't be queued. They stay hands-on: open the job and fill it from the side panel.",
+        why: 'LinkedIn jobs can’t be queued. They stay hands-on: open the job and fill it from the side panel.',
       });
     }
   });

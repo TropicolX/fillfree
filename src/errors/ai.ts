@@ -31,7 +31,7 @@ export const AI_ERRORS = {
   planNotEligible: {
     code: 'E201',
     cause: 'The ChatGPT account signed in has no plan that apps can use.',
-    title: () => "This ChatGPT account can't use its plan here",
+    title: () => 'This ChatGPT account can’t use its plan here',
     body: () =>
       'ChatGPT Plus and Pro plans can run apps like fillfree. You can connect another provider in settings.',
   },
@@ -44,7 +44,7 @@ export const AI_ERRORS = {
   keyRefused: {
     code: 'E203',
     cause: 'The AI refused the key.',
-    title: ({ name }) => `${name} didn't accept the key`,
+    title: ({ name }) => `${name} didn’t accept the key`,
     body: () => 'Check that the whole key was copied, then paste it again in settings.',
   },
   slowDown: {
@@ -56,14 +56,14 @@ export const AI_ERRORS = {
   usageLimit: {
     code: 'E205',
     cause: 'The ChatGPT plan reached its usage limit.',
-    title: () => "You've reached your ChatGPT usage limit",
+    title: () => 'You’ve reached your ChatGPT usage limit',
     body: () =>
       'You can see when it resets, or change how much fillfree may use, in your ChatGPT settings.',
   },
   dailyLimit: {
     code: 'E206',
     cause: 'Gemini’s free daily quota was used up.',
-    title: () => "Gemini's daily limit is used up",
+    title: () => 'Gemini’s daily limit is used up',
     // Google: "Requests per day (RPD) quotas reset at midnight Pacific time."
     body: () =>
       'It resets at midnight Pacific time. Until then you can switch to another provider in settings.',
@@ -78,18 +78,18 @@ export const AI_ERRORS = {
     code: 'E208',
     cause: 'The AI said it was overloaded.',
     title: ({ name }) => `${name} is busy right now`,
-    body: ({ name }) => `This is on ${name}'s side. Try again in a few minutes.`,
+    body: ({ name }) => `This is on ${name}’s side. Try again in a few minutes.`,
   },
   serverUnreached: {
     code: 'E209',
     cause: 'A model server on the person’s own machine or network couldn’t be reached.',
-    title: ({ where }) => `fillfree couldn't reach ${where}`,
+    title: ({ where }) => `fillfree couldn’t reach ${where}`,
     body: ({ name }) => `Check that ${name} is running, then try again.`,
   },
   unreached: {
     code: 'E210',
     cause: 'The AI’s servers couldn’t be reached over the internet.',
-    title: ({ name }) => `fillfree couldn't reach ${name}`,
+    title: ({ name }) => `fillfree couldn’t reach ${name}`,
     body: () => 'Check your internet connection, then try again.',
   },
   tooLong: {
@@ -101,13 +101,13 @@ export const AI_ERRORS = {
   cantHandle: {
     code: 'E212',
     cause: 'The AI turned the request down as one it can’t take (a bad request).',
-    title: ({ name }) => `${name} couldn't handle that request`,
+    title: ({ name }) => `${name} couldn’t handle that request`,
     body: () => 'Try again, or pick another model in settings.',
   },
   noSuchModel: {
     code: 'E213',
     cause: 'The AI has no model by the name fillfree asked for.',
-    title: ({ name }) => `${name} doesn't have that model`,
+    title: ({ name }) => `${name} doesn’t have that model`,
     body: () => 'Pick another model in settings.',
   },
   declined: {
@@ -119,26 +119,26 @@ export const AI_ERRORS = {
   wrongShape: {
     code: 'E215',
     cause: 'The AI’s answer wasn’t in the shape fillfree asked for.',
-    title: ({ name }) => `${name}'s answer came back in the wrong shape`,
+    title: ({ name }) => `${name}’s answer came back in the wrong shape`,
     body: () => 'Try again. If it keeps happening, a stronger model will do better.',
   },
   tooLarge: {
     code: 'E216',
     cause: 'The request was more than the model can read at once.',
-    title: ({ name }) => `That's more than ${name} can read at once`,
+    title: ({ name }) => `That’s more than ${name} can read at once`,
     body: () => 'Try a shorter document, or a provider that reads more at once, such as Gemini.',
   },
   chromeAiUnavailable: {
     code: 'E217',
     cause: 'Chrome’s built-in AI isn’t available in this browser or on this computer.',
-    title: () => "Chrome's built-in AI isn't available here",
+    title: () => 'Chrome’s built-in AI isn’t available here',
     body: () =>
       'It needs a recent Chrome on a supported computer, with the model downloaded. fillfree can use another provider instead.',
   },
   unavailable: {
     code: 'E218',
     cause: 'The AI said it isn’t available.',
-    title: ({ name }) => `${name} isn't available`,
+    title: ({ name }) => `${name} isn’t available`,
     body: () => 'Connect another provider in settings.',
   },
   noAnswerInAMinute: {
@@ -150,14 +150,14 @@ export const AI_ERRORS = {
   aiResumeRead: {
     code: 'E221',
     cause: 'The AI connected during setup couldn’t read the resume for what fillfree missed.',
-    title: () => "Your AI couldn't read your resume this time",
+    title: () => 'Your AI couldn’t read your resume this time',
     body: () => 'fillfree will try again later.',
   },
   signInUnfinished: {
     code: 'E222',
     cause:
       'Signing in to the AI’s company, to connect a ChatGPT plan or OpenRouter, didn’t finish, for a reason other than the person stopping it.',
-    title: () => "The sign-in didn't finish",
+    title: () => 'The sign-in didn’t finish',
     body: ({ name }) => `Try again. If it keeps happening, ${name} may be having trouble.`,
   },
   madeKeyRefused: {
@@ -181,13 +181,13 @@ export const AI_ERRORS = {
   freeRequestsUsed: {
     code: 'E226',
     cause: 'The day’s free requests on OpenRouter were used up while connecting it.',
-    title: ({ name }) => `Today's free requests on ${name} are used up`,
+    title: ({ name }) => `Today’s free requests on ${name} are used up`,
     body: ({ wait }) => `They come back at ${wait}.`,
   },
   freeModelsBusy: {
     code: 'E227',
     cause: 'Every free OpenRouter model tried while connecting was busy, gone or broken.',
-    title: ({ name }) => `${name}'s free models are busy right now`,
+    title: ({ name }) => `${name}’s free models are busy right now`,
     body: () => 'Try again in a minute.',
   },
   siteNotAllowed: {

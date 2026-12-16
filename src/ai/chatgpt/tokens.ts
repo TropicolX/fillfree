@@ -211,7 +211,7 @@ async function send(
   const body = await response.text().catch(() => '');
   const code = errorCode(body);
   if (code === 'invalid_client') {
-    throw new SignInError('unregistered', "OpenAI no longer knows fillfree's client ID.");
+    throw new SignInError('unregistered', 'OpenAI no longer knows fillfree’s client ID.');
   }
   if (code !== undefined && UNUSABLE.has(code)) {
     throw stage === 'sign-in'

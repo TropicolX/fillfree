@@ -316,7 +316,7 @@ function throwIfSearchFailed(blocks: readonly Block[]) {
     const code = String(content.error_code);
     const kind = SEARCH_ERRORS[code];
     if (kind !== undefined) {
-      throw new ProviderError(kind, `Claude's web search failed (${code}).`, { code });
+      throw new ProviderError(kind, `Claude’s web search failed (${code}).`, { code });
     }
   }
 }
@@ -330,7 +330,7 @@ function readAnswer<T>(
   try {
     return format.parse(textOf(message.content));
   } catch {
-    throw new ProviderError('invalid-output', `The answer didn't match ${name}.`);
+    throw new ProviderError('invalid-output', `The answer didn’t match ${name}.`);
   }
 }
 

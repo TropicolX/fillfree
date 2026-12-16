@@ -96,7 +96,7 @@ test("restores a backup and opens the dashboard, or says why a file isn't one", 
     buffer: Buffer.from('not a backup'),
   });
   await expect(page.getByRole('alert')).toHaveText(
-    "that file isn't a fillfree backup. nothing changed.",
+    'that file isn’t a fillfree backup. nothing changed.',
   );
   // Not a backup is the person's to change, so it has no code.
   await expect(page.getByRole('link', { name: 'report it' })).toHaveCount(0);

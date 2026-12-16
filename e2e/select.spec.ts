@@ -17,7 +17,7 @@ for (const theme of ['light', 'dark'] as const) {
     const trigger = page.getByRole('button', { name: /Notice period/ });
     await expect(trigger).toHaveText('Choose one');
     expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    await expect(trigger).toHaveAccessibleDescription("The form's own choices, in its own words.");
+    await expect(trigger).toHaveAccessibleDescription('The form’s own choices, in its own words.');
 
     await trigger.focus();
     await page.keyboard.press('ArrowDown');

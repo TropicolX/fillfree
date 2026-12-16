@@ -328,7 +328,7 @@ test('“Test it” asks the AI one small question and says how it went, in word
   running = false;
   await row.getByRole('button', { name: 'Test it' }).click();
   await expect(row).toContainText(
-    "fillfree couldn't reach Ollama at localhost:11434. Check that Ollama is running, then try again.",
+    'fillfree couldn’t reach Ollama at localhost:11434. Check that Ollama is running, then try again.',
   );
 });
 

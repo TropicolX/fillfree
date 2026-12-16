@@ -427,7 +427,7 @@ describe('the agent’s queue', () => {
     await expect(adding).rejects.toMatchObject({
       address: linkedIn,
       message:
-        "LinkedIn jobs can't be queued. They stay hands-on: open the job and fill it from the side panel.",
+        'LinkedIn jobs can’t be queued. They stay hands-on: open the job and fill it from the side panel.',
     });
     expect(await kept.inState('waiting')).toEqual([]);
   });

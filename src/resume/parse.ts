@@ -739,9 +739,9 @@ export function parseResume(
     fullName !== '' && fullName === fullName.toUpperCase() && fullName !== fullName.toLowerCase();
   if (inCapitals) fullName = fromCapitals(fullName);
   const doubt = elsewhere
-    ? "It wasn't at the top"
+    ? 'It wasn’t at the top'
     : plain
-      ? "It wasn't set as a heading"
+      ? 'It wasn’t set as a heading'
       : named?.runTogether === true
         ? 'It was set in spaced letters'
         : inCapitals

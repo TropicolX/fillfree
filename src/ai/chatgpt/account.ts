@@ -146,7 +146,7 @@ export class ChatGptAccount {
 
   private async finishSignIn(allowed: Promise<boolean>, signal?: AbortSignal): Promise<Identity> {
     if (!(await allowed)) {
-      throw new SignInError('no-access', "The browser didn't let fillfree reach OpenAI.");
+      throw new SignInError('no-access', 'The browser didn’t let fillfree reach OpenAI.');
     }
     let stored = await this.load();
     if (stored === undefined) {

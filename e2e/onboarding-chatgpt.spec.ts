@@ -34,7 +34,7 @@ const open = async (page: Page, extensionId: string) => {
 
 const chatGpt = (page: Page) => page.getByRole('group', { name: 'Your ChatGPT plan' });
 const welcome = (page: Page) =>
-  page.getByRole('dialog', { name: "You're using your ChatGPT plan" });
+  page.getByRole('dialog', { name: 'You’re using your ChatGPT plan' });
 
 test("connects the plan in place, says once that it's in use, and leaves focus on continue", async ({
   page,
@@ -140,7 +140,7 @@ test('leads to OpenAI\'s "Manage usage" when the plan\'s usage is used up', asyn
 
   await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
 
-  await expect(chatGpt(page)).toContainText("You've reached your ChatGPT usage limit.");
+  await expect(chatGpt(page)).toContainText('You’ve reached your ChatGPT usage limit.');
   await expect(chatGpt(page).getByRole('link', { name: 'Manage usage' })).toHaveAttribute(
     'href',
     'https://chatgpt.com/settings/usage',

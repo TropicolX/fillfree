@@ -93,7 +93,7 @@ const FOUND: ModelTailoring = {
 interface Theirs {
   connected: boolean;
   model: string;
-  /** Only Chrome's built-in AI, which is for small tasks. */
+  /** Only Chrome’s built-in AI, which is for small tasks. */
   light?: boolean;
 }
 

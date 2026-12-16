@@ -27,7 +27,7 @@ interface ProviderFacts {
 export const PROVIDERS: Readonly<Record<ProviderKind, ProviderFacts>> = {
   chatgpt: { name: 'ChatGPT', local: false },
   gemini: { name: 'Gemini', local: false },
-  'chrome-ai': { name: "Chrome's built-in AI", local: true },
+  'chrome-ai': { name: 'Chrome’s built-in AI', local: true },
   ollama: { name: 'Ollama', local: true },
   'lm-studio': { name: 'LM Studio', local: true },
   local: { name: 'your local model server', local: true },

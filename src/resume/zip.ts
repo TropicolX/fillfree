@@ -32,7 +32,7 @@ function* entriesOf(zip: Uint8Array): Generator<Entry> {
   let offset = view.getUint32(end + 16, true);
   for (let i = 0; i < count; i++) {
     if (offset + 46 > view.byteLength || view.getUint32(offset, true) !== CENTRAL_FILE) {
-      throw new ZipError("The file's table of contents is damaged.");
+      throw new ZipError('The file’s table of contents is damaged.');
     }
     const nameLength = view.getUint16(offset + 28, true);
     const extraLength = view.getUint16(offset + 30, true);
@@ -66,7 +66,7 @@ export async function readZipEntry(zip: Uint8Array, name: string): Promise<Uint8
     if (method === 0) return data;
     if (method === 8) return inflate(data);
     throw new ZipError(
-      `A file in it is packed a way fillfree can't read (method ${String(method)}).`,
+      `A file in it is packed a way fillfree can’t read (method ${String(method)}).`,
     );
   }
   return undefined;
@@ -77,7 +77,7 @@ function findEnd(view: DataView): number {
   for (let at = view.byteLength - 22; at >= Math.max(0, view.byteLength - 65_557); at--) {
     if (view.getUint32(at, true) === END_OF_CENTRAL) return at;
   }
-  throw new ZipError("It isn't a zip file.");
+  throw new ZipError('It isn’t a zip file.');
 }
 
 async function inflate(data: Uint8Array): Promise<Uint8Array> {

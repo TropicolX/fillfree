@@ -119,7 +119,7 @@ test('explains a key OpenAI refuses, and saves nothing', async ({ page, extensio
 
   // On the key field, where it's fixed.
   await expect(page.getByLabel('Key', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByText("OpenAI didn't accept this key.")).toBeVisible();
+  await expect(page.getByText('OpenAI didn’t accept this key.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Find my models' })).toBeEnabled();
   expect(await stored(page)).toEqual({ connections: [], secrets: [] });
 });

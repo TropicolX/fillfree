@@ -110,7 +110,7 @@ async function build(connection: Connection, deps: ProviderDeps): Promise<Provid
   const send = deps.fetch === undefined ? {} : { fetch: deps.fetch };
   const apiKey = async () => {
     const key = await deps.secrets.get(keyName(id));
-    if (!key) throw new ProviderError('auth', `There's no key saved for ${PROVIDERS[kind].name}.`);
+    if (!key) throw new ProviderError('auth', `There’s no key saved for ${PROVIDERS[kind].name}.`);
     return key;
   };
   switch (kind) {
@@ -119,7 +119,7 @@ async function build(connection: Connection, deps: ProviderDeps): Promise<Provid
       return chatGptProvider(deps.chatgpt, { id, model, capabilities }, deps.fetch);
     case 'chrome-ai':
       if (!deps.languageModel) {
-        throw new ProviderError('unavailable', "This browser doesn't have Chrome's built-in AI.");
+        throw new ProviderError('unavailable', 'This browser doesn’t have Chrome’s built-in AI.');
       }
       return chromeAi({ id, api: deps.languageModel, capabilities });
     case 'gemini':
@@ -232,7 +232,7 @@ export class Connections {
   async setModel(id: string, model: string, capabilities: Capabilities): Promise<void> {
     const all = await this.list();
     if (!all.some((connection) => connection.id === id)) {
-      throw new Error(`There's no connection ${id}.`);
+      throw new Error(`There’s no connection ${id}.`);
     }
     await this.settings.set(
       'aiConnections',
@@ -249,7 +249,7 @@ export class Connections {
    */
   async setKey(id: string, key?: string): Promise<void> {
     if (!(await this.list()).some((connection) => connection.id === id)) {
-      throw new Error(`There's no connection ${id}.`);
+      throw new Error(`There’s no connection ${id}.`);
     }
     const name = keyName(id);
     await (key === undefined ? this.secrets.delete(name) : this.secrets.set(name, key));
@@ -258,7 +258,7 @@ export class Connections {
 
   async makeDefault(id: string): Promise<void> {
     if (!(await this.list()).some((connection) => connection.id === id)) {
-      throw new Error(`There's no connection ${id}.`);
+      throw new Error(`There’s no connection ${id}.`);
     }
     await this.settings.set('defaultConnection', id);
   }

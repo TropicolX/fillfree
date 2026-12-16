@@ -39,7 +39,7 @@ const SERVERS: Readonly<
   },
   'lm-studio': {
     address: 'http://localhost:1234/v1',
-    lead: "fillfree talks to LM Studio's server on this computer, so nothing you send leaves it. Start the server in LM Studio first.",
+    lead: 'fillfree talks to LM Studio’s server on this computer, so nothing you send leaves it. Start the server in LM Studio first.',
     noModels: 'Load a model in LM Studio, then try again.',
   },
   local: {
@@ -101,7 +101,7 @@ export function ConnectServer({
     // Other servers can ask for a key (LM Studio's token, llama.cpp's --api-key): on its field.
     return {
       field: key.trim()
-        ? capitalized(`${name} didn't accept this key. Check that the whole key was copied.`)
+        ? capitalized(`${name} didn’t accept this key. Check that the whole key was copied.`)
         : capitalized(`${name} asks for a key. Paste the one it gave you.`),
     };
   });
@@ -163,7 +163,7 @@ export function ConnectServer({
             onPress={() => {
               if (!url) {
                 setAddressError(
-                  "This isn't an address fillfree can use. It starts with http:// or https://.",
+                  'This isn’t an address fillfree can use. It starts with http:// or https://.',
                 );
                 return;
               }

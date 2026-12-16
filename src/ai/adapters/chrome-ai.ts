@@ -156,11 +156,11 @@ export function chromeAi(config: {
       try {
         json = JSON.parse(answer);
       } catch {
-        throw new ProviderError('invalid-output', `The answer for ${request.name} wasn't JSON.`);
+        throw new ProviderError('invalid-output', `The answer for ${request.name} wasn’t JSON.`);
       }
       const parsed = request.schema.safeParse(json);
       if (!parsed.success) {
-        throw new ProviderError('invalid-output', `The answer didn't match ${request.name}.`);
+        throw new ProviderError('invalid-output', `The answer didn’t match ${request.name}.`);
       }
       return { value: parsed.data, model: MODEL };
     },

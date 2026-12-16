@@ -46,7 +46,7 @@ for (const colorScheme of SCHEMES) {
     test.setTimeout(240_000);
     await page.emulateMedia({ colorScheme });
     await page.addInitScript(() => {
-      // Chrome's built-in AI can't run here, so its card is the same in every run.
+      // Chrome’s built-in AI can't run here, so its card is the same in every run.
       Object.assign(globalThis, {
         LanguageModel: {
           availability: () => Promise.resolve('unavailable'),

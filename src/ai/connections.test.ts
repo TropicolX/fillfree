@@ -139,7 +139,7 @@ describe('providerFor', () => {
     });
   });
 
-  it("says what's missing: a key, an address, or Chrome's built-in AI", async () => {
+  it("says what's missing: a key, an address, or Chrome’s built-in AI", async () => {
     const { fetch } = recorder();
 
     await expect(providerFor(connection('anthropic'), deps(fetch))).rejects.toMatchObject({
@@ -277,7 +277,7 @@ describe('Connections', () => {
     expect((await connections.default())?.id).toBe('openai');
     expect(saved).toEqual(keys);
     await expect(connections.setModel('ollama', 'a-model', roomier)).rejects.toThrow(
-      "There's no connection ollama.",
+      'There’s no connection ollama.',
     );
   });
 
@@ -294,7 +294,7 @@ describe('Connections', () => {
     expect(await connections.list()).toEqual(before);
     expect(saved.get(keyName('gemini'))).toBe('gemini-key-not-real');
     await expect(connections.setKey('ollama', 'a-key-not-real')).rejects.toThrow(
-      "There's no connection ollama.",
+      'There’s no connection ollama.',
     );
     expect(saved.has(keyName('ollama'))).toBe(false);
   });

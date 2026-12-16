@@ -4,7 +4,7 @@ import { livesInSettings } from './provider-life';
 import { readStore } from './storage';
 
 /*
- * Chrome's built-in AI on onboarding's AI step (SPEC 2.3, provider 3, and 4.1's detection).
+ * Chrome’s built-in AI on onboarding's AI step (SPEC 2.3, provider 3, and 4.1's detection).
  * Playwright's Chromium has no model to run, so each test puts a stand-in for Chrome's
  * `LanguageModel` in the page before fillfree's code runs, in the state the test needs.
  */
@@ -77,7 +77,7 @@ const open = async (page: Page, extensionId: string) => {
 };
 
 /** Chrome's card on the AI step. */
-const card = (page: Page) => page.getByRole('group', { name: "Chrome's built-in AI" });
+const card = (page: Page) => page.getByRole('group', { name: 'Chrome’s built-in AI' });
 
 const connections = async (page: Page) =>
   (
@@ -130,7 +130,7 @@ test('downloads the model from the press, showing how far it has got, then conne
 
   await card(page).getByRole('button', { name: 'Download it' }).click();
 
-  await expect(card(page).getByText("40% of Chrome's built-in AI.")).toBeVisible();
+  await expect(card(page).getByText('40% of Chrome’s built-in AI.')).toBeVisible();
   // The same press goes on to try it: no second button once it's here.
   await expect(card(page)).toContainText('Connected on this computer');
 });
@@ -142,7 +142,7 @@ test("says what to do when this computer can't run it, and offers nothing to con
   await chromeAi(page, 'unavailable');
   await open(page, extensionId);
 
-  await expect(card(page)).toContainText("This computer can't run it. fillfree checked for you.");
+  await expect(card(page)).toContainText('This computer can’t run it. fillfree checked for you.');
   await expect(card(page).getByRole('button')).toHaveText(['What it needs']);
   await card(page).getByRole('button', { name: 'What it needs' }).click();
   await expect(card(page)).toContainText('chrome://on-device-internals');
@@ -152,7 +152,7 @@ test("says where it runs when this browser doesn't have it", async ({ page, exte
   await chromeAi(page, 'none');
   await open(page, extensionId);
 
-  await expect(card(page)).toContainText("It's only in Google Chrome. fillfree checked for you.");
+  await expect(card(page)).toContainText('It’s only in Google Chrome. fillfree checked for you.');
   await expect(card(page).getByRole('button')).toHaveText(['Where it runs']);
   await card(page).getByRole('button', { name: 'Where it runs' }).click();
   await expect(card(page)).toContainText('Google Chrome 138 or later');

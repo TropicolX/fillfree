@@ -68,7 +68,7 @@ describe('describeError', () => {
     });
     const words = describeError(notEligible, { kind: 'chatgpt' });
 
-    expect(words.title).toBe("This ChatGPT account can't use its plan here");
+    expect(words.title).toBe('This ChatGPT account can’t use its plan here');
     expect(words.action).toMatchObject({ kind: 'settings' });
     expect(`${words.title} ${words.body}`).not.toMatch(/[\u2013\u2014!]/);
   });
@@ -89,7 +89,7 @@ describe('describeError', () => {
   it('names a local server and where fillfree looked for it', () => {
     const ref: ProviderRef = { kind: 'ollama', host: 'localhost:11434' };
     expect(describeError(err('network'), ref)).toMatchObject({
-      title: "fillfree couldn't reach Ollama at localhost:11434",
+      title: 'fillfree couldn’t reach Ollama at localhost:11434',
       body: 'Check that Ollama is running, then try again.',
     });
   });
@@ -118,12 +118,12 @@ describe('aiWords', () => {
     );
     expect(aiWords('signInUnfinished', { name: 'OpenRouter' })).toEqual({
       code: 'E222',
-      title: "The sign-in didn't finish",
+      title: 'The sign-in didn’t finish',
       body: 'Try again. If it keeps happening, OpenRouter may be having trouble.',
     });
     expect(aiWords('freeRequestsUsed', { name: 'OpenRouter', wait: '01:00' })).toEqual({
       code: 'E226',
-      title: "Today's free requests on OpenRouter are used up",
+      title: 'Today’s free requests on OpenRouter are used up',
       body: 'They come back at 01:00.',
     });
   });

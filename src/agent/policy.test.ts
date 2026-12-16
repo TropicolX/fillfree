@@ -27,7 +27,7 @@ describe('the agent’s policy', () => {
     expect(mayStart(BOARD)).toEqual({ ok: true });
     expect(
       judged({ action: 'go_to', url: 'https://www.linkedin.com/jobs/' }, undefined, BOARD, auto()),
-    ).toEqual({ allow: false, why: "fillfree's agent doesn't go to LinkedIn." });
+    ).toEqual({ allow: false, why: 'fillfree’s agent doesn’t go to LinkedIn.' });
   });
 
   it('stops before a submit button, ready for the person, unless it may submit by itself', () => {

@@ -78,7 +78,7 @@ export async function changeModel(
   if (connection.id === FREE_CONNECTION_ID && !isFreeOpenRouterModel(model.id)) {
     throw new ProviderError(
       'model-not-found',
-      `${model.id} isn't one of OpenRouter's free models.`,
+      `${model.id} isn’t one of OpenRouter’s free models.`,
     );
   }
   const changed: Connection = {

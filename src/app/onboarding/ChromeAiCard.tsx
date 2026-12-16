@@ -25,7 +25,7 @@ import { MoreInfo } from './MoreInfo';
 
 type Status = Availability | 'unsupported' | 'checking';
 
-const TITLE = "Chrome's built-in AI";
+const TITLE = 'Chrome’s built-in AI';
 const LINE = 'Free, on this computer, for small tasks.';
 const SEGMENTS = 10;
 
@@ -157,12 +157,12 @@ export function ChromeAiCard({
       <ConnectCard
         title={TITLE}
         look="unavailable"
-        line="It's only in Google Chrome. fillfree checked for you."
+        line="It’s only in Google Chrome. fillfree checked for you."
         note={
           <MoreInfo label="Where it runs">
             Google Chrome 138 or later, on Windows, macOS, Linux or a Chromebook Plus. Chrome on
-            phones doesn&apos;t have it, Microsoft Edge has only a preview behind a flag, and
-            Firefox has none.
+            phones doesn’t have it, Microsoft Edge has only a preview behind a flag, and Firefox has
+            none.
           </MoreInfo>
         }
       />
@@ -173,13 +173,13 @@ export function ChromeAiCard({
       <ConnectCard
         title={TITLE}
         look="unavailable"
-        line="This computer can't run it. fillfree checked for you."
+        line="This computer can’t run it. fillfree checked for you."
         note={
           <MoreInfo label="What it needs">
             Windows 10 or 11, macOS 13 or later, Linux or a Chromebook Plus; 22 GB free on the drive
             with your Chrome profile; and a graphics card with over 4 GB of memory, or 16 GB of RAM
-            and 4 CPU cores. <Whole>On-device</Whole> AI has to be on in Chrome&apos;s settings,
-            under AI innovations, and the first download needs an unmetered connection.{' '}
+            and 4 CPU cores. <Whole>On-device</Whole> AI has to be on in Chrome’s settings, under AI
+            innovations, and the first download needs an unmetered connection.{' '}
             <Value>chrome://on-device-internals</Value> shows where this computer stands.
           </MoreInfo>
         }
@@ -201,7 +201,7 @@ export function ChromeAiCard({
               headline={loaded < 1 ? 'Downloading.' : 'Getting it ready.'}
               detail={
                 loaded < 1
-                  ? `${String(Math.round(loaded * 100))}% of Chrome's built-in AI.`
+                  ? `${String(Math.round(loaded * 100))}% of Chrome’s built-in AI.`
                   : 'Chrome is unpacking it. This can take a minute.'
               }
               segments={segments(loaded)}

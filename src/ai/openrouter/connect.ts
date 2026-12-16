@@ -52,7 +52,7 @@ async function finish(
   if (!(await allowed)) {
     throw new OpenRouterSignInError(
       'no-access',
-      "The browser didn't let fillfree reach OpenRouter.",
+      'The browser didn’t let fillfree reach OpenRouter.',
     );
   }
   const { url, pending } = await startOpenRouterSignIn(port());

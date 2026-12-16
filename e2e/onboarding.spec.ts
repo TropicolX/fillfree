@@ -11,7 +11,7 @@ for (const width of [1024, 2560]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/nowhere`);
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText("This step isn't here.");
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('This step isn’t here.');
     await expect(page.getByRole('banner').getByText('fillfree', { exact: true })).toBeVisible();
     // Measured in its own fonts, which swap in once loaded.
     await page.evaluate(() => document.fonts.ready);

@@ -37,10 +37,10 @@ describe('restoring a backup from the welcome', () => {
     await new SettingsRepository(db).set('theme', 'light');
 
     await expect(restoreBackup(db, new File(['not json'], 'notes.txt'))).rejects.toThrow(
-      "that file isn't a fillfree backup. nothing changed.",
+      'that file isn’t a fillfree backup. nothing changed.',
     );
     await expect(restoreBackup(db, backup({ format: 'something else' }))).rejects.toThrow(
-      "that file isn't a fillfree backup. nothing changed.",
+      'that file isn’t a fillfree backup. nothing changed.',
     );
     await expect(restoreBackup(db, backup(valid(CURRENT_SCHEMA_VERSION + 1)))).rejects.toThrow(
       'that backup comes from a newer fillfree. update fillfree, then try again.',

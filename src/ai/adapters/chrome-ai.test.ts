@@ -83,7 +83,7 @@ const ask = (signal?: AbortSignal) => ({
   signal,
 });
 
-describe("Chrome's built-in AI", () => {
+describe('Chrome’s built-in AI', () => {
   it('says whether it can run here, and unsupported where there is no LanguageModel', async () => {
     expect(await chromeAiStatus(undefined)).toBe('unsupported');
     expect(await chromeAiStatus(fakeChrome({ availability: 'downloadable' }).api)).toBe(

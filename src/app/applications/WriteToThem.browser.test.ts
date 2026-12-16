@@ -281,7 +281,7 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(
-        "Anthropic is busy right now. This is on Anthropic's side. Try again in a few minutes.",
+        'Anthropic is busy right now. This is on Anthropic’s side. Try again in a few minutes.',
       );
     await expectReportIt('E208', 'applications');
     const again = page.getByRole('button', { name: 'Try again, about 1¢' });
@@ -460,7 +460,7 @@ describe('writing to someone on an application (SPEC 4.10)', () => {
       await expect
         .element(page.getByRole('alert'))
         .toHaveTextContent(
-          "Anthropic is busy right now. This is on Anthropic's side. Try again in a few minutes.",
+          'Anthropic is busy right now. This is on Anthropic’s side. Try again in a few minutes.',
         );
       await expectReportIt('E208', 'applications');
       await expect.element(message()).toHaveValue(NOTE.message);

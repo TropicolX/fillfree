@@ -168,7 +168,7 @@ describe('a job’s closer read', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(
-        "Anthropic is busy right now. This is on Anthropic's side. Try again in a few minutes.",
+        'Anthropic is busy right now. This is on Anthropic’s side. Try again in a few minutes.',
       );
     await expectReportIt('E208', 'jobs');
     const again = page.getByRole('button', { name: 'Try again, about 4.1¢' });

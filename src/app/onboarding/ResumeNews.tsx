@@ -53,7 +53,7 @@ export function ResumeNews({ state }: { state: ResumeState }) {
     state.status === 'reading'
       ? 'Reading your resume'
       : state.status === 'error'
-        ? "Couldn't read your resume"
+        ? 'Couldn’t read your resume'
         : `Resume read${parts.length === 0 ? '' : `: ${countsOf(state.summary.counts)}`}`;
   return (
     <span
@@ -111,7 +111,7 @@ export function ResumeNews({ state }: { state: ResumeState }) {
       {state.status === 'error' && (
         <>
           <span className={styles['label']} aria-hidden="true">
-            Couldn&apos;t read that file{DOT}
+            Couldn’t read that file{DOT}
           </span>
           <a href={addressOf('resume')}>Try another resume</a>
         </>

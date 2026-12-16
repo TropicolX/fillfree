@@ -84,7 +84,7 @@ describe('the scripted provider', () => {
 
     await expect(
       provider.structured({ ...ask('fit'), name: 'job_fit', schema: FIT }),
-    ).rejects.toThrow("Answer 1 in the script isn't a value answer.");
+    ).rejects.toThrow('Answer 1 in the script isn’t a value answer.');
     await expect(provider.text(ask('more'))).rejects.toThrow(
       'The script ran out: answer 2 was asked for.',
     );

@@ -115,7 +115,7 @@ describe('settings’ “Your AI”', () => {
     );
     await userEvent.click(page.getByRole('button', { name: 'Test it' }));
     const said =
-      "fillfree couldn't reach Ollama at localhost:11434. Check that Ollama is running, then try again.";
+      'fillfree couldn’t reach Ollama at localhost:11434. Check that Ollama is running, then try again.';
     await expect.poll(() => rows().first().element().textContent).toContain(said);
     await expect.element(page.getByRole('status')).toHaveTextContent(`Ollama: ${said}`);
   });
@@ -385,7 +385,7 @@ describe('settings’ “Your AI”', () => {
     await expect
       .element(rows().first())
       .toMatchTextContent(
-        /OpenAI doesn't have that model\. Choose another with “Change”, beside the model\.Code E213 · Report it$/,
+        /OpenAI doesn’t have that model\. Choose another with “Change”, beside the model\.Code E213 · Report it$/,
       );
   });
 

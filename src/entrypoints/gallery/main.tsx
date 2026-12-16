@@ -120,7 +120,7 @@ function Gallery() {
         <Field label="Why Parcel?" multiline placeholder="A few lines in your own words" />
         <Select
           label="Notice period"
-          help="The form's own choices, in its own words."
+          help="The form’s own choices, in its own words."
           options={[
             { id: 'now', label: 'Immediately' },
             { id: '2w', label: '2 weeks' },
@@ -250,7 +250,7 @@ function Gallery() {
         <div className={styles['cardGrid']}>
           <ConnectCard
             title="A free Gemini key"
-            line="Free from Google. You copy a key from Google's site."
+            line="Free from Google. You copy a key from Google’s site."
             action={
               <Button variant="secondary" onPress={press('set it up')}>
                 Set it up
@@ -265,9 +265,9 @@ function Gallery() {
             note="Free models may keep what you send."
           />
           <ConnectCard
-            title="Chrome's built-in AI"
+            title="Chrome’s built-in AI"
             look="unavailable"
-            line="This computer can't run it. fillfree checked for you."
+            line="This computer can’t run it. fillfree checked for you."
           />
           <ConnectCard
             title="No AI for now"
