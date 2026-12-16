@@ -87,6 +87,7 @@ export function CheckProfile({
   profiles,
   summary,
   bar,
+  beside,
   onLooksRight,
   onLater,
   missing,
@@ -97,6 +98,8 @@ export function CheckProfile({
   profiles: Pick<ProfilesRepository, 'get'>;
   summary: ResumeSummary;
   bar: ReactNode;
+  /** What setup has given fillfree so far, beside the title: first setup only. */
+  beside?: ReactNode;
   onLooksRight: () => void;
   onLater: () => void;
   /** What shows when the profile the resume filled is gone. */
@@ -151,6 +154,7 @@ export function CheckProfile({
   return (
     <StepPage
       bar={bar}
+      {...(beside !== undefined && { beside })}
       title={
         count > 0 ? (
           <>

@@ -21,12 +21,15 @@ type Pinned = 'yes' | 'no' | 'unknown';
  */
 export function PinStep({
   bar,
+  beside,
   toolbar,
   browser,
   onPinned,
   onContinue,
 }: {
   bar: ReactNode;
+  /** What setup has given fillfree so far, beside the title: first setup only. */
+  beside?: ReactNode;
   toolbar: ToolbarApi;
   browser: Browser;
   /** The step is finished; `now` says whether it was pinned on this visit, for its moment. */
@@ -89,6 +92,7 @@ export function PinStep({
   return (
     <StepPage
       bar={bar}
+      {...(beside !== undefined && { beside })}
       // The step's display headline, lowercase (DESIGN 4).
       title={
         titled ? (

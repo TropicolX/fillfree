@@ -66,6 +66,13 @@ test('names where the extensions menu is, and notices the moment fillfree is pin
   await expect(page.getByRole('status').filter({ hasText: 'pinned' })).toHaveText(
     'fillfree is pinned.',
   );
+  // What setup has so far says so too, on the highlighter, as this step's news.
+  const toolbar = page
+    .getByRole('region', { name: 'So far' })
+    .locator('dt', { hasText: /^Toolbar$/ })
+    .locator('+ dd');
+  await expect(toolbar).toHaveText('Pinned');
+  await expect(toolbar.locator('[data-sweep]')).toHaveCount(1);
   await expect.poll(() => finished(page)).toContain('pin');
   await page.getByRole('button', { name: 'Try it on a practice form' }).click();
   await expect(page).toHaveURL(/#\/practice$/);
@@ -228,11 +235,11 @@ test('pinned while the step is open, the medium moment plays', async ({ page, ex
   await expect(title(page)).toHaveText('fillfree is pinned.');
 
   // SPEC 4.1: fillfree's button drops into the toolbar and a ring pulses from it, the key word
-  // gets the highlighter, the step's segment fills, and the checks pop: the button's and each
-  // step's.
+  // gets the highlighter, and so does "Pinned" in what setup has so far, the step's segment fills,
+  // and the checks pop: the button's and each step's.
   expect(await playing(page, '_drop_')).toBe(1);
   expect(await playing(page, '_pulse_')).toBe(1);
-  expect(await playing(page, 'highlight-sweep')).toBe(1);
+  expect(await playing(page, 'highlight-sweep')).toBe(2);
   expect(await playing(page, '_sweep_')).toBe(1);
   expect(await playing(page, '_pop_')).toBe(3);
 });
