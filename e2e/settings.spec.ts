@@ -1,6 +1,7 @@
 import type { Route } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { putSetting, storedSetting } from './onboarding-steps';
+import { splitAtHyphens } from '../src/ui/components/whole.fixture';
 import { putRecord, readStore } from './storage';
 
 // Ollama's site, allowed as the person allows it when they connect it: settings asks the browser
@@ -52,6 +53,20 @@ test('the theme choice applies at once, survives a reload, and can follow the sy
   await expect(html).toHaveAttribute('data-theme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(html).toHaveAttribute('data-theme', 'dark');
+});
+
+test('no word on Settings breaks at its hyphen, wide or narrow', async ({ page, extensionId }) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const split: string[] = [];
+  for (const width of [1920, 1280, 1024, 768, 560, 440, 370]) {
+    await page.setViewportSize({ width, height: 900 });
+    const words = await page.evaluate(splitAtHyphens, undefined);
+    split.push(...words.map((word) => `${word} at ${String(width)}px`));
+  }
+  expect(split).toEqual([]);
 });
 
 test('reminders are on as installed, and turned off they stay off after a reload', async ({

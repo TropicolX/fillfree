@@ -18,6 +18,7 @@ import { Button } from '../../ui/components/Button';
 import { ConnectCard } from '../../ui/components/ConnectCard';
 import { Value } from '../../ui/components/OneForYou';
 import { Progress, type StepState } from '../../ui/components/Progress';
+import { Whole } from '../../ui/components/Whole';
 import styles from './ai-step.module.css';
 import { CardProblem, type Outcome } from './CardProblem';
 import { MoreInfo } from './MoreInfo';
@@ -177,8 +178,8 @@ export function ChromeAiCard({
           <MoreInfo label="What it needs">
             Windows 10 or 11, macOS 13 or later, Linux or a Chromebook Plus; 22 GB free on the drive
             with your Chrome profile; and a graphics card with over 4 GB of memory, or 16 GB of RAM
-            and 4 CPU cores. On-device AI has to be on in Chrome&apos;s settings, under AI
-            innovations, and the first download needs an unmetered connection.{' '}
+            and 4 CPU cores. <Whole>On-device</Whole> AI has to be on in Chrome&apos;s settings,
+            under AI innovations, and the first download needs an unmetered connection.{' '}
             <Value>chrome://on-device-internals</Value> shows where this computer stands.
           </MoreInfo>
         }

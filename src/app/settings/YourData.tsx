@@ -12,6 +12,7 @@ import {
 } from '../../storage/backup';
 import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
+import { keptWhole, Whole } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
 import styles from './your-data.module.css';
 import { asOne } from '../../lib/text';
@@ -206,7 +207,8 @@ export function YourData({
               A backup
             </span>
             <span className={styles['line']}>
-              Your profile, answers and settings in one file. Keys and sign-ins are never in it.
+              Your profile, answers and settings in one file. Keys and <Whole>sign-ins</Whole> are
+              never in it.
             </span>
           </span>
           <Button
@@ -254,8 +256,8 @@ export function YourData({
               Everything fillfree keeps
             </span>
             <span className={styles['line']}>
-              Your profile, answers, jobs and applications, keys and sign-ins, and the sites you
-              allowed. Deleting them can’t be undone.
+              Your profile, answers, jobs and applications, keys and <Whole>sign-ins</Whole>, and
+              the sites you allowed. Deleting them can’t be undone.
             </span>
           </span>
           <Button
@@ -285,7 +287,10 @@ export function YourData({
               fillfree forgets everything it keeps on this computer and signs you out of any AI you
               signed in to. It starts again from the beginning, as if just installed.
             </p>
-            <p>To keep a copy, download a backup first. Keys and sign-ins are never in it.</p>
+            <p>
+              To keep a copy, download a backup first. Keys and <Whole>sign-ins</Whole> are never in
+              it.
+            </p>
             <OverlayActions>
               <Button variant="primary" destructive onPress={() => void deleteAll()}>
                 {wiping ? 'Deleting…' : 'Delete everything'}
@@ -308,7 +313,7 @@ export function YourData({
             <p>{DATA_LEFT.lead}</p>
             <ul className={styles['left']}>
               {left.map((label) => (
-                <li key={label}>{label}</li>
+                <li key={label}>{keptWhole(label)}</li>
               ))}
             </ul>
             <div className={styles['advice']}>
@@ -341,8 +346,8 @@ export function YourData({
               are replaced by what it holds.
             </p>
             <p>
-              Keys and sign-ins aren’t in a backup, so the ones here stay. To keep what’s here now,
-              download a backup of it first.
+              Keys and <Whole>sign-ins</Whole> aren’t in a backup, so the ones here stay. To keep
+              what’s here now, download a backup of it first.
             </p>
             <OverlayActions>
               <Button variant="primary" destructive onPress={() => void replace()}>

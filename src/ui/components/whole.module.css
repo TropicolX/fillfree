@@ -1,0 +1,4 @@
+/* A word joined by hyphens, kept on one line. */
+.whole {
+  white-space: nowrap;
+}

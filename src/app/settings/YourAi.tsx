@@ -7,6 +7,7 @@ import { ERRORS } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
+import { keptWhole } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { ChangeModel, type ModelChange } from './ChangeModel';
@@ -466,7 +467,7 @@ export function YourAi({
               <span className={styles['name']}>{connectionName(asked)}</span>
               <span className={styles['model']}>The model {asked.model}</span>
             </p>
-            <p>{words.body}</p>
+            <p>{keptWhole(words.body)}</p>
             {words.after !== '' && <p>{words.after}</p>}
             {removal === 'failed' && (
               <Failure error={words.failed} step="settings" className={styles['failed']} />

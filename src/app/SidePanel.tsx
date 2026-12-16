@@ -5,6 +5,7 @@ import { browser } from 'wxt/browser';
 import { Highlighter, PanelLogo } from '../ui/components/Brand';
 import { Button } from '../ui/components/Button';
 import { EmptyState } from '../ui/components/States';
+import { Whole } from '../ui/components/Whole';
 import { Failure } from '../errors/Failure';
 import type { AgentPanel, AgentShown } from './panel/agent-panel';
 import { AgentView } from './panel/AgentView';
@@ -194,7 +195,7 @@ export function SidePanel({
               focus={pressed.back}
               after={
                 <p className={savingStyles['menuTip']}>
-                  to save a job from any site, right-click its page and choose{' '}
+                  to save a job from any site, <Whole>right-click</Whole> its page and choose{' '}
                   <span className={savingStyles['menuItem']}>“Save this job to fillfree”</span>.
                 </p>
               }
