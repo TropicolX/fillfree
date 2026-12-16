@@ -21,6 +21,7 @@ import type { ApplicationChanges } from './application-changes';
 import type { Opened, Reading } from './application-view';
 import { type Card, cardOf } from './board';
 import type { Moving } from './board-moves';
+import type { WritingToThem } from './writing-to-them';
 import type { PostingPeople, SiteLook } from './people-reads';
 import { timeWords } from './interview-words';
 import type { CardChanges } from './Interviews';
@@ -148,6 +149,7 @@ function show({
   look,
   interviews,
   interviewChanges,
+  writing,
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
@@ -157,6 +159,7 @@ function show({
   changes?: ApplicationChanges;
   people?: (opened: Opened) => Promise<PostingPeople>;
   look?: (site: Site) => Promise<SiteLook>;
+  writing?: WritingToThem;
 } = {}) {
   const cards: readonly Card[] = records.map((each) =>
     cardOf(each, each.jobId === JOB.id ? JOB : undefined),
@@ -185,6 +188,7 @@ function show({
           ...(look !== undefined && { look }),
           ...(interviews !== undefined && { interviews }),
           ...(interviewChanges !== undefined && { interviewChanges }),
+          ...(writing !== undefined && { writing }),
         }),
       ),
     );
@@ -1047,7 +1051,7 @@ describe('what an application’s page says under its head', () => {
     await expect.element(part('Next steps')).not.toBeInTheDocument();
   });
 
-  it('puts what’s next first, then their notes, kept as they go back to the board', async () => {
+  it('puts what’s next first, then their notes, then who and when, kept as they go back to the board', async () => {
     location.hash = '#/applications/a1';
     const note = vi.fn<ApplicationChanges['note']>(() => Promise.resolve(true));
     show({
@@ -1063,13 +1067,55 @@ describe('what an application’s page says under its head', () => {
           .elements()
           .map((each) => each.querySelector('h3')?.textContent),
       )
-      .toEqual(['Next steps', 'Notes', 'Contacts', 'What you told them', 'History']);
+      .toEqual(['Next steps', 'Notes', 'What you told them', 'Contacts', 'History']);
     const box = part('Notes').getByRole('textbox', { name: 'Notes' });
     await expect.element(box).toHaveValue('Ask about the night rota.');
     await box.fill('Ask about the night rota. Called back.');
     await opened.getByRole('link', { name: 'Back to your applications' }).click();
     expect(location.hash).toBe('#/applications');
     expect(note.mock.calls).toEqual([['a1', 'Ask about the night rota. Called back.']]);
+  });
+
+  it('puts who and when beside the rest from 1280px, after a rule, and under that after them', async () => {
+    const box = (name: string) => part(name).element().getBoundingClientRect();
+    await page.viewport(1_280, 900);
+    try {
+      location.hash = '#/applications/a1';
+      const ama = { id: 'c1', name: 'Ama Mensah', role: 'Recruiter' };
+      show({
+        records: [record('a1', { contacts: [{ ...ama, email: 'ama.mensah@northwind.example' }] })],
+        writing: { open: unused, write: unused },
+      });
+      // Beside the dashboard's rail, as it's shown, so the page is as narrow as it gets at 1280px.
+      const host = document.querySelector('main');
+      if (host === null) throw new Error('No page shown');
+      const frame = document.createElement('div');
+      frame.className = shell['shell'] ?? '';
+      frame.append(document.createElement('div'), host);
+      document.body.append(frame);
+      await expect.element(part('History')).toBeVisible();
+      // Beside the first column, from its top, the head and the rest at the lead's measure.
+      expect(box('Contacts').left).toBeGreaterThan(box('Notes').right);
+      expect(box('Contacts').top).toBe(box('Next steps').top);
+      expect(box('History').left).toBe(box('Contacts').left);
+      expect(box('History').top).toBeGreaterThan(box('Contacts').bottom);
+      expect(box('Notes').width).toBeLessThanOrEqual(540);
+      const side = part('Contacts').element().parentElement;
+      if (side === null) throw new Error('Contacts has no column');
+      expect(getComputedStyle(side).borderInlineStartWidth).toBe('1px');
+      // Its ways to reach them run under "Write to them" and its menu, so the column doesn't cut
+      // the address short.
+      await expect
+        .element(part('Contacts').getByRole('button', { name: 'Write to them' }))
+        .toBeVisible();
+      const address = part('Contacts').getByText('ama.mensah@northwind.example').element();
+      expect(address.scrollWidth).toBeLessThanOrEqual(address.clientWidth);
+    } finally {
+      await page.viewport(414, 896);
+    }
+    // Under 1280px, one column, in the same order.
+    await expect.poll(() => box('Contacts').top).toBeGreaterThan(box('What you told them').bottom);
+    expect(box('Contacts').left).toBe(box('Notes').left);
   });
 
   it('keeps 300 long answers inside the page’s column, the page scrolling', async () => {
@@ -1142,7 +1188,7 @@ describe('an application’s interviews on its page', () => {
           .elements()
           .map((each) => each.querySelector('h3')?.textContent),
       )
-      .toEqual(['Next steps', 'Interviews', 'Notes', 'Contacts', 'What you told them', 'History']);
+      .toEqual(['Next steps', 'Interviews', 'Notes', 'What you told them', 'Contacts', 'History']);
     expect(cards()).toEqual([
       `Tomorrow ${timeWords(TOMORROW.start, TOMORROW.end, NOW)}` +
         'Northwind Freight: Fleet Planner interview' +

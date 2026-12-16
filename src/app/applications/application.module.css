@@ -131,6 +131,39 @@
   margin-top: calc(var(--space-8) - var(--space-6));
 }
 
+/* What to do and what was said, then who and when: one after the other, in the same order the
+   two columns are read in from 1280px. */
+.partsMain,
+.partsSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+/* From 1280px, where the card has room for both, who and when go beside the rest, after a
+   hairline rule, as the Jobs page's job beside its list; the head and the rest stay at the lead's
+   measure. */
+@media (width >= 1280px) {
+  .detail {
+    max-width: none;
+  }
+
+  .detail > :not(.parts) {
+    max-width: var(--measure-lead);
+  }
+
+  .parts {
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .partsSide {
+    padding-inline-start: var(--space-8);
+    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+  }
+}
+
 .part {
   display: flex;
   flex-direction: column;
@@ -367,26 +400,33 @@
   list-style: none;
 }
 
-/* A contact's row wraps only for a note to them, which opens under it across the row. */
+/* A contact's row: their name and what they do beside its ways, "Write to them" and its menu;
+   under them, each way to reach them across the whole row, so a narrow column doesn't cut an
+   address short; then a note to them, which opens under it across the row. */
 .contact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  align-items: start;
 }
 
 .contactText {
+  display: contents;
+}
+
+.contactWays {
   display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-width: 0;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  gap: var(--space-2);
+  align-items: center;
 }
 
 /* "Write to Ama Mensah" under their row, held to it by a hairline and set apart from the next
    contact: its heading, what's said, and the ways, then the note once it's written. */
 .note {
   display: flex;
-  flex: 1 1 100%;
+  grid-column: 1 / -1;
   flex-direction: column;
   gap: var(--space-3);
   margin-block: var(--space-1) var(--space-4);
@@ -453,6 +493,16 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* In a contact's row: its name and what they do in the first column, its ways to reach them across
+   the row. */
+.contactText > * {
+  grid-column: 1;
+}
+
+.contactText > .reach {
+  grid-column: 1 / -1;
 }
 
 /* A phone with no digits to call, as written, on the links' line. */
