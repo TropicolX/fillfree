@@ -305,6 +305,13 @@ export function CalendarsSetting({
     );
   };
 
+  /**
+   * Whether the row's line asks them to remove it, as a restored calendar's and one whose address
+   * no longer opens a calendar do: then "Remove" is what's asked, kept in sight as "Allow" is.
+   */
+  const asksToRemove = (calendar: CalendarShown) =>
+    calendar.missing || (calendar.allowed && calendar.failed === 'notCalendar');
+
   const drop = (calendar: CalendarShown) => {
     setUnsaved(false);
     setAdded(undefined);
@@ -357,7 +364,7 @@ export function CalendarsSetting({
                         {ALLOW}
                       </Button>
                     )}
-                    <span className={ways['later']}>
+                    <span className={asksToRemove(calendar) ? undefined : ways['later']}>
                       <Button
                         variant="link"
                         aria-label={`Remove ${calendar.shown}`}

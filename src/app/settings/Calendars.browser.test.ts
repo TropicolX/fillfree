@@ -203,6 +203,19 @@ describe('settings’ “Calendars”', () => {
     await expect.poll(() => seen(remove.element())).toBe(1);
   });
 
+  it('keeps “Remove” in sight where the row’s line asks for it', async () => {
+    const restored = calendar('backup', 'Kofi Asante · calendar.google.com', { missing: true });
+    const reset = calendar('work', WORK.shown, { site: WORK.site, failed: 'notCalendar' });
+    show([restored, reset, AMA]);
+    await expect.element(rows().nth(2)).toBeVisible();
+
+    await userEvent.hover(field());
+    const remove = (name: string) => page.getByRole('button', { name: `Remove ${name}` }).element();
+    await expect.poll(() => seen(remove(AMA.shown))).toBe(0);
+    expect(seen(remove(restored.shown))).toBe(1);
+    expect(seen(remove(reset.shown))).toBe(1);
+  });
+
   it('reads it at “Allow” once the browser says yes, the focus on its “Remove” as “Allow” goes', async () => {
     let yes: (allowed: boolean) => void = () => undefined;
     const service = show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' })], {
