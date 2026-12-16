@@ -2,11 +2,12 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { BankEntry, type StoryFields } from '../../bank/entry';
 import { examplesFor, questionOn } from '../../questions/practice';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { seen } from '../../ui/components/row-ways.fixture';
 import type { Live } from '../live';
 import type { StoryChanges } from './changes';
 import { StoriesPage } from './StoriesPage';
@@ -184,6 +185,24 @@ describe('the common questions the stories cover', () => {
     ]);
   });
 
+  it('keeps the next one’s “Tell one” in sight, and shows the others only on their card’s hover or focus', async () => {
+    show(BANK);
+    await expect.element(covering(3)).toBeVisible();
+    await userEvent.hover(page.getByRole('heading', { name: 'Common questions 3 of 7' }));
+    const shown = (name: string) => seen(tellOne(name).element());
+    await expect.poll(() => shown('A tight deadline')).toBe(0);
+    expect(shown('A mistake')).toBe(0);
+    expect(shown('A disagreement')).toBe(1);
+
+    await userEvent.hover(themeRow('A tight deadline'));
+    await expect.poll(() => shown('A tight deadline')).toBe(1);
+    expect(shown('A mistake')).toBe(0);
+
+    await userEvent.hover(page.getByRole('heading', { name: 'Common questions 3 of 7' }));
+    tellOne('A mistake').element().focus();
+    await expect.poll(() => shown('A mistake')).toBe(1);
+  });
+
   it('changes as a story on a theme is kept, made private or deleted', async () => {
     const { set } = show(BANK);
     await expect.element(covering(3)).toBeVisible();
@@ -275,6 +294,8 @@ describe('the common questions the stories cover', () => {
 
   it('keeps nothing where it’s left, with focus back on its “Tell one”', async () => {
     const { given } = show(BANK);
+    // Its card first, as a pointer does, so its "Tell one" shows and takes the press.
+    await userEvent.hover(themeRow('A tight deadline'));
     await tellOne('A tight deadline').click();
     await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
     await page.getByRole('button', { name: 'Cancel' }).click();
