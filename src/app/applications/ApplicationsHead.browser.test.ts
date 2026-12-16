@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import { ApplicationsHead, type HeadShown } from './ApplicationsHead';
 import type { Card } from './board';
 import { firstDayOf, weekOf } from './weekly-goal';
@@ -120,6 +121,21 @@ describe('the Applications head', () => {
     show('unread');
     await expect.element(head().getByRole('heading', { name: 'Applications' })).toBeVisible();
     expect(words()).toEqual(['Add an application', 'Import a CSV']);
+  });
+
+  it('fades its line in where its place was held from part of the way, so no frame shows neither', async () => {
+    await withMotion();
+    show('loading');
+    await expect.element(head().getByRole('heading', { name: 'Applications' })).toBeVisible();
+    flushSync(() => {
+      root?.render(createElement(ApplicationsHead, { shown: [card('a1', NOW)], now: NOW }));
+    });
+
+    const line = head().getByText('1 sent this week.').element();
+    const [fade] = line.getAnimations();
+    fade?.pause();
+    if (fade !== undefined) fade.currentTime = 0;
+    expect(getComputedStyle(line).opacity).toBe('0.4');
   });
 
   it('offers no ways where neither adding nor importing is there', async () => {

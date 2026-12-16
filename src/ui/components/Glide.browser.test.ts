@@ -139,6 +139,18 @@ it('fades up what it added once what moved has made its room', async () => {
   expect(delays(row('One'))).toEqual([0]);
 });
 
+it('fades up from part of the way what it added where a part gone was, so no frame shows neither', async () => {
+  await withMotion();
+  const { show, row } = list();
+  await show(['Gone']);
+
+  press();
+  await show(['New']);
+
+  expect(starts(row('New'))).toEqual([{ transform: 'translateY(4px)', opacity: '0.4' }]);
+  expect(delays(row('New'))).toEqual([0]);
+});
+
 it('fades up at once what it added where nothing had to move', async () => {
   await withMotion();
   const { show, row } = rowsAlone();
@@ -396,19 +408,36 @@ it('takes a part across to another column from where it was, over the rest, at t
   expect(layers(row('Two'))).toEqual([undefined]);
 });
 
-it('lands a part a pointer carried and dropped where it was dropped, at once where nothing’s in its way', async () => {
+it('has a part a pointer carried and dropped in its place at once, over the parts making its room', async () => {
   await withMotion();
   const { show, row } = board();
-  await show(['One', 'Two'], []);
+  await show(['One', 'Two'], ['Three']);
 
   press();
   row('One')?.dispatchEvent(new Event('drop', { bubbles: true }));
-  await show(['Two'], ['One']);
+  await show(['Two'], ['One', 'Three']);
 
-  // Where it was let go, it fades up there: nothing in the second column is moving out of its way.
-  expect(starts(row('One'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
-  expect(delays(row('One'))).toEqual([0]);
+  // Neither moved nor faded: drawn where it is from the first frame, above "Three" moving down.
+  expect(starts(row('One'))).toEqual([{ transform: undefined, opacity: undefined }]);
+  expect(layers(row('One'))).toEqual(['1']);
+  expect(row('One')?.getAnimations()[0]?.effect?.getTiming().duration).toBe(320);
+  expect(starts(row('Three'))).toEqual([
+    { transform: 'translate(0px, -40px)', opacity: undefined },
+  ]);
+  expect(layers(row('Three'))).toEqual([undefined]);
   expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+});
+
+it('has a part a pointer dropped there at once with reduced motion, nothing moving', async () => {
+  const { show, row } = board();
+  await show(['One', 'Two'], ['Three']);
+
+  press();
+  row('One')?.dispatchEvent(new Event('drop', { bubbles: true }));
+  await show(['Two'], ['One', 'Three']);
+
+  expect(starts(row('One'))).toEqual([]);
+  expect(starts(row('Three'))).toEqual([]);
 });
 
 it('keeps its height while its parts glide, where it got shorter, so none is cut off', async () => {

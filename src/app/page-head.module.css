@@ -29,7 +29,8 @@
 }
 
 /* Its counts in tabular figures: a proportional "1" is so narrow, at this tracking, that the space
-   after it closes up ("1 of 7" read "1of7"), and a count that changes keeps its width. */
+   after it closes up ("1 of 7" read "1of7"), and a count that changes keeps its width. It comes in
+   where its held place was, so it fades in from part of the way: no frame shows neither. */
 .line {
   margin: 0;
   font: var(--type-step);
@@ -133,6 +134,6 @@
 
 @keyframes appear {
   from {
-    opacity: 0;
+    opacity: var(--arrival-opacity);
   }
 }

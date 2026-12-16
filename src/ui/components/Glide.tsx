@@ -14,8 +14,9 @@ import { timeOf } from './moment';
  * "The dashboard's changes move, never cut"). A scope keeps where each of its parts marked
  * `data-glide` was as it was last shown; once a part that changes has shown its change, each part
  * that moved glides from its old place to its new one, and one that's new fades up 4px once the
- * parts in its way have made its room. A glide still going when the page changes again carries on,
- * or goes on from where it's drawn. Only a change soon after a press moves, and only once the
+ * parts in its way have made its room: from nothing into room that was empty, and from
+ * `--arrival-opacity` where a part gone was drawn, so no frame shows neither. A glide still going
+ * when the page changes again carries on, or goes on from where it's drawn. Only a change soon after a press moves, and only once the
  * page's own content is read: a page opening, or reading what it shows, is still.
  */
 
@@ -138,6 +139,12 @@ const drawn = (scope: Element) => scope.getClientRects().length > 0;
 const tokenOf = (scope: Element, name: string) =>
   getComputedStyle(scope).getPropertyValue(name).trim();
 
+/** A design token's number, as `scope` has it, or `otherwise` where it has none. */
+function numberOf(scope: Element, name: string, otherwise: number): number {
+  const value = Number.parseFloat(tokenOf(scope, name));
+  return Number.isNaN(value) ? otherwise : value;
+}
+
 /** How long a scope's parts take to move, and how long one that's new waits for its room. */
 interface Pace {
   move: number;
@@ -178,20 +185,20 @@ function glideFrom(
 }
 
 /**
- * Fades in a part that's new, rising 4px, or one that took a smaller one's place, after `wait`:
- * how long the parts in its way take to make its room, so it never shows over one still on its
- * way out of it. With reduced motion nothing moves, so it only fades in, at once.
+ * Fades in a part that's new, rising 4px, or one that took a smaller one's place, from `from`,
+ * after `wait`: how long the parts in its way take to make its room, so it never shows over one
+ * still on its way out of it. With reduced motion nothing moves, so it only fades in, at once.
  */
 function fadeUp(
   part: Element,
-  { rise, still, wait }: { rise: boolean; still: boolean; wait: number },
+  { rise, still, wait, from }: { rise: boolean; still: boolean; wait: number; from: number },
   scope: Element,
 ): Animation {
   return part.animate(
     still || !rise
-      ? [{ opacity: 0 }, { opacity: 1 }]
+      ? [{ opacity: from }, { opacity: 1 }]
       : [
-          { opacity: 0, transform: 'translateY(4px)' },
+          { opacity: from, transform: 'translateY(4px)' },
           { opacity: 1, transform: 'none' },
         ],
     {
@@ -211,8 +218,8 @@ type Started = Going & { part: Element };
 /**
  * Starts the glides from `was` to `places`: each part that moved goes from where it's drawn to its
  * place, and one that's new, or took a smaller one's place, fades in once what's in its way has
- * moved. A part `carried` there by a pointer and dropped lands where it is, as a new one would.
- * What's started, and whether any part moved.
+ * moved. A part `carried` there by a pointer and dropped is in its place at once, over any part
+ * still making its room. What's started, and whether any part moved.
  */
 function glidesFor(
   scope: Element,
@@ -226,12 +233,15 @@ function glidesFor(
   const started: Started[] = [];
   const added: Element[] = [];
   const grown: Element[] = [];
+  const dropped: Element[] = [];
   // Where each part that moved was: a new part there waits for it to go.
   const left: Box[] = [];
   for (const [part, at] of places) {
     const before = placeBefore(part, at, was, !carried);
-    if (before === undefined) added.push(part);
-    else if (!was.has(part) && !apart(before, at) && at.box.height > before.box.height + 0.5) {
+    if (before === undefined) {
+      if (carried && placeBefore(part, at, was, true) !== undefined) dropped.push(part);
+      else added.push(part);
+    } else if (!was.has(part) && !apart(before, at) && at.box.height > before.box.height + 0.5) {
       grown.push(part);
     } else if (!still && apart(before, at)) {
       // One gliding already goes on from where it's drawn, faded in as far as it is; one whose
@@ -253,8 +263,18 @@ function glidesFor(
     const box = places.get(part)?.box;
     return box !== undefined && left.some((each) => overlap(each, box)) ? room : 0;
   };
+  // Where each part gone was, as "None yet" where a card comes: one new there shows from the start.
+  const gone = [...was].filter(([part]) => !places.has(part)).map(([, before]) => before.box);
+  const arrival = numberOf(scope, '--arrival-opacity', 0.4);
   for (const part of added) {
-    const animation = fadeUp(part, { rise: true, still, wait: waitFor(part) }, scope);
+    const wait = waitFor(part);
+    const box = places.get(part)?.box;
+    const replaces = wait === 0 && box !== undefined && gone.some((each) => overlap(each, box));
+    const animation = fadeUp(
+      part,
+      { rise: true, still, wait, from: replaces ? arrival : 0 },
+      scope,
+    );
     started.push({ part, animation, fades: true });
   }
   // One in a smaller one's place shows at once unless something has to move out of its way.
@@ -263,10 +283,16 @@ function glidesFor(
     if (wait > 0) {
       started.push({
         part,
-        animation: fadeUp(part, { rise: false, still, wait }, scope),
+        animation: fadeUp(part, { rise: false, still, wait, from: 0 }, scope),
         fades: true,
       });
     }
+  }
+  // One dropped stays over the parts making its room until they're there. Under reduced motion
+  // none moves, so it's just there.
+  for (const part of still ? [] : dropped) {
+    const animation = part.animate([{ zIndex: 1 }, { zIndex: 1 }], { duration: move });
+    started.push({ part, animation, fades: false });
   }
   return { started, moved: left.length > 0 };
 }

@@ -1255,7 +1255,7 @@ describe('a job’s detail', () => {
     });
   const two = [listed(1_200), listed(1_201)];
 
-  it('slides in from the right as it opens beside the list, and fades in another job’s words in its place', async () => {
+  it('slides in from the right as it opens beside the list, and fades in another job’s words in its place from part of the way', async () => {
     await withMotion();
     await page.viewport(1_600, 900);
     try {
@@ -1272,7 +1272,8 @@ describe('a job’s detail', () => {
         { opacity: '0', transform: 'translateX(16px)', duration: 200 },
       ]);
 
-      // Another job keeps the pane where it is: only its words fade in.
+      // Another job keeps the pane where it is: only its words fade in, never from nothing, so no
+      // frame shows the pane empty.
       await userEvent.click(page.getByRole('link', { name: 'Fleet Planner 1201' }));
       const next = page.getByRole('article', { name: 'Fleet Planner 1201' });
       await expect.element(next).toBeVisible();
@@ -1281,7 +1282,7 @@ describe('a job’s detail', () => {
       await twoFrames();
       expect(on(seen, next.element())).toEqual([]);
       for (const part of words) {
-        expect(on(seen, part)).toEqual([{ opacity: '0', transform: 'undefined', duration: 120 }]);
+        expect(on(seen, part)).toEqual([{ opacity: '0.4', transform: 'undefined', duration: 120 }]);
       }
     } finally {
       await page.viewport(414, 896);
