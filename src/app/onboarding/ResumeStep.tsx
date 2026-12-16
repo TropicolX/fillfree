@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import type { ResumeSummary } from '../../resume/summary';
 import { Button } from '../../ui/components/Button';
@@ -127,17 +127,6 @@ const documentIcon = (
   </svg>
 );
 
-/** Before a file: a resume as fillfree reads one, a page with what matters on the highlighter. */
-const pageDrawing = (
-  <span className={styles['page']} aria-hidden="true">
-    <span className={styles['marked']} />
-    <span className={styles['rule']} />
-    <span className={styles['rule']} />
-    <span className={styles['marked']} />
-    <span className={styles['rule']} />
-  </span>
-);
-
 const checkIcon = (
   <svg
     width="12"
@@ -165,6 +154,28 @@ function messageOf(state: Exclude<ResumeState, { status: 'empty' }>): [string, s
     : ['Read.', `Found ${counts}. You’ll check them in step 3.`];
 }
 
+/**
+ * A message's sentences, each kept whole on its line where there's room for it, so a line breaks
+ * between two before it breaks one; its first words in bold, with the first.
+ */
+function Sentences({ message: [lead, rest] }: { message: [string, string] }) {
+  const [first = '', ...others] = rest.split(/(?<=[.!?])\s+/);
+  return (
+    <>
+      <span className={styles['sentence']}>
+        {lead !== '' && <strong>{lead} </strong>}
+        {first}
+      </span>
+      {others.map((sentence) => (
+        <Fragment key={sentence}>
+          {' '}
+          <span className={styles['sentence']}>{sentence}</span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 /** Beside the file's size. "Read." is the message's own first word, so this doesn't say it too. */
 const metaOf = {
   reading: 'Reading it on this device',
@@ -172,42 +183,72 @@ const metaOf = {
   error: 'Couldn’t read it',
 } as const;
 
-/* Each box fills a stagger after the one before, once the file has landed beside them. */
-const FILLS_AT = [2, 3, 4] as const;
-
 /**
- * What the read found, in boxes like a filled form's, where the brand's field was filling: the
- * field's text is theirs now. The boxes come with the card, then each fills, one after another.
+ * The fields a form asks first, each the stagger its highlighter or its words start at: one after
+ * another, once a file has landed beside them.
  */
-function FoundFields({ found }: { found: Found }) {
-  const { name, role, skills, more } = found;
-  const rows: [string, ReactNode][] = [];
+const FIELDS = [
+  { label: 'Name', at: 2 },
+  { label: 'Role', at: 3 },
+  { label: 'Skills', at: 4 },
+] as const;
+
+/** The words for each of FIELDS that a read found; undefined where the resume gave none. */
+function wordsOf({ name, role, skills, more }: Found): (ReactNode | undefined)[] {
   // Each box's words in a span of their own: an ellipsis is drawn only in a box that clips its
   // own text, never in the flex row that keeps "and 2 more" beside the skills.
   const words = (text: string) => <span className={styles['words']}>{text}</span>;
-  if (name !== undefined) rows.push(['Name', words(name)]);
-  if (role !== undefined) rows.push(['Role', words(role)]);
-  if (skills.length > 0) {
-    rows.push([
-      'Skills',
+  return [
+    name === undefined ? undefined : words(name),
+    role === undefined ? undefined : words(role),
+    skills.length === 0 ? undefined : (
       <>
         {words(skills.join(', '))}
         {more > 0 && <span className={styles['more']}> and {more} more</span>}
-      </>,
-    ]);
-  }
+      </>
+    ),
+  ];
+}
+
+/**
+ * The start of the person's profile, the box to drop a resume in: the fields a form asks first,
+ * and what fillfree reads into them. Before a file, each holds a bar where its words will go.
+ * While the file is read, the brand's highlighter runs over the bars, one after another. Once it's
+ * read, what it found is in its box, and a box the resume gave nothing for says so; with nothing to
+ * show, the bars fill to their ends. One drawing in every state, so nothing moves as a file lands.
+ */
+function ProfileFields({ state }: { state: ResumeState }) {
+  const found =
+    state.status === 'read' && state.found !== undefined && foundAny(state.found)
+      ? wordsOf(state.found)
+      : undefined;
   return (
-    <dl className={styles['found']}>
-      {rows.map(([label, value], index) => (
+    // Until there's something found, it's a picture: the words beside it say what to do.
+    <dl className={styles['found']} aria-hidden={found === undefined || undefined}>
+      {FIELDS.map(({ label, at: stagger }, index) => (
         <div key={label} className={styles['row']}>
           <dt className={styles['label']}>{label}</dt>
           <dd className={styles['box']}>
-            <span
-              className={`${styles['value'] ?? ''} ${moment['in'] ?? ''}`}
-              {...at(FILLS_AT[index] ?? 4)}
-            >
-              {value}
-            </span>
+            {found === undefined ? (
+              // Drawn afresh for each file, so a second one's highlighter runs from the start, as
+              // the first's did, not from where the first's ended.
+              <span
+                key={
+                  state.status === 'empty' ? '' : `${state.file.name}-${String(state.file.size)}`
+                }
+                className={styles['bar']}
+              >
+                <span className={styles['ink']} {...at(stagger)} />
+              </span>
+            ) : (
+              <span
+                key={state.status === 'read' ? state.summary.readAt : undefined}
+                className={`${styles['value'] ?? ''} ${moment['in'] ?? ''}`}
+                {...at(stagger)}
+              >
+                {found[index] ?? <span className={styles['none']}>Not found</span>}
+              </span>
+            )}
           </dd>
         </div>
       ))}
@@ -233,7 +274,7 @@ export function ResumeStep({
   const dragging = useWholePageDrop(onFile);
   const given = state.status === 'reading' || state.status === 'read';
   useEnterToContinue(onContinue, given);
-  const message = state.status === 'empty' ? ['', ''] : messageOf(state);
+  const message: [string, string] = state.status === 'empty' ? ['', ''] : messageOf(state);
   const choose = (files: FileList | null) => {
     const file = files?.[0];
     if (file) onFile(file);
@@ -247,30 +288,13 @@ export function ResumeStep({
         data-dragging={dragging || undefined}
         {...at(1)}
       >
-        {state.status === 'read' && state.found !== undefined && foundAny(state.found) ? (
-          <FoundFields key={state.summary.readAt} found={state.found} />
-        ) : (
-          given && (
-            // The brand's field, filling as fillfree reads the file, and full once it's read where
-            // there's nothing found to show: only once there's a file, or an empty field reads as a
-            // box to type in.
-            <div className={styles['field']} aria-hidden="true">
-              <div key={`${state.file.name}-${String(state.file.size)}`} className={styles['fill']}>
-                <span className={styles['ink']} />
-                <span className={styles['caret']} />
-              </div>
-            </div>
-          )
-        )}
+        <ProfileFields state={state} />
         <div className={styles['body']}>
           {state.status === 'empty' ? (
             <>
-              <div className={styles['file']}>
-                {pageDrawing}
-                <p className={styles['prompt']}>
-                  <strong>Drop it anywhere on this page,</strong> or choose it from your files.
-                </p>
-              </div>
+              <p className={styles['prompt']}>
+                <strong>Drop it anywhere on this page,</strong> or choose it from your files.
+              </p>
               <FileTrigger acceptedFileTypes={ACCEPTED} onSelect={choose}>
                 <Button variant="primary">Choose a file</Button>
               </FileTrigger>
@@ -300,8 +324,7 @@ export function ResumeStep({
               </div>
               <div className={styles['said']}>
                 <p className={styles['message']}>
-                  {message[0] !== '' && <strong>{message[0]} </strong>}
-                  {message[1]}
+                  <Sentences message={message} />
                 </p>
                 {state.status === 'error' && state.code !== undefined && (
                   <ErrorCode error={{ code: state.code }} step="resume" />

@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import {
   giveResume,
   holdReads,
@@ -25,16 +25,29 @@ async function boxOf(locator: Locator) {
   return box;
 }
 
-/** Each of `parts` is centred in `zone`, from side to side, and below the one before it. */
-async function expectInItsMiddle(zone: Locator, parts: Locator[]): Promise<void> {
-  const area = await boxOf(zone);
+/**
+ * Each of `parts` starts at the same left edge, to the right of the profile's fields in `zone`, and
+ * below the one before it.
+ */
+async function expectBesideTheFields(zone: Locator, parts: Locator[]): Promise<void> {
+  const fields = await boxOf(zone.locator('dl'));
   const boxes = await Promise.all(parts.map(boxOf));
   for (const [index, part] of boxes.entries()) {
-    expect(Math.abs(part.x + part.width / 2 - (area.x + area.width / 2))).toBeLessThanOrEqual(1);
+    expect(part.x).toBeGreaterThan(fields.x + fields.width);
+    expect(Math.abs(part.x - (boxes[0]?.x ?? 0))).toBeLessThanOrEqual(1);
     const below = boxes[index + 1];
     if (below !== undefined) expect(part.y + part.height).toBeLessThanOrEqual(below.y);
   }
 }
+
+/** How far the highlighter has run over each of the profile's bars, as a part of the bar. */
+const inked = (zone: Locator) =>
+  zone.locator('dd > span:has(> span:empty)').evaluateAll((bars) =>
+    bars.map((bar) => {
+      const ink = bar.firstElementChild?.getBoundingClientRect().width ?? 0;
+      return Math.round((100 * ink) / bar.getBoundingClientRect().width) / 100;
+    }),
+  );
 
 test('reads a chosen resume on this device, shows what it found, and goes on', async ({
   page,
@@ -198,39 +211,27 @@ test('shows the resume it read when the person comes back, and Enter goes on', a
   await expect(page).toHaveURL(/#\/ai$/);
 });
 
-test('the field rests two-thirds full while the file is read, and gives way to what it found once it is', async ({
+test('the highlighter runs over the profile’s bars as the file is read, and gives way to what it found', async ({
   page,
   extensionId,
 }) => {
   await holdReads(page);
   await open(page, extensionId);
+  await settled(page);
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  expect(await inked(zone)).toEqual([0, 0, 0]);
   await page
     .locator('input[type=file]')
     .first()
     .setInputFiles('src/resume/fixtures/alex-rivera.pdf');
-  const zone = page.getByRole('region', { name: 'Your resume file' });
-  const field = zone.locator('[aria-hidden="true"]').first();
-  /** The fill and its caret, as drawn: the fill's width, the room each side of it, the caret. */
-  const drawn = async () => {
-    await settled(page);
-    const [box, fill] = await Promise.all([boxOf(field), boxOf(field.locator('span').first())]);
-    return {
-      fill: Math.round(fill.width),
-      before: fill.x - box.x,
-      after: box.x + box.width - (fill.x + fill.width),
-      caret: await field
-        .locator('span')
-        .nth(1)
-        .evaluate((caret) => getComputedStyle(caret).opacity),
-      edge: await zone.evaluate((area) => getComputedStyle(area).borderTopStyle),
-    };
-  };
 
-  // Being read: the brand's mark, two-thirds full with its caret, in a box to drop a file in.
+  // Being read: the brand's highlighter over each bar, in a panel like any other.
   await expect(zone).toContainText('30 KB · Reading it on this device');
-  expect(await drawn()).toMatchObject({ fill: 190, caret: '1', edge: 'dashed' });
+  await settled(page);
+  expect(await inked(zone)).toEqual([1, 1, 1]);
+  expect(await zone.evaluate((area) => getComputedStyle(area).borderTopStyle)).toBe('solid');
 
-  // Read: what it found, each in a box under its label, where the field was, in a plain panel.
+  // Read: what it found, each in a box under its label, where the bars were.
   // The file's line doesn't say "Read" too: the message under it starts with it.
   await releaseReads(page);
   await expect(page.getByRole('status')).toContainText('Read.');
@@ -241,23 +242,47 @@ test('the field rests two-thirds full while the file is read, and gives way to w
     'Senior Product Designer, Parcel',
     'Figma, prototyping and 2 more',
   ]);
-  await expect(zone.locator('[aria-hidden="true"] > div')).toHaveCount(0);
-  expect(await zone.evaluate((area) => getComputedStyle(area).borderTopStyle)).toBe('solid');
+  expect(await inked(zone)).toEqual([]);
 });
 
-test('before a file, the drop area’s drawing, prompt and button sit one over another in its middle', async ({
+test('a second file runs the highlighter again from the start, chosen while the first is read', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await holdReads(page);
+  await open(page, extensionId);
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  const input = page.locator('input[type=file]').first();
+  await input.setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await expect(zone).toContainText('Reading it on this device');
+  await settled(page);
+  expect(await inked(zone)).toEqual([1, 1, 1]);
+
+  await input.setInputFiles({
+    name: 'second.pdf',
+    mimeType: 'application/pdf',
+    buffer: await readFile('src/resume/fixtures/alex-rivera.pdf'),
+  });
+  await expect(zone).toContainText('second.pdf');
+  // The last bar's highlighter waits for the two before it, so it hasn't reached its end yet.
+  expect((await inked(zone))[2]).toBeLessThan(1);
+  await settled(page);
+  expect(await inked(zone)).toEqual([1, 1, 1]);
+});
+
+test('before a file, the box is the profile’s first fields, with what to do beside them', async ({
   page,
   extensionId,
 }) => {
   await open(page, extensionId);
   await settled(page);
   const zone = page.getByRole('region', { name: 'Your resume file' });
-  // fillfree's own drawing, a page with two of its lines on the highlighter, not a stock glyph.
-  const drawing = zone.locator('[aria-hidden="true"]').first();
-  await expect(drawing.locator('span')).toHaveCount(5);
+  // A picture of what the resume fills, not boxes to type in: a bar in each, and no stock glyph.
+  await expect(zone.locator('dl[aria-hidden="true"] dt')).toHaveText(['Name', 'Role', 'Skills']);
+  expect(await inked(zone)).toEqual([0, 0, 0]);
   expect(await zone.locator('svg').count()).toBe(0);
-  await expectInItsMiddle(zone, [
-    drawing,
+  await expectBesideTheFields(zone, [
     zone.getByText('Drop it anywhere on this page, or choose it from your files.'),
     zone.getByRole('button', { name: 'Choose a file' }),
   ]);
@@ -280,7 +305,7 @@ test('the box keeps its height as a file lands and is read', async ({ page, exte
   expect((await boxOf(zone)).height).toBe(empty);
 });
 
-test('a file it can’t read sits in the middle too, over its reason and the way to another', async ({
+test('a file it can’t read sits where a read one does, over its reason and the way to another', async ({
   page,
   extensionId,
 }) => {
@@ -293,7 +318,9 @@ test('a file it can’t read sits in the middle too, over its reason and the way
   const reason = zone.getByText(/^fillfree reads a PDF or a Word/);
   await expect(reason).toBeVisible();
   await settled(page);
-  await expectInItsMiddle(zone, [
+  // Nothing was read, so nothing is marked.
+  expect(await inked(zone)).toEqual([0, 0, 0]);
+  await expectBesideTheFields(zone, [
     // The file's tile and name, together.
     zone
       .locator('div')
