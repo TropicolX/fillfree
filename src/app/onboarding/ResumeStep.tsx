@@ -230,7 +230,14 @@ function ProfileFields({ state }: { state: ResumeState }) {
           <dt className={styles['label']}>{label}</dt>
           <dd className={styles['box']}>
             {found === undefined ? (
-              <span className={styles['bar']}>
+              // Drawn afresh for each file, so a second one's highlighter runs from the start, as
+              // the first's did, not from where the first's ended.
+              <span
+                key={
+                  state.status === 'empty' ? '' : `${state.file.name}-${String(state.file.size)}`
+                }
+                className={styles['bar']}
+              >
                 <span className={styles['ink']} {...at(stagger)} />
               </span>
             ) : (

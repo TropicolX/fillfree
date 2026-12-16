@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import {
   giveResume,
   holdReads,
@@ -243,6 +243,32 @@ test('the highlighter runs over the profile’s bars as the file is read, and gi
     'Figma, prototyping and 2 more',
   ]);
   expect(await inked(zone)).toEqual([]);
+});
+
+test('a second file runs the highlighter again from the start, chosen while the first is read', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await holdReads(page);
+  await open(page, extensionId);
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  const input = page.locator('input[type=file]').first();
+  await input.setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await expect(zone).toContainText('Reading it on this device');
+  await settled(page);
+  expect(await inked(zone)).toEqual([1, 1, 1]);
+
+  await input.setInputFiles({
+    name: 'second.pdf',
+    mimeType: 'application/pdf',
+    buffer: await readFile('src/resume/fixtures/alex-rivera.pdf'),
+  });
+  await expect(zone).toContainText('second.pdf');
+  // The last bar's highlighter waits for the two before it, so it hasn't reached its end yet.
+  expect((await inked(zone))[2]).toBeLessThan(1);
+  await settled(page);
+  expect(await inked(zone)).toEqual([1, 1, 1]);
 });
 
 test('before a file, the box is the profile’s first fields, with what to do beside them', async ({
