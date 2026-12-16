@@ -114,27 +114,45 @@ describe('the Jobs page’s head', () => {
       );
   });
 
-  it('says none fit well yet, and where to add employers in their field', async () => {
+  it('says what was found where none fits well yet, and where to add employers in their field', async () => {
     await show([job(1), job(2)], { j1: 'Sonar mapping', j2: 'Sonar charts' }, fitOf());
     await expect
       .element(head())
       .toHaveTextContent(
-        'Jobsnone fit you well yet.Of 2 jobs from 1 board, each scored out of 100 for your ' +
-          'profile. Add employers in your field under Job feed in Settings.',
+        'Jobs2 jobs found.From 1 board. None fits your profile well yet. Add employers in your ' +
+          'field under Job feed in Settings.',
       );
+    // What was found is on the highlighter, not that none fits.
+    expect(getComputedStyle(head().getByText('found.').element()).backgroundColor).not.toBe(
+      'rgba(0, 0, 0, 0)',
+    );
     await expect
       .element(head().getByRole('link', { name: 'Settings' }))
       .toHaveAttribute('href', '#/settings');
   });
 
-  it('says none is scored where no job has a posting to read', async () => {
+  it('says which were read where some have no posting and none fits well, naming the profile', async () => {
+    await show(
+      [onTwo, job(2), job(3)],
+      { j1: 'Sonar mapping', j2: 'Sonar charts' },
+      fitOf('Deck officer'),
+    );
+    await expect
+      .element(head())
+      .toHaveTextContent(
+        'Jobs3 jobs found.From 2 boards. None of the 2 with a posting to read fits your Deck ' +
+          'officer profile well yet. Add employers in your field under Job feed in Settings.',
+      );
+  });
+
+  it('says what was found and that none is scored where no job has a posting to read', async () => {
     await show([job(1), job(2)], {}, fitOf());
     await expect
       .element(head())
       .toHaveTextContent(
-        'Jobsnone fit you well yet.None of the 2 jobs from 1 board has a posting to read, so ' +
-          'none is scored yet.',
+        'Jobs2 jobs found.From 1 board. None has a posting to read, so none is scored yet.',
       );
+    expect(head().getByRole('link').elements()).toHaveLength(0);
   });
 
   it('says how many were found, and to add a resume, with no profile to measure', async () => {
