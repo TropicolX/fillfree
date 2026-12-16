@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
 import {
@@ -402,11 +402,45 @@ const lineOf = (page: Page, title: string, text: string) =>
     throw new Error(`Nothing in the card says ${text}.`);
   }, text);
 
+/** How many lines a card's note runs to, where its furthest line ends, and the card's content edge. */
+const endOf = (page: Page, title: string, text: string) =>
+  card(page, title).evaluate((element, text) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const note = node.parentElement;
+      if (note === null || !(node.textContent ?? '').includes(text)) continue;
+      // Its words' own boxes, the link's included, not the link's padded box.
+      const rects: DOMRect[] = [];
+      const words = document.createTreeWalker(note, NodeFilter.SHOW_TEXT);
+      for (let each = words.nextNode(); each !== null; each = words.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(each);
+        rects.push(...[...range.getClientRects()].filter(({ width }) => width > 0));
+      }
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        lines: new Set(rects.map(({ bottom }) => Math.round(bottom))).size,
+        end: Math.max(...rects.map(({ right }) => right)),
+        edge: box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight),
+      };
+    }
+    throw new Error(`Nothing in the card says ${text}.`);
+  }, text);
+
+/** Where each element's left edge sits, from the card's, so a scroll of the page doesn't count. */
+const placesIn = async (card: Locator, ...elements: Locator[]) => {
+  const [from, ...boxes] = await Promise.all([card, ...elements].map((each) => each.boundingBox()));
+  if (from == null || boxes.some((box) => box == null)) throw new Error('The card isn’t drawn.');
+  return boxes.map((box) => (box?.x ?? 0) - from.x);
+};
+
 const NOTED = [
   {
     title: 'Free AI with OpenRouter',
     inUse: 'using its free models',
     note: 'Free models may keep what you send.',
+    more: 'How this works',
     connection: {
       id: 'openrouter-free',
       kind: 'openrouter',
@@ -418,6 +452,7 @@ const NOTED = [
     title: 'A free Gemini key',
     inUse: 'with your key',
     note: 'Google may use what you send',
+    more: undefined,
     connection: {
       id: 'gemini',
       kind: 'gemini',
@@ -427,7 +462,7 @@ const NOTED = [
   },
 ] as const;
 
-for (const { title, inUse, note, connection } of NOTED) {
+for (const { title, inUse, note, more, connection } of NOTED) {
   test(`the AI in use has the row to itself once the others fold away, its note to the right on its “Connected” line: ${title}`, async ({
     page,
     extensionId,
@@ -458,6 +493,23 @@ for (const { title, inUse, note, connection } of NOTED) {
       await lineOf(page, title, note),
     ];
     expect(Math.abs(noteAt - connectedAt)).toBeLessThanOrEqual(0.5);
+    // At its half's end: a note on one line ends at the card's content edge, under the check, not
+    // short of it, lined up with nothing; a longer one fills the half and runs no further.
+    const { lines, end, edge } = await endOf(page, title, note);
+    if (lines === 1) expect(Math.abs(end - edge)).toBeLessThanOrEqual(1);
+    else expect(end).toBeLessThanOrEqual(edge + 0.5);
+    // Its longer words, opened, wrap in the note's width and don't set it: the line and the button
+    // just pressed stay where they were, under the pointer.
+    if (more !== undefined) {
+      const button = chosen.getByRole('button', { name: more });
+      const before = await placesIn(chosen, chosen.getByText(note), button);
+      await button.press('Enter');
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      const after = await placesIn(chosen, chosen.getByText(note), button);
+      for (const [index, x] of before.entries()) {
+        expect(Math.abs((after[index] ?? Infinity) - x)).toBeLessThanOrEqual(0.5);
+      }
+    }
   });
 }
 

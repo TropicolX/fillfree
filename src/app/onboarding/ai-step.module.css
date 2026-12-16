@@ -120,9 +120,13 @@
   outline-offset: var(--space-0-5);
 }
 
+/* Its words wrap in the note's width and never set it. A connected card's note is as wide as its
+   first line, at the end of its half, so words that widened it on opening would move that line,
+   and the button just pressed, out from under the pointer. */
 .moreText {
   display: block;
   margin-top: var(--space-2);
+  contain: inline-size;
 }
 
 .moreText[hidden] {
