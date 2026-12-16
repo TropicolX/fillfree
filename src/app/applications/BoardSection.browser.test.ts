@@ -390,6 +390,41 @@ describe('the tracker’s board', () => {
     }
   });
 
+  it('moves on at every press where no whole column fits between the fades', async () => {
+    await page.viewport(360, 800);
+    try {
+      show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
+      const region = page.getByRole('region', { name: 'Your applications 5' });
+      await expect.element(region).toBeVisible();
+      const wells = region.getByRole('heading', { level: 3 }).elements();
+      const well = wells[0]?.parentElement ?? document.body;
+      const board = scrollerOf(well);
+      const fade = parseFloat(getComputedStyle(board).scrollPaddingInlineStart);
+      // The narrow case itself: less than a column between the fades.
+      expect(board.clientWidth - 2 * fade).toBeLessThan(well.getBoundingClientRect().width);
+      const onward = (way: string) =>
+        region.element().querySelector<HTMLElement>(`[data-way="${way}"]`);
+      const settled = (way: string) =>
+        (onward(way) !== null) === ['both', way].includes(board.dataset['more'] ?? '');
+
+      for (const way of ['end', 'start']) {
+        for (let press = 0; onward(way) !== null; press += 1) {
+          // A column a press at least, so no more presses than columns.
+          expect(press).toBeLessThan(wells.length);
+          const before = board.scrollLeft;
+          await userEvent.click(onward(way) ?? document.body);
+          await expect
+            .poll(() => (way === 'end' ? board.scrollLeft - before : before - board.scrollLeft))
+            .toBeGreaterThan(0);
+          await expect.poll(() => settled(way)).toBe(true);
+        }
+      }
+      expect(board.dataset['more']).toBe('end');
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('comes after the queue while it has anything, and is the page without one', async () => {
     show(BOARD, [sent]);
     await expect.element(page.getByRole('region', { name: 'Your applications 4' })).toBeVisible();

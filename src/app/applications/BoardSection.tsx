@@ -158,16 +158,27 @@ function turnPage(board: HTMLElement, way: 'start' | 'end') {
   const columns = [...board.querySelectorAll(`.${CSS.escape(styles['column'] ?? '')}`)].map(
     (column) => column.getBoundingClientRect(),
   );
+  // The first column cut by the fade it's moving towards, and not already at the other one: a
+  // column wider than the gap between the fades is cut by both, and is passed.
   const next =
     way === 'end'
-      ? columns.find(({ right }) => right > box.right - fade + 1)
-      : columns.findLast(({ left }) => left < box.left + fade - 1);
-  if (next === undefined) return;
+      ? columns.find(
+          ({ left, right }) => right > box.right - fade + 1 && left > box.left + fade + 1,
+        )
+      : columns.findLast(
+          ({ left, right }) => left < box.left + fade - 1 && right < box.right - fade - 1,
+        );
+  const clear = Math.max(box.width - 2 * fade, 1);
+  const by =
+    way === 'end'
+      ? next === undefined
+        ? clear
+        : next.left - (box.left + fade)
+      : next === undefined
+        ? -clear
+        : next.right - (box.right - fade);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  board.scrollBy({
-    left: way === 'end' ? next.left - (box.left + fade) : next.right - (box.right - fade),
-    behavior: still ? 'auto' : 'smooth',
-  });
+  board.scrollBy({ left: by, behavior: still ? 'auto' : 'smooth' });
 }
 
 /** The stages whose wells hold a card's shape while the board is read. */
