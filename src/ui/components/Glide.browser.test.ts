@@ -442,3 +442,65 @@ it('keeps the height it has since it was resized, not the one it had before', as
 
   expect(scope()?.style.minHeight).toBe(`${String(resized)}px`);
 });
+
+/** A scope with a part that holds a scope of its own, as a page's section holds the board. */
+function nested() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const show = async (above: readonly string[], inner: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: [
+            ...above.map((row) =>
+              createElement(
+                'p',
+                { key: row, 'data-glide': true, style: { height: '40px', margin: 0 } },
+                row,
+              ),
+            ),
+            createElement(
+              'section',
+              { key: 'section', 'data-glide': true },
+              createElement(GlideScope, {
+                ready: true,
+                children: inner.map((row) =>
+                  createElement(
+                    'p',
+                    { key: row, 'data-glide': row, style: { height: '40px', margin: 0 } },
+                    row,
+                  ),
+                ),
+              }),
+            ),
+          ],
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const row = (name: string) =>
+    [...host.querySelectorAll('p')].find((each) => each.textContent === name);
+  return { show, row, section: () => host.querySelector('section') ?? undefined };
+}
+
+it('leaves a part inside a scope of its own to that scope, and moves that part’s scope whole', async () => {
+  await withMotion();
+  const { show, row, section } = nested();
+  await show(['Above'], ['One', 'Two']);
+
+  press();
+  await show(['Above'], ['Two', 'One']);
+  // Glided once, by its own scope.
+  expect(starts(row('One'))).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
+
+  for (const each of document.getAnimations()) each.finish();
+  press();
+  await show([], ['Two', 'One']);
+  // The section moves up as one, its rows with it.
+  expect(starts(section())).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+  expect(starts(row('One'))).toEqual([]);
+});

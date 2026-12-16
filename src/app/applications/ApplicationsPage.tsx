@@ -4,6 +4,7 @@ import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
 import type { ApplicationRecord } from '../../tracker/record';
+import { GlideScope } from '../../ui/components/Glide';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
@@ -276,7 +277,8 @@ export function ApplicationsPage({
           )
         ) : empty ? null : (
           // Kept while an application is open, so the board is as they left it when they're back.
-          <div className={shell['sections']} hidden={opened}>
+          // A section that grows or shrinks at a press moves the ones under it with it.
+          <GlideScope className={shell['sections']} hidden={opened} ready>
             {lined.length > 0 && (
               <QueueSection
                 lined={lined}
@@ -306,7 +308,7 @@ export function ApplicationsPage({
                     })}
               />
             )}
-          </div>
+          </GlideScope>
         )}
         {adding !== undefined && (
           <AddApplication
