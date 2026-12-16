@@ -1,12 +1,13 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { commands, page, userEvent } from 'vitest/browser';
 import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import {
@@ -1205,6 +1206,119 @@ describe('a job’s detail', () => {
       await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
       await expect.element(jobs).toBeVisible();
       expect(scrollY).toBe(96 * 1_300);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  /**
+   * Each animation that starts on the page from now, as it starts: its part, where it starts from
+   * and how long it takes.
+   */
+  function starting() {
+    const seen: { part: Element; opacity: string; transform: string; duration: number }[] = [];
+    const record = (event: AnimationEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const part = event.target;
+      for (const animation of part.getAnimations()) {
+        if (
+          !(animation instanceof CSSAnimation) ||
+          animation.animationName !== event.animationName
+        ) {
+          continue;
+        }
+        const effect = animation.effect as KeyframeEffect;
+        const first = effect.getKeyframes()[0];
+        seen.push({
+          part,
+          opacity: String(first?.['opacity']),
+          transform: String(first?.['transform']),
+          duration: Number(effect.getTiming().duration),
+        });
+      }
+    };
+    document.addEventListener('animationstart', record);
+    onTestFinished(() => {
+      document.removeEventListener('animationstart', record);
+    });
+    return seen;
+  }
+  /** What of `seen` started on `element`, or on its children. */
+  const on = (seen: ReturnType<typeof starting>, element: Element) =>
+    seen.filter(({ part }) => part === element).map(({ part: _, ...rest }) => rest);
+  const within = (seen: ReturnType<typeof starting>, element: Element) =>
+    seen.filter(({ part }) => part.parentElement === element);
+  /** Two frames on, so an animation that was to start has said so. */
+  const twoFrames = () =>
+    new Promise((done) => {
+      requestAnimationFrame(() => requestAnimationFrame(done));
+    });
+  const two = [listed(1_200), listed(1_201)];
+
+  it('slides in from the right as it opens beside the list, and fades in another job’s words in its place', async () => {
+    await withMotion();
+    await page.viewport(1_600, 900);
+    try {
+      history.replaceState(null, '', '#/jobs');
+      show(() => Promise.resolve(two));
+      await expect.element(page.getByRole('link', { name: 'Harbour Pilot' })).toBeVisible();
+      const seen = starting();
+
+      await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
+      await expect.element(article()).toBeVisible();
+      const pane = article().element();
+      await expect.poll(() => on(seen, pane).length).toBe(1);
+      expect(on(seen, pane)).toEqual([
+        { opacity: '0', transform: 'translateX(16px)', duration: 200 },
+      ]);
+
+      // Another job keeps the pane where it is: only its words fade in.
+      await userEvent.click(page.getByRole('link', { name: 'Fleet Planner 1201' }));
+      const next = page.getByRole('article', { name: 'Fleet Planner 1201' });
+      await expect.element(next).toBeVisible();
+      const words = [...next.element().children];
+      await expect.poll(() => within(seen, next.element()).length).toBe(words.length);
+      await twoFrames();
+      expect(on(seen, next.element())).toEqual([]);
+      for (const part of words) {
+        expect(on(seen, part)).toEqual([{ opacity: '0', transform: 'undefined', duration: 120 }]);
+      }
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('is there at once as the page opens with it, as the window widens, and with reduced motion', async () => {
+    await withMotion();
+    await page.viewport(1_600, 900);
+    try {
+      const seen = starting();
+      history.replaceState(null, '', '#/jobs/j1200');
+      show(() => Promise.resolve(two));
+      await expect.element(article()).toBeVisible();
+      await twoFrames();
+      expect(on(seen, article().element())).toEqual([]);
+
+      // Opened at a press, it slides in once: narrower it takes the list's place, and wider it's
+      // beside the list again, still.
+      await userEvent.click(article().getByRole('link', { name: 'Close' }));
+      await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
+      await expect.element(article()).toBeVisible();
+      await expect.poll(() => on(seen, article().element()).length).toBe(1);
+      await page.viewport(414, 896);
+      await expect.element(page.getByRole('link', { name: 'Back to jobs' })).toBeVisible();
+      await page.viewport(1_600, 900);
+      await expect.element(page.getByRole('link', { name: 'Close' })).toBeVisible();
+      await twoFrames();
+      expect(on(seen, article().element())).toEqual([]);
+
+      // With reduced motion it opens at once.
+      await commands.motion(false);
+      await userEvent.click(article().getByRole('link', { name: 'Close' }));
+      await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
+      await expect.element(article()).toBeVisible();
+      await twoFrames();
+      expect(on(seen, article().element())).toEqual([]);
     } finally {
       await page.viewport(414, 896);
     }
