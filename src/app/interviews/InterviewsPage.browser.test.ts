@@ -1872,26 +1872,30 @@ describe('the Interviews head', () => {
       .toHaveAttribute('href', '#/settings?focus=calendars');
   });
 
-  it('with none coming up, says so and what’s waiting off the board, with nothing to press', async () => {
+  it('with none coming up, counts those done the page shows, and says what’s waiting off the board, with nothing to press', async () => {
     show(fixed({ listed: [YESTERDAY], unplaced: [ONSITE], applications: [], calendars: 1 }));
 
-    await expect.element(page.getByText('none', { exact: true })).toBeVisible();
+    // Yesterday's on the board and the onsite off it, both over: two done, not none.
+    const number = page.getByText('2 done.').getByText('2', { exact: true });
+    await expect.element(number).toBeVisible();
     expect(headText()).toBe(
       'Interviews' +
-        'none coming up.' +
+        '2 done.' +
+        'In the last 30 days. ' +
         '1 in your calendar isn’t on your board. Say which application it’s for.',
     );
+    expect(getComputedStyle(number.element()).backgroundColor).not.toBe(CLEAR);
     expect(document.querySelector('header')?.querySelectorAll('a, button')).toHaveLength(0);
   });
 
-  it('with none coming up and no calendar, asks for one', async () => {
+  it('with none coming up and no calendar, counts those done and asks for one', async () => {
     show(fixed({ listed: [YESTERDAY], unplaced: [], applications: [], calendars: 0 }));
 
-    await expect.element(page.getByText('none', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('1 done.').getByText('1', { exact: true })).toBeVisible();
     expect(headText()).toBe(
       'Interviews' +
-        'none coming up.' +
-        'Add your calendar’s private link, and interviews show up here.' +
+        '1 done.' +
+        'In the last 30 days. Add your calendar’s private link, and interviews show up here.' +
         'Add a calendar',
     );
   });

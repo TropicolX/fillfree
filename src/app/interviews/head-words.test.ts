@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KeptInterview } from '../../calendars/kept-interviews';
-import { CALENDAR_READ, comingWords, headSentence, NO_CALENDAR } from './head-words';
+import { CALENDAR_READ, headSentence, lineOf, NO_CALENDAR } from './head-words';
 import type { Listed } from './interviews-read';
 
 /* What the Interviews head says: how many are coming up, and the next one or what's waiting. */
@@ -42,10 +42,14 @@ const waiting = (unplaced: number, calendars: number, unplacedComing = 0) => ({
 });
 
 describe('the Interviews head’s line', () => {
-  it('says how many are coming up, or none', () => {
-    expect(comingWords(0)).toBe('none');
-    expect(comingWords(1)).toBe('1');
-    expect(comingWords(1200, 'en-GB')).toBe('1,200');
+  it('says how many are coming up, whatever’s done', () => {
+    expect(lineOf(1, 4)).toEqual({ number: '1', words: 'coming up.' });
+    expect(lineOf(1200, 0, 'en-GB')).toEqual({ number: '1,200', words: 'coming up.' });
+  });
+
+  it('says how many are done where none is coming up, never none', () => {
+    expect(lineOf(0, 3)).toEqual({ number: '3', words: 'done.' });
+    expect(lineOf(0, 1)).toEqual({ number: '1', words: 'done.' });
   });
 });
 

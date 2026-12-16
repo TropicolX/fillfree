@@ -3,14 +3,21 @@ import { BrandMonth } from '../../ui/components/BrandMonth';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { HeadWays, PageHead } from '../PageHead';
 import { hrefOf } from '../router';
-import { CALENDAR_READ, comingWords, headSentence, NO_CALENDAR, type Waiting } from './head-words';
+import {
+  CALENDAR_READ,
+  DONE_WHEN,
+  headSentence,
+  lineOf,
+  NO_CALENDAR,
+  type Waiting,
+} from './head-words';
 import type { Listed } from './interviews-read';
 
 /*
  * The Interviews page's head (DESIGN 7, "The Interviews head"): how many interviews are coming up,
- * as the rail counts them, the soonest on an application named, and "Get ready for it" as the white
- * pill, opening that one's checklist, with "Add a calendar" after "or". With nothing at all to
- * show, it's the page's empty state.
+ * as the rail counts them, else how many the page shows from the last 30 days; the soonest on an
+ * application named, and "Get ready for it" as the white pill, opening that one's checklist, with
+ * "Add a calendar" after "or". With nothing at all to show, it's the page's empty state.
  */
 
 /** Settings, opened at its "Calendars". */
@@ -20,6 +27,8 @@ export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
 export interface HeadRead extends Waiting {
   /** How many aren't over yet, on the board or not. */
   coming: number;
+  /** How many the page shows that are over, from the last 30 days, on the board or not. */
+  done: number;
   /** The soonest not over on an application. */
   next: Listed | undefined;
   /** Whether there's nothing at all to show. */
@@ -42,7 +51,7 @@ export function InterviewsHead({
   // They can't be read: the body says so.
   if (shown === 'unread') return <PageHead title="Interviews" picture={picture} />;
 
-  const { coming, next, calendars, empty } = shown;
+  const { coming, done, next, calendars, empty } = shown;
   const calendar = (variant: 'cta' | 'link') => (
     <ButtonLink variant={variant} href={ADD_CALENDAR}>
       Add a calendar
@@ -77,15 +86,17 @@ export function InterviewsHead({
         {ways === false ? undefined : ways}
       </PageHead>
     );
+  const { number, words } = lineOf(coming, done);
+  const sentence = headSentence(next, shown, now);
   return (
     <PageHead
       title="Interviews"
       line={
         <>
-          <Highlighter size="step">{comingWords(coming)}</Highlighter> coming up.
+          <Highlighter size="step">{number}</Highlighter> {words}
         </>
       }
-      sentence={headSentence(next, shown, now)}
+      sentence={coming > 0 ? sentence : `${DONE_WHEN} ${sentence}`}
       picture={picture}
     >
       {ways === false ? undefined : ways}

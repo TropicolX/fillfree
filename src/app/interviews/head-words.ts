@@ -4,9 +4,12 @@ import { DOT } from '../../lib/text';
 
 /*
  * What the Interviews head says (DESIGN 7, "The Interviews head"): how many interviews are coming
- * up, the soonest on an application in its card's own words, and otherwise what's waiting or how
- * the calendar is read.
+ * up, else how many of the last 30 days' the page shows are done; the soonest on an application in
+ * its card's own words, and otherwise what's waiting or how the calendar is read.
  */
+
+/** How many days back "Past" goes, as far as a calendar's read does. */
+export const PAST_DAYS = 30;
 
 /** How the calendar is read, said where there's nothing else to say. */
 export const CALENDAR_READ =
@@ -15,10 +18,23 @@ export const CALENDAR_READ =
 /** What a calendar gives, said where there's none and nothing else to say. */
 export const NO_CALENDAR = 'Add your calendar’s private link, and interviews show up here.';
 
-/** The line's number: how many are coming up, or "none". */
-export function comingWords(coming: number, locale?: string): string {
-  return coming === 0 ? 'none' : coming.toLocaleString(locale);
+/**
+ * The line: how many are coming up ("2 coming up."), else how many the page shows from the last
+ * days, done ("3 done."), so it never says none while the page has some. Its number first, for the
+ * highlighter, then its words.
+ */
+export function lineOf(
+  coming: number,
+  done: number,
+  locale?: string,
+): { number: string; words: string } {
+  return coming > 0
+    ? { number: coming.toLocaleString(locale), words: 'coming up.' }
+    : { number: done.toLocaleString(locale), words: 'done.' };
 }
+
+/** What the sentence says first where the line counts those done: when they were. */
+export const DONE_WHEN = `In the last ${String(PAST_DAYS)} days.`;
 
 /** What waits besides the next one. */
 export interface Waiting {
