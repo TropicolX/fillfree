@@ -20,6 +20,7 @@ import { readDocx } from '../../resume/docx';
 import { readZipEntry } from '../../resume/zip';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import shell from '../shell.module.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
 import { NO_PROFILE, NOTHING_SET, resumeSentence } from './head-words';
@@ -130,6 +131,13 @@ const picker = () => page.getByRole('radiogroup', { name: 'Template' });
 const card = (name: string) => page.getByRole('radio', { name });
 /** A card's name, where a click goes, as the radio itself is hidden for the card to show. */
 const cardName = (name: string) => picker().getByText(name, { exact: true });
+
+/** The pages a page is one of: its sheet's column. */
+function sheetsOf(page: Element): Element {
+  const sheets = page.parentElement?.parentElement;
+  if (sheets === null || sheets === undefined) throw new Error('A page out of its sheets');
+  return sheets;
+}
 
 /** Whether the first page has Banner's navy band behind its header. */
 const banded = () =>
@@ -770,6 +778,39 @@ describe('the template picker', () => {
     await expect.element(card('Banner')).toBeChecked();
     await expect.poll(headText).toBe(setAs('Banner', '2 pages', 'Deck officer roles'));
     expect(banded()).toBe(true);
+  });
+
+  it('fades the pages in where the others were as another template is chosen, still as it opens', async () => {
+    await withMotion();
+    show();
+    const first = page.getByRole('group', { name: /^Page 1 of / });
+    await expect.element(first).toBeVisible();
+    const opened = sheetsOf(first.element());
+    expect(getComputedStyle(first.element()).animationName).toBe('none');
+
+    await userEvent.click(cardName('Banner'));
+    await expect.poll(banded).toBe(true);
+    // Its own pages, not the others' changed in place, what's on them fading in from part of the
+    // way.
+    const chosen = sheetsOf(first.element());
+    expect(chosen).not.toBe(opened);
+    expect(getComputedStyle(first.element()).animationName).not.toBe('none');
+  });
+
+  it('fades the pages in where the others were as another profile is shown', async () => {
+    await withMotion();
+    show({ list: vi.fn(() => Promise.resolve(namesOf(linnea, deck))) });
+    const first = page.getByRole('group', { name: 'Page 1 of 2' });
+    await expect.element(first).toBeVisible();
+    const opened = sheetsOf(first.element());
+    expect(getComputedStyle(first.element()).animationName).toBe('none');
+
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Deck officer roles' }));
+    await expect.element(first).toMatchTextContent(/Chief officer on passenger ferries/u);
+    const shown = sheetsOf(first.element());
+    expect(shown).not.toBe(opened);
+    expect(getComputedStyle(first.element()).animationName).not.toBe('none');
   });
 
   it('puts the template before back where the one chosen can’t be kept, and says so', async () => {

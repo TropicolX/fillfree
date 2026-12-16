@@ -16,6 +16,7 @@ import { AppDb } from '../../storage/db';
 import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
 import { NO_LETTERS } from './letters.fixture';
 import { tailorings } from './tailorings';
@@ -281,6 +282,25 @@ describe('the Documents page for a job', () => {
       level: 'error',
       message: 'Documents: the chosen template couldn’t be kept',
     });
+  });
+
+  it('fades its pages in where the others were as another template is chosen, still as it opens', async () => {
+    await withMotion();
+    show();
+    const first = page.getByRole('group', { name: /^Page 1 of / });
+    await expect.element(first).toBeVisible();
+    // The pages a page is one of: its sheet's column.
+    const sheets = () => first.element().parentElement?.parentElement;
+    const opened = sheets();
+    expect(getComputedStyle(first.element()).animationName).toBe('none');
+
+    await userEvent.click(
+      page.getByRole('radiogroup', { name: 'Template' }).getByText('Banner', { exact: true }),
+    );
+    await expect.element(page.getByRole('radio', { name: 'Banner' })).toBeChecked();
+    const chosen = sheets();
+    expect(chosen).not.toBe(opened);
+    expect(getComputedStyle(first.element()).animationName).not.toBe('none');
   });
 
   it('shows another profile’s resume for the job, and says which forms get', async () => {

@@ -183,6 +183,8 @@ function ProfileResume({
   const [shown, setShown] = useState<Shown>();
   const [listed, setListed] = useState<Listed>();
   const [template, setTemplate] = useState<TemplateId>('plain');
+  /** Whether the pages shown took others' place at a press: another template or profile. */
+  const [swapped, setSwapped] = useState(false);
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
   const chosen = useRef<string>(undefined);
   useEffect(() => {
@@ -218,12 +220,14 @@ function ProfileResume({
       showToast({ text: withCode(ERRORS.resumeUnopened) });
       return;
     }
+    setSwapped(true);
     setShown({ profile: opened, faces: from.faces, forJobs });
   };
 
   // Shown at once; where it can't be kept, the one before it comes back, to be chosen again.
   const pickTemplate = (picked: TemplateId) => {
     const before = template;
+    setSwapped(true);
     setTemplate(picked);
     keepTemplate(picked).catch((error: unknown) => {
       logger.error('Documents: the chosen template couldn’t be kept', error);
@@ -281,6 +285,7 @@ function ProfileResume({
       shown={shown}
       listed={listed}
       template={template}
+      swapped={swapped}
       onChoose={(profileId) => void choose(shown, profileId)}
       onTemplate={pickTemplate}
       save={save}
@@ -294,6 +299,7 @@ function ResumeShown({
   shown,
   listed,
   template,
+  swapped,
   onChoose,
   onTemplate,
   save,
@@ -302,6 +308,8 @@ function ResumeShown({
   shown: Resume;
   listed: Listed | undefined;
   template: TemplateId;
+  /** Whether its pages took others' place at a press. */
+  swapped: boolean;
   /** Shows another profile. */
   onChoose: (profileId: string) => void;
   onTemplate: (template: TemplateId) => void;
@@ -363,6 +371,7 @@ function ResumeShown({
             save={save}
             openProfile={openProfile}
             headed
+            swapped={swapped}
             above={
               <>
                 {select}

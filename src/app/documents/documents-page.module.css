@@ -95,9 +95,25 @@
   gap: var(--space-6);
 }
 
-/* A page's edge, so a white page shows on the light canvas. */
+/* A page's edge, so a white page shows on the light canvas; and its paper under what's drawn on
+   it, so a page that fades in keeps its paper white in either theme. */
 .sheet {
   border: var(--border-hairline) solid var(--card-edge);
+  background: var(--document-paper);
+}
+
+/* Another template or profile chosen at a press: what's on its pages fades in where the others'
+   was, from part of the way so no frame is empty, as another job's words do beside the Jobs list;
+   the paper stays. Still as the page opens. On the Documents page and on a job's resume. */
+.pages[data-swapped] > .sheets > .sheet > *,
+.resume[data-swapped] > .sheets > .sheet > * {
+  animation: pages-in var(--duration-quick) var(--ease-out);
+}
+
+@keyframes pages-in {
+  from {
+    opacity: var(--arrival-opacity);
+  }
 }
 
 /* While it loads: a still sheet at A4's proportions, the paper most resumes are on. */
