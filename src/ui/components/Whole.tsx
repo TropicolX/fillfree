@@ -21,3 +21,31 @@ export function keptWhole(text: string): ReactNode {
     index % 2 === 1 ? <Whole key={`${String(index)}${part}`}>{part}</Whole> : part,
   );
 }
+
+/**
+ * A name in an address joined by hyphens: "practice-studio", "alex-rivera-example". Up to 24
+ * characters, which fit the side panel's narrowest line with room to spare; a longer one is left
+ * to break at its hyphens, as it may be wider than a line.
+ */
+const NAME = /([A-Za-z0-9]+(?:-[A-Za-z0-9]+)+)/u;
+const LONGEST_KEPT = 24;
+
+/**
+ * An address or a site's name ("careers.practice-studio.example"), each name in it joined by
+ * hyphens kept whole (`Whole`). Where its box breaks a word anywhere it must (`overflow-wrap:
+ * anywhere`), an address too long for the line then breaks just before such a name.
+ */
+export function Address({ children }: { children: string }) {
+  const parts = children.split(NAME);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 1 && part.length <= LONGEST_KEPT ? (
+          <Whole key={`${String(index)}${part}`}>{part}</Whole>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}

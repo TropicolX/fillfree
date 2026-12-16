@@ -18,6 +18,7 @@ import { Field } from '../../ui/components/Field';
 import { Menu, MenuTrigger } from '../../ui/components/Menu';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
+import { Address } from '../../ui/components/Whole';
 import { preview } from './preview';
 import {
   applyFix,
@@ -51,6 +52,8 @@ interface Part {
   plain?: boolean;
   landing?: boolean;
   prose?: boolean;
+  /** An email or a page's address, its names joined by hyphens kept whole (`Address`). */
+  address?: boolean;
 }
 
 /** Fixing a doubt in place: which one is open, and how to open, save and close one. */
@@ -410,7 +413,7 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
   );
   const line = (
     <>
-      {parts.map(({ text, doubt, fixed, plain, landing, prose }, index) => (
+      {parts.map(({ text, doubt, fixed, plain, landing, prose, address }, index) => (
         <span key={index} className={prose ? styles['prose'] : styles['part']}>
           {/* The dot starts the part after it, in room the line's clip cuts away at a line's
               start, so a wrapped line neither starts nor ends with one. */}
@@ -426,7 +429,7 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
                   : undefined
             }
           >
-            {text}
+            {address === true ? <Address>{text}</Address> : text}
           </span>
           {index === parts.length - 1 && tail}
         </span>
@@ -832,7 +835,7 @@ export function ProfilePanel({
   const { city, region, country } = contact.location;
   const contactParts = [
     { text: contact.fullName, ...about('contact.fullName') },
-    { text: contact.email, ...about('contact.email') },
+    { text: contact.email, address: true, ...about('contact.email') },
     { text: contact.phone, ...about('contact.phone') },
     { text: joined([city, region, country], ', '), ...about('contact.location') },
   ].filter(({ text }) => text !== '');
@@ -988,7 +991,7 @@ export function ProfilePanel({
   const single = (list: string, id: string, text: string) => ({
     key: id,
     ...line(`${list}.${id}`, text),
-    parts: [{ text }],
+    parts: [{ text, address: list === 'links' }],
   });
   /** A list's "Add a role" and the like, on the whole profile. */
   const addsTo = (list: AddableList) =>

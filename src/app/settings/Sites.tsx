@@ -7,6 +7,7 @@ import { Failure } from '../../errors/Failure';
 import { REQUIRED_HOSTS } from '../../permissions/hosts';
 import type { SitesInUse } from '../../permissions/sites-in-use';
 import { Button } from '../../ui/components/Button';
+import { Address } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
 import { connectionNameInSentence } from './connection-name';
 import { siteName } from './site-words';
@@ -146,7 +147,9 @@ export function Sites({
                 return (
                   <li key={pattern} className={styles['site']}>
                     <span className={styles['what']}>
-                      <span className={styles['name']}>{siteName(pattern)}</span>
+                      <span className={styles['name']}>
+                        <Address>{siteName(pattern)}</Address>
+                      </span>
                       {use !== undefined && <span className={styles['use']}>{use}</span>}
                     </span>
                     <Button
@@ -185,7 +188,9 @@ export function Sites({
                 {off.map(({ pattern, use }) => (
                   <li key={pattern} className={styles['site']}>
                     <span className={styles['what']}>
-                      <span className={styles['name']}>{siteName(pattern)}</span>
+                      <span className={styles['name']}>
+                        <Address>{siteName(pattern)}</Address>
+                      </span>
                       <span className={styles['use']}>{use}</span>
                     </span>
                     <Button
@@ -223,7 +228,9 @@ export function Sites({
               {REQUIRED_HOSTS.map(({ pattern, use }) => (
                 <li key={pattern} className={styles['site']}>
                   <span className={styles['what']}>
-                    <span className={styles['name']}>{siteName(pattern)}</span>
+                    <span className={styles['name']}>
+                      <Address>{siteName(pattern)}</Address>
+                    </span>
                     <span className={styles['use']}>
                       {shown.granted.has(pattern)
                         ? use

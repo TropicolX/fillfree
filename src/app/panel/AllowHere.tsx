@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Highlighter } from '../../ui/components/Brand';
 import { EmptyState } from '../../ui/components/States';
+import { Address } from '../../ui/components/Whole';
 import styles from './allow-here.module.css';
 
 /**
@@ -50,8 +51,11 @@ export function AllowHere({
         ) : undefined
       }
     >
-      fillfree can read this form once you allow <span className={styles['site']}>{site}</span>. You
-      can take it back in Settings.
+      fillfree can read this form once you allow{' '}
+      <span className={styles['site']}>
+        <Address>{site}</Address>
+      </span>
+      . You can take it back in Settings.
     </EmptyState>
   );
 }
