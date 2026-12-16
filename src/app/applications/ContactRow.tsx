@@ -16,11 +16,11 @@ import type { WritingToThem } from './writing-to-them';
 import styles from './application.module.css';
 
 /**
- * A contact: their name, what they do under it, then each way to reach them that's kept, a link
- * each: their email, their phone where it can be called (else its words, named), and their page,
- * in a new tab; and on its right, "Write to them" where there's an email to write to, then its
- * menu. "Write to them" opens a note to them under the row in its place, and focus goes back to it
- * as the note closes.
+ * A contact: their name, what they do under it, and beside both on its right "Write to them" where
+ * there's an email to write to, then its menu; under them, across the row, each way to reach them
+ * that's kept, a link each: their email, their phone where it can be called (else its words,
+ * named), and their page, in a new tab. "Write to them" opens a note to them under the row in its
+ * place, and focus goes back to it as the note closes.
  */
 export function ContactRow({
   id,
@@ -76,18 +76,20 @@ export function ContactRow({
           </span>
         )}
       </div>
-      {writing !== undefined && email !== undefined && !writingOpen && (
-        <Button
-          ref={opener}
-          variant="link"
-          onPress={() => {
-            setWritingOpen(true);
-          }}
-        >
-          Write to them
-        </Button>
-      )}
-      <EditMenu named={contact.name} onEdit={onEdit} onDelete={onDelete} />
+      <div className={styles['contactWays']}>
+        {writing !== undefined && email !== undefined && !writingOpen && (
+          <Button
+            ref={opener}
+            variant="link"
+            onPress={() => {
+              setWritingOpen(true);
+            }}
+          >
+            Write to them
+          </Button>
+        )}
+        <EditMenu named={contact.name} onEdit={onEdit} onDelete={onDelete} />
+      </div>
       {writing !== undefined && email !== undefined && writingOpen && (
         <WriteToThem
           id={id}

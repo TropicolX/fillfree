@@ -19,8 +19,9 @@ import styles from './application.module.css';
 
 /*
  * An application's page under its head: what's left to do, first as it's what they come for; its
- * interviews, where their calendars have any; what the person wrote about it; who they're talking to; what it told them when it was sent, for the
- * person to read before an interview; and what happened to it.
+ * interviews, where their calendars have any; what the person wrote about it; what it told them
+ * when it was sent, for the person to read before an interview; then who they're talking to and
+ * what happened to it, beside the rest from 1280px (DESIGN 7, "Use the width").
  */
 
 /** Its parts, or a skeleton row in each while it's read. */
@@ -69,60 +70,64 @@ export function ApplicationParts({
     interviewChanges === undefined ? undefined : { told: toTold, changes: interviewChanges };
   return (
     <GlideScope className={styles['parts']} ready={record !== undefined}>
-      <Part title="Next steps">
-        {record === undefined ? (
-          <Held />
-        ) : (
-          <NextSteps id={record.id} steps={record.steps} changes={changes} now={now} />
-        )}
-      </Part>
-      {record !== undefined && interviews.length > 0 && (
-        <Part title="Interviews">
-          <Interviews interviews={interviews} contacts={record.contacts} now={now} here={here} />
-        </Part>
-      )}
-      <Part title="Notes">
-        {(named) =>
-          record === undefined ? (
+      <div className={styles['partsMain']}>
+        <Part title="Next steps">
+          {record === undefined ? (
             <Held />
           ) : (
-            <Notes id={record.id} notes={record.notes} changes={changes} labelledBy={named} />
-          )
-        }
-      </Part>
-      <Part title="Contacts">
-        {record === undefined ? (
-          <Held />
-        ) : (
-          <>
-            <Contacts
-              id={record.id}
-              contacts={record.contacts}
-              changes={changes}
-              writing={writing}
-            />
-            <FindPeople
-              id={record.id}
-              company={record.company}
-              contacts={record.contacts}
-              found={found?.people ?? []}
-              site={found?.site}
-              look={look}
-              changes={changes}
-            />
-          </>
+            <NextSteps id={record.id} steps={record.steps} changes={changes} now={now} />
+          )}
+        </Part>
+        {record !== undefined && interviews.length > 0 && (
+          <Part title="Interviews">
+            <Interviews interviews={interviews} contacts={record.contacts} now={now} here={here} />
+          </Part>
         )}
-      </Part>
-      <Part title="What you told them" heading={told}>
-        {record === undefined ? <Held /> : <ToldThem record={record} now={now} />}
-      </Part>
-      <Part title="History">
-        {record === undefined ? (
-          <Held />
-        ) : (
-          <History record={record} interviews={interviews} now={now} />
-        )}
-      </Part>
+        <Part title="Notes">
+          {(named) =>
+            record === undefined ? (
+              <Held />
+            ) : (
+              <Notes id={record.id} notes={record.notes} changes={changes} labelledBy={named} />
+            )
+          }
+        </Part>
+        <Part title="What you told them" heading={told}>
+          {record === undefined ? <Held /> : <ToldThem record={record} now={now} />}
+        </Part>
+      </div>
+      <div className={styles['partsSide']}>
+        <Part title="Contacts">
+          {record === undefined ? (
+            <Held />
+          ) : (
+            <>
+              <Contacts
+                id={record.id}
+                contacts={record.contacts}
+                changes={changes}
+                writing={writing}
+              />
+              <FindPeople
+                id={record.id}
+                company={record.company}
+                contacts={record.contacts}
+                found={found?.people ?? []}
+                site={found?.site}
+                look={look}
+                changes={changes}
+              />
+            </>
+          )}
+        </Part>
+        <Part title="History">
+          {record === undefined ? (
+            <Held />
+          ) : (
+            <History record={record} interviews={interviews} now={now} />
+          )}
+        </Part>
+      </div>
     </GlideScope>
   );
 }

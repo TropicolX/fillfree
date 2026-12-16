@@ -257,8 +257,8 @@ export function FindPeople({
 
 /**
  * Someone found, as a contact's row reads: their name, or their address where the posting gives
- * only that; where they're from, or what they do; the way to reach them, where it isn't their
- * name already; and on the right, "Add".
+ * only that; where they're from, or what they do; and beside both on the right, "Add"; under them,
+ * across the row, the way to reach them, where it isn't their name already.
  */
 function FoundRow({ person, onAdd }: { person: Found; onAdd: () => void }) {
   const { name, role, email, link } = person;
@@ -282,14 +282,16 @@ function FoundRow({ person, onAdd }: { person: Found; onAdd: () => void }) {
           </span>
         )}
       </div>
-      <Button
-        variant="secondary"
-        data-found={keyOf(person)}
-        aria-label={`Add ${name} to contacts`}
-        onPress={onAdd}
-      >
-        Add
-      </Button>
+      <div className={styles['contactWays']}>
+        <Button
+          variant="secondary"
+          data-found={keyOf(person)}
+          aria-label={`Add ${name} to contacts`}
+          onPress={onAdd}
+        >
+          Add
+        </Button>
+      </div>
     </li>
   );
 }
