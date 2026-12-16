@@ -10,7 +10,8 @@ import type { Found } from './found';
 import { ResumeStep, type ResumeState } from './ResumeStep';
 import styles from './resume-step.module.css';
 
-/* The resume step's card once a file is read: what the read found, in boxes like a form's. */
+/* The resume step's box: the start of the person's profile, in boxes like a form's, a bar in each
+   until a read finds their words. */
 
 let root: Root | undefined;
 
@@ -43,10 +44,10 @@ const FOUND: Found = {
   more: 2,
 };
 
-function show(state: ResumeState, theme: 'light' | 'dark' = 'light') {
+function show(state: ResumeState, theme: 'light' | 'dark' = 'light', width = 1040) {
   if (theme === 'dark') document.documentElement.dataset['theme'] = 'dark';
   const host = document.createElement('main');
-  host.style.width = '1040px';
+  host.style.width = `${String(width)}px`;
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
@@ -79,9 +80,53 @@ const rows = (zone: Element) =>
 /** The first words drawn in `box`. */
 const textIn = (box: Element) => document.createTreeWalker(box, NodeFilter.SHOW_TEXT).nextNode();
 
-/** The brand's field, drawn while a file is read. */
-const fieldOf = (zone: Element) =>
-  zone.querySelector<HTMLElement>(`.${styles['field'] ?? 'field'}`);
+/** The bars where the words will go, each with its highlighter. */
+const barsOf = (zone: Element) => [
+  ...zone.querySelectorAll<HTMLElement>(`.${styles['bar'] ?? 'bar'}`),
+];
+
+/** Every transition and animation in `zone` run to its end. */
+const settle = async (zone: Element) => {
+  await Promise.all(zone.getAnimations({ subtree: true }).map(({ finished }) => finished));
+};
+
+describe('the resume step before a file and while it’s read', () => {
+  it('is the profile’s first fields, a bar in each, a picture a screen reader passes over', async () => {
+    const zone = show({ status: 'empty' });
+    await expect.element(zone).toBeVisible();
+    expect(rows(zone.element())).toEqual([
+      ['Name', ''],
+      ['Role', ''],
+      ['Skills', ''],
+    ]);
+    expect(zone.element().querySelector('dl')?.getAttribute('aria-hidden')).toBe('true');
+    const bars = barsOf(zone.element());
+    expect(bars).toHaveLength(3);
+    // Grey, the highlighter not yet over them, each as long as its box's words might run.
+    for (const bar of bars) expect(bar.firstElementChild?.getBoundingClientRect().width).toBe(0);
+    const widths = bars.map((bar) => bar.getBoundingClientRect().width);
+    expect(widths).toEqual([...widths].sort((a, b) => a - b));
+    // A panel like any other: no dashed edge, the old upload box's.
+    expect(getComputedStyle(zone.element()).borderTopStyle).toBe('solid');
+  });
+
+  it('runs the highlighter over each bar in turn as the file is read', async () => {
+    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: 1 } });
+    await expect.element(zone).toBeVisible();
+    const inks = barsOf(zone.element()).map((bar) => bar.firstElementChild as HTMLElement);
+    expect(inks.map((ink) => getComputedStyle(ink).transitionDelay)).toEqual([
+      '0.2s',
+      '0.3s',
+      '0.4s',
+    ]);
+    await settle(zone.element());
+    for (const ink of inks) {
+      expect(ink.getBoundingClientRect().width).toBe(
+        ink.parentElement?.getBoundingClientRect().width,
+      );
+    }
+  });
+});
 
 describe('the resume step once a file is read', () => {
   it('shows what it found, name, role and two skills, each under its label', async () => {
@@ -92,24 +137,37 @@ describe('the resume step once a file is read', () => {
       ['Role', 'Second Mate, Harbour Ferries'],
       ['Skills', 'Pilotage, Radar and 2 more'],
     ]);
-    // The brand's field gave way to them.
-    expect(fieldOf(zone.element())).toBeNull();
+    // The bars gave way to them, and a screen reader hears them.
+    expect(barsOf(zone.element())).toEqual([]);
+    expect(zone.element().querySelector('dl')?.hasAttribute('aria-hidden')).toBe(false);
   });
 
-  it('shows only what the resume gave, and the brand’s field, full, where that’s nothing', async () => {
+  it('says which box the resume gave nothing for, and fills every bar where that’s all of them', async () => {
     const zone = show(read({ role: 'Deck Officer', skills: [], more: 0 }));
     await expect.element(zone).toBeVisible();
-    expect(rows(zone.element())).toEqual([['Role', 'Deck Officer']]);
-    expect(fieldOf(zone.element())).toBeNull();
+    expect(rows(zone.element())).toEqual([
+      ['Name', 'Not found'],
+      ['Role', 'Deck Officer'],
+      ['Skills', 'Not found'],
+    ]);
+    expect(barsOf(zone.element())).toEqual([]);
 
-    // Nothing found, or the profile it went into not read: the field, as while it was read.
+    // Nothing found, or the profile it went into not read: the bars, full to their boxes' ends.
     for (const found of [{ skills: [], more: 0 }, undefined]) {
       root?.unmount();
       document.body.replaceChildren();
       const bare = show(read(found));
       await expect.element(bare).toBeVisible();
-      expect(rows(bare.element())).toEqual([]);
-      expect(fieldOf(bare.element())).not.toBeNull();
+      await settle(bare.element());
+      const bars = barsOf(bare.element());
+      expect(bars).toHaveLength(3);
+      for (const bar of bars) {
+        const box = bar.parentElement;
+        const room =
+          (box?.clientWidth ?? 0) - 2 * parseFloat(getComputedStyle(box ?? bar).paddingLeft);
+        expect(bar.getBoundingClientRect().width).toBe(room);
+        expect(bar.firstElementChild?.getBoundingClientRect().width).toBe(room);
+      }
     }
   });
 
@@ -145,7 +203,30 @@ describe('the resume step once a file is read', () => {
     }
   });
 
-  it('draws the reading field, and what was found, on the page’s ground in dark, not the brand’s white', async () => {
+  it('breaks what it says between its sentences, not inside one, where a line can’t hold both', async () => {
+    const zone = show(read(FOUND), 'light', 900);
+    await expect.element(zone).toBeVisible();
+    // The line under the file, which starts with "Read." in bold.
+    const said = zone.element().querySelector('strong')?.closest('p') ?? zone.element();
+    /** The top of the line `word` is drawn on. */
+    const lineOf = (word: string) => {
+      const walker = document.createTreeWalker(said, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+        const at = text.textContent?.indexOf(word) ?? -1;
+        if (at === -1) continue;
+        const range = document.createRange();
+        range.setStart(text, at);
+        range.setEnd(text, at + word.length);
+        return Math.round(range.getBoundingClientRect().top);
+      }
+      throw new Error(`“${word}” isn’t said.`);
+    };
+    expect(lineOf('skills.')).toBe(lineOf('Read.'));
+    expect(lineOf('3.')).toBe(lineOf('You’ll'));
+    expect(lineOf('You’ll')).toBeGreaterThan(lineOf('Read.'));
+  });
+
+  it('draws the boxes, being read and read, on the page’s ground in dark, not the brand’s white', async () => {
     const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: 1 } }, 'dark');
     await expect.element(zone).toBeVisible();
     const probe = document.createElement('span');
@@ -153,9 +234,9 @@ describe('the resume step once a file is read', () => {
     document.body.append(probe);
     const ground = getComputedStyle(probe).backgroundColor;
     expect(ground).not.toBe('rgb(255, 255, 255)');
-    const field = fieldOf(zone.element());
-    expect(field).not.toBeNull();
-    expect(getComputedStyle(field ?? document.body).backgroundColor).toBe(ground);
+    const boxes = zone.element().querySelectorAll('dd');
+    expect(boxes).toHaveLength(3);
+    for (const box of boxes) expect(getComputedStyle(box).backgroundColor).toBe(ground);
 
     root?.unmount();
     document.body.replaceChildren(probe);
