@@ -297,6 +297,28 @@ it('moves nothing as the page reads what it shows', async () => {
   expect(starts(row('After'))).toEqual([]);
 });
 
+it('moves nothing as it’s shown again after it was hidden, and glides the next change', async () => {
+  await withMotion();
+  const { host, show, row } = list();
+  await show(['One', 'Two']);
+  // Hidden while the page shows something else, and drawn again meanwhile.
+  host.hidden = true;
+  await show(['One', 'Two']);
+  await twoFrames();
+
+  press();
+  host.hidden = false;
+  await show(['One', 'Two']);
+
+  expect(starts(row('Two'))).toEqual([]);
+  expect(starts(row('After'))).toEqual([]);
+
+  press();
+  await show(['New', 'One', 'Two']);
+
+  expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
+});
+
 it('moves nothing that changes long after a press', async () => {
   await withMotion();
   const { show, row } = list();
