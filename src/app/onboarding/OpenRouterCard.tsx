@@ -15,7 +15,8 @@ import { MoreInfo } from './MoreInfo';
 
 const TITLE = 'Free AI with OpenRouter';
 /** What it is, once it's the AI in use. */
-const LINE = 'Free models with a free OpenRouter account. No card needed.';
+// The card's title names OpenRouter, so its line doesn't again: on one line, beside ChatGPT's.
+const LINE = 'Free models with a free account. No card needed.';
 /** While it's a choice, its line starts with who it's for: the step's rule, on the card it names. */
 const CHOOSING = (
   <>

@@ -1,14 +1,40 @@
 /* Onboarding's AI step (SPEC 4.1, step 2), as its reference lays it out. Every value is a token. */
 
-/* Columns kept even when few cards fill them, so a card connected alone keeps its size. */
-.cards {
+/* The ways in: the two SPEC 2.3 recommends, then the list of the others under them. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+/* The plan they pay for, or else free models: side by side, one under the other where there isn't
+   room for both. */
+.lead {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--connect-card-min), 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--connect-card-min), 100%), 1fr));
   gap: var(--space-4);
 }
 
-/* A way in's place in the grid, the card filling it; folded away once another is chosen. It's the
-   card's container, so a card can lay itself out for the room it's given. */
+/* "Other ways", a ruled list, each way a row with its button at its end. */
+.others {
+  display: flex;
+  flex-direction: column;
+}
+
+.othersTitle {
+  margin: 0;
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-hairline) solid var(--card-edge);
+  color: var(--panel-muted);
+  font: var(--type-field-label);
+}
+
+.othersTitle[hidden] {
+  display: none;
+}
+
+/* A way in's place, the card filling it; folded away once another is chosen. It's the card's
+   container, so a card can lay itself out for the room it's given. */
 .cell {
   display: grid;
   container-type: inline-size;
@@ -18,9 +44,15 @@
   display: none;
 }
 
-/* The one in use, once the others fold away: the row is its own, so it never stands alone in a
-   third of the step, the rest of the row empty. */
-.cards[data-folded] > .cell:not([hidden]) {
+/* Either part, once everything in it has folded away, takes no room, so what's in use leads. */
+.lead:not(:has(> .cell:not([hidden]))),
+.others:not(:has(> .cell:not([hidden]))) {
+  display: none;
+}
+
+/* The one in use, once the others fold away: the row is its own, so it never stands alone in half
+   of it, the rest empty. */
+.ways[data-folded] .lead > .cell:not([hidden]) {
   grid-column: 1 / -1;
 }
 
