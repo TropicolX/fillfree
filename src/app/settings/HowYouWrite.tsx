@@ -15,6 +15,7 @@ import {
   type Trait,
   type Voice,
   type VoiceChoice,
+  UNTIL_KNOWN,
 } from '../../writing/voice';
 import shell from '../shell.module.css';
 import styles from './how-you-write.module.css';
@@ -301,7 +302,6 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
   };
 
   const found = shown === undefined || shown === 'unread' ? {} : foundIn(shown.voice);
-  const foundNone = Object.keys(found).length === 0;
 
   return (
     <section className={shell['section']} aria-labelledby={`${id}-title`}>
@@ -333,15 +333,9 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
           </RadioGroup>
           <div className={styles['found']}>
             <h3 className={styles['subTitle']}>What fillfree found in your writing</h3>
-            {foundNone && (
-              <p className={styles['line']}>
-                fillfree hasn’t enough of your writing to tell yet. It learns from the stories and
-                answers you give it.
-              </p>
-            )}
             {ROWS.map(({ trait, label, about, options }) => {
               const mine = shown.chosen[trait];
-              const lit = mine ?? found[trait];
+              const lit = mine ?? found[trait] ?? UNTIL_KNOWN[trait];
               const lineId = `${id}-${trait}`;
               const line =
                 mine !== undefined ? (
@@ -361,7 +355,11 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
                   <p id={lineId} className={styles['line']}>
                     {foundWords(trait, shown.voice)}
                   </p>
-                ) : foundNone ? undefined : (
+                ) : UNTIL_KNOWN[trait] !== undefined ? (
+                  <p id={lineId} className={styles['line']}>
+                    What fillfree uses until it can tell from your writing.
+                  </p>
+                ) : (
                   <p id={lineId} className={styles['line']}>
                     Not enough of your writing to tell yet.
                   </p>
@@ -387,10 +385,10 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
                       if (option) keep(trait, option.id as VoiceChoice[typeof trait]);
                     }}
                     onPressLit={() => {
-                      // What fillfree found, kept as theirs, so more writing won't change it.
+                      // What fillfree found or uses, kept as theirs, so more writing won't change it.
                       if (mine === undefined && lit !== undefined) keep(trait, lit);
                     }}
-                    {...(line === undefined ? {} : { describedBy: lineId })}
+                    describedBy={lineId}
                   />
                   {line}
                 </div>

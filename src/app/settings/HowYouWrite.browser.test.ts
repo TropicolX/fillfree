@@ -159,7 +159,7 @@ describe('settings’ “How fillfree writes as you”', () => {
     expect(polished).toEqual(['close']);
   });
 
-  it('lights what fillfree found, each row described in their own words, and nothing where it can’t tell', async () => {
+  it('lights what fillfree found, each row described in their own words, and what it uses where it can’t tell', async () => {
     show();
 
     await expect.element(radio('Short')).toBeChecked();
@@ -177,11 +177,11 @@ describe('settings’ “How fillfree writes as you”', () => {
     await expect.element(radio('Mostly “I”')).toBeChecked();
     await expect.element(row('“I” or “we”')).toHaveAccessibleDescription('From your writing.');
 
-    await expect.element(radio('Everyday')).not.toBeChecked();
-    await expect.element(radio('Formal')).not.toBeChecked();
+    // Their writing doesn't show it, so the row lights what every request asks for.
+    await expect.element(radio('Everyday')).toBeChecked();
     await expect
       .element(row('Words'))
-      .toHaveAccessibleDescription('Not enough of your writing to tell yet.');
+      .toHaveAccessibleDescription('What fillfree uses until it can tell from your writing.');
   });
 
   it('keeps a pill they press as their choice, and gives it back with “Let fillfree work it out”', async () => {
@@ -219,26 +219,51 @@ describe('settings’ “How fillfree writes as you”', () => {
     expect(chosen).toEqual([['sentences', 'short']]);
   });
 
-  it('says once that fillfree can’t tell yet, and a row has a line only where they chose', async () => {
+  it('where it can’t tell yet, lights what fillfree uses and says so in each row it can’t', async () => {
     show({ voice: {}, chosen: { spelling: 'american' } });
 
-    await expect
-      .element(
-        page.getByText(
-          'fillfree hasn’t enough of your writing to tell yet. It learns from the stories and answers you give it.',
-        ),
-      )
-      .toBeVisible();
-    await expect.element(row('Sentences')).toHaveAccessibleDescription('');
+    for (const name of ['Sentences', '“I” or “we”']) {
+      await expect
+        .element(row(name))
+        .toHaveAccessibleDescription('Not enough of your writing to tell yet.');
+    }
     await expect.element(radio('Short')).not.toBeChecked();
+    await expect.element(radio('Medium')).not.toBeChecked();
+    await expect.element(radio('Long')).not.toBeChecked();
+    await expect.element(radio('“I”')).not.toBeChecked();
+    await expect.element(radio('Mostly “I”')).not.toBeChecked();
+    await expect.element(radio('“We” as often')).not.toBeChecked();
+    for (const [name, lit] of [
+      ['Contractions', 'Use them'],
+      ['Words', 'Everyday'],
+    ] as const) {
+      await expect.element(radio(lit)).toBeChecked();
+      await expect
+        .element(row(name))
+        .toHaveAccessibleDescription('What fillfree uses until it can tell from your writing.');
+    }
     await expect.element(radio('American')).toBeChecked();
     await expect.element(row('Spelling')).toHaveAccessibleDescription('Your choice.');
+    await expect.element(page.getByText(/hasn’t enough of your writing/)).not.toBeInTheDocument();
+  });
+
+  it('keeps what fillfree uses as their choice when they press it, and gives it back to that', async () => {
+    const { chosen } = show({ voice: {} });
+
+    await press('Everyday');
+    await expect.element(row('Words')).toHaveAccessibleDescription('Your choice.');
+    expect(chosen).toEqual([['tone', 'everyday']]);
+
+    await page.getByRole('button', { name: 'Let fillfree work it out for your words' }).click();
+    await expect.element(radio('Everyday')).toBeChecked();
     await expect
-      .element(page.getByRole('button', { name: 'Let fillfree work it out for your spelling' }))
-      .toBeVisible();
-    await expect
-      .element(page.getByText('Not enough of your writing to tell yet.'))
-      .not.toBeInTheDocument();
+      .element(row('Words'))
+      .toHaveAccessibleDescription('What fillfree uses until it can tell from your writing.');
+    await expect.element(radio('Everyday')).toHaveFocus();
+    expect(chosen).toEqual([
+      ['tone', 'everyday'],
+      ['tone', undefined],
+    ]);
   });
 
   it('puts a choice back as it was where it doesn’t save, and says so', async () => {
