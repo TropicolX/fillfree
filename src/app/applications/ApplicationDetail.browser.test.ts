@@ -655,6 +655,19 @@ describe('who an application’s posting names', () => {
       .toBeVisible();
   });
 
+  it('puts “Add” on the right beside each one’s name, the way to reach them under both', async () => {
+    const { find } = showPilot();
+
+    const add = find.getByRole('button', { name: 'Add Ama Mensah to contacts' });
+    await expect.element(add).toBeVisible();
+    const name = find.getByText('Ama Mensah', { exact: true }).element().getBoundingClientRect();
+    const button = add.element().getBoundingClientRect();
+    const address = find.getByRole('link', { name: 'ama@brightwater.example' });
+    expect(button.left).toBeGreaterThan(name.right);
+    expect(button.top).toBeLessThanOrEqual(name.top);
+    expect(address.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(button.bottom);
+  });
+
   it('adds someone as a contact, who leaves for the list above, focus going to the next “Add”', async () => {
     const { find, add } = showPilot();
 
