@@ -189,9 +189,27 @@ describe('moving a card on the board', () => {
     await userEvent.keyboard('{Escape}');
     await expect.element(menu).not.toBeInTheDocument();
     await userEvent.hover(page.getByRole('heading', { name: 'Saved 1' }));
-    // Closed, the keyboard is back on the card, so "Move" still shows until it leaves the card.
-    await expect.element(card).toHaveFocus();
+    // Closed, the keyboard is back on "Move", so it still shows until focus leaves the card.
+    await expect.element(move).toHaveFocus();
     await expect.poll(() => seen(move.element())).toBe(1);
+  });
+
+  it('gives focus back to “Move” when Escape closes its menu, as a menu’s button', async () => {
+    await board();
+    const move = page.getByRole('button', { name: 'Move: Harbour Pilot' });
+    move.element().focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = page.getByRole('menu', { name: 'Move: Harbour Pilot' });
+    await expect.element(menu).toBeVisible();
+    await userEvent.keyboard('{ArrowDown}{Escape}');
+
+    await expect.element(menu).not.toBeInTheDocument();
+    await expect.element(move).toHaveFocus();
+    // Nothing moved, and the card is where it was.
+    await expect.element(page.getByRole('grid', { name: 'Saved 1' })).toBeVisible();
+    // A second press opens it again from where focus is.
+    await userEvent.keyboard('{Enter}');
+    await expect.element(menu).toBeVisible();
   });
 
   it('gives "Move" a 44px target inside its card’s line', async () => {
