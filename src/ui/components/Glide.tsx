@@ -124,6 +124,12 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
   return places;
 }
 
+/**
+ * Whether `scope` is drawn: inside a part of the page that's hidden, its parts have no places, and
+ * shown again they start from where they are then.
+ */
+const drawn = (scope: Element) => scope.getClientRects().length > 0;
+
 /** A design token's value, as `scope` has it. */
 const tokenOf = (scope: Element, name: string) =>
   getComputedStyle(scope).getPropertyValue(name).trim();
@@ -306,13 +312,14 @@ export function GlideScope({
     // A window made wider or narrower moves its parts with no change to glide: they're read again,
     // and its height, so it's never held taller than it was shown.
     const resized = new ResizeObserver(() => {
-      if (scope !== null && shown.current !== undefined) {
-        shown.current = {
-          ...shown.current,
-          places: placesIn(scope, gliding.current),
-          height: scope.getBoundingClientRect().height,
-        };
-      }
+      if (scope === null) return;
+      shown.current = drawn(scope)
+        ? {
+            ready: shown.current?.ready ?? readyNow.current,
+            places: placesIn(scope, gliding.current),
+            height: scope.getBoundingClientRect().height,
+          }
+        : undefined;
     });
     if (scope !== null) resized.observe(scope);
     return () => {
@@ -326,6 +333,10 @@ export function GlideScope({
   const glide = useCallback(() => {
     const scope = box.current;
     if (scope === null) return;
+    if (!drawn(scope)) {
+      shown.current = undefined;
+      return;
+    }
     const going = gliding.current;
     for (const [part, each] of going) {
       if (!scope.contains(part)) {
