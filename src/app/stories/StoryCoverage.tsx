@@ -8,6 +8,7 @@ import { nextToTell } from './next-to-tell';
 import { startId } from './StoriesHead';
 import { storyRow } from './story-rows';
 import styles from './stories.module.css';
+import ways from '../../ui/components/row-ways.module.css';
 
 /*
  * The common questions the person's stories cover (SPEC 4.14's "coverage of common
@@ -15,6 +16,8 @@ import styles from './stories.module.css';
  * how many are covered, then the seven as cards. A covered one shows its newest story; an open one
  * an example of what to tell and "Tell one", which asks its interview question in the page's
  * place, as the head's ways in do; the next to tell is marked "Next", as the head's pill tells it.
+ * Only the next one's "Tell one" is always in sight; the others show on their card's hover or
+ * focus, so the grid isn't a column of the same words under the head's own "Tell one about …".
  */
 
 const check = (
@@ -78,7 +81,11 @@ export function StoryCoverage({
           const [newest] = on;
           const mark = stories > 0 ? 'covered' : theme === next ? 'next' : 'open';
           return (
-            <li key={theme} className={styles['theme']} data-mark={mark}>
+            <li
+              key={theme}
+              className={`${styles['theme'] ?? ''} ${ways['row'] ?? ''}`}
+              data-mark={mark}
+            >
               <span className={styles['themeHead']}>
                 <span className={styles['marker']} data-mark={mark} aria-hidden="true">
                   {mark === 'covered' && check}
@@ -96,7 +103,13 @@ export function StoryCoverage({
                       : STORY_THEMES.find(({ id }) => id === theme)?.sparks[0]}
                   </span>
                   {question !== undefined && (
-                    <span className={styles['tell']}>
+                    <span
+                      className={
+                        mark === 'next'
+                          ? styles['tell']
+                          : `${styles['tell'] ?? ''} ${ways['later'] ?? ''}`
+                      }
+                    >
                       <Button
                         id={tell}
                         variant="link"

@@ -199,6 +199,7 @@ test('every action on a story, end to end, and the coverage changing with a stor
   await expect(themeRow(page, 'A mistake')).toHaveText(
     'A mistakeSomething you shipped that brokeTell one',
   );
+  await themeRow(page, 'A mistake').hover();
   await themeRow(page, 'A mistake').getByRole('button', { name: 'Tell one' }).click();
   await page.getByRole('textbox', { name: 'What happened?' }).fill(MISTAKE);
   await page.getByRole('button', { name: 'Next' }).click();
