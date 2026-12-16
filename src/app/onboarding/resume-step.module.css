@@ -7,8 +7,9 @@
   align-items: center;
   box-sizing: border-box;
 
-  /* One height before a file, while it's read and after, so the box stays put as a file lands. */
-  min-height: 256px;
+  /* One height before a file, while it's read and after, so the box stays put as a file lands:
+     what a read found, three labelled boxes, fits it. */
+  min-height: 272px;
   padding: var(--space-8);
   border: 2px dashed var(--upcoming-ring);
   border-radius: var(--radius-panel);
@@ -26,7 +27,8 @@
   border-color: var(--accent);
 }
 
-/* The brand's form field, filling as fillfree reads the file. Decoration: the words say it all. */
+/* The brand's form field, filling as fillfree reads the file. Decoration: the words say it all.
+   Drawn as what a read found is (below), on the page's ground: the brand's white glared in dark. */
 .field {
   position: relative;
   flex-shrink: 0;
@@ -34,9 +36,9 @@
   width: 300px;
   height: 96px;
   overflow: hidden;
-  border: var(--border-control) solid var(--input-border);
+  border: var(--border-hairline) solid var(--card-edge);
   border-radius: var(--radius-panel);
-  background: var(--mark-field);
+  background: var(--canvas);
 }
 
 /* The fill, with its caret a gap ahead of it. While the file is read it grows to the mark's own
@@ -292,9 +294,67 @@
   }
 }
 
-/* Too narrow for the field beside the file: the words carry it. */
+/* What a read found, where the field was: labelled boxes like a filled form's. Filled in, not
+   waiting for typing, so they're sunk into the page's ground with a hairline, not drawn as a box
+   to type in: what's wrong is changed in step 3. */
+.found {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 300px;
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  color: var(--panel-text);
+  font: var(--type-field-label);
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 40px;
+  margin: 0;
+  padding: 0 var(--space-3);
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-input);
+  background: var(--canvas);
+}
+
+/* One line: a long role ends in an ellipsis, and "and 2 more" always shows after the skills. */
+.value {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+  white-space: nowrap;
+}
+
+.value,
+.named {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.more {
+  flex-shrink: 0;
+}
+
+/* Too narrow for the field, or what was found, beside the file: the words carry it, and the box
+   stays put as the read lands. */
 @media (width <= 600px) {
-  .field {
+  .field,
+  .found {
     display: none;
   }
 }

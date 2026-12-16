@@ -23,6 +23,7 @@ import { StepBar } from './StepBar';
 import { StepPage } from './StepPage';
 import { AnswerOnce } from './AnswerOnce';
 import { useFinishedSteps } from './finished';
+import { foundIn } from './found';
 import { lockIcon } from './lock-icon';
 import type { Browser } from './pin-words';
 import type { ToolbarApi } from './pinned';
@@ -158,19 +159,31 @@ export function Onboarding({
   // The resume: read in the background while the person keeps going (SPEC 4.1), one file at a time
   // so a later one always lands last, and shown as read when they come back to it.
   const [resume, setResume] = useState<ResumeState>({ status: 'empty' });
+  // What a read found, from the profile it went into, for its card: none where that can't be read.
+  const foundFor = useCallback(
+    (profileId: string) =>
+      profiles.get(profileId).then(
+        (profile) => (profile === undefined ? undefined : foundIn(profile)),
+        () => undefined,
+      ),
+    [profiles],
+  );
   useEffect(() => {
     void Promise.all([settings.get('resumeImport'), into ?? settings.get('profileInUse')])
       .catch(() => [null, null] as const)
-      .then(([summary, target]) => {
+      .then(async ([summary, target]) => {
         // The last resume read, where it went into the profile a read now would: else it's
         // another's, and this one has none yet.
         if (summary?.profileId !== target) return;
         const file = { name: summary.fileName, size: summary.size };
+        const found = await foundFor(summary.profileId);
         setResume((shown) =>
-          shown.status === 'empty' ? { status: 'read', file, summary } : shown,
+          shown.status === 'empty'
+            ? { status: 'read', file, summary, ...(found !== undefined && { found }) }
+            : shown,
         );
       });
-  }, [settings, into]);
+  }, [settings, into, foundFor]);
   const reads = useRef({ queue: Promise.resolve(), latest: 0 });
   // The person's AI reading the resume for what code missed (SPEC 4.1, step 3), in the background:
   // when onboarding opens, when an AI connects, and when a resume has been read. One at a time;
@@ -193,9 +206,11 @@ export function Onboarding({
             if (filled === 0) return;
             // The top bar's numbers match what's stored (SPEC 4.1).
             const summary = await settings.get('resumeImport');
+            // What it found too, as the AI's read added to it.
+            const found = summary === null ? undefined : await foundFor(summary.profileId);
             setResume((shown) =>
               shown.status === 'read' && summary?.readAt === shown.summary.readAt
-                ? { ...shown, summary }
+                ? { ...shown, summary, ...(found !== undefined && { found }) }
                 : shown,
             );
           },
@@ -207,7 +222,7 @@ export function Onboarding({
           },
         ),
     );
-  }, [settings]);
+  }, [settings, foundFor]);
   useEffect(() => {
     readWithAi();
   }, [readWithAi]);
@@ -239,12 +254,19 @@ export function Onboarding({
       reads.current.queue = reads.current.queue.then(async () => {
         try {
           const summary = await importResume(file, into);
+          const found = await foundFor(summary.profileId);
           if (ticket !== reads.current.latest) return;
           counted('resume read');
           // News for the next step only if it lands there: read while they're still on the step,
           // they see it finished, and the pill on the next one is settled, not rolled up again.
           const here = stepOf(location.hash) === 'resume';
-          setResume({ status: 'read', file: shown, summary, fresh: !here });
+          setResume({
+            status: 'read',
+            file: shown,
+            summary,
+            fresh: !here,
+            ...(found !== undefined && { found }),
+          });
           if (here && !doneRef.current.includes('resume')) {
             setResumeJustFinished(true);
           }
@@ -266,7 +288,7 @@ export function Onboarding({
         }
       });
     },
-    [importResume, into, readWithAi, totals, visit],
+    [importResume, into, readWithAi, totals, visit, foundFor],
   );
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
