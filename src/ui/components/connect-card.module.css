@@ -52,10 +52,14 @@
   color: var(--panel-muted);
 }
 
+/* Mostly two sentences, so it runs the card's width as a step's lead does: balanced, it broke
+   short of it, mid-sentence ("This computer can't run / it."). */
 .line {
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-choice-line);
+  text-wrap: wrap;
+  text-wrap: pretty;
 }
 
 /* Who a way in is for, before what it is ("Paying for ChatGPT?"): in the text's colour. */
