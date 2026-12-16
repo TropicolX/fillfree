@@ -10,7 +10,7 @@
 
 .box:focus-within {
   outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  outline-offset: var(--focus-offset-field);
 }
 
 .input {

@@ -7,7 +7,7 @@
 
 .date:focus-visible {
   outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  outline-offset: var(--focus-offset-field);
 }
 
 .date[aria-invalid='true'] {

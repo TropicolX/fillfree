@@ -71,9 +71,10 @@
   border-color: var(--panel-muted);
 }
 
+/* The ring in the border's place: one edge, not two (DESIGN.md section 6). */
 .input[data-focused] {
   outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
+  outline-offset: var(--focus-offset-field);
 }
 
 .input[data-invalid] {
