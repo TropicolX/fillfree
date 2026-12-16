@@ -11,6 +11,7 @@ import { shownOrder } from '../applications/Interviews';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
 import { hrefOf } from '../router';
+import { PAST_DAYS } from './head-words';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
 import { InterviewsHead } from './InterviewsHead';
 import styles from './interviews.module.css';
@@ -28,7 +29,7 @@ import { OnTheBoard } from './OnTheBoard';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How far back "Past" goes, as far as a calendar's read does. */
-const PAST = 30 * DAY;
+const PAST = PAST_DAYS * DAY;
 
 /**
  * What's changed on the page: an event put on an application, moved to another or dismissed, and
@@ -357,6 +358,8 @@ export function InterviewsPage({
         shown={{
           // As the rail counts them: those not over, on the board or not.
           coming: coming.length + unplacedComing,
+          // Those over that the page shows, so the line has a number where none is coming up.
+          done: past.length + unplaced.length - unplacedComing,
           next,
           unplaced: unplaced.length,
           unplacedComing,
