@@ -2,7 +2,6 @@ import { useId } from 'react';
 import type { ErrorEntry } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
-import { CountChip } from '../../ui/components/CountChip';
 import { Select } from '../../ui/components/Select';
 import parts from '../applications/application.module.css';
 import { applicationWords } from '../applications/due-steps';
@@ -56,9 +55,8 @@ export function OnTheBoard({
   const named = useId();
   return (
     <section className={parts['part']} aria-labelledby={named}>
-      <h2 tabIndex={-1} className={parts['partTitle']}>
-        {/* The part is named by its title alone; its heading says how many too. */}
-        <span id={named}>{title}</span> <CountChip count={listed.length} />
+      <h2 id={named} tabIndex={-1} className={parts['partTitle']}>
+        {title}
       </h2>
       <ul className={parts['interviews']}>
         {listed.map((each) => {
