@@ -49,7 +49,7 @@ test('answers each question by press or number, one card at a time, and lists wh
   await atAnswers(page, extensionId);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('answer once, never again.');
   const saved = page.getByRole('region', { name: /^Saved/ });
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 9');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 12');
   await expect(question(page, 'Would you move for a job?')).toBeVisible();
   await expect(page.getByText('Press 1 or 2', { exact: true })).toBeVisible();
 
@@ -233,7 +233,7 @@ test('"prefer not to say to all of these" answers the self-ID questions most for
   // The rest are asked on a card of their own.
   await expect(question(page, MORE)).toBeFocused();
   const saved = page.getByRole('region', { name: /^Saved/ });
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 9');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 12');
   await expect(saved.getByRole('listitem')).toHaveText([
     'Moving for a job · No',
     'Start date · Right away',
@@ -291,13 +291,14 @@ test('asks the self-ID questions fewer forms ask as one card, then, answered now
     page.getByText('fillfree fills them only where a form asks, and never shows them to an AI.'),
   ).toBeVisible();
   await expect(page.getByText('Press 1 or 2', { exact: true })).toBeVisible();
-  // Until it's answered, the four are one row still to answer, and one question in the count.
+  // Until it's answered, the four are one row still to answer, counted as the four they are.
   const still = page.getByRole('list', { name: 'Still to answer' });
-  await expect(still.getByRole('listitem')).toHaveText(['More about you']);
+  await expect(still.getByRole('listitem')).toHaveText(['More about you · 4']);
   const saved = page.getByRole('region', { name: /^Saved/ });
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 9');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 7 of 12');
 
-  // "Answer them now" saves nothing, and brings their cards, each its own row and question.
+  // "Answer them now" saves nothing, and brings their cards, each its own row: the count's total
+  // stays as it was.
   await page.keyboard.press('1');
   await expect(question(page, 'How do you describe your sexual orientation?')).toBeFocused();
   await expect(still.getByRole('listitem')).toHaveText([
@@ -357,7 +358,7 @@ test('on a visit that starts at “More about you”, “Answer them now” take
   await expect(question(page, 'How do you describe your sexual orientation?')).toBeFocused();
 });
 
-test('“More about you” can wait for a form: the four are left, still counted as one', async ({
+test('“More about you” can wait for a form: the four are left, and counted as four', async ({
   page,
   extensionId,
 }) => {
@@ -365,7 +366,7 @@ test('“More about you” can wait for a form: the four are left, still counted
   await page.getByRole('button', { name: 'Ask me when it comes up' }).click();
 
   await expect(question(page, 'That’s all of them.')).toBeFocused();
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 7 of 9');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 7 of 12');
   expect(await storedSetting(page, 'answersAskLater')).toEqual([
     'elsewhere',
     'orientation',
@@ -753,7 +754,7 @@ test('asks where they can already work, from the country on their resume, then a
   await atAnswersWithResume(page, extensionId);
   const saved = page.getByRole('region', { name: /^Saved/ });
   await expect(question(page, 'Where can you already work?')).toBeVisible();
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 10');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 13');
   // The resume's country, suggested: whether they need sponsorship there is theirs to say.
   await expect(row(page, 'Nigeria').getByRole('radio')).toHaveCount(2);
   await expect(row(page, 'Nigeria').getByRole('radio', { checked: true })).toHaveCount(0);
@@ -766,7 +767,7 @@ test('asks where they can already work, from the country on their resume, then a
 
   await expect(question(page, 'And everywhere else?')).toBeFocused();
   await expect(page.getByText('Every country but Nigeria and the United Kingdom.')).toBeVisible();
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 11');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 14');
   await expect(saved.getByRole('listitem')).toHaveText([
     'Nigeria · No sponsorship needed',
     'United Kingdom · I’ll need sponsorship later',
@@ -869,7 +870,7 @@ test('what’s still to answer is listed under what’s saved, the card asking n
     'Ethnicity',
     'Disability',
     'Veteran status',
-    'More about you',
+    'More about you · 4',
   ]);
   await expect(current).toHaveText('Right to work');
 
@@ -1087,7 +1088,7 @@ test('with no country listed, everywhere else is every country', async ({ page, 
 
   await expect(question(page, 'And everywhere else?')).toBeFocused();
   await expect(page.getByText('That’s every country, since you didn’t list one.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 0 of 9');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 0 of 12');
   expect(await storedSetting(page, 'workIn')).toEqual([]);
 });
 
@@ -1148,7 +1149,7 @@ test('an answer lands with the small moment, then the next card is the only one'
   await page.keyboard.press('2');
   await expect(question(page, 'What salary are you after?')).toBeFocused();
 
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 2 of 9');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 2 of 12');
   await expect(page.locator('[inert]')).toHaveCount(0);
   expect((await stored(page)).map(({ words }) => words)).toEqual(
     expect.arrayContaining(['Open to it', 'In two weeks']),
@@ -1236,7 +1237,7 @@ test('the countries land as an answer does: each row turns in place, the count t
     page.locator('[inert]').getByRole('radiogroup', { name: 'Canada', includeHidden: true }),
   ).toHaveCount(1);
   await expect(page.locator('[inert]')).toHaveCount(0);
-  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 11');
+  await expect(saved.getByRole('heading')).toHaveText('Saved · 2 of 14');
 });
 
 /**
@@ -1318,5 +1319,5 @@ test('with reduced motion an answer lands at once, with the same words', async (
     'Moving for a job · Open to it',
   ]);
   expect(await playing(page, 'pick|_pop_|_drop_|_out_|_in_')).toBe(0);
-  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 1 of 9');
+  await expect(page.getByRole('heading', { name: /^Saved/ })).toHaveText('Saved · 1 of 12');
 });
