@@ -11,7 +11,8 @@
 /* The resume's page in two parts: the profile, its jobs and the picker, then the pages, one after
    the other. From 1280px, where the card has room for both, the pages go beside the rest from the
    body's top, up to the list's measure, the column before them as wide as what's left and two of
-   the picker's cards at least. The sheet's own edge is the line between the two. */
+   the picker's cards at least. The sheet's own edge is the line between the two. With no pages
+   (nothing to set, or a template that can't set it), one column at the list's measure. */
 .controls,
 .pages {
   display: flex;
@@ -20,7 +21,7 @@
 }
 
 @media (width >= 1280px) {
-  .columns {
+  .columns:has(> .pages) {
     display: grid;
     grid-template-columns:
       minmax(calc(var(--thumbnail-width) * 2 + var(--space-4)), 1fr)
