@@ -11,8 +11,8 @@ import styles from './feed.module.css';
  * applied to. Where the employer's page is known it's "Apply", to that page. Where it isn't, it's
  * looked for at the person's press, on the employers' boards, and kept with the job. Where it's
  * not there, or could be any of several, the listing is where the person goes on from, with the
- * side panel beside it. In a row it's a link in the small type; on the job's detail, where it's the
- * page's way on, it's the primary button.
+ * side panel beside it. In a row it's the row's one quiet button, at its end; on the job's detail,
+ * where it's the page's way on, it's the primary button.
  */
 export function ApplyAction({
   job,
@@ -28,22 +28,13 @@ export function ApplyAction({
   const [failed, setFailed] = useState(false);
   const shown = useContext(ShownAt);
   const address = whereToApply(job);
-  const goTo = (href: string, label: string, words: string) =>
-    look === 'detail' ? (
-      <ButtonLink variant="primary" href={href} target="_blank" rel="noreferrer" aria-label={label}>
-        {words}
-      </ButtonLink>
-    ) : (
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        className={styles['apply']}
-        aria-label={label}
-      >
-        {words}
-      </a>
-    );
+  // On the job's detail, its one primary button; in a row, the row's one quiet button.
+  const variant = look === 'detail' ? 'primary' : 'secondary';
+  const goTo = (href: string, label: string, words: string) => (
+    <ButtonLink variant={variant} href={href} target="_blank" rel="noreferrer" aria-label={label}>
+      {words}
+    </ButtonLink>
+  );
   if (address !== undefined) return goTo(address, `Apply: ${job.title}`, 'Apply');
   if (job.application.state !== 'unknown') {
     return goTo(job.listing, `Open the listing: ${job.title}`, 'Open the listing');
@@ -71,21 +62,9 @@ export function ApplyAction({
   // A press, where the others are links, but the way on all the same, so it looks it.
   return (
     <div className={styles['way']}>
-      {look === 'detail' ? (
-        <Button variant="primary" isDisabled={finding} aria-label={label} onPress={press}>
-          {words}
-        </Button>
-      ) : (
-        <button
-          type="button"
-          className={styles['apply']}
-          disabled={finding}
-          aria-label={label}
-          onClick={press}
-        >
-          {words}
-        </button>
-      )}
+      <Button variant={variant} isDisabled={finding} aria-label={label} onPress={press}>
+        {words}
+      </Button>
       {failed && <ErrorCode error={ERRORS.boardsUnreached} {...shown} />}
     </div>
   );
