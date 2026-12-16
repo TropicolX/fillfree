@@ -10,6 +10,7 @@ import { ShownAt } from '../../errors/Failure';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { AppDb } from '../../storage/db';
 import { RecordsRepository } from '../../tracker/records-repository';
+import { pressInRow, seen } from '../../ui/components/row-ways.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import { boardView } from './board-view';
@@ -86,7 +87,7 @@ describe('moving a card on the board', () => {
   it('moves it from its menu to the top of the stage picked, says so, and focus follows the card', async () => {
     await board();
 
-    await page.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
     // Named by its button, as React Aria names a menu; its one group is headed "Move to".
     const menu = page.getByRole('menu', { name: 'Move: Harbour Pilot' });
     await expect.element(menu.getByRole('group', { name: 'Move to' })).toBeVisible();
@@ -119,7 +120,7 @@ describe('moving a card on the board', () => {
       await board();
       // A card in the second column, as on the page there's room on the menu's left for it.
       const link = page.getByRole('button', { name: 'Move: Fleet Planner' });
-      await link.click();
+      await pressInRow(link, 'row');
       const menu = page.getByRole('menu', { name: 'Move: Fleet Planner' });
       await expect.element(menu).toBeVisible();
 
@@ -136,7 +137,7 @@ describe('moving a card on the board', () => {
 
   it('puts it back where and as it was with Undo, and focus follows the card back', async () => {
     const { records, pilot } = await board();
-    await page.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
     await page.getByRole('menuitem', { name: 'Screening' }).click();
     await expect.element(page.getByRole('grid', { name: 'Screening 1' })).toBeVisible();
 
@@ -166,6 +167,31 @@ describe('moving a card on the board', () => {
     await expect.element(moved).toHaveFocus();
     // By keyboard, its ring shows.
     await expect.element(moved).toHaveAttribute('data-focus-visible');
+  });
+
+  it('shows “Move” only on its card’s hover or focus, and keeps it while its menu is open', async () => {
+    await board();
+    const move = page.getByRole('button', { name: 'Move: Harbour Pilot' });
+    const card = page.getByRole('row').filter({ has: move });
+    await expect.element(card).toBeVisible();
+    await userEvent.hover(page.getByRole('heading', { name: 'Saved 1' }));
+    await expect.poll(() => seen(move.element())).toBe(0);
+
+    await userEvent.hover(card);
+    await expect.poll(() => seen(move.element())).toBe(1);
+    await userEvent.click(move);
+    const menu = page.getByRole('menu', { name: 'Move: Harbour Pilot' });
+    // The pointer and the keyboard both in the menu, outside the card: "Move" stays under it.
+    await userEvent.hover(menu.getByRole('menuitem', { name: 'Offer' }));
+    await expect.element(menu).toBeVisible();
+    expect(seen(move.element())).toBe(1);
+
+    await userEvent.keyboard('{Escape}');
+    await expect.element(menu).not.toBeInTheDocument();
+    await userEvent.hover(page.getByRole('heading', { name: 'Saved 1' }));
+    // Closed, the keyboard is back on the card, so "Move" still shows until it leaves the card.
+    await expect.element(card).toHaveFocus();
+    await expect.poll(() => seen(move.element())).toBe(1);
   });
 
   it('gives "Move" a 44px target inside its card’s line', async () => {

@@ -100,6 +100,8 @@ test('a card moved from its menu stays moved, and Undo puts it back', async ({
   await page.reload();
   const board = page.getByRole('region', { name: /^Your applications/ });
 
+  // On the card first, as a pointer is: "Move" shows on its card's hover.
+  await board.getByRole('link', { name: 'Harbour Pilot', exact: true }).hover();
   await board.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
   await page.getByRole('menuitem', { name: 'Interviewing' }).click();
   await expect(board.getByRole('grid', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
@@ -108,6 +110,7 @@ test('a card moved from its menu stays moved, and Undo puts it back', async ({
   // Kept: the page opened again has it there.
   await page.reload();
   await expect(board.getByRole('grid', { name: 'Interviewing 1' })).toContainText('Harbour Pilot');
+  await board.getByRole('link', { name: 'Harbour Pilot', exact: true }).hover();
   await board.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
   await page.getByRole('menuitem', { name: 'Offer' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
