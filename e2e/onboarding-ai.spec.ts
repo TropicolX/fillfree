@@ -225,6 +225,13 @@ test('connects OpenRouter in place: its page in a tab, the key kept, a free mode
   await expect(page.getByRole('heading', { name: 'No AI for now' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Free AI with OpenRouter']);
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeFocused();
+  // What setup has so far names it, on the highlighter, as this step's news.
+  const ai = page
+    .getByRole('region', { name: 'So far' })
+    .locator('dt', { hasText: /^AI$/ })
+    .locator('+ dd');
+  await expect(ai).toHaveText('Free AI with OpenRouter');
+  await expect(ai.locator('[data-sweep]')).toHaveCount(1);
   expect(await storedSetting(page, 'onboardingDone')).toContain('ai');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/profile$/);

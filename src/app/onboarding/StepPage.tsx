@@ -15,6 +15,7 @@ export function StepPage({
   title,
   lead,
   footer,
+  beside,
   aside,
   asideAs = 'picture',
   children,
@@ -26,6 +27,12 @@ export function StepPage({
   lead?: ReactNode;
   /** One quiet line at the foot of the page, such as where the step's data goes. */
   footer?: ReactNode;
+  /**
+   * What sits beside the title and lead alone, such as what setup has given fillfree so far: to
+   * their right on a wide window, level with the title's highlighter, under the lead on a narrow
+   * one. Never taller than they are, so what the step asks never moves down for it.
+   */
+  beside?: ReactNode;
   /** What sits beside the step, such as the practice run's side panel. */
   aside?: ReactNode;
   /**
@@ -45,11 +52,12 @@ export function StepPage({
     <div className={styles['page']}>
       {bar}
       <main className={styles['column']} data-aside={aside === undefined ? undefined : asideAs}>
-        <div className={styles['intro']}>
+        <div className={styles['intro']} data-beside={beside === undefined ? undefined : ''}>
           <h1 ref={heading} tabIndex={-1} className={styles['title']}>
             {title}
           </h1>
           {lead !== undefined && <p className={styles['lead']}>{lead}</p>}
+          {beside !== undefined && <div className={styles['beside']}>{beside}</div>}
         </div>
         {aside !== undefined && <div className={styles['aside']}>{aside}</div>}
         {/* Beside an aside, what the step asks is one block, so the grid has the title's row and

@@ -1,0 +1,139 @@
+/* What setup has given fillfree so far (SPEC 4.1): a short form beside a step's title. */
+
+.soFar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.title {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-field-label);
+}
+
+/* A label column as wide as its longest label, and what's there beside each. */
+.rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  margin: 0;
+}
+
+.row {
+  display: contents;
+}
+
+.label {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* The step on screen's row, so the form says where this step fits in it. */
+.row[data-current] .label {
+  color: var(--panel-text);
+  font-weight: 600;
+}
+
+/* One line each: a long name ends in an ellipsis rather than pushing the form wider. */
+.value {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--panel-text);
+  font: var(--type-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A failed read's words are short, and its link's underline and focus ring sit below and around
+   the line, where a clipped row would cut them. */
+.value[data-status='error'] {
+  overflow: visible;
+}
+
+.value a {
+  color: var(--accent);
+  font-weight: 600;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.passed {
+  color: var(--panel-muted);
+}
+
+.failed {
+  color: var(--error-text);
+}
+
+/* Where a row's words will go, as the resume step's box draws it, each a length of its own. */
+.bar {
+  position: relative;
+  display: block;
+  width: 56%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-ring);
+}
+
+.row:nth-child(2) .bar {
+  width: 44%;
+}
+
+.row:nth-child(3) .bar {
+  width: 32%;
+}
+
+.row:nth-child(4) .bar {
+  width: 38%;
+}
+
+.row:nth-child(5) .bar {
+  width: 28%;
+}
+
+/* While the resume is read, the highlighter runs over its bar, as on step 1, then rests. */
+.ink {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: var(--mark-fill);
+  transition: width var(--moment-grow) var(--ease-out);
+}
+
+@starting-style {
+  .ink {
+    width: 0;
+  }
+}
+
+/* Narrower, the step's own words and choices take the width, and the bar says where the person is:
+   the form is heard, not seen, but for a read that failed, which they need to know before going on. */
+@media (width <= 1000px) {
+  .soFar:not([data-resume='error']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .soFar[data-resume='error'] .title,
+  .soFar[data-resume='error'] .row:not(:first-child) {
+    display: none;
+  }
+}
+
+/* Heard, not seen. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}

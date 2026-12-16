@@ -98,7 +98,9 @@ for (const colorScheme of SCHEMES) {
 
     // Your AI: its cards, then OpenRouter connected.
     await button('Continue').click();
-    await expect(page.getByRole('banner').getByRole('status')).toContainText('Resume read');
+    await expect(page.getByRole('region', { name: 'So far' }).getByRole('status')).toContainText(
+      'Resume read',
+    );
     await check('your AI');
     const openRouterCard = page.getByRole('group', { name: 'Free AI with OpenRouter' });
     const signingIn = context.waitForEvent('page');

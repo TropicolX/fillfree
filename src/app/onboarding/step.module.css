@@ -26,6 +26,35 @@
   gap: var(--space-3-5);
 }
 
+/* What's beside the title and lead (what setup has given fillfree so far): its own column on a
+   wide window, starting level with the title's highlighter and spanning the title's row and the
+   lead's, so the two halves share their top line; under the lead on a narrow one. */
+@media (width > 1000px) {
+  .intro[data-beside] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: var(--space-3-5) var(--space-12);
+    align-items: start;
+  }
+
+  .intro[data-beside] > * {
+    grid-column: 1;
+  }
+
+  .intro[data-beside] > .beside {
+    margin-top: calc(-1 * var(--step-title-rise));
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+
+/* Narrower, what's beside the title may be heard and not seen, so it takes no room of its own. */
+@media (width <= 1000px) {
+  .intro > .beside {
+    display: contents;
+  }
+}
+
 /* Something beside the step (the practice run's side panel): under the title on a narrow window,
    its own column on a wide one, beside the title and what follows, staying in view on a scroll. */
 .aside {

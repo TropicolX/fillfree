@@ -179,7 +179,9 @@ for (const theme of ['light', 'dark'] as const) {
     await frames('resume-read', {
       start: () => button('Continue').click(),
       drawn: () =>
-        expect(page.getByRole('banner').getByRole('status')).toContainText('Resume read'),
+        expect(page.getByRole('region', { name: 'So far' }).getByRole('status')).toContainText(
+          'Resume read',
+        ),
       timed: true,
     });
     await shot('04-ai');

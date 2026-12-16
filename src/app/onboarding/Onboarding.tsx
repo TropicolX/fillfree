@@ -17,8 +17,9 @@ import { fixProfile, removeFromProfile, restoreToProfile } from '../profile/chan
 import { CheckProfile } from './ProfileStep';
 import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
-import { ResumeNews } from './ResumeNews';
 import { ResumeStep, type ResumeState } from './ResumeStep';
+import { SoFar } from './SoFar';
+import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
 import { StepPage } from './StepPage';
 import { AnswerOnce } from './AnswerOnce';
@@ -99,8 +100,8 @@ export function Onboarding({
   fillResume: (onSending: () => void) => Promise<number>;
   /** The profiles, for "check your profile" to show the one the resume filled. */
   profiles: Pick<ProfilesRepository, 'get' | 'list' | 'update'>;
-  /** The answer bank, for "answer once" to save its answers on the first shelf, and "you're set" to
-   * count them. */
+  /** The answer bank, for "answer once" to save its answers on the first shelf, and "so far" and
+   * "you're set" to count them. */
   bank: Pick<
     BankRepository,
     'standingAnswers' | 'saveStanding' | 'saveWorkRights' | 'onShelf' | 'saveNextRole'
@@ -290,6 +291,28 @@ export function Onboarding({
     },
     [importResume, into, readWithAi, totals, visit, foundFor],
   );
+  // What setup has given fillfree so far, for the summary beside the steps' titles: the AI in use
+  // and how many answers are saved, read again on each step. First setup only: a visit has none.
+  const [soFar, setSoFar] = useState<{ ai: string | undefined; answers: number }>({
+    ai: undefined,
+    answers: 0,
+  });
+  useEffect(() => {
+    if (visit !== undefined) return;
+    let open = true;
+    void Promise.all([connections.default(), bank.onShelf('answers'), bank.onShelf('why')]).then(
+      ([connection, standing, why]) => {
+        if (!open) return;
+        setSoFar({
+          ai: connection === undefined ? undefined : connectionName(connection),
+          answers: standing.length + why.length,
+        });
+      },
+    );
+    return () => {
+      open = false;
+    };
+  }, [visit, connections, bank, current]);
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
   const backWords = visit === 'documents' ? 'Back to documents' : 'Back to profiles';
@@ -416,7 +439,6 @@ export function Onboarding({
             step="ai"
             done={done}
             justFinished={aiJustFinished}
-            news={<ResumeNews state={resume} />}
             onSkip={fromSettings ? goOn : openDashboard}
             {...(fromSettings ? { skipWords: 'Back to settings' } : {})}
           />
@@ -432,6 +454,18 @@ export function Onboarding({
         // What an AI is for, in the practice run's own question; which one to pick is on the cards
         // it names.
         lead="Your AI writes the answers that need words, like what you’re looking for in your next role. You can change it any time."
+        {...(visit === undefined && {
+          beside: (
+            <SoFar
+              step="ai"
+              resume={resume}
+              ai={soFar.ai}
+              answers={soFar.answers}
+              done={done}
+              fresh={aiJustFinished ? 'ai' : undefined}
+            />
+          ),
+        })}
         footer={
           <>
             {lockIcon}
@@ -447,6 +481,7 @@ export function Onboarding({
           onConnected={(here) => {
             if (here !== undefined) {
               if (visit === undefined) void totals.countOnce(`AI connected: ${here.kind}`);
+              setSoFar((was) => ({ ...was, ai: connectionName(here) }));
               setFreshAi((ids) => [...ids, here.id]);
               if (!done.includes('ai')) setAiJustFinished(true);
               readWithAi();
