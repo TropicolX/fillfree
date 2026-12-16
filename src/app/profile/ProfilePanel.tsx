@@ -19,6 +19,7 @@ import { Menu, MenuTrigger } from '../../ui/components/Menu';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { Address } from '../../ui/components/Whole';
+import { ADDABLE_LISTS, missingOf } from './missing';
 import { preview } from './preview';
 import {
   applyFix,
@@ -498,55 +499,13 @@ function Fixed({ landing, added = false }: { landing: boolean; added?: boolean }
 }
 
 /**
- * The values fillfree can find none of and the person can add: their field, the label of the row
- * they join (so a field's own label isn't said twice), and their name.
- */
-const ADDABLE = [
-  { field: 'contact.fullName', label: 'Contact', name: 'your name' },
-  { field: 'contact.email', label: 'Contact', name: 'an email' },
-  { field: 'contact.phone', label: 'Contact', name: 'a phone' },
-  { field: 'contact.location', label: 'Contact', name: 'where you live' },
-  { field: 'headline', label: 'Headline', name: 'a headline' },
-  { field: 'summary', label: 'Summary', name: 'a summary' },
-] as const;
-
-/**
- * The lists the person can add to, where fillfree found none or, on the whole profile, one more:
- * the label of their row and what one entry is called.
- */
-const ADDABLE_LISTS = [
-  { list: 'experience', label: 'Experience', name: 'a role' },
-  { list: 'education', label: 'Education', name: 'a degree' },
-  { list: 'projects', label: 'Projects', name: 'a project' },
-  { list: 'certifications', label: 'Certifications', name: 'a certification' },
-  { list: 'languages', label: 'Languages', name: 'a language' },
-  { list: 'links', label: 'Links', name: 'a link' },
-] as const;
-
-/**
  * What fillfree found none of (SPEC 4.1): one row, its names in a quiet line and one "Add", whose
  * menu opens each one's editor in place, empty. Once one's added, its own row shows it, so this
  * row names what's still missing. Quiet, so it doesn't outshout what fillfree doubts.
  */
 function Missing({ profile, fixing }: { profile: Profile; fixing?: Fixing | undefined }) {
   if (fixing === undefined) return null;
-  // An empty list's "Add" names the list: its entry's field is made when it's pressed, and the
-  // row knows its editor by the list.
-  const lists = ADDABLE_LISTS.filter(({ list }) => profile[list].length === 0).map(
-    ({ list, label, name }) => ({ field: list, label, name }),
-  );
-  const named = (field: string) => field === 'experience' || field === 'education';
-  // In the order the rows go: contact, headline, summary, roles, degrees, skills, then the rest.
-  const missing = [
-    ...ADDABLE.filter(({ field }) =>
-      Object.values(valuesFor(profile, field)).every((value) => value === ''),
-    ),
-    ...lists.filter(({ field }) => named(field)),
-    ...(profile.skills.length === 0
-      ? [{ field: 'skills.new', label: 'Skills', name: 'skills' }]
-      : []),
-    ...lists.filter(({ field }) => !named(field)),
-  ];
+  const missing = missingOf(profile);
   const open = fixing.open;
   const opened = missing.find(
     ({ field }) =>

@@ -13,7 +13,8 @@ import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
 import type { ProfileWithDoubts } from './changes';
 import { applyFix, removeEntry, restoreEntry, SKILL_TOO_LONG, type Removed } from './fix-profile';
-import { FORMS_GET, KEEP_ONE_EACH, NO_PROFILE, TO_CHECK } from './head-words';
+import { FORMS_GET, KEEP_ONE_EACH, NO_PROFILE, NOTHING_FILLED, TO_CHECK } from './head-words';
+import { PARTS } from './missing';
 import { ProfilesPage, type ProfileServices } from './ProfilesPage';
 
 /*
@@ -218,8 +219,11 @@ const fixes = () => page.getByRole('button', { name: 'Fix', exact: true });
 /** The head's words, its heading's first. */
 const headText = () => document.querySelector('header')?.textContent;
 
-/** The head's line, saying how many lines are left to check. */
+/** The head's line, saying how many lines are left to check, or how much is filled in. */
 const headLine = (words: string) => page.getByText(words, { exact: true });
+
+/** The words on the head line's highlighter. */
+const headLit = (line: string, lit: string) => headLine(line).getByText(lit, { exact: true });
 
 /** Every letter, figure and dot in an element, each with its box on the page. */
 function glyphsIn(element: HTMLElement) {
@@ -263,12 +267,24 @@ describe('the Profiles page', () => {
     });
   });
 
-  it('says none to check where setup’s doubts are all done, with New profile its one way on', async () => {
+  it('says how much is filled in where setup’s doubts are all done, with New profile its one way on', async () => {
     show(services({ profile: linnea, unsure: [] }));
     await expect.element(page.getByText('Linnea Haverkamp')).toBeVisible();
-    expect(headText()).toBe(`Profilesnone to check.${KEEP_ONE_EACH}New profile`);
+    // Her name, her email and her roles.
+    await expect.element(headLit('3 of 13 filled in.', '3 of 13')).toBeVisible();
+    expect(headText()).toBe(`Profiles3 of 13 filled in.${KEEP_ONE_EACH}New profile`);
     expect(page.getByText('on the highlighter', { exact: false }).elements()).toHaveLength(0);
     expect(fixes().elements()).toHaveLength(0);
+  });
+
+  it('says nothing is filled in yet on a profile started from nothing, as many as Not found names', async () => {
+    const blank = Profile.parse({ id: 'p3', createdAt: 3, updatedAt: 3, name: 'Harbour work' });
+    show(services({ profile: blank, unsure: [] }));
+    await expect.element(headLit('nothing filled in yet.', 'yet.')).toBeVisible();
+    expect(headText()).toBe(`Profilesnothing filled in yet.${NOTHING_FILLED}New profile`);
+    // The line counts the parts the row below names, so every one of them is on its menu.
+    await userEvent.click(page.getByRole('button', { name: 'Add what wasn’t found' }));
+    expect(page.getByRole('menuitem').elements()).toHaveLength(PARTS);
   });
 
   it('opens the first line to check from the head, with focus in its first field', async () => {
@@ -435,6 +451,7 @@ describe('the Profiles page', () => {
   it('adds a summary where there was none, and changes it with its Edit', async () => {
     const profile = services({ profile: linnea, unsure: [] });
     show(profile);
+    await expect.element(headLine('3 of 13 filled in.')).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'Add what wasn’t found' }));
     await userEvent.click(page.getByRole('menuitem', { name: 'Add a summary' }));
     const summary = page.getByRole('textbox', { name: 'Summary' });
@@ -443,6 +460,8 @@ describe('the Profiles page', () => {
     await expect
       .element(page.getByText('Keeps ferries running on time, in any weather.'))
       .toBeVisible();
+    // The head counts it with the rest.
+    await expect.element(headLine('4 of 13 filled in.')).toBeVisible();
 
     await userEvent.click(page.getByRole('button', { name: 'Edit summary' }));
     await expect.element(summary).toHaveValue('Keeps ferries running on time, in any weather.');
@@ -633,8 +652,8 @@ describe('the Profiles page with more than one profile', () => {
       .element(page.getByText(/^Forms get Linnea Haverkamp\. Use this one instead$/u))
       .toBeVisible();
     // Setup's doubts are about the resume read into the other one.
-    await expect.element(headLine('none to check.')).toBeVisible();
-    expect(headText()).toBe(`Profilesnone to check.${FORMS_GET}New profile`);
+    await expect.element(headLine('3 of 13 filled in.')).toBeVisible();
+    expect(headText()).toBe(`Profiles3 of 13 filled in.${FORMS_GET}New profile`);
     expect(profiles.putInUse).not.toHaveBeenCalled();
   });
 
@@ -901,7 +920,7 @@ describe('a new profile on the Profiles page', () => {
       .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
       .toBeVisible();
     // Setup's doubts are about the resume read into the first, and now there are two.
-    expect(headText()).toBe(`Profilesnone to check.${FORMS_GET}New profile`);
+    expect(headText()).toBe(`Profiles3 of 13 filled in.${FORMS_GET}New profile`);
   });
 
   it('turns back an empty name, or another profile’s, and Cancel makes nothing', async () => {
