@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { seen, tapped } from '../../ui/components/row-ways.fixture';
 import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
@@ -1637,9 +1638,6 @@ describe('the feed’s rows', () => {
     const apply = first.getByRole('link', { name: 'Apply: Fleet Planner 2' });
     const add = first.getByRole('button', { name: 'Add to queue: Fleet Planner 2' });
     await expect.element(apply).toBeVisible();
-    /** How much of it shows, its own opacity times every box's round it. */
-    const seen = (at: Element | null): number =>
-      at === null ? 1 : Number(getComputedStyle(at).opacity) * seen(at.parentElement);
 
     // "Apply" is a button with an edge, not underlined words; it ends the row, after "Add to queue".
     expect(getComputedStyle(apply.element()).borderStyle).toBe('solid');
@@ -1648,11 +1646,6 @@ describe('the feed’s rows', () => {
       add.element().compareDocumentPosition(apply.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    /** What a tap at its middle lands on. */
-    const tapped = (at: Element) => {
-      const box = at.getBoundingClientRect();
-      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-    };
     const title = first.getByRole('link', { name: 'Fleet Planner 2' }).element();
 
     await userEvent.hover(page.getByText('2 jobs', { exact: true }));

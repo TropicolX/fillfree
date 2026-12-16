@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { Added, Calendars, CalendarShown, Removed } from '../../calendars/calendars';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import { seen } from '../../ui/components/row-ways.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -185,6 +186,21 @@ describe('settings’ “Calendars”', () => {
     await expect
       .element(rows().first().getByRole('button', { name: 'Allow' }))
       .toHaveAccessibleDescription('Allow fillfree on calendar.google.com to read it again?');
+  });
+
+  it('keeps “Allow” in sight, and shows “Remove” only while the pointer is on its row', async () => {
+    show([calendar('ama', AMA.shown, { allowed: false, failed: 'refused' })]);
+    const allow = rows().first().getByRole('button', { name: 'Allow' });
+    const remove = rows()
+      .first()
+      .getByRole('button', { name: `Remove ${AMA.shown}` });
+    await expect.element(allow).toBeVisible();
+
+    await userEvent.hover(field());
+    await expect.poll(() => seen(remove.element())).toBe(0);
+    expect(seen(allow.element())).toBe(1);
+    await userEvent.hover(rows().first());
+    await expect.poll(() => seen(remove.element())).toBe(1);
   });
 
   it('reads it at “Allow” once the browser says yes, the focus on its “Remove” as “Allow” goes', async () => {

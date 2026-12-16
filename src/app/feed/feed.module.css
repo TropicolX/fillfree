@@ -191,21 +191,6 @@
   font: var(--type-small);
 }
 
-/* "Add to queue", the row's second way on, shows only while the pointer is on its row or the
-   keyboard is in it, so the list isn't a column of the same words. Where nothing hovers, always.
-   Unseen, it takes no press: a tap there on a touch screen that has a pointer too opens the job,
-   as a tap only hovers the row once it has landed. */
-.later {
-  transition: opacity var(--duration-quick) var(--ease-out);
-}
-
-@media (hover: hover) {
-  .row:not(:hover, :focus-within) .later {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-
 .source {
   color: var(--panel-text);
   font: var(--type-small);

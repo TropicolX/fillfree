@@ -129,6 +129,8 @@ test('a calendar is added by its private address, kept apart from settings, remo
   await page.reload();
   await expect(rows).toHaveCount(1);
 
+  // "Remove" shows, and takes a press, once the pointer is on its row.
+  await rows.first().hover();
   await section
     .getByRole('button', { name: 'Remove Ama Mensah · calendar.harbourline.example' })
     .click();
@@ -139,6 +141,7 @@ test('a calendar is added by its private address, kept apart from settings, remo
   expect(await readStore(page, 'fillfree-secrets', 'secrets')).toHaveLength(1);
 
   // Removed and added again by its address: its interview is still kept once.
+  await rows.first().hover();
   await section
     .getByRole('button', { name: 'Remove Ama Mensah · calendar.harbourline.example' })
     .click();

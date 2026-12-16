@@ -1,0 +1,17 @@
+/*
+ * A row's second way on, such as "Add to queue" on a job or "Remove" in a list on Settings: shown
+ * only while the pointer is on its row or the keyboard is in it, so a list isn't a column of the
+ * same words (DESIGN.md section 7). Faded, so nothing in the row moves, and taking no press while
+ * it can't be seen: a tap only hovers a row once it has landed, so on a touch screen that has a
+ * pointer too, a tap there would press what the person never saw. Where nothing hovers, always.
+ */
+.later {
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .row:not(:hover, :focus-within) .later {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

@@ -12,6 +12,7 @@ import shell from '../shell.module.css';
 import { connectionNameInSentence } from './connection-name';
 import { siteName } from './site-words';
 import styles from './sites.module.css';
+import ways from '../../ui/components/row-ways.module.css';
 
 /*
  * Settings' "Sites fillfree may use" (SPEC 2.5, "explain why in the UI"): the sites
@@ -145,22 +146,24 @@ export function Sites({
               {mine.map((pattern) => {
                 const use = usedBy(pattern, shown.connections);
                 return (
-                  <li key={pattern} className={styles['site']}>
+                  <li key={pattern} className={`${styles['site'] ?? ''} ${ways['row'] ?? ''}`}>
                     <span className={styles['what']}>
                       <span className={styles['name']}>
                         <Address>{siteName(pattern)}</Address>
                       </span>
                       {use !== undefined && <span className={styles['use']}>{use}</span>}
                     </span>
-                    <Button
-                      variant="link"
-                      aria-label={`Remove ${siteName(pattern)}`}
-                      onPress={() => {
-                        remove(pattern);
-                      }}
-                    >
-                      Remove
-                    </Button>
+                    <span className={ways['later']}>
+                      <Button
+                        variant="link"
+                        aria-label={`Remove ${siteName(pattern)}`}
+                        onPress={() => {
+                          remove(pattern);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    </span>
                   </li>
                 );
               })}

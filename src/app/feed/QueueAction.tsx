@@ -6,6 +6,7 @@ import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { queueable } from '../../queue/rules';
 import { Button } from '../../ui/components/Button';
+import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
 
 /*
@@ -53,7 +54,7 @@ export function QueueAction({
   // In a row, a link that shows as the row's in use, but while it's adding or says it couldn't.
   const later = look === 'row' && !adding && !failed;
   return (
-    <div className={later ? `${styles['way'] ?? ''} ${styles['later'] ?? ''}` : styles['way']}>
+    <div className={later ? `${styles['way'] ?? ''} ${ways['later'] ?? ''}` : styles['way']}>
       <Button
         variant={look === 'detail' ? 'secondary' : 'link'}
         isDisabled={adding}

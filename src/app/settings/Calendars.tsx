@@ -32,6 +32,7 @@ import {
   STAYS_REMOVED,
 } from './calendar-words';
 import styles from './calendars.module.css';
+import ways from '../../ui/components/row-ways.module.css';
 
 /*
  * Settings' "Calendars" (SPEC 4.12; DESIGN 7, "Interviews"): the calendars interviews are read
@@ -335,7 +336,11 @@ export function CalendarsSetting({
           {shown.length > 0 && (
             <ul ref={rows} className={styles['calendars']} aria-label="Your calendars">
               {shown.map((calendar) => (
-                <li key={calendar.id} data-id={calendar.id} className={styles['calendar']}>
+                <li
+                  key={calendar.id}
+                  data-id={calendar.id}
+                  className={`${styles['calendar'] ?? ''} ${ways['row'] ?? ''}`}
+                >
                   <div className={styles['what']}>
                     <span className={styles['name']}>{calendar.shown}</span>
                     {lineOf(calendar)}
@@ -352,15 +357,17 @@ export function CalendarsSetting({
                         {ALLOW}
                       </Button>
                     )}
-                    <Button
-                      variant="link"
-                      aria-label={`Remove ${calendar.shown}`}
-                      onPress={() => {
-                        drop(calendar);
-                      }}
-                    >
-                      Remove
-                    </Button>
+                    <span className={ways['later']}>
+                      <Button
+                        variant="link"
+                        aria-label={`Remove ${calendar.shown}`}
+                        onPress={() => {
+                          drop(calendar);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    </span>
                   </div>
                 </li>
               ))}

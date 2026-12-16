@@ -6,6 +6,7 @@ import type { Employer } from '../../feed/employer-board';
 import { sourceName } from '../../feed/names';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
+import ways from '../../ui/components/row-ways.module.css';
 import shell from '../shell.module.css';
 import styles from './job-feed.module.css';
 import { DOT } from '../../lib/text';
@@ -116,7 +117,10 @@ export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
           ) : (
             <ul className={styles['employers']} aria-label="Employers in your feed">
               {employers.map((employer) => (
-                <li key={`${employer.board}:${employer.name}`} className={styles['employer']}>
+                <li
+                  key={`${employer.board}:${employer.name}`}
+                  className={`${styles['employer'] ?? ''} ${ways['row'] ?? ''}`}
+                >
                   <span className={styles['name']}>
                     {employer.company}
                     <span className={styles['board']}>
@@ -124,15 +128,17 @@ export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
                       {sourceName(employer.board)}
                     </span>
                   </span>
-                  <Button
-                    variant="link"
-                    aria-label={`Remove ${employer.company}`}
-                    onPress={() => {
-                      change(employers.filter((each) => !same(each, employer)));
-                    }}
-                  >
-                    Remove
-                  </Button>
+                  <span className={ways['later']}>
+                    <Button
+                      variant="link"
+                      aria-label={`Remove ${employer.company}`}
+                      onPress={() => {
+                        change(employers.filter((each) => !same(each, employer)));
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </span>
                 </li>
               ))}
             </ul>

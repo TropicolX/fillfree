@@ -8,6 +8,7 @@ import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import type { FitScores } from './fit-scores';
 import { QueueAction } from './QueueAction';
+import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
 import { useWindowed } from './window';
 import { DOT } from '../../lib/text';
@@ -126,7 +127,9 @@ export function FeedList({
         return (
           <li
             key={job.id}
-            className={job.id === current ? `${styles['row']} ${styles['current']}` : styles['row']}
+            className={[styles['row'], ways['row'], job.id === current ? styles['current'] : '']
+              .join(' ')
+              .trim()}
             style={{ top: index * height }}
             aria-setsize={jobs.length}
             aria-posinset={index + 1}
