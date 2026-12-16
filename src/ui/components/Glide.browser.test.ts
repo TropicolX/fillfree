@@ -218,7 +218,7 @@ it('glides a part moved again from where it’s drawn, faded in as far as it is'
   expect(opacity).toBeLessThan(1);
 });
 
-it('takes what shows in a part’s place under its name as that part, waiting for room it needs', async () => {
+it('takes what shows in a part’s place under its name as that part, there at once over what makes its room', async () => {
   await withMotion();
   const host = document.createElement('div');
   document.body.append(host);
@@ -258,11 +258,14 @@ it('takes what shows in a part’s place under its name as that part, waiting fo
   press();
   await show(true);
 
-  // Taller, it fades in where it is once what's under it has moved out of its way.
+  // Taller, it's there at once, neither moved nor faded, over what moves down out of its way until
+  // it has: nothing shows where the row was while it waits.
   const form = host.querySelector('form') ?? undefined;
-  expect(starts(form)).toEqual([{ transform: undefined, opacity: '0' }]);
-  expect(delays(form)).toEqual([120]);
+  expect(starts(form)).toEqual([{ transform: undefined, opacity: undefined }]);
+  expect(layers(form)).toEqual(['1']);
+  expect(delays(form)).toEqual([0]);
   expect(starts(after())).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
+  expect(layers(after())).toEqual([undefined]);
 
   for (const animation of document.getAnimations()) animation.finish();
   await show(false);

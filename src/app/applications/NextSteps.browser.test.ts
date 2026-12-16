@@ -552,6 +552,34 @@ describe('an application’s next steps', () => {
     await expect.element(editField()).not.toBeInTheDocument();
   });
 
+  it('keeps one step form in play: the add row waits, out of reach, while a step is edited, keeping what’s in it', async () => {
+    show({ steps: [step('call', 'Call the recruiter back')] });
+    await field().fill('Send the portfolio link');
+    const addDue = () => page.getByLabelText('Due (optional)').last();
+    const addButton = () => page.getByRole('button', { name: 'Add', exact: true });
+
+    await pick('Call the recruiter back', 'Edit');
+    await expect.element(editField()).toHaveFocus();
+    await expect.element(field()).toBeDisabled();
+    await expect.element(addDue()).toBeDisabled();
+    await expect.element(addButton()).toBeDisabled();
+    await expect.element(field()).toHaveValue('Send the portfolio link');
+
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(field()).toBeEnabled();
+    await expect.element(addDue()).toBeEnabled();
+    await expect.element(addButton()).toBeEnabled();
+    await expect.element(field()).toHaveValue('Send the portfolio link');
+
+    await pick('Call the recruiter back', 'Edit');
+    await expect.element(field()).toBeDisabled();
+    await editField().fill('Call them on Monday');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(box('Call them on Monday')).toHaveFocus();
+    await expect.element(field()).toBeEnabled();
+    await expect.element(field()).toHaveValue('Send the portfolio link');
+  });
+
   it('takes a step’s day off where it’s cleared, with Save', async () => {
     const { replace } = show({
       steps: [step('form', 'Send the right-to-work form', { due: '2026-12-18' })],

@@ -239,9 +239,13 @@
   fill: currentcolor;
 }
 
-/* A step being edited, a little apart from the steps around it. */
+/* A step being edited, a little apart from the steps around it. Taller than its row, it's there at
+   once over what moves down out of its way (Glide), on the panel's ground so that doesn't show
+   through. */
 .editing {
+  position: relative;
   padding-block: var(--space-2);
+  background: var(--panel);
 }
 
 .stepText {
