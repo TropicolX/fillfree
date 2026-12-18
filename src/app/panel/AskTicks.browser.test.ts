@@ -6,8 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { AskCard } from './AskCard';
-import { TICK_FIRST } from './AskTicks';
-import type { Ask, Card } from './cards';
+import { TICK_FIRST, type Ask, type Card } from './cards';
 
 /* The card for a box the form wants ticked, or a group of them, as a person uses it. */
 

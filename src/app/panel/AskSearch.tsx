@@ -4,11 +4,9 @@ import type { FieldOption } from '../../page/snapshot/fields';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { Field } from '../../ui/components/Field';
+import { SEARCH_FIRST } from './cards';
 import { quoted } from './run-words';
 import styles from './ask-card.module.css';
-
-/** Said under an empty box when "Search" is pressed: what the button waits for. */
-export const SEARCH_FIRST = 'Type what to search for first.';
 
 interface AskSearchProps {
   /** The ID of the card's question, which names the box. */

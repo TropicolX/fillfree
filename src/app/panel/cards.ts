@@ -191,6 +191,19 @@ export function askFor(step: Step, typed: boolean): Ask | undefined {
  */
 const KEPT = 'Your answer is saved for next time.';
 
+/*
+ * What a button waiting on an answer says under the box when it's pressed before there's one:
+ * a disabled button can't say why, and can't be focused to find out (DESIGN 6, "Button states").
+ */
+/** Under an empty box. */
+export const ANSWER_FIRST = 'Write your answer first.';
+/** Under a list with nothing picked. */
+export const PICK_FIRST = 'Pick one first.';
+/** Under a group of boxes with none ticked. */
+export const TICK_FIRST = 'Tick one or more first.';
+/** Under a search box with nothing typed. */
+export const SEARCH_FIRST = 'Type what to search for first.';
+
 /**
  * The words an answer to a step is kept under for the next form that asks the same (SPEC 4.2),
  * or nothing where it isn't kept (`keptWords`): one question's alone, and never a tick's.

@@ -19,6 +19,7 @@ import type { Standing } from '../../bank/standing';
 import type { StartAsking } from './BeforeStart';
 import { SkipUnkept, type QueueActions } from './queue-actions';
 import type { Field } from '../../page/snapshot/fields';
+import { ANSWER_FIRST, PICK_FIRST } from '../panel/cards';
 import type { OwnAsked, StartAsks } from './start-questions';
 import type { QueueControl } from './queue-control';
 import type { Lined } from './queue-view';
@@ -824,6 +825,13 @@ describe('the Applications page', () => {
       name: 'What is your notice period, in weeks?',
     });
     await expect.element(notice).toHaveFocus();
+    // Saved with nothing in the box, it says to write first, and keeps nothing.
+    await before.getByRole('button', { name: 'Save' }).click();
+    await expect.element(before.getByRole('textbox')).toHaveAccessibleDescription(ANSWER_FIRST);
+    await expect.element(before.getByRole('textbox')).toHaveFocus();
+    expect(kept).toEqual([
+      { question: 'Have you ever been convicted of a criminal offence?', words: 'No' },
+    ]);
     // A number box takes a number: the form's field is the judge, as on the panel's card.
     await before.getByRole('textbox').fill('a month');
     await before.getByRole('button', { name: 'Save' }).click();
@@ -836,6 +844,39 @@ describe('the Applications page', () => {
       { question: 'What is your notice period, in weeks?', words: '4' },
     ]);
     await expect.element(before).not.toBeInTheDocument();
+  });
+
+  it('says to pick one first where a form’s long list is saved with nothing picked', async () => {
+    const ports = [
+      'Aberdeen',
+      'Belfast',
+      'Bristol',
+      'Cardiff',
+      'Dover',
+      'Hull',
+      'Leith',
+      'Oban',
+      'Poole',
+    ].map((label) => ({ label, value: label, chosen: false }));
+    const { asking, kept } = askingOf(
+      [],
+      [own('Which port are you nearest?', { with: 'list', choices: ports }, 'select')],
+    );
+    show([queued('1', 'Harbour Pilot', {})], undefined, undefined, asking);
+    const before = page.getByRole('region', { name: /^Before fillfree starts/ });
+    const list = before.getByRole('button', { name: /Which port are you nearest\?/ });
+    await expect.element(list).toBeVisible();
+
+    await before.getByRole('button', { name: 'Save' }).click();
+    await expect.element(before.getByText(PICK_FIRST)).toBeVisible();
+    await expect.element(list).toHaveFocus();
+    expect(kept).toEqual([]);
+
+    await list.click();
+    await page.getByRole('option', { name: 'Dover' }).click();
+    await expect.element(before.getByText(PICK_FIRST)).not.toBeInTheDocument();
+    await before.getByRole('button', { name: 'Save' }).click();
+    expect(kept).toEqual([{ question: 'Which port are you nearest?', words: 'Dover' }]);
   });
 
   it('asks no question again once it’s answered, though a form whose choices it doesn’t fit still asks it', async () => {

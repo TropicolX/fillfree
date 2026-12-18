@@ -10,8 +10,8 @@ import type { FieldOption } from '../../page/snapshot/fields';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Speech } from '../../ui/components/SayIt';
 import type { Checked } from '../../writing/checked';
-import { AskCard, ANSWER_FIRST, PICK_FIRST } from './AskCard';
-import type { Ask, Card } from './cards';
+import { AskCard } from './AskCard';
+import { ANSWER_FIRST, PICK_FIRST, type Ask, type Card } from './cards';
 
 /* The card the side panel asks a question in, on its own, as a person uses it. */
 

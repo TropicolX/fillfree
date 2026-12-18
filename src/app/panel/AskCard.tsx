@@ -14,7 +14,7 @@ import { AskOneTap } from './AskOneTap';
 import { AskTicks, tickedIn } from './AskTicks';
 import { AskTwo, learnedOf } from './AskTwo';
 import { NotQuiteMe, TAUGHT } from './NotQuiteMe';
-import type { Card } from './cards';
+import { ANSWER_FIRST, PICK_FIRST, type Card } from './cards';
 import { draftError, draftFrom, draftLine } from './draft-lines';
 import { oneTapLine } from './one-tap-lines';
 import { quoted } from './run-words';
@@ -24,11 +24,6 @@ import { isFromResume } from '../../writing/from-resume';
 import type { NotQuite } from '../../writing/not-quite';
 import { useTone, WRITE_FIRST } from './use-tone';
 import styles from './ask-card.module.css';
-
-/** Said under an empty box when "Fill it in" is pressed: what the button waits for. */
-export const ANSWER_FIRST = 'Write your answer first.';
-/** Said under a list with nothing picked when "Fill it in" is pressed. */
-export const PICK_FIRST = 'Pick one first.';
 
 interface AskCardProps {
   card: Card;

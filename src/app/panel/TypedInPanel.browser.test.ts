@@ -9,6 +9,7 @@ import { DashboardAddress } from '../../errors/Failure';
 import type { Answered } from '../../tracker/record';
 import { SidePanel } from '../SidePanel';
 import { field, panel, settled, TITLE } from './application-world';
+import { TICK_FIRST } from './cards';
 import type { HandSent, HandSentsBeside } from './hand-sent';
 import type { Saving } from './saving';
 
@@ -218,14 +219,21 @@ describe('the answers typed on the page, offered once it’s sent', () => {
     expect(world.keptAnswers).toEqual([[SPONSOR, 'No']]);
   });
 
-  it('can’t be kept with none ticked', async () => {
+  it('keeps none with none ticked, and says to tick one, on the answers', async () => {
     const { world } = await sentFrom({ sent: SENT.slice(0, 3) });
 
     await userEvent.click(offer().getByText(SPONSOR));
     await userEvent.click(offer().getByText(WHY));
 
-    await expect.element(offer().getByRole('button', { name: 'Keep them' })).toBeDisabled();
+    await userEvent.click(offer().getByRole('button', { name: 'Keep them' }));
+    const first = offer().getByRole('checkbox').first();
+    await expect.element(first).toHaveAccessibleDescription(TICK_FIRST);
+    await expect.element(first).toHaveFocus();
     expect(world.keptAnswers).toEqual([]);
+
+    // Ticking one again takes the line away.
+    await userEvent.click(offer().getByText(WHY));
+    await expect.element(offer().getByText(TICK_FIRST)).not.toBeInTheDocument();
   });
 
   it('goes at “No thanks”, the keyboard to the page’s name, and isn’t offered again for that send', async () => {
