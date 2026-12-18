@@ -17,6 +17,27 @@
   bottom: 0;
 }
 
+/* While the view runs on under it, the view fades into it over the 40px above its divider, so a cut
+   between two rows still reads as more to come: near a row's height, it always fades some words,
+   where 24px faded only a row's padding. Once the end is in sight, there's nothing to fade. As the
+   board's columns fade at a cut edge; a fade, not a shadow, as inside a panel things part by space
+   and dividers. The page keeps it clear for focus with the footer. */
+.footer[data-pinned]::before {
+  position: absolute;
+  bottom: calc(100% + var(--border-hairline));
+  height: var(--space-10);
+  background: linear-gradient(to bottom, transparent, var(--panel));
+  content: '';
+  inset-inline: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick);
+}
+
+.footer[data-over]::before {
+  opacity: 1;
+}
+
 /* The page keeps the footer's height clear at its bottom for what takes focus; what's in the footer
    is always in that strip, so it doesn't count it. */
 .footer[data-pinned] * {

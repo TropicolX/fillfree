@@ -67,6 +67,8 @@ async function beside(form: Field[]) {
 
 const fillIt = () => page.getByRole('button', { name: 'Fill it' });
 const apply = () => page.getByRole('button', { name: 'Let fillfree apply' });
+/** The fade over its divider, as the page has it now. */
+const fadeOf = (footer: Element) => getComputedStyle(footer, '::before');
 /** The footer: what holds the view's way on, in the panel's body after the view. */
 const footerOf = (button: Element) => {
   const footer = button.closest('main > *');
@@ -102,6 +104,31 @@ describe('the panel’s footer', () => {
     expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       footer.getBoundingClientRect().top,
     );
+  });
+
+  it('fades what runs on under it into it, so a cut between two rows still reads as more, and not once the end is in sight', async () => {
+    await beside(FORM());
+    const footer = footerOf(fillIt().element());
+    const fade = () => fadeOf(footer);
+    // From the top, the 40px over its divider go from clear to the panel's own colour.
+    await expect.poll(() => fade().opacity).toBe('1');
+    expect(fade().content).not.toBe('none');
+    expect(fade().height).toBe('40px');
+    expect(fade().backgroundImage).toMatch(/^linear-gradient\(/);
+    expect(fade().backgroundImage).toContain(getComputedStyle(footer).backgroundColor);
+    // It fades what's under it; a press there still reaches it.
+    expect(fade().pointerEvents).toBe('none');
+    // What takes focus is scrolled clear of the fade as well as the footer: the page keeps both
+    // as its scroll padding.
+    expect(document.documentElement.style.scrollPaddingBottom).toBe(
+      `${String(footer.offsetHeight + 40)}px`,
+    );
+
+    // At the end, in its place under the last row: nothing to fade.
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await expect.poll(() => fade().opacity).toBe('0');
+    window.scrollTo(0, 0);
+    await expect.poll(() => fade().opacity).toBe('1');
   });
 
   it('scrolls what takes focus clear of it, never under it', async () => {
