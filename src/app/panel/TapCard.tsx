@@ -36,6 +36,12 @@ export interface TapQuestion {
    * your resume"), or what a chip does ("The pay stays out of your answer.").
    */
   note?: string;
+  /**
+   * Whether the prompt only asks the card's question again in other words ("What drew you to it?"
+   * under "Why do you want to work here?"). It's shown only where the question asks something
+   * else too, to say which part the chips answer; else the chips are named by the question.
+   */
+  restates?: boolean;
 }
 
 /** What was tapped, by question, as each chip's words. */
@@ -376,50 +382,58 @@ export function TapCard({
     <Frame {...framing}>
       {heading}
       <div ref={body} className={styles['taps']}>
-        {asks.map(({ id, prompt, choices, many, note }, at) => (
-          <div key={id} className={styles['tapQuestion']}>
-            <p id={`${prefix}-${id}`} className={styles['label']}>
-              {prompt}
-            </p>
-            <ToggleButtonGroup
-              selectionMode={many ? 'multiple' : 'single'}
-              selectedKeys={picked[id] ?? new Set()}
-              onSelectionChange={(keys) => {
-                setPicked({ ...picked, [id]: keys });
-                setEmpty(false);
-                // One answer taken: the next question has the keyboard.
-                const next = asks[at + 1];
-                if (!many && keys.size > 0 && next !== undefined) {
-                  requestAnimationFrame(() => {
-                    body.current
-                      ?.querySelector<HTMLElement>(`[data-asks="${next.id}"] button`)
-                      ?.focus();
-                  });
-                }
-              }}
-              aria-labelledby={`${prefix}-${id}`}
-              {...(note === undefined ? {} : { 'aria-describedby': `${prefix}-${id}-note` })}
-              className={styles['chips']}
-              data-asks={id}
-            >
-              {choices.map((choice) => (
-                <ToggleButton key={choice.id} id={choice.id} className={styles['chip']}>
-                  {({ isSelected }) => (
-                    <>
-                      {isSelected && check}
-                      {choice.words}
-                    </>
-                  )}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-            {note !== undefined && (
-              <p id={`${prefix}-${id}-note`} className={styles['from']}>
-                {note}
-              </p>
-            )}
-          </div>
-        ))}
+        {asks.map(({ id, prompt, choices, many, note, restates = false }, at) => {
+          // A prompt that asks the card's question again goes, unless it says which part.
+          const prompted = !restates || parts.length > 0;
+          return (
+            <div key={id} className={styles['tapQuestion']}>
+              {prompted && (
+                <p id={`${prefix}-${id}`} className={styles['label']}>
+                  {prompt}
+                </p>
+              )}
+              <ToggleButtonGroup
+                selectionMode={many ? 'multiple' : 'single'}
+                selectedKeys={picked[id] ?? new Set()}
+                onSelectionChange={(keys) => {
+                  setPicked({ ...picked, [id]: keys });
+                  setEmpty(false);
+                  // One answer taken: the next question has the keyboard.
+                  const next = asks[at + 1];
+                  if (!many && keys.size > 0 && next !== undefined) {
+                    requestAnimationFrame(() => {
+                      body.current
+                        ?.querySelector<HTMLElement>(`[data-asks="${next.id}"] button`)
+                        ?.focus();
+                    });
+                  }
+                }}
+                {...(prompted
+                  ? { 'aria-labelledby': `${prefix}-${id}` }
+                  : { 'aria-label': question })}
+                {...(note === undefined ? {} : { 'aria-describedby': `${prefix}-${id}-note` })}
+                className={styles['chips']}
+                data-asks={id}
+              >
+                {choices.map((choice) => (
+                  <ToggleButton key={choice.id} id={choice.id} className={styles['chip']}>
+                    {({ isSelected }) => (
+                      <>
+                        {isSelected && check}
+                        {choice.words}
+                      </>
+                    )}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+              {note !== undefined && (
+                <p id={`${prefix}-${id}-note`} className={styles['from']}>
+                  {note}
+                </p>
+              )}
+            </div>
+          );
+        })}
         {hooks !== undefined && (
           <HookTicks
             hooks={hooks}

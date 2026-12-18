@@ -250,10 +250,12 @@ describe('the tap card in the side panel', () => {
     const WHY = 'Why do you want to work at Practice Studio?';
     const { fields } = await besideAForm(WHY);
 
-    // The card says the pay stays out before they tap, and the pay alone writes nothing.
+    // The card asks the form's question once, says the pay stays out before they tap, and the
+    // pay alone writes nothing.
     await expect
-      .element(page.getByRole('toolbar', { name: 'What drew you to it?' }))
+      .element(page.getByRole('toolbar', { name: WHY }))
       .toHaveAccessibleDescription('The pay stays out of your answer.');
+    expect(document.body.textContent).not.toContain('What drew you to it?');
     await userEvent.click(page.getByRole('button', { name: 'The pay' }));
     await userEvent.click(page.getByRole('button', { name: 'Write it' }));
     await expect.element(page.getByRole('alert')).toHaveTextContent('Tap one, or write a line.');
@@ -283,7 +285,7 @@ describe('the tap card in the side panel', () => {
     await expect.element(pressed('The pay')).toHaveAttribute('aria-pressed', 'true');
     await expect.element(pressed('The product')).toHaveAttribute('aria-pressed', 'false');
     await expect
-      .element(page.getByRole('toolbar', { name: 'What drew you to it?' }))
+      .element(page.getByRole('toolbar', { name: WHY }))
       .toHaveAccessibleDescription(
         'Tapped as you saved the job. The pay stays out of your answer.',
       );

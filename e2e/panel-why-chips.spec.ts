@@ -55,9 +55,12 @@ async function saved(context: Parameters<typeof panelBeside>[0], page: Page, ext
 const run = (panel: Page) =>
   panel.getByRole('status').filter({ hasText: /^(Ready to fill|Filled)/ });
 
-/** The panel's chips for what drew them, on the card or under the job saved. */
-const chip = (panel: Page, name: string) =>
-  panel.getByRole('toolbar', { name: DREW }).getByRole('button', { name, exact: true });
+/**
+ * The panel's chips for what drew them: under the job saved, asked as "What drew you to it?", or
+ * on the why question's card, named by the form's question, which asks it already.
+ */
+const chip = (panel: Page, name: string, asked = DREW) =>
+  panel.getByRole('toolbar', { name: asked }).getByRole('button', { name, exact: true });
 
 test.use({ grantedSites: [API_SITES.anthropic] });
 
@@ -79,12 +82,13 @@ test('asks what drew them as the job is saved; skipped there, the why question a
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(run(panel)).toHaveText(/^Filled/);
   await skipTo(panel, WHY);
-  await expect(cardIn(panel).getByRole('toolbar', { name: DREW })).toHaveAccessibleDescription(
+  await expect(cardIn(panel).getByRole('toolbar', { name: WHY })).toHaveAccessibleDescription(
     'The pay stays out of your answer.',
   );
+  await expect(cardIn(panel).getByText(DREW)).toHaveCount(0);
   for (const name of ['The mission', 'The pay']) {
-    await expect(chip(panel, name)).toHaveAttribute('aria-pressed', 'false');
-    await chip(panel, name).click();
+    await expect(chip(panel, name, WHY)).toHaveAttribute('aria-pressed', 'false');
+    await chip(panel, name, WHY).click();
   }
   await cardIn(panel).getByRole('button', { name: 'Write it' }).click();
   await expect(cardIn(panel).getByRole('textbox', { name: 'The answer' })).toHaveValue(WRITTEN);
@@ -115,12 +119,12 @@ test('what they tapped as the job was saved, the pay with it, opens the why ques
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(run(panel)).toHaveText(/^Filled/);
   await skipTo(panel, WHY);
-  await expect(cardIn(panel).getByRole('toolbar', { name: DREW })).toHaveAccessibleDescription(
+  await expect(cardIn(panel).getByRole('toolbar', { name: WHY })).toHaveAccessibleDescription(
     'Tapped as you saved the job. The pay stays out of your answer.',
   );
-  await expect(chip(panel, 'The mission')).toHaveAttribute('aria-pressed', 'true');
-  await expect(chip(panel, 'The pay')).toHaveAttribute('aria-pressed', 'true');
-  await expect(chip(panel, 'The product')).toHaveAttribute('aria-pressed', 'false');
+  await expect(chip(panel, 'The mission', WHY)).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip(panel, 'The pay', WHY)).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip(panel, 'The product', WHY)).toHaveAttribute('aria-pressed', 'false');
   await expect(
     cardIn(panel).getByRole('textbox', { name: 'In your own words (optional)' }),
   ).toHaveValue('I crossed on their night boat every summer.');
