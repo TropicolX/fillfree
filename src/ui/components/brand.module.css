@@ -156,6 +156,12 @@
   pointer-events: none;
 }
 
+/* They sweep with their word, at its stagger (base.css leaves a stagger to its own element). */
+.copies,
+.copies > * {
+  --at: inherit;
+}
+
 .inked,
 .ahead {
   position: absolute;

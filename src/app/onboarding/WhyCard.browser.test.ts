@@ -239,6 +239,21 @@ describe('the why card', () => {
       );
   });
 
+  it('pops its saved check as it says so, however late its card came in', async () => {
+    await withMotion();
+    show(false, true);
+    // As the practice run's panel has it, the card coming in five staggers after the panel.
+    document.body.lastElementChild?.setAttribute('data-at', '5');
+    const status = card().getByRole('status');
+    await expect
+      .element(status)
+      .toHaveTextContent('Saved. fillfree will use this when a form asks what you want.');
+    const mark = status.element().firstElementChild;
+    if (mark === null) throw new Error('no check');
+    expect(getComputedStyle(mark).animationName).not.toBe('none');
+    expect(getComputedStyle(mark).animationDelay).toBe('0s');
+  });
+
   it('says it’s writing while the person’s AI writes the draft, then says who wrote it', async () => {
     let finish: (drafted: { words: string; byAi: boolean }) => void = () => undefined;
     const writeDraft = vi.fn(

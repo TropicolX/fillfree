@@ -58,6 +58,12 @@ it('draws the word with its copies while it sweeps, and by itself once the sweep
   const word = show('check.');
   expect(word.copies()).not.toBeNull();
   expect(word.fill()).toBe('rgba(0, 0, 0, 0)');
+  // Each copy sweeps with the yellow, at the word's stagger, two in.
+  expect(word.copies()?.children).toHaveLength(2);
+  for (const copy of word.copies()?.children ?? []) {
+    expect(getComputedStyle(copy).animationDelay).toBe('0.2s');
+    expect(getComputedStyle(copy, '::after').animationDelay).toBe('0.2s');
+  }
 
   word.finish();
   await expect.poll(word.copies).toBeNull();
