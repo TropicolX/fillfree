@@ -233,7 +233,6 @@
   --answers-saved-min: 300px; /* added: "answer once"'s columns, as its reference sets them */
   --answers-saved-max: 380px;
   --answers-card-min: 440px;
-  --answers-saved-row: 48px; /* added: a saved answer's row */
   --panel-header-height: 64px;
   --panel-width: 380px;
   --rail-width: 240px;

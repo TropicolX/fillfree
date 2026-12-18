@@ -86,7 +86,7 @@ it('lists what’s still to answer only once all it depends on is read, so it ne
   expect(still()?.querySelector('[aria-current="step"]')?.textContent).toBe('Right to work');
 });
 
-it('marks the question the card asks as a row on the highlighter, and the rest as quiet words, not choices', async () => {
+it('lists the questions as rows of one card, the one the card asks on the highlighter, the rest quiet words, not choices', async () => {
   const settings = {
     get: (key: string) =>
       key === 'workIn'
@@ -124,18 +124,31 @@ it('marks the question the card asks as a row on the highlighter, and the rest a
   const [now, next] = rows;
   if (now === undefined || next === undefined) throw new Error('No rows.');
   expect(now.getAttribute('aria-current')).toBe('step');
-  // Its words on the highlighter, in a row as a saved one is.
+  // Its words on the highlighter.
   expect(now.querySelector('[data-size="label"]')?.textContent).toBe(now.textContent);
-  const panel = document.createElement('span');
-  panel.style.background = 'var(--panel)';
-  document.body.append(panel);
-  expect(getComputedStyle(now, '::before').backgroundColor).toBe(
-    getComputedStyle(panel).backgroundColor,
-  );
-  // The rest: words with no box, no ring and no fill, starting where the row's do.
-  expect(getComputedStyle(next).borderTopColor).toBe('rgba(0, 0, 0, 0)');
-  expect(getComputedStyle(next).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-  expect(getComputedStyle(next, '::before').content).toBe('none');
+  // One card holds the rows: the list is the panel, ringed, and the rows have no box of their own,
+  // each a target high, one under the other with a hairline rule between and no gap.
+  const swatch = document.createElement('span');
+  swatch.style.background = 'var(--panel)';
+  swatch.style.color = 'var(--control-border)';
+  swatch.style.minHeight = 'var(--target)';
+  document.body.append(swatch);
+  const list = now.parentElement;
+  if (list === null) throw new Error('No list.');
+  expect(getComputedStyle(list).backgroundColor).toBe(getComputedStyle(swatch).backgroundColor);
+  expect(getComputedStyle(list).borderTopColor).toBe(getComputedStyle(swatch).color);
+  for (const row of rows) {
+    expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(row, '::before').content).toBe('none');
+    expect(row.getBoundingClientRect().height).toBe(
+      Number.parseFloat(getComputedStyle(swatch).minHeight),
+    );
+  }
+  expect(getComputedStyle(now).borderTopWidth).toBe('0px');
+  expect(getComputedStyle(next).borderTopWidth).toBe('1px');
+  expect(getComputedStyle(next).borderTopColor).toBe(getComputedStyle(swatch).color);
+  expect(next.getBoundingClientRect().top).toBe(now.getBoundingClientRect().bottom);
+  // The rest: quiet words, with no marker, starting where the row's do.
   expect(next.children).toHaveLength(0);
   /** Where a row's words start, from its edge: their first letter, not the highlighter's box. */
   const start = (row: Element) => {

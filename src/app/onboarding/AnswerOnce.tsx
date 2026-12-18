@@ -491,7 +491,6 @@ export function AnswerOnce({
                     key={question}
                     className={styles['pending']}
                     aria-current={now ? 'step' : undefined}
-                    {...(arriving ? at(7) : {})}
                   >
                     {now ? (
                       <Highlighter size="label" {...(arriving ? { sweepAt: 7 as const } : {})}>
