@@ -1,0 +1,43 @@
+/* What fillfree wrote, handed over: the words come in at once on the highlighter, in its ink, and
+   it wipes off them to the right, as a fix's highlight does on the profile. One box draws both,
+   the ink clipped to the letters over the yellow, their edge at one place, so each letter takes
+   the text's colour as the yellow leaves it, in dark too. It starts `--moment-in` after it shows,
+   and `data-at` staggers it. With reduced motion, or the system's colours forced, the words are
+   simply there. The resume step's boxes, read on this visit, land so. */
+@property --landed-wiped {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .landing {
+    margin: calc(var(--space-0-5) * -1) calc(var(--space-1) * -1);
+    padding: var(--space-0-5) var(--space-1);
+    border-radius: var(--radius-mark);
+    background-image:
+      linear-gradient(
+        to right,
+        var(--panel-text) var(--landed-wiped),
+        var(--on-highlighter) var(--landed-wiped)
+      ),
+      linear-gradient(var(--highlighter), var(--highlighter));
+    background-clip: text, padding-box;
+    background-position:
+      0 0,
+      right;
+    background-size:
+      100% 100%,
+      calc(100% - var(--landed-wiped)) 100%;
+    background-repeat: no-repeat;
+    -webkit-text-fill-color: transparent;
+    animation: landed var(--moment-wipe) var(--ease-in-out) calc(var(--moment-in) + var(--at, 0s))
+      both;
+  }
+}
+
+@keyframes landed {
+  from {
+    --landed-wiped: 0%;
+  }
+}

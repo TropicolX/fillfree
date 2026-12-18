@@ -167,7 +167,7 @@ describe('the resume step once a file is read', () => {
     if (name === undefined || none === undefined || skills === undefined)
       throw new Error('3 boxes');
     const marked = [name, skills];
-    const wiped = (value: Element) => getComputedStyle(value).getPropertyValue('--resume-wiped');
+    const wiped = (value: Element) => getComputedStyle(value).getPropertyValue('--landed-wiped');
     const ink = 'rgb(14, 15, 26)';
     const own = getComputedStyle(none).color;
     // Each found box's words on the highlighter, the letters in its ink, wiping off them in turn:
