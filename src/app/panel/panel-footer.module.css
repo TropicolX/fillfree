@@ -21,20 +21,21 @@
    between two rows still reads as more to come: near a row's height, it always fades some words,
    where 24px faded only a row's padding. Once the end is in sight, there's nothing to fade. As the
    board's columns fade at a cut edge; a fade, not a shadow, as inside a panel things part by space
-   and dividers. The page keeps it clear for focus with the footer. */
-.footer[data-pinned]::before {
+   and dividers. The page keeps it clear for focus with the footer. An element of its own, not the
+   footer's `::before`: the footer is the ground of its words and draws nothing of its own, so a
+   contrast check reads them from their colours. */
+.fade {
   position: absolute;
   bottom: calc(100% + var(--border-hairline));
   height: var(--space-10);
   background: linear-gradient(to bottom, transparent, var(--panel));
-  content: '';
   inset-inline: 0;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--duration-quick);
 }
 
-.footer[data-over]::before {
+.footer[data-over] > .fade {
   opacity: 1;
 }
 

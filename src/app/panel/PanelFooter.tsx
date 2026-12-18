@@ -11,14 +11,14 @@ import styles from './panel-footer.module.css';
  */
 export function PanelFooter({ pinned, children }: { pinned: boolean; children: ReactNode }) {
   const footer = useRef<HTMLDivElement>(null);
+  const fade = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const element = footer.current;
     if (!pinned || element === null) return;
     const page = document.documentElement;
     const keepClear = () => {
       // Its height and the fade's over it: what takes focus is clear of both.
-      const fade = parseFloat(getComputedStyle(element, '::before').height) || 0;
-      const height = `${String(element.offsetHeight + fade)}px`;
+      const height = `${String(element.offsetHeight + (fade.current?.offsetHeight ?? 0))}px`;
       page.style.scrollPaddingBottom = height;
       // Its own buttons are always in that strip: they cancel it, or a focus there scrolls the
       // page by the footer's height for nothing.
@@ -46,6 +46,7 @@ export function PanelFooter({ pinned, children }: { pinned: boolean; children: R
   }, [pinned]);
   return (
     <div ref={footer} className={styles['footer']} data-pinned={pinned || undefined}>
+      {pinned && <span ref={fade} className={styles['fade']} aria-hidden="true" />}
       {children}
     </div>
   );

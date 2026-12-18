@@ -67,8 +67,12 @@ async function beside(form: Field[]) {
 
 const fillIt = () => page.getByRole('button', { name: 'Fill it' });
 const apply = () => page.getByRole('button', { name: 'Let fillfree apply' });
-/** The fade over its divider, as the page has it now. */
-const fadeOf = (footer: Element) => getComputedStyle(footer, '::before');
+/** The fade over its divider, as the page has it now: drawn by an element of its own in it. */
+const fadeOf = (footer: Element) => {
+  const fade = footer.querySelector(':scope > [aria-hidden="true"]');
+  if (fade === null) throw new Error('The footer has no fade.');
+  return getComputedStyle(fade);
+};
 /** The footer: what holds the view's way on, in the panel's body after the view. */
 const footerOf = (button: Element) => {
   const footer = button.closest('main > *');
@@ -112,7 +116,8 @@ describe('the panel’s footer', () => {
     const fade = () => fadeOf(footer);
     // From the top, the 40px over its divider go from clear to the panel's own colour.
     await expect.poll(() => fade().opacity).toBe('1');
-    expect(fade().content).not.toBe('none');
+    // An element of its own, so the footer, the ground of what's in it, draws nothing there.
+    expect(getComputedStyle(footer, '::before').content).toBe('none');
     expect(fade().height).toBe('40px');
     expect(fade().backgroundImage).toMatch(/^linear-gradient\(/);
     expect(fade().backgroundImage).toContain(getComputedStyle(footer).backgroundColor);
