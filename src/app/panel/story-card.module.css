@@ -69,8 +69,9 @@
 
 /* What the story has (DESIGN 6): SPEC 4.14's strength bar, drawn as a checklist so it doesn't read
    as a second step meter under the card's own. Two rows of two, a --done disc with the stepper's
-   check by each piece it has and an empty ring in its label's colour by each it lacks, each mark
-   level with its label's first line, with room under them before the question. */
+   check by each piece it has, and by each it lacks nothing but the room for one, its label muted:
+   a list of what's there, not choices to tap, as empty rings over the card's options read. Each
+   mark level with its label's first line, with room under them before the question. */
 .pieces {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -101,7 +102,7 @@
   width: var(--piece-mark);
   height: var(--piece-mark);
   margin-top: var(--piece-mark-first-line);
-  border: var(--border-control) solid currentcolor;
+  border: var(--border-control) solid transparent;
   border-radius: var(--radius-pill);
 }
 
