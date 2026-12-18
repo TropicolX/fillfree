@@ -42,8 +42,7 @@ const Kept = z.object({
         company: z.string(),
         place: z.string(),
         pay: Pay.exactOptional(),
-        // A save makes a new application, at Saved, as one kept before this was said was.
-        stage: z.enum(STAGES).default('saved'),
+        stage: z.enum(STAGES),
       }),
     }),
     z.object({ is: z.literal('failed'), error: z.enum(UNSAVED) }),

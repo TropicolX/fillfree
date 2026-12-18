@@ -20,7 +20,7 @@ export interface SavedJob {
   /** None as `''`. */
   place: string;
   pay?: Pay;
-  /** Where its application stands: Saved, as it's just kept. */
+  /** Where its application stands: Saved for a job new to fillfree, else where it stood. */
   stage: Stage;
 }
 

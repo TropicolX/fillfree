@@ -10,11 +10,11 @@ import type { SaveJob } from './use-save-job';
 
 /**
  * "Save this job" beside a job, or "In your applications, at Applied" with "Open it" where it's
- * kept, at the stage its application is at, as the board names it. On the
- * brand ground (LinkedIn's state) it's the link-style button, the ground's quieter action beside
- * its white pill; on the panel, a secondary pill. Kept, the brand ground names the job, as nothing
- * else there does; on the panel, the form's own heading names it. What went wrong shows under it with its code,
- * and the button stays, to try again.
+ * kept, its stage as the board names it. On the brand ground (LinkedIn's state) it's the
+ * link-style button, the ground's quieter action beside its white pill; on the panel, a secondary
+ * pill. Kept, the brand ground names the job, as nothing else there does; on the panel, the
+ * form's own heading names it. What went wrong shows under it with its code, and the button
+ * stays, to try again.
  */
 export function SaveJobOffer({
   save,

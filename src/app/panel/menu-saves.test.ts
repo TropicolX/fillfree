@@ -88,6 +88,10 @@ describe('the page menu’s presses', () => {
 
     kept['menuSave 7'] = { address: PAGE, save: { is: 'failed', error: 'aiUnreachable' } };
     expect(await saves.shownAt(7, PAGE)).toBeUndefined();
+    // A save kept before saves said where they stand: the panel looks the job up itself.
+    const { stage: _, ...unstaged } = SAVED.job;
+    kept['menuSave 7'] = { address: PAGE, save: { is: 'saved', job: unstaged } };
+    expect(await saves.shownAt(7, PAGE)).toBeUndefined();
     kept['menuSave 7'] = 'saved';
     expect(await saves.shownAt(7, PAGE)).toBeUndefined();
   });
