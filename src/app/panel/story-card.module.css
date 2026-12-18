@@ -102,12 +102,12 @@
   width: var(--piece-mark);
   height: var(--piece-mark);
   margin-top: var(--piece-mark-first-line);
-  border: var(--border-control) solid transparent;
   border-radius: var(--radius-pill);
 }
 
+/* No border at all by a piece it lacks, not a clear one: forced colours draw any border there. */
 .piece[data-has] > .mark {
-  border-color: var(--done);
+  border: var(--border-control) solid var(--done);
   background: var(--done);
   color: var(--on-done);
 }

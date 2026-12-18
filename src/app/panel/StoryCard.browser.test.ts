@@ -269,7 +269,8 @@ describe('the story card', () => {
         continue;
       }
       expect(drawn.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(drawn.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+      // No border, not a clear one, which forced colours would draw.
+      expect(drawn.borderTopStyle).toBe('none');
     }
     // Two rows of two.
     const [first, second, third, fourth] = items.map((item) => item.getBoundingClientRect());
