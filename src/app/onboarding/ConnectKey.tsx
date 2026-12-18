@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Connections } from '../../ai/connections';
 import { aiWords, describeError } from '../../ai/error-messages';
 import { listModels } from '../../ai/models';
@@ -6,6 +6,7 @@ import { PROVIDERS } from '../../ai/providers';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Notice } from '../../ui/components/OneForYou';
+import { KEY_FIRST } from './connect-first';
 import { siteAccess, useConnectFlow } from './connect-flow';
 import { ChooseModel, Connected, Problem } from './ConnectSteps';
 import { KEY_PROVIDERS, type KeyKind } from './key-providers';
@@ -49,6 +50,9 @@ export function ConnectKey({
   const { name } = PROVIDERS[kind];
   const { site, host, keyStart, keyFrom } = KEY_PROVIDERS[kind];
   const [key, setKey] = useState('');
+  // "Find my models" pressed with no key: said under the field till one's pasted.
+  const [early, setEarly] = useState(false);
+  const field = useId();
   const notice = FREE_NOTICES[kind];
   // A refused key is shown on the key field, where it's fixed; anything else below the form.
   const flow = useConnectFlow(kind, connections, (failure) =>
@@ -68,6 +72,7 @@ export function ConnectKey({
       </p>
       {notice !== undefined && <Notice title={notice.title}>{notice.words}</Notice>}
       <Field
+        id={field}
         label="Key"
         type="password"
         autoComplete="off"
@@ -75,10 +80,15 @@ export function ConnectKey({
         value={key}
         onChange={(value) => {
           setKey(value);
+          setEarly(false);
           flow.edited();
         }}
         help={`${name} keys start with ${keyStart}.`}
-        {...(flow.fieldError === undefined ? {} : { error: flow.fieldError })}
+        {...(flow.fieldError !== undefined
+          ? { error: flow.fieldError }
+          : early
+            ? { error: KEY_FIRST }
+            : {})}
         isDisabled={flow.busy}
       />
       {flow.phase === 'details' || flow.phase === 'finding' ? (
@@ -86,6 +96,12 @@ export function ConnectKey({
           <Button
             variant="secondary"
             onPress={() => {
+              // Before the browser's ask for the site, which a key not yet pasted doesn't need.
+              if (key.trim() === '') {
+                setEarly(true);
+                document.getElementById(field)?.focus();
+                return;
+              }
               flow.findModels({
                 allow: siteAccess(site),
                 list: () => listModels(kind, { apiKey: key.trim() }),
@@ -96,7 +112,7 @@ export function ConnectKey({
                 },
               });
             }}
-            isDisabled={flow.busy || key.trim() === ''}
+            isDisabled={flow.busy}
           >
             {flow.phase === 'finding' ? 'Finding your models' : 'Find my models'}
           </Button>

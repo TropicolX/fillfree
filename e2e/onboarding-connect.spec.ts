@@ -66,12 +66,25 @@ test('connects OpenAI with a key: its models, a test, and only then saved', asyn
   const asked = await openAiStandIn(page);
   await open(page, extensionId, 'openai');
 
+  // Pressed before a key is pasted, it asks nothing of OpenAI and says to paste one.
+  await page.getByRole('button', { name: 'Find my models' }).click();
+  await expect(page.getByText('Paste your key first.')).toBeVisible();
+  await expect(page.getByLabel('Key', { exact: true })).toBeFocused();
+  expect(asked).toEqual([]);
+
   await page.getByLabel('Key', { exact: true }).fill(KEY);
   await page.getByRole('button', { name: 'Find my models' }).click();
-  await page.getByRole('button', { name: /Model/ }).click();
+  // Pressed before a model is picked, it tries nothing and says to pick one.
+  const model = page.getByRole('button', { name: /Model/ });
+  await expect(model).toBeVisible();
+  await page.getByRole('button', { name: 'Test and connect' }).click();
+  await expect(page.getByText('Pick a model first.')).toBeVisible();
+  await expect(model).toBeFocused();
+  await model.click();
   // Text models only: the embedding model isn't offered.
   await expect(page.getByRole('option')).toHaveText(['gpt-sol']);
   await page.getByRole('option', { name: 'gpt-sol' }).click();
+  await expect(page.getByText('Pick a model first.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Test and connect' }).click();
 
   await expect(page.getByRole('heading', { name: 'OpenAI is connected.' })).toBeVisible();

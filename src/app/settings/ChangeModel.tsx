@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { OfferedModel } from '../../ai/change-model';
 import type { Connection } from '../../ai/connection';
 import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { Button } from '../../ui/components/Button';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { Select } from '../../ui/components/Select';
+import { MODEL_FIRST } from '../onboarding/connect-first';
 import { connectionName } from './connection-name';
 import { Failure } from '../../errors/Failure';
 import { failureWords, type Failed } from './failure-words';
@@ -108,8 +109,17 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
 
   const list = found.status === 'found' ? found.models : [];
   const picked = list.find(({ id }) => id === chosen);
+  // "Test and use it" pressed with no model picked: said under the list till one is.
+  const [early, setEarly] = useState(false);
+  if (early && picked !== undefined) setEarly(false);
+  const field = useId();
   const use = async () => {
-    if (picked === undefined || trying) return;
+    if (trying) return;
+    if (picked === undefined) {
+      setEarly(true);
+      document.getElementById(field)?.focus();
+      return;
+    }
     const controller = new AbortController();
     running.current.add(controller);
     // A model that takes the request and never answers would leave it "Trying…" for good.
@@ -155,6 +165,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
       )}
       {list.length > 0 && (
         <Select
+          id={field}
           label="Model"
           options={list.map(({ id, name }) => ({ id, label: name }))}
           value={chosen}
@@ -165,6 +176,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
           {...(connection.id === FREE_CONNECTION_ID
             ? { help: 'Only the free models your OpenRouter account can use.' }
             : {})}
+          {...(early ? { error: MODEL_FIRST } : {})}
           isDisabled={trying}
         />
       )}
@@ -173,7 +185,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
       )}
       <OverlayActions>
         {list.length > 0 && (
-          <Button variant="primary" onPress={() => void use()} isDisabled={picked === undefined}>
+          <Button variant="primary" onPress={() => void use()}>
             {trying ? `Trying ${picked?.name ?? 'it'}…` : 'Test and use it'}
           </Button>
         )}

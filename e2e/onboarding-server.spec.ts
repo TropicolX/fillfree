@@ -167,6 +167,12 @@ test('asks for the key a local server wants, on the key field, then connects wit
 test("says when an address isn't one fillfree can use", async ({ page, extensionId }) => {
   await open(page, extensionId, 'local');
 
+  // With none, it says to type one first, on the field.
+  await page.getByLabel('Address').fill('');
+  await page.getByRole('button', { name: 'Find its models' }).click();
+  await expect(page.getByText('Type its address first.')).toBeVisible();
+  await expect(page.getByLabel('Address')).toBeFocused();
+
   await page.getByLabel('Address').fill('localhost:8080');
   await page.getByRole('button', { name: 'Find its models' }).click();
 
