@@ -73,9 +73,11 @@ test('beside an application, says what it can fill, fills it on “Fill it”, t
   await expect(runStatus(panel)).toHaveText('Filled 6 of 7 fields. 1 left for you.');
   await expect(card(panel).getByRole('heading')).toHaveText(WHY);
   await expect(card(panel).getByRole('heading')).toBeFocused();
-  // Words are typed in the card, and go in when the person says.
+  // Words are typed in the card, and go in when the person says. Pressed before, it says so.
   const fillIn = card(panel).getByRole('button', { name: 'Fill it in' });
-  await expect(fillIn).toBeDisabled();
+  await fillIn.click();
+  await expect(card(panel).getByText('Write your answer first.')).toBeVisible();
+  await expect(job.getByLabel(WHY)).toHaveValue('');
   await card(panel).getByRole('textbox', { name: WHY }).fill('The tides, mostly.');
   await fillIn.click();
 
