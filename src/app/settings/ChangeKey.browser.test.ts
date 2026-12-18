@@ -8,6 +8,7 @@ import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { ProviderError } from '../../ai/errors';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { KEY_FIRST } from '../onboarding/connect-first';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { expectReportIt } from '../../errors/report-it.fixture';
 
@@ -93,9 +94,13 @@ describe('settings’ “Change key”', () => {
     await expect.element(field()).toHaveAccessibleName('Key');
     expect(field().element().getAttribute('type')).toBe('password');
     await expect.element(field()).toHaveFocus();
-    // Nothing to try until there's a key.
-    await expect.element(keep()).toBeDisabled();
+    // Pressed before there's a key, it tries nothing and says to paste one, on the field.
+    await userEvent.click(keep());
+    await expect.element(field()).toHaveAccessibleDescription(KEY_FIRST);
+    await expect.element(field()).toHaveFocus();
+    expect(seen.tried).toEqual([]);
     await userEvent.fill(field(), `  ${NEW} `);
+    await expect.element(dialog().getByText(KEY_FIRST)).not.toBeInTheDocument();
     await userEvent.click(keep());
 
     await expect.element(dialog()).not.toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { Connections } from '../../ai/connections';
 import { aiWords, describeError } from '../../ai/error-messages';
@@ -9,6 +9,7 @@ import { sitePattern } from '../../permissions/access';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Notice, Value } from '../../ui/components/OneForYou';
+import { ADDRESS_FIRST } from './connect-first';
 import { siteAccess, useConnectFlow, type Placement } from './connect-flow';
 import { ChooseModel, Connected, Problem } from './ConnectSteps';
 import styles from './onboarding.module.css';
@@ -84,6 +85,7 @@ export function ConnectServer({
   const [address, setAddress] = useState(server.address);
   const [key, setKey] = useState('');
   const [addressError, setAddressError] = useState<string>();
+  const field = useId();
   // The extension's own origin: what Ollama must be told to answer.
   const origin = browser.runtime.getURL('/').replace(/\/$/, '');
   const turnedAway = {
@@ -122,6 +124,7 @@ export function ConnectServer({
         </Notice>
       )}
       <Field
+        id={field}
         label="Address"
         value={address}
         autoComplete="off"
@@ -161,6 +164,11 @@ export function ConnectServer({
           <Button
             variant="secondary"
             onPress={() => {
+              if (address.trim() === '') {
+                setAddressError(ADDRESS_FIRST);
+                document.getElementById(field)?.focus();
+                return;
+              }
               if (!url) {
                 setAddressError(
                   'This isn’t an address fillfree can use. It starts with http:// or https://.',
@@ -175,7 +183,7 @@ export function ConnectServer({
                 none: { title: capitalized(`${name} has no models yet`), body: server.noModels },
               });
             }}
-            isDisabled={flow.busy || address.trim() === ''}
+            isDisabled={flow.busy}
           >
             {flow.phase === 'finding' ? 'Finding its models' : 'Find its models'}
           </Button>

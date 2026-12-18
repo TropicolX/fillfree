@@ -1,8 +1,10 @@
+import { useId, useState } from 'react';
 import { Button } from '../../ui/components/Button';
 import { Select } from '../../ui/components/Select';
 import { ErrorState } from '../../ui/components/States';
 import { ErrorCode } from '../../errors/Failure';
 import { capitalized } from '../../lib/text';
+import { MODEL_FIRST } from './connect-first';
 import type { ConnectFlow } from './connect-flow';
 import styles from './onboarding.module.css';
 
@@ -16,9 +18,14 @@ export function ChooseModel({
   name: string;
   onConnect: () => void;
 }) {
+  // "Test and connect" pressed with no model picked: said under the list till one is.
+  const [early, setEarly] = useState(false);
+  if (early && flow.model !== null) setEarly(false);
+  const list = useId();
   return (
     <>
       <Select
+        id={list}
         label="Model"
         options={flow.models.map(({ id, name: label }) => ({ id, label }))}
         value={flow.model}
@@ -26,10 +33,22 @@ export function ChooseModel({
           flow.setModel(typeof selected === 'string' ? selected : null);
         }}
         help="fillfree uses it for everything. You can change it later in settings."
+        {...(early ? { error: MODEL_FIRST } : {})}
         isDisabled={flow.busy}
       />
       <div className={styles['actions']}>
-        <Button variant="primary" onPress={onConnect} isDisabled={flow.busy || flow.model === null}>
+        <Button
+          variant="primary"
+          onPress={() => {
+            if (flow.model !== null) {
+              onConnect();
+              return;
+            }
+            setEarly(true);
+            document.getElementById(list)?.focus();
+          }}
+          isDisabled={flow.busy}
+        >
           {flow.phase === 'testing' ? `Trying ${name}` : 'Test and connect'}
         </Button>
       </div>

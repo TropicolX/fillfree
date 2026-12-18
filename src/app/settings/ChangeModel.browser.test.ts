@@ -10,6 +10,7 @@ import { ProviderError } from '../../ai/errors';
 import { SiteAccessDenied } from '../../ai/sites';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { MODEL_FIRST } from '../onboarding/connect-first';
 import { ChangeModel, type ModelChange } from './ChangeModel';
 import { expectReportIt } from '../../errors/report-it.fixture';
 
@@ -207,13 +208,16 @@ describe('settings’ “Change model”', () => {
     expect(asked).toBe(2);
   });
 
-  it('with a model the provider no longer lists, none is chosen and there’s nothing to try yet', async () => {
-    show(connection('openai', 'openai', 'gpt-retired'));
+  it('with a model the provider no longer lists, none is chosen, and a try says to pick one', async () => {
+    const seen = show(connection('openai', 'openai', 'gpt-retired'));
 
     await expect.element(model()).toMatchTextContent(/Choose one/);
-    await expect.element(dialog().getByRole('button', { name: 'Test and use it' })).toBeDisabled();
+    await userEvent.click(dialog().getByRole('button', { name: 'Test and use it' }));
+    await expect.element(dialog().getByText(MODEL_FIRST)).toBeVisible();
+    await expect.element(model()).toHaveFocus();
+    expect(seen.tried).toEqual([]);
     await choose('Sol');
-    await expect.element(dialog().getByRole('button', { name: 'Test and use it' })).toBeEnabled();
+    await expect.element(dialog().getByText(MODEL_FIRST)).not.toBeInTheDocument();
   });
 
   it('says when the provider has no models to choose from', async () => {

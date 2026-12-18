@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { pastedKey } from '../../ai/change-key';
 import type { Connection } from '../../ai/connection';
 import { toProviderError } from '../../ai/errors';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
+import { KEY_FIRST } from '../onboarding/connect-first';
 import { isKeyKind, KEY_PROVIDERS } from '../onboarding/key-providers';
 import { connectionName } from './connection-name';
 import { Failure } from '../../errors/Failure';
@@ -64,6 +65,9 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
   // A key the provider refused shows on the field that fixes it; anything else, under it.
   const [refused, setRefused] = useState<string>();
   const [problem, setProblem] = useState<Failed>();
+  // "Test and keep it" pressed with no key where one's needed: said under the field till there is.
+  const [early, setEarly] = useState(false);
+  const field = useId();
   // A try still under way when the dialog goes is stopped: nothing is kept from it.
   const running = useRef(new Set<AbortController>());
   useEffect(() => {
@@ -77,7 +81,12 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
   const pasted = key.trim();
   const ready = optional || pasted !== '';
   const use = async () => {
-    if (!ready || trying) return;
+    if (trying) return;
+    if (!ready) {
+      setEarly(true);
+      document.getElementById(field)?.focus();
+      return;
+    }
     const controller = new AbortController();
     running.current.add(controller);
     // A provider that takes the request and never answers would leave it "Trying…" for good.
@@ -113,6 +122,7 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
         <span className={styles['model']}>The model {connection.model}</span>
       </p>
       <Field
+        id={field}
         label={optional ? 'Key, if it needs one' : 'Key'}
         type="password"
         autoComplete="off"
@@ -124,20 +134,21 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
         onChange={(value) => {
           setKey(value);
           setRefused(undefined);
+          setEarly(false);
         }}
         help={
           isKeyKind(connection.kind)
             ? `Paste a key from ${KEY_PROVIDERS[connection.kind].keyFrom}. It stays on this computer.`
             : 'Leave it empty if the server asks for none. It stays on this computer.'
         }
-        {...(refused === undefined ? {} : { error: refused })}
+        {...(refused !== undefined ? { error: refused } : early ? { error: KEY_FIRST } : {})}
         isDisabled={trying}
       />
       {problem !== undefined && (
         <Failure error={problem} step="settings" className={styles['failed']} />
       )}
       <OverlayActions>
-        <Button variant="primary" onPress={() => void use()} isDisabled={!ready}>
+        <Button variant="primary" onPress={() => void use()}>
           {trying ? 'Trying it…' : 'Test and keep it'}
         </Button>
         <Button variant="secondary" onPress={onClose}>
