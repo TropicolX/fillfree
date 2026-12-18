@@ -478,48 +478,9 @@ export function AnswerOnce({
       }
     >
       <div className={styles['columns']}>
-        <div className={styles['saved']}>
-          <SavedAnswers
-            count={count}
-            landed={landed}
-            shown={shown}
-            onChange={(each) => {
-              moved.current = true;
-              // The answer that was just saved isn't being saved now: brought back, its card
-              // shows it quietly, as said, and plays no landing again.
-              setPicking(undefined);
-              setAgain(each.topic === 'work' ? 'work' : standingKey(each));
-            }}
-          />
-          {pending.length > 0 && (
-            <ol className={styles['list']} aria-label="Still to answer">
-              {pending.map(({ key: question, label }, index) => {
-                const now = index === 0 && again === undefined;
-                // The next question becomes the one asked as its card comes in, not before it.
-                const arriving = now && landed !== undefined;
-                return (
-                  <li
-                    key={question}
-                    className={styles['pending']}
-                    aria-current={now ? 'step' : undefined}
-                  >
-                    {now ? (
-                      <Highlighter size="label" {...(arriving ? { sweepAt: 7 as const } : {})}>
-                        {label}
-                      </Highlighter>
-                    ) : (
-                      label
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          <p className={styles['said']} role="status">
-            {said}
-          </p>
-        </div>
-
+        {/* The question comes first, as the step's main thing: first to a keyboard and a screen
+            reader, and on top once there's no room for the two side by side. Beside it, the
+            column is on its left, as the reference has it (`row-reverse`). */}
         {saved !== undefined &&
           later !== undefined &&
           workIn !== undefined &&
@@ -652,6 +613,47 @@ export function AnswerOnce({
               </div>
             </section>
           )}
+        <div className={styles['saved']}>
+          <SavedAnswers
+            count={count}
+            landed={landed}
+            shown={shown}
+            onChange={(each) => {
+              moved.current = true;
+              // The answer that was just saved isn't being saved now: brought back, its card
+              // shows it quietly, as said, and plays no landing again.
+              setPicking(undefined);
+              setAgain(each.topic === 'work' ? 'work' : standingKey(each));
+            }}
+          />
+          {pending.length > 0 && (
+            <ol className={styles['list']} aria-label="Still to answer">
+              {pending.map(({ key: question, label }, index) => {
+                const now = index === 0 && again === undefined;
+                // The next question becomes the one asked as its card comes in, not before it.
+                const arriving = now && landed !== undefined;
+                return (
+                  <li
+                    key={question}
+                    className={styles['pending']}
+                    aria-current={now ? 'step' : undefined}
+                  >
+                    {now ? (
+                      <Highlighter size="label" {...(arriving ? { sweepAt: 7 as const } : {})}>
+                        {label}
+                      </Highlighter>
+                    ) : (
+                      label
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <p className={styles['said']} role="status">
+            {said}
+          </p>
+        </div>
       </div>
 
       {/* While a card asks, answering it is the step's main thing, so "Continue" stays quiet, a
