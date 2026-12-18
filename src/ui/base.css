@@ -174,6 +174,16 @@
   --at: calc(20 * var(--moment-stagger));
 }
 
+/*
+ * A stagger is its own element's alone. What's inside plays when it's asked to, not as late as the
+ * element came in: a check popping as an answer is saved, in a card that came in five staggers
+ * late, waited 500ms more. A stagger of its own still counts inside one, and what does go with its
+ * element's stagger says so (the brand word's sweep).
+ */
+:where([data-at]) * {
+  --at: 0s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Nothing moves: no keyframe animations, and transitions only fade. Loading is shown by still
      skeletons and words (DESIGN.md section 6), so nothing depends on an animation. */

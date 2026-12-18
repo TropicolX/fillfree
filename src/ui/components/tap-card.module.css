@@ -112,8 +112,7 @@ textarea.box.gives {
 /* A draft landing: the same box drawn over it, where it lies, with the draft on the highlighter,
    its lines where the box's own lie unseen under it, so it wraps as a box does, not balanced, and
    its mark reaches past the words into the padding (`DraftLanding` sets it), not by a margin.
-   Its caret stays, as the box has the keyboard. It lands as it shows, not as late as its card
-   came in: the stagger a card took coming in passes to what's in it. */
+   Its caret stays, as the box has the keyboard. */
 .holds {
   position: relative;
 }
@@ -132,7 +131,6 @@ textarea.box.gives {
   overflow-wrap: break-word;
   text-wrap: wrap;
   pointer-events: none;
-  --at: 0s;
 }
 
 .over > span {
