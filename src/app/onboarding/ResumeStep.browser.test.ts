@@ -7,6 +7,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { ResumeSummary } from '../../resume/summary';
 import type { Found } from './found';
+import { withMotion } from '../../ui/browser-test-motion';
 import { ResumeStep, type ResumeState } from './ResumeStep';
 import styles from './resume-step.module.css';
 
@@ -44,6 +45,14 @@ const FOUND: Found = {
   more: 2,
 };
 
+const stepIn = (state: ResumeState) =>
+  createElement(ResumeStep, {
+    state,
+    onFile: () => undefined,
+    onContinue: () => undefined,
+    onSkip: () => undefined,
+  });
+
 function show(state: ResumeState, theme: 'light' | 'dark' = 'light', width = 1040) {
   if (theme === 'dark') document.documentElement.dataset['theme'] = 'dark';
   const host = document.createElement('main');
@@ -51,14 +60,7 @@ function show(state: ResumeState, theme: 'light' | 'dark' = 'light', width = 104
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
-    root?.render(
-      createElement(ResumeStep, {
-        state,
-        onFile: () => undefined,
-        onContinue: () => undefined,
-        onSkip: () => undefined,
-      }),
-    );
+    root?.render(stepIn(state));
   });
   return page.getByRole('region', { name: 'Your resume file' });
 }
@@ -140,6 +142,61 @@ describe('the resume step once a file is read', () => {
     // The bars gave way to them, and a screen reader hears them.
     expect(barsOf(zone.element())).toEqual([]);
     expect(zone.element().querySelector('dl')?.hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  it('read on this visit, lands its words on the highlighter, which wipes off them a box at a time', async () => {
+    await withMotion();
+    // In dark, where the words' own colour isn't the highlighter's ink.
+    const zone = show(
+      { status: 'reading', file: { name: SUMMARY.fileName, size: SUMMARY.size } },
+      'dark',
+    );
+    await expect.element(zone).toBeVisible();
+    flushSync(() => {
+      root?.render(stepIn(read({ ...FOUND, role: undefined })));
+    });
+    const values = [...zone.element().querySelectorAll<HTMLElement>('dd > span')];
+    expect(values.map((value) => value.textContent)).toEqual([
+      'Ama Mensah',
+      'Not found',
+      'Pilotage, Radar and 2 more',
+    ]);
+    // The words are there at once, with no empty box between the bars and them.
+    for (const value of values) expect(getComputedStyle(value).opacity).toBe('1');
+    const [name, none, skills] = values;
+    if (name === undefined || none === undefined || skills === undefined)
+      throw new Error('3 boxes');
+    const marked = [name, skills];
+    const wiped = (value: Element) => getComputedStyle(value).getPropertyValue('--resume-wiped');
+    const ink = 'rgb(14, 15, 26)';
+    const own = getComputedStyle(none).color;
+    // Each found box's words on the highlighter, the letters in its ink, wiping off them in turn:
+    // one edge for the yellow and the ink, so each letter takes its own colour as the yellow goes.
+    for (const value of marked) {
+      expect(wiped(value)).toBe('0%');
+      expect(getComputedStyle(value).backgroundClip).toBe('text, padding-box');
+      expect(getComputedStyle(value).backgroundImage).toContain(`${own} 0%, ${ink} 0%`);
+    }
+    expect(marked.map((value) => getComputedStyle(value).animationDelay)).toEqual([
+      '0.52s',
+      '0.72s',
+    ]);
+    // A box the resume gave nothing for has nothing read to mark.
+    expect(getComputedStyle(none).backgroundImage).toBe('none');
+    await settle(zone.element());
+    for (const value of marked) {
+      expect(wiped(value)).toBe('100%');
+      expect(getComputedStyle(value).backgroundImage).toContain(`${own} 100%, ${ink} 100%`);
+    }
+
+    // On a later visit, read before it, the words fade in with no highlighter.
+    root?.unmount();
+    document.body.replaceChildren();
+    const later = show(read(FOUND), 'dark');
+    await expect.element(later).toBeVisible();
+    for (const value of later.element().querySelectorAll('dd > span')) {
+      expect(getComputedStyle(value).backgroundImage).toBe('none');
+    }
   });
 
   it('says which box the resume gave nothing for, and fills every bar where that’s all of them', async () => {
