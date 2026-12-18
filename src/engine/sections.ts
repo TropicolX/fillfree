@@ -54,15 +54,23 @@ export type RunPhase = 'ready' | 'filling' | 'over';
  * with a field code will fill. Otherwise a card asking about a field makes its section current;
  * with none, once over, the first with anything left is, which is the person's, and a run not
  * started has none current.
+ * Each says its fields as shares of them, 0 to 1: `done`, those with nothing left to do (filled,
+ * answered or locked), and `ready`, those left that a run will fill, given as `fills`, their IDs on
+ * the page.
  */
 export function sectionsOf(
   steps: readonly Step[],
   phase: RunPhase,
   asking?: Topic,
-): { label: Section; state: 'done' | 'current' | 'upcoming' }[] {
+  fills: ReadonlySet<string> = new Set(),
+): { label: Section; state: 'done' | 'current' | 'upcoming'; done: number; ready: number }[] {
   const present = ORDER.filter((section) =>
     steps.some((step) => sectionOf(step.topic) === section),
   );
+  const share = (section: Section, counts: (step: Step) => boolean) => {
+    const its = steps.filter((step) => sectionOf(step.topic) === section);
+    return its.filter(counts).length / its.length;
+  };
   const left = (section: Section, by?: Step['by']) =>
     steps.some(
       (step) =>
@@ -83,5 +91,7 @@ export function sectionsOf(
   return present.map((label) => ({
     label,
     state: label === current ? 'current' : !left(label) ? 'done' : 'upcoming',
+    done: share(label, (step) => step.by === 'nobody'),
+    ready: share(label, (step) => step.by !== 'nobody' && fills.has(step.field.id)),
   }));
 }

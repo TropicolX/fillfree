@@ -96,6 +96,30 @@ describe('the side panel’s sections', () => {
     ]);
   });
 
+  it('says each section’s fields as shares: done, and what a run will fill of the rest', () => {
+    const form = [
+      step('first-name', 'nobody'),
+      step('email', 'code'),
+      step('phone', 'code'),
+      step('location', 'person'),
+      step('cover-letter', 'person'),
+      step('question', 'model'),
+    ];
+    const shares = (fills?: ReadonlySet<string>) =>
+      sectionsOf(form, 'ready', undefined, fills).map(
+        ({ label, done, ready }) => `${label}: ${String(done)} ${String(ready)}`,
+      );
+    expect(shares(new Set(['email', 'phone']))).toEqual([
+      'Contact details: 0.25 0.5',
+      'Documents: 0 0',
+      'Questions: 0 0',
+    ]);
+    // A field that's done isn't ready as well.
+    expect(shares(new Set(['first-name', 'email']))[0]).toBe('Contact details: 0.25 0.25');
+    // With nothing to fill, only what's done.
+    expect(shares()[0]).toBe('Contact details: 0.25 0');
+  });
+
   it('stopped part way, the section it stopped in is current', () => {
     const form = [step('first-name', 'nobody'), step('email', 'code'), step('question', 'model')];
     expect(states(form, 'over')).toEqual(['Contact details: current', 'Questions: upcoming']);

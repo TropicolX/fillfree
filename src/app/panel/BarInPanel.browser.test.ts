@@ -1,0 +1,123 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import type { Field } from '../../page/snapshot/fields';
+import { SidePanel } from '../SidePanel';
+import type { AgentPanel } from './agent-panel';
+import { field, panel, settled, TITLE } from './application-world';
+
+/*
+ * The side panel's bar beside a form counts its fields: in each section's segment, the share
+ * that's filled, and before a run the share one will fill, as "Ready to fill" counts them.
+ */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const READY = { state: { is: 'ready' }, title: TITLE } as const;
+const agent: AgentPanel = {
+  shown: () => READY,
+  subscribe: () => () => undefined,
+  apply: () => undefined,
+  again: () => undefined,
+  carryOn: () => undefined,
+  stop: () => undefined,
+  notAllowed: () => undefined,
+  back: () => undefined,
+  asked: () => undefined,
+  show: () => Promise.resolve(false),
+};
+
+/**
+ * Four contact details, three of which the profile fills (it has no phone), and a question for
+ * their AI: the first section three quarters ready, the second not at all.
+ */
+const FORM = (): Field[] => [
+  field('e1', 'First name'),
+  field('e2', 'Last name'),
+  field('e3', 'Email', { kind: 'email' }),
+  field('e4', 'Phone', { kind: 'tel' }),
+  field('e5', 'What draws you to working on the water?', { kind: 'longText' }),
+];
+
+/** The side panel at its narrowest, beside the form. */
+async function beside() {
+  const form = FORM();
+  const made = panel(form);
+  made.world.beside = {
+    is: 'application',
+    tabId: 7,
+    frame: 'board',
+    title: TITLE,
+    fields: form,
+    address: 'https://job-boards.greenhouse.io/harbourferries/jobs/4417702',
+  };
+  const host = document.createElement('div');
+  host.style.width = '320px';
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(SidePanel, { application: made.app, agent, onAddResume: () => undefined }),
+    );
+  });
+  await settled();
+  return made;
+}
+
+/** The bar's segments, beside the steps they stand for. */
+const segments = () => {
+  const steps = page.getByRole('list', { name: 'The form’s sections' }).element();
+  return [...(steps.previousElementSibling?.children ?? [])];
+};
+
+/** How much of each segment its layers cover, as drawn: what's ready (from what's done), then what's done. */
+const covered = () =>
+  segments().map((segment) => {
+    const whole = segment.getBoundingClientRect();
+    return [...segment.children].map((layer) => {
+      const drawn = layer.getBoundingClientRect();
+      // Each from the segment's left edge.
+      expect(drawn.left).toBeCloseTo(whole.left, 0);
+      return Math.round((drawn.width / whole.width) * 100) / 100;
+    });
+  });
+
+describe('the side panel’s bar beside a form', () => {
+  it('before a run, shows in each section the share a run will fill, in its own colour', async () => {
+    await beside();
+    await expect
+      .element(page.getByRole('status').first())
+      .toHaveTextContent('Ready to fill 3 of 5 fields.');
+    expect(covered()).toEqual([
+      [0.75, 0],
+      [0, 0],
+    ]);
+    const [ready, done] = segments()[0]?.children ?? [];
+    expect(ready && getComputedStyle(ready).backgroundColor).toBe('rgb(156, 164, 248)');
+    expect(done && getComputedStyle(done).backgroundColor).toBe('rgb(43, 59, 255)');
+  });
+
+  it('once filled, the share that’s done, and nothing more shown as ready', async () => {
+    const made = await beside();
+    await made.app.fill();
+    await settled();
+    await expect
+      .element(page.getByRole('status').first())
+      .toHaveTextContent('Filled 3 of 5 fields. 2 for you.');
+    // Done grows from the left as it fills.
+    await expect.poll(covered, { timeout: 2000 }).toEqual([
+      [0.75, 0.75],
+      [0, 0],
+    ]);
+  });
+});

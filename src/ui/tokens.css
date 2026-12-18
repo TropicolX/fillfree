@@ -67,6 +67,7 @@
   --on-done: #ffffff;
   --current-ring: #0e0f1a;
   --upcoming-segment: #e8eaf3;
+  --ready-segment: #9ca4f8; /* added: a segment's share a run will fill, cobalt to come */
   --upcoming-ring: #c9ccdc;
   --disabled-opacity: 0.4; /* added: an unavailable button, its own look faded */
   --disabled-fill: initial; /* added: unset in light, where it keeps its own; dark sets them */
@@ -444,6 +445,7 @@
   --on-done: #0e0f1a;
   --current-ring: #f3f5ff;
   --upcoming-segment: #2a2f4a;
+  --ready-segment: #455292;
   --upcoming-ring: #4a5070;
   --disabled-opacity: 1; /* a faded yellow turns khaki: a step not reached yet instead */
   --disabled-fill: var(--upcoming-segment);
