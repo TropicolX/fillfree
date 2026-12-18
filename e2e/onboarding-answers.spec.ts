@@ -1018,6 +1018,13 @@ test('finishing the step stamps its card and counts what was saved, kept private
           .length,
     );
   expect(await stamps()).toBe(1);
+  // Changing an answer then keeping it brings the card back as it stands: the end played once.
+  const saved = page.getByRole('region', { name: /^Saved/ });
+  await saved.getByRole('button', { name: 'Change Start date' }).click();
+  await expect(question(page, 'When could you start?')).toBeFocused();
+  await page.getByRole('button', { name: 'Keep my answer' }).click();
+  await expect(card.getByRole('listitem')).toHaveText(counts);
+  expect(await stamps()).toBe(0);
 
   // Come back to later, the step is an edit page: its counts as they were, and no stamp.
   await page.reload();

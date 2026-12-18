@@ -252,6 +252,11 @@ export function AnswerOnce({
   // of them.
   const asOne = moreAsOne({ saved: saved ?? [], later: later ?? [] }, opened);
   const onMore = again === undefined && asOne && next !== undefined && MORE.includes(next.topic);
+  // The step's end plays once a visit: left to change an answer and come back to, it stands.
+  const atEnd = !onWork && next === undefined;
+  const [end, setEnd] = useState<'to come' | 'shown' | 'over'>('to come');
+  if (openHere && atEnd && end === 'to come') setEnd('shown');
+  if (!atEnd && end === 'shown') setEnd('over');
   /** What they said to a question, shown on its card while they change it, chosen and in words. */
   const currentOf = (key: string) => {
     const before = saved?.find((each) => standingKey(each) === key);
@@ -591,7 +596,7 @@ export function AnswerOnce({
                     saved={shown.length}
                     kept={kept}
                     left={leftForForm}
-                    finishedHere={openHere}
+                    finishedHere={openHere && end !== 'over'}
                     landing={landed !== undefined}
                   >
                     {/* The step's main action, where the eye is once every question is done. */}
