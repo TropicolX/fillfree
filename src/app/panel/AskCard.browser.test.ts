@@ -10,7 +10,7 @@ import type { FieldOption } from '../../page/snapshot/fields';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Speech } from '../../ui/components/SayIt';
 import type { Checked } from '../../writing/checked';
-import { AskCard } from './AskCard';
+import { AskCard, ANSWER_FIRST, PICK_FIRST } from './AskCard';
 import type { Ask, Card } from './cards';
 
 /* The card the side panel asks a question in, on its own, as a person uses it. */
@@ -144,15 +144,20 @@ describe('the card that asks a question', () => {
     expect(lefts()).toBe(1);
   });
 
-  it('takes words: nothing to fill in until some are typed, and Enter sends a line', async () => {
+  it('takes words: pressed with none, says to write them first, and Enter sends a line', async () => {
     const { onAnswer } = show(
       asking({ with: 'words', lines: 'one', type: 'url' }, { question: 'GitHub', why: '' }),
     );
     const box = card().getByRole('textbox', { name: 'GitHub' });
-    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+    // Pressed before anything's typed, it says what it waits for, where they're to type it.
+    await press('Fill it in');
+    await expect.element(box).toHaveAccessibleDescription(ANSWER_FIRST);
+    await expect.element(box).toHaveAttribute('aria-invalid', 'true');
+    await expect.element(box).toHaveFocus();
+    expect(onAnswer).not.toHaveBeenCalled();
 
     await userEvent.fill(box, 'github.com/linnea-example');
-    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeEnabled();
+    await expect.element(card().getByText(ANSWER_FIRST)).not.toBeInTheDocument();
     await userEvent.type(box, '{Enter}');
 
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith('github.com/linnea-example');
@@ -225,10 +230,16 @@ describe('the card that asks a question', () => {
         { question: 'Which port are you nearest?', why: '' },
       ),
     );
-    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+    // Pressed with nothing picked, it says to pick one, on the list.
+    const list = card().getByRole('button', { name: /Which port are you nearest\?/ });
+    await press('Fill it in');
+    await expect.element(card().getByText(PICK_FIRST)).toBeVisible();
+    await expect.element(list).toHaveFocus();
+    expect(onAnswer).not.toHaveBeenCalled();
 
-    await userEvent.click(card().getByRole('button', { name: /Which port are you nearest\?/ }));
+    await userEvent.click(list);
     await userEvent.click(page.getByRole('option', { name: 'Dover' }));
+    await expect.element(card().getByText(PICK_FIRST)).not.toBeInTheDocument();
     await press('Fill it in');
 
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(ports[4]);
@@ -278,7 +289,6 @@ describe('the card that asks a question', () => {
 
     await expect.element(card().getByText('Mailing address')).toBeVisible();
     await expect.element(card().getByRole('textbox', { name: 'Line 2' })).toHaveValue('');
-    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
     await expect.element(card().getByRole('heading', { name: 'Line 2' })).toHaveFocus();
   });
 
@@ -459,6 +469,39 @@ describe('a card whose question an earlier form asked', () => {
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(words);
   });
 
+  it('drops “Write your answer first.” once an answer asked another way fills the box', async () => {
+    const asked = asking(
+      { with: 'words', lines: 'several', type: 'text' },
+      { question: 'What draws you to Coastal Crossings?' },
+    );
+    const { again } = show(asked);
+    const box = card().getByRole('textbox', { name: 'What draws you to Coastal Crossings?' });
+    await press('Fill it in');
+    await expect.element(box).toHaveAccessibleDescription(ANSWER_FIRST);
+
+    const words = 'Coastal Crossings runs the crossing I grew up on.';
+    again({ ...asked, last: { words, asked: 'Why do you want to work at Harbour Ferries?' } });
+    await expect.element(box).toHaveValue(words);
+    await expect.element(card().getByText(ANSWER_FIRST)).not.toBeInTheDocument();
+    await expect.element(box).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('drops “Pick one first.” once an answer asked another way picks from the list', async () => {
+    const asked = asking(
+      { with: 'list', choices: ['Dover', 'Hull', 'Leith'].map(choice) },
+      { question: 'Which port are you nearest?', why: '' },
+    );
+    const { again } = show(asked);
+    await press('Fill it in');
+    await expect.element(card().getByText(PICK_FIRST)).toBeVisible();
+
+    again({ ...asked, last: { words: 'Hull', choice: 1 } });
+    await expect
+      .element(card().getByRole('button', { name: /Which port are you nearest\?/ }))
+      .toHaveTextContent('Hull');
+    await expect.element(card().getByText(PICK_FIRST)).not.toBeInTheDocument();
+  });
+
   it('keeps what they typed before an answer asked another way comes, and doesn’t say it’s in', async () => {
     const asked = asking(
       { with: 'words', lines: 'several', type: 'text' },
@@ -504,9 +547,13 @@ describe('a card whose question an earlier form asked', () => {
     document.body.replaceChildren();
 
     // An answer this form's list doesn't offer is still said, with nothing picked for them.
-    show(asking({ with: 'list', choices: ports }, { ...nearest, last: { words: 'Stranraer' } }));
+    const again = show(
+      asking({ with: 'list', choices: ports }, { ...nearest, last: { words: 'Stranraer' } }),
+    );
     await expect.element(card().getByText('Last time you answered “Stranraer”.')).toBeVisible();
-    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+    await press('Fill it in');
+    await expect.element(card().getByText(PICK_FIRST)).toBeVisible();
+    expect(again.onAnswer).not.toHaveBeenCalled();
   });
 });
 

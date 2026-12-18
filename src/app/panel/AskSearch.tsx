@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { MOST_SEARCHED } from '../../page/contract';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { Button } from '../../ui/components/Button';
@@ -6,6 +6,9 @@ import card from '../../ui/components/card.module.css';
 import { Field } from '../../ui/components/Field';
 import { quoted } from './run-words';
 import styles from './ask-card.module.css';
+
+/** Said under an empty box when "Search" is pressed: what the button waits for. */
+export const SEARCH_FIRST = 'Type what to search for first.';
 
 interface AskSearchProps {
   /** The ID of the card's question, which names the box. */
@@ -48,6 +51,9 @@ export function AskSearch({
   given,
 }: AskSearchProps) {
   const [words, setWords] = useState(found?.words ?? last ?? '');
+  // "Search" pressed with the box empty, said under it till something's typed.
+  const [early, setEarly] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   if (given !== undefined) {
     return (
       <>
@@ -72,11 +78,17 @@ export function AskSearch({
   return (
     <>
       <form
+        ref={form}
         className={styles['search']}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (words.trim() !== '') onSearch(words);
+          if (words.trim() !== '') {
+            onSearch(words);
+            return;
+          }
+          setEarly(true);
+          form.current?.querySelector('input')?.focus();
         }}
       >
         <Field
@@ -85,9 +97,14 @@ export function AskSearch({
           // As many as the page's box is searched for: past it the search would be refused.
           maxLength={MOST_SEARCHED}
           isDisabled={going}
-          onChange={setWords}
+          {...(early ? { error: SEARCH_FIRST } : {})}
+          onChange={(typed) => {
+            setWords(typed);
+            setEarly(false);
+          }}
         />
-        <Button variant="secondary" type="submit" isDisabled={going || words.trim() === ''}>
+        {/* Waiting only while a search is on its way: pressed with the box empty, it says so. */}
+        <Button variant="secondary" type="submit" isDisabled={going}>
           Search
         </Button>
       </form>

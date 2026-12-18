@@ -123,7 +123,7 @@ describe('one thing first on a question’s card', () => {
       ),
     ).toEqual(['Harbour Ferries', 'School', 'Volunteering', 'A side project', 'Outside work']);
     await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
-    await expect.element(button('Fill it in')).toBeDisabled();
+    await expect.element(button('Fill it in')).not.toBeInTheDocument();
     expect(linksRow()).toEqual(['Tell a new story', 'I’ll type it myself', 'Skip']);
   });
 

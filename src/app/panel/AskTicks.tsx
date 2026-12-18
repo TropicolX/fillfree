@@ -1,13 +1,18 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { CheckboxGroup } from 'react-aria-components';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { Checkbox } from '../../ui/components/Choice';
+import { FieldMessage } from '../../ui/components/Field';
 import type { Ask } from './cards';
 import styles from './ask-card.module.css';
 
 /** The boxes a group's tick says it holds, as the page's script tells them: a line each. */
 export const tickedIn = (given: string): string[] => given.split('\n').filter(Boolean);
+
+/** Said under a group with none ticked when "Fill it in" is pressed: what the button waits for. */
+export const TICK_FIRST = 'Tick one or more first.';
 
 /** Names in a sentence: “Radar”, “Sonar” and “Paper charts”. */
 const listed = (names: readonly string[]): string =>
@@ -42,6 +47,9 @@ interface AskTicksProps {
 export function AskTicks({ ask, asked, why, going, skip, given, onTick, onUntick }: AskTicksProps) {
   // The boxes ticked on the card so far, by their place among the group's.
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
+  // "Fill it in" pressed with none ticked, said under the boxes till one is.
+  const [early, setEarly] = useState(false);
+  const boxes = useRef<HTMLDivElement>(null);
   const on = ask.with === 'tick' && ask.of === 'switch';
 
   if (given !== undefined) {
@@ -93,33 +101,39 @@ export function AskTicks({ ask, asked, why, going, skip, given, onTick, onUntick
       onSubmit={(event) => {
         event.preventDefault();
         // Named as the form orders them, whatever order they were ticked in.
-        const boxes = ask.choices.filter((_, index) => ticked.has(index));
-        if (boxes.length > 0) onTick(boxes);
+        const chosen = ask.choices.filter((_, index) => ticked.has(index));
+        if (chosen.length > 0) {
+          onTick(chosen);
+          return;
+        }
+        setEarly(true);
+        boxes.current?.querySelector('input')?.focus();
       }}
     >
-      <div role="group" aria-labelledby={asked} className={styles['boxes']}>
+      <CheckboxGroup
+        ref={boxes}
+        aria-labelledby={asked}
+        className={styles['boxes']}
+        // Each box by its place among the group's: a form may word two alike.
+        value={[...ticked].map(String)}
+        isDisabled={going}
+        isInvalid={early}
+        onChange={(now) => {
+          setTicked(new Set(now.map(Number)));
+          setEarly(false);
+        }}
+      >
         {ask.choices.map((choice, index) => (
-          <Checkbox
-            // A form may word two boxes alike, so each is told apart by its place.
-            key={index}
-            isSelected={ticked.has(index)}
-            isDisabled={going}
-            onChange={(now) => {
-              setTicked((before) => {
-                const next = new Set(before);
-                if (now) next.add(index);
-                else next.delete(index);
-                return next;
-              });
-            }}
-          >
+          <Checkbox key={index} value={String(index)}>
             {choice.label}
           </Checkbox>
         ))}
-      </div>
+        <FieldMessage error={TICK_FIRST} />
+      </CheckboxGroup>
       {why !== '' && <p className={card['caption']}>{why}</p>}
       <div className={styles['foot']}>
-        <Button variant="primary" type="submit" isDisabled={going || ticked.size === 0}>
+        {/* Waiting only while an answer is on its way: pressed with none ticked, it says so. */}
+        <Button variant="primary" type="submit" isDisabled={going}>
           Fill it in
         </Button>
         {skip}
