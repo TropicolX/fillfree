@@ -1,55 +1,6 @@
 /* Practice done (SPEC 4.1, step 8), as the onboarding reference lays it out: the numbers, the line,
    then on. */
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  gap: var(--space-5);
-  max-width: 640px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-}
-
-.number {
-  font: var(--type-stat);
-  letter-spacing: var(--type-display-tracking);
-  font-variant-numeric: tabular-nums;
-}
-
-/* The words, and unseen in the same place, the words they end on, keeping their room. Their lines
-   are evened out, so a line never ends on a word that starts the next thought ("sent anywhere:
-   it / was practice."). */
-.words {
-  display: grid;
-  color: var(--panel-muted);
-  font: var(--type-choice-line);
-  text-wrap: balance;
-}
-
-.words > * {
-  grid-area: 1 / 1;
-}
-
-.room {
-  visibility: hidden;
-}
-
-.spoken {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  white-space: nowrap;
-  clip-path: inset(50%);
-}
-
 .line {
   max-width: var(--measure-step);
   margin: 0;

@@ -1,49 +1,16 @@
 import type { ReactNode } from 'react';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
-import { CountUp } from '../../ui/components/CountUp';
-import { at, type Stagger } from '../../ui/components/moment';
+import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { Stamp } from '../../ui/components/Stamp';
 import { useEnterToContinue } from './enter';
 import { PRACTICE_EMPLOYER } from './practice';
 import { secondsWords, statWords, type PracticeOutcome } from './practice-done';
 import styles from './practice-done.module.css';
+import { Stat, Stats } from './Stats';
 import { StepPage } from './StepPage';
 import { DOT } from '../../lib/text';
-
-/** One of practice done's numbers, rolling up, with the words that read on from it. */
-function Stat({
-  count,
-  words,
-  startAt,
-}: {
-  count: number;
-  words: (count: number) => string;
-  startAt: Stagger;
-}) {
-  return (
-    <li className={styles['stat']}>
-      {/* The number rolls up and its words follow the number shown ("1 field", then "2 fields");
-          unseen in the same place, the words it ends on keep their room, so the line under it
-          never rewraps. Screen readers hear it once, with its words. */}
-      <CountUp to={count} play startAt={startAt} quick>
-        {(shown, number) => (
-          <>
-            <span aria-hidden="true" className={styles['number']}>
-              {number}
-            </span>
-            <span aria-hidden="true" className={styles['words']}>
-              <span>{words(shown)}</span>
-              <span className={styles['room']}>{words(count)}</span>
-            </span>
-          </>
-        )}
-      </CountUp>
-      <span className={styles['spoken']}>{`${String(count)} ${words(count)}`}</span>
-    </li>
-  );
-}
 
 /**
  * The practice application as it went, a picture of it, with the stamp landing on its corner (SPEC
@@ -112,13 +79,13 @@ export function PracticeDone({
       }
     >
       {outcome !== undefined && seconds !== undefined && (
-        <ul className={`${styles['stats'] ?? ''} ${moment['up'] ?? ''}`} {...at(1)}>
+        <Stats className={moment['up']} {...at(1)}>
           <Stat count={outcome.filled} words={statWords.filled} startAt={1} />
           {outcome.fromYou > 0 && (
             <Stat count={outcome.fromYou} words={statWords.fromYou} startAt={2} />
           )}
           <Stat count={0} words={() => statWords.sent} startAt={3} />
-        </ul>
+        </Stats>
       )}
       <p className={`${styles['line'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
         That’s every application from now on: fillfree fills it, you check it, then you submit.
