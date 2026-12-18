@@ -6,6 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { AskCard } from './AskCard';
+import { SEARCH_FIRST } from './AskSearch';
 import type { Card } from './cards';
 
 /* The card for a box that lists only what's typed into it, as a person uses it. */
@@ -82,9 +83,15 @@ describe('the card that searches a box', () => {
     await expect
       .element(card().getByText('fillfree types this into the form’s own box to search it.'))
       .toBeVisible();
-    await expect.element(card().getByRole('button', { name: 'Search' })).toBeDisabled();
+    // Pressed with the box empty, it says to type first, where they're to type.
+    const box = card().getByRole('textbox', { name: PORT });
+    await press('Search');
+    await expect.element(box).toHaveAccessibleDescription(SEARCH_FIRST);
+    await expect.element(box).toHaveFocus();
+    expect(onSearch).not.toHaveBeenCalled();
 
-    await userEvent.fill(card().getByRole('textbox', { name: PORT }), 'Port');
+    await userEvent.fill(box, 'Port');
+    await expect.element(card().getByText(SEARCH_FIRST)).not.toBeInTheDocument();
     await press('Search');
 
     expect(onSearch).toHaveBeenCalledExactlyOnceWith('Port');

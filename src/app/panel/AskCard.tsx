@@ -25,6 +25,11 @@ import type { NotQuite } from '../../writing/not-quite';
 import { useTone, WRITE_FIRST } from './use-tone';
 import styles from './ask-card.module.css';
 
+/** Said under an empty box when "Fill it in" is pressed: what the button waits for. */
+export const ANSWER_FIRST = 'Write your answer first.';
+/** Said under a list with nothing picked when "Fill it in" is pressed. */
+export const PICK_FIRST = 'Pick one first.';
+
 interface AskCardProps {
   card: Card;
   /** Whether the question takes focus as the card appears: the one before it was just dealt with. */
@@ -289,18 +294,31 @@ function Asking({
     event.preventDefault();
     if (ask.with === 'list') {
       const choice = picked === null ? undefined : ask.choices[Number(picked)];
-      if (choice !== undefined) answer(choice);
+      if (choice !== undefined) {
+        answer(choice);
+        return;
+      }
+      setProblem(PICK_FIRST);
+      box.current?.querySelector<HTMLElement>('button')?.focus();
+      return;
+    }
+    if (words.trim() === '') {
+      setProblem(ANSWER_FIRST);
+      focusBox();
       return;
     }
     const why = problemWith(words);
     if (why === undefined) answer(words);
     else setProblem(why);
   };
-  const nothingYet =
-    two !== undefined ||
-    asksOne !== undefined ||
-    toning ||
-    (ask.with === 'list' ? picked === null : words.trim() === '');
+  // "Fill it in" waits only while fillfree is busy at the card: an answer on its way, their words
+  // said again in a tone, a draft not yet begun. Waiting on them, it's pressed and says what for: a
+  // disabled button can't say why, and can't be focused to find out.
+  const busy =
+    going || toning || (writing && (ask.with === 'list' ? picked === null : words.trim() === ''));
+  // Two versions, or one piece an entry lacks, stand in the box's place: their own presses are
+  // the way on, and nothing is filled in from the card until one is made.
+  const picking = two !== undefined || asksOne !== undefined;
   const skip = (
     <Button variant="link" isDisabled={going} onPress={onSkip}>
       {given === undefined
@@ -582,15 +600,19 @@ function Asking({
               />
             </div>
           ) : ask.with === 'list' ? (
-            <Select
-              aria-labelledby={asked}
-              options={ask.choices.map(({ label }, index) => ({ id: String(index), label }))}
-              value={picked}
-              isDisabled={going}
-              onChange={(key) => {
-                setPicked(key === null ? null : String(key));
-              }}
-            />
+            <div ref={box}>
+              <Select
+                aria-labelledby={asked}
+                options={ask.choices.map(({ label }, index) => ({ id: String(index), label }))}
+                value={picked}
+                isDisabled={going}
+                {...(problem === undefined ? {} : { error: problem })}
+                onChange={(key) => {
+                  setPicked(key === null ? null : String(key));
+                  setProblem(undefined);
+                }}
+              />
+            </div>
           ) : (
             // An open answer can be said rather than typed: the microphone in the end of its box,
             // and what it says under it. A line for a fact (an email, a link, a number) is typed.
@@ -652,9 +674,11 @@ function Asking({
             </p>
           )}
           <div className={styles['foot']}>
-            <Button variant="primary" type="submit" isDisabled={going || nothingYet}>
-              Fill it in
-            </Button>
+            {!picking && (
+              <Button variant="primary" type="submit" isDisabled={busy}>
+                Fill it in
+              </Button>
+            )}
             {another === undefined &&
             tellLink === undefined &&
             typeLink === undefined &&

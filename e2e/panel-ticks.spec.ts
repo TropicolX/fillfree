@@ -27,7 +27,10 @@ test('boxes a form wants ticked are asked on cards, ticked on the page, and a ti
   await expect(card(panel).getByRole('heading')).toHaveText(USED);
   const boxes = card(panel).getByRole('group', { name: USED });
   await expect(boxes.getByRole('checkbox')).toHaveCount(3);
-  await expect(card(panel).getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+  // Pressed before a box is ticked, it says so and sends nothing.
+  await card(panel).getByRole('button', { name: 'Fill it in' }).click();
+  await expect(card(panel).getByText('Tick one or more first.')).toBeVisible();
+  await expect(boxes.getByRole('checkbox', { name: 'Radar' })).toBeFocused();
   await boxes.getByText('Radar').click();
   await boxes.getByText('Paper charts').click();
   // Nothing is ticked on the page until they say.

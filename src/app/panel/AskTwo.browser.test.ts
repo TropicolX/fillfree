@@ -110,7 +110,7 @@ describe('two versions on a question’s card', () => {
     }
     // In the box's place: no box until they pick, and nothing to fill in.
     await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
-    await expect.element(fillIn()).toBeDisabled();
+    await expect.element(fillIn()).not.toBeInTheDocument();
     await expect.element(page.getByText('From your story: Swapped the ferry rota.')).toBeVisible();
     // The first version stands above the second, the card's width less its own edges.
     const [top, below] = [version('First version'), version('Second version')].map((each) =>
@@ -174,7 +174,7 @@ describe('two versions on a question’s card', () => {
   it('fills in nothing while the two show, whatever their box held before', async () => {
     show(two({ box: 'The night crew was short.' }));
     await expect.element(page.getByText('Which sounds more like you?')).toBeVisible();
-    await expect.element(fillIn()).toBeDisabled();
+    await expect.element(fillIn()).not.toBeInTheDocument();
   });
 
   it('lets them use another story or skip while the two show', async () => {

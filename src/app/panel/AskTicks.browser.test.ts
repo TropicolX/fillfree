@@ -6,6 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { AskCard } from './AskCard';
+import { TICK_FIRST } from './AskTicks';
 import type { Ask, Card } from './cards';
 
 /* The card for a box the form wants ticked, or a group of them, as a person uses it. */
@@ -133,14 +134,19 @@ describe('the card for boxes to tick, as many as apply', () => {
     const boxes = card().getByRole('group', { name: USED });
     await expect.element(boxes.getByRole('checkbox', { name: 'Radar' })).toBeVisible();
     expect(boxes.getByRole('checkbox').elements()).toHaveLength(3);
-    // Nothing to send until a box is ticked.
-    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+    // Pressed before a box is ticked, it says to tick one, on the boxes.
+    await press('Fill it in');
+    const first = boxes.getByRole('checkbox', { name: 'Radar' });
+    await expect.element(first).toHaveAccessibleDescription(TICK_FIRST);
+    await expect.element(first).toHaveFocus();
+    expect(onTick).not.toHaveBeenCalled();
 
     // Each row is pressed by its words: the box itself is drawn beside them.
     await userEvent.click(boxes.getByText('Paper charts'));
     await userEvent.click(boxes.getByText('Radar'));
     await userEvent.click(boxes.getByText('Sonar'));
     await userEvent.click(boxes.getByText('Sonar'));
+    await expect.element(card().getByText(TICK_FIRST)).not.toBeInTheDocument();
     await expect.element(boxes.getByRole('checkbox', { name: 'Radar' })).toBeChecked();
     await expect.element(boxes.getByRole('checkbox', { name: 'Sonar' })).not.toBeChecked();
     await press('Fill it in');
