@@ -146,6 +146,7 @@
   --type-button-primary: 700 17px / normal var(--font-display);
   --type-button-tracking: -0.01em;
   --type-card-title: 700 15px / normal var(--font-display);
+  --type-answers-count: 700 15px / 1 var(--font-display); /* added: "answer once"'s count, a card title's type on one line */
   --type-lead: 400 19px / 1.5 var(--font-text);
   --type-link: 600 16px / normal var(--font-text);
   --type-tag: 600 14px / normal var(--font-text);
