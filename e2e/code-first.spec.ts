@@ -161,9 +161,8 @@ async function fillIt(panel: Page, page: Page, site: string) {
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   const said = (await runStatus(panel).textContent()) ?? '';
-  const words = /^Filled (?:all (\d+)|(\d+) of \d+) fields?\. (?:(\d+) for you|Check it)/u.exec(
-    said,
-  );
+  const words =
+    /^Filled (?:all (\d+)|(\d+) of \d+) fields?\. (?:(\d+) left for you|Check it)/u.exec(said);
   if (words === null) throw new Error(`The run ended as "${said}".`);
   const [, all, some, yours] = words;
   await expect
