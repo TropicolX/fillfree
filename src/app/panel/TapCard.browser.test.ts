@@ -395,6 +395,27 @@ describe('a tap card', () => {
   });
 });
 
+describe('a why card’s question', () => {
+  it('is asked once: its chips are named by it, and say which part they answer only where it asks more', async () => {
+    const asked = 'Why do you want to work at Berth 7 Ferries?';
+    show({ question: asked, asks: whyAsks().asks, parts: boxesOf(whyParts(asked)) });
+
+    await expect
+      .element(page.getByRole('toolbar', { name: asked }))
+      .toHaveAccessibleDescription('The pay stays out of your answer.');
+    expect(document.body.textContent).not.toContain('What drew you to it?');
+
+    // A question that asks something else too: the chips say which part they answer.
+    root?.unmount();
+    document.body.replaceChildren();
+    const more = `${asked} How does your work so far fit the role?`;
+    show({ question: more, asks: whyAsks().asks, parts: boxesOf(whyParts(more)) });
+    await expect
+      .element(page.getByRole('toolbar', { name: 'What drew you to it?' }))
+      .toHaveAccessibleDescription('The pay stays out of your answer.');
+  });
+});
+
 describe('a why card on a question that asks something else too', () => {
   const asked = 'Why do you want to join Berth 7 Ferries? How does your work so far fit the role?';
   const fit = 'How does your work so far fit the role?';

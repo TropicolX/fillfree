@@ -255,7 +255,8 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await userEvent.click(page.getByRole('button', { name: 'Done' }));
     await userEvent.click(page.getByRole('button', { name: 'Fill it' }));
 
-    const drew = page.getByRole('toolbar', { name: 'What drew you to it?' });
+    // The form's question names the chips: it asks what drew them already.
+    const drew = page.getByRole('toolbar', { name: WHY });
     await expect
       .element(drew.getByRole('button', { name: 'The mission', exact: true }))
       .toHaveAttribute('aria-pressed', 'true');

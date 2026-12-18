@@ -48,6 +48,8 @@ export function whyAsks(drew: readonly string[] = []): HowAsks {
         prompt: 'What drew you to it?',
         choices: CHIPS.map((words) => ({ id: words, words })),
         many: true,
+        // The card's question asks it already, unless it asks something else too.
+        restates: true,
         // Where chips come picked, it says from where, as a skill check's span does.
         note:
           picked.length === 0

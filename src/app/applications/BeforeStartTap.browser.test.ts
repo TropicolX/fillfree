@@ -332,10 +332,11 @@ describe('the tap cards asked before a queue starts', () => {
     await expect.element(chip('The pay')).toHaveAttribute('aria-pressed', 'true');
     await expect.element(chip('Remote')).toHaveAttribute('aria-pressed', 'false');
     await expect
-      .element(page.getByRole('toolbar', { name: 'What drew you to it?' }))
+      .element(page.getByRole('toolbar', { name: WHY }))
       .toHaveAccessibleDescription(
         'Tapped as you saved the job. The pay stays out of your answer.',
       );
+    expect(step.element().textContent).not.toContain('What drew you to it?');
     await expect
       .element(page.getByLabelText('In your own words (optional)'))
       .toHaveValue('A friend crews on the night boat.');
