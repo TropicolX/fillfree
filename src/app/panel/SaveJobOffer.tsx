@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Failure } from '../../errors/Failure';
 import type { SiteName } from '../../report/report';
+import { STAGE_NAMES } from '../applications/board';
 import { Button } from '../../ui/components/Button';
 import { OpenIt } from './JobSaved';
 import styles from './saving.module.css';
@@ -8,7 +9,8 @@ import type { KeptJob } from './saving';
 import type { SaveJob } from './use-save-job';
 
 /**
- * "Save this job" beside a job, or "In your applications" with "Open it" where it's kept. On the
+ * "Save this job" beside a job, or "In your applications, at Applied" with "Open it" where it's
+ * kept, at the stage its application is at, as the board names it. On the
  * brand ground (LinkedIn's state) it's the link-style button, the ground's quieter action beside
  * its white pill; on the panel, a secondary pill. Kept, the brand ground names the job, as nothing
  * else there does; on the panel, the form's own heading names it. What went wrong shows under it with its code,
@@ -60,11 +62,14 @@ function Kept({ job, named, focus }: { job: KeptJob; named: boolean; focus: bool
   }, [focus]);
   return (
     <p role="status" ref={line} tabIndex={-1} className={styles['kept']}>
-      {named && job.title !== '' ? `In your applications: ${nameOf(job)}.` : 'In your applications'}
+      {named && job.title !== '' ? `${keptAt(job)}: ${nameOf(job)}.` : keptAt(job)}
       <OpenIt id={job.id} />
     </p>
   );
 }
+
+/** Where a kept job stands: "In your applications, at Applied". */
+const keptAt = ({ stage }: KeptJob) => `In your applications, at ${STAGE_NAMES[stage]}`;
 
 /** A job by name: its title, and the company where fillfree knew it. */
 const nameOf = ({ title, company }: KeptJob) =>

@@ -42,6 +42,7 @@ const SAVED: Saved = {
     company: 'Northwind Freight',
     place: 'Leeds',
     pay: { currency: 'GBP', min: 32_000, max: 36_000, per: 'year' },
+    stage: 'saved',
   },
 };
 

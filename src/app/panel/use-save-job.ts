@@ -46,9 +46,10 @@ interface State {
 const READY: Pressed = { is: 'ready' };
 
 /** A job just saved, as one kept already. */
-const keptOf = ({ id, title, company }: SavedJob): KeptJob => ({
+const keptOf = ({ id, title, company, stage }: SavedJob): KeptJob => ({
   id,
   title,
+  stage,
   ...(company === '' ? {} : { company }),
 });
 const fresh = (key: string | undefined): State => ({

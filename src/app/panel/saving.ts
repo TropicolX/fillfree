@@ -6,7 +6,7 @@ import { withPlaceAndPay, type ModelPlaceAndPay } from '../../jobs/place-and-pay
 import { logger } from '../../lib/logger';
 import type { JobOnPage } from '../../page/posting/job';
 import type { AppDb } from '../../storage/db';
-import { MOST_WHY_LINE, type Why } from '../../tracker/record';
+import { MOST_WHY_LINE, type Stage, type Why } from '../../tracker/record';
 import { RecordsRepository } from '../../tracker/records-repository';
 import { savedFor, saveJob } from '../../tracker/saved-job';
 
@@ -20,6 +20,8 @@ export interface SavedJob {
   /** None as `''`. */
   place: string;
   pay?: Pay;
+  /** Where its application stands: Saved, as it's just kept. */
+  stage: Stage;
 }
 
 /** A job kept already: its application's ID, and the job by name. */
@@ -29,6 +31,8 @@ export interface KeptJob {
   title: string;
   /** Where fillfree knew it. */
   company?: string;
+  /** Where its application stands. */
+  stage: Stage;
 }
 
 /** How saving the job open beside the panel ended. */
@@ -139,6 +143,7 @@ export async function saveRead(
         company: kept.company ?? job.company,
         place: job.place,
         ...(job.facts.pay === undefined ? {} : { pay: job.facts.pay }),
+        stage: kept.stage,
       },
     };
   } catch (error) {
@@ -156,10 +161,11 @@ export function savingIn(db: AppDb, read: Read, ask?: AskPlaceAndPay): Saving {
       // By the listing kept for it, as the page named the job: an application begun by an answer
       // has only its tab's title ("(2) Second Officer | Brightwater Ports | LinkedIn"), no name.
       const job = kept.jobId === undefined ? undefined : await db.jobs.get(kept.jobId);
-      if (job === undefined) return { id: kept.id, title: '' };
+      if (job === undefined) return { id: kept.id, title: '', stage: kept.stage };
       return {
         id: kept.id,
         title: job.title,
+        stage: kept.stage,
         ...(job.company === '' ? {} : { company: job.company }),
       };
     },

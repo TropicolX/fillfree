@@ -29,6 +29,7 @@ const SAVED: SavedJob = {
   title: 'Second Officer',
   company: 'Brightwater Ports',
   place: 'Rotterdam, Netherlands',
+  stage: 'saved',
 };
 
 /** A stand-in for the panel's side of the page, seeing what it's given until told otherwise. */

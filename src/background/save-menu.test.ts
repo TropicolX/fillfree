@@ -30,7 +30,13 @@ const JOB: JobOnPage = {
 const PAGE = 'https://careers.islandlines.example/jobs/deck-officer';
 const SAVED: Saved = {
   is: 'saved',
-  job: { id: 'a1', title: 'Deck Officer', company: 'Island Lines', place: 'Portsmouth' },
+  job: {
+    id: 'a1',
+    title: 'Deck Officer',
+    company: 'Island Lines',
+    place: 'Portsmouth',
+    stage: 'saved',
+  },
 };
 
 describe('the page menu’s item', () => {

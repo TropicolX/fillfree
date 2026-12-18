@@ -32,6 +32,7 @@ const SAVED: SavedJob = {
   title: TITLE,
   company: 'Harbourline',
   place: 'Harbourtown',
+  stage: 'saved',
 };
 
 /** A stand-in for saving: what's kept at each address, what was asked, each save answered later. */
@@ -46,7 +47,12 @@ function savingOf(kept: Record<string, string> = {}) {
       return Promise.resolve(
         id === undefined
           ? undefined
-          : { id, title: 'Second Officer', company: 'Brightwater Ports' },
+          : {
+              id,
+              title: 'Second Officer',
+              company: 'Brightwater Ports',
+              stage: 'applied' as const,
+            },
       );
     },
     keepWhy: () => Promise.resolve(true),
@@ -128,14 +134,14 @@ describe('saving the job on a page fillfree reads by itself', () => {
     expect(saveButton().elements()).toHaveLength(0);
   });
 
-  it('says a job kept already is in their applications', async () => {
+  it('says a job kept already is in their applications, and where it stands', async () => {
     const { saving } = savingOf({ [ADDRESS]: 'a1' });
     await beside(saving);
 
     // Not by name: the form's own heading says which job it is.
     await expect
       .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
-      .toMatchTextContent(/^In your applicationsOpen it$/u);
+      .toMatchTextContent(/^In your applications, at AppliedOpen it$/u);
     expect(saveButton().elements()).toHaveLength(0);
   });
 

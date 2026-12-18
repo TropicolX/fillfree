@@ -34,6 +34,7 @@ const SAVED: SavedJob = {
   title: 'Deck Officer',
   company: 'Harbourline',
   place: 'Harbourtown',
+  stage: 'saved',
 };
 
 /** A stand-in for the presses kept: each tab's, changed by `press`, and the tabs dropped. */
@@ -67,7 +68,9 @@ const savingOf = (kept: Record<string, string> = {}): Saving => ({
   keptAt: (at) => {
     const id = kept[at];
     return Promise.resolve(
-      id === undefined ? undefined : { id, title: 'Second Officer', company: 'Brightwater Ports' },
+      id === undefined
+        ? undefined
+        : { id, title: 'Second Officer', company: 'Brightwater Ports', stage: 'saved' as const },
     );
   },
   keepWhy: () => Promise.resolve(true),
