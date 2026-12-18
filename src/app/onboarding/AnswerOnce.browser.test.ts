@@ -5,6 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { AnswerOnce } from './AnswerOnce';
+import styles from './answer-once.module.css';
 
 /*
  * "Answer once" as it opens: what was saved, what was left for a form and where the person can
@@ -84,6 +85,60 @@ it('lists what’s still to answer only once all it depends on is read, so it ne
   expect(rows[0]).toBe('Right to work');
   expect(rows).not.toContain('Moving for a job');
   expect(still()?.querySelector('[aria-current="step"]')?.textContent).toBe('Right to work');
+});
+
+it('keeps the column on the left as the card’s answers are read, so it doesn’t move when the card comes in', async () => {
+  const workIn = held<null>();
+  const settings = {
+    get: (key: string) =>
+      key === 'workIn'
+        ? workIn.promise
+        : key === 'answersAskLater'
+          ? Promise.resolve([])
+          : Promise.resolve(null),
+    update: () => Promise.resolve(),
+  } as unknown as Props['settings'];
+  const bank = {
+    standingAnswers: () => Promise.resolve([]),
+    saveStanding: () => Promise.resolve(),
+    saveWorkRights: () => Promise.resolve(),
+  } as unknown as Props['bank'];
+  const profiles = { get: () => Promise.resolve(undefined) } as unknown as Props['profiles'];
+  const host = document.createElement('div');
+  host.style.width = '1040px';
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(
+      createElement(AnswerOnce, {
+        bar: null,
+        bank,
+        settings,
+        profiles,
+        onFinished: () => undefined,
+        onContinue: () => undefined,
+      }),
+    );
+  });
+  const columns = host.querySelector(`.${styles['columns'] ?? ''}`);
+  const column = host.querySelector(`.${styles['saved'] ?? ''}`);
+  if (columns === null || column === null) throw new Error('No column.');
+  const left = () => column.getBoundingClientRect().left - columns.getBoundingClientRect().left;
+  const theCard = () => host.querySelector('[aria-labelledby="the-question"]');
+
+  // On its own: no card yet, and the column at the left, not across at the right.
+  await settle();
+  expect(theCard()).toBeNull();
+  expect(left()).toBe(0);
+
+  // The card comes in on its right, and the column is where it was.
+  workIn.settle(null);
+  await settle();
+  const card = theCard();
+  if (card === null) throw new Error('No card.');
+  expect(left()).toBe(0);
+  expect(card.getBoundingClientRect().left).toBeGreaterThan(column.getBoundingClientRect().right);
 });
 
 it('lists the questions as rows of one card, the one the card asks on the highlighter, the rest quiet words, not choices', async () => {

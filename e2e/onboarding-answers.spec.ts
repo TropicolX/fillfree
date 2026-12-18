@@ -1149,7 +1149,7 @@ test('a saved answer’s words never break across lines: a long row breaks befor
   for (const each of await rows.all()) expect(await linesOf(each.locator('strong'))).toBe(1);
 });
 
-test('the rows are as wide as the card once it goes under them, and their own width beside it', async ({
+test('with no room beside the rows, the card comes first, its question in view, the rows as wide under it; beside them, it’s on their right', async ({
   page,
   extensionId,
 }) => {
@@ -1157,12 +1157,21 @@ test('the rows are as wide as the card once it goes under them, and their own wi
   await atAnswersWithResume(page, extensionId);
   const rows = page.getByRole('list', { name: 'Still to answer' });
   const card = page.getByRole('region', { name: 'Where can you already work?' });
+  const save = card.getByRole('button', { name: 'Save' });
+  const bottomOf = async (box: Promise<{ y: number; height: number } | null>) => {
+    const { y, height } = (await box) ?? { y: Infinity, height: 0 };
+    return y + height;
+  };
   let [list, question] = [await rows.boundingBox(), await card.boundingBox()];
-  // Too narrow for both side by side: the card goes under the rows, and the rows fill the width
-  // it does.
-  expect(question?.y).toBeGreaterThan((list?.y ?? 0) + (list?.height ?? 0));
+  // Too narrow for both side by side: the card on top, all of it in the window here, and the rows
+  // under it, filling the width it does. On a phone, under the step's title, its question.
+  expect(list?.y).toBeGreaterThan((question?.y ?? 0) + (question?.height ?? 0));
   expect(list?.width).toBe(question?.width);
-  // Wide enough: the card beside them, and the rows at the column's own width.
+  expect(await bottomOf(save.boundingBox())).toBeLessThanOrEqual(900);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const asked = card.getByRole('heading', { name: 'Where can you already work?' });
+  expect(await bottomOf(asked.boundingBox())).toBeLessThanOrEqual(844);
+  // Wide enough: the card beside them, on their right, and the rows at the column's own width.
   await page.setViewportSize({ width: 1440, height: 900 });
   [list, question] = [await rows.boundingBox(), await card.boundingBox()];
   expect(question?.x).toBeGreaterThan((list?.x ?? 0) + (list?.width ?? 0));

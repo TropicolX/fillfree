@@ -1,15 +1,20 @@
 /* "Answer once" (SPEC 4.1, step 5), as the onboarding reference lays it out: the saved answers in a
    column beside one question's card. Every value comes from tokens.css. */
 
+/* Reversed, a line starts at the right; the column, shown on its own while the card's answers are
+   read, packs to the left, where it stays once the card comes in beside it. */
 .columns {
   display: flex;
-  flex-wrap: wrap;
+  flex-flow: row-reverse wrap;
   gap: var(--space-6);
   align-items: flex-start;
+  justify-content: flex-end;
 }
 
-/* Beside the card, the column keeps its own width. Once the two can't sit side by side, the max is
-   far past the line and the card goes under a column as wide as it is: the sum is where they wrap. */
+/* Beside the card, on its left, the column keeps its own width. Once the two can't sit side by
+   side, the max is far past the line and the column goes under the card, as wide as it is: the sum
+   is where they wrap. The card comes first in the page, so it's on top then, the question in view
+   where the column's rows would have pushed it under the fold. */
 .saved {
   display: flex;
   flex: 1 1 var(--answers-saved-min);
