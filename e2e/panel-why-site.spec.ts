@@ -272,7 +272,13 @@ test.describe('where the browser hasn’t let fillfree read the company’s site
     );
     await allow.click();
 
-    await expect(cardIn(panel).getByText(`fillfree didn’t read ${SITE}.`)).toBeVisible();
+    await expect(
+      cardIn(panel).getByRole('status').filter({ hasText: 'You didn’t allow' }),
+    ).toHaveText(
+      `You didn’t allow ${SITE}, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`,
+    );
+    // The question stays, to ask again.
+    await expect(allow).toBeFocused();
     const sitesAsked = await panel.evaluate(
       () => (globalThis as unknown as { sitesAsked: string[][] }).sitesAsked,
     );

@@ -706,6 +706,23 @@ describe('the company’s hooks on the why card', () => {
       }
     });
 
+    it('asks again after a no at the browser, and reads it on a yes', async () => {
+      const made = beside(POSTING);
+      made.world.sites[POSTING] = { domain: DOMAIN, allowed: false };
+      made.world.siteReads[POSTING] = 'refused';
+      made.app.start();
+      await settled();
+      made.app.readSite();
+      await settled();
+      expect(siteNow(made)).toEqual({ domain: DOMAIN, step: 'refused' });
+
+      made.world.siteReads[POSTING] = { read: true, hooks: [ON_SITE], planted: [] };
+      made.app.readSite();
+      await settled();
+      expect(siteNow(made)).toMatchObject({ domain: DOMAIN, step: 'read', hooks: [ON_SITE] });
+      expect(made.world.sitesRead).toEqual([POSTING, POSTING]);
+    });
+
     it('asks nothing where its posting links to no site of theirs, there’s no posting, or it isn’t why', async () => {
       const none = beside(POSTING);
       const failing = beside(POSTING);

@@ -702,6 +702,28 @@ describe('a why card’s look at the company’s site', () => {
     expect(document.activeElement).toBe(box.element());
   });
 
+  it('gives the keyboard back to “Allow” after a no, with why, and asks again at its press', async () => {
+    const { render, read } = show({
+      ...why(),
+      site: { domain: DOMAIN, step: 'ask', allowed: false },
+    });
+    await userEvent.click(page.getByRole('button', { name: 'Allow' }));
+    render(HOOKS, { domain: DOMAIN, step: 'reading' });
+    await expect.element(page.getByRole('status')).toHaveFocus();
+
+    render(HOOKS, { domain: DOMAIN, step: 'refused' });
+
+    const again = page.getByRole('button', { name: 'Allow' });
+    await expect.element(again).toHaveFocus();
+    await expect
+      .element(again)
+      .toHaveAccessibleDescription(
+        `Allow fillfree on ${DOMAIN}? To read their home page and the pages their posting links to, for more to tick. You didn’t allow ${DOMAIN}, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`,
+      );
+    await userEvent.click(again);
+    expect(read).toEqual([true, true]);
+  });
+
   it('says when the browser said no, their site couldn’t be read, or it gave nothing more', async () => {
     // The posting gave nothing, so the question stands alone: no list yet to ask about.
     const { render } = show({ ...why([]), site: { domain: DOMAIN, step: 'ask', allowed: false } });
@@ -712,7 +734,12 @@ describe('a why card’s look at the company’s site', () => {
     render([], { domain: DOMAIN, step: 'refused' });
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent(`fillfree didn’t read ${DOMAIN}.`);
+      .toHaveTextContent(
+        `You didn’t allow ${DOMAIN}, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`,
+      );
+    // The question stays, to ask again.
+    await expect.element(page.getByText(`Allow fillfree on ${DOMAIN}?`)).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Allow' })).toBeVisible();
     expect(page.getByRole('link', { name: 'Report it' }).all()).toEqual([]);
     render([], { domain: DOMAIN, step: 'failed' });
     await expect.element(page.getByRole('status')).toHaveTextContent(`${DOMAIN} couldn’t be read.`);

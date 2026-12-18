@@ -104,10 +104,17 @@ const NOT_ERRORS = new Map([
     (lead) =>
       [lead, 'leads lines found written for an AI in a job’s posting: nothing failed'] as const,
   ),
-  [
-    'fillfree didn’t read ….',
-    'a site’s name after they said no when the browser asked to allow it: their call',
-  ],
+  ...[
+    'You didn’t allow this site, so fillfree hasn’t read this form. To fill it, try again and say yes when your browser asks.',
+    'You didn’t allow …, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.',
+    'You didn’t allow …, so fillfree hasn’t read it. To look there, try again and say yes when your browser asks.',
+  ].map(
+    (line) =>
+      [
+        line,
+        'a site not read after they said no when the browser asked to allow it: their call',
+      ] as const,
+  ),
   [
     'You didn’t allow fillfree on …, so it stopped. Nothing was sent.',
     'the agent’s run after they said no when the browser asked to allow its site: their call',

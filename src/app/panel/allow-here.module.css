@@ -1,12 +1,14 @@
 /* The panel's ask to be allowed on a site, on the empty state's brand ground. */
 
-/* A no at the browser, under the button: the muted small type, as the empty state's tip. */
+/* A no at the browser, under the button: in the sentence's type, and in the ground's full text
+   colour over its muted sentence, as it's what's new on the card (in the small muted type it read
+   as a footnote). */
 .refused {
   max-width: var(--measure);
   margin: 0;
   overflow-wrap: anywhere;
-  color: var(--brand-muted);
-  font: var(--type-small);
+  color: var(--brand-text);
+  font: var(--type-question);
 }
 
 /* A site's name breaks anywhere: a careers host can be longer than the panel is wide. */
