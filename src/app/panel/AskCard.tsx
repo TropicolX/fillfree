@@ -239,6 +239,19 @@ function Asking({
   const [picked, setPicked] = useState<string | null>(
     ask.with === 'list' && last?.choice !== undefined ? String(last.choice) : null,
   );
+  // An answer to a question asked another way can come after the card does, once their AI has
+  // matched the two: it goes in then, where nothing's typed or picked yet. Where something is,
+  // that stays, and the card doesn't say the earlier answer is in the box.
+  const [hadLast, setHadLast] = useState(last !== undefined);
+  const [lastMissed, setLastMissed] = useState(false);
+  if (last !== undefined && !hadLast) {
+    setHadLast(true);
+    if (given === undefined && draft === undefined && words === '') setWords(last.words);
+    else setLastMissed(true);
+    if (ask.with === 'list' && last.choice !== undefined && picked === null) {
+      setPicked(String(last.choice));
+    }
+  }
   const [problem, setProblem] = useState<string>();
   const focusBox = () => {
     box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
@@ -376,7 +389,11 @@ function Asking({
       ? oneTapLine(asksOne)
       : draft !== undefined
         ? draftLine(draft)
-        : given !== undefined || last === undefined || ask.with === 'opening' || ask.with === 'file'
+        : given !== undefined ||
+            last === undefined ||
+            (lastMissed && ask.with === 'words') ||
+            ask.with === 'opening' ||
+            ask.with === 'file'
           ? ''
           : ask.with === 'words'
             ? last.from === 'story'

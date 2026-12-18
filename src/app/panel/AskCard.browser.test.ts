@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -62,24 +63,33 @@ function show(
   host.style.width = '320px';
   document.body.append(host);
   root = createRoot(host);
-  root.render(
-    createElement(AskCard, {
-      card: asked,
-      takeFocus,
-      problemWith,
-      onAnswer,
-      onSkip,
-      onOpen,
-      onAttach,
-      onTick: () => Promise.resolve(),
-      onUntick: () => Promise.resolve(),
-      onSearch: () => Promise.resolve(),
-      ...(given === undefined ? {} : { given }),
-      speech,
-      onTone,
-    }),
-  );
-  return { onAnswer, onSkip, onOpen, onAttach };
+  const draw = (shown: Card) => {
+    root?.render(
+      createElement(AskCard, {
+        card: shown,
+        takeFocus,
+        problemWith,
+        onAnswer,
+        onSkip,
+        onOpen,
+        onAttach,
+        onTick: () => Promise.resolve(),
+        onUntick: () => Promise.resolve(),
+        onSearch: () => Promise.resolve(),
+        ...(given === undefined ? {} : { given }),
+        speech,
+        onTone,
+      }),
+    );
+  };
+  draw(asked);
+  /** The same card drawn again, as the panel does when what it knows of the question changes. */
+  const again = (shown: Card) => {
+    flushSync(() => {
+      draw(shown);
+    });
+  };
+  return { onAnswer, onSkip, onOpen, onAttach, again };
 }
 
 const card = () => page.getByRole('region', { name: /^One for you/ });
@@ -421,6 +431,53 @@ describe('a card whose question an earlier form asked', () => {
 
     await press('Fill it in');
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(words);
+  });
+
+  it('puts an answer to a question asked another way in the box when it comes after the card', async () => {
+    const then = 'Why do you want to work at Harbour Ferries?';
+    const words = 'Coastal Crossings runs the crossing I grew up on.';
+    const asked = asking(
+      { with: 'words', lines: 'several', type: 'text' },
+      { question: 'What draws you to Coastal Crossings?' },
+    );
+    const { onAnswer, again } = show(asked);
+    const box = card().getByRole('textbox', { name: 'What draws you to Coastal Crossings?' });
+    await expect.element(box).toHaveValue('');
+    // Their AI matches the two once the card is up: the answer goes into the empty box, and the
+    // card says which question it answered.
+    again({ ...asked, last: { words, asked: then } });
+    await expect.element(box).toHaveValue(words);
+    await expect
+      .element(
+        card().getByText(
+          `Your answer to “${then}” is in the box. Change it, or fill it in as it is.`,
+        ),
+      )
+      .toBeVisible();
+
+    await press('Fill it in');
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(words);
+  });
+
+  it('keeps what they typed before an answer asked another way comes, and doesn’t say it’s in', async () => {
+    const asked = asking(
+      { with: 'words', lines: 'several', type: 'text' },
+      { question: 'What draws you to Coastal Crossings?' },
+    );
+    const { again } = show(asked);
+    const box = card().getByRole('textbox', { name: 'What draws you to Coastal Crossings?' });
+    await userEvent.fill(box, 'The early crossings.');
+    again({
+      ...asked,
+      last: {
+        words: 'Coastal Crossings runs the crossing I grew up on.',
+        asked: 'Why do you want to work at Harbour Ferries?',
+      },
+    });
+    // Their words stay, and the card says why the question is theirs, as it did.
+    await expect.element(box).toHaveValue('The early crossings.');
+    await expect.element(card().getByText('fillfree never guesses this.')).toBeVisible();
+    await expect.element(card().getByText(/is in the box/)).not.toBeInTheDocument();
   });
 
   it('starts a list on the choice that says the same, and on none where none does', async () => {
