@@ -51,19 +51,14 @@
   outline-offset: var(--focus-offset);
 }
 
-/* In the side panel: the step left, in words, and the way back to it. */
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  align-items: flex-start;
-  padding: var(--space-4);
-  border: var(--border-control) solid var(--control-border);
-  border-radius: var(--radius-card);
+/* In the side panel: one row at the foot of its body, below whatever the page beside it shows, so
+   the page's own thing comes first. The segments keep to their width and give way before the
+   words do. */
+.foot {
+  margin-top: auto;
 }
 
-.where {
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-small);
+.segments {
+  flex: 0 1 var(--setup-strip-segments);
+  min-width: 0;
 }

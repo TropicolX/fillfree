@@ -182,6 +182,7 @@
   --fixed-check-mark: 12px;
   --step-bar-height: 76px; /* added: the bar across onboarding's steps */
   --step-segments-width: 270px; /* its six 40px segments */
+  --setup-strip-segments: 120px; /* added: the panel's "finish setting up", its six 15px segments */
   --welcome-copy: 780px; /* added: the welcome's copy, as its reference sets it */
 
   /* The brand ground's three fields, measured from the onboarding reference's 1440px frame. */
