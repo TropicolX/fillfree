@@ -188,15 +188,18 @@ describe('the common questions the stories cover', () => {
   it('keeps the next one’s “Tell one” in sight, and shows the others only on their card’s hover or focus', async () => {
     show(BANK);
     await expect.element(covering(3)).toBeVisible();
-    await userEvent.hover(page.getByRole('heading', { name: 'Common questions 3 of 7' }));
     const shown = (name: string) => seen(tellOne(name).element());
-    await expect.poll(() => shown('A tight deadline')).toBe(0);
-    expect(shown('A mistake')).toBe(0);
-    expect(shown('A disagreement')).toBe(1);
+    // Each card's "Tell one" fades as the pointer leaves it, so every card's is waited for, not
+    // the first's alone: here the pointer starts on one, as a test before can leave it.
+    await userEvent.hover(themeRow('A mistake'));
+    await expect.poll(() => shown('A mistake')).toBe(1);
+    await userEvent.hover(page.getByRole('heading', { name: 'Common questions 3 of 7' }));
+    await expect
+      .poll(() => ['A tight deadline', 'A mistake', 'A disagreement'].map(shown))
+      .toEqual([0, 0, 1]);
 
     await userEvent.hover(themeRow('A tight deadline'));
-    await expect.poll(() => shown('A tight deadline')).toBe(1);
-    expect(shown('A mistake')).toBe(0);
+    await expect.poll(() => [shown('A tight deadline'), shown('A mistake')]).toEqual([1, 0]);
 
     await userEvent.hover(page.getByRole('heading', { name: 'Common questions 3 of 7' }));
     tellOne('A mistake').element().focus();
