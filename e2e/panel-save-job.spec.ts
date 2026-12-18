@@ -11,6 +11,7 @@ test('beside a board’s page, saves its job, shows it saved, and says it’s ke
   context,
   page,
   extensionId,
+  serviceWorker,
 }) => {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page, 'alex-rivera.pdf');
@@ -35,6 +36,21 @@ test('beside a board’s page, saves its job, shows it saved, and says it’s ke
   await panel.reload();
   await expect(kept).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Save this job' })).toHaveCount(0);
+  await expect(kept).toContainText('In your applications, at Saved');
+
+  // Moved on the board, in a window of its own, the panel beside the job says where it stands.
+  const [inWindow] = await Promise.all([
+    context.waitForEvent('page'),
+    serviceWorker.evaluate(
+      (url) => chrome.windows.create({ url }),
+      `chrome-extension://${extensionId}/dashboard.html#/applications`,
+    ),
+  ]);
+  const board = inWindow.getByRole('region', { name: /^Your applications/ });
+  await board.getByRole('link', { name: 'Harbour Pilot', exact: true }).hover();
+  await board.getByRole('button', { name: 'Move: Harbour Pilot' }).click();
+  await inWindow.getByRole('menuitem', { name: 'Interviewing' }).click();
+  await expect(kept).toContainText('In your applications, at Interviewing');
 
   const dashboard = await context.newPage();
   await dashboard.goto(address ?? '');

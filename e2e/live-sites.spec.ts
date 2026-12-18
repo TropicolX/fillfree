@@ -4,7 +4,7 @@ import { API_SITES } from '../src/ai/sites';
 import { BOARD_APIS, expect, test } from './fixtures';
 import { connectLive, liveKey } from './live-ai';
 import { giveResume, putSetting, saveAnswers } from './onboarding-steps';
-import { cardIn } from './sites';
+import { cardIn, runStatus } from './sites';
 
 /*
  * Live checks on real postings: fillfree with a made-up person, beside a real
@@ -24,7 +24,7 @@ test.use({ grantedSites: AI ? [API_SITES.anthropic] : [], trace: 'off' });
 
 /** What the panel shows: its status, what goes in, and what's left once each card is skipped. */
 async function panelSays(panel: Page) {
-  const status = (await panel.getByRole('status').first().textContent()) ?? '';
+  const status = (await runStatus(panel).textContent()) ?? '';
   const goes = await panel
     .getByRole('region', { name: 'What goes in' })
     .getByRole('listitem')
@@ -199,14 +199,14 @@ for (const [index, address] of SITES.entries()) {
       });
     });
 
-    await expect(panel.getByRole('status').first()).toHaveText(/./, { timeout: 45_000 });
+    await expect(runStatus(panel)).toHaveText(/./, { timeout: 45_000 });
     await job.waitForTimeout(3000);
     seen['before'] = await panelSays(panel);
     const divsBefore = await bareDivs(job);
     const fill = panel.getByRole('button', { name: 'Fill it' });
     if ((await fill.count()) > 0) {
       await fill.click();
-      await expect(panel.getByRole('status').first()).toHaveText(/^(Filled|Stopped)/, {
+      await expect(runStatus(panel)).toHaveText(/^(Filled|Stopped)/, {
         timeout: 90_000,
       });
     }

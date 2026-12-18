@@ -297,7 +297,10 @@ describe('saving the job open on LinkedIn', () => {
 
     await expect.element(saveButton()).toBeVisible();
     expect(page.getByRole('status').elements()).toHaveLength(0);
-    expect(looked).toEqual([JOB_PAGE, 'https://www.linkedin.com/jobs/view/4100000001/']);
+    // Looked up as the live read starts, a moment after it's shown.
+    await expect
+      .poll(() => looked)
+      .toEqual([JOB_PAGE, 'https://www.linkedin.com/jobs/view/4100000001/']);
   });
 
   it('drops a save that answers after another job opened', async () => {

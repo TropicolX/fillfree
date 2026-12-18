@@ -1,3 +1,4 @@
+import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
@@ -7,9 +8,11 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
+import { AppDb } from '../../storage/db';
+import { RecordsRepository } from '../../tracker/records-repository';
 import { SidePanel } from '../SidePanel';
 import { field, panel, settled, TITLE } from './application-world';
-import type { Saved, SavedJob, Saving } from './saving';
+import { savingIn, type Saved, type SavedJob, type Saving } from './saving';
 
 /*
  * Saving the job on a page fillfree reads by itself, as a job board's: a made-up form at a
@@ -17,12 +20,24 @@ import type { Saved, SavedJob, Saving } from './saving';
  */
 
 let root: Root | undefined;
+const opened: AppDb[] = [];
 
-afterEach(() => {
+afterEach(async () => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  for (const db of opened.splice(0)) {
+    db.close();
+    await Dexie.delete(db.name);
+  }
 });
+
+/** A database of its own, under `name`: another tab's connection to the same one, given it. */
+function dbNamed(name: string = crypto.randomUUID()): AppDb {
+  const db = new AppDb(name);
+  opened.push(db);
+  return db;
+}
 
 const DASHBOARD = 'chrome-extension://fillfree/dashboard.html';
 const ADDRESS = 'https://jobs.example/harbourline/deck-officer';
@@ -109,7 +124,8 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await expect.element(saveButton()).toBeVisible();
     // Under the page's name, in its heading.
     expect(saveButton().element().closest('header')).toBe(heading().element().closest('header'));
-    expect(looked).toEqual([ADDRESS]);
+    // Looked up as the live read starts, a moment after it's shown.
+    await expect.poll(() => looked).toEqual([ADDRESS]);
 
     await saveButton().click();
     await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
@@ -143,6 +159,51 @@ describe('saving the job on a page fillfree reads by itself', () => {
       .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
       .toMatchTextContent(/^In your applications, at AppliedOpen it$/u);
     expect(saveButton().elements()).toHaveLength(0);
+  });
+
+  it('says where a kept job stands as it moves on the board, from another tab', async () => {
+    const db = dbNamed();
+    await new RecordsRepository(db).keep({ address: ADDRESS, title: TITLE });
+    await beside(savingIn(db, () => Promise.reject(new Error('Not read here.'))));
+    const kept = page.getByRole('status').filter({ hasText: 'In your applications' });
+    await expect.element(kept).toMatchTextContent(/^In your applications, at SavedOpen it$/u);
+
+    // The board, in another tab, on its own connection to the same database.
+    const board = new RecordsRepository(dbNamed(db.name));
+    const record = await board.at(ADDRESS);
+    await board.move(record?.id ?? '', 'interviewing');
+
+    await expect
+      .element(kept)
+      .toMatchTextContent(/^In your applications, at InterviewingOpen it$/u);
+  });
+
+  it('keeps “Saving…” till the save answers, though the application is kept before it does', async () => {
+    const db = dbNamed();
+    const kept = savingIn(db, () => Promise.reject(new Error('Not read here.')));
+    let found = false;
+    const saving: Saving = {
+      ...kept,
+      keptAt: async (at) => {
+        const job = await kept.keptAt(at);
+        found ||= job !== undefined;
+        return job;
+      },
+      // Keeps the application, then holds its answer.
+      save: async () => {
+        await new RecordsRepository(db).keep({ address: ADDRESS, title: TITLE });
+        return new Promise<Saved>(() => undefined);
+      },
+    };
+    await beside(saving);
+
+    await saveButton().click();
+    // Looked up again as the application was kept, and found.
+    await expect.poll(() => found).toBe(true);
+    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    expect(
+      page.getByRole('status').filter({ hasText: 'In your applications' }).elements(),
+    ).toHaveLength(0);
   });
 
   it('says why it wasn’t saved, with its code and the site’s name, and keeps the button', async () => {
