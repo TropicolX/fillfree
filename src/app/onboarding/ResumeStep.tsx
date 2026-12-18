@@ -222,6 +222,11 @@ function ProfileFields({ state }: { state: ResumeState }) {
     state.status === 'read' && state.found !== undefined && foundAny(state.found)
       ? wordsOf(state.found)
       : undefined;
+  // Whether a file is read on this visit: then every box fills at once, its words on the
+  // highlighter that ran over its bar, which wipes off them. On a later visit they fade in,
+  // unmarked.
+  const [readHere, setReadHere] = useState(false);
+  if (state.status === 'reading' && !readHere) setReadHere(true);
   return (
     // Until there's something found, it's a picture: the words beside it say what to do.
     <dl className={styles['found']} aria-hidden={found === undefined || undefined}>
@@ -243,7 +248,13 @@ function ProfileFields({ state }: { state: ResumeState }) {
             ) : (
               <span
                 key={state.status === 'read' ? state.summary.readAt : undefined}
-                className={`${styles['value'] ?? ''} ${moment['in'] ?? ''}`}
+                className={`${styles['value'] ?? ''} ${
+                  readHere
+                    ? found[index] === undefined
+                      ? ''
+                      : (styles['landing'] ?? '')
+                    : (moment['in'] ?? '')
+                }`}
                 {...at(stagger)}
               >
                 {found[index] ?? <span className={styles['none']}>Not found</span>}
