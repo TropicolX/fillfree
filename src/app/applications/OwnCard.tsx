@@ -1,11 +1,11 @@
-import { useState, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Pills } from '../../ui/components/Pills';
 import { Select } from '../../ui/components/Select';
 import { keysFor } from '../onboarding/AnswerCard';
 import answerOnce from '../onboarding/answer-once.module.css';
-import { problemWith } from '../panel/cards';
+import { ANSWER_FIRST, PICK_FIRST, problemWith } from '../panel/cards';
 import styles from './applications.module.css';
 import type { OwnAsked } from './start-questions';
 
@@ -35,6 +35,11 @@ export function OwnCard({
   const [chosen, setChosen] = useState<string | null>(null);
   const [words, setWords] = useState('');
   const [problem, setProblem] = useState<string>();
+  const nothing = ask.with === 'list' ? chosen === null : words.trim() === '';
+  // "Save" pressed with nothing to save: said under the box till something's in it.
+  const [early, setEarly] = useState(false);
+  if (early && !nothing) setEarly(false);
+  const form = useRef<HTMLFormElement>(null);
   // Words this form's field can't take say so here, as on the panel's card, before any is kept.
   const save = (answer: string) => {
     const wrong = problemWith({ field, topic: asked.topic, by: 'person', why: asked.why }, answer);
@@ -62,8 +67,16 @@ export function OwnCard({
         <form
           className={styles['own']}
           noValidate
+          ref={form}
           onSubmit={(event) => {
             event.preventDefault();
+            if (nothing) {
+              setEarly(true);
+              form.current
+                ?.querySelector<HTMLElement>(ask.with === 'list' ? 'button' : 'textarea, input')
+                ?.focus();
+              return;
+            }
             save(ask.with === 'list' ? (ask.choices[Number(chosen)]?.label ?? '') : words);
           }}
         >
@@ -72,6 +85,7 @@ export function OwnCard({
               aria-labelledby="the-question"
               options={ask.choices.map(({ label }, index) => ({ id: String(index), label }))}
               value={chosen}
+              {...(early ? { error: PICK_FIRST } : {})}
               onChange={(key) => {
                 setChosen(key === null ? null : String(key));
               }}
@@ -83,7 +97,11 @@ export function OwnCard({
               type={ask.type === 'number' ? 'text' : ask.type}
               {...(ask.type === 'number' ? { inputMode: 'decimal' as const } : {})}
               value={words}
-              {...(problem === undefined ? {} : { error: problem })}
+              {...(problem !== undefined
+                ? { error: problem }
+                : early
+                  ? { error: ANSWER_FIRST }
+                  : {})}
               onChange={(typed) => {
                 setWords(typed);
                 setProblem(undefined);
@@ -91,12 +109,9 @@ export function OwnCard({
             />
           )}
           <div>
-            {/* Secondary, as "answer once"'s own "Save": the page's one primary is Start. */}
-            <Button
-              variant="secondary"
-              type="submit"
-              isDisabled={ask.with === 'list' ? chosen === null : words.trim() === ''}
-            >
+            {/* Secondary, as "answer once"'s own "Save": the page's one primary is Start. Pressed
+                with nothing to save, it says so, as that one does. */}
+            <Button variant="secondary" type="submit">
               Save
             </Button>
           </div>
