@@ -14,7 +14,7 @@ import { useSaveJob } from './use-save-job';
 
 /**
  * The button that reads LinkedIn's Easy Apply, named for the form it reads: on a job's page there's
- * no form to call "this" until Easy Apply is open. The no-form line after an early press has it too.
+ * no form to call "this" until Easy Apply is open. The line there with nothing to fill has it too.
  */
 export const READ_EASY_APPLY = 'Read Easy Apply';
 

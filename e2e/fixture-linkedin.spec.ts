@@ -14,6 +14,15 @@ import { LINKEDIN, openStandIn, panelBeside, runStatus, siteSaw, type StandIn } 
 /** The answers as the site holds them. */
 const held = async (page: Parameters<typeof siteSaw>[0]) => (await siteSaw(page)).state;
 
+/**
+ * The panel's line where a LinkedIn job's page has no fields: Easy Apply closed, or a step of it
+ * with none.
+ */
+const NOTHING_TO_FILL =
+  'Nothing to fill here. Open Easy\u00a0Apply if it’s closed, then read it here.';
+const nothingToFill = (panel: Page) =>
+  panel.getByRole('status').filter({ hasText: 'Nothing to fill here.' });
+
 test.describe('the LinkedIn stand-in is shaped as public descriptions say', () => {
   test('“Easy Apply” opens the application over the job’s page, at the same address', async ({
     page,
@@ -106,7 +115,7 @@ test.describe('fillfree on the LinkedIn stand-in', () => {
     expect((await siteSaw(job)).submissions).toBe(0);
   });
 
-  test('from the side panel, pressed before Easy Apply is open: says to open it, then read it, with the same button', async ({
+  test('from the side panel, pressed before Easy Apply is open: says there’s nothing to fill, and to open it, with the same button', async ({
     context,
     page,
     extensionId,
@@ -117,11 +126,35 @@ test.describe('fillfree on the LinkedIn stand-in', () => {
 
     await panel.getByRole('button', { name: 'Read Easy Apply' }).click();
 
-    await expect(
-      panel.getByRole('status').filter({ hasText: 'Easy Apply isn’t open yet.' }),
-    ).toHaveText('Easy Apply isn’t open yet. Open it, then read it here.');
+    await expect(nothingToFill(panel)).toHaveText(NOTHING_TO_FILL);
     await expect(panel.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Read the page again' })).toHaveCount(0);
+  });
+
+  test('from the side panel, on Easy Apply’s review step: says there’s nothing to fill, true there too', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+    const { panel, job } = await panelBeside(context, extensionId, LINKEDIN);
+    await job.getByRole('button', { name: 'Easy Apply' }).click();
+    await panel.getByRole('button', { name: 'Read Easy Apply' }).click();
+    await expect(runStatus(panel)).toHaveText('Ready to fill 2 of 5 fields.');
+
+    const dialog = job.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await dialog.getByRole('button', { name: 'Review' }).click();
+    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText('Review your application');
+    // Away to another tab and back: the page, asked for, is looked at again on its review step.
+    const away = await context.newPage();
+    await away.close();
+    await job.bringToFront();
+
+    await expect(nothingToFill(panel)).toHaveText(NOTHING_TO_FILL);
+    expect((await siteSaw(job)).submissions).toBe(0);
   });
 });
 

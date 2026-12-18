@@ -284,6 +284,7 @@ function Run({
   const sent = steps.length === 0 ? sentByHand : undefined;
   // On LinkedIn a form is Easy Apply's, there only once they open it, and fillfree looks for it
   // only for a moment after they ask: the line says to open it and ask again, with no promise.
+  // No fields is also Easy Apply open on its review step, so the line is true of both.
   const easyApply =
     address !== undefined && URL.canParse(address) && isLinkedIn(new URL(address).hostname);
   const view = (
@@ -308,7 +309,7 @@ function Run({
           <p role="status" className={sent === undefined ? styles['status'] : keptLine['saved']}>
             {sent === undefined ? (
               easyApply ? (
-                'Easy Apply isn’t open yet. Open it, then read it here.'
+                'Nothing to fill here. Open Easy\u00a0Apply if it’s closed, then read it here.'
               ) : (
                 'No form on this page yet. Open the application itself and fillfree will read it.'
               )

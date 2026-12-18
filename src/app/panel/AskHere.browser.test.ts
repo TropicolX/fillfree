@@ -325,8 +325,10 @@ describe('saving the job open on LinkedIn', () => {
   });
 });
 
-describe('“Read Easy Apply” pressed before Easy Apply is open', () => {
-  it('says to open it, then read it here, with “Read Easy Apply” again to press', async () => {
+describe('“Read Easy Apply” with no form to read', () => {
+  // Easy Apply closed, or open on its review step: either is no fields at the job's address, and
+  // the panel can't tell them apart, so its line has to be true of both.
+  it('says there’s nothing to fill, and to open Easy Apply if it’s closed, with “Read Easy Apply” again to press', async () => {
     const made = panel([]);
     made.world.beside = {
       is: 'application',
@@ -339,13 +341,12 @@ describe('“Read Easy Apply” pressed before Easy Apply is open', () => {
     draw(made.app, savingOf().saving);
     await settled();
 
-    await expect
-      .element(
-        page
-          .getByRole('status')
-          .filter({ hasText: 'Easy Apply isn’t open yet. Open it, then read it here.' }),
-      )
-      .toBeVisible();
+    const said = page.getByRole('status').filter({ hasText: 'Nothing to fill here.' });
+    await expect.element(said).toBeVisible();
+    // The name held together, so "Easy" never ends a line without "Apply".
+    expect(said.element().textContent).toBe(
+      'Nothing to fill here. Open Easy\u00a0Apply if it’s closed, then read it here.',
+    );
     await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
     // Not the line for a board's page, which promises a read once the application is open.
     expect(page.getByText('No form on this page yet.').elements()).toHaveLength(0);
