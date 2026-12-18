@@ -894,8 +894,15 @@ test('what’s still to answer is listed under what’s saved, the card asking n
     .getByRole('listitem')
     .filter({ hasText: 'Moving for a job · Open to it' })
     .boundingBox();
-  const comingRow = await still.getByRole('listitem').first().boundingBox();
+  const coming = still.getByRole('listitem').first();
+  const comingRow = await coming.boundingBox();
   expect(comingRow?.height).toBe(savedRow?.height);
+  // And they're one card: the row still to come starts where the last saved one ends, its own rule
+  // on top as between any two rows, as wide and at the same edge.
+  expect(comingRow?.y).toBe((savedRow?.y ?? 0) + (savedRow?.height ?? 0));
+  expect(await coming.evaluate((row) => getComputedStyle(row).borderTopWidth)).toBe('1px');
+  expect(comingRow?.x).toBe(savedRow?.x);
+  expect(comingRow?.width).toBe(savedRow?.width);
 
   for (const [asked, key] of [
     ['When could you start?', '3'],
@@ -1067,6 +1074,26 @@ test('a saved answer’s words never break across lines: a long row breaks befor
   for (const each of await rows.all()) expect(await linesOf(each.locator('strong'))).toBe(1);
 });
 
+test('the rows are as wide as the card once it goes under them, and their own width beside it', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await atAnswersWithResume(page, extensionId);
+  const rows = page.getByRole('list', { name: 'Still to answer' });
+  const card = page.getByRole('region', { name: 'Where can you already work?' });
+  let [list, question] = [await rows.boundingBox(), await card.boundingBox()];
+  // Too narrow for both side by side: the card goes under the rows, and the rows fill the width
+  // it does.
+  expect(question?.y).toBeGreaterThan((list?.y ?? 0) + (list?.height ?? 0));
+  expect(list?.width).toBe(question?.width);
+  // Wide enough: the card beside them, and the rows at the column's own width.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  [list, question] = [await rows.boundingBox(), await card.boundingBox()];
+  expect(question?.x).toBeGreaterThan((list?.x ?? 0) + (list?.width ?? 0));
+  expect(list?.width).toBe(380);
+});
+
 test('suggests the country the state on the resume is in, with nothing chosen', async ({
   page,
   extensionId,
@@ -1181,8 +1208,11 @@ test('a saved answer turns its row where its question was, and the next turns as
     .getByRole('listitem')
     .filter({ hasText: 'Moving for a job' });
   const next = still.getByRole('listitem').first();
-  /** How much of the next question's row shows, drawn behind its words. */
-  const nextRow = () => next.evaluate((row) => Number(getComputedStyle(row, '::before').opacity));
+  /** How far the highlighter has swept in behind the next question's words. */
+  const nextSweep = () =>
+    next
+      .locator('[data-sweep]')
+      .evaluate((word) => new DOMMatrix(getComputedStyle(word, '::before').transform).a);
   // From the start: the answer's row, where the question's was, there to be seen, and the next
   // question not yet the one asked, while its card is still the one answered.
   await at(0);
@@ -1190,10 +1220,10 @@ test('a saved answer turns its row where its question was, and the next turns as
   expect(Math.abs((landed?.y ?? 0) - (where?.y ?? 0))).toBeLessThanOrEqual(1);
   expect(await answered.evaluate((row) => Number(getComputedStyle(row).opacity))).toBe(1);
   await at(300);
-  expect(await nextRow()).toBe(0);
-  // As the next card comes in, its question's row does.
-  await at(1100);
-  expect(await nextRow()).toBe(1);
+  expect(await nextSweep()).toBe(0);
+  // As the next card comes in, its question's words go onto the highlighter.
+  await at(2000);
+  expect(await nextSweep()).toBe(1);
   await expect(next).toHaveText('Start date');
 });
 

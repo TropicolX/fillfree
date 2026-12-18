@@ -8,12 +8,17 @@
   align-items: flex-start;
 }
 
+/* Beside the card, the column keeps its own width. Once the two can't sit side by side, the max is
+   far past the line and the card goes under a column as wide as it is: the sum is where they wrap. */
 .saved {
   display: flex;
   flex: 1 1 var(--answers-saved-min);
   flex-direction: column;
   gap: var(--space-2-5);
-  max-width: var(--answers-saved-max);
+  max-width: max(
+    var(--answers-saved-max),
+    (var(--answers-saved-min) + var(--space-6) + var(--answers-card-min) - 100%) * 999
+  );
 }
 
 /* What's saved, its count over its rows; what's still to come follows it in the same rhythm. */
@@ -29,25 +34,52 @@
   font: var(--type-small-strong);
 }
 
+/*
+ * The saved rows and the rows still to answer are one card: every row the same shape, a target
+ * high, a hairline rule between them and no gap. Its two lists join where one ends and the other
+ * starts, so a question's row and the answer that takes its place sit at the same height.
+ */
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2-5);
   margin: 0;
   padding: 0;
+  border: var(--border-hairline) solid var(--control-border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
   list-style: none;
+}
+
+.list > li + li {
+  border-top: var(--border-hairline) solid var(--control-border);
+}
+
+/* Under saved rows, the rows still to answer close up on them: no gap, and the rule where they meet
+   is the first row's own, as between any two rows, so every row is a target apart. */
+.savedGroup:has(> .list) + .list {
+  margin-top: calc(-1 * var(--space-2-5));
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.savedGroup:has(> .list) + .list > li:first-child {
+  border-top: var(--border-hairline) solid var(--control-border);
+}
+
+.saved:has(> .list) .savedGroup > .list {
+  border-bottom: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 .row {
   display: flex;
   gap: var(--space-2-5);
   align-items: center;
-  min-height: var(--answers-saved-row);
+  min-height: var(--target);
   box-sizing: border-box;
   padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
-  border: var(--border-hairline) solid var(--control-border);
-  border-radius: var(--radius-highlight);
-  background: var(--panel);
   font: var(--type-body);
 }
 
@@ -61,45 +93,19 @@
 
 /*
  * What's still to come on this step, under what's saved: a row a question, the saved rows' size and
- * its words where theirs start, so each answer lands where its question was. The rest are quiet
- * words, no box and no marker. The one the card asks now is a row as a saved one is, its words on
- * the highlighter, as the step's own key words are.
+ * its words where theirs start, so each answer lands where its question was. Quiet words, with no
+ * marker; the one the card asks now has its words on the highlighter, as the step's own key words
+ * are, swept on as its card comes in.
  */
 .pending {
-  position: relative;
   display: flex;
-  isolation: isolate;
   align-items: center;
-  min-height: var(--answers-saved-row);
+  min-height: var(--target);
   box-sizing: border-box;
   padding: var(--space-2) var(--space-4) var(--space-2)
     calc(var(--space-3) + var(--step-marker) + var(--space-2-5));
-  border: var(--border-hairline) solid transparent;
-  border-radius: var(--radius-highlight);
   color: var(--panel-muted);
   font: var(--type-body);
-}
-
-/* The one asked now: its row drawn behind it, so it can come in by its opacity alone as the next
-   card does (`data-at`), its words swept onto the highlighter at the same time. */
-.pending[aria-current]::before {
-  position: absolute;
-  z-index: -1;
-  inset: calc(-1 * var(--border-hairline));
-  border: var(--border-hairline) solid var(--control-border);
-  border-radius: var(--radius-highlight);
-  background: var(--panel);
-  content: '';
-}
-
-.pending[aria-current][data-at]::before {
-  animation: row-in var(--moment-in) ease var(--at) both;
-}
-
-@keyframes row-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* The highlighter reaches out before the words, so they start where every row's words do. */
