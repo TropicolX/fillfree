@@ -1,3 +1,4 @@
+import { liveQuery } from 'dexie';
 import { useEffect, useState } from 'react';
 import type { Why } from '../../tracker/record';
 import type { KeptJob, Saved, SavedJob, Saving } from './saving';
@@ -46,9 +47,10 @@ interface State {
 const READY: Pressed = { is: 'ready' };
 
 /** A job just saved, as one kept already. */
-const keptOf = ({ id, title, company }: SavedJob): KeptJob => ({
+const keptOf = ({ id, title, company, stage }: SavedJob): KeptJob => ({
   id,
   title,
+  stage,
   ...(company === '' ? {} : { company }),
 });
 const fresh = (key: string | undefined): State => ({
@@ -61,8 +63,9 @@ const fresh = (key: string | undefined): State => ({
 
 /**
  * Saving the job open beside the panel (SPEC 4.11): whether it's kept, looked up from its address
- * alone, and a press's way from "Saving…" to the job saved or what went wrong. Another job, or
- * none, starts afresh; an answer about one that's gone is dropped.
+ * alone and again as what it's read from changes (the board moves it on, in any tab), and a
+ * press's way from "Saving…" to the job saved or what went wrong. Another job, or none, starts
+ * afresh; an answer about one that's gone is dropped.
  */
 export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefined): SaveJob {
   const key =
@@ -80,22 +83,25 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
     const found = (kept: KeptJob | null) => {
       if (current) setState((was) => (was.key === key ? { ...was, kept } : was));
     };
-    saving.keptAt(address).then(
-      (kept) => {
+    const watching = liveQuery(() => saving.keptAt(address)).subscribe({
+      next: (kept) => {
         found(kept ?? null);
       },
       // Unknown, it's offered: saving again joins what's kept.
-      () => {
+      error: () => {
         found(null);
       },
-    );
+    });
     return () => {
       current = false;
+      watching.unsubscribe();
     };
   }, [key, saving, address, looks]);
   return {
     offered: key !== undefined,
-    kept: shown.kept,
+    // While a press saves, the press says how it went: the application it keeps is read live, and
+    // could otherwise show as kept before the save answers.
+    kept: shown.pressed.is === 'saving' ? null : shown.kept,
     pressed: shown.pressed,
     back: shown.back,
     save: () => {

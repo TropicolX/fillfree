@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser';
 import { z } from 'zod';
 import { ERRORS } from '../../errors/errors';
 import { Pay } from '../../jobs/facts';
+import { STAGES } from '../../tracker/record';
 import type { Saved } from './saving';
 
 /*
@@ -41,6 +42,7 @@ const Kept = z.object({
         company: z.string(),
         place: z.string(),
         pay: Pay.exactOptional(),
+        stage: z.enum(STAGES),
       }),
     }),
     z.object({ is: z.literal('failed'), error: z.enum(UNSAVED) }),

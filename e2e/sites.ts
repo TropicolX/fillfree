@@ -349,9 +349,11 @@ export const ringed = (job: Page) =>
 
 /**
  * The side panel's own status line, what a run is doing. A card with "Say it" has a status of its
- * own under its box, for what it hears; the panel's comes first.
+ * own under its box, for what it hears; the panel's comes first. Over it, once the job's in their
+ * applications (as a fill keeps it), the line that says so is a status too.
  */
-export const runStatus = (panel: Page | Locator) => panel.getByRole('status').first();
+export const runStatus = (panel: Page | Locator) =>
+  panel.getByRole('status').filter({ hasNotText: 'In your applications' }).first();
 
 /**
  * The way past an application's capture card (a story or a tap card, SPEC 4.14) that someone

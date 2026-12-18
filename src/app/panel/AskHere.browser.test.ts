@@ -32,10 +32,16 @@ const SAVED: SavedJob = {
   company: 'Brightwater Ports',
   place: 'Rotterdam, Netherlands',
   pay: { currency: 'EUR', min: 60_000, max: 70_000, per: 'year' },
+  stage: 'saved',
 };
 
 /** The job at `JOB_PAGE`, kept already. */
-const KEPT: KeptJob = { id: 'a1', title: 'Second Officer', company: 'Brightwater Ports' };
+const KEPT: KeptJob = {
+  id: 'a1',
+  title: 'Second Officer',
+  company: 'Brightwater Ports',
+  stage: 'applied',
+};
 
 /** A stand-in for the panel's side of the page, seeing what it's given until told otherwise. */
 function beside(first: Seen) {
@@ -162,7 +168,9 @@ describe('saving the job open on LinkedIn', () => {
     await expect.element(state().getByRole('status')).toHaveFocus();
     await expect
       .element(state().getByRole('status'))
-      .toHaveTextContent('In your applications: Second Officer at Brightwater Ports.Open it');
+      .toHaveTextContent(
+        'In your applications, at Saved: Second Officer at Brightwater Ports.Open it',
+      );
     await expect
       .element(state().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
@@ -179,7 +187,10 @@ describe('saving the job open on LinkedIn', () => {
     const { saving, answer } = savingOf();
     draw(application, saving);
     await saveButton().click();
-    answer({ is: 'saved', job: { id: 'a1', title: 'Second Officer', company: '', place: '' } });
+    answer({
+      is: 'saved',
+      job: { id: 'a1', title: 'Second Officer', company: '', place: '', stage: 'saved' },
+    });
 
     const saved = page.getByRole('region', { name: 'Second Officer' });
     await expect
@@ -198,18 +209,18 @@ describe('saving the job open on LinkedIn', () => {
   it('names a job kept by its title alone where it has no company, and not at all with no title', async () => {
     const { application, see } = beside(asking(JOB_PAGE));
     const { saving } = savingOf({
-      [JOB_PAGE]: { id: 'a1', title: 'Second Officer' },
-      [OTHER_JOB]: { id: 'a2', title: '' },
+      [JOB_PAGE]: { id: 'a1', title: 'Second Officer', stage: 'interviewing' },
+      [OTHER_JOB]: { id: 'a2', title: '', stage: 'saved' },
     });
     draw(application, saving);
     await expect
       .element(state().getByRole('status'))
-      .toHaveTextContent('In your applications: Second Officer.Open it');
+      .toHaveTextContent('In your applications, at Interviewing: Second Officer.Open it');
 
     see(asking(OTHER_JOB));
     await expect
       .element(state().getByRole('status'))
-      .toMatchTextContent(/^In your applicationsOpen it$/u);
+      .toMatchTextContent(/^In your applications, at SavedOpen it$/u);
   });
 
   it('says a job is in their applications already, from any list it’s open in', async () => {
@@ -221,7 +232,9 @@ describe('saving the job open on LinkedIn', () => {
     // By name: nothing else on the brand ground says which job it is.
     await expect
       .element(state().getByRole('status'))
-      .toHaveTextContent('In your applications: Second Officer at Brightwater Ports.Open it');
+      .toHaveTextContent(
+        'In your applications, at Applied: Second Officer at Brightwater Ports.Open it',
+      );
     await expect
       .element(state().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
@@ -284,7 +297,10 @@ describe('saving the job open on LinkedIn', () => {
 
     await expect.element(saveButton()).toBeVisible();
     expect(page.getByRole('status').elements()).toHaveLength(0);
-    expect(looked).toEqual([JOB_PAGE, 'https://www.linkedin.com/jobs/view/4100000001/']);
+    // Looked up as the live read starts, a moment after it's shown.
+    await expect
+      .poll(() => looked)
+      .toEqual([JOB_PAGE, 'https://www.linkedin.com/jobs/view/4100000001/']);
   });
 
   it('drops a save that answers after another job opened', async () => {

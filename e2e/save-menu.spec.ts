@@ -65,6 +65,7 @@ test('the side panel shows the job the page’s menu saved in its tab, at the ta
           title: 'Deck Officer',
           company: 'Island Lines',
           place: 'Portsmouth',
+          stage: 'saved',
         };
         await chrome.storage.session.set({
           [`menuSave ${String(tab.id)}`]: { address, save: { is: 'saved', job } },
