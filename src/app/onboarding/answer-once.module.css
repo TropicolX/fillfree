@@ -231,6 +231,26 @@
   overflow-wrap: anywhere;
 }
 
+/* "That's all of them." with the stamp beside it, where the step finished on this visit. */
+.done {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.doneStamp {
+  --stamp-size: var(--stamp-size-card);
+  --radius-stamp: var(--radius-stamp-card);
+
+  flex: none;
+}
+
+/* Its numbers stay in one row however narrow the card, their words wrapping under them. */
+.doneStats {
+  --stat-min: var(--stat-min-card);
+}
+
 .sectionQuestion {
   margin: 0;
   font: var(--type-choice-title);

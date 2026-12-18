@@ -982,6 +982,55 @@ test('with every question done, the card says so in its own size, and “Continu
   await expect(page).toHaveURL(/#\/pin$/);
 });
 
+test('finishing the step stamps its card and counts what was saved, kept private and left; later, the counts stand alone', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await atAnswers(page, extensionId);
+  await page.keyboard.press('1');
+  await expect(question(page, 'When could you start?')).toBeFocused();
+  await page.keyboard.press('3');
+  // Salary is left for a form, as everywhere else was.
+  await expect(question(page, 'What salary are you after?')).toBeFocused();
+  await page.getByRole('button', { name: 'Ask me when it comes up' }).click();
+  for (const [asked, key] of [
+    ['How do you describe your gender?', '4'],
+    ['Which of these describe you?', '8'],
+    ['Do you have a disability?', '2'],
+    ['Are you a veteran?', '2'],
+    [MORE, '2'],
+  ] as const) {
+    await expect(question(page, asked)).toBeFocused();
+    await page.keyboard.press(key);
+  }
+  const card = page.getByRole('region', { name: 'That’s all of them.' });
+  // Ten saved, six of them "prefer not to say" (gender, ethnicity and the four), and two left.
+  const counts = [/10 answers saved$/, /6 kept private$/, /2 left for a form to ask$/];
+  await expect(card.getByRole('listitem')).toHaveText(counts);
+  // The stamp lands beside the card's heading, as practice done's does on its picture.
+  const stamps = () =>
+    page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((each) => each instanceof CSSAnimation && each.animationName.includes('_stamp_'))
+          .length,
+    );
+  expect(await stamps()).toBe(1);
+
+  // Come back to later, the step is an edit page: its counts as they were, and no stamp.
+  await page.reload();
+  await expect(card.getByRole('listitem')).toHaveText(counts);
+  expect(await stamps()).toBe(0);
+  // On a phone the three stay in one row, their words wrapping under them, so the way on is near.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tops = await card
+    .getByRole('listitem')
+    .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+});
+
 test('a saved answer can be changed: its card comes back saying what was said, and the new one replaces it', async ({
   page,
   extensionId,
