@@ -17,6 +17,7 @@ import { JobSaved } from './panel/JobSaved';
 import type { HandSentsBeside } from './panel/hand-sent';
 import type { MenuSavesBeside } from './panel/menu-saves';
 import type { AddingPeople } from './panel/adding-people';
+import type { LinkedInUse } from './panel/linkedin-use';
 import type { Saving } from './panel/saving';
 import { SaveJobOffer } from './panel/SaveJobOffer';
 import { useHandSent } from './panel/use-hand-sent';
@@ -46,6 +47,7 @@ export function SidePanel({
   onAllowMicrophone,
   saving,
   people,
+  linkedIn,
   menu,
   handSent,
 }: {
@@ -73,6 +75,8 @@ export function SidePanel({
   saving?: Saving;
   /** Adding someone whose LinkedIn page is open beside the panel to an application (SPEC 4.10). */
   people?: AddingPeople;
+  /** Whether they've used the LinkedIn states, which then don't explain themselves. */
+  linkedIn?: LinkedInUse;
   /** The page menu's presses of "Save this job to fillfree", as the panel shows them (SPEC 4.11). */
   menu?: MenuSavesBeside;
   /** Applications the person just sent by hand on the boards' pages, as the panel says them. */
@@ -210,6 +214,7 @@ export function SidePanel({
             saving={saving}
             people={people}
             speech={speech}
+            linkedIn={linkedIn}
             onRead={() => void application.readHere()}
           />
         )}

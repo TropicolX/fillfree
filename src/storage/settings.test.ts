@@ -64,6 +64,7 @@ describe('SettingsRepository', () => {
       aiLimits: {},
       chatGptPlanNoticeShown: false,
       asksShown: [],
+      linkedInUsed: [],
       resumeImport: null,
       profileInUse: null,
       resumeText: null,

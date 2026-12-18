@@ -11,6 +11,7 @@ import tap from '../../ui/components/tap-card.module.css';
 import styles from './add-person.module.css';
 import { isContactOn, type AddingPeople, type PersonToAdd, type ToAddTo } from './adding-people';
 import { KeptTick, OpenIt } from './JobSaved';
+import { useExplained, type LinkedInUse } from './linkedin-use';
 import saving from './saving.module.css';
 
 const ASK =
@@ -44,12 +45,16 @@ export function AddPerson({
   tabId,
   people,
   site,
+  linkedIn,
 }: {
   tabId: number;
   people: AddingPeople;
   /** The site the page is on, as a report names it. */
   site: SiteName;
+  /** Whether they've added someone before, after which the state doesn't explain itself. */
+  linkedIn?: LinkedInUse | undefined;
 }) {
+  const explained = useExplained(linkedIn, 'person');
   // Whether there's an application to add them to: offered from the start, the press asking
   // again, so a failed look never hides it.
   const [any, setAny] = useState(true);
@@ -88,6 +93,7 @@ export function AddPerson({
     setStep({ is: 'card', ...now, adding: true });
     void people.add(card.chosen, { person: card.person, address: card.address }).then((added) => {
       if (added.is === 'added') {
+        explained.used();
         setStep({ is: 'added', them: card, to: card.chosen });
         return;
       }
@@ -126,6 +132,8 @@ export function AddPerson({
   }
   if (step.is === 'added') return <PersonAdded them={step.them} to={step.to} onDone={back} />;
   const reading = step.is === 'reading';
+  // Until it's known whether they've added someone, nothing: the sentence would show and then go.
+  if (explained.explain === undefined) return null;
   return (
     <EmptyState
       title={
@@ -156,7 +164,8 @@ export function AddPerson({
       }
       focus={step.is === 'offered' && step.back === true}
     >
-      {any ? ASK : NONE}
+      {/* With nothing to add them to, it says why, however often they've been here. */}
+      {any ? (explained.explain ? ASK : undefined) : NONE}
     </EmptyState>
   );
 }

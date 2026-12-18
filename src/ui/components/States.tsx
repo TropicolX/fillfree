@@ -29,8 +29,11 @@ export function EmptyState({
 }: {
   /** One lowercase line, with exactly one word on a `<Highlighter size="title">`. */
   title: ReactNode;
-  /** One sentence: what will be here, and how it gets here. */
-  children: ReactNode;
+  /**
+   * One sentence: what will be here, and how it gets here. Left out where the person knows it
+   * already, as the panel's LinkedIn states once they've been used.
+   */
+  children?: ReactNode;
   /** The one thing to do next. */
   action?: Action | Way;
   /** Under it, a quieter way on where there's one, and what's said about it. */
@@ -56,7 +59,7 @@ export function EmptyState({
       >
         {title}
       </h2>
-      <p className={styles['emptyText']}>{children}</p>
+      {children !== undefined && <p className={styles['emptyText']}>{children}</p>}
       {action !== undefined &&
         ('href' in action ? (
           <ButtonLink variant="cta" href={action.href}>

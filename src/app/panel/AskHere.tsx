@@ -7,6 +7,7 @@ import type { Speech } from '../../ui/components/SayIt';
 import { AddPerson } from './AddPerson';
 import type { AddingPeople } from './adding-people';
 import { JobSaved } from './JobSaved';
+import { useExplained, type LinkedInUse } from './linkedin-use';
 import type { Saving } from './saving';
 import { SaveJobOffer } from './SaveJobOffer';
 import { useSaveJob } from './use-save-job';
@@ -30,6 +31,7 @@ export function AskHere({
   saving,
   people,
   speech,
+  linkedIn,
   onRead,
 }: {
   tabId: number;
@@ -41,13 +43,24 @@ export function AskHere({
   people?: AddingPeople | undefined;
   /** The browser's recognition, where it would hear, for a saved job's line. */
   speech?: Speech | undefined;
+  /** Whether they've used these states before, which then don't explain themselves. */
+  linkedIn?: LinkedInUse | undefined;
   onRead: () => void;
 }) {
   const job = linkedInJobAddress(page);
   const profile = linkedInPersonAddress(page);
   const save = useSaveJob(saving, job === undefined ? undefined : { tabId, address: job });
+  const explained = useExplained(linkedIn, 'job', page);
   if (profile !== undefined && people !== undefined) {
-    return <AddPerson key={profile} tabId={tabId} people={people} site={siteNamed(page)} />;
+    return (
+      <AddPerson
+        key={profile}
+        tabId={tabId}
+        people={people}
+        site={siteNamed(page)}
+        linkedIn={linkedIn}
+      />
+    );
   }
   if (save.pressed.is === 'saved') {
     return (
@@ -57,6 +70,8 @@ export function AskHere({
   // Offered from the start, as most jobs aren't kept: "In your applications" comes in its place
   // once the job is found kept.
   const offered = save.offered && !save.kept;
+  // Until it's known whether they've used it, nothing: the sentence would show and then go.
+  if (explained.explain === undefined) return null;
   return (
     <EmptyState
       title={
@@ -64,10 +79,28 @@ export function AskHere({
           on LinkedIn, you <Highlighter size="title">start</Highlighter> it.
         </>
       }
-      action={{ label: 'Read this form', onPress: onRead }}
-      after={<SaveJobOffer save={save} surface="brand" site={siteNamed(page)} />}
+      action={{
+        label: 'Read this form',
+        onPress: () => {
+          explained.used();
+          onRead();
+        },
+      }}
+      after={
+        <SaveJobOffer
+          save={{
+            ...save,
+            save: () => {
+              explained.used();
+              save.save();
+            },
+          }}
+          surface="brand"
+          site={siteNamed(page)}
+        />
+      }
     >
-      {offered ? OR_SAVE : ASK}
+      {explained.explain ? (offered ? OR_SAVE : ASK) : undefined}
     </EmptyState>
   );
 }

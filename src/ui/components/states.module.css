@@ -33,8 +33,9 @@
   overflow-wrap: anywhere;
 }
 
-/* A little more room before the pill, when there is one. */
-.emptyText:not(:last-child) {
+/* A little more room before the pill, when there is one, after the sentence or, with none, the line. */
+.emptyText:not(:last-child),
+.emptyTitle:not(:last-child, :has(+ .emptyText)) {
   margin-bottom: var(--space-2);
 }
 
