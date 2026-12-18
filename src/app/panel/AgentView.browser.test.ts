@@ -120,6 +120,20 @@ describe('the agent’s run in the side panel', () => {
     expect(eyebrow.left).toBe(title.left);
   });
 
+  it('names the job, its company over it and not in it again, as the form’s view does', async () => {
+    show({
+      title: 'Job Application for Harbour Pilot at Practice Studio',
+      company: 'Practice Studio',
+      state: { is: 'working', lines: [] },
+    });
+
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(page.getByRole('heading', { level: 1 }).element().textContent).toBe('Harbour Pilot');
+    await expect
+      .element(page.getByText('Applying\u00a0· Practice Studio', { exact: true }))
+      .toBeVisible();
+  });
+
   it('once over: how it ended, focus on the application, and back to the form', async () => {
     const lines = [line('a', 'Pressed “Next”', '14:03')];
     const { pressed, draw } = show({ title: TITLE, state: { is: 'working', lines } });

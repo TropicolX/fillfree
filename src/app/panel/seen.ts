@@ -500,6 +500,11 @@ export type Seen =
       /** The job's fit score against the profile in use, where its posting gives one. */
       fit?: number;
       /**
+       * The company the application is for, by the name fillfree puts in answers here, where it's
+       * known: over the heading, and taken off the page's title under it (`jobNamed`).
+       */
+      company?: string;
+      /**
        * The answer being gone back to: its question as it was asked, and what was answered. Its
        * card is shown again in place of the next one, until it's changed or kept.
        */
