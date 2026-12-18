@@ -6,8 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { AskCard } from './AskCard';
-import { SEARCH_FIRST } from './AskSearch';
-import type { Card } from './cards';
+import { SEARCH_FIRST, type Card } from './cards';
 
 /* The card for a box that lists only what's typed into it, as a person uses it. */
 

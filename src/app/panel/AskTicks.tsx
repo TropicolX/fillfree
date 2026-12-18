@@ -5,14 +5,11 @@ import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { Checkbox } from '../../ui/components/Choice';
 import { FieldMessage } from '../../ui/components/Field';
-import type { Ask } from './cards';
+import { TICK_FIRST, type Ask } from './cards';
 import styles from './ask-card.module.css';
 
 /** The boxes a group's tick says it holds, as the page's script tells them: a line each. */
 export const tickedIn = (given: string): string[] => given.split('\n').filter(Boolean);
-
-/** Said under a group with none ticked when "Fill it in" is pressed: what the button waits for. */
-export const TICK_FIRST = 'Tick one or more first.';
 
 /** Names in a sentence: “Radar”, “Sonar” and “Paper charts”. */
 const listed = (names: readonly string[]): string =>
