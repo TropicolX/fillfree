@@ -1,4 +1,4 @@
-import { useContext, useId } from 'react';
+import { useContext, useEffect, useId, useRef } from 'react';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { NAMED_ERRORS } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
@@ -55,10 +55,15 @@ export function searchHooks(
     : [];
 }
 
+/** A no at the browser: why their site wasn't read, and how to read it. */
+export const refusedWords = (domain: string) =>
+  `You didn’t allow ${domain}, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.`;
+
 /**
  * The company's site as a source (DESIGN 6): its question, then one line while it's read, then
  * its hooks under where they're from, in the same place. The line takes the keyboard as the
- * button goes, and says each change.
+ * button goes, and says each change. A no at the browser brings the question back, with why
+ * under its button, which takes the keyboard back with it said.
  */
 function SiteSource({
   site,
@@ -88,10 +93,21 @@ function SiteSource({
   const said = useId();
   const shown = useContext(ShownAt);
   const { line, pressed } = useLineAfterPress(site.step);
+  const again = useRef<HTMLButtonElement>(null);
+  const before = useRef(site.step);
+  useEffect(() => {
+    const was = before.current;
+    before.current = site.step;
+    // Back from reading, where the keyboard went with the line: not where it's been moved since.
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (was === 'reading' && site.step === 'refused' && lost) again.current?.focus();
+  }, [site.step]);
   const { domain } = site;
 
-  if (site.step === 'ask') {
-    const { allowed } = site;
+  if (site.step === 'ask' || site.step === 'refused') {
+    // Only a site fillfree may not read yet is asked for, so a no is to that question.
+    const allowed = site.step === 'ask' && site.allowed;
+    const refused = site.step === 'refused';
     return (
       <div className={styles['source']}>
         <p id={question} className={styles['label']}>
@@ -104,8 +120,9 @@ function SiteSource({
         </p>
         <div>
           <Button
+            ref={again}
             variant="secondary"
-            aria-describedby={`${question} ${why}`}
+            aria-describedby={refused ? `${question} ${why} ${said}` : `${question} ${why}`}
             onPress={() => {
               pressed();
               onSite();
@@ -114,6 +131,11 @@ function SiteSource({
             {allowed ? 'Read it' : 'Allow'}
           </Button>
         </div>
+        {refused && (
+          <p id={said} role="status" className={styles['from']}>
+            {refusedWords(domain)}
+          </p>
+        )}
       </div>
     );
   }
@@ -123,7 +145,6 @@ function SiteSource({
       hooks.length > 0
         ? `From ${domain}.${first ? ` ${NOTE}` : ''}`
         : `Nothing more on ${domain} to tick.`,
-    refused: `fillfree didn’t read ${domain}.`,
     failed: NAMED_ERRORS.siteUnread.words(domain),
   }[site.step];
   return (

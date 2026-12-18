@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { setLogSink, type LogLevel } from '../../lib/logger';
 import { AllowHere } from './AllowHere';
 
 /* The panel beside a form on a site the person hasn't allowed fillfree on. */
@@ -23,6 +24,7 @@ const ADDRESS = 'https://careers.practice-studio.example/jobs/harbour-pilot/appl
 function shown() {
   const asked: string[] = [];
   const answers: ((allowed: boolean) => void)[] = [];
+  const fails: ((error: Error) => void)[] = [];
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -32,12 +34,15 @@ function shown() {
         address: ADDRESS,
         onAllow: (address) => {
           asked.push(address);
-          return new Promise<boolean>((answer) => answers.push(answer));
+          return new Promise<boolean>((answer, fail) => {
+            answers.push(answer);
+            fails.push(fail);
+          });
         },
       }),
     );
   });
-  return { asked, answers };
+  return { asked, answers, fails };
 }
 
 describe('the panel’s ask beside a form on a site not allowed yet', () => {
@@ -57,7 +62,7 @@ describe('the panel’s ask beside a form on a site not allowed yet', () => {
     expect(asked).toEqual([ADDRESS]);
   });
 
-  it('says so under the button where the browser’s answer is no, and the button stays', async () => {
+  it('says why nothing was read where the browser’s answer is no, and how to read it; the button stays', async () => {
     const { asked, answers } = shown();
     await userEvent.click(page.getByRole('button', { name: 'Allow this site' }));
 
@@ -65,11 +70,47 @@ describe('the panel’s ask beside a form on a site not allowed yet', () => {
 
     await expect
       .element(page.getByRole('status'))
-      .toHaveTextContent('fillfree didn’t read careers.practice-studio.example.');
+      .toHaveTextContent(
+        'You didn’t allow this site, so fillfree hasn’t read this form. To fill it, try again and say yes when your browser asks.',
+      );
     await userEvent.click(page.getByRole('button', { name: 'Allow this site' }));
     expect(asked).toEqual([ADDRESS, ADDRESS]);
     // Asked again, the last no is gone until the browser answers.
     await expect.element(page.getByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('says the browser couldn’t be asked where its ask fails, not that they said no, and logs why', async () => {
+    const lines: [LogLevel, string, unknown[]][] = [];
+    const restore = setLogSink((level, message, details) => lines.push([level, message, details]));
+    try {
+      const { fails } = shown();
+      await userEvent.click(page.getByRole('button', { name: 'Allow this site' }));
+
+      fails[0]?.(new Error('permissions.request may only be called from a user gesture.'));
+
+      await expect
+        .element(page.getByRole('status'))
+        .toHaveTextContent('fillfree couldn’t ask your browser about this site. Try again.');
+      // On the brand ground, in its lower case.
+      await expect.element(page.getByRole('region')).toMatchTextContent(/code E315 · report it/);
+      await expect
+        .element(page.getByRole('link', { name: 'report it' }))
+        .toHaveAttribute('href', '#/report?code=E315&step=form');
+      expect(lines).toEqual([
+        [
+          'warn',
+          'Side panel: the browser’s ask to allow a site failed',
+          [
+            expect.objectContaining({
+              message: 'permissions.request may only be called from a user gesture.',
+            }),
+          ],
+        ],
+      ]);
+      await expect.element(page.getByRole('button', { name: 'Allow this site' })).toBeVisible();
+    } finally {
+      restore();
+    }
   });
 
   it('says nothing more where the browser’s answer is yes', async () => {

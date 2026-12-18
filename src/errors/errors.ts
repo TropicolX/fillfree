@@ -588,6 +588,12 @@ export const ERRORS = {
       '“Add to an application” was pressed in the side panel beside someone’s LinkedIn page, and the applications to choose from couldn’t be read on this device. Nothing was kept.',
     words: 'fillfree couldn’t read your applications. Try again.',
   },
+  siteUnasked: {
+    code: 'E315',
+    cause:
+      '“Allow this site” was pressed in the side panel beside a form on a site fillfree may not use yet, and the browser’s ask failed with an error, not an answer. Nothing was read.',
+    words: 'fillfree couldn’t ask your browser about this site. Try again.',
+  },
   backupRead: {
     code: 'E401',
     cause: 'A backup chosen to restore couldn’t be read, or restoring it failed.',

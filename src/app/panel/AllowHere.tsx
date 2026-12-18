@@ -1,15 +1,22 @@
 import { useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { Failure } from '../../errors/Failure';
+import { logger } from '../../lib/logger';
 import { Highlighter } from '../../ui/components/Brand';
 import { EmptyState } from '../../ui/components/States';
 import { Address } from '../../ui/components/Whole';
 import styles from './allow-here.module.css';
 
+/** A no at the browser: why nothing was read, and how to read it. */
+export const REFUSED =
+  'You didn’t allow this site, so fillfree hasn’t read this form. To fill it, try again and say yes when your browser asks.';
+
 /**
  * The panel beside a form on a site the person hasn't allowed fillfree on, as the press of
  * fillfree's icon shows it (DESIGN, "The panel beside a form on a site fillfree may not use yet"):
  * it asks to be allowed there. "Allow this site" asks the browser within the press, and a yes
- * reads the form as beside any allowed site. A no is said under the button, which stays, as
- * asking again is theirs to do.
+ * reads the form as beside any allowed site. A no is said under the button, with what it means and
+ * how to go on; the button stays, as asking again is theirs to do.
  */
 export function AllowHere({
   address,
@@ -21,7 +28,8 @@ export function AllowHere({
   onAllow: (address: string) => Promise<boolean>;
 }) {
   const site = new URL(address).host;
-  const [refused, setRefused] = useState(false);
+  // A no is theirs, said as such; a failed ask is fillfree's, said with its code.
+  const [answer, setAnswer] = useState<'refused' | 'unasked'>();
   return (
     <EmptyState
       title={
@@ -32,22 +40,31 @@ export function AllowHere({
       action={{
         label: 'Allow this site',
         onPress: () => {
-          setRefused(false);
+          setAnswer(undefined);
           void onAllow(address).then(
             (allowed) => {
-              if (!allowed) setRefused(true);
+              if (!allowed) setAnswer('refused');
             },
-            () => {
-              setRefused(true);
+            (error: unknown) => {
+              logger.warn('Side panel: the browser’s ask to allow a site failed', error);
+              setAnswer('unasked');
             },
           );
         },
       }}
       after={
-        refused ? (
+        answer === 'refused' ? (
           <p role="status" className={styles['refused']}>
-            {`fillfree didn’t read ${site}.`}
+            {REFUSED}
           </p>
+        ) : answer === 'unasked' ? (
+          <Failure
+            error={ERRORS.siteUnasked}
+            role="status"
+            className={styles['refused']}
+            lowercase
+            step="form"
+          />
         ) : undefined
       }
     >

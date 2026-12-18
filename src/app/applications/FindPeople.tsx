@@ -44,6 +44,10 @@ type Look =
   | { step: 'refused' }
   | { step: 'failed' };
 
+/** A no at the browser: why the site wasn't read, and how to read it. */
+const refusedWords = (domain: string) =>
+  `You didn’t allow ${domain}, so fillfree hasn’t read it. To look there, try again and say yes when your browser asks.`;
+
 /** What the site's line says, by where looking stands, with how many it offers. */
 function siteLine(look: Look, domain: string, offered: number): string | undefined {
   switch (look.step) {
@@ -53,7 +57,7 @@ function siteLine(look: Look, domain: string, offered: number): string | undefin
       if (look.people.length === 0) return `No one who hires is named on ${domain}.`;
       return offered === 0 ? `No one else on ${domain} to add.` : `On ${domain}`;
     case 'refused':
-      return `fillfree didn’t read ${domain}.`;
+      return refusedWords(domain);
     case 'idle':
     case 'failed':
       return undefined;
@@ -158,7 +162,7 @@ export function FindPeople({
       if (!result.read) {
         follow.current = (part) => part.querySelector<HTMLElement>('[data-site-look]');
         setLooked({ step: result.refused ? 'refused' : 'failed' });
-        setSaid(result.refused ? `fillfree didn’t read ${at.domain}.` : '');
+        setSaid(result.refused ? refusedWords(at.domain) : '');
         return;
       }
       const count = result.people.length;

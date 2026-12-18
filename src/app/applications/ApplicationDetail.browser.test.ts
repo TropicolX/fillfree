@@ -850,14 +850,15 @@ describe('who an application’s posting names', () => {
       expect(spoken(find)()).toBe(none);
     });
 
-    it('gives the button back where the browser wasn’t let read the site', async () => {
+    it('gives the button back where the browser wasn’t let read the site, with why and how to read it', async () => {
       const { look, answer } = answered();
       const { find } = showPilot({ found: [], site: SITE, look });
 
       await find.getByRole('button', { name: looks }).click();
       answer({ read: false, refused: true });
 
-      const unread = 'fillfree didn’t read brightwater.example.';
+      const unread =
+        'You didn’t allow brightwater.example, so fillfree hasn’t read it. To look there, try again and say yes when your browser asks.';
       await expect.poll(onScreen(find, unread)).toBe(1);
       expect(spoken(find)()).toBe(unread);
       await expect.element(find.getByRole('button', { name: looks })).toHaveFocus();

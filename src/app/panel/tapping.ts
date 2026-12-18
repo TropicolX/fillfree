@@ -511,7 +511,8 @@ export function tapping(
     /**
      * The why card's press on its company's site: read once, the browser asked first where it
      * hasn't let fillfree yet, before anything is awaited, as a browser asks only while it
-     * handles the press (`createSiteAccess`). Its hooks come under the posting's.
+     * handles the press (`createSiteAccess`); asked again after a no. Its hooks come under the
+     * posting's.
      */
     readSite: (): void => {
       const now = shown();
@@ -519,7 +520,8 @@ export function tapping(
       if (now === undefined || site === undefined || address === undefined) return;
       const at = slot(address);
       const step = sites.get(at);
-      if (step?.step !== 'ask') return;
+      // Asked again after a no at the browser, as the question stays.
+      if (step?.step !== 'ask' && step?.step !== 'refused') return;
       const { domain } = step;
       const read = site.read(address, applicationAt(address, now.seen.title));
       siteNow(address, at, { domain, step: 'reading' });
