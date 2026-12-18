@@ -183,6 +183,7 @@ const EXEMPT: Record<string, string> = {
   '--site-edge': 'the practice form is told apart by its fill and named by its title',
   '--attention-border': 'under 3:1 in light, where the card is known by its fill and its title',
   '--upcoming-segment': 'progress always says its state in words',
+  '--ready-segment': 'progress always says its state in words, the count in the line over it',
   '--upcoming-ring': 'every step says its state in words',
   '--disabled-edge': 'an unavailable button shows no edge in dark: it reads by its fill and words',
   '--panel-edge': 'panels are told apart by their fill',

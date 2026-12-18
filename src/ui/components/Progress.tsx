@@ -84,23 +84,54 @@ export function Progress({
   );
 }
 
+/** How much of a segment's step is done, and how much more is ready to be: shares, 0 to 1. */
+export interface Share {
+  done: number;
+  ready: number;
+}
+
+/** A share as a segment draws it: a layer from the left, as wide as its share. */
+const layer = (className: string | undefined, share: number) => (
+  <span
+    className={`${styles['share'] ?? ''} ${className ?? ''}`}
+    style={{ '--share': String(Math.min(1, Math.max(0, share))) } as CSSProperties}
+  />
+);
+
 /**
  * The segments alone, for a bar that says where things stand in words beside them. `filling` is a
  * done segment whose step has just finished: it fills from the left over the current look it had
- * (SPEC 4.1's medium moment).
+ * (SPEC 4.1's medium moment). With `shares`, each segment shows how much of its step is done, and
+ * how much more is ready to be, from the left over its own look.
  */
-export function Segments({ states, filling }: { states: readonly StepState[]; filling?: number }) {
+export function Segments({
+  states,
+  filling,
+  shares,
+}: {
+  states: readonly StepState[];
+  filling?: number;
+  shares?: readonly Share[];
+}) {
   return (
     <div className={styles['segments']} aria-hidden="true">
-      {states.map((state, index) =>
-        index === filling ? (
+      {states.map((state, index) => {
+        const share = shares?.[index];
+        return index === filling ? (
           <span key={index} className={styles['segment']} data-state={state} data-filling="">
             <span className={`${styles['fill'] ?? ''} ${moment['fill'] ?? ''}`} />
           </span>
         ) : (
-          <span key={index} className={styles['segment']} data-state={state} />
-        ),
-      )}
+          <span key={index} className={styles['segment']} data-state={state}>
+            {share !== undefined && (
+              <>
+                {layer(styles['shareReady'], share.done + share.ready)}
+                {layer(styles['shareDone'], share.done)}
+              </>
+            )}
+          </span>
+        );
+      })}
     </div>
   );
 }

@@ -85,6 +85,7 @@
 
 .segment {
   position: relative;
+  overflow: hidden;
   height: var(--segment-height);
   border-radius: var(--radius-pill);
   background: var(--upcoming-segment);
@@ -96,7 +97,33 @@
 
 .segment[data-state='current'] {
   background: var(--highlighter);
+}
+
+/* The current segment's ring, over the shares inside it. */
+.segment[data-state='current']::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
+  content: '';
+}
+
+/* A share of the segment's step, from the left: what's done, over what's ready to be. It grows
+   as the run fills. */
+.share {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  transition: transform var(--moment-segment) var(--ease-out);
+}
+
+.shareReady {
+  background: var(--ready-segment);
+}
+
+.shareDone {
+  background: var(--done);
 }
 
 /* A segment's step just finished: the done colour sweeps in over the current look it had. */

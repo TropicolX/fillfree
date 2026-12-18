@@ -226,8 +226,14 @@ function Run({
   const card = asks ? (again ?? cardNow(steps, aside, { resumeKept, kept, typed })) : undefined;
   const asked =
     again === undefined ? steps.find((step) => step.field.id === card?.id) : changing?.step;
-  // The steps mark where the card asks, once it does.
-  const sections = sectionsOf(steps, phaseOf(run), asked?.topic);
+  // The steps mark where the card asks, once it does. Before a run, or after a stop, the bar shows
+  // what one will fill, as "What goes in" lists it.
+  const sections = sectionsOf(
+    steps,
+    phaseOf(run),
+    asked?.topic,
+    new Set(run.state === 'ready' || run.state === 'stopped' ? proposed.map(({ id }) => id) : []),
+  );
   // The question that gets the story card asks for a story first (SPEC 4.14). Once it's closed,
   // the question's own card offers what they told it, to use or change.
   const forStory = again === undefined && card !== undefined && story?.id === card.id;
@@ -338,7 +344,7 @@ function Run({
               status line about it): not for a form fillfree has nothing to put in. */}
           {run.state !== 'empty' && run.state !== 'nothing' && (
             <div className={styles['progress']}>
-              <Segments states={sections.map(({ state }) => state)} />
+              <Segments states={sections.map(({ state }) => state)} shares={sections} />
               <Steps steps={sections} pop label="The form’s sections" />
             </div>
           )}
