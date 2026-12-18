@@ -1,11 +1,14 @@
 /* "Answer once" (SPEC 4.1, step 5), as the onboarding reference lays it out: the saved answers in a
    column beside one question's card. Every value comes from tokens.css. */
 
+/* Reversed, a line starts at the right; the column, shown on its own while the card's answers are
+   read, packs to the left, where it stays once the card comes in beside it. */
 .columns {
   display: flex;
   flex-flow: row-reverse wrap;
   gap: var(--space-6);
   align-items: flex-start;
+  justify-content: flex-end;
 }
 
 /* Beside the card, on its left, the column keeps its own width. Once the two can't sit side by
