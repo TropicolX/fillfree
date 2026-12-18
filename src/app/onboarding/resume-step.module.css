@@ -286,49 +286,6 @@
   width: 100%;
 }
 
-/* Read on this visit: each box's words come in at once on the highlighter that ran over its bar,
-   in its ink, and it wipes off them to the right, a box at a time, as a fix's highlight does on
-   the profile. One box draws both, the ink clipped to the letters over the yellow, their edge at
-   one place, so each letter takes the text's colour as the yellow leaves it, in dark too. With
-   reduced motion, or the system's colours forced, the words are simply there. */
-@property --resume-wiped {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: 100%;
-}
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .landing {
-    margin: calc(var(--space-0-5) * -1) calc(var(--space-1) * -1);
-    padding: var(--space-0-5) var(--space-1);
-    border-radius: var(--radius-mark);
-    background-image:
-      linear-gradient(
-        to right,
-        var(--panel-text) var(--resume-wiped),
-        var(--on-highlighter) var(--resume-wiped)
-      ),
-      linear-gradient(var(--highlighter), var(--highlighter));
-    background-clip: text, padding-box;
-    background-position:
-      0 0,
-      right;
-    background-size:
-      100% 100%,
-      calc(100% - var(--resume-wiped)) 100%;
-    background-repeat: no-repeat;
-    -webkit-text-fill-color: transparent;
-    animation: landed var(--moment-wipe) var(--ease-in-out) calc(var(--moment-in) + var(--at, 0s))
-      both;
-  }
-}
-
-@keyframes landed {
-  from {
-    --resume-wiped: 0%;
-  }
-}
-
 /* Too narrow for the fields beside the file: they take the box's width, over it. */
 @media (width <= 600px) {
   .found {

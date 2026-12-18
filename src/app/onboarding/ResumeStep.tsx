@@ -4,6 +4,7 @@ import type { ResumeSummary } from '../../resume/summary';
 import { Button } from '../../ui/components/Button';
 import { ErrorCode } from '../../errors/Failure';
 import { at } from '../../ui/components/moment';
+import landing from '../../ui/components/landing.module.css';
 import moment from '../../ui/components/moment.module.css';
 import { useEnterToContinue } from './enter';
 import { foundAny, type Found } from './found';
@@ -252,7 +253,7 @@ function ProfileFields({ state }: { state: ResumeState }) {
                   readHere
                     ? found[index] === undefined
                       ? ''
-                      : (styles['landing'] ?? '')
+                      : (landing['landing'] ?? '')
                     : (moment['in'] ?? '')
                 }`}
                 {...at(stagger)}
