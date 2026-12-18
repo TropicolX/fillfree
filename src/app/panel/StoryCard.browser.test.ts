@@ -247,18 +247,30 @@ describe('the story card', () => {
       .elements();
     expect(items).toHaveLength(4);
     const marks = items.map((item) => item.querySelector('[aria-hidden="true"]'));
-    // A check by the piece it has; an empty ring, in its label's colour, by each it lacks.
+    // A check on a done disc by the piece it has; by each it lacks, nothing: no ring that reads
+    // as a choice to tap.
     expect(marks.map((mark) => mark?.querySelector('svg') != null)).toEqual([
       true,
       false,
       false,
       false,
     ]);
+    // The done colour as the page computes it.
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--done)';
+    document.body.append(probe);
+    const done = getComputedStyle(probe).color;
+    probe.remove();
     for (const [index, mark] of marks.entries()) {
-      if (index === 0 || mark == null) continue;
-      const ring = getComputedStyle(mark);
-      expect(ring.borderTopColor).toBe(getComputedStyle(items[index] as Element).color);
-      expect(parseFloat(ring.borderTopWidth)).toBeGreaterThan(0);
+      if (mark == null) continue;
+      const drawn = getComputedStyle(mark);
+      if (index === 0) {
+        expect(drawn.backgroundColor).toBe(done);
+        continue;
+      }
+      expect(drawn.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      // No border, not a clear one, which forced colours would draw.
+      expect(drawn.borderTopStyle).toBe('none');
     }
     // Two rows of two.
     const [first, second, third, fourth] = items.map((item) => item.getBoundingClientRect());
