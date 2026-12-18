@@ -302,7 +302,9 @@ export function StoryCard({
           <StoryCheck words={storyFields(story).words} hear={hear} story={story} onDone={onward} />
         )}
       </div>
-      <span className={styles['skip']}>
+      {/* Its ways out on one row, wrapping where the card is narrow: each a link, so the row stays
+          quiet under the step's own answers. */}
+      <div className={styles['ways']}>
         <Button
           variant="link"
           onPress={() => {
@@ -315,9 +317,7 @@ export function StoryCard({
         >
           {inside === undefined ? 'Skip' : 'Skip this step'}
         </Button>
-      </span>
-      {onType !== undefined && (
-        <span className={styles['skip']}>
+        {onType !== undefined && (
           <Button
             variant="link"
             onPress={() => {
@@ -336,15 +336,13 @@ export function StoryCard({
           >
             {inside?.leave ?? 'I’ll type it myself'}
           </Button>
-        </span>
-      )}
-      {onNotAsked !== undefined && (
-        <span className={styles['skip']}>
+        )}
+        {onNotAsked !== undefined && (
           <Button variant="link" onPress={onNotAsked}>
             Don’t ask me this kind again
           </Button>
-        </span>
-      )}
+        )}
+      </div>
     </Frame>
   );
 }

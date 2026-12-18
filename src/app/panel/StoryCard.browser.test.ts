@@ -354,6 +354,28 @@ describe('the story card', () => {
     expect(document.body.textContent).not.toContain('Don’t ask me this kind again');
   });
 
+  it('puts its ways out on one row, the last wrapping under the others where the card is narrow', async () => {
+    show(undefined, undefined, () => undefined);
+    const card = document.body.firstElementChild as HTMLElement;
+    const way = (name: string) => page.getByRole('button', { name, exact: true }).element();
+    const tops = () =>
+      ['Skip', 'I’ll type it myself', 'Don’t ask me this kind again'].map((name) =>
+        Math.round(way(name).getBoundingClientRect().top),
+      );
+    await expect.element(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+
+    // The panel at 480px, between its gutters: one row.
+    card.style.width = '448px';
+    const [skip = 0, type, ask] = tops();
+    expect([type, ask]).toEqual([skip, skip]);
+
+    // At 320px: the first two still side by side, the third under them, a target's height down.
+    card.style.width = '288px';
+    const [narrowSkip = 0, narrowType, narrowAsk = 0] = tops();
+    expect(narrowType).toBe(narrowSkip);
+    expect(narrowAsk - narrowSkip).toBe(way('Skip').getBoundingClientRect().height);
+  });
+
   it('asks no one who someone is where there’s no AI to hear the story', async () => {
     const { kept } = show();
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));

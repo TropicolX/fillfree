@@ -1,5 +1,5 @@
 /* The story card's own parts (DESIGN 6), inside the "one for you" card: one step at a time, its
-   prompt, its answers, and "Skip" at the foot. */
+   prompt, its answers, and its ways out at the foot. */
 
 .step {
   display: flex;
@@ -46,8 +46,14 @@
   color: var(--panel-muted);
 }
 
-.skip {
-  align-self: flex-start;
+/* The card's ways out ("Skip", "I'll type it myself", "Don't ask me this kind again") on one row,
+   as links beside each other are elsewhere, wrapping where the card is narrow. Each is a whole
+   target tall, so a wrapped row needs no gap of its own. */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  align-items: center;
 }
 
 /* Drawn inside another card (the queue's step before it starts): laid out as the card is, with
