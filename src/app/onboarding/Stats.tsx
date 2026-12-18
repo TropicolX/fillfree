@@ -8,22 +8,27 @@ export function Stats({ className, ...list }: HTMLAttributes<HTMLUListElement>) 
   return <ul className={`${styles['stats'] ?? ''} ${className ?? ''}`} {...list} />;
 }
 
-/** One of a step's numbers, rolling up, with the words that read on from it. */
+/**
+ * One of a step's numbers, rolling up, with the words that read on from it; with `play` off, it
+ * stands at its count from the start.
+ */
 export function Stat({
   count,
   words,
   startAt,
+  play = true,
 }: {
   count: number;
   words: (count: number) => string;
   startAt: Stagger;
+  play?: boolean;
 }) {
   return (
     <li className={styles['stat']}>
       {/* The number rolls up and its words follow the number shown ("1 field", then "2 fields");
           unseen in the same place, the words it ends on keep their room, so the line under it
           never rewraps. Screen readers hear it once, with its words. */}
-      <CountUp to={count} play startAt={startAt} quick>
+      <CountUp to={count} play={play} startAt={startAt} quick>
         {(shown, number) => (
           <>
             <span aria-hidden="true" className={styles['number']}>

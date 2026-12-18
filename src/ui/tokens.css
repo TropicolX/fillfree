@@ -225,6 +225,9 @@
   --target: 44px;
   --stamp-size: 112px; /* added: practice done's stamp, its sheet's eyebrow one line beside it */
   --stamp-size-panel: 40px; /* added: the side panel's finish, beside its status line */
+  --stamp-size-card: 64px; /* added: "answer once" finished, beside its card's heading */
+  --stat-min: 160px; /* added: a step's number's narrowest column, as practice done sets it */
+  --stat-min-card: 64px; /* added: in "answer once"'s card, so three stay in a row on a phone */
   --target-inner: 36px; /* a button inside a 44px field, whose box is the target */
   --button-primary-height: 52px;
   --cta-height: 56px;
@@ -339,6 +342,7 @@
   --radius-panel: 24px;
   --radius-stamp: 26px; /* added: practice done's stamp, its reference's corners in proportion */
   --radius-stamp-panel: 10px; /* added: the panel's stamp, its corners in proportion */
+  --radius-stamp-card: 15px; /* added: "answer once"'s stamp, its corners in proportion */
   --radius-input: 12px;
   --radius-item: 10px; /* a menu item: the card's 16px less the menu's 6px padding */
   --radius-checkbox: 6px;

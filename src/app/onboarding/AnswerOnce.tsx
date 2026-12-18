@@ -22,6 +22,7 @@ import { StepPage } from './StepPage';
 import { elsewhereNote, startRows } from './work-rights';
 import { WorkRights } from './WorkRights';
 import { AnswerCard, choicesOf } from './AnswerCard';
+import { AnswersDone } from './AnswersDone';
 import { GroupsCard } from './GroupsCard';
 import { MoreCard } from './MoreCard';
 import { labelOf, SavedAnswers } from './SavedAnswers';
@@ -231,16 +232,16 @@ export function AnswerOnce({
   // Once what's saved has been read: with nothing left open, the step is finished, on this visit
   // if a question was open on it.
   const read = saved !== undefined && later !== undefined && workIn !== undefined;
-  const wasOpen = useRef(false);
+  // Whether a question was open on this visit: then the step finishes on it, and its end plays.
+  const [openHere, setOpenHere] = useState(false);
+  if (read && stillOpen && !openHere) setOpenHere(true);
   const finished = useRef(onFinished);
   useEffect(() => {
     finished.current = onFinished;
   });
   useEffect(() => {
-    if (!read) return;
-    if (stillOpen) wasOpen.current = true;
-    else finished.current(wasOpen.current);
-  }, [read, stillOpen]);
+    if (read && !stillOpen) finished.current(openHere);
+  }, [read, stillOpen, openHere]);
   const next = onWork
     ? undefined
     : again === undefined
@@ -251,6 +252,11 @@ export function AnswerOnce({
   // of them.
   const asOne = moreAsOne({ saved: saved ?? [], later: later ?? [] }, opened);
   const onMore = again === undefined && asOne && next !== undefined && MORE.includes(next.topic);
+  // The step's end plays once a visit: left to change an answer and come back to, it stands.
+  const atEnd = !onWork && next === undefined;
+  const [end, setEnd] = useState<'to come' | 'shown' | 'over'>('to come');
+  if (openHere && atEnd && end === 'to come') setEnd('shown');
+  if (!atEnd && end === 'shown') setEnd('over');
   /** What they said to a question, shown on its card while they change it, chosen and in words. */
   const currentOf = (key: string) => {
     const before = saved?.find((each) => standingKey(each) === key);
@@ -270,6 +276,11 @@ export function AnswerOnce({
   // count never changes its total as they're answered ("0 of 10" read wrong against "13 of 13").
   const total = (workIn === null ? 1 : listed.length) + questions.length;
   const count = `${String(shown.length)} of ${String(total)}`;
+  // At the step's end: how many of the answers saved prefer not to say, and how many questions are
+  // left for a form to ask, where they can work as one.
+  const kept = shown.filter(({ choice }) => choice === 'not-say').length;
+  const leftForForm =
+    (workIn === null && left('work') ? 1 : 0) + questions.filter(({ key }) => left(key)).length;
   // What's still to come on this step, under what's saved: the card asking now first. A question
   // left for a form is done with here, so it isn't one of them. It waits, as the card does, for
   // what was saved, what was left and where they can work, each read on its own.
@@ -580,15 +591,14 @@ export function AnswerOnce({
                     laterWords={again === 'work' ? 'Keep my answer' : undefined}
                   />
                 ) : next === undefined ? (
-                  <>
-                    <h2
-                      id="the-question"
-                      ref={question}
-                      tabIndex={-1}
-                      className={styles['question']}
-                    >
-                      That’s all of them.
-                    </h2>
+                  <AnswersDone
+                    heading={question}
+                    saved={shown.length}
+                    kept={kept}
+                    left={leftForForm}
+                    finishedHere={openHere && end !== 'over'}
+                    landing={landed !== undefined}
+                  >
                     {/* The step's main action, where the eye is once every question is done. */}
                     <div>
                       <Button
@@ -600,7 +610,7 @@ export function AnswerOnce({
                         {continueWords}
                       </Button>
                     </div>
-                  </>
+                  </AnswersDone>
                 ) : onMore ? (
                   <MoreCard
                     question={question}
