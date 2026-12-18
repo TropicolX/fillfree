@@ -435,7 +435,7 @@ async function linkedInFilled({ context, page, extensionId, openRouter, ai }: Ru
     await expect(status).toHaveText(ready);
   };
   await job.getByRole('button', { name: 'Easy Apply' }).click();
-  await panel.getByRole('button', { name: 'Read this form' }).click();
+  await panel.getByRole('button', { name: 'Read Easy Apply' }).click();
 
   // Contact info: the account filled the name and the email.
   await expect(status).toHaveText('Ready to fill 2 of 5 fields.');

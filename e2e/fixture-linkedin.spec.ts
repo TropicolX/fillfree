@@ -69,10 +69,10 @@ test.describe('fillfree on the LinkedIn stand-in', () => {
     const { panel, job } = await panelBeside(context, extensionId, LINKEDIN);
 
     // SPEC 2.4: on LinkedIn the person starts it, a page at a time.
-    await expect(panel.getByRole('button', { name: 'Read this form' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
     await job.getByRole('button', { name: 'Easy Apply' }).click();
     await expect(runStatus(panel)).toHaveCount(0);
-    await panel.getByRole('button', { name: 'Read this form' }).click();
+    await panel.getByRole('button', { name: 'Read Easy Apply' }).click();
 
     // The account filled the name and the email; the phone and its country code are the
     // profile's.
@@ -104,6 +104,24 @@ test.describe('fillfree on the LinkedIn stand-in', () => {
     // SPEC 2.6: nothing of fillfree's in the page but the field it filled, and nothing sent.
     expect(await job.evaluate(findTraces)).toEqual([]);
     expect((await siteSaw(job)).submissions).toBe(0);
+  });
+
+  test('from the side panel, pressed before Easy Apply is open: says to open it, then read it, with the same button', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+    const { panel } = await panelBeside(context, extensionId, LINKEDIN);
+
+    await panel.getByRole('button', { name: 'Read Easy Apply' }).click();
+
+    await expect(
+      panel.getByRole('status').filter({ hasText: 'Easy Apply isn’t open yet.' }),
+    ).toHaveText('Easy Apply isn’t open yet. Open it, then read it here.');
+    await expect(panel.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Read the page again' })).toHaveCount(0);
   });
 });
 
@@ -241,7 +259,7 @@ test.describe('what LinkedIn’s page sees of fillfree', () => {
     await expect(job.getByLabel('Mobile phone number')).toBeVisible();
     expect(await changes(job)).toEqual(opening);
 
-    await panel.getByRole('button', { name: 'Read this form' }).click();
+    await panel.getByRole('button', { name: 'Read Easy Apply' }).click();
     await expect(runStatus(panel)).toHaveText('Ready to fill 2 of 5 fields.');
     expect(await changes(job)).toEqual([]);
     const unfilled = await values(job);

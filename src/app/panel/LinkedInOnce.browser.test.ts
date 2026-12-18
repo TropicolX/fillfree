@@ -135,7 +135,7 @@ describe('the panel’s LinkedIn states, once used', () => {
       .element(state())
       .toMatchTextContent(/fillfree reads a page here only when you ask/);
 
-    await userEvent.click(page.getByRole('button', { name: 'Read this form' }));
+    await userEvent.click(page.getByRole('button', { name: 'Read Easy Apply' }));
     expect([...kept]).toEqual(['job']);
     // Not under them: the sentence stays on this page.
     expect(sentence()).not.toBeNull();
@@ -154,7 +154,7 @@ describe('the panel’s LinkedIn states, once used', () => {
     // The next page's read is left waiting: the use made here is known without it.
     see({ is: 'ask', tabId: 7, page: OTHER_JOB });
     expect(sentence()).toBeNull();
-    await expect.element(page.getByRole('button', { name: 'Read this form' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
   });
 
   it('on the next job’s page after a use in another window, no sentence', async () => {
@@ -179,7 +179,7 @@ describe('the panel’s LinkedIn states, once used', () => {
   it('on a job’s page once used: the line and its buttons, no sentence', async () => {
     const { use } = useOf(['job']);
     draw(JOB_PAGE, use);
-    await expect.element(page.getByRole('button', { name: 'Read this form' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Save this job' })).toBeVisible();
     expect(sentence()).toBeNull();
     expect(state().element().textContent).not.toContain('only when you ask');
@@ -191,7 +191,7 @@ describe('the panel’s LinkedIn states, once used', () => {
     await settled();
     expect(document.body.textContent).not.toContain('on LinkedIn');
     answer();
-    await expect.element(page.getByRole('button', { name: 'Read this form' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
     expect(sentence()).toBeNull();
   });
 

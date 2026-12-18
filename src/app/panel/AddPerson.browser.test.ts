@@ -104,7 +104,7 @@ const done = () => page.getByRole('region', { name: 'Added to an application' })
 const chosen = () => card().getByRole('button', { name: /Application/ });
 
 describe('adding someone from their LinkedIn page', () => {
-  it('offers to add them in “Read this form”’s place, reading nothing until pressed', async () => {
+  it('offers to add them in “Read Easy Apply”’s place, reading nothing until pressed', async () => {
     const { people, presses } = peopleOf();
     draw(`${AMA}?trk=feed`, people);
 
@@ -330,11 +330,11 @@ describe('adding someone from their LinkedIn page', () => {
     expect(card().elements()).toHaveLength(0);
   });
 
-  it('keeps “Read this form” on a job’s page', async () => {
+  it('keeps “Read Easy Apply” on a job’s page', async () => {
     const { people } = peopleOf();
     draw('https://www.linkedin.com/jobs/view/4100000000/', people);
 
-    await expect.element(page.getByRole('button', { name: 'Read this form' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
     expect(offer().elements()).toHaveLength(0);
   });
 });
