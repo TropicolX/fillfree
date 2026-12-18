@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Step } from '../../engine/plan';
 import type { Field } from '../../page/snapshot/fields';
 import type { Assessment } from '../../questions/assessment';
-import { finishOf, leftFor, statusOf } from './run-words';
+import { finishOf, leftFor, markedOf, statusOf } from './run-words';
 
 /* What the panel says about a run, and about what the run leaves for the person. */
 
@@ -65,6 +65,25 @@ describe('a run’s state in a sentence', () => {
     ],
   ])('%o', (run, words) => {
     expect(statusOf(run)).toBe(words);
+  });
+});
+
+describe('the number a run’s line puts on the highlighter', () => {
+  it('is what one press fills, on a ready line, in the line’s own words', () => {
+    const run = { state: 'ready', fillable: 6, total: 9 } as const;
+    expect(markedOf(run)).toBe('6 of 9');
+    expect(statusOf(run)).toContain(markedOf(run));
+    expect(markedOf({ ...run, adding: { jobs: 2, schools: 0 } })).toBe('6 of 9');
+  });
+
+  it('is nothing on a line with nothing to fill, a stop, or a fill’s end', () => {
+    expect(
+      markedOf({ state: 'ready', fillable: 0, total: 3, adding: { jobs: 2, schools: 0 } }),
+    ).toBe(undefined);
+    expect(markedOf({ state: 'nothing', yours: 4 })).toBeUndefined();
+    expect(markedOf({ state: 'filling' })).toBeUndefined();
+    expect(markedOf({ state: 'stopped', filled: 3, total: 9 })).toBeUndefined();
+    expect(markedOf({ state: 'filled', filled: 6, total: 9, yours: 3 })).toBeUndefined();
   });
 });
 

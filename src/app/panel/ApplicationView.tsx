@@ -32,7 +32,7 @@ import { TapCard } from './TapCard';
 import { WhatGoesIn } from './WhatGoesIn';
 import type { ApplicationActions } from './application-actions';
 import { cardNow, cardProblem, cardsFor } from './cards';
-import { askedBy, finishOf, leftFor, quoted, statusOf, type RunState } from './run-words';
+import { askedBy, finishOf, leftFor, markedOf, quoted, statusOf, type RunState } from './run-words';
 import { jobNamed, overJob } from './job-named';
 import { PanelFooter } from './PanelFooter';
 import { RunSaid } from './RunSaid';
@@ -339,7 +339,11 @@ function Run({
         <>
           {/* At a finish, what was done over what's theirs, with the stamp (DESIGN 7, "The
               finish"); not while a card is back to change an answer. */}
-          <RunSaid said={finish ?? statusOf(run)} className={styles['status']} />
+          <RunSaid
+            said={finish ?? statusOf(run)}
+            marked={finish === undefined ? markedOf(run) : undefined}
+            className={styles['status']}
+          />
           {/* Where a run is, so only where there's one to follow (DESIGN 6: progress goes with a
               status line about it): not for a form fillfree has nothing to put in. */}
           {run.state !== 'empty' && run.state !== 'nothing' && (

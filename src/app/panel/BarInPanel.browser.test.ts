@@ -9,6 +9,7 @@ import type { Field } from '../../page/snapshot/fields';
 import { SidePanel } from '../SidePanel';
 import type { AgentPanel } from './agent-panel';
 import { field, panel, settled, TITLE } from './application-world';
+import { RunSaid } from './RunSaid';
 
 /*
  * The side panel's bar beside a form counts its fields: in each section's segment, the share
@@ -105,6 +106,44 @@ describe('the side panel’s bar beside a form', () => {
     const [ready, done] = segments()[0]?.children ?? [];
     expect(ready && getComputedStyle(ready).backgroundColor).toBe('rgb(156, 164, 248)');
     expect(done && getComputedStyle(done).backgroundColor).toBe('rgb(43, 59, 255)');
+  });
+
+  it('puts the ready line’s count on the highlighter, and nothing once it’s filled', async () => {
+    const made = await beside();
+    const line = page.getByRole('status').first();
+    await expect.element(line).toHaveTextContent('Ready to fill 3 of 5 fields.');
+    const marks = () => [...line.element().querySelectorAll('span')];
+    expect(marks().map(({ textContent }) => textContent)).toEqual(['3 of 5']);
+    const [mark] = marks();
+    expect(mark && getComputedStyle(mark, '::before').backgroundColor).toBe('rgb(255, 228, 92)');
+    expect(mark && getComputedStyle(mark).color).toBe('rgb(14, 15, 26)');
+
+    await made.app.fill();
+    await settled();
+    await expect.element(line).toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
+    expect(marks()).toEqual([]);
+  });
+
+  it('keeps the count on the highlighter whole where the line wraps', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(RunSaid, {
+          said: 'Ready to fill 15 of 16 fields from Harbour work, and add 2 jobs.',
+          marked: '15 of 16',
+        }),
+      );
+    });
+    const mark = host.querySelector('span');
+    // At every width a panel's line can take and narrower, the band is drawn as one piece.
+    const split = [];
+    for (let width = 80; width <= 320; width += 2) {
+      host.style.width = `${String(width)}px`;
+      if ((mark?.getClientRects().length ?? 0) !== 1) split.push(width);
+    }
+    expect(split).toEqual([]);
   });
 
   it('once filled, the share that’s done, and nothing more shown as ready', async () => {
