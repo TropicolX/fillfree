@@ -141,15 +141,32 @@ describe('the panel’s LinkedIn states, once used', () => {
     expect(sentence()).not.toBeNull();
   });
 
-  it('on the next job’s page after a use, no sentence', async () => {
-    const { use } = useOf([]);
+  it('on the next job’s page after a use, no sentence, not even while it’s read again', async () => {
+    const { use, answer } = useOf([], { held: true });
     const { see } = draw(JOB_PAGE, use);
+    answer();
+    await expect
+      .element(state())
+      .toMatchTextContent(/fillfree reads a page here only when you ask/);
     await userEvent.click(page.getByRole('button', { name: 'Save this job' }));
     expect(sentence()).not.toBeNull();
 
+    // The next page's read is left waiting: the use made here is known without it.
+    see({ is: 'ask', tabId: 7, page: OTHER_JOB });
+    expect(sentence()).toBeNull();
+    await expect.element(page.getByRole('button', { name: 'Read this form' })).toBeVisible();
+  });
+
+  it('on the next job’s page after a use in another window, no sentence', async () => {
+    const { use, kept } = useOf([]);
+    const { see } = draw(JOB_PAGE, use);
+    await expect
+      .element(state())
+      .toMatchTextContent(/fillfree reads a page here only when you ask/);
+
+    kept.add('job');
     see({ is: 'ask', tabId: 7, page: OTHER_JOB });
     await expect.poll(() => sentence()).toBeNull();
-    await expect.element(page.getByRole('button', { name: 'Read this form' })).toBeVisible();
   });
 
   it('on a job’s page, keeps a save as a use too', async () => {
