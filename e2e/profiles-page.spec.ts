@@ -82,7 +82,7 @@ test('a change made here is what the next form is filled with', async ({
 
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 left for you.');
   const saw = await siteSaw(job);
   expect(saw.state['email']).toBe('alex.r@example.org');
   expect(saw.state['question_4101']).toContain('linkedin.com/in/alex-rivera-harbour');
@@ -121,7 +121,7 @@ test('another profile, chosen and put in use here, is what the next form is fill
   await panel.getByRole('button', { name: 'Fill it' }).click();
   // A resume file is kept for the profile it was read into, and none was for this one, so the
   // form's resume is left for them: one field fewer than the first profile fills.
-  await expect(runStatus(panel)).toHaveText('Filled 6 of 16 fields. 10 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 6 of 16 fields. 10 left for you.');
   expect((await siteSaw(job)).state['email']).toBe('alex.pilot@example.org');
 });
 

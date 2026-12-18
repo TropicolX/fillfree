@@ -136,7 +136,7 @@ test('the side panel beside an employer’s page finds the form in its frame, an
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
 
-  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 left for you.');
   expect(await stateIn(formFrame(job))).toMatchObject({
     first_name: 'Alex',
     last_name: 'Rivera',

@@ -434,7 +434,7 @@ test.describe('fillfree on the Lever stand-in', () => {
     // finds, while the run waits for the form to settle. Those were empty when the person
     // pressed "Fill it", so they're the site's reading, and the profile's go in over them: all
     // seven went in from fillfree.
-    await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 for you.');
+    await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 left for you.');
     expect(await sent(job)).toEqual({
       resume: 'alex-rivera.pdf',
       name: 'Alex Rivera',

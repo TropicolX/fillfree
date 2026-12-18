@@ -103,7 +103,7 @@ describe('the side panel’s finish', () => {
     await made.app.fill();
     await settled();
 
-    await expect.element(status()).toHaveTextContent('Filled 2 of 3 fields. 1 for you.');
+    await expect.element(status()).toHaveTextContent('Filled 2 of 3 fields. 1 left for you.');
     expect(status().element().querySelector('strong')).toBeNull();
     expect(stampOf(status().element())).toBeUndefined();
     await expect.element(apply()).toBeVisible();

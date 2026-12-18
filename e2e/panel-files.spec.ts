@@ -39,7 +39,7 @@ test('a cover letter is chosen on its card and goes into the form’s own input,
   await giveResume(page, 'alex-rivera.pdf');
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 left for you.');
   const kept = await readStore(page, 'fillfree', 'files');
 
   await skipTo(panel, 'Cover Letter');
@@ -51,7 +51,7 @@ test('a cover letter is chosen on its card and goes into the form’s own input,
   await chooser.setInputFiles(RESUME);
 
   await expect.poll(() => held(job, 'cover_letter')).toEqual(['alex-rivera.pdf']);
-  await expect(runStatus(panel)).toHaveText('Filled 8 of 16 fields. 8 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 8 of 16 fields. 8 left for you.');
   await panel.getByRole('button', { name: /^Show all/ }).click();
   await expect(panel.getByRole('list', { name: 'What fillfree did' })).toContainText(
     'Attached your cover letter',
@@ -73,7 +73,7 @@ test('with no file of the resume kept, its card says so, takes one, puts it in t
   await expect(runStatus(panel)).toHaveText('Ready to fill 6 of 16 fields.');
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 6 of 16 fields. 10 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 6 of 16 fields. 10 left for you.');
   expect(await held(job, 'resume')).toEqual([]);
 
   // The resume's card says why it's asked, and what choosing it does.
@@ -84,7 +84,7 @@ test('with no file of the resume kept, its card says so, takes one, puts it in t
   await card(panel).locator('input[type="file"]').setInputFiles(RESUME);
 
   await expect.poll(() => held(job, 'resume')).toEqual(['alex-rivera.pdf']);
-  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 left for you.');
   await panel.getByRole('button', { name: /^Show all/ }).click();
   await expect(panel.getByRole('list', { name: 'What fillfree did' })).toContainText(
     'Attached your resume',

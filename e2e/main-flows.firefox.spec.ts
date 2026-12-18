@@ -113,7 +113,7 @@ test('fills an application from the side panel beside it, with no AI, and submit
 
   await expect
     .poll(() => runStatus(panel), { timeout: 15_000 })
-    .toBe('Filled 7 of 16 fields. 9 for you.');
+    .toBe('Filled 7 of 16 fields. 9 left for you.');
   // The site's own state has each fill, the resume's file is attached, and nothing was sent.
   const saw = await firefox.evaluate<{ submissions: number; state: Record<string, string> }>(
     job,

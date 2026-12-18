@@ -166,6 +166,14 @@
   color: var(--panel-muted);
 }
 
+/* What's left in a step, at its row's end, as the line over the steps counts it. */
+.note {
+  margin-left: auto;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
 .marker {
   display: inline-flex;
   flex: none;

@@ -338,7 +338,9 @@ test('a field cleared and filled again counts once, in the panel and after', asy
   // Cleared, then filled again by "Fill the rest": still one field.
   await form.getByLabel('First name', { exact: true }).fill('');
   await panel.getByRole('button', { name: 'Fill the rest' }).click();
-  await expect(panel.getByRole('status').first()).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(panel.getByRole('status').first()).toHaveText(
+    'Filled 8 of 10 fields. 2 left for you.',
+  );
   await expect(form.getByLabel('First name', { exact: true })).toHaveValue('Alex');
   await form.getByRole('button', { name: 'Submit application' }).click();
   await expect(page.getByRole('listitem').first()).toHaveText(/8 fields filled for you$/);

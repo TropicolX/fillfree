@@ -20,7 +20,7 @@ test('a box that lists only what’s typed into it is searched from its card, an
   });
   const box = job.locator('#port');
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 1 of 2 fields. 1 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 1 of 2 fields. 1 left for you.');
 
   // Opened ahead of its card, it showed nothing: its card searches it, and says what that does.
   await expect(card(panel).getByRole('heading')).toHaveText(PORT);

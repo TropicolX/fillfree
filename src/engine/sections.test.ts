@@ -120,6 +120,21 @@ describe('the side panel’s sections', () => {
     expect(shares()[0]).toBe('Contact details: 0.25 0');
   });
 
+  it('counts what’s still to do in each section', () => {
+    const form = [
+      step('first-name', 'nobody'),
+      step('email', 'code'),
+      step('location', 'person'),
+      step('cover-letter', 'person'),
+      step('question', 'nobody'),
+    ];
+    expect(sectionsOf(form, 'over').map(({ label, left }) => `${label}: ${String(left)}`)).toEqual([
+      'Contact details: 2',
+      'Documents: 1',
+      'Questions: 0',
+    ]);
+  });
+
   it('stopped part way, the section it stopped in is current', () => {
     const form = [step('first-name', 'nobody'), step('email', 'code'), step('question', 'model')];
     expect(states(form, 'over')).toEqual(['Contact details: current', 'Questions: upcoming']);

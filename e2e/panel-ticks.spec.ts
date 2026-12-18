@@ -21,7 +21,7 @@ test('boxes a form wants ticked are asked on cards, ticked on the page, and a ti
   });
   const box = (name: string) => job.locator(`input[name="${name}"]`);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 1 of 3 fields. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 1 of 3 fields. 2 left for you.');
 
   // The group first: ticked on the card, as many as apply, and sent together.
   await expect(card(panel).getByRole('heading')).toHaveText(USED);
@@ -57,7 +57,7 @@ test('boxes a form wants ticked are asked on cards, ticked on the page, and a ti
   await expect(box('agree')).not.toBeChecked();
   // Asked afresh, counted again as theirs, and no longer told of.
   await expect(card(panel).getByRole('button', { name: 'Tick this box' })).toBeVisible();
-  await expect(runStatus(panel)).toHaveText('Filled 2 of 3 fields. 1 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 2 of 3 fields. 1 left for you.');
   await expect(
     panel.getByRole('list', { name: 'What fillfree did' }).getByRole('listitem'),
   ).not.toContainText([`Ticked “${CONSENT}”`]);

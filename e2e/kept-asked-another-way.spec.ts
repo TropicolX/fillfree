@@ -41,7 +41,7 @@ test('offers an answer kept for a question asked another way on its card, and pu
   expect(sent).toContain(THEN);
   expect(sent).not.toContain(WORDS);
 
-  await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 2 left for you.');
   await card(panel).getByRole('button', { name: 'No' }).click();
 
   // The question about the water, with what they answered to the earlier one in its box, saying

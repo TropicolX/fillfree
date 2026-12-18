@@ -45,7 +45,7 @@ test.describe('on a site the person allowed', () => {
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
 
-    await expect(run).toHaveText('Filled 5 of 7 fields. 2 for you.');
+    await expect(run).toHaveText('Filled 5 of 7 fields. 2 left for you.');
     await expect(job.getByLabel('First name')).toHaveValue('Alex');
     await expect(job.getByLabel('Last name')).toHaveValue('Rivera');
     await expect(job.getByLabel('Email')).toHaveValue('alex.rivera@example.com');

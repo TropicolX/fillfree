@@ -18,7 +18,7 @@ test('a date the form leaves is asked in the browser’s own date box, and one i
     path: '/practice-studio/jobs/4100/date',
   });
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 1 of 2 fields. 1 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 1 of 2 fields. 1 left for you.');
 
   await expect(card(panel).getByRole('heading')).toHaveText(SAILED);
   const box = card(panel).getByLabel(SAILED);

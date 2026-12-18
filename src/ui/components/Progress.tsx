@@ -8,6 +8,8 @@ export type StepState = 'done' | 'current' | 'upcoming';
 export interface Step {
   label: string;
   state: StepState;
+  /** A word on what's left in it, at the row's end: "1 left". */
+  note?: string;
 }
 
 /**
@@ -159,7 +161,7 @@ export function Steps({
 }) {
   return (
     <ol className={styles['steps']} aria-label={label}>
-      {steps.map(({ label, state }) => (
+      {steps.map(({ label, state, note }) => (
         <li
           key={label}
           className={styles['step']}
@@ -183,6 +185,12 @@ export function Steps({
             {label}
             <span className={styles['state']}>, {STATE_WORDS[state]}</span>
           </span>
+          {note !== undefined && (
+            <span className={styles['note']}>
+              <span className={styles['state']}>, </span>
+              {note}
+            </span>
+          )}
         </li>
       ))}
     </ol>

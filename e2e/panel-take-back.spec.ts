@@ -22,7 +22,7 @@ test('“Undo the fill” takes out what fillfree filled, leaves what’s the pe
   // Nothing to undo before a run.
   await expect(panel.getByRole('button', { name: 'Undo the fill' })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
   // The person changes one of fillfree's answers on the page, and gives one of their own on a card.
   await job.getByLabel('First Name').fill('Al');
   await card(panel).getByRole('button', { name: 'No' }).click();
@@ -56,7 +56,7 @@ test('“Change my last answer” brings the question back with what was answere
   const { panel, job } = await beside(context, extensionId);
   const change = panel.getByRole('button', { name: 'Change my last answer' });
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
   // Nothing to go back to until a card has been answered.
   await expect(change).toHaveCount(0);
   await card(panel).getByRole('button', { name: 'No' }).click();
@@ -74,7 +74,7 @@ test('“Change my last answer” brings the question back with what was answere
 
   // The other answer is in the form, nothing more is counted, and the cards go on.
   await expect(job.getByLabel(SPONSORSHIP)).toHaveValue('1');
-  await expect(runStatus(panel)).toHaveText('Filled 6 of 7 fields. 1 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 6 of 7 fields. 1 left for you.');
   await expect(card(panel).getByRole('heading')).toHaveText(WHY);
 
   // Gone back to and kept, it stays as it is.

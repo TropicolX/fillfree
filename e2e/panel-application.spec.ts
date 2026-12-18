@@ -39,7 +39,7 @@ test('beside an application, says what it can fill, fills it on “Fill it”, t
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
 
-  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
   await expect(panel.getByRole('region', { name: 'What goes in' })).toHaveCount(0);
   // On the page itself: the resume's own file, attached before anything was typed, then the
   // person's details, and nothing where fillfree has no answer.
@@ -70,7 +70,7 @@ test('beside an application, says what it can fill, fills it on “Fill it”, t
 
   // The answer is in the form, the count has dropped, and the next question has the card and focus.
   await expect(job.getByLabel(SPONSORSHIP)).toHaveValue('0');
-  await expect(runStatus(panel)).toHaveText('Filled 6 of 7 fields. 1 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 6 of 7 fields. 1 left for you.');
   await expect(card(panel).getByRole('heading')).toHaveText(WHY);
   await expect(card(panel).getByRole('heading')).toBeFocused();
   // Words are typed in the card, and go in when the person says.
@@ -128,7 +128,7 @@ test('leaves alone what the person typed before pressing “Fill it”', async (
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
 
-  await expect(runStatus(panel)).toHaveText('Filled 4 of 7 fields. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 4 of 7 fields. 2 left for you.');
   await expect(job.getByLabel('First Name')).toHaveValue('Lex');
   await expect(job.getByLabel('Last Name')).toHaveValue('Rivera');
 });
@@ -187,7 +187,7 @@ test('“Stop” takes the place of “Dashboard” while it fills, and “Fill 
   await expect(panel.getByRole('banner').getByRole('button', { name: 'Dashboard' })).toBeVisible();
 
   await rest.click();
-  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
   await expect(job.getByLabel('Phone')).not.toHaveValue('');
 });
 
@@ -201,7 +201,7 @@ test('a form that asks only what fillfree never answers is all the person’s: a
     path: '/practice-studio/jobs/4100/questions',
   });
 
-  await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 2 left for you.');
   // No run to offer or to follow.
   await expect(panel.getByRole('button', { name: 'Fill it' })).toHaveCount(0);
   await expect(panel.getByRole('list', { name: 'The form’s sections' })).toHaveCount(0);
@@ -220,7 +220,7 @@ test('a form that asks only what fillfree never answers is all the person’s: a
     new RegExp(`^${SPONSORSHIP.replace('?', '\\?')}fillfree never guesses this\\.$`),
     new RegExp(`^${WHY.replace('?', '\\?')}Yours to answer\\.$`),
   ]);
-  await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 2 left for you.');
   await expect(job.getByLabel(SPONSORSHIP)).toHaveValue('');
 
   // And a way to be asked again, from the first.
@@ -433,7 +433,7 @@ for (const width of [320, 380, 600]) {
     expect(fill?.height).toBeGreaterThanOrEqual(44);
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
-    await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 for you.');
+    await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
     expect(await spills(panel.locator('body'))).toEqual([]);
   });
 }

@@ -30,7 +30,7 @@ test('asks the person each question on the wider list, with no saved answers, an
   });
 
   await expect(runStatus(panel)).toHaveText(
-    `Nothing here fillfree can fill. ${String(NEVER_GUESSED.length)} for you.`,
+    `Nothing here fillfree can fill. ${String(NEVER_GUESSED.length)} left for you.`,
   );
   // Each asked on a card of its own, in the form's order, and passed over.
   for (const [question] of NEVER_GUESSED) {
