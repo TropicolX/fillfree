@@ -107,6 +107,22 @@ describe('the side panel’s bar beside a form', () => {
     expect(done && getComputedStyle(done).backgroundColor).toBe('rgb(43, 59, 255)');
   });
 
+  it('puts the ready line’s count on the highlighter, and nothing once it’s filled', async () => {
+    const made = await beside();
+    const line = page.getByRole('status').first();
+    await expect.element(line).toHaveTextContent('Ready to fill 3 of 5 fields.');
+    const marks = () => [...line.element().querySelectorAll('span')];
+    expect(marks().map(({ textContent }) => textContent)).toEqual(['3 of 5']);
+    const [mark] = marks();
+    expect(mark && getComputedStyle(mark, '::before').backgroundColor).toBe('rgb(255, 228, 92)');
+    expect(mark && getComputedStyle(mark).color).toBe('rgb(14, 15, 26)');
+
+    await made.app.fill();
+    await settled();
+    await expect.element(line).toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
+    expect(marks()).toEqual([]);
+  });
+
   it('once filled, the share that’s done, and nothing more shown as ready', async () => {
     const made = await beside();
     await made.app.fill();

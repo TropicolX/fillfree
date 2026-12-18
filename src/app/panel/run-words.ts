@@ -73,6 +73,15 @@ export function statusOf(run: RunState): string {
 }
 
 /**
+ * The count a ready line puts on the highlighter: what one press fills ("5 of 7"), the line's one
+ * number. Nothing on any other line: a stop isn't a number to look at, and a finish has its stamp.
+ */
+export const markedOf = (run: RunState): string | undefined =>
+  run.state === 'ready' && run.fillable > 0
+    ? `${String(run.fillable)} of ${String(run.total)}`
+    : undefined;
+
+/**
  * A finish, said as what was done, then what's the person's now (DESIGN 7, "The finish"): the
  * status line, with the stamp beside it.
  */
