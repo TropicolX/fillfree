@@ -1,8 +1,8 @@
 import { expect, test } from './fixtures';
 import { spills } from './gallery';
 import { countsToday, readStore } from './storage';
-import { beside, BOARD, card, SPONSORSHIP, TITLE, WHY, withResume } from './panel-page';
-import { runStatus } from './sites';
+import { beside, BOARD, card, JOB, SPONSORSHIP, WHY, withResume } from './panel-page';
+import { answerBoards, GREENHOUSE, panelBeside, runStatus } from './sites';
 
 /*
  * The side panel beside an application page (SPEC 4.7): it reads the form
@@ -19,8 +19,9 @@ test('beside an application, says what it can fill, fills it on “Fill it”, t
   await withResume(page, extensionId);
   const { panel, job } = await beside(context, extensionId);
 
-  // The page by its own title, so the panel and the tab can be matched at a glance.
-  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(TITLE);
+  // The job, by the page's title without the board's words before it: its posting isn't read
+  // here, so the company isn't known to take off.
+  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(JOB);
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
   await expect(card(panel)).toHaveCount(0);
   // What goes in, before "Fill it": a row for each of the five, by the form's question.
@@ -373,13 +374,44 @@ test('when the page’s answer isn’t what fillfree expects, says so, and “Tr
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
 });
 
+test('names the job without its company, the company over it, where the board’s posting names it', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await withResume(page, extensionId);
+  // Practice Studio's posting as its board gives it, in words that name the company, as
+  // fillfree finds a company's name.
+  await answerBoards(context, {
+    'https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/4100': {
+      content: '&lt;p&gt;At Practice Studio we keep 12 islands connected all year.&lt;/p&gt;',
+    },
+  });
+  const { panel } = await panelBeside(context, extensionId, GREENHOUSE);
+  await panel.setViewportSize({ width: 320, height: 900 });
+
+  // "Job Application for Harbour Pilot at Practice Studio" is the page's title.
+  const heading = panel.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Harbour Pilot');
+  await expect(
+    panel.getByText('On this page\u00a0· Practice Studio', { exact: true }),
+  ).toBeVisible();
+  // One line, at the panel's narrowest.
+  const lines = await heading.evaluate((element) => {
+    const words = document.createRange();
+    words.selectNodeContents(element);
+    return words.getClientRects().length;
+  });
+  expect(lines).toBe(1);
+});
+
 test('beside any other page, it’s the way to start, as before', async ({
   context,
   page,
   extensionId,
 }) => {
   const { panel } = await beside(context, extensionId);
-  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(TITLE);
+  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(JOB);
 
   // The person goes to another tab, one that isn't an application.
   await page.goto('/');

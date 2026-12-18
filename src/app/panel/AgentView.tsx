@@ -9,6 +9,7 @@ import type { AgentShown } from './agent-panel';
 import { agentFinishOf, agentStatus, handOverOf } from './agent-words';
 import { AskedFields } from './AskedFields';
 import { PanelFooter } from './PanelFooter';
+import { jobNamed, overJob } from './job-named';
 import { RunSaid } from './RunSaid';
 import styles from './application.module.css';
 import own from './agent-view.module.css';
@@ -21,7 +22,7 @@ import own from './agent-view.module.css';
  * the trouble, trying again or connecting one.
  */
 export function AgentView({
-  shown: { state, title, site: where },
+  shown: { state, title, site: where, company },
   onBack,
   onAgain,
   onConnect,
@@ -87,9 +88,11 @@ export function AgentView({
         {/* Over the title, as on the form's view: the heading is a row, for the form's fit. */}
         <div className={styles['named']}>
           {/* "Applying" only while it is: once over, or never started, it's the page again. */}
-          <span className={styles['eyebrow']}>{busy ? 'Applying' : 'On this page'}</span>
+          <span className={styles['eyebrow']}>
+            {overJob(busy ? 'Applying' : 'On this page', company)}
+          </span>
           <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
-            {title.trim() || 'This application'}
+            {jobNamed(title, company) || 'This application'}
           </h1>
         </div>
       </header>

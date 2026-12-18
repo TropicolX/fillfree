@@ -127,9 +127,10 @@ test('the side panel beside an employer’s page finds the form in its frame, an
   await giveResume(page, 'alex-rivera.pdf');
   const { panel, job } = await panelBeside(context, extensionId, EMBEDDED);
 
-  // Named by the form's own page, which is the board's: the panel can't see the employer's.
+  // Named by the form's own page, which is the board's: the panel can't see the employer's. The
+  // job, without the board's words before it.
   await expect(panel.getByRole('heading', { level: 1 })).toHaveText(
-    'Job Application for Harbour Pilot at Practice Studio',
+    'Harbour Pilot at Practice Studio',
   );
   await expect(runStatus(panel)).toHaveText('Ready to fill 7 of 16 fields.');
 

@@ -582,6 +582,7 @@ export function createApplication({
         told: toldHere,
         agentMode: mode ?? DEFAULT_POLICY.mode,
         ...(fit === undefined ? {} : { fit }),
+        ...(name === undefined ? {} : { company: name }),
         changing: null,
         storyOffer: null,
         ...deal(like),

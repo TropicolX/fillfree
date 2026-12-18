@@ -299,7 +299,7 @@ export function SidePanel({
               (seen.noAi === null || seen.noAi.chose === 'their-ai')
                 ? {
                     onApply: () => {
-                      agent.apply(seen.tabId, seen.title, seen.site);
+                      agent.apply(seen.tabId, seen.title, seen.site, seen.company);
                     },
                   }
                 : {})}
