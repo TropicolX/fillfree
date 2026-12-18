@@ -6,6 +6,7 @@ import { Button } from '../../ui/components/Button';
 import { Segments } from '../../ui/components/Progress';
 import {
   addressOf,
+  NUMBERED,
   segmentsOn,
   stepOf,
   stepWords,
@@ -83,10 +84,11 @@ export function FinishSetupInPanel({
   const { step, done } = left;
   return (
     <div className={styles['foot']}>
-      {/* The segments say where the person is to the eye; the step's words say it aloud. */}
+      {/* The segments say where the person is to the eye; the step's words say it aloud, or,
+          with none begun, how much there is. */}
       <Button
         variant="wide"
-        aria-label={`Finish setting up, ${stepWords(step) ?? 'It takes a couple of minutes.'}`}
+        aria-label={`Finish setting up, ${stepWords(step) ?? `${String(NUMBERED)} steps, a couple of minutes`}`}
         onPress={() => {
           open(addressOf(step));
         }}

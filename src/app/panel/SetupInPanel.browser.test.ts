@@ -38,16 +38,16 @@ const agentShowing = (shown: AgentShown): AgentPanel => ({
 });
 const READY = agentShowing({ state: { is: 'ready' }, title: TITLE });
 
-/** Setup left at "Your profile", the resume and the AI done. */
-const settings = {
-  get: (key: string) =>
-    Promise.resolve(
-      key === 'onboardingStep' ? 'profile' : key === 'onboardingDone' ? ['resume', 'ai'] : null,
-    ),
-} as unknown as Parameters<typeof FinishSetupInPanel>[0]['settings'];
+/** Setup left at a step, with those done; never begun, by default, as it is after installing. */
+const leftAt = (step: string | null = null, done: readonly string[] = []) =>
+  ({
+    get: (key: string) =>
+      Promise.resolve(key === 'onboardingStep' ? step : key === 'onboardingDone' ? done : null),
+  }) as unknown as Parameters<typeof FinishSetupInPanel>[0]['settings'];
 
-/** The panel, 320px wide (its narrowest), beside a form or nothing, setup not finished. */
-async function shown(form: boolean, agent = READY) {
+/** The panel, 320px wide (its narrowest), beside a form or nothing, setup left at "Your profile"
+ * with the resume and the AI done, or as `settings` has it. */
+async function shown(form: boolean, agent = READY, settings = leftAt('profile', ['resume', 'ai'])) {
   const opened: string[] = [];
   const made = panel([field('e1', 'First name')]);
   if (!form) made.world.beside = { is: 'elsewhere' };
@@ -108,6 +108,20 @@ describe('what’s left of setting up, in the side panel', () => {
 
     await userEvent.click(strip);
     expect(opened).toEqual(['#/profile']);
+  });
+
+  it('with setup not begun, says how much there is, all six to do, and opens its start', async () => {
+    const { opened } = await shown(false, READY, leftAt());
+    const strip = page.getByRole('button', {
+      name: 'Finish setting up, 6 steps, a couple of minutes',
+    });
+    await expect.element(strip).toBeVisible();
+    const states = [...strip.element().querySelectorAll('[data-state]')].map((each) =>
+      each.getAttribute('data-state'),
+    );
+    expect(states).toEqual(Array.from({ length: 6 }, () => 'upcoming'));
+    await userEvent.click(strip);
+    expect(opened).toEqual(['#/welcome']);
   });
 
   it('isn’t there while a form is open', async () => {
