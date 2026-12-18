@@ -97,6 +97,9 @@ async function saved(saving: Saving) {
   return { see };
 }
 
+/** The light theme's `--attention`, a form's question card's ground. */
+const ATTENTION = 'rgb(255, 248, 214)';
+
 const chip = (words: string) => page.getByRole('button', { name: words, exact: true });
 const line = () => page.getByRole('textbox', { name: 'In your own words (optional)' });
 const done = () => page.getByRole('button', { name: 'Done' });
@@ -142,6 +145,38 @@ describe('what drew them to a job, asked as it’s saved', () => {
       .toEqual(['a1', { drew: ['The mission', 'The pay'], line: '' }]);
     expect(whys).toHaveLength(1);
     await expect.element(done()).toBeVisible();
+  });
+
+  it('says the job is saved with the way to it beside it, and asks in a card why it’s asked before the chips', async () => {
+    const { saving } = savingOf();
+    await saved(saving);
+
+    // "Open it" on the saved line, as a job kept already has it, not stranded under the job.
+    const line = page.getByRole('status').filter({ hasText: 'Saved to your applications.' });
+    const middle = (element: Element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return (top + bottom) / 2;
+    };
+    const open = page.getByRole('link', { name: 'Open it' }).element();
+    expect(Math.abs(middle(open) - middle(line.element()))).toBeLessThan(2);
+
+    // The question heads a card of its own, why it's asked under it and before the chips, the pay's
+    // note after them.
+    const asked = page.getByRole('heading', { level: 3, name: 'What drew you to it?' }).element();
+    const drew = page.getByRole('toolbar', { name: 'What drew you to it?' }).element();
+    const reason = page.getByText('For when the job’s form asks why you want it.').element();
+    const pay = page.getByText('The pay stays out of your answer.').element();
+    const after = (one: Element, other: Element) =>
+      Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect([after(asked, reason), after(reason, drew), after(drew, pay)]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    const card = asked.parentElement?.parentElement;
+    expect(card?.contains(done().element())).toBe(true);
+    // On the attention ground, as a form's question card is.
+    expect(card && getComputedStyle(card).backgroundColor).toBe(ATTENTION);
   });
 
   it('keeps the line written just before “Done”, and puts the panel back', async () => {

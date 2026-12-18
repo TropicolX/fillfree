@@ -4,6 +4,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { MOST_WHY_LINE, type Why } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
+import card from '../../ui/components/card.module.css';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import tap from '../../ui/components/tap-card.module.css';
 import styles from './saving.module.css';
@@ -91,6 +92,7 @@ export function WhyOnSave({
   onDone: () => void;
 }) {
   const asked = useId();
+  const reason = useId();
   const note = useId();
   const lineId = useId();
   const [drew, setDrew] = useState<ReadonlySet<Key>>(new Set());
@@ -98,18 +100,24 @@ export function WhyOnSave({
   const lineBox = useRef<HTMLInputElement>(null);
   const { now, failed } = useKeptAsTheyGo(whyOf(drew, line), keep);
   return (
-    <>
-      <div className={`${tap['taps'] ?? ''} ${styles['why'] ?? ''}`}>
+    <div className={`${card['card'] ?? ''} ${styles['why'] ?? ''}`}>
+      {/* The question, and why it's asked now, before the chips that answer it. */}
+      <div className={styles['asked']}>
+        <h3 id={asked} className={card['question']}>
+          {DREW?.prompt}
+        </h3>
+        <p id={reason} className={tap['from']}>
+          For when the job’s form asks why you want it.
+        </p>
+      </div>
+      <div className={tap['taps']}>
         <div className={tap['tapQuestion']}>
-          <p id={asked} className={tap['label']}>
-            {DREW?.prompt}
-          </p>
           <ToggleButtonGroup
             selectionMode="multiple"
             selectedKeys={drew}
             onSelectionChange={setDrew}
             aria-labelledby={asked}
-            aria-describedby={note}
+            aria-describedby={`${reason} ${note}`}
             className={tap['chips']}
           >
             {DREW?.choices.map((choice) => (
@@ -124,7 +132,7 @@ export function WhyOnSave({
             ))}
           </ToggleButtonGroup>
           <p id={note} className={tap['from']}>
-            For when the job’s form asks why you want it. The pay stays out of your answer.
+            The pay stays out of your answer.
           </p>
         </div>
         <label htmlFor={lineId} className={tap['label']}>
@@ -160,18 +168,20 @@ export function WhyOnSave({
         </SayIt>
         {failed && <Failure error={ERRORS.whyUnkept} className={styles['unsaved']} step="saving" />}
       </div>
-      <Button
-        variant="secondary"
-        onPress={() => {
-          // Said already, the failure isn't a reason to stay: the question asks it.
-          const told = failed;
-          void now().then((ok) => {
-            if (ok || told) onDone();
-          });
-        }}
-      >
-        Done
-      </Button>
-    </>
+      <span className={styles['done']}>
+        <Button
+          variant="secondary"
+          onPress={() => {
+            // Said already, the failure isn't a reason to stay: the question asks it.
+            const told = failed;
+            void now().then((ok) => {
+              if (ok || told) onDone();
+            });
+          }}
+        >
+          Done
+        </Button>
+      </span>
+    </div>
   );
 }

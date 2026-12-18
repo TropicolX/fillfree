@@ -68,10 +68,36 @@
   align-items: flex-start;
 }
 
-/* What drew them to it, under the job and its link: the card's width, as its line's box is. */
+/* "Saved to your applications." with "Open it" beside it, as a job kept already says it,
+   wrapping under it where the panel is narrow. */
+.savedLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: center;
+}
+
+/* What drew them to it, under the job: a card of its own, the panel's width, as a form's question
+   is asked in one. */
 .why {
   align-self: stretch;
   margin-top: var(--space-2);
+}
+
+/* Its question, with why it's asked now close under it. */
+.asked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.asked > * {
+  margin: 0;
+}
+
+/* "Done" at the card's foot, its own width. */
+.done {
+  align-self: flex-start;
 }
 
 /* The job as it was read: its title, then where and what it pays, close under it. */
