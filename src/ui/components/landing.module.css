@@ -3,7 +3,8 @@
    the ink clipped to the letters over the yellow, their edge at one place, so each letter takes
    the text's colour as the yellow leaves it, in dark too. It starts `--moment-in` after it shows,
    and `data-at` staggers it. With reduced motion, or the system's colours forced, the words are
-   simply there. The resume step's boxes, read on this visit, land so. */
+   simply there. A paragraph's lines are each their own mark. The resume step's boxes, read on
+   this visit, land so, and a why card's draft just written (`DraftLanding`). */
 @property --landed-wiped {
   syntax: '<percentage>';
   inherits: false;
@@ -15,6 +16,7 @@
     margin: calc(var(--space-0-5) * -1) calc(var(--space-1) * -1);
     padding: var(--space-0-5) var(--space-1);
     border-radius: var(--radius-mark);
+    box-decoration-break: clone;
     background-image:
       linear-gradient(
         to right,

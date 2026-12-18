@@ -5,6 +5,8 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import { withMotion } from '../../ui/browser-test-motion';
+import { expectLandsInItsLines, overOf } from '../../ui/components/draft-landing.fixture';
 import type { RecognitionClass } from '../../speech/hear';
 import { WhyCard } from './WhyCard';
 
@@ -48,6 +50,7 @@ function show(takeFocus = false, saved?: boolean | 'form', write?: Write, wait?:
 const card = () => page.getByRole('region', { name: 'One for you' });
 const tap = (name: string) => userEvent.click(card().getByRole('button', { name }));
 const write = () => userEvent.click(card().getByRole('button', { name: 'Write it' }));
+const UNSEEN = 'rgba(0, 0, 0, 0)';
 
 describe('the why card', () => {
   it('drafts the taps and the line, and hands on what goes in', async () => {
@@ -657,6 +660,73 @@ describe('the why card', () => {
     await expect.poll(marked).toEqual({ above: false, below: true });
     scroller().scrollTop = scroller().scrollHeight;
     await expect.poll(marked).toEqual({ above: true, below: false });
+  });
+
+  it('lands a draft just written over its box, each line its own mark, then hands it to the box', async () => {
+    await withMotion();
+    show();
+    // As the practice run's panel has it, the card coming in five staggers after the panel.
+    document.body.lastElementChild?.setAttribute('data-at', '5');
+    await tap('Growth');
+    await userEvent.fill(
+      card().getByLabelText('In your own words (optional)'),
+      'a crew that plans each crossing together, from the tide tables to the last ferry home',
+    );
+    await write();
+    const draft = card().getByLabelText('The answer');
+    await expect.element(draft).toHaveFocus();
+    const box = draft.element() as HTMLTextAreaElement;
+    const over = overOf(box);
+    if (over === null) throw new Error('nothing over the box');
+    expect(over.textContent).toBe(box.value);
+    expect(getComputedStyle(box).color).toBe(UNSEEN);
+    const [drawn, under] = [over, box].map(
+      (each) => each.getBoundingClientRect().toJSON() as object,
+    );
+    expect(drawn).toEqual(under);
+    const mark = over.firstElementChild;
+    if (!(mark instanceof HTMLElement)) throw new Error('no mark');
+    expectLandsInItsLines(box, mark);
+    // On the highlighter, wiping off 320ms after it shows, however late its card came in.
+    expect(getComputedStyle(mark).getPropertyValue('--landed-wiped')).toBe('0%');
+    expect(getComputedStyle(mark).animationDelay).toBe('0.32s');
+    await Promise.all(mark.getAnimations().map(({ finished }) => finished));
+    await expect.poll(() => overOf(box)).toBeNull();
+    expect(getComputedStyle(box).color).not.toBe(UNSEEN);
+  });
+
+  it('lands the draft the person’s AI wrote too, and a key hands it to the box at once', async () => {
+    await withMotion();
+    let finish: (drafted: { words: string; byAi: boolean }) => void = () => undefined;
+    show(
+      false,
+      undefined,
+      () =>
+        new Promise((done) => {
+          finish = done;
+        }),
+    );
+    await tap('Remote work');
+    await write();
+    await expect.element(card().getByRole('status')).toHaveTextContent('Writing it…');
+    finish({ words: 'Remote work, from somewhere near the coast.', byAi: true });
+    const draft = card().getByLabelText('The answer');
+    await expect.element(draft).toHaveFocus();
+    const box = draft.element();
+    expect(overOf(box)?.textContent).toBe('Remote work, from somewhere near the coast.');
+    await userEvent.keyboard('{End}');
+    expect(overOf(box)).toBeNull();
+    expect(getComputedStyle(box).color).not.toBe(UNSEEN);
+  });
+
+  it('with reduced motion, has the draft in its box at once', async () => {
+    show();
+    await tap('Growth');
+    await write();
+    const draft = card().getByLabelText('The answer');
+    await expect.element(draft).toHaveFocus();
+    expect(overOf(draft.element())).toBeNull();
+    expect(getComputedStyle(draft.element()).color).not.toBe(UNSEEN);
   });
 
   it('in less room than it needs, the draft’s box gets shorter, and its buttons stay in the card', async () => {

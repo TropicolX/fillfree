@@ -109,6 +109,31 @@ textarea.box.gives {
   resize: none;
 }
 
+/* A draft landing: the same box drawn over it, where it lies, with the draft on the highlighter,
+   its lines where the box's own lie unseen under it, so it wraps as a box does, not balanced.
+   Its caret stays, as the box has the keyboard. It lands as it shows, not as late as its card
+   came in: the stagger a card took coming in passes to what's in it. */
+.holds {
+  position: relative;
+}
+
+.under {
+  color: transparent;
+  caret-color: var(--panel-text);
+}
+
+.over {
+  position: absolute;
+  overflow: hidden;
+  border-color: transparent;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-wrap: wrap;
+  pointer-events: none;
+  --at: 0s;
+}
+
 /* Who wrote the draft, and that it's theirs to change: the card's weightiest line, so in the type
    a connect card's note is in, not the caption's 12 pixels. */
 .note {

@@ -3,6 +3,7 @@ import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
 import { hookKey } from '../../research/ai-hooks';
 import { Button } from '../../ui/components/Button';
+import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import card from '../../ui/components/card.module.css';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
@@ -198,6 +199,8 @@ export function TapCard({
   const draftBox = useRef<HTMLTextAreaElement>(null);
   // Their AI's draft runs to a few sentences: all of it shows, without scrolling the box.
   useGrow(draftBox, draft);
+  // A draft just written lands over its box, where motion is wanted.
+  const landing = useDraftLanding();
   const body = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
 
@@ -246,16 +249,19 @@ export function TapCard({
   );
   // Its own card, or laid out as one inside another's.
   const Frame = inside === undefined ? 'section' : 'div';
+  // Either way it holds a landing draft, drawn where its box lies.
+  const holds = styles['holds'] ?? '';
   const framing =
     inside === undefined
-      ? { className: card['card'], 'aria-labelledby': `${title} ${asked}` }
-      : { className: styles['inside'] };
+      ? { className: `${card['card'] ?? ''} ${holds}`, 'aria-labelledby': `${title} ${asked}` }
+      : { className: `${styles['inside'] ?? ''} ${holds}` };
   const lead = inside === undefined ? 'primary' : 'secondary';
   /** Shows a draft to change, as it was written. */
   const showDraft = (words: string, ai: boolean) => {
     written.current = words;
     setByAi(ai);
     setDraft(words);
+    landing.start();
   };
   /**
    * "Write it": the draft from the taps and the line, their AI's where it writes it, else code's.
@@ -316,14 +322,16 @@ export function TapCard({
         <textarea
           ref={draftBox}
           id={draftId}
-          className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''}`}
+          className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''} ${landing.under}`}
           rows={4}
           value={draft}
           onChange={(event) => {
             setDraft(event.target.value);
             setEmpty(false);
           }}
+          {...landing.handOver}
         />
+        <LandsOver landing={landing} box={draftBox} words={draft} />
         <p className={styles['note']}>
           {byAi
             ? 'Your AI wrote this from your taps. Change anything before you use it.'
