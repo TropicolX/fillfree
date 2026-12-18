@@ -6,7 +6,8 @@ import moment from './moment.module.css';
  * The three form fields on the brand ground (DESIGN 8's moment 1, measured from the onboarding
  * reference's 1440 by 900 frame): they rise from the bottom edge one after another as the screen
  * appears. With `celebrating` (you're set, SPEC 4.1's biggest moment), the middle one also fills
- * like the logo, its caret moving across, and the top one's check pops.
+ * like the logo, its caret moving across, and the top one's check pops; it fills to its end, the
+ * welcome's field finished, and its caret, there, goes.
  */
 export function BrandFields({
   celebrating = false,
@@ -39,19 +40,25 @@ export function BrandFields({
           {...(celebrating ? at(6) : {})}
           x="98"
           y="136"
-          width="250"
+          width={celebrating ? 364 : 250}
           height="60"
           rx="14"
         />
-        <rect
-          className={`${brand['caret'] ?? ''} ${celebrating ? (moment['caret'] ?? '') : ''}`}
-          {...(celebrating ? at(6) : {})}
-          x="362"
-          y="128"
-          width="8"
-          height="76"
-          rx="4"
-        />
+        <g className={celebrating ? brand['done'] : undefined} {...(celebrating ? at(6) : {})}>
+          <rect
+            className={
+              celebrating
+                ? `${brand['caret'] ?? ''} ${brand['caretToEnd'] ?? ''} ${moment['caret'] ?? ''}`
+                : brand['caret']
+            }
+            {...(celebrating ? at(6) : {})}
+            x={celebrating ? 476 : 362}
+            y="128"
+            width="8"
+            height="76"
+            rx="4"
+          />
+        </g>
       </g>
       <g className={rising} {...rise(3)}>
         <rect className={brand['top']} x="150" y="0" width="260" height="84" rx="22" />
