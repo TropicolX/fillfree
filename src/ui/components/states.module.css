@@ -16,6 +16,7 @@
   border-radius: var(--radius-card);
   background: var(--brand-ground);
   color: var(--brand-text);
+  container-type: inline-size;
 }
 
 .emptyTitle {
@@ -31,6 +32,16 @@
   color: var(--brand-muted);
   font: var(--type-question);
   overflow-wrap: anywhere;
+}
+
+/* Balanced while the card is narrow, where the sentence takes three lines. With 360px inside it (a
+   panel about 440px wide) it's only a little over one, and two balanced halves left a third of the
+   card empty beside them, so it fills the card's width. */
+@container (min-width: 360px) {
+  .emptyText {
+    text-wrap: wrap;
+    text-wrap: pretty;
+  }
 }
 
 /* A little more room before the pill, when there is one, after the sentence or, with none, the line. */
