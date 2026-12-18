@@ -258,6 +258,12 @@ function Asking({
     }
   }
   const [problem, setProblem] = useState<string>();
+  // Nothing in the box, or nothing picked from the list.
+  const nothing = ask.with === 'list' ? picked === null : words.trim() === '';
+  // "Fill it in" pressed with nothing to fill in: said under the box till something's in it,
+  // typed, picked, or put there by a draft or an earlier form's answer.
+  const [early, setEarly] = useState(false);
+  if (early && !nothing) setEarly(false);
   const focusBox = () => {
     box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
   };
@@ -298,12 +304,12 @@ function Asking({
         answer(choice);
         return;
       }
-      setProblem(PICK_FIRST);
+      setEarly(true);
       box.current?.querySelector<HTMLElement>('button')?.focus();
       return;
     }
-    if (words.trim() === '') {
-      setProblem(ANSWER_FIRST);
+    if (nothing) {
+      setEarly(true);
       focusBox();
       return;
     }
@@ -314,8 +320,7 @@ function Asking({
   // "Fill it in" waits only while fillfree is busy at the card: an answer on its way, their words
   // said again in a tone, a draft not yet begun. Waiting on them, it's pressed and says what for: a
   // disabled button can't say why, and can't be focused to find out.
-  const busy =
-    going || toning || (writing && (ask.with === 'list' ? picked === null : words.trim() === ''));
+  const busy = going || toning || (writing && nothing);
   // Two versions, or one piece an entry lacks, stand in the box's place: their own presses are
   // the way on, and nothing is filled in from the card until one is made.
   const picking = two !== undefined || asksOne !== undefined;
@@ -606,10 +611,9 @@ function Asking({
                 options={ask.choices.map(({ label }, index) => ({ id: String(index), label }))}
                 value={picked}
                 isDisabled={going}
-                {...(problem === undefined ? {} : { error: problem })}
+                {...(early ? { error: PICK_FIRST } : {})}
                 onChange={(key) => {
                   setPicked(key === null ? null : String(key));
-                  setProblem(undefined);
                 }}
               />
             </div>
@@ -649,7 +653,11 @@ function Asking({
                         : {
                             help: `${String(words.trim().length)} of ${String(ask.longest)} characters`,
                           })}
-                    {...(problem === undefined ? {} : { error: problem })}
+                    {...(problem !== undefined
+                      ? { error: problem }
+                      : early
+                        ? { error: ANSWER_FIRST }
+                        : {})}
                     onChange={(typed) => {
                       setWords(typed);
                       setProblem(undefined);

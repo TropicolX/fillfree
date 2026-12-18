@@ -469,6 +469,39 @@ describe('a card whose question an earlier form asked', () => {
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(words);
   });
 
+  it('drops “Write your answer first.” once an answer asked another way fills the box', async () => {
+    const asked = asking(
+      { with: 'words', lines: 'several', type: 'text' },
+      { question: 'What draws you to Coastal Crossings?' },
+    );
+    const { again } = show(asked);
+    const box = card().getByRole('textbox', { name: 'What draws you to Coastal Crossings?' });
+    await press('Fill it in');
+    await expect.element(box).toHaveAccessibleDescription(ANSWER_FIRST);
+
+    const words = 'Coastal Crossings runs the crossing I grew up on.';
+    again({ ...asked, last: { words, asked: 'Why do you want to work at Harbour Ferries?' } });
+    await expect.element(box).toHaveValue(words);
+    await expect.element(card().getByText(ANSWER_FIRST)).not.toBeInTheDocument();
+    await expect.element(box).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('drops “Pick one first.” once an answer asked another way picks from the list', async () => {
+    const asked = asking(
+      { with: 'list', choices: ['Dover', 'Hull', 'Leith'].map(choice) },
+      { question: 'Which port are you nearest?', why: '' },
+    );
+    const { again } = show(asked);
+    await press('Fill it in');
+    await expect.element(card().getByText(PICK_FIRST)).toBeVisible();
+
+    again({ ...asked, last: { words: 'Hull', choice: 1 } });
+    await expect
+      .element(card().getByRole('button', { name: /Which port are you nearest\?/ }))
+      .toHaveTextContent('Hull');
+    await expect.element(card().getByText(PICK_FIRST)).not.toBeInTheDocument();
+  });
+
   it('keeps what they typed before an answer asked another way comes, and doesn’t say it’s in', async () => {
     const asked = asking(
       { with: 'words', lines: 'several', type: 'text' },
