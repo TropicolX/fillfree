@@ -23,6 +23,7 @@
  * A ready line's one number on the highlighter, as a value fillfree isn't sure of is in "What goes
  * in": a band a little wider than its figures, which keep their width as the count changes. Inside
  * a sentence the band has room of its own, so a whole space shows between it and the words beside.
+ * The count never breaks across lines, as the band is drawn round it whole.
  */
 .mark {
   position: relative;
@@ -30,6 +31,7 @@
   margin-inline: var(--space-1);
   color: var(--on-highlighter);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .mark::before {
