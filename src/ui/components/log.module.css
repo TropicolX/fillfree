@@ -7,6 +7,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  container-type: inline-size;
 }
 
 /* Aligned to the top, so an entry that wraps keeps its icon and time on its first line. */
@@ -46,6 +47,17 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Balanced, as the page is, while the log is narrow: an entry three lines long, a form's question
+   quoted, breaks at its phrases. Where it's wide, an entry is only a little over a line, and two
+   balanced halves stop short of the entries round it ("or in the" over "future…"), so it fills
+   its line, as running text does. */
+@container (min-width: 400px) {
+  .text {
+    text-wrap: wrap;
+    text-wrap: pretty;
+  }
 }
 
 /* What went in, on its own line under what it did and 2px clear of it, never run on after a dot:

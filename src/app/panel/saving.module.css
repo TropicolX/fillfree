@@ -25,6 +25,16 @@
   font: var(--type-small);
 }
 
+/* In a wide card, the tip fills its width as the sentence over it does (the empty state's own
+   rule); narrower, it stays balanced, which keeps the item's name whole on the last line without a
+   short line before it. */
+@container (min-width: 360px) {
+  .menuTip {
+    text-wrap: wrap;
+    text-wrap: pretty;
+  }
+}
+
 /* The menu item's name, as the menu shows it: never broken across lines. */
 .menuItem {
   white-space: nowrap;

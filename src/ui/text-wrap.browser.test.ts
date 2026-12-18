@@ -17,6 +17,9 @@ import onboarding from '../app/onboarding/onboarding.module.css';
 import welcome from '../app/onboarding/welcome.module.css';
 import resume from '../app/onboarding/resume-step.module.css';
 import connect from './components/connect-card.module.css';
+import states from './components/states.module.css';
+import log from './components/log.module.css';
+import saving from '../app/panel/saving.module.css';
 import { DOT } from '../lib/text';
 
 /* How lines end: short text balanced, running text and what's typed not. */
@@ -162,6 +165,58 @@ describe('running text', () => {
     const box = document.createElement('textarea');
     document.body.append(box);
     expect(getComputedStyle(box).getPropertyValue('text-wrap-style')).toBe('auto');
+  });
+});
+
+describe('a sentence a little over a line long, in a wide box', () => {
+  /**
+   * `words` in a paragraph of `name`, in a box of `container` `width` pixels wide inside; in the
+   * log, as an entry is, with its time beside it.
+   */
+  const drawn = (container: string, name: string, words: string, width: number) => {
+    const inLog = container === log['log'];
+    const box = document.createElement(inLog ? 'ol' : 'div');
+    box.className = container;
+    Object.assign(box.style, { width: `${String(width)}px`, padding: '0', border: '0' });
+    const text = document.createElement(inLog ? 'span' : 'p');
+    text.className = name;
+    text.textContent = words;
+    if (inLog) {
+      const entry = document.createElement('li');
+      entry.className = log['entry'] ?? '';
+      const time = document.createElement('span');
+      time.className = log['time'] ?? '';
+      time.textContent = '11:36 PM';
+      entry.append(text, time);
+      box.append(entry);
+    } else box.append(text);
+    document.body.append(box);
+    return linesOf(text);
+  };
+  const SENTENCE = 'on a job page, fillfree reads the form when you ask, and fills it in with you.';
+  const TIP = 'to save a job from any site, right-click its page and choose the menu’s item.';
+  const ENTRY = 'Filled in “Will you now or in the future require visa sponsorship?”';
+
+  it('fills its first line in the brand card and the log where they’re wide, and is balanced where they’re narrow', () => {
+    const card = states['empty'] ?? '';
+    for (const [container, name, words, wide, narrow] of [
+      [card, states['emptyText'] ?? '', SENTENCE, 400, 240],
+      [card, saving['menuTip'] ?? '', TIP, 400, 240],
+      // The panel at 480px and at 320px, between its gutters.
+      [log['log'] ?? '', log['text'] ?? '', ENTRY, 448, 288],
+    ] as const) {
+      // Wide: the first line runs on as far as it goes, so the second holds what's left.
+      const [first = [], second = []] = drawn(container, name, words, wide);
+      expect([words, first.length > second.length * 1.5]).toEqual([words, true]);
+      // Narrow: evened out over its lines, none of them a word or two alone.
+      const lines = drawn(container, name, words, narrow);
+      expect([words, lines.length > 1, Math.min(...lines.map((line) => line.length)) > 2]).toEqual([
+        words,
+        true,
+        true,
+      ]);
+      document.body.replaceChildren();
+    }
   });
 });
 
