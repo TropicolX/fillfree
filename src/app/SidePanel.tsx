@@ -49,6 +49,7 @@ export function SidePanel({
   menu,
   handSent,
 }: {
+  /** What's left of setting up, at the foot of the body while no form is open. */
   notice?: ReactNode;
   /** The panel's side of the page beside it. */
   application: Application;
@@ -156,7 +157,6 @@ export function SidePanel({
         )}
       </header>
       <main className={styles['body']}>
-        {notice}
         {/* While the agent's run shows, it's all the body holds: the page it drives moves on,
             and what the panel then sees beside it never shows over the run, nor starts a read
             of its own. */}
@@ -359,6 +359,9 @@ export function SidePanel({
               onChangeNoAi={application.changeNoAi}
             />
           )}
+        {/* What's left of setup, at the foot: not while a form is open, its run or the agent's,
+            and not while the panel first looks at the page, so it never shows only to go. */}
+        {idle && seen.is !== 'application' && seen.is !== 'looking' && notice}
       </main>
     </div>
   );

@@ -170,10 +170,12 @@ test('the side panel picks up at the step the person left', async ({
 
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
-  const finish = panel.getByRole('region', { name: 'Finish setting up' });
-  await expect(finish).toContainText('Step 3 of 6 · Your profile');
+  const finish = panel.getByRole('button', {
+    name: 'Finish setting up, Step 3 of 6 · Your profile',
+  });
+  await expect(finish).toHaveText('Finish setting up');
   const opened = context.waitForEvent('page');
-  await finish.getByRole('button', { name: 'Pick up where you left off' }).click();
+  await finish.click();
 
   await expect(await opened).toHaveURL(
     `chrome-extension://${extensionId}/onboarding.html#/profile`,
@@ -196,7 +198,7 @@ test('once onboarding is done, neither the dashboard nor the side panel asks aga
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await expect(panel.getByRole('banner')).toBeVisible();
-  await expect(panel.getByRole('region', { name: 'Finish setting up' })).toHaveCount(0);
+  await expect(panel.getByText('Finish setting up')).toHaveCount(0);
 });
 
 test('two onboarding tabs each finishing a step keep both', async ({

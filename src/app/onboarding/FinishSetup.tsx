@@ -3,7 +3,16 @@ import { browser } from 'wxt/browser';
 import type { SettingsRepository } from '../../storage/settings';
 import styles from './finish-setup.module.css';
 import { Button } from '../../ui/components/Button';
-import { addressOf, stepOf, stepWords, unfinished, type NumberedStep, type StepId } from './steps';
+import { Segments } from '../../ui/components/Progress';
+import {
+  addressOf,
+  segmentsOn,
+  stepOf,
+  stepWords,
+  unfinished,
+  type NumberedStep,
+  type StepId,
+} from './steps';
 
 /**
  * "Finish setting up" on the dashboard (SPEC 4.1): the onboarding steps the person hasn't finished,
@@ -43,8 +52,9 @@ export function FinishSetup({ settings }: { settings: Pick<SettingsRepository, '
 }
 
 /**
- * "Finish setting up" in the side panel (SPEC 4.1): where the person left onboarding, and a way back
- * to that same step. Gone once onboarding is done.
+ * "Finish setting up" in the side panel (SPEC 4.1): one row at the foot of the panel's body, the
+ * six steps' segments on it, which opens onboarding at the step the person left. Gone once
+ * onboarding is done; the panel leaves it out while a form is open.
  */
 export function FinishSetupInPanel({
   settings,
@@ -54,31 +64,38 @@ export function FinishSetupInPanel({
   /** Opens onboarding at an address (`#/ai`). */
   open: (address: string) => void;
 }) {
-  const heading = useId();
-  const [step, setStep] = useState<StepId>();
+  const [left, setLeft] = useState<{ step: StepId; done: readonly string[] }>();
   useEffect(() => {
-    void Promise.all([settings.get('onboardingCompletedAt'), settings.get('onboardingStep')])
-      .then(([completed, saved]) => {
-        setStep(completed === null ? (stepOf(`#/${saved ?? ''}`) ?? 'welcome') : undefined);
+    void Promise.all([
+      settings.get('onboardingCompletedAt'),
+      settings.get('onboardingStep'),
+      settings.get('onboardingDone'),
+    ])
+      .then(([completed, saved, done]) => {
+        setLeft(
+          completed === null ? { step: stepOf(`#/${saved ?? ''}`) ?? 'welcome', done } : undefined,
+        );
       })
       .catch(() => undefined);
   }, [settings]);
 
-  if (step === undefined) return null;
+  if (left === undefined) return null;
+  const { step, done } = left;
   return (
-    <section className={styles['panel']} aria-labelledby={heading}>
-      <h2 id={heading} className={styles['title']}>
-        Finish setting up
-      </h2>
-      <p className={styles['where']}>{stepWords(step) ?? 'It takes a couple of minutes.'}</p>
+    <div className={styles['foot']}>
+      {/* The segments say where the person is to the eye; the step's words say it aloud. */}
       <Button
-        variant="secondary"
+        variant="wide"
+        aria-label={`Finish setting up, ${stepWords(step) ?? 'It takes a couple of minutes.'}`}
         onPress={() => {
           open(addressOf(step));
         }}
       >
-        Pick up where you left off
+        Finish setting up
+        <span className={styles['segments']}>
+          <Segments states={segmentsOn(step, done)} />
+        </span>
       </Button>
-    </section>
+    </div>
   );
 }
