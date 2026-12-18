@@ -126,6 +126,43 @@ test('the biggest moment plays as it appears', async ({ page, extensionId }) => 
   expect(await playing(page, 'highlight-sweep')).toBe(1);
 });
 
+/** The brand fields' middle one as drawn: how far its fill runs in the field's own units (420
+    wide), and how much of its caret shows. */
+const middleField = (page: Page) =>
+  page.locator('svg[class*="_fields_"]').evaluate((svg) => {
+    const [, field, fill, caret] = [...svg.querySelectorAll('rect')];
+    if (field === undefined || fill === undefined || caret === undefined) throw new Error('fields');
+    const shown = (element: Element | null): number =>
+      element === null || element === svg
+        ? 1
+        : Number(getComputedStyle(element).opacity) * shown(element.parentElement);
+    return {
+      filled: Math.round(
+        (fill.getBoundingClientRect().width / field.getBoundingClientRect().width) * 420,
+      ),
+      caret: shown(caret),
+    };
+  });
+
+test('the welcome’s field ends filled: here it fills to its end, and its caret goes', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
+  await settled(page);
+  // On the welcome the field is begun, its caret there to go on.
+  expect(await middleField(page)).toEqual({ filled: 250, caret: 1 });
+  await atSet(page, extensionId);
+  await settled(page);
+  expect(await middleField(page)).toEqual({ filled: 364, caret: 0 });
+  // With reduced motion it's full at once, with no caret.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  expect(await middleField(page)).toEqual({ filled: 364, caret: 0 });
+});
+
 test('its headline leads, and the fields rise after it, not before any words show', async ({
   page,
   extensionId,

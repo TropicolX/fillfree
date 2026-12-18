@@ -189,6 +189,7 @@
   --brand-fields-right: clamp(40px, 5.5vw, 80px);
   --brand-fields-overhang: clamp(45px, 4.9vw, 70px);
   --brand-fields-caret-travel: -264px; /* the caret starts where the fill starts */
+  --brand-fields-caret-travel-set: -378px; /* added: on you're set it runs the field's length */
   --head-fields-width: 280px; /* added: the fields at half size in a working page's head */
   --head-fields-right: 45px;
   --head-fields-overhang: 35px;
