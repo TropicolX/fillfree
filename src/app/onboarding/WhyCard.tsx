@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useGrow } from '../../ui/grow';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
+import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
 import card from '../../ui/components/card.module.css';
@@ -116,6 +117,8 @@ export function WhyCard({
   const moved = useRef(false);
   const draftBox = useRef<HTMLTextAreaElement>(null);
   useGrow(draftBox, draft?.words);
+  // A draft just written lands over its box, where motion is wanted.
+  const landing = useDraftLanding();
   const lineBox = useRef<HTMLInputElement>(null);
   const firstChip = useRef<HTMLButtonElement>(null);
   const firstArea = useRef<HTMLButtonElement>(null);
@@ -175,6 +178,7 @@ export function WhyCard({
     moved.current = true;
     if (write === undefined) {
       setDraft({ words, written: words, byAi: false });
+      landing.start();
       return;
     }
     // Whichever comes first: the draft, the person stopping it, the wait running out, or a
@@ -196,6 +200,7 @@ export function WhyCard({
         byAi: drafted.byAi,
         forJob: drafted.forJob,
       });
+      landing.start();
     };
     const own = { words, byAi: false };
     stop.signal.addEventListener('abort', () => {
@@ -419,7 +424,7 @@ export function WhyCard({
   }
   return (
     <section
-      className={`${card['card'] ?? ''} ${styles['fits'] ?? ''}`}
+      className={`${card['card'] ?? ''} ${styles['fits'] ?? ''} ${styles['holds'] ?? ''}`}
       aria-labelledby={title}
       data-fits=""
     >
@@ -430,14 +435,16 @@ export function WhyCard({
       <textarea
         ref={draftBox}
         id={draftId}
-        className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''}`}
+        className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''} ${landing.under}`}
         rows={4}
         value={draft.words}
         onChange={(event) => {
           setDraft({ ...draft, words: event.target.value });
           setEmpty(false);
         }}
+        {...landing.handOver}
       />
+      <LandsOver landing={landing} box={draftBox} words={draft.words} />
       <p className={styles['note']}>
         {draft.byAi
           ? 'Your AI wrote this from your taps. Change anything before you use it.'

@@ -2,11 +2,13 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page, server, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import { withMotion } from '../../ui/browser-test-motion';
+import { expectLandsInItsLines, overOf } from '../../ui/components/draft-landing.fixture';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Hook } from '../../research/hooks';
 import type { Speech } from '../../ui/components/SayIt';
@@ -115,6 +117,19 @@ function show({
   return { used, typed, turnedOff, read, render };
 }
 
+/** Taps, a long line and "Write it": the draft's box, with the keyboard, once it shows. */
+async function written(
+  line = 'before each crossing, once the harbour office has posted the day’s tides and the weather',
+): Promise<HTMLTextAreaElement> {
+  await userEvent.click(page.getByRole('radio', { name: 'Each tide' }));
+  await userEvent.click(page.getByRole('button', { name: 'Tide tables' }));
+  await userEvent.fill(page.getByLabelText('In your own words (optional)'), line);
+  await userEvent.click(page.getByRole('button', { name: 'Write it' }));
+  const answer = page.getByLabelText('The answer');
+  await expect.element(answer).toHaveFocus();
+  return answer.element() as HTMLTextAreaElement;
+}
+
 /** A made-up ferry company's hooks: one in its posting's own words, one their AI found, and one more. */
 const hook = (words: string, said: string, passage = words): Hook => ({
   words,
@@ -168,6 +183,84 @@ describe('a tap card', () => {
         drafted: 'Tide tables and Sea charts, Each tide, before each crossing',
       },
     ]);
+  });
+
+  it('lands a draft just written on the highlighter, each line its own mark, over the box that holds it', async () => {
+    await withMotion();
+    show();
+    const box = await written();
+    // Drawn over its box, where it lies, with its words in its lines; the box's own unseen under it.
+    const over = overOf(box);
+    if (over === null) throw new Error('nothing over the box');
+    expect(over.textContent).toBe(box.value);
+    expect(getComputedStyle(box).color).toBe('rgba(0, 0, 0, 0)');
+    const [drawn, under] = [over, box].map(
+      (each) => each.getBoundingClientRect().toJSON() as object,
+    );
+    expect(drawn).toEqual(under);
+    const mark = over.firstElementChild;
+    if (!(mark instanceof HTMLElement)) throw new Error('no mark');
+    expectLandsInItsLines(box, mark);
+    // On the highlighter, in its ink, wiping off from 320ms; then the box shows its own words.
+    expect(getComputedStyle(mark).getPropertyValue('--landed-wiped')).toBe('0%');
+    expect(getComputedStyle(mark).animationDelay).toBe('0.32s');
+    await Promise.all(mark.getAnimations().map(({ finished }) => finished));
+    await expect.poll(() => overOf(box)).toBeNull();
+    expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('hands a landing draft to its box at a key', async () => {
+    await withMotion();
+    show();
+    const box = await written();
+    expect(overOf(box)).not.toBeNull();
+    await userEvent.keyboard('{End}');
+    expect(overOf(box)).toBeNull();
+    expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('lands a draft longer than its box’s four lines over the box as it grows to fit it', async () => {
+    await withMotion();
+    show();
+    const box = await written(
+      'before each crossing, once the harbour office has posted the day’s tides and the weather, ' +
+        'and again at the turn of each tide, when the skipper checks the charts against the ' +
+        'soundings and the pilot’s notes from the morning run',
+    );
+    const over = overOf(box);
+    const mark = over?.firstElementChild;
+    if (over == null || !(mark instanceof HTMLElement)) throw new Error('nothing over the box');
+    const { lineHeight } = getComputedStyle(box);
+    expect(box.getBoundingClientRect().height).toBeGreaterThan(5 * parseFloat(lineHeight));
+    const [drawn, under] = [over, box].map(
+      (each) => each.getBoundingClientRect().toJSON() as object,
+    );
+    expect(drawn).toEqual(under);
+    expectLandsInItsLines(box, mark);
+  });
+
+  // Chromium keeps a gutter's room with its test scroll bars hidden; Firefox's take none.
+  it.runIf(server.browser === 'chromium')(
+    'lands its lines where the box’s are beside a scroll bar, as a system with classic ones has',
+    async () => {
+      await withMotion();
+      const room = document.createElement('style');
+      room.textContent = 'textarea { scrollbar-gutter: stable; }';
+      document.body.append(room);
+      show();
+      const box = await written();
+      const mark = overOf(box)?.firstElementChild;
+      if (!(mark instanceof HTMLElement)) throw new Error('nothing over the box');
+      expect(box.offsetWidth - box.clientWidth).toBeGreaterThan(2);
+      expectLandsInItsLines(box, mark);
+    },
+  );
+
+  it('with reduced motion, has the draft in its box at once', async () => {
+    show();
+    const box = await written();
+    expect(overOf(box)).toBeNull();
+    expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
   });
 
   it('opens with a choice picked already, says where it comes from, and lets them tap it off', async () => {
