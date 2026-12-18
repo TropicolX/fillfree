@@ -74,7 +74,7 @@ const SETTINGS = {
   /** The asks fillfree has made for itself, each shown once ever (SPEC 4.16). */
   asksShown: { schema: z.array(z.enum(ASKS)), fallback: [] },
   /**
-   * The panel's LinkedIn states the person has used: a job's "Read this form" or "Save this job",
+   * The panel's LinkedIn states the person has used: a job's "Read Easy Apply" or "Save this job",
    * a person's "Add them". Once used, the state no longer explains itself.
    */
   linkedInUsed: { schema: z.array(z.enum(['job', 'person'])), fallback: [] },

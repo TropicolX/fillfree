@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { sectionsOf, type RunPhase } from '../../engine/sections';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import { ActivityLog } from '../../ui/components/ActivityLog';
+import { isLinkedIn } from '../../page/layer/layer';
 import { Button } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
 import { FitScore, Segments, Steps } from '../../ui/components/Progress';
@@ -35,6 +36,7 @@ import { cardNow, cardProblem, cardsFor } from './cards';
 import { askedBy, finishOf, leftFor, markedOf, quoted, statusOf, type RunState } from './run-words';
 import { jobNamed, overJob } from './job-named';
 import { PanelFooter } from './PanelFooter';
+import { READ_EASY_APPLY } from './AskHere';
 import { RunSaid } from './RunSaid';
 import styles from './application.module.css';
 
@@ -280,6 +282,11 @@ function Run({
   // A send by hand is said in the place of the line that there's no form; while it is, the job is
   // kept, so it isn't offered to save: kept at its form's address, it isn't found at this one.
   const sent = steps.length === 0 ? sentByHand : undefined;
+  // On LinkedIn a form is Easy Apply's, there only once they open it, and fillfree looks for it
+  // only for a moment after they ask: the line says to open it and ask again, with no promise.
+  // No fields is also Easy Apply open on its review step, so the line is true of both.
+  const easyApply =
+    address !== undefined && URL.canParse(address) && isLinkedIn(new URL(address).hostname);
   const view = (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
@@ -301,7 +308,11 @@ function Run({
               it's read out as it changes; it takes no focus, as the person is on the page. */}
           <p role="status" className={sent === undefined ? styles['status'] : keptLine['saved']}>
             {sent === undefined ? (
-              'No form on this page yet. Open the application itself and fillfree will read it.'
+              easyApply ? (
+                'Nothing to fill here. Open Easy\u00a0Apply if it’s closed, then read it here.'
+              ) : (
+                'No form on this page yet. Open the application itself and fillfree will read it.'
+              )
             ) : (
               <>
                 <KeptTick />
@@ -313,7 +324,7 @@ function Run({
           </p>
           {sent === undefined ? (
             <Button variant="secondary" onPress={onAgain}>
-              Read the page again
+              {easyApply ? READ_EASY_APPLY : 'Read the page again'}
             </Button>
           ) : (
             <div className={styles['open']}>

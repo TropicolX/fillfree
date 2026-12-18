@@ -12,6 +12,12 @@ import type { Saving } from './saving';
 import { SaveJobOffer } from './SaveJobOffer';
 import { useSaveJob } from './use-save-job';
 
+/**
+ * The button that reads LinkedIn's Easy Apply, named for the form it reads: on a job's page there's
+ * no form to call "this" until Easy Apply is open. The line there with nothing to fill has it too.
+ */
+export const READ_EASY_APPLY = 'Read Easy Apply';
+
 // The name held together: "Easy" never ends a line without "Apply".
 const ASK = 'fillfree reads a form here only when you ask, so open Easy Apply first.';
 const OR_SAVE =
@@ -19,8 +25,8 @@ const OR_SAVE =
   'the job for later.';
 
 /**
- * The panel on LinkedIn, where fillfree reads a page only when asked (SPEC 2.6): "Read this form"
- * for Easy Apply and, with a job open, "Save this job" under it, or "In your applications" where
+ * The panel on LinkedIn, where fillfree reads a page only when asked (SPEC 2.6): "Read Easy Apply"
+ * and, with a job open, "Save this job" under it, or "In your applications" where
  * it's kept already, known from the address alone. Saved, the job takes the state's place until
  * "Done". Another job open starts afresh. On someone's own page, it offers to add them to an
  * application instead (SPEC 4.10), each person's page afresh.
@@ -80,7 +86,7 @@ export function AskHere({
         </>
       }
       action={{
-        label: 'Read this form',
+        label: READ_EASY_APPLY,
         onPress: () => {
           explained.used();
           onRead();

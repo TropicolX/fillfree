@@ -169,7 +169,7 @@ describe('the side panel while the agent’s run shows', () => {
     await expect.poll(() => did.slice(2)).toEqual([`asked for ${url}`, 'not allowed']);
   });
 
-  it('never offers LinkedIn’s “Read this form” over the run', async () => {
+  it('never offers LinkedIn’s “Read Easy Apply” over the run', async () => {
     const { agent } = agentShowing({
       title: 'Harbour Pilot',
       state: { is: 'ended', ending: { why: 'cancelled' }, lines: [] },
@@ -180,6 +180,6 @@ describe('the side panel while the agent’s run shows', () => {
     );
 
     await expect.element(page.getByRole('button', { name: 'Back to the form' })).toBeVisible();
-    expect(page.getByRole('button', { name: 'Read this form' }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'Read Easy Apply' }).elements()).toHaveLength(0);
   });
 });

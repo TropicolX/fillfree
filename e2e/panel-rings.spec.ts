@@ -40,7 +40,7 @@ test('rings nothing on LinkedIn, run or not', async ({ context, page, extensionI
   await giveResume(page, 'alex-rivera.pdf');
   const { panel, job } = await panelBeside(context, extensionId, LINKEDIN);
   await job.getByRole('button', { name: 'Easy Apply' }).click();
-  await panel.getByRole('button', { name: 'Read this form' }).click();
+  await panel.getByRole('button', { name: 'Read Easy Apply' }).click();
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);

@@ -9,6 +9,7 @@ import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
 import { SidePanel } from '../SidePanel';
 import type { Application, Seen } from './application';
+import { panel, settled, TITLE } from './application-world';
 import { missingWords } from './JobSaved';
 import type { KeptJob, Saved, SavedJob, Saving } from './saving';
 
@@ -109,7 +110,7 @@ const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
 const saveButton = () => page.getByRole('button', { name: 'Save this job' });
 
 describe('saving the job open on LinkedIn', () => {
-  it('offers “Save this job” under “Read this form”, and shows the job saved in its place', async () => {
+  it('offers “Save this job” under “Read Easy Apply”, and shows the job saved in its place', async () => {
     const { application } = beside(asking(JOB_PAGE));
     const { saving, answers, answer } = savingOf();
     draw(application, saving);
@@ -124,7 +125,7 @@ describe('saving the job open on LinkedIn', () => {
     expect(state().element().textContent).toContain('Easy\u00a0Apply');
     const buttons = state().getByRole('button').elements();
     expect(buttons.map((button) => button.textContent)).toEqual([
-      'Read this form',
+      'Read Easy Apply',
       'Save this job',
     ]);
 
@@ -147,7 +148,7 @@ describe('saving the job open on LinkedIn', () => {
     const open = saved.getByRole('link', { name: 'Open it' });
     await expect.element(open).toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     await expect.element(open).toHaveAttribute('target', '_blank');
-    expect(page.getByRole('button', { name: 'Read this form' }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'Read Easy Apply' }).elements()).toHaveLength(0);
 
     // The keyboard goes from the line that took focus to "Open it", then what drew them: its
     // chips, its line, and "Done".
@@ -321,5 +322,34 @@ describe('saving the job open on LinkedIn', () => {
     });
     expect(page.getByRole('status').elements()).toHaveLength(0);
     await expect.element(saveButton()).toBeVisible();
+  });
+});
+
+describe('“Read Easy Apply” with no form to read', () => {
+  // Easy Apply closed, or open on its review step: either is no fields at the job's address, and
+  // the panel can't tell them apart, so its line has to be true of both.
+  it('says there’s nothing to fill, and to open Easy Apply if it’s closed, with “Read Easy Apply” again to press', async () => {
+    const made = panel([]);
+    made.world.beside = {
+      is: 'application',
+      tabId: 7,
+      frame: 'board',
+      title: TITLE,
+      fields: [],
+      address: JOB_PAGE,
+    };
+    draw(made.app, savingOf().saving);
+    await settled();
+
+    const said = page.getByRole('status').filter({ hasText: 'Nothing to fill here.' });
+    await expect.element(said).toBeVisible();
+    // The name held together, so "Easy" never ends a line without "Apply".
+    expect(said.element().textContent).toBe(
+      'Nothing to fill here. Open Easy\u00a0Apply if it’s closed, then read it here.',
+    );
+    await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
+    // Not the line for a board's page, which promises a read once the application is open.
+    expect(page.getByText('No form on this page yet.').elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'Read the page again' }).elements()).toHaveLength(0);
   });
 });
