@@ -56,9 +56,9 @@ export function OpenIt({ id, variant = 'link' }: { id: string; variant?: 'link' 
 
 /**
  * A job just saved from the page beside the panel, in the place of what was there: the line that
- * says so, which takes focus so it's read out, the job as it was read, what its page didn't show,
- * the way to its page in the dashboard, and what drew them to it. "Done" puts the panel back as
- * it was.
+ * says so, which takes focus so it's read out, with the way to its page in the dashboard beside
+ * it, as a job kept already has; the job as it was read, what its page didn't show, and what drew
+ * them to it, in a card of its own. "Done" puts the panel back as it was.
  */
 export function JobSaved({
   job,
@@ -81,10 +81,13 @@ export function JobSaved({
   const missing = missingWords(job);
   return (
     <section className={styles['saved']} aria-labelledby={heading}>
-      <p role="status" ref={said} tabIndex={-1} className={tap['saved']}>
-        <KeptTick />
-        Saved to your applications.
-      </p>
+      <div className={styles['savedLine']}>
+        <p role="status" ref={said} tabIndex={-1} className={tap['saved']}>
+          <KeptTick />
+          Saved to your applications.
+        </p>
+        <OpenIt id={job.id} />
+      </div>
       <div className={styles['job']}>
         <h2 id={heading} className={styles['title']}>
           {job.title}
@@ -93,7 +96,6 @@ export function JobSaved({
         {job.pay !== undefined && <p className={styles['meta']}>{payWords(job.pay)}</p>}
       </div>
       {missing !== undefined && <p className={styles['missing']}>{missing}</p>}
-      <OpenIt id={job.id} />
       <WhyOnSave keep={(why) => keepWhy(job.id, why)} speech={speech} onDone={onDone} />
     </section>
   );
