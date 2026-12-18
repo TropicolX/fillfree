@@ -110,7 +110,7 @@ test('“Fill it” fills it from their profile, and says what is left for them'
   ]);
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
   // With a card waiting on them, the steps make way for it, the line above saying where the run
   // is, and the log keeps what it did last in view, the rest a press away.
   await expect(panel.getByRole('list', { name: 'The form’s sections' })).toBeHidden();
@@ -223,7 +223,7 @@ test('fields fill one after another, each with the ring and the flash @timed', a
   await panel.getByRole('button', { name: 'Fill it' }).click();
   // "Stop" is in reach while it fills, and takes focus from the button that went.
   await expect(panel.getByRole('button', { name: 'Stop' })).toBeFocused();
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
   // About 100 ms apart, the moments' stagger (a build writes it ".1s").
   const times = await page.evaluate(() => (window as unknown as { times: number[] }).times);
   expect(times).toHaveLength(8);
@@ -274,7 +274,7 @@ test('Stop stops it before the next field, and “Fill the rest” finishes it',
   await page.clock.resume();
   await rest.click();
   // The count is the whole form's, both runs together.
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
   await expect(form.getByLabel('Current title', { exact: true })).toHaveValue(
     'Senior Product Designer',
   );
@@ -288,7 +288,7 @@ test('with reduced motion it fills all at once, with the same words', async ({
   await withAlexAtPractice(page, extensionId);
   const panel = panelOf(page);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
   await expect(page.getByRole('form').getByLabel('City', { exact: true })).toHaveValue('Portland');
   expect(await playing(page, '_flash_|_pop_')).toBe(0);
 });
@@ -313,7 +313,7 @@ test('on a narrow window the panel leaves out its log, so the form below it stay
   expect(await formTop()).toBe(top);
   await expect(panel.getByRole('list', { name: 'What fillfree did' })).toBeHidden();
   await page.clock.resume();
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
 });
 
 const cardOf = (panel: Locator) => panel.getByRole('region', { name: 'One for you' });
@@ -731,7 +731,7 @@ test('“I’ll type it myself” puts the card away, and them in the form’s f
   const field = page.getByRole('form').getByLabel('What are you looking for in your next role?');
   await expect(field).toBeFocused();
   // It's still theirs to answer.
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
   // Typed and taken out again, the card stays away for this visit: they chose to type it.
   await field.fill('Work on tools people use every day.');
   await field.fill('');
@@ -750,7 +750,7 @@ test('“Undo the fill” takes out what fillfree put in, keeps what they change
   const undo = panel.getByRole('button', { name: 'Undo the fill' });
   await expect(undo).toHaveCount(0);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
   // They change one of fillfree's answers, and give one of their own.
   await field('City').fill('Harbourtown');
   await field(sponsorship).selectOption('No');
@@ -842,7 +842,7 @@ test('what they want next is answered with taps and a line, a draft they can cha
   const panel = panelOf(page);
   const form = page.getByRole('form');
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
   const card = cardOf(panel);
   await expect(card.getByText('What are you looking for in your next role?')).toBeVisible();
 
@@ -888,7 +888,7 @@ test('what they want next is answered with taps and a line, a draft they can cha
       profileId: expect.any(String),
     }),
   ]);
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 1 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 1 left for you.');
   // On to what's left: sponsorship, which has no saved answer here.
   const sponsorship = form.getByLabel(QUESTIONS[8] ?? '');
   await expect(sponsorship).toBeFocused();
@@ -922,7 +922,7 @@ test('when the why card is the first thing left, it arrives with focus', async (
   const top = await formTop();
   const panel = panelOf(page);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 1 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 1 left for you.');
   await expect(cardOf(panel).getByRole('button', { name: 'Growth' })).toBeFocused();
   // The panel grows long with the card beside the form, and the form stays where it was.
   expect(await formTop()).toBe(top);
@@ -986,5 +986,5 @@ test('an answer taken out of the form brings the why card back to ask again', as
   );
   await form.getByLabel(QUESTIONS[9] ?? '').fill('');
   await expect(card.getByRole('button', { name: 'Growth' })).toBeVisible();
-  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 for you.');
+  await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. 2 left for you.');
 });

@@ -55,7 +55,7 @@ test('asks to be allowed on an employer’s site at the icon’s press, and read
   const run = panel.getByRole('status').filter({ hasText: /^(Ready to fill|Filled)/ });
   await expect(run).toHaveText('Ready to fill 5 of 7 fields.');
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(run).toHaveText('Filled 5 of 7 fields. 2 for you.');
+  await expect(run).toHaveText('Filled 5 of 7 fields. 2 left for you.');
   await expect(job.getByLabel('First name')).toHaveValue('Alex');
   await expect(job.getByLabel('Email')).toHaveValue('alex.rivera@example.com');
   expect((await siteSaw(job)).submissions).toBe(0);

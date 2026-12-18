@@ -9,7 +9,7 @@ import { finishOf, leftFor, statusOf } from './run-words';
 describe('a run’s state in a sentence', () => {
   it.each([
     [{ state: 'empty' } as const, 'Nothing to fill this with yet.'],
-    [{ state: 'nothing', yours: 4 } as const, 'Nothing here fillfree can fill. 4 for you.'],
+    [{ state: 'nothing', yours: 4 } as const, 'Nothing here fillfree can fill. 4 left for you.'],
     [{ state: 'nothing', yours: 0 } as const, 'Nothing left to fill here.'],
     [{ state: 'ready', fillable: 6, total: 9 } as const, 'Ready to fill 6 of 9 fields.'],
     [{ state: 'ready', fillable: 1, total: 1 } as const, 'Ready to fill 1 of 1 field.'],
@@ -53,7 +53,7 @@ describe('a run’s state in a sentence', () => {
     [{ state: 'stopped', filled: 2, total: 9 } as const, 'Stopped after 2 of 9 fields.'],
     [
       { state: 'filled', filled: 6, total: 9, yours: 3 } as const,
-      'Filled 6 of 9 fields. 3 for you.',
+      'Filled 6 of 9 fields. 3 left for you.',
     ],
     [
       { state: 'filled', filled: 9, total: 9, yours: 0 } as const,

@@ -113,11 +113,37 @@ describe('the side panel’s bar beside a form', () => {
     await settled();
     await expect
       .element(page.getByRole('status').first())
-      .toHaveTextContent('Filled 3 of 5 fields. 2 for you.');
+      .toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
     // Done grows from the left as it fills.
     await expect.poll(covered, { timeout: 2000 }).toEqual([
       [0.75, 0.75],
       [0, 0],
     ]);
+  });
+
+  it('once filled, each section with anything left says how much, adding up to the line', async () => {
+    const made = await beside();
+    const rows = page.getByRole('list', { name: 'The form’s sections' }).getByRole('listitem');
+    // Not before a run: the bar says what's ready.
+    await expect.element(rows.nth(1)).toBeVisible();
+    expect(rows.elements().map((row) => row.textContent)).toEqual([
+      'Contact details, to do',
+      'Questions, to do',
+    ]);
+
+    await made.app.fill();
+    await settled();
+    await expect
+      .element(page.getByRole('status').first())
+      .toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
+    await expect
+      .poll(() => rows.elements().map((row) => row.textContent))
+      .toEqual(['Contact details, now, 1 left', 'Questions, to do, 1 left']);
+    // At the row's end, on the line of its name.
+    const row = rows.nth(0).element().getBoundingClientRect();
+    const note = rows.nth(0).element().lastElementChild?.getBoundingClientRect();
+    if (note === undefined) throw new Error('no note on the row');
+    expect(note.right).toBeCloseTo(row.right, 0);
+    expect(Math.abs(note.top + note.height / 2 - (row.top + row.height / 2))).toBeLessThan(2);
   });
 });

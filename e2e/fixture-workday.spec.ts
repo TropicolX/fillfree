@@ -184,7 +184,7 @@ test.describe('fillfree on the Workday stand-in', () => {
     expect(await held(job)).toEqual({ country: 'Norway' });
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
-    await expect(runStatus(panel)).toHaveText('Filled 6 of 10 fields. 3 for you.');
+    await expect(runStatus(panel)).toHaveText('Filled 6 of 10 fields. 3 left for you.');
     expect(await held(job)).toMatchObject({
       previousWorker: 'No',
       firstName: 'Alex',
@@ -203,7 +203,7 @@ test.describe('fillfree on the Workday stand-in', () => {
     expect(await held(job)).toMatchObject({ resume: 'alex-rivera.pdf' });
 
     await job.getByRole('button', { name: 'Save and Continue' }).click();
-    await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 3 for you.');
+    await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 3 left for you.');
 
     // A list asked as a button, opened on the page from its card, answered with its own choice.
     const card = cardIn(panel);
@@ -237,7 +237,7 @@ test.describe('fillfree on the Workday stand-in', () => {
     await panel.getByRole('button', { name: 'Fill it' }).click();
     // The two places are left for the person; the current job's "To", and the other job's "I
     // currently work here", already say what they should by staying empty.
-    await expect(runStatus(panel)).toHaveText('Filled 14 of 18 fields. 2 for you.');
+    await expect(runStatus(panel)).toHaveText('Filled 14 of 18 fields. 2 left for you.');
 
     const state = await held(job);
     expect(state).toMatchObject({

@@ -220,7 +220,7 @@ test('the whole flow works with AI turned off, from onboarding to the tracker, a
   const { panel: beside, job } = await panelBeside(context, extensionId, GREENHOUSE);
   await expect(runStatus(beside)).toHaveText('Ready to fill 11 of 16 fields.');
   await beside.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(beside)).toHaveText('Filled 11 of 16 fields. 5 for you.');
+  await expect(runStatus(beside)).toHaveText('Filled 11 of 16 fields. 5 left for you.');
   const saw = await siteSaw(job);
   expect(saw.submissions).toBe(0);
   expect(saw.state).toMatchObject({

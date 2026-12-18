@@ -51,7 +51,7 @@ export function statusOf(run: RunState): string {
     case 'nothing':
       return run.yours === 0
         ? 'Nothing left to fill here.'
-        : `Nothing here fillfree can fill. ${String(run.yours)} for you.`;
+        : `Nothing here fillfree can fill. ${String(run.yours)} left for you.`;
     case 'ready': {
       const adding = run.adding === undefined ? '' : addingWords(run.adding);
       const from = run.from === undefined ? '' : ` from ${run.from}`;
@@ -66,7 +66,7 @@ export function statusOf(run: RunState): string {
     case 'filled': {
       const finish = finishOf(run);
       return finish === undefined
-        ? `${filledWords(run)} ${String(run.yours)} for you.`
+        ? `${filledWords(run)} ${String(run.yours)} left for you.`
         : `${finish.done} ${finish.next}`;
     }
   }

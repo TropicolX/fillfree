@@ -56,21 +56,26 @@ export type RunPhase = 'ready' | 'filling' | 'over';
  * started has none current.
  * Each says its fields as shares of them, 0 to 1: `done`, those with nothing left to do (filled,
  * answered or locked), and `ready`, those left that a run will fill, given as `fills`, their IDs on
- * the page.
+ * the page. And `left`, how many of its fields are still to do.
  */
 export function sectionsOf(
   steps: readonly Step[],
   phase: RunPhase,
   asking?: Topic,
   fills: ReadonlySet<string> = new Set(),
-): { label: Section; state: 'done' | 'current' | 'upcoming'; done: number; ready: number }[] {
+): {
+  label: Section;
+  state: 'done' | 'current' | 'upcoming';
+  done: number;
+  ready: number;
+  left: number;
+}[] {
   const present = ORDER.filter((section) =>
     steps.some((step) => sectionOf(step.topic) === section),
   );
-  const share = (section: Section, counts: (step: Step) => boolean) => {
-    const its = steps.filter((step) => sectionOf(step.topic) === section);
-    return its.filter(counts).length / its.length;
-  };
+  const its = (section: Section) => steps.filter((step) => sectionOf(step.topic) === section);
+  const share = (section: Section, counts: (step: Step) => boolean) =>
+    its(section).filter(counts).length / its(section).length;
   const left = (section: Section, by?: Step['by']) =>
     steps.some(
       (step) =>
@@ -93,5 +98,6 @@ export function sectionsOf(
     state: label === current ? 'current' : !left(label) ? 'done' : 'upcoming',
     done: share(label, (step) => step.by === 'nobody'),
     ready: share(label, (step) => step.by !== 'nobody' && fills.has(step.field.id)),
+    left: its(label).filter((step) => step.by !== 'nobody').length,
   }));
 }

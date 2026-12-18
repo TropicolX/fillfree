@@ -69,7 +69,7 @@ test('a run waits for the place search and chooses the town by its parts, the re
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
   // Each list waits for what its words find, the place search longer, so this run is longer.
-  await expect(runStatus(panel)).toHaveText('Filled 9 of 20 fields. 11 for you.', {
+  await expect(runStatus(panel)).toHaveText('Filled 9 of 20 fields. 11 left for you.', {
     timeout: 15_000,
   });
 

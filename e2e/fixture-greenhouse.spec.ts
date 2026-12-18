@@ -399,7 +399,7 @@ test.describe('fillfree on the Greenhouse stand-in', () => {
     await panel.getByRole('button', { name: 'Fill it' }).click();
 
     // The resume's own file among them, attached to the input under the site's "Attach" button.
-    await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 for you.');
+    await expect(runStatus(panel)).toHaveText('Filled 7 of 16 fields. 9 left for you.');
     expect(
       await job
         .locator('#resume')
@@ -432,7 +432,7 @@ test.describe('fillfree on the Greenhouse stand-in', () => {
 
     // The choice pressed is chosen in the list, and the next list is read in its turn.
     await card(panel).getByRole('button', { name: 'Yes' }).click();
-    await expect(runStatus(panel)).toHaveText('Filled 8 of 16 fields. 8 for you.');
+    await expect(runStatus(panel)).toHaveText('Filled 8 of 16 fields. 8 left for you.');
     expect((await siteSaw(job)).state['question_4102']).toBe('Yes');
     await expect(card(panel).getByRole('heading')).toHaveText(/sponsorship/);
     // A wrong press is put right from the panel: the question comes back with what was
@@ -481,7 +481,7 @@ test.describe('fillfree on the Greenhouse stand-in', () => {
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
 
-    await expect(run).toHaveText('Filled 8 of 16 fields. 8 for you.');
+    await expect(run).toHaveText('Filled 8 of 16 fields. 8 left for you.');
     const held = (id: string) =>
       job.locator(`#${id}`).evaluate(async (input: HTMLInputElement) =>
         Promise.all(
@@ -522,7 +522,7 @@ test.describe('fillfree on the Greenhouse stand-in', () => {
     // The panel is opened afresh beside the form as the run left it: nothing here for fillfree
     // to fill, and nothing pressed yet, so it only reads the page and opens no list.
     await panel.reload();
-    await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 10 for you.');
+    await expect(runStatus(panel)).toHaveText('Nothing here fillfree can fill. 10 left for you.');
     await expect(card(panel).getByRole('heading')).toHaveText('Country');
     await expect(card(panel).getByRole('group')).toHaveCount(0);
     await expect(card(panel)).toContainText('fillfree opens the list on the page to read them.');
@@ -550,7 +550,7 @@ test.describe('fillfree on the Greenhouse stand-in', () => {
 
     await panel.getByRole('button', { name: 'Fill it' }).click();
 
-    await expect(runStatus(panel)).toHaveText('Filled 10 of 16 fields. 6 for you.');
+    await expect(runStatus(panel)).toHaveText('Filled 10 of 16 fields. 6 left for you.');
     // Each saved answer in the list's own words, chosen from options that weren't on the page
     // until the run opened the list.
     expect(await siteSaw(job)).toMatchObject({

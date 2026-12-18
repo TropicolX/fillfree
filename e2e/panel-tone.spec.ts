@@ -64,7 +64,7 @@ test('says a delicate answer again brief and positive from their words alone, an
     },
   });
   await expect(runStatus(panel)).toHaveText(
-    `Nothing here fillfree can fill. ${String(NEVER_GUESSED.length)} for you.`,
+    `Nothing here fillfree can fill. ${String(NEVER_GUESSED.length)} left for you.`,
   );
   await skipTo(panel, GAP);
 

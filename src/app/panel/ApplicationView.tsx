@@ -345,7 +345,21 @@ function Run({
           {run.state !== 'empty' && run.state !== 'nothing' && (
             <div className={styles['progress']}>
               <Segments states={sections.map(({ state }) => state)} shares={sections} />
-              <Steps steps={sections} pop label="The form’s sections" />
+              {/* After a fill, a section with anything left says how much, as the line over it
+                  counts what's left for them. */}
+              <Steps
+                steps={
+                  run.state === 'filled'
+                    ? sections.map((section) =>
+                        section.left > 0 && section.state !== 'done'
+                          ? { ...section, note: `${String(section.left)} left` }
+                          : section,
+                      )
+                    : sections
+                }
+                pop
+                label="The form’s sections"
+              />
             </div>
           )}
           {said !== null && (

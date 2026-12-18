@@ -36,7 +36,7 @@ test('the side panel offers the answers typed on the page once it’s sent by ha
   await withResume(page, extensionId);
   const { panel, job } = await beside(context, extensionId);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
 
   // The two left to them, typed on the page instead of on the panel's cards, then sent.
   await job.getByLabel(SPONSORSHIP).selectOption({ label: 'No' });
