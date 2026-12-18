@@ -48,8 +48,27 @@ test('answers each question by press or number, one card at a time, and lists wh
 }) => {
   await atAnswers(page, extensionId);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('answer once, never again.');
+  // Up front, what the step costs.
+  await expect(
+    page.getByText(
+      'fillfree never guesses these. Most take one key press. Skip any, and it’ll ask when one comes up.',
+    ),
+  ).toBeVisible();
   const saved = page.getByRole('region', { name: /^Saved/ });
   await expect(saved.getByRole('heading')).toHaveText('Saved · 0 of 12');
+  // The count is the step's one number: in the page's ink at its own type, not a caption's.
+  expect(
+    await saved.getByRole('heading').evaluate((count) => {
+      const like = document.createElement('span');
+      like.style.color = 'var(--panel-text)';
+      like.style.font = 'var(--type-answers-count)';
+      count.after(like);
+      const [own, wanted] = [getComputedStyle(count), getComputedStyle(like)];
+      const same = own.color === wanted.color && own.font === wanted.font;
+      like.remove();
+      return same;
+    }),
+  ).toBe(true);
   await expect(question(page, 'Would you move for a job?')).toBeVisible();
   await expect(page.getByText('Press 1 or 2', { exact: true })).toBeVisible();
 
