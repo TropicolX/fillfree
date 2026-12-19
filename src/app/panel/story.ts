@@ -37,24 +37,12 @@ export type StoryStep = (typeof STORY_STEPS)[number];
 export const stepsFor = (canHear: boolean): readonly StoryStep[] =>
   canHear ? STORY_STEPS : STORY_STEPS.filter((step) => step !== 'check');
 
-const STEP_WORDS: Readonly<Record<StoryStep, string>> = {
-  spark: 'a moment that comes to mind',
-  where: 'where it was',
-  tell: 'what happened',
-  gaps: 'the gaps',
-  check: 'the facts',
-};
-
-/** Its status line among the card's steps, as "Step 2 of 4:" and "where it was". */
-export function stepLine(
-  step: StoryStep,
-  steps: readonly StoryStep[] = stepsFor(false),
-): { headline: string; detail: string } {
-  const at = steps.indexOf(step) + 1;
-  return {
-    headline: `Step ${String(at)} of ${String(steps.length)}:`,
-    detail: STEP_WORDS[step],
-  };
+/**
+ * Where it is among the card's steps, "Step 2 of 4", at the end of its title line. Only the count:
+ * what each step asks is said by its prompt under it.
+ */
+export function stepCount(step: StoryStep, steps: readonly StoryStep[] = stepsFor(false)): string {
+  return `Step ${String(steps.indexOf(step) + 1)} of ${String(steps.length)}`;
 }
 
 /** Where a story could have happened, as the card offers it, and the place each choice names. */

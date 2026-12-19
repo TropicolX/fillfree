@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../../profiles/profile';
-import { stepLine, stepsFor, storyFields, wheresFrom } from './story';
+import { stepCount, stepsFor, storyFields, wheresFrom } from './story';
 
 const job = (id: string, company: string, more: Record<string, unknown> = {}) => ({
   id,
@@ -47,13 +47,10 @@ describe('where a story could have happened', () => {
   });
 });
 
-describe('the story card’s status line', () => {
+describe('the story card’s count of its steps', () => {
   it('counts the steps the card has: the check only with an AI to hear the story', () => {
-    expect(stepLine('where')).toEqual({ headline: 'Step 2 of 4:', detail: 'where it was' });
-    expect(stepLine('check', stepsFor(true))).toEqual({
-      headline: 'Step 5 of 5:',
-      detail: 'the facts',
-    });
+    expect(stepCount('where')).toBe('Step 2 of 4');
+    expect(stepCount('check', stepsFor(true))).toBe('Step 5 of 5');
     expect(stepsFor(false)).not.toContain('check');
   });
 });

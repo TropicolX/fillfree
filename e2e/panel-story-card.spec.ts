@@ -136,7 +136,7 @@ test('tells a story on the story card, checks its facts, and fills in its questi
   await card.getByRole('button', { name: 'Next' }).click();
   await expect(card.getByText('How did it end?')).toBeVisible();
   await card.getByRole('button', { name: 'Shipped on time' }).click();
-  await expect(card.getByText('Step 5 of 5: the facts')).toBeVisible();
+  await expect(card.getByText('Step 5 of 5', { exact: true })).toBeVisible();
   await expect(card.getByText('Roughly how much?')).toHaveCount(0);
 
   // What their AI heard, with the one it added taken out.
