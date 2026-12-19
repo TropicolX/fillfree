@@ -252,9 +252,11 @@ export function JobDetail({
                     </li>
                   ))}
                 </ul>
+                {/* The rest by the list's own search, so no count: it finds the name's words
+                    in titles and other companies' names too. */}
                 {atCompany.length > MORE_SHOWN && (
                   <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
-                    All {atCompany.length + 1} at {job.company}
+                    Search for {job.company}
                   </a>
                 )}
               </section>

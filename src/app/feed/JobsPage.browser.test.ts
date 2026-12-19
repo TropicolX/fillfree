@@ -1149,7 +1149,7 @@ describe('a job’s detail', () => {
     await expect.element(other).not.toMatchTextContent(/night crossings|What you bring/);
   });
 
-  it('lists three more at its company, newest first, each opening in its place', async () => {
+  it('lists three more at its company, newest first, then a search for it', async () => {
     const island = { ...listed(1_205), company: 'Island Lines' };
     const others = [1_201, 1_202, 1_203, 1_204].map((at) => listed(at));
     history.replaceState(null, '', '#/jobs/j1200?role=fleet');
@@ -1159,7 +1159,7 @@ describe('a job’s detail', () => {
     await expect
       .element(more)
       .toMatchTextContent(
-        /^More at Northwind Freight(Fleet Planner 120[1-3]Ystad, Sweden){3}All 5 at Northwind/,
+        /^More at Northwind Freight(Fleet Planner 120[1-3]Ystad, Sweden){3}Search for Northwind/,
       );
     await expect
       .element(more.getByRole('listitem').first())
@@ -1168,7 +1168,7 @@ describe('a job’s detail', () => {
       .element(more.getByRole('link', { name: 'Fleet Planner 1201' }))
       .toHaveAttribute('href', '#/jobs/j1201?role=fleet');
     await expect
-      .element(more.getByRole('link', { name: 'All 5 at Northwind Freight' }))
+      .element(more.getByRole('link', { name: 'Search for Northwind Freight' }))
       .toHaveAttribute('href', '#/jobs?role=Northwind+Freight');
 
     await userEvent.click(more.getByRole('link', { name: 'Fleet Planner 1201' }));
@@ -1188,6 +1188,11 @@ describe('a job’s detail', () => {
     location.hash = '#/jobs/j1205';
     await expect.element(page.getByRole('article', { name: 'Fleet Planner 1205' })).toBeVisible();
     await expect.element(page.getByRole('region', { name: /^More at/ })).not.toBeInTheDocument();
+
+    // The rest by the list's own search for its company.
+    location.hash = '#/jobs/j1200';
+    await userEvent.click(page.getByRole('link', { name: 'Search for Northwind Freight' }));
+    await expect.element(page.getByText('5 of 6 jobs')).toBeVisible();
   });
 
   it('lists all of its company’s other jobs where there are three or fewer', async () => {
@@ -1196,7 +1201,7 @@ describe('a job’s detail', () => {
 
     const more = article().getByRole('region', { name: 'More at Northwind Freight' });
     await expect.element(more.getByRole('listitem')).toHaveLength(2);
-    await expect.element(more.getByRole('link', { name: /^All / })).not.toBeInTheDocument();
+    await expect.element(more.getByRole('link', { name: /^Search for / })).not.toBeInTheDocument();
   });
 
   it('leaves its company’s other jobs to the list, beside it', async () => {
