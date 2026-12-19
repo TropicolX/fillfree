@@ -42,6 +42,12 @@ const HEADED: ReadonlySet<Route> = new Set<Route>([
   'documents',
 ]);
 
+/**
+ * A page that isn't in the rail, by the rail's page it's part of: the report is one of Settings'
+ * parts, so Settings is lit while it shows (DESIGN 7, "Report a problem").
+ */
+const PART_OF: Partial<Record<Route, Route>> = { report: 'settings' };
+
 /** A count as the rail shows it: past 99, "99+". */
 const shownCount = (count: number) => (count > 99 ? '99+' : String(count));
 
@@ -135,7 +141,10 @@ export function Shell({
                   <a
                     href={hrefOf(page)}
                     className={styles['link']}
-                    aria-current={page === route ? 'page' : undefined}
+                    // The page shown, or the one it's part of: where they are, not the page.
+                    aria-current={
+                      page === route ? 'page' : page === PART_OF[route] ? 'true' : undefined
+                    }
                   >
                     {TITLES[page]}
                     {/* Named from what it shows, count and all, so a voice press of the

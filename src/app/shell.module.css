@@ -97,13 +97,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.link[aria-current='page'] {
+/* The page it's on, or the one the page shown is part of (the report's Settings). */
+.link[aria-current] {
   background: var(--panel);
   font: var(--type-body-strong);
 }
 
 /* The page it's on, besides its chip: a short bar in the accent at the chip's start. */
-.link[aria-current='page']::before {
+.link[aria-current]::before {
   content: '';
   position: absolute;
   inset-block-start: 50%;
