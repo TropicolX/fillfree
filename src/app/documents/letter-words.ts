@@ -3,7 +3,7 @@ import type { NoRoute } from '../../ai/router';
 import type { Page } from '../../documents/pages';
 import type { KeptLetter } from '../../letters/kept-letters';
 import { centsOf, payWords } from '../feed/read-words';
-import { summaryOf, type FileKind } from './resume-words';
+import { paperNameOf, summaryOf, type FileKind } from './resume-words';
 import { DOT } from '../../lib/text';
 
 /* The words of a job's cover letter page, as the person reads them. */
@@ -108,9 +108,11 @@ const LONGEST = 400;
 /**
  * The line over a letter as it prints: "Plain · A4 · 1 page · 312 words"; and over about 400
  * words or a page, "longer than most", as a long one is said, not cut. It's short, so the line
- * keeps its place beside the downloads.
+ * keeps its place beside the downloads. With no words its page isn't shown, so it goes unsaid:
+ * "Plain · A4 · 0 words".
  */
 export function letterSummaryOf(template: string, pages: readonly Page[], words: number): string {
+  if (words === 0) return `${template}${DOT}${paperNameOf(pages)}${DOT}0 words`;
   const count = words === 1 ? '1 word' : `${words.toLocaleString()} words`;
   const line = `${summaryOf(template, pages)}${DOT}${count}`;
   return words > LONGEST || pages.length > 1 ? `${line}, longer than most` : line;

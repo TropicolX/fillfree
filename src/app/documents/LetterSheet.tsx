@@ -17,8 +17,9 @@ import { lackingIn, lackingWords, nameOf } from './resume-words';
 
 /*
  * A job's cover letter as it prints, under it on its page: set in the template their resume is
- * in, its header the letterhead, with its line, "Download PDF" and "Download Word" once it has
- * words. The template is chosen on the resume; the letter follows it.
+ * in, its header the letterhead, with its line, "Download PDF" and "Download Word", once it has
+ * words; until then, the line says so. The template is chosen on the resume; the letter follows
+ * it.
  */
 
 /** A letter set in a template: what's set, its pages, the faces and the characters they lack. */
@@ -87,8 +88,13 @@ export function LetterSheet({
             pages={set.pages}
             faces={set.faces}
             summary={letterSummaryOf(TEMPLATES[template].name, set.pages, count)}
-            // A letter with no words is still to write, as the panel holds it back from a form.
-            held={count === 0 ? 'You can download it once it has words.' : undefined}
+            // A letter with no words is still to write, as the panel holds it back from a form; its
+            // page would be its greeting run into its sign-off, and it's above as it's written.
+            held={
+              count === 0
+                ? 'Once it has words, it shows here as it prints, ready to download.'
+                : undefined
+            }
             title={title}
             fileName={(kind) => letterFileNameOf(title, kind)}
             failures={FAILURES}

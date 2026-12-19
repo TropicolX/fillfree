@@ -8,7 +8,10 @@ import { type Downloadable, useDownloads } from './use-downloads';
 interface PrintedProps extends Downloadable {
   /** The line naming it: its template, paper and pages. */
   readonly summary: string;
-  /** Why there's nothing to download yet, said in the downloads' place until there is. */
+  /**
+   * Why there's nothing to download or show yet, said in the downloads' place, its pages left out
+   * until there is: a letter with no words would print its greeting straight into its sign-off.
+   */
   readonly held?: string | undefined;
   /** What its pages show, so another's are drawn anew in their place rather than changed. */
   readonly showing?: string;
@@ -18,7 +21,7 @@ interface PrintedProps extends Downloadable {
 
 /**
  * A document as it prints: a line naming it with "Download PDF" and "Download Word" beside it,
- * or why they're not offered yet, and its pages.
+ * and its pages; or why they're not offered and shown yet.
  */
 export function Printed({ summary, held, showing, swapped = false, ...file }: PrintedProps) {
   const { making, download } = useDownloads(file);
@@ -48,7 +51,7 @@ export function Printed({ summary, held, showing, swapped = false, ...file }: Pr
           </div>
         )}
       </div>
-      <Sheets key={showing} pages={file.pages} faces={file.faces} />
+      {held === undefined && <Sheets key={showing} pages={file.pages} faces={file.faces} />}
     </div>
   );
 }
