@@ -77,7 +77,9 @@ for (const width of [1024, 2560]) {
   test(`nothing spills at ${String(width)}px`, async ({ page, extensionId }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, extensionId, 'applications');
-    expect(await spills(page.getByRole('main'))).toEqual([]);
+    // The board scrolls sideways where the window is narrow, its columns past the edge.
+    const board = page.getByRole('region', { name: /^Your applications/u });
+    expect(await spills(page.getByRole('main'), board)).toEqual([]);
     expect(await spills(page.getByRole('navigation', { name: 'fillfree' }))).toEqual([]);
   });
 }

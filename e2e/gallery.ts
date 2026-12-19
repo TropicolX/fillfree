@@ -32,25 +32,53 @@ export function contrast(a: string, b: string): number {
 /**
  * What spills: every element inside `root` that pokes out of it, or whose content is wider than
  * itself (whether that shows or is cut off). Text kept only for screen readers (a 1px box) is left out.
+ *
+ * `sideways` names a part that scrolls sideways on purpose (the Applications board). Its scroll is
+ * wider inside, what's in it is cut off there to be scrolled to, and it may run over its parents'
+ * padding to the panel's edges: none of that spills. The scroll itself still mustn't poke out of
+ * `root`, its parents are let off only as far as it runs past them, and what's in it still
+ * mustn't be wider inside than itself.
  */
-export function spills(root: Locator): Promise<string[]> {
-  return root.evaluate((container) => {
+export async function spills(root: Locator, sideways?: Locator): Promise<string[]> {
+  const holder = sideways === undefined ? null : await sideways.elementHandle();
+  return root.evaluate((container, part) => {
     const edge = container.getBoundingClientRect();
+    const scrolls =
+      part === null
+        ? []
+        : [part, ...part.querySelectorAll('*')].filter((each) =>
+            ['auto', 'scroll'].includes(getComputedStyle(each).overflowX),
+          );
+    // How far the scrolls in an element run past its padding's right edge.
+    const runOver = (element: Element) => {
+      const { left } = element.getBoundingClientRect();
+      const inner = left + element.clientLeft + element.clientWidth;
+      const past = scrolls
+        .filter((each) => each !== element && element.contains(each))
+        .map((each) => each.getBoundingClientRect().right - inner);
+      return Math.max(0, ...past);
+    };
     const found: string[] = [];
     for (const element of container.querySelectorAll('*')) {
       const box = element.getBoundingClientRect();
       if (box.width <= 1 && box.height <= 1) continue;
+      // Inside a scroll it's cut off at the scroll's edge, there to be scrolled to.
+      const scrolled = scrolls.some((each) => each !== element && each.contains(element));
       const outside =
-        box.left < edge.left - 0.5 ||
-        box.right > edge.right + 0.5 ||
-        box.top < edge.top - 0.5 ||
-        box.bottom > edge.bottom + 0.5;
-      if (outside || element.scrollWidth > element.clientWidth + 1) {
+        !scrolled &&
+        (box.left < edge.left - 0.5 ||
+          box.right > edge.right + 0.5 ||
+          box.top < edge.top - 0.5 ||
+          box.bottom > edge.bottom + 0.5);
+      const wider =
+        !scrolls.includes(element) &&
+        element.scrollWidth > element.clientWidth + runOver(element) + 1;
+      if (outside || wider) {
         found.push(`${element.tagName}: ${element.textContent.slice(0, 30)}`);
       }
     }
     return found;
-  });
+  }, holder);
 }
 
 /** The gallery's line that reports which button was pressed ("pressed: stop"). */
