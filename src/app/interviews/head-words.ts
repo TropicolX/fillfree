@@ -1,6 +1,7 @@
 import { soonWords, timeWords } from '../applications/interview-words';
 import type { Listed } from './interviews-read';
 import { DOT } from '../../lib/text';
+import { writtenIn } from '../../lib/written-in';
 
 /*
  * What the Interviews head says (DESIGN 7, "The Interviews head"): how many interviews are coming
@@ -26,7 +27,7 @@ export const NO_CALENDAR = 'Add your calendar’s private link, and interviews s
 export function lineOf(
   coming: number,
   done: number,
-  locale?: string,
+  locale = writtenIn(),
 ): { number: string; words: string } {
   return coming > 0
     ? { number: coming.toLocaleString(locale), words: 'coming up.' }
@@ -57,7 +58,7 @@ export function headSentence(
   next: Listed | undefined,
   { unplaced, unplacedComing, calendars }: Waiting,
   now: number,
-  locale?: string,
+  locale = writtenIn(),
 ): string {
   if (next !== undefined) {
     const { interview, application } = next;

@@ -12,6 +12,7 @@ import { Field } from '../../ui/components/Field';
 import { useQuery } from '../router';
 import shell from '../shell.module.css';
 import styles from './report-page.module.css';
+import { figure } from '../../lib/written-in';
 
 /** From here on, the note's help counts its characters. */
 const COUNTED_FROM = 900;
@@ -49,7 +50,7 @@ export function ReportPage({
   const help =
     length < COUNTED_FROM
       ? 'Leave out anything private.'
-      : `Leave out anything private. ${length.toLocaleString()} of ${NOTE_MOST.toLocaleString()} characters.`;
+      : `Leave out anything private. ${figure(length)} of ${figure(NOTE_MOST)} characters.`;
 
   return (
     <div className={styles['report']}>

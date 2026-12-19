@@ -1,3 +1,5 @@
+import { writtenIn } from '../../lib/written-in';
+
 /*
  * The empty Jobs page's words (DESIGN 7, "An empty page shows what comes"): what the feed reads,
  * counted from the person's own employers, as Settings' "Job feed" lists them.
@@ -7,7 +9,7 @@
  * Where the feed's jobs come from: the employers' own boards, then the two every feed reads.
  * `employers` is how many are in the feed, `undefined` where they can't be read.
  */
-export function feedFromWords(employers: number | undefined, locale?: string): string {
+export function feedFromWords(employers: number | undefined, locale = writtenIn()): string {
   if (employers === undefined) {
     return 'From the employers’ job boards in your feed, Hacker News and Remote OK.';
   }

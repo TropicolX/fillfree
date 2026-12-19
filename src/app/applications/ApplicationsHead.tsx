@@ -9,6 +9,7 @@ import { CSV_TYPES } from './csv-table';
 import { COUNTED_WORDS, countedOf, nextWords, weekSaid } from './head-words';
 import { firstDayOf, sentInWeek } from './weekly-goal';
 import type { HeadGoal } from './WeeklyGoal';
+import { figure } from '../../lib/written-in';
 
 /*
  * The Applications page's head (DESIGN 7, "The Applications head"): how many applications are in
@@ -111,7 +112,7 @@ export function ApplicationsHead({
       title="Applications"
       line={
         <>
-          <Highlighter size="step">{count.toLocaleString()}</Highlighter> {COUNTED_WORDS[counted]}.
+          <Highlighter size="step">{figure(count)}</Highlighter> {COUNTED_WORDS[counted]}.
         </>
       }
       sentence={nextWords(shown, now, counted)}

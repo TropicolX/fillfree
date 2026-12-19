@@ -16,6 +16,7 @@ import { StartStory } from './StartStory';
 import { StartTap } from './StartTap';
 import { storyKeeping } from './start-telling';
 import type { CaptureAsked, CardAsked, OwnAsked, PieceAsked, StartAsks } from './start-questions';
+import { figure } from '../../lib/written-in';
 
 /*
  * What the queue asks before it starts (SPEC 4.9), above "Start applying" while the
@@ -295,7 +296,7 @@ export function BeforeStart({
     <section className={styles['before']} aria-labelledby={heading}>
       <h3 id={heading} className={styles['groupTitle']}>
         Before fillfree starts
-        <span className={styles['count']}>{open.length.toLocaleString()}</span>
+        <span className={styles['count']}>{figure(open.length)}</span>
       </h3>
       <p className={styles['beforeLine']}>
         Only you can answer these. Answer them now and fillfree won’t stop to ask.

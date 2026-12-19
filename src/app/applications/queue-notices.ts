@@ -3,6 +3,7 @@ import type { QueueItem } from '../../queue/item';
 import type { Notice } from '../panel/agent-notice';
 import { clockTime } from '../clock';
 import { queueWords } from './queue-words';
+import { figure } from '../../lib/written-in';
 
 /*
  * What the queue tells the person outside the page (SPEC 4.9): each application that
@@ -37,7 +38,7 @@ export const heldNotice = (until: number): Notice => ({
 
 /** "1 needs you", "2 need you": a count and its words, the verb agreeing. */
 const counted = (count: number, one: string, more: string) =>
-  `${count.toLocaleString()} ${count === 1 ? one : more}`;
+  `${figure(count)} ${count === 1 ? one : more}`;
 
 /**
  * The queue's one notification once it's done, from the applications it worked on this time:
@@ -59,10 +60,10 @@ export function doneNotice(items: readonly QueueItem[]): Notice | undefined {
     ({ state, why }) => state === 'ended' && (why === 'skipped' || why === 'not-allowed'),
   );
   const said = [
-    sent > 0 ? `${sent.toLocaleString()} sent.` : '',
+    sent > 0 ? `${figure(sent)} sent.` : '',
     ready > 0 ? `${counted(ready, 'is', 'are')} ready for you to submit.` : '',
     needs > 0 ? `${counted(needs, 'needs', 'need')} you.` : '',
-    skipped > 0 ? `You skipped ${skipped.toLocaleString()}.` : '',
+    skipped > 0 ? `You skipped ${figure(skipped)}.` : '',
     linkedIn > 0
       ? `${counted(linkedIn, 'LinkedIn job', 'LinkedIn jobs')} skipped: LinkedIn jobs stay hands-on.`
       : '',

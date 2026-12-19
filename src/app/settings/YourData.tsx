@@ -16,6 +16,7 @@ import { keptWhole, Whole } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
 import styles from './your-data.module.css';
 import { asOne } from '../../lib/text';
+import { writtenIn } from '../../lib/written-in';
 
 /** What settings' "Your data" asks of storage. */
 export interface DataServices {
@@ -61,7 +62,7 @@ const REFUSED: Readonly<Record<ImportProblem, Refused>> = {
 };
 
 /** A backup's day, as people write one: "30 November 2026", said as one. */
-export const dayOf = (exportedAt: string, locale?: string): string =>
+export const dayOf = (exportedAt: string, locale = writtenIn()): string =>
   asOne(
     new Date(exportedAt).toLocaleDateString(locale, {
       day: 'numeric',

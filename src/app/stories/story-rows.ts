@@ -2,6 +2,7 @@ import type { BankEntry } from '../../bank/entry';
 import { asName } from '../../bank/label';
 import { STORY_THEMES, themesOf } from '../../questions/themes';
 import { DOT } from '../../lib/text';
+import { figure } from '../../lib/written-in';
 
 /** The most characters of their words a row's title takes: a line, not a paragraph. */
 const START_LONGEST = 80;
@@ -30,13 +31,13 @@ function startOf(words: string): string {
 /** How many facts are kept, in words: "1 fact", "3 facts", or nothing for none. */
 function factsKept(count: number): string {
   if (count === 0) return '';
-  return count === 1 ? '1 fact' : `${count.toLocaleString()} facts`;
+  return count === 1 ? '1 fact' : `${figure(count)} facts`;
 }
 
 /** How many applications used it, in words, or nothing for none. */
 function usedIn(count: number): string {
   if (count === 0) return '';
-  return count === 1 ? 'Used in 1 application' : `Used in ${count.toLocaleString()} applications`;
+  return count === 1 ? 'Used in 1 application' : `Used in ${figure(count)} applications`;
 }
 
 /** The common questions a story is on, by the first one's name: "Taking the lead and 1 more". */
@@ -45,7 +46,7 @@ function questionsOn(kinds: readonly string[]): string {
     (theme) => STORY_THEMES.find(({ id }) => id === theme)?.name ?? [],
   );
   if (first === undefined) return '';
-  return more.length === 0 ? first : `${first} and ${more.length.toLocaleString()} more`;
+  return more.length === 0 ? first : `${first} and ${figure(more.length)} more`;
 }
 
 /**

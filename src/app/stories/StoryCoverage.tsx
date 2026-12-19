@@ -9,6 +9,7 @@ import { startId } from './StoriesHead';
 import { storyRow } from './story-rows';
 import styles from './stories.module.css';
 import ways from '../../ui/components/row-ways.module.css';
+import { figure } from '../../lib/written-in';
 
 /*
  * The common questions the person's stories cover (SPEC 4.14's "coverage of common
@@ -27,7 +28,7 @@ const check = (
 );
 
 const counted = (count: number, one: string, many: string) =>
-  `${count.toLocaleString()} ${count === 1 ? one : many}`;
+  `${figure(count)} ${count === 1 ? one : many}`;
 
 type Mark = 'covered' | 'next' | 'open';
 
@@ -70,7 +71,7 @@ export function StoryCoverage({
       <h2 id={commonId(base)} tabIndex={-1} className={styles['title']}>
         Common questions
         <span className={styles['count']}>
-          {covered.toLocaleString()} of {cards.length.toLocaleString()}
+          {figure(covered)} of {figure(cards.length)}
         </span>
       </h2>
       <p className={styles['note']}>
@@ -136,9 +137,7 @@ export function StoryCoverage({
                     {storyRow(newest).title}
                   </a>
                   {on.length > 1 && (
-                    <span className={styles['meta']}>
-                      and {(on.length - 1).toLocaleString()} more
-                    </span>
+                    <span className={styles['meta']}>and {figure(on.length - 1)} more</span>
                   )}
                 </span>
               )}

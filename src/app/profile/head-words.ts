@@ -1,4 +1,5 @@
 import { PARTS } from './missing';
+import { writtenIn } from '../../lib/written-in';
 
 /*
  * The Profiles head's words (DESIGN 7, "The Profiles head"): how many lines are left to check in
@@ -34,7 +35,7 @@ export interface ProfileLine {
  * parts the "Not found" row names once empty; with none of them filled in, "nothing filled in
  * yet.".
  */
-export function profileLine(toCheck: number, filled: number, locale?: string): ProfileLine {
+export function profileLine(toCheck: number, filled: number, locale = writtenIn()): ProfileLine {
   if (toCheck > 0) return { before: '', lit: toCheck.toLocaleString(locale), after: ' to check.' };
   if (filled === 0) return { before: 'nothing filled in ', lit: 'yet.', after: '' };
   const of = `${filled.toLocaleString(locale)} of ${PARTS.toLocaleString(locale)}`;

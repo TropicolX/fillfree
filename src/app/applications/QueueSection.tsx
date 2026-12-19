@@ -9,6 +9,7 @@ import { QueueWays } from './QueueWays';
 import { ReadyAnswers } from './ReadyAnswers';
 import type { Lined } from './queue-view';
 import { GROUP_TITLES, GROUPS, queueWords, type Group } from './queue-words';
+import { figure } from '../../lib/written-in';
 
 /*
  * The agent's queue on the Applications page (SPEC 4.9): what needs the person
@@ -118,7 +119,7 @@ export function QueueSection({
           <h3 id={`${heading}-${group}`} className={styles['groupTitle']}>
             {GROUP_TITLES[group]}
             <span className={group === 'needs-you' ? styles['needsYou'] : styles['count']}>
-              {counts[group].toLocaleString()}
+              {figure(counts[group])}
             </span>
           </h3>
           <ol className={styles['list']}>

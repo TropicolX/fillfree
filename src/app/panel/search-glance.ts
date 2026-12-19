@@ -10,6 +10,7 @@ import { applicationWords, dueAcross } from '../applications/due-steps';
 import { COUNTED_WORDS, countedOf, weekWords } from '../applications/head-words';
 import { soonWords, timeWords } from '../applications/interview-words';
 import { dueOf } from '../applications/next-steps';
+import { writtenIn } from '../../lib/written-in';
 
 /** A step's day as the dashboard says and marks it (`dueOf`). */
 type Day = NonNullable<ReturnType<typeof dueOf>>;
@@ -49,7 +50,7 @@ export function glanceOf(
   { cards, goal }: Search,
   now: number,
   firstDay: number,
-  locale?: string,
+  locale = writtenIn(),
 ): Glance | undefined {
   if (cards.length === 0) return undefined;
   const { counted, count } = countedOf(cards);
@@ -68,7 +69,7 @@ export function glanceOf(
 }
 
 /** The soonest interview on an application not yet over, as Interviews' head says it. */
-function nextInterview(cards: readonly Card[], now: number, locale?: string) {
+function nextInterview(cards: readonly Card[], now: number, locale = writtenIn()) {
   const [next] = cards
     .flatMap((card) => (card.interviews ?? []).map((interview) => ({ card, ...interview })))
     // One with no end of its own is over once it starts.
@@ -86,7 +87,7 @@ function nextInterview(cards: readonly Card[], now: number, locale?: string) {
 }
 
 /** The soonest step due across the applications, as the Applications head says its day. */
-function soonestStep(cards: readonly Card[], now: number, locale?: string) {
+function soonestStep(cards: readonly Card[], now: number, locale = writtenIn()) {
   const [soonest] = dueAcross(cards);
   const day = soonest === undefined ? undefined : dueOf(soonest.step, now, locale);
   if (soonest === undefined || day === undefined) return undefined;

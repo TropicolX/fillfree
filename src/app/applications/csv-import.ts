@@ -4,6 +4,7 @@ import { LONGEST, linkOf, sentAtOn } from './add-application';
 import { dayIn, type Order, orderIn, type OrderFound } from './csv-days';
 import type { Table } from './csv-table';
 import { dayOf } from './next-steps';
+import { figure } from '../../lib/written-in';
 
 /*
  * What "Import CSV" makes of a file's table (SPEC 4.11; DESIGN 7, "Importing applications from a
@@ -233,8 +234,7 @@ export function applicationsIn(
 }
 
 /** "43 applications", "1 application". */
-const howMany = (count: number): string =>
-  `${count.toLocaleString()} application${count === 1 ? '' : 's'}`;
+const howMany = (count: number): string => `${figure(count)} application${count === 1 ? '' : 's'}`;
 
 /**
  * The sheet's line over its buttons: how many it adds and what it leaves out, or the column it
@@ -253,10 +253,10 @@ export function countLine({
 }): string {
   if (!titled) return 'Choose the column with each job’s title.';
   const out = [
-    ...(already > 0 ? [`${already.toLocaleString()} already in your applications`] : []),
-    ...(untitled > 0 ? [`${untitled.toLocaleString()} with no job title`] : []),
+    ...(already > 0 ? [`${figure(already)} already in your applications`] : []),
+    ...(untitled > 0 ? [`${figure(untitled)} with no job title`] : []),
   ];
-  const added = adding > 0 ? `${adding.toLocaleString()} to add.` : 'Nothing to add.';
+  const added = adding > 0 ? `${figure(adding)} to add.` : 'Nothing to add.';
   return out.length === 0 ? added : `${added} Left out: ${out.join(', ')}.`;
 }
 

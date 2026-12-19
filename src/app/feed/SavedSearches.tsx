@@ -13,6 +13,7 @@ import type { JobSearch } from '../../jobs/search';
 import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import styles from './search.module.css';
+import { figure } from '../../lib/written-in';
 
 /** The searches the person saved, kept read, and the ways to change them. */
 export interface SavedSearchServices {
@@ -170,9 +171,7 @@ function SavedSearchPills({
           return (
             <Tag id={search.id} textValue={search.name} className={styles['savedPill']}>
               <span className={styles['savedWords']}>{search.name}</span>
-              {fresh > 0 && (
-                <span className={styles['newCount']}>{`${fresh.toLocaleString()} new`}</span>
-              )}
+              {fresh > 0 && <span className={styles['newCount']}>{`${figure(fresh)} new`}</span>}
               {/* Named with this and then the pill's own name ("Remove Designer, London"). */}
               <AriaButton slot="remove" className={styles['savedRemove']} aria-label="Remove">
                 <svg viewBox="0 0 24 24" strokeWidth="2.6" aria-hidden="true">

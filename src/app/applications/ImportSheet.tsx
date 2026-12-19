@@ -26,6 +26,7 @@ import {
 import type { Table } from './csv-table';
 import styles from './import-applications.module.css';
 import { asOne, DOT } from '../../lib/text';
+import { figure, writtenIn } from '../../lib/written-in';
 
 /** Importing applications from a CSV, and taking them off again with "Undo". */
 export interface Importing {
@@ -64,7 +65,7 @@ const readAs = (written: string, order: Order): string => {
   return day === undefined
     ? written
     : asOne(
-        new Date(`${day}T12:00`).toLocaleDateString(undefined, {
+        new Date(`${day}T12:00`).toLocaleDateString(writtenIn(), {
           day: 'numeric',
           month: 'long',
           year: 'numeric',
@@ -174,7 +175,7 @@ export function ImportSheet({
   return (
     <div className={styles['body']}>
       <p className={styles['file']}>
-        From {name}: {rows.toLocaleString()} row{rows === 1 ? '' : 's'}.
+        From {name}: {figure(rows)} row{rows === 1 ? '' : 's'}.
       </p>
       <section className={styles['part']} aria-labelledby={`${id}-columns`}>
         <h3 id={`${id}-columns`} className={styles['heading']}>
@@ -248,7 +249,7 @@ export function ImportSheet({
                   )}
                   <span className={styles['times']}>
                     {DOT}
-                    {value.rows.toLocaleString()}
+                    {figure(value.rows)}
                   </span>
                 </span>
                 <Select

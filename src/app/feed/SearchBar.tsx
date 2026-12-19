@@ -12,6 +12,7 @@ import { Field } from '../../ui/components/Field';
 import { FilterPill, type FilterOption } from './FilterPill';
 import { PayFilter } from './PayFilter';
 import styles from './search.module.css';
+import { figure } from '../../lib/written-in';
 
 /*
  * The Jobs page's search (SPEC 4.3; DESIGN 7, "The Jobs page's search"): "Role or company" and
@@ -69,7 +70,7 @@ export function SearchBar({
       : [{ value: search.foundOn, count: 0 }]),
   ].map(({ value, count }) => ({
     id: value,
-    label: `${value} (${count.toLocaleString()})`,
+    label: `${value} (${figure(count)})`,
     short: value,
   }));
   return (

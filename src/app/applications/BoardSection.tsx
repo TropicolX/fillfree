@@ -12,6 +12,7 @@ import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
 import { StageColumn } from './StageColumn';
 import { type More, useSideways } from './use-sideways';
+import { figure } from '../../lib/written-in';
 
 /*
  * "Your applications" on the Applications page (SPEC 4.11): "Download CSV" at the end of its
@@ -92,7 +93,7 @@ export function BoardSection({
         <h2 id={heading} className={styles['title']}>
           Your applications{' '}
           {typeof cards === 'object' && (
-            <span className={styles['count']}>{cards.length.toLocaleString()}</span>
+            <span className={styles['count']}>{figure(cards.length)}</span>
           )}
         </h2>
         <div className={styles['tools']}>
