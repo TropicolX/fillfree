@@ -17,7 +17,10 @@ export interface PracticeOutcome {
   sent: { job: string; rows: { label: string; value: string }[] };
 }
 
-/** The practice application's questions shown on practice done's picture of it, shortened. */
+/**
+ * The practice application's questions shown on practice done's picture of it, shortened; the
+ * answer in the person's words by its first sentence.
+ */
 const SHOWN = [
   { asked: ['First name', 'Last name'], label: 'Name' },
   { asked: ['Email'], label: 'Email' },
@@ -25,8 +28,36 @@ const SHOWN = [
     asked: ['Will you now or in the future need visa sponsorship to work in the UK?'],
     label: 'Visa sponsorship for the UK',
   },
-  { asked: ['What are you looking for in your next role?'], label: 'What you’re looking for' },
+  {
+    asked: ['What are you looking for in your next role?'],
+    label: 'What you’re looking for',
+    opening: true,
+  },
 ];
+
+const SENTENCES = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+/**
+ * Words so far that end on a title's stop or an initial's ("a Sr.", "the U.S."), with no line
+ * after it. The segmenter ends a sentence there whenever a capital follows, as in "a Sr. Designer
+ * role", so the sentence goes on.
+ */
+const STOPPED_SHORT =
+  /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|Sr|Jr|St|Prof|vs|[A-Za-z](?:\.[A-Za-z])*)\.[^\S\n]*$/;
+
+/**
+ * A longer answer's first sentence, which is what its box on the picture has room for. Cut there,
+ * not where two lines run out, so the box never ends on a full stop with the cut's "…" after it,
+ * read as four dots: a sentence that fits shows whole, and one that doesn't is cut inside it.
+ */
+export function firstSentence(answer: string): string {
+  let sentence = '';
+  for (const { segment } of SENTENCES.segment(answer)) {
+    sentence += segment;
+    if (!STOPPED_SHORT.test(sentence)) break;
+  }
+  return sentence.trim();
+}
 
 /**
  * A few of the practice application's answers, as it was submitted, read from its controls by their
@@ -44,13 +75,13 @@ export function sentRows(form: HTMLFormElement): { label: string; value: string 
       ? control.value.trim()
       : '';
   };
-  return SHOWN.map(({ asked, label }) => ({
-    label,
-    value: asked
+  return SHOWN.map(({ asked, label, opening }) => {
+    const value = asked
       .map(valueOf)
-      .filter((value) => value !== '')
-      .join(' '),
-  })).filter(({ value }) => value !== '');
+      .filter((each) => each !== '')
+      .join(' ');
+    return { label, value: opening === true ? firstSentence(value) : value };
+  }).filter(({ value }) => value !== '');
 }
 
 /** "1 second.", "12 seconds." */
