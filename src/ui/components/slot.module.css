@@ -25,3 +25,8 @@
   border-radius: var(--radius-pill);
   content: '';
 }
+
+/* Its baseline where its words' would be, so a label beside it sits on it. */
+.line::after {
+  content: '\200b';
+}

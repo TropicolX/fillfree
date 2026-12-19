@@ -80,3 +80,84 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
+/* On an empty page, an entry's lines of words, one under the other as a profile's are, each as
+   long as real words would be in the row's type. */
+.entrySlots {
+  display: flex;
+  flex-direction: column;
+}
+
+.contactName {
+  inline-size: 36ch;
+}
+
+.contactWhere {
+  inline-size: 26ch;
+}
+
+.roleLong {
+  inline-size: 31ch;
+}
+
+.roleWhen {
+  inline-size: 22ch;
+}
+
+.roleShort {
+  inline-size: 25ch;
+}
+
+.roleWhenShort {
+  inline-size: 20ch;
+}
+
+.degree {
+  inline-size: 37ch;
+}
+
+.degreeWhen {
+  inline-size: 12ch;
+}
+
+.link {
+  inline-size: 33ch;
+}
+
+/* A skill's slot, a chip's height and corners, as long as its words would be in the chip's type,
+   over the slot's own block and corners. Its baseline is in its middle, where a chip's words sit,
+   so "Skills" sits level with the first row of them. */
+.page .skillSlot {
+  display: flex;
+  align-items: center;
+  block-size: var(--chip-height);
+  border-radius: var(--radius-pill);
+  font: var(--type-small);
+}
+
+.page .skillSlot::after {
+  content: '\200b';
+}
+
+.skillShort {
+  inline-size: 7ch;
+}
+
+.skill {
+  inline-size: 12ch;
+}
+
+.skillLong {
+  inline-size: 14ch;
+}
+
+.skillLonger {
+  inline-size: 16ch;
+}
+
+/* What fills them in, under them. */
+.next {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}

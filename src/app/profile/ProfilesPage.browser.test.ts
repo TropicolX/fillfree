@@ -649,6 +649,33 @@ describe('the Profiles page', () => {
     // Into the one forms get, as there's none yet: no profile named.
     expect(profile.addResume).toHaveBeenCalledWith();
   });
+
+  it('draws a profile to come with none yet: its rows, and what fills them in', async () => {
+    show(services(null));
+
+    await expect
+      .element(page.getByText('Your resume fills these in, and you check each one.'))
+      .toBeVisible();
+    const labels = [...document.querySelectorAll('[class*="label"]')].map(
+      (each) => each.textContent,
+    );
+    expect(labels).toEqual(['Contact', 'Experience', 'Education', 'Skills', 'Links']);
+    // Nine lines of words and four skills, hidden from screen readers; nothing to press.
+    expect(document.querySelectorAll('[aria-hidden="true"][class*="slot"]')).toHaveLength(13);
+    expect(
+      document.querySelector('[data-framed="false"]')?.querySelectorAll('button, a'),
+    ).toHaveLength(0);
+  });
+
+  it('keeps the slots off a page with a profile on it', async () => {
+    show(services({ profile: linnea, unsure: [] }));
+
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
+      .toBeVisible();
+    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+    expect(page.getByText(/fills these in/u).elements()).toHaveLength(0);
+  });
 });
 
 describe('the Profiles page with more than one profile', () => {
