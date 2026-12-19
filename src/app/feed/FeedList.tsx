@@ -12,12 +12,14 @@ import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
 import { useWindowed } from './window';
 import { DOT } from '../../lib/text';
+import { payShort, postedWords } from './job-words';
 
 /*
  * The feed's jobs as a list (SPEC 4.3): the job's fit against the profile in use, where
  * there's a profile to measure, the job, who and where, each source it's on with a link back to
  * its listing there (as some sources' terms ask), and "New" on those first kept since the person
- * last looked. Only the rows near the screen are drawn, and their fits worked out as they are.
+ * last looked; then what it pays and when it was posted. Only the rows near the screen are drawn,
+ * and their fits worked out as they are.
  */
 
 /** No scores, where there's no profile to measure against. */
@@ -32,6 +34,22 @@ function rowHeight(): number {
 }
 
 const BOARDS = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+/**
+ * What it pays and when it was posted, at the row's end (DESIGN 7, "Pay and when it was
+ * posted"): each where it's known, and nothing where neither is.
+ */
+function Figures({ job: { pay, postedAt }, readAt }: { job: Job; readAt: number }) {
+  if (pay === undefined && postedAt === undefined) return null;
+  return (
+    <div className={styles['figures']}>
+      {pay !== undefined && <p className={styles['pay']}>{payShort(pay)}</p>}
+      {postedAt !== undefined && (
+        <p className={styles['posted']}>{postedWords(postedAt, readAt)}</p>
+      )}
+    </div>
+  );
+}
 
 /** Each board the job is on, by name, as a list in words, each name a link to its listing there. */
 function FoundOn({ job }: { job: Job }) {
@@ -63,6 +81,7 @@ function FoundOn({ job }: { job: Job }) {
 export function FeedList({
   jobs,
   since,
+  readAt,
   find,
   queued,
   add,
@@ -75,6 +94,8 @@ export function FeedList({
 }: {
   jobs: readonly Job[];
   since: number;
+  /** When the jobs were read, that each one's age is counted back from. */
+  readAt: number;
   /** Where each job's detail is, its title a link there. */
   addressOf: (id: string) => string;
   /** The job open beside the list, shown as chosen. */
@@ -169,6 +190,7 @@ export function FeedList({
                 </span>
               </p>
             </div>
+            <Figures job={job} readAt={readAt} />
             <div className={styles['ways']}>
               <QueueAction job={job} queued={queued.get(job.id)} add={add} />
               <ApplyAction job={job} find={find} />

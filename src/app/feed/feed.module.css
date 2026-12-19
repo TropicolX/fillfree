@@ -28,6 +28,7 @@
 /* Rows of one height, placed where they'd be, so only those near the screen are drawn. */
 .list {
   position: relative;
+  container: jobs / inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -155,6 +156,38 @@
 .company {
   color: var(--panel-text);
   font: var(--type-small-strong);
+}
+
+/* What it pays and when it was posted, before the ways (DESIGN 7, "Pay and when it was posted"):
+   right-aligned on two lines, the pay in the company's strong type, its age under it, muted. Whole,
+   as the title wraps and who and where give way first; on a list too narrow for them beside a job
+   on two boards (under 928px, as beside an open job, where the pane has both), not there. */
+.figures {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  align-items: flex-end;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pay,
+.posted {
+  margin: 0;
+}
+
+.pay {
+  color: var(--panel-text);
+  font: var(--type-small-strong);
+}
+
+@container jobs (width < 58rem) {
+  .figures {
+    display: none;
+  }
 }
 
 /* The way into the queue, then the way to apply, side by side at the row's end, over the

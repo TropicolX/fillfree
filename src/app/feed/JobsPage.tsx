@@ -489,6 +489,7 @@ export function JobsPage({
               <FeedList
                 jobs={listed}
                 since={shown.since}
+                readAt={shown.readAt}
                 scores={shown.scores}
                 fitColumn={fitColumn}
                 addressOf={addressOf}
