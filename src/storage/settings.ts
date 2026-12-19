@@ -99,6 +99,11 @@ const SETTINGS = {
   /** How far the agent goes by itself (SPEC 4.9): "review before submit" until the person says. */
   agentMode: { schema: z.enum(MODES), fallback: DEFAULT_POLICY.mode },
   /**
+   * Whether the person has had fillfree fill a form, or its agent apply, before: from then on,
+   * "What goes in" folds what it takes from their contact details into one row (DESIGN 7).
+   */
+  filledBefore: { schema: z.boolean(), fallback: false },
+  /**
    * The employers whose own boards the feed reads (SPEC 4.3), each on its board: the starter set
    * until the person changes it, and theirs once they do, none included.
    */

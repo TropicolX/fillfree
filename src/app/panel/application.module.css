@@ -134,6 +134,27 @@
   overflow-wrap: anywhere;
 }
 
+/* "Your details" over what it stands for, with "Show them" at the end of its line, in the line's
+   small type: a link with the 44px target every link has, overhanging the lines above and below
+   so the row is no taller for it, as a folded log's "Show all" is. */
+.detailsHead {
+  display: flex;
+  column-gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.showThem {
+  display: flex;
+  flex: none;
+  margin-block: var(--log-link-overhang);
+  font: var(--type-small);
+}
+
+.showThem button {
+  font: inherit;
+}
+
 /* While a list is read ahead of its card, in the card's place. */
 .reading {
   margin: 0;

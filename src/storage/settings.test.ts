@@ -74,6 +74,7 @@ describe('SettingsRepository', () => {
       savedSearches: [],
       feedReadAt: {},
       agentMode: 'review-before-submit',
+      filledBefore: false,
       queueOn: false,
       queueCountsFrom: 0,
       queueHeldUntil: 0,

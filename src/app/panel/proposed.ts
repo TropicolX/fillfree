@@ -1,4 +1,4 @@
-import { isNeverGuessed } from '../../engine/classify';
+import { isNeverGuessed, type Topic } from '../../engine/classify';
 import { entriesAdded, entryLine, sectionKind } from '../../engine/entries';
 import { fitWords } from '../../engine/fit';
 import type { Answers, Step } from '../../engine/plan';
@@ -34,6 +34,8 @@ export interface Proposed {
   company?: string;
   /** Whether fillfree is sure of it. One bent to fit (a year written as a whole date) isn't. */
   sure: boolean;
+  /** What the field asks for, where code fills it from the profile or a saved answer. */
+  topic?: Topic;
 }
 
 /**
@@ -90,7 +92,9 @@ function fieldRows(steps: readonly Step[], answers: Answers): Proposed[] {
     if (step.by === 'code') {
       const value = fitWords(step.fit);
       const sure = step.fit.sure;
-      if (step.kept === undefined) return [{ id, asked, value, from: step.from, sure }];
+      if (step.kept === undefined) {
+        return [{ id, asked, value, from: step.from, sure, topic: step.topic }];
+      }
       const { company } = step.kept;
       return [
         { id, asked, value, from: 'kept', ...(company === undefined ? {} : { company }), sure },

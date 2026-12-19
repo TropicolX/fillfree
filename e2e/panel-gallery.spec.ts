@@ -113,6 +113,16 @@ for (const scheme of SCHEMES) {
     await card(panel).getByRole('button', { name: 'Fill it in' }).click();
     await expect(runStatus(panel)).toHaveText('Filled all 7 fields. Check it before you go on.');
     await shoot(panel, scheme, 'filled');
+
+    // The next form, now they've had one filled: their contact details as one row, then shown.
+    await panel.close();
+    const again = await beside(context, extensionId, {
+      before: (opening) => opening.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' }),
+    });
+    await expect(runStatus(again.panel)).toHaveText('Ready to fill 7 of 7 fields.');
+    await shoot(again.panel, scheme, 'ready-again');
+    await again.panel.getByRole('button', { name: 'Show them' }).click();
+    await shoot(again.panel, scheme, 'ready-again-shown');
   });
 
   test(`the side panel's gallery saving a job and adding someone to it, ${scheme}`, async ({

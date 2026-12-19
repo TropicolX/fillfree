@@ -141,6 +141,7 @@ function Run({
     noAi,
     told,
     agentMode,
+    filledBefore,
     address,
     fit,
     changing,
@@ -650,7 +651,10 @@ function Run({
               </div>
             </div>
           )}
-          {(run.state === 'ready' || run.state === 'stopped') && <WhatGoesIn rows={proposed} />}
+          {/* Its details, opened at their press, fold again at another application. */}
+          {(run.state === 'ready' || run.state === 'stopped') && (
+            <WhatGoesIn key={`${String(tabId)} ${title}`} rows={proposed} fold={filledBefore} />
+          )}
         </>
       )}
     </article>

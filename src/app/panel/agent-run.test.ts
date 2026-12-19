@@ -253,6 +253,20 @@ describe('the agent’s run in the panel', () => {
     expect(states.at(-1)).toEqual({ is: 'no-ai', why: 'needs-stronger' });
   });
 
+  it('marks a form filled for them once a run works on the page, and not before', async () => {
+    const marked: true[] = [];
+    const filled = () => Promise.resolve(void marked.push(true));
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Up to the submit button.' })]);
+    const { given, changed } = services(model);
+    const noAi = () => Promise.resolve({ ok: false as const, reason: 'needs-stronger' as const });
+
+    await agentRun({ ...given, filled, route: noAi }, GOAL, changed).start();
+    expect(marked).toEqual([]);
+
+    await agentRun({ ...given, filled }, GOAL, changed).start();
+    expect(marked).toEqual([true]);
+  });
+
   it('stops at once when the person says, with nothing more done', async () => {
     const held = Promise.withResolvers<Outcome>();
     const model = scriptedProvider([

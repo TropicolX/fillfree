@@ -189,6 +189,8 @@ async function start() {
   );
   // The day's totals (SPEC 2.9), where the panel's fills are counted.
   const totals = new Totals(getDb());
+  // Said once a fill or the agent's run starts: they've had fillfree fill a form.
+  const markFilled = () => settings.set('filledBefore', true);
   // The person's search, for the panel's quiet pages: the applications with their interviews,
   // and the weekly goal, kept read.
   const search = searchView(records, jobs, new KeptInterviews(getDb(), totals), settings);
@@ -452,6 +454,8 @@ async function start() {
     told: async (company, address) => toldTo(await records.list(), company, address),
     // How far the agent goes by itself, for the line under "Let fillfree apply" (SPEC 4.9).
     agentMode: () => settings.get('agentMode'),
+    // Whether they've filled a form before, for what "What goes in" folds (DESIGN 7).
+    filled: { before: () => settings.get('filledBefore'), now: markFilled },
     totals,
     pace: fillPace,
   });
@@ -487,6 +491,7 @@ async function start() {
       title,
       ...(site === undefined ? {} : { site }),
       totals,
+      filled: markFilled,
       keepRecord: (input) => records.keep(input),
       companyAt,
       answeredAt: async (address) => (await records.at(address))?.answers,
