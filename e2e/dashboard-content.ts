@@ -105,12 +105,19 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
   await putRecord(page, 'fillfree', 'jobs', job('job-1', 'Fleet Planner', 'Northwind Freight'));
   await putRecord(page, 'fillfree', 'jobs', job('job-2', 'Dock Scheduler', 'Island Lines'));
   for (const record of [
+    // Sent by fillfree, then moved on the board as the employer wrote back, as one at
+    // Interviewing got there: each stage with its day, and each move in its history.
     application('record-1', {
       title: 'Fleet Planner',
       company: 'Northwind Freight',
       jobId: 'job-1',
       stage: 'interviewing',
       sentAt: Date.now() - 9 * DAY,
+      updatedAt: Date.now() - 3 * DAY,
+      moves: [
+        { to: 'screening', at: Date.now() - 6 * DAY },
+        { to: 'interviewing', at: Date.now() - 3 * DAY },
+      ],
     }),
     application('record-2', { title: 'Cabin Crew', company: 'Harbour Ferries', stage: 'saved' }),
     application('record-3', { title: 'Deck Officer', company: 'Harbourline' }),
