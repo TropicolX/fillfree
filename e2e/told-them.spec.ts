@@ -55,11 +55,18 @@ const keysOn = (job: Page) =>
     });
   });
 
-/** "6 December", as the panel says the day an application was sent. */
-const dayOf = (at: number) =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
-    .format(at)
-    .replace(/\s/g, ' ');
+/**
+ * "6 December", or "December 6" in American English: the day an application was sent, as the panel
+ * says it, in its browser's language.
+ */
+const dayOf = (panel: Page, at: number) =>
+  panel.evaluate(
+    (when) =>
+      new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long' })
+        .format(when)
+        .replace(/\s/g, ' '),
+    at,
+  );
 
 test('an application fillfree sent keeps every answer as the site took it, and the next one at that company shows them', async ({
   context,
@@ -119,10 +126,11 @@ test('an application fillfree sent keeps every answer as the site took it, and t
   await first.panel.close();
   const second = await panelBeside(context, extensionId, GREENHOUSE_EDUCATION);
   const line = second.panel.getByText(/^You applied to /);
-  await expect(line).toHaveText(`You applied to Practice Studio on ${dayOf(record?.sentAt ?? 0)}.`);
+  const sentOn = await dayOf(second.panel, record?.sentAt ?? 0);
+  await expect(line).toHaveText(`You applied to Practice Studio on ${sentOn}.`);
   await second.panel.getByRole('button', { name: 'See what you told them' }).click();
   const sent = second.panel.getByRole('region', {
-    name: `${record?.title ?? ''}, ${dayOf(record?.sentAt ?? 0)}`,
+    name: `${record?.title ?? ''}, ${sentOn}`,
   });
   await expect(sent.getByRole('term')).toHaveText(kept.map(({ question }) => question));
   await expect(sent.getByRole('definition')).toHaveText(kept.map(({ answer }) => answer));
@@ -160,7 +168,7 @@ test('a second application at a company, under another profile, names the profil
   await expect(page.getByText('Forms get this one.')).toBeVisible();
 
   const second = await panelBeside(context, extensionId, GREENHOUSE_EDUCATION);
-  const day = dayOf(record?.sentAt ?? 0);
+  const day = await dayOf(second.panel, record?.sentAt ?? 0);
   await expect(second.panel.getByText(/^You applied to /)).toHaveText(
     `You applied to Practice Studio on ${day}, with your ${profile?.name ?? ''} profile.`,
   );

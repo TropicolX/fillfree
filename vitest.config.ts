@@ -70,8 +70,10 @@ export default defineConfig({
             screenshotFailures: false,
             // With reduced motion, as a person can ask for: with motion, a press waited for what it
             // pressed to stop moving, about a second a test on the side panel's cards. A test of the
-            // motion itself turns it on (`scripts/test/motion.ts`).
-            provider: playwright({ contextOptions: { reducedMotion: STILL } }),
+            // motion itself turns it on (`scripts/test/motion.ts`). In American English in both
+            // browsers, so a date said in the browser's language reads the same on every computer:
+            // Firefox otherwise takes the computer's language.
+            provider: playwright({ contextOptions: { reducedMotion: STILL, locale: 'en-US' } }),
             commands: { motion },
             instances: [browser('chromium'), browser('firefox')],
           },

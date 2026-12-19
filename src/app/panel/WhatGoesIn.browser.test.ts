@@ -35,6 +35,14 @@ const SPONSOR =
   'Will you now or in the future require sponsorship for an employment visa to work in the country where this role is based?';
 
 describe('what goes in', () => {
+  it('says a date in words, as the browser’s language writes one, on one line', async () => {
+    show([{ id: 'e1', asked: 'Start date', value: '2027-03-01', from: 'profile', sure: true }]);
+    const row = page.getByRole('region', { name: 'What goes in' }).getByRole('listitem').first();
+    await expect.element(row).toBeVisible();
+    // The test browser's language is American English.
+    expect(row.element().textContent).toContain('March\u00a01,\u00a02027');
+  });
+
   it('shows each question whole in the form’s words, wrapping, however long', async () => {
     const host = show([
       { id: 'e1', asked: 'First name', value: 'Linnea', from: 'profile', sure: true },
