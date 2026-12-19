@@ -173,15 +173,16 @@ describe('the common questions the stories cover', () => {
     await expect
       .element(themeRow('Taking the lead').getByRole('link'))
       .toHaveAttribute('href', '#/stories/s1');
-    // Covered ones done, the next one now, the rest to do, and nothing filling on arrival.
+    // A segment for each card, in the cards' order: the next one now, the covered ones done
+    // where their cards are, the rest to do, and nothing filling on arrival.
     expect(segments(3)).toEqual([
-      'done',
-      'done',
-      'done',
       'current',
       'upcoming',
+      'done',
+      'done',
       'upcoming',
       'upcoming',
+      'done',
     ]);
   });
 
@@ -260,15 +261,15 @@ describe('the common questions the stories cover', () => {
     await expect
       .element(themeRow('A disagreement'))
       .toHaveTextContent('A disagreementAsked we wait an hour');
-    // Its segment fills in, and "Next" moves on to the first still open.
+    // Its own segment fills in, the first, and "Next" moves on to the first still open.
     expect(segments(4)).toEqual([
-      'done',
-      'done',
-      'done',
       'done filling',
       'current',
+      'done',
+      'done',
       'upcoming',
       'upcoming',
+      'done',
     ]);
     await expect
       .element(themeRow('A mistake'))
@@ -292,7 +293,28 @@ describe('the common questions the stories cover', () => {
     await page.getByRole('button', { name: 'These are right' }).click();
 
     await expect.element(covering(4)).toBeVisible();
-    expect(segments(4)).toContain('done filling');
+    expect(segments(4)[0]).toBe('done filling');
+  });
+
+  it('fills in the segment of the card a way in covered, wherever that card is', async () => {
+    show(BANK);
+    await userEvent.hover(themeRow('A tight deadline'));
+    await tellOne('A tight deadline').click();
+    await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'These are right' }).click();
+
+    await expect.element(covering(4)).toBeVisible();
+    // The fifth card is covered now, and the first is still the next one.
+    expect(segments(4)).toEqual([
+      'current',
+      'upcoming',
+      'done',
+      'done',
+      'done filling',
+      'upcoming',
+      'done',
+    ]);
   });
 
   it('keeps nothing where it’s left, with focus back on its “Tell one”', async () => {

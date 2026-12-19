@@ -12,8 +12,8 @@ import ways from '../../ui/components/row-ways.module.css';
 
 /*
  * The common questions the person's stories cover (SPEC 4.14's "coverage of common
- * question kinds": "leadership ✓, a mistake ✗"; DESIGN 7, "The Stories head", step (b)): a bar of
- * how many are covered, then the seven as cards. A covered one shows its newest story; an open one
+ * question kinds": "leadership ✓, a mistake ✗"; DESIGN 7, "The Stories head", step (b)): a bar
+ * with a segment for each card, in the cards' order, then the seven as cards. A covered one shows its newest story; an open one
  * an example of what to tell and "Tell one", which asks its interview question in the page's
  * place, as the head's ways in do; the next to tell is marked "Next", as the head's pill tells it.
  * Only the next one's "Tell one" is always in sight; the others show on their card's hover or
@@ -29,11 +29,16 @@ const check = (
 const counted = (count: number, one: string, many: string) =>
   `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
-/** A segment a question: done for each covered, then the next while one is open, then the rest. */
-export const segmentsOf = (covered: number, total: number): StepState[] =>
-  Array.from({ length: total }, (_, at) =>
-    at < covered ? 'done' : at === covered ? 'current' : 'upcoming',
-  );
+type Mark = 'covered' | 'next' | 'open';
+
+/** A card's mark: covered where a story fillfree may use is on it, else next or open. */
+const markOf = (
+  { theme, stories }: { theme: StoryTheme; stories: number },
+  next: StoryTheme | undefined,
+): Mark => (stories > 0 ? 'covered' : theme === next ? 'next' : 'open');
+
+/** Each card's segment, so the bar shows a covered card done and the next one current. */
+const SEGMENT: Record<Mark, StepState> = { covered: 'done', next: 'current', open: 'upcoming' };
 
 /** The id of the section's title, where the keyboard goes back to once a "Tell one" is gone. */
 export const commonId = (base: string): string => `${base}-common`;
@@ -48,21 +53,24 @@ export function StoryCoverage({
   kept: readonly BankEntry[];
   /** The page's own id, that each "Tell one"'s id is made from, and the title's. */
   base: string;
-  /** How many were covered before the last way in, so one it covered fills in its segment. */
-  before?: number | undefined;
+  /** Which were covered before the last way in, so one it covered fills in its segment. */
+  before?: readonly StoryTheme[] | undefined;
   /** A theme's question is to be asked, started by the control with id `from`. */
   onTell: (theme: StoryTheme, question: string, from: string) => void;
 }) {
-  const themes = coverage(kept);
-  const covered = themes.filter(({ stories }) => stories > 0).length;
   const next = nextToTell(kept)?.id;
-  const filling = before !== undefined && covered > before ? covered - 1 : undefined;
+  const cards = coverage(kept).map((each) => ({ ...each, mark: markOf(each, next) }));
+  const covered = cards.filter(({ mark }) => mark === 'covered').length;
+  const filling =
+    before === undefined
+      ? -1
+      : cards.findIndex(({ theme, mark }) => mark === 'covered' && !before.includes(theme));
   return (
     <section className={styles['coverage']} aria-labelledby={commonId(base)}>
       <h2 id={commonId(base)} tabIndex={-1} className={styles['title']}>
         Common questions
         <span className={styles['count']}>
-          {covered.toLocaleString()} of {themes.length.toLocaleString()}
+          {covered.toLocaleString()} of {cards.length.toLocaleString()}
         </span>
       </h2>
       <p className={styles['note']}>
@@ -70,16 +78,15 @@ export function StoryCoverage({
         from. Private stories aren’t used.
       </p>
       <Segments
-        states={segmentsOf(covered, themes.length)}
-        {...(filling === undefined ? {} : { filling })}
+        states={cards.map(({ mark }) => SEGMENT[mark])}
+        {...(filling < 0 ? {} : { filling })}
       />
       <ul className={styles['themes']}>
-        {themes.map(({ theme, name, stories, private: hidden }) => {
+        {cards.map(({ theme, name, private: hidden, mark }) => {
           const question = questionOn(theme);
           const tell = startId(base, theme);
           const on = kept.filter((entry) => !entry.private && entry.questionKinds.includes(theme));
           const [newest] = on;
-          const mark = stories > 0 ? 'covered' : theme === next ? 'next' : 'open';
           return (
             <li
               key={theme}
