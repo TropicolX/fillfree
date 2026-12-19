@@ -90,7 +90,7 @@ export function ApplicationsHead({
             no applications <Highlighter size="step">yet.</Highlighter>
           </>
         }
-        sentence="Every application fillfree helps with lands here, and you can add your own."
+        sentence="Applications you send with fillfree show up here by themselves."
         picture={picture}
       >
         {ways()}

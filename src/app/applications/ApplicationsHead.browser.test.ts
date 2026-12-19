@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -119,12 +119,32 @@ describe('the Applications head', () => {
     const { asked } = show('empty');
     expect(words()).toEqual([
       'no applications yet.',
-      'Every application fillfree helps with lands here, and you can add your own.',
+      'Applications you send with fillfree show up here by themselves.',
       'Add an application',
       'Import a CSV',
     ]);
     await userEvent.click(page.getByRole('button', { name: 'Add an application' }));
     expect(asked).toEqual(['add']);
+  });
+
+  it('keeps its empty sentence to one line beside the picture, in the head a 1280px window gives', async () => {
+    await page.viewport(1280, 900);
+    onTestFinished(() => page.viewport(414, 896));
+    show('empty');
+    // The head as the dashboard draws it at 1280: the window less the rail.
+    const header = head().element();
+    if (!(header instanceof HTMLElement)) throw new Error('No head');
+    header.style.width = '1024px';
+    await document.fonts.ready;
+    const picture = header.lastElementChild;
+    expect(picture?.getAttribute('aria-hidden')).toBe('true');
+    expect(picture === null ? 'none' : getComputedStyle(picture).display).not.toBe('none');
+    const [, sentence] = header.querySelectorAll('p');
+    if (sentence === undefined) throw new Error('No sentence');
+    const range = document.createRange();
+    range.selectNodeContents(sentence);
+    const tops = new Set([...range.getClientRects()].map(({ top }) => Math.round(top)));
+    expect(tops.size).toBe(1);
   });
 
   it('holds the line’s place while the board is read, and keeps only its ways where it can’t be', async () => {
