@@ -42,7 +42,7 @@ const REFERENCE: [role: string, token: string, light: string, dark: string][] = 
   ['Panel muted text', '--panel-muted', '#5b5f7a', '#a9b0d6'],
   ['Panel dividers', '--panel-divider', '#eef0f6', '#262a42'],
   ['Control borders', '--control-border', '#e3e5f0', '#343954'],
-  ['Primary button', '--primary', '#2b3bff', '#ffe45c'],
+  ['Primary button', '--primary', '#2b3bff', '#6e86ff'],
   ['Text on primary button', '--on-primary', '#ffffff', '#0e0f1a'],
   ['Done state fill', '--done', '#2b3bff', '#6e86ff'],
   ['Icon / text on done fill', '--on-done', '#ffffff', '#0e0f1a'],
@@ -141,6 +141,8 @@ const PAIRS: [string, string, number][] = [
     ['--input-border', ground, NON_TEXT],
     ['--focus', ground, NON_TEXT],
     ['--done', ground, NON_TEXT],
+    // The main button and a picked answer, by their fill alone.
+    ['--primary', ground, NON_TEXT],
     ['--current-ring', ground, NON_TEXT],
     ['--stop', ground, NON_TEXT],
   ]),
@@ -160,6 +162,7 @@ const PAIRS: [string, string, number][] = [
   ['--panel-muted', '--pin-menu', TEXT],
   ['--panel-text', '--pin-menu', TEXT],
   ['--accent', '--pin-menu', NON_TEXT],
+  ['--primary', '--pin-menu', NON_TEXT],
   ['--panel', '--panel-text', TEXT],
   ['--focus-on-inverse', '--panel-text', NON_TEXT],
   // The practice run's made-up employer's page, and fillfree's marks on it.
@@ -185,7 +188,6 @@ const EXEMPT: Record<string, string> = {
   '--upcoming-segment': 'progress always says its state in words',
   '--ready-segment': 'progress always says its state in words, the count in the line over it',
   '--upcoming-ring': 'every step says its state in words',
-  '--disabled-edge': 'an unavailable button shows no edge in dark: it reads by its fill and words',
   '--panel-edge': 'panels are told apart by their fill',
   '--head-edge': 'a page’s head is told apart by its fill and its words',
   '--scrim': 'the dim layer behind a dialog is decoration',
@@ -230,6 +232,44 @@ describe('contrast, WCAG 2.2 AA', () => {
       ).toBeGreaterThanOrEqual(minimum);
     }
   });
+
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])(
+    'keeps a filled button’s words clear under its hover and press veils in %s',
+    (theme, values) => {
+      // Hover and press lay a veil of the button's own words over its fill (button.module.css), so
+      // white words on a fill lose contrast as the veil lightens it.
+      const veiled = (fill: string, ink: string, share: number) =>
+        `#${[0, 1, 2]
+          .map((index) => {
+            const [from, to] = [fill, ink].map((hex) =>
+              Number.parseInt(hex.slice(1 + 2 * index, 3 + 2 * index), 16),
+            );
+            return Math.round((1 - share) * (from ?? 0) + share * (to ?? 0))
+              .toString(16)
+              .padStart(2, '0');
+          })
+          .join('')}`;
+      const filled = [
+        ['--on-primary', '--primary'],
+        ['--on-destructive', '--destructive'],
+        ['--on-brand-cta', '--brand-cta'],
+        ['--on-chatgpt-button', '--chatgpt-button'],
+      ] as const;
+      for (const [words, fill] of filled) {
+        for (const veil of ['--veil-hover', '--veil-press']) {
+          const [ink, ground] = [values.get(words) ?? '', values.get(fill) ?? ''];
+          const ratio = contrast(ink, veiled(ground, ink, Number(values.get(veil))));
+          expect(
+            ratio,
+            `${words} on ${fill} under ${veil} in ${theme}: ${ratio.toFixed(2)}:1`,
+          ).toBeGreaterThanOrEqual(TEXT);
+        }
+      }
+    },
+  );
 
   it('in dark, the attention card is the panel’s navy, its gold edge showing at 3:1', () => {
     // Yellow brought down to the dark theme's lightness is olive, so the card's fill keeps to the

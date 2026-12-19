@@ -7,9 +7,8 @@ import '../base.css';
 import { Button } from './Button';
 
 /*
- * An unavailable button (DESIGN.md section 6, "Button states"): in light, its own look faded, so a
- * card's "Fill it in" reads as itself not ready yet; in dark, where a faded yellow turns khaki, the
- * colours of a step not reached yet.
+ * An unavailable button (DESIGN.md section 6, "Button states"): its own look faded, in either
+ * theme, so a card's "Fill it in" reads as itself not ready yet.
  */
 
 let root: Root | undefined;
@@ -62,62 +61,61 @@ function token(name: string) {
 }
 
 describe('an unavailable button', () => {
-  it('keeps its own look in light, faded', () => {
-    const { primary, secondary } = show('light');
-    expect(primary.backgroundColor).toBe(token('--primary'));
-    expect(primary.color).toBe(token('--on-primary'));
-    expect(primary.opacity).toBe('0.4');
-    expect(secondary.backgroundColor).toBe(token('--panel'));
-    expect(secondary.borderTopColor).toBe(token('--control-border'));
-    expect(secondary.color).toBe(token('--panel-text'));
-    expect(secondary.opacity).toBe('0.4');
-  });
-
-  it('in light, of every kind with a fill, is that kind’s own look, faded', () => {
-    const kinds = ['primary', 'secondary', 'wide', 'cta', 'stop', 'answer', 'chatgpt'] as const;
-    const host = document.createElement('div');
-    document.body.append(host);
-    const shown = createRoot(host);
-    root = shown;
-    flushSync(() => {
-      shown.render(
-        kinds.flatMap((variant) =>
-          [false, true].map((isDisabled) =>
-            createElement(Button, {
-              key: `${variant}${String(isDisabled)}`,
-              variant,
-              isDisabled,
-              children: variant,
-            }),
-          ),
-        ),
-      );
-    });
-    const drawn = Array.from(document.querySelectorAll('button'), (button) =>
-      getComputedStyle(button),
-    );
-    kinds.forEach((kind, index) => {
-      const [own, unavailable] = [drawn[2 * index], drawn[2 * index + 1]];
-      for (const part of ['backgroundColor', 'color', 'borderTopStyle'] as const) {
-        expect(unavailable?.[part], `${kind}’s ${part}`).toBe(own?.[part]);
-      }
-      // A border's colour only where one is drawn: one with none reports its words' colour.
-      if (own?.borderTopStyle !== 'none') {
-        expect(unavailable?.borderTopColor, `${kind}’s border`).toBe(own?.borderTopColor);
-      }
-      expect(unavailable?.opacity, kind).toBe('0.4');
-    });
-  });
-
-  it('takes the colours of a step not reached yet in dark, unfaded, as a faded yellow turns khaki', () => {
-    const { primary, secondary } = show('dark');
-    for (const button of [primary, secondary]) {
-      expect(button.backgroundColor).toBe(token('--upcoming-segment'));
-      expect(button.color).toBe(token('--panel-muted'));
-      expect(button.opacity).toBe('1');
+  it('keeps its own look in either theme, faded', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const { primary, secondary } = show(theme);
+      expect(primary.backgroundColor, theme).toBe(token('--primary'));
+      expect(primary.color, theme).toBe(token('--on-primary'));
+      expect(primary.opacity, theme).toBe('0.4');
+      expect(secondary.backgroundColor, theme).toBe(token('--panel'));
+      expect(secondary.borderTopColor, theme).toBe(token('--control-border'));
+      expect(secondary.color, theme).toBe(token('--panel-text'));
+      expect(secondary.opacity, theme).toBe('0.4');
+      root?.unmount();
+      document.body.replaceChildren();
+      delete document.documentElement.dataset['theme'];
     }
-    expect(secondary.borderTopColor).toBe('rgba(0, 0, 0, 0)');
   });
+
+  it.each(['light', 'dark'] as const)(
+    'in %s, of every kind with a fill, is that kind’s own look, faded',
+    (theme) => {
+      if (theme === 'dark') document.documentElement.dataset['theme'] = 'dark';
+      const kinds = ['primary', 'secondary', 'wide', 'cta', 'stop', 'answer', 'chatgpt'] as const;
+      const host = document.createElement('div');
+      document.body.append(host);
+      const shown = createRoot(host);
+      root = shown;
+      flushSync(() => {
+        shown.render(
+          kinds.flatMap((variant) =>
+            [false, true].map((isDisabled) =>
+              createElement(Button, {
+                key: `${variant}${String(isDisabled)}`,
+                variant,
+                isDisabled,
+                children: variant,
+              }),
+            ),
+          ),
+        );
+      });
+      const drawn = Array.from(document.querySelectorAll('button'), (button) =>
+        getComputedStyle(button),
+      );
+      kinds.forEach((kind, index) => {
+        const [own, unavailable] = [drawn[2 * index], drawn[2 * index + 1]];
+        for (const part of ['backgroundColor', 'color', 'borderTopStyle'] as const) {
+          expect(unavailable?.[part], `${kind}’s ${part}`).toBe(own?.[part]);
+        }
+        // A border's colour only where one is drawn: one with none reports its words' colour.
+        if (own?.borderTopStyle !== 'none') {
+          expect(unavailable?.borderTopColor, `${kind}’s border`).toBe(own?.borderTopColor);
+        }
+        expect(unavailable?.opacity, kind).toBe('0.4');
+      });
+    },
+  );
 
   it('as a link, stays quiet words in either theme: muted, unfaded, with no underline', () => {
     for (const theme of ['light', 'dark'] as const) {
