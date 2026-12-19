@@ -8,6 +8,7 @@ import { Job } from '../../jobs/job';
 import { ApplicationRecord } from '../../tracker/record';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import type { Live } from '../live';
 import type { Stocking } from './WayIn';
 import { StoriesPage } from './StoriesPage';
@@ -317,6 +318,22 @@ describe('a story seen whole', () => {
         ['s4', ['disagreement', 'lead']],
         ['s4', ['lead']],
       ]);
+    });
+
+    it('opens another story with its themes drawn still, none popping in untapped', async () => {
+      await withMotion();
+      const LEAD = story('s6', { label: 'Kept the timetable', questionKinds: ['lead'] });
+      location.hash = '#/stories/s4';
+      show(stories([ON_ONE, LEAD]).read);
+      await expect.element(chip('Taking the lead')).toHaveAttribute('aria-pressed', 'false');
+
+      location.hash = '#/stories/s6';
+      const next = page.getByRole('heading', { name: 'Kept the timetable' });
+      await expect.element(next).toBeVisible();
+      const lead = chip('Taking the lead').element();
+      expect(lead.getAttribute('aria-pressed')).toBe('true');
+      const check = lead.querySelector('svg');
+      expect([...lead.getAnimations(), ...(check?.getAnimations() ?? [])]).toEqual([]);
     });
 
     it('puts a theme back as it was, and says so, where it can’t be saved', async () => {

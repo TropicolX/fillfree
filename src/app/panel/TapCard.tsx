@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { ChipCheck } from '../../ui/components/ChipCheck';
 import { hookKey } from '../../research/ai-hooks';
 import { Button } from '../../ui/components/Button';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
@@ -47,12 +48,6 @@ export interface TapQuestion {
 
 /** What was tapped, by question, as each chip's words. */
 export type Tapped = Readonly<Record<string, readonly string[]>>;
-
-const check = (
-  <svg className={styles['check']} viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 12.5l4.5 4.5L19 7.5" />
-  </svg>
-);
 
 /**
  * A tap card (SPEC 4.14's capture cards that aren't a story; DESIGN 6): one to three tap
@@ -429,12 +424,8 @@ export function TapCard({
               >
                 {choices.map((choice) => (
                   <ToggleButton key={choice.id} id={choice.id} className={styles['chip']}>
-                    {({ isSelected }) => (
-                      <>
-                        {isSelected && check}
-                        {choice.words}
-                      </>
-                    )}
+                    <ChipCheck />
+                    {choice.words}
                   </ToggleButton>
                 ))}
               </ToggleButtonGroup>
