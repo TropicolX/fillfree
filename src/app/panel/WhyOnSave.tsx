@@ -30,7 +30,8 @@ function whyOf(drew: ReadonlySet<Key>, line: string): Why | undefined {
 /**
  * Keeps `why` a moment after it last changed, and what's still unkept as the card goes (another
  * job opened beside the panel, say), so nothing they said hangs on pressing "Done". `now` keeps
- * it at once, for "Done", and says whether it's kept; `failed` is whether the last try failed.
+ * it at once, for the card's button, and says whether it's kept; `failed` is whether the last try
+ * failed.
  */
 function useKeptAsTheyGo(why: Why | undefined, keep: (why: Why | undefined) => Promise<boolean>) {
   const said = JSON.stringify(why ?? null);
