@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import { PinDrawing } from './PinDrawing';
 import type { Browser } from './pin-words';
 
@@ -67,6 +68,23 @@ describe('the drawing on "pin it"', () => {
     const { color, boxShadow } = getComputedStyle(control ?? document.body);
     expect(color).toBe(primary);
     expect(boxShadow).toContain(primary);
+  });
+
+  it('sends a ring out from what to click three times as the page comes in', async () => {
+    await withMotion();
+    const control = show('chrome').querySelector('[data-control]');
+    const rings = (control?.getAnimations({ subtree: true }) ?? []).map((ring) => ({
+      on: (ring.effect as KeyframeEffect).pseudoElement,
+      ...ring.effect?.getTiming(),
+    }));
+    expect(rings).toEqual([
+      expect.objectContaining({ on: '::after', delay: 800, duration: 1200, iterations: 3 }),
+    ]);
+  });
+
+  it('sends no ring out with reduced motion', () => {
+    const control = show('chrome').querySelector('[data-control]');
+    expect(control?.getAnimations({ subtree: true })).toEqual([]);
   });
 
   it('draws no menu once fillfree is pinned', () => {

@@ -190,6 +190,7 @@
 /* What pins fillfree in this browser: where step 2 says to click, so the one thing ringed, in
    the colour of what to press: dark's accent is too pale beside the menu's white words. */
 .control {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -199,6 +200,36 @@
   border-radius: var(--radius-tab);
   box-shadow: 0 0 0 var(--pin-ring) var(--primary);
   color: var(--primary);
+}
+
+/* Where to press, said as the page comes in (DESIGN 5.4): a ring goes out from the control three
+   times, as a landing's does, with a rest between, then it's still. Unseen with reduced motion. */
+.control::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-tab);
+  box-shadow: 0 0 0 var(--pin-ring) var(--primary);
+  opacity: 0;
+  content: '';
+  animation: beckon var(--moment-beckon) ease-out calc(8 * var(--moment-stagger)) 3 both;
+}
+
+@keyframes beckon {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+
+  /* As a landing's ring, over the 900ms of the 1200 it moves. */
+  22.5% {
+    opacity: 1;
+  }
+
+  75%,
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
 }
 
 .control svg {

@@ -140,8 +140,8 @@ export function PinStep({
       </ol>
       {!done && (
         <p className={styles['note']}>
-          {/* Listening: a still dot in the accent, as a live thing is marked, that says the page
-              is watching for the pin; nothing loops here. */}
+          {/* Listening: a dot in the accent, as a live thing is marked, breathing for as long as
+              the page watches for the pin (DESIGN 5.4's one loop). */}
           {pinned === 'no' && <span className={styles['listening']} aria-hidden="true" />}
           {pinned === 'no'
             ? 'This page notices the moment it’s pinned, with nothing more to click.'
