@@ -347,13 +347,13 @@ test('the panel runs from the title’s highlighter to the window’s foot, besi
   // 24 pixels clear of it, as a browser's side panel runs the window's height.
   expect(Math.abs(panel.y - mark.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(panel.y + panel.height - (900 - 24))).toBeLessThanOrEqual(1);
-  // The form and the 380px panel, 32 apart, in the column every step has: from 200 to 1240
+  // The form and the 380px panel, 32 apart, in the column every step has: from 180 to 1260
   // pixels in this window, so the title doesn't move left as the practice run comes.
   expect(Math.round(panel.width)).toBe(380);
   expect(Math.round(panel.x - (form.x + form.width))).toBe(32);
-  expect(Math.round(form.x)).toBe(200);
-  expect(Math.round(words.x)).toBe(200);
-  expect(Math.round(panel.x + panel.width)).toBe(1240);
+  expect(Math.round(form.x)).toBe(180);
+  expect(Math.round(words.x)).toBe(180);
+  expect(Math.round(panel.x + panel.width)).toBe(1260);
 });
 
 test('with its card waiting, the panel shows the whole card and the log’s latest line, at the reference’s size', async ({

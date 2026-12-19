@@ -1,7 +1,0 @@
-/* Room either side of an apostrophe in the display type tracked tightest: the hero (-0.05em) and
-   a step's title (-0.045em), where the face's apostrophe touches the letter before it. Measured
-   on the face's outlines at those sizes, 0.04em leaves about 0.02em to 0.035em between the
-   apostrophe and its letters, as the display type tracked less tightly has. */
-.apostrophe {
-  margin-inline: var(--type-apostrophe-room);
-}

@@ -3,7 +3,6 @@ import type { BankRepository } from '../../bank/repository';
 import { profileInUse } from '../answers';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { SettingsRepository } from '../../storage/settings';
-import { apostrophesApart } from '../../ui/components/Apostrophe';
 import { Highlighter, Lockup } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -89,9 +88,8 @@ export function YouAreSet({
             tabIndex={-1}
             className={`${styles['hero'] ?? ''} ${moment['up'] ?? ''}`}
           >
-            {apostrophesApart('you’re')}{' '}
-            <Highlighter sweepAt={0}>{read.name === '' ? 'set.' : 'set,'}</Highlighter>
-            {read.name === '' ? '' : apostrophesApart(` ${read.name}.`)}
+            you’re <Highlighter sweepAt={0}>{read.name === '' ? 'set.' : 'set,'}</Highlighter>
+            {read.name === '' ? '' : ` ${read.name}.`}
           </h1>
           {line !== '' && (
             <p className={`${styles['lead'] ?? ''} ${moment['up'] ?? ''}`} {...at(1)}>
