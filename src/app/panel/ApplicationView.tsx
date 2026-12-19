@@ -31,6 +31,7 @@ import { tapDraft } from './tapping';
 import { boxesOf, leftLine } from './why-here';
 import { TapCard } from './TapCard';
 import { WhatGoesIn } from './WhatGoesIn';
+import { withLeft } from './sections-left';
 import type { ApplicationActions } from './application-actions';
 import { cardNow, cardProblem, cardsFor } from './cards';
 import { askedBy, finishOf, leftFor, markedOf, quoted, statusOf, type RunState } from './run-words';
@@ -374,15 +375,7 @@ function Run({
                 data-back={card === undefined && hadCard ? '' : undefined}
               >
                 <Steps
-                  steps={
-                    run.state === 'filled'
-                      ? sections.map((section) =>
-                          section.left > 0 && section.state !== 'done'
-                            ? { ...section, note: `${String(section.left)} left` }
-                            : section,
-                        )
-                      : sections
-                  }
+                  steps={run.state === 'filled' ? withLeft(sections) : sections}
                   pop
                   label="The form’s sections"
                 />

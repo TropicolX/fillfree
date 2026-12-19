@@ -37,8 +37,9 @@ test('lets fillfree apply on a Greenhouse page: code first, the agent’s answer
   // Under review before submit, the default: it stops before the submit, for the person.
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
-  // What code filled first, then the agent's answer, each a line.
+  // What code filled first, then the agent's answer, each a line of the log, folded once over.
   // Every field but the open question, with no request: the count SPEC 4.9's proof records.
+  await panel.getByRole('button', { name: /^Show all/ }).click();
   await expect(panel.getByText('Filled 13 fields for you', { exact: true })).toBeVisible();
   await expect(panel.getByText(`Filled “${QUESTION}”`)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Back to the form' })).toBeVisible();

@@ -26,7 +26,7 @@ import { sortQuestion } from '../../questions/sort';
 import { viewsFor } from '../../questions/views';
 import { waysFor } from '../../questions/ways';
 import { followAgent } from '../../app/panel/agent-notice';
-import { agentPanel } from '../../app/panel/agent-panel';
+import { agentPanel, lookWhenOver } from '../../app/panel/agent-panel';
 import { agentPolicy } from '../../app/panel/agent-policy';
 import { agentServices } from '../../app/panel/agent-services';
 import { createApplication } from '../../app/panel/application';
@@ -529,6 +529,7 @@ async function start() {
   );
   // When the run needs the person or ends: one notification, and the toolbar icon marked in the
   // highlighter's yellow until they start again or go back (SPEC 4.9).
+  lookWhenOver(agent, () => void application.again());
   followAgent(agent, {
     notify: ({ title, message }) => {
       void browser.notifications.create({

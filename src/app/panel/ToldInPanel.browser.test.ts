@@ -61,6 +61,7 @@ const agent: AgentPanel = {
   asked: () => undefined,
   show: () => Promise.resolve(false),
   put: () => undefined,
+  tookOut: () => undefined,
 };
 
 /** The side panel beside a made-up form at Harbour Ferries, with what was sent there before. */

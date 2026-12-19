@@ -30,6 +30,8 @@ export interface AgentShown {
   site?: SiteName;
   /** The company the application is for, as the panel names it, where it's known. */
   company?: string;
+  /** The tab the application is in, once a run has been started there. */
+  tabId?: number;
 }
 
 /** What the runs in a tab put into its page (`Puts`), and the frame its form was last found in. */
@@ -78,6 +80,8 @@ export interface AgentPanel {
    * over: nothing while one is on, before one, or where nothing went in.
    */
   put: () => PutIn | undefined;
+  /** What the runs in the last run's tab put into its page is out again: it's kept no more. */
+  tookOut: () => void;
 }
 
 const READY: AgentShown = { state: { is: 'ready' }, title: '' };
@@ -135,6 +139,7 @@ export function agentPanel(
           title,
           ...(site === undefined ? {} : { site }),
           ...(company === undefined ? {} : { company }),
+          tabId,
         });
       },
       memory,
@@ -191,5 +196,24 @@ export function agentPanel(
       if (kept === undefined || kept.put.length === 0) return undefined;
       return { tabId: last.tabId, frame, address: kept.address, put: [...kept.put] };
     },
+    tookOut: () => {
+      const kept = last === undefined ? undefined : puts.get(last.tabId);
+      if (kept !== undefined) kept.put = [];
+    },
   };
+}
+
+/**
+ * Asks `look` each time a run is over, however it ended, so the panel looks at the page as the
+ * run left it: its form's sections and what's left on it, under the run's line (DESIGN 7, "The
+ * agent's run has a fill's ways back").
+ */
+export function lookWhenOver(agent: AgentPanel, look: () => void): () => void {
+  let busy = false;
+  return agent.subscribe(() => {
+    const { is } = agent.shown().state;
+    const now = is === 'starting' || is === 'working';
+    if (busy && !now) look();
+    busy = now;
+  });
 }

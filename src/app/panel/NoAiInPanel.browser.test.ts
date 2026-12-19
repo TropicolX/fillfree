@@ -42,6 +42,7 @@ const agent: AgentPanel = {
   asked: () => undefined,
   show: () => Promise.resolve(false),
   put: () => undefined,
+  tookOut: () => undefined,
 };
 
 /** The side panel beside a form at a posting that asks for no AI, with an AI connected. */

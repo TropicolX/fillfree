@@ -38,6 +38,7 @@ const agent: AgentPanel = {
   asked: () => undefined,
   show: () => Promise.resolve(false),
   put: () => undefined,
+  tookOut: () => undefined,
 };
 
 const WHY = 'What draws you to working on the water?';
