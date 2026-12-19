@@ -21,6 +21,17 @@
   min-width: 0;
 }
 
+/* What the head says: the page's name, its line, its sentence and its progress, across the words'
+   width. */
+.says {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  align-self: stretch;
+  min-width: 0;
+}
+
 /* The page's name, small, over its line. */
 .title {
   margin: 0;
@@ -141,6 +152,47 @@
   .picture {
     display: none;
   }
+}
+
+/*
+ * The band, once the page has something on it (DESIGN 7, "The head steps aside once the page has
+ * something on it"): what the head says, its line smaller, and its ways at its end, centred on the
+ * words, going under them together where the two don't fit. The page's name sits closer over the
+ * line, which is closer to the sentence. No picture.
+ */
+.head[data-band] {
+  padding-block: var(--space-7);
+}
+
+/* What it says and its ways in a row, wrapping, each centred on the other below: the base rules
+   stretch them. */
+.head[data-band] .words {
+  flex-flow: row wrap;
+  gap: var(--space-5) var(--space-10);
+}
+
+.head[data-band] .says {
+  flex: 1 1 var(--head-band-words);
+  gap: var(--space-2);
+  align-self: center;
+}
+
+/* The line at the band's size. The shorthand resets its figures, so they're set tabular again. */
+.head[data-band] :is(.line, .held) {
+  font: var(--type-head-band);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The line's word on the highlighter in the proportions it has at the band's size. */
+.head[data-band] .line [data-size='step'] {
+  padding: 0 var(--space-1-5) var(--space-0-5);
+  border-radius: var(--radius-highlight-title);
+}
+
+.head[data-band] .action {
+  flex: 0 1 auto;
+  align-self: center;
+  margin-block-start: 0;
 }
 
 /*

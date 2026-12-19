@@ -111,7 +111,7 @@ async function clearBetween(page: Page, type: { font: string; tracking: string }
   );
 }
 
-test('the big display type keeps apart the letters read together, at the step’s size and the hero’s largest', async ({
+test('the big display type keeps apart the letters read together, at the step’s size, a head band’s and the hero’s largest', async ({
   page,
   extensionId,
 }) => {
@@ -124,6 +124,7 @@ test('the big display type keeps apart the letters read together, at the step’
 
   for (const type of [
     { font: '--type-step', tracking: '--type-step-tracking' },
+    { font: '--type-head-band', tracking: '--type-step-tracking' },
     { font: '--type-hero', tracking: '--type-hero-tracking' },
   ]) {
     const gaps = await clearBetween(page, type);

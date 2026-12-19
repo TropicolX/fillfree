@@ -39,9 +39,9 @@ export function DocumentsHead({
   onStart?: () => void;
 }) {
   const picture = <BrandSheet />;
-  if (shown === 'loading') return <PageHead title="Documents" counting picture={picture} />;
+  if (shown === 'loading') return <PageHead title="Documents" counting band />;
   // It can't be read or set: the body says so.
-  if (shown === 'unread') return <PageHead title="Documents" picture={picture} />;
+  if (shown === 'unread') return <PageHead title="Documents" band />;
   if (shown === 'none' || shown === 'blank') {
     const none = shown === 'none';
     return (
@@ -76,7 +76,7 @@ export function DocumentsHead({
         </>
       }
       sentence={sentence}
-      picture={picture}
+      band
     >
       <HeadWays
         main={

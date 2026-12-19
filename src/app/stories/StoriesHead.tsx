@@ -52,8 +52,7 @@ export function StoriesHead({
   onStart: (start: Start, from: string) => void;
 }) {
   const picture = <BrandDeck />;
-  if (kept === undefined || resume === undefined)
-    return <PageHead title="Stories" counting picture={picture} />;
+  if (kept === undefined || resume === undefined) return <PageHead title="Stories" counting band />;
 
   const covered = coveredCount(kept);
   const next = nextToTell(kept);
@@ -104,7 +103,13 @@ export function StoriesHead({
   );
 
   return (
-    <PageHead title="Stories" line={line} sentence={main.sentence} picture={picture}>
+    <PageHead
+      title="Stories"
+      line={line}
+      sentence={main.sentence}
+      picture={picture}
+      band={kept.length > 0}
+    >
       <HeadWays
         main={
           <Button
