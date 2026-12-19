@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
+import { contrast } from '../browser-test-contrast';
 import { withMotion } from '../browser-test-motion';
 import { ChipCheck } from './ChipCheck';
 import tap from './tap-card.module.css';
@@ -23,6 +24,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  delete document.documentElement.dataset['theme'];
 });
 
 function show(element: ReactElement) {
@@ -151,5 +153,38 @@ describe('a toggle’s tap', () => {
     expect(changes(hispanic).map(({ what }) => what)).toEqual(
       expect.arrayContaining(['background-color', 'color']),
     );
+  });
+
+  it('edges a chip and a pill not ticked at 3:1 on the card and the panel, in both themes', () => {
+    const pills = createElement(TickPills, {
+      choices: [
+        { id: 'hispanic', words: 'Hispanic or Latino' },
+        { id: 'white', words: 'White' },
+      ],
+      labelledBy: 'nothing',
+      ticked: ['white'],
+      onToggle: () => undefined,
+    });
+    show(createElement(Fragment, null, chips(), pills));
+    const host = document.body.firstElementChild;
+    if (!(host instanceof HTMLElement)) throw new Error('Nothing is shown.');
+    const off = [
+      page.getByRole('button', { name: 'People' }).element(),
+      page.getByRole('button', { name: /Hispanic or Latino/u }).element(),
+    ];
+
+    for (const theme of ['light', 'dark']) {
+      document.documentElement.dataset['theme'] = theme;
+      for (const ground of ['--attention', '--panel']) {
+        host.style.background = `var(${ground})`;
+        const behind = getComputedStyle(host).backgroundColor;
+        for (const each of off) {
+          const { borderTopColor: edge, backgroundColor: fill } = getComputedStyle(each);
+          const where = `${each.textContent}, ${theme}, on ${ground}`;
+          expect(contrast(edge, behind), where).toBeGreaterThanOrEqual(3);
+          expect(contrast(edge, fill), where).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
   });
 });
