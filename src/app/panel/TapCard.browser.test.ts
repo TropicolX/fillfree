@@ -15,6 +15,7 @@ import type { Speech } from '../../ui/components/SayIt';
 import type { Hooks, SiteStep } from './HookTicks';
 import { TapCard, type Tapped, type TapQuestion } from './TapCard';
 import { boxesOf, leftLine, whyAsks, whyDraft, whyParts, type PartWords } from './why-here';
+import { fromMenu, inMenu, more } from './more-menu.fixture';
 
 /* A tap card on its own, with made-up taps and a plain writer. */
 
@@ -172,6 +173,8 @@ describe('a tap card', () => {
     await expect
       .element(page.getByText('From your taps. Change anything before you use it.'))
       .toBeVisible();
+    // No menu over the draft: turning the kind off there would take the draft with it.
+    expect(more().query()).toBeNull();
     await userEvent.fill(answer, 'Tide tables and sea charts, each tide, before each crossing.');
     await userEvent.click(page.getByRole('button', { name: 'Use this' }));
 
@@ -368,8 +371,10 @@ describe('a tap card', () => {
   it('lets them type it themselves, or turn the kind off', async () => {
     const { typed, turnedOff } = show();
 
+    // Its way past it beside "Write it"; turning the kind off in the menu ending its title line.
     await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
-    await userEvent.click(page.getByRole('button', { name: 'Don’t ask me this kind again' }));
+    expect(await inMenu()).toEqual(['Don’t ask me this kind again']);
+    await fromMenu('Don’t ask me this kind again');
 
     expect(typed).toEqual([true]);
     expect(turnedOff).toEqual([true]);
@@ -391,7 +396,7 @@ describe('a tap card', () => {
     show({ notAsked: false, takeFocus: true });
 
     await expect.element(page.getByRole('heading', { level: 2, name: QUESTION })).toHaveFocus();
-    expect(document.body.textContent).not.toContain('Don’t ask me this kind again');
+    expect(await inMenu()).toEqual([]);
   });
 });
 

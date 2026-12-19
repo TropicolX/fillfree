@@ -197,6 +197,12 @@ for (const scheme of SCHEMES) {
 
     const story = await atTheCard(GREENHOUSE_STORY, LED);
     await shoot(story.panel, scheme, 'story');
+    // Its rarer ways, in the menu at the end of its title line.
+    await story.card.getByRole('button', { name: 'More for this question' }).click();
+    await expect(story.panel.getByRole('menu')).toBeVisible();
+    await shoot(story.panel, scheme, 'story-more');
+    await story.panel.keyboard.press('Escape');
+    await expect(story.panel.getByRole('menu')).toHaveCount(0);
     await story.card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
     await story.card.getByRole('button', { name: 'Parcel' }).click();
     const told = story.card.getByLabel('Tell me what happened, like you’d tell a friend.');

@@ -17,6 +17,40 @@
   font: var(--type-card-title);
 }
 
+/* The title line ("One for you", or the question inside another card), and at its end what the
+   card adds there: a story's count, and the menu of the rarer ways past the question. Its dots are
+   in the caption's colour, and take only their own width in the line and none of its height,
+   centred on it, their target reaching into the card's padding: the line is as tall as the
+   question's own card's, so the question doesn't move as one card takes the other's place. */
+.head {
+  --panel-muted: var(--attention-caption);
+
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  align-items: baseline;
+}
+
+/* The title, or a question that runs to several lines, takes the room left, so what ends the line
+   never wraps under it. */
+.head > :first-child {
+  flex: 1 1 0;
+}
+
+.head > p {
+  margin: 0;
+}
+
+/* Its circle, shown on hover and while its menu is open, stays 4px clear of what's before it. */
+.head > [data-more] {
+  /* From the dots' own box to the edge of their target. */
+  --dots-inset: calc((var(--icon-state) - var(--target)) / 2);
+
+  align-self: center;
+  margin-block: calc(var(--target) / -2);
+  margin-inline: calc(var(--space-1) - var(--space-3)) var(--dots-inset);
+}
+
 /* The form's own words, which can hold a URL or other long unbroken text. */
 .question {
   color: var(--panel-text);

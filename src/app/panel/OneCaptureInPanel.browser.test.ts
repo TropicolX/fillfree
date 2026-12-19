@@ -8,6 +8,7 @@ import '../../ui/base.css';
 import type { Field } from '../../page/snapshot/fields';
 import { SidePanel } from '../SidePanel';
 import { field, panel, settled } from './application-world';
+import { fromMenu } from './more-menu.fixture';
 
 /*
  * At most one new capture an application (SPEC 4.14), in the side panel beside a made-up
@@ -104,7 +105,7 @@ describe('one new capture an application', () => {
 
   it('asks nothing of a kind they turned off, after a restart too', async () => {
     const first = await beside([field('e1', 'First name'), open('e5', DISAGREED)]);
-    await userEvent.click(button('Don’t ask me this kind again'));
+    await fromMenu('Don’t ask me this kind again');
     expect(first.world.turnedOff).toEqual(['a-time-when']);
     await expect.element(box(DISAGREED)).toBeVisible();
 
