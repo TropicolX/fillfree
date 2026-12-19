@@ -135,6 +135,22 @@ describe('the side panel’s sections', () => {
     ]);
   });
 
+  it('counts, of what’s still to do, what the form marks as required', () => {
+    const needed = (one: Step): Step => ({ ...one, field: { ...one.field, required: true } });
+    const form = [
+      needed(step('first-name', 'nobody')),
+      needed(step('email', 'person')),
+      step('location', 'person'),
+      step('cover-letter', 'person'),
+      step('question', 'nobody'),
+    ];
+    expect(
+      sectionsOf(form, 'over').map(
+        ({ label, left, needed: of }) => `${label}: ${String(left)}, ${String(of)}`,
+      ),
+    ).toEqual(['Contact details: 2, 1', 'Documents: 1, 0', 'Questions: 0, 0']);
+  });
+
   it('stopped part way, the section it stopped in is current', () => {
     const form = [step('first-name', 'nobody'), step('email', 'code'), step('question', 'model')];
     expect(states(form, 'over')).toEqual(['Contact details: current', 'Questions: upcoming']);

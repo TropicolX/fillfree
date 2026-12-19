@@ -174,8 +174,10 @@ describe('the side panel’s bar beside a form', () => {
     ]);
   });
 
-  it('once filled, each section with anything left says how much, adding up to the line', async () => {
-    const made = await beside();
+  it('once filled, each section with anything left says how much, adding up to the line, and where the form needs none of it, that it’s optional', async () => {
+    const made = await beside(
+      FORM().map((each) => (each.id === 'e4' ? { ...each, required: true } : each)),
+    );
     const rows = page.getByRole('list', { name: 'The form’s sections' }).getByRole('listitem');
     // Not before a run: the bar says what's ready.
     await expect.element(rows.nth(1)).toBeVisible();
@@ -199,7 +201,7 @@ describe('the side panel’s bar beside a form', () => {
     }
     await expect
       .poll(() => rows.elements().map((row) => row.textContent))
-      .toEqual(['Contact details, now, 1 left', 'Questions, to do, 1 left']);
+      .toEqual(['Contact details, now, 1 left', 'Questions, to do, 1 left, optional']);
     // At the row's end, on the line of its name.
     const row = rows.nth(0).element().getBoundingClientRect();
     const note = rows.nth(0).element().lastElementChild?.getBoundingClientRect();
