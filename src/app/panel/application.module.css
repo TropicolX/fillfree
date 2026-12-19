@@ -155,6 +155,7 @@
 
 /* The agent's way in, beside the fill: its button, with what it will do in a line under it. */
 .apply {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
@@ -164,4 +165,12 @@
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-caption-wrap);
+}
+
+/* The card's captions' rule, at the same panel width: the line fills where the foot is wide. */
+@container (min-width: 400px) {
+  .applyCaption {
+    text-wrap: wrap;
+    text-wrap: pretty;
+  }
 }

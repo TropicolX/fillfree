@@ -20,6 +20,8 @@ import connect from './components/connect-card.module.css';
 import states from './components/states.module.css';
 import log from './components/log.module.css';
 import saving from '../app/panel/saving.module.css';
+import panelView from '../app/panel/application.module.css';
+import card from './components/card.module.css';
 import { DOT } from '../lib/text';
 
 /* How lines end: short text balanced, running text and what's typed not. */
@@ -196,14 +198,20 @@ describe('a sentence a little over a line long, in a wide box', () => {
   const SENTENCE = 'on a job page, fillfree reads the form when you ask, and fills it in with you.';
   const TIP = 'to save a job from any site, right-click its page and choose the menu’s item.';
   const ENTRY = 'Filled in “Will you now or in the future require visa sponsorship?”';
+  const FROM = 'From your story: The crew was short on the night run and the skipper was stuck.';
+  const APPLY =
+    'It fills what it knows, answers the rest with your AI, and stops before submitting.';
 
-  it('fills its first line in the brand card and the log where they’re wide, and is balanced where they’re narrow', () => {
-    const card = states['empty'] ?? '';
+  it('fills its first line in the brand card, the log, a card’s captions and the apply line where they’re wide, and is balanced where they’re narrow', () => {
+    const brand = states['empty'] ?? '';
     for (const [container, name, words, wide, narrow] of [
-      [card, states['emptyText'] ?? '', SENTENCE, 400, 240],
-      [card, saving['menuTip'] ?? '', TIP, 400, 240],
+      [brand, states['emptyText'] ?? '', SENTENCE, 400, 240],
+      [brand, saving['menuTip'] ?? '', TIP, 400, 240],
       // The panel at 480px and at 320px, between its gutters.
       [log['log'] ?? '', log['text'] ?? '', ENTRY, 448, 288],
+      // The card inside its padding, and the panel's foot, at the same two widths.
+      [card['card'] ?? '', card['caption'] ?? '', FROM, 416, 256],
+      [panelView['apply'] ?? '', panelView['applyCaption'] ?? '', APPLY, 448, 288],
     ] as const) {
       // Wide: the first line runs on as far as it goes, so the second holds what's left.
       const [first = [], second = []] = drawn(container, name, words, wide);

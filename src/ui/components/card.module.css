@@ -1,6 +1,8 @@
-/* The "one for you" card (DESIGN.md section 6), as the reference draws it. */
+/* The "one for you" card (DESIGN.md section 6), as the reference draws it. Its width is the
+   panel's, so its captions can ask how wide it is. */
 
 .card {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-2-5);
@@ -37,6 +39,16 @@
 .caption {
   color: var(--attention-caption);
   font: var(--type-caption-wrap);
+}
+
+/* In a wide card (a panel about 440px wide), a caption a little over a line fills its first line,
+   as the brand card's sentence does; balanced there it broke in two halves at about half the
+   card. Narrower, it stays balanced, which keeps a word or two from a line alone. */
+@container (min-width: 360px) {
+  .caption {
+    text-wrap: wrap;
+    text-wrap: pretty;
+  }
 }
 
 /* A value the person copies exactly: kept on one line, and selected whole by one click. */
