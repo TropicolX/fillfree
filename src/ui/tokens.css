@@ -70,9 +70,6 @@
   --ready-segment: #9ca4f8; /* added: a segment's share a run will fill, cobalt to come */
   --upcoming-ring: #c9ccdc;
   --disabled-opacity: 0.4; /* added: an unavailable button, its own look faded */
-  --disabled-fill: initial; /* added: unset in light, where it keeps its own; dark sets them */
-  --disabled-ink: initial; /* added: as --disabled-fill */
-  --disabled-edge: initial; /* added: as --disabled-fill */
 
   /* Colour: the "one for you" card. */
   --attention: #fff8d6;
@@ -428,7 +425,11 @@
   --control-border: #343954;
   --card-edge: #262a42;
   --input-border: #6e7491;
-  --primary: #ffe45c;
+
+  /* Changed: the cobalt of done, with ink words, so yellow in dark means only "this needs you",
+     and the hover and press veils of its ink keep its words clear (DESIGN 5.1, "Dark keeps
+     cobalt"). */
+  --primary: #6e86ff;
   --on-primary: #0e0f1a;
   --accent: #8ea0ff;
   --on-accent: #0e0f1a;
@@ -450,10 +451,6 @@
   --upcoming-segment: #2a2f4a;
   --ready-segment: #455292;
   --upcoming-ring: #4a5070;
-  --disabled-opacity: 1; /* a faded yellow turns khaki: a step not reached yet instead */
-  --disabled-fill: var(--upcoming-segment);
-  --disabled-ink: var(--panel-muted);
-  --disabled-edge: transparent;
 
   --attention: #1c2034;
   --attention-border: #8f7c2c;

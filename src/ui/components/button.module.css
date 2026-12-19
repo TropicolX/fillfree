@@ -213,15 +213,14 @@
 }
 
 /*
- * Unavailable, a button keeps its own look, faded, so a card's "Fill it in" reads as itself not
- * ready yet rather than as a third kind of button. In dark a faded yellow turns khaki, so there the
- * tokens give it the colours of a step not reached yet, unfaded (`--disabled-fill` and the rest,
- * unset in light). Each kind of button names its own colours (`--own-fill` and the rest) for it.
+ * Unavailable, a button keeps its own look, faded, in either theme, so a card's "Fill it in" reads
+ * as itself not ready yet rather than as a third kind of button. Each kind of button names its own
+ * colours (`--own-fill` and the rest) for it.
  */
 .button[data-disabled] {
-  border-color: var(--disabled-edge, var(--own-edge, transparent));
-  background: var(--disabled-fill, var(--own-fill));
-  color: var(--disabled-ink, var(--own-ink));
+  border-color: var(--own-edge, transparent);
+  background: var(--own-fill);
+  color: var(--own-ink);
   opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
