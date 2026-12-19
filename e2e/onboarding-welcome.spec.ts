@@ -50,10 +50,13 @@ test('is DESIGN 8’s moment 1, with "restore a backup" beside the button and on
   for (const promise of ['applies for you.', 'sounds like you.', 'stays true to you.']) {
     await expect(page.getByText(promise, { exact: true })).toBeVisible();
   }
-  // The three fields, cropped off the bottom edge of the brand ground.
+  // The three fields whole on the brand ground, beside the words, their middles level.
   const ground = await boxOf(page.locator('[data-surface="brand"]'));
   const fields = await boxOf(page.locator('svg[viewBox="0 0 560 416"]'));
-  expect(fields.y + fields.height).toBeGreaterThan(ground.y + ground.height);
+  const words = await boxOf(page.getByRole('main'));
+  expect(fields.y + fields.height).toBeLessThanOrEqual(ground.y + ground.height);
+  expect(fields.x).toBeGreaterThanOrEqual(words.x + words.width);
+  expect(Math.abs(fields.y + fields.height / 2 - (words.y + words.height / 2))).toBeLessThan(1);
   // "restore a backup" beside "start applying" and level with it, and one line under the two.
   const start = await boxOf(page.getByRole('button', { name: 'start applying' }));
   const restore = await boxOf(page.getByRole('button', { name: 'restore a backup' }));

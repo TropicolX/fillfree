@@ -76,45 +76,47 @@ export function YouAreSet({
   const line = answersLine(read.answers);
   return (
     <div className={styles['welcome']} data-surface="brand">
-      <BrandFields celebrating />
       <header className={styles['header']}>
         <Lockup />
         <span className={styles['tag']}>{`free${DOT}no account${DOT}your ai`}</span>
       </header>
-      <main className={`${styles['main'] ?? ''} ${set['centred'] ?? ''}`}>
-        <div className={styles['intro']}>
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className={`${styles['hero'] ?? ''} ${moment['up'] ?? ''}`}
-          >
-            you’re <Highlighter sweepAt={0}>{read.name === '' ? 'set.' : 'set,'}</Highlighter>
-            {read.name === '' ? '' : ` ${read.name}.`}
-          </h1>
-          {line !== '' && (
-            <p className={`${styles['lead'] ?? ''} ${moment['up'] ?? ''}`} {...at(1)}>
-              {/* The number rolls up as the line comes in, so no wrong count stands to be read;
+      <div className={`${styles['stage'] ?? ''} ${set['centred'] ?? ''}`}>
+        <main className={styles['main']}>
+          <div className={styles['intro']}>
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className={`${styles['hero'] ?? ''} ${moment['up'] ?? ''}`}
+            >
+              you’re <Highlighter sweepAt={0}>{read.name === '' ? 'set.' : 'set,'}</Highlighter>
+              {read.name === '' ? '' : ` ${read.name}.`}
+            </h1>
+            {line !== '' && (
+              <p className={`${styles['lead'] ?? ''} ${moment['up'] ?? ''}`} {...at(1)}>
+                {/* The number rolls up as the line comes in, so no wrong count stands to be read;
                   screen readers hear the line once, whole. */}
-              <span aria-hidden="true" className={set['counted']}>
-                {/* Its noun is said for the number shown as it rolls: never "1 answers". */}
-                <CountUp to={read.answers} play startAt={1} noun={answers} />{' '}
-                {afterAnswers(read.answers)}
-              </span>
-              <span className={set['spoken']}>{line}</span>
-            </p>
-          )}
-        </div>
-        <div className={`${styles['start'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
-          <div className={styles['actions']}>
-            <Button variant="cta" onPress={onDashboard}>
-              open the dashboard
-            </Button>
+                <span aria-hidden="true" className={set['counted']}>
+                  {/* Its noun is said for the number shown as it rolls: never "1 answers". */}
+                  <CountUp to={read.answers} play startAt={1} noun={answers} />{' '}
+                  {afterAnswers(read.answers)}
+                </span>
+                <span className={set['spoken']}>{line}</span>
+              </p>
+            )}
           </div>
-          <span className={styles['note']}>
-            on a new site, fillfree asks before it does anything.
-          </span>
-        </div>
-      </main>
+          <div className={`${styles['start'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
+            <div className={styles['actions']}>
+              <Button variant="cta" onPress={onDashboard}>
+                open the dashboard
+              </Button>
+            </div>
+            <span className={styles['note']}>
+              on a new site, fillfree asks before it does anything.
+            </span>
+          </div>
+        </main>
+        <BrandFields celebrating />
+      </div>
     </div>
   );
 }

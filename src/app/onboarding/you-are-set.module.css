@@ -1,11 +1,17 @@
 /* "You're set" (SPEC 4.1, screen 9): what the welcome's layout doesn't have. */
 
 /* Its few words in the middle of the space under the header, a little high, as the reference
-   draws them: at the welcome's top, they left the lower two-thirds of the page empty. */
+   draws them, the drawing level with them: at the welcome's top, they left the lower two-thirds
+   of the page empty. */
 .centred {
   flex: 1;
-  justify-content: center;
   padding-bottom: var(--space-10);
+}
+
+/* Narrow, the words still sit in the middle of the space over the drawing. */
+.centred > main {
+  flex: 1;
+  justify-content: center;
 }
 
 /* The line's number in the surface's own white, as the reference sets it, its words quieter. */

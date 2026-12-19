@@ -8,15 +8,28 @@
   overflow: visible;
 }
 
-/* Each part moves within its own box, so a rise of 140% clears the bottom edge. */
+/* Each part moves, and turns, within its own box. */
 .fields g,
 .fields rect,
 .fields path {
   transform-box: fill-box;
 }
 
+/* Each part starts with its top on the drawing's foot and rises from there, from behind the part
+   under it, so none shows before its turn where the drawing clips what's under its foot
+   (welcome.module.css). In the drawing's own units: the slab's height, then each part's top. */
 .bottom {
+  --rise-from: 170px;
+
   fill: var(--mark-caret);
+}
+
+.middle {
+  --rise-from: 310px;
+}
+
+.upper {
+  --rise-from: 416px;
 }
 
 .field {

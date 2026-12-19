@@ -28,6 +28,26 @@
   font: var(--type-tag);
 }
 
+/* The copy and the drawing side by side, their middles level: the drawing stands whole beside the
+   words, its slab's corners showing, where it was cut off by the window's foot (DESIGN 7,
+   "Onboarding's pages use the window"). The copy keeps its measure and its place under the
+   header; the drawing takes what's left beside it, up to its own width, so it never reaches the
+   words, its right edge on the page's, as the header's tag is. It clips what's under its foot,
+   which its parts rise out of (brand-fields.module.css). */
+.stage {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-10);
+  align-items: center;
+}
+
+.stage > svg {
+  position: static;
+  justify-self: end;
+  max-width: 100%;
+  overflow: hidden;
+}
+
 .main {
   position: relative;
   z-index: 1;
@@ -96,18 +116,23 @@
   font: var(--type-tag-regular);
 }
 
-/* A window too narrow to set the drawing beside the copy gets it after the copy, still on the
-   right and still rising from the bottom edge, so it never covers the words or the buttons. Wider,
-   it sits beside them, as the reference draws it. */
+/* Held to the lead's measure, so a long reason doesn't widen the copy's column into the
+   drawing's. */
+.problem {
+  max-width: var(--measure-lead);
+}
+
+/* A window too narrow to set the drawing beside the copy gets it after the copy, on the right
+   and at the page's foot, whole there too, so it never covers the words or the buttons. */
 @media (width < 840px) {
-  .welcome > svg {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    order: 1;
+  .stage {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .stage > svg {
     align-self: flex-end;
     margin-top: auto;
-    margin-right: calc(var(--brand-fields-right) - var(--space-14));
-    margin-bottom: calc(-1 * (var(--space-14) + var(--brand-fields-overhang)));
   }
 }
