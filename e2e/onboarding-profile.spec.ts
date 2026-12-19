@@ -44,7 +44,7 @@ test('a line’s doubts sit under it, a reason a line, each with its “Fix” b
   // The step's parts rise in as it opens: measured before they stop, two boxes read one after the
   // other are a few pixels apart (a full run under load).
   await settled(page);
-  const role = read(page).locator('[data-entry]').filter({ hasText: 'Product Designer' }).first();
+  const role = read(page).locator('[data-entry]').filter({ hasText: 'Product Designer, Tessel' });
   const line = await role.getByText('Product Designer, Tessel', { exact: true }).boundingBox();
   if (line === null) throw new Error('The role isn’t drawn.');
   const reasons = role.locator('[data-fix]');
@@ -82,18 +82,14 @@ test('shows what the resume gave, grouped with counts, with only the doubts mark
   await expect(read(page)).toContainText(
     'Alex Rivera·alex.rivera@example.com·+1 555 0100 200·Portland, ORIt was all in capitals',
   );
-  // The role in doubt shows, and the other is folded away until asked for.
+  // The current role leads, as on the resume, and the older one in doubt follows it: with both
+  // in view, nothing's folded.
   await expect(read(page)).toContainText('Experience · 2');
-  await expect(read(page)).toContainText(
+  await expect(read(page).locator('[data-entry]').filter({ hasText: 'Designer' })).toContainText([
+    'Senior Product Designer, Parcel·2021 to now·2 bullets',
     'Product Designer, Tessel·2017 to 2021·1 bulletThe dates were unclear',
-  );
-  await expect(read(page)).not.toContainText('Senior Product Designer, Parcel');
-  const more = read(page).getByRole('button', { name: '1 more' });
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await more.click();
-  await expect(read(page)).toContainText('Senior Product Designer, Parcel·2021 to now');
-  await read(page).getByRole('button', { name: 'Show fewer' }).click();
-  await expect(read(page)).not.toContainText('Senior Product Designer, Parcel');
+  ]);
+  await expect(read(page).getByRole('button', { name: /^\d+ more$/u })).toHaveCount(0);
   await expect(read(page)).toContainText('Education · 1');
   await expect(read(page)).toContainText('Skills · 4');
   await expect(read(page)).toContainText('Your AI filled this in');

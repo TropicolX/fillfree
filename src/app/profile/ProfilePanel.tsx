@@ -556,8 +556,9 @@ function Missing({ profile, fixing }: { profile: Profile; fixing?: Fixing | unde
 }
 
 /**
- * One row: its label and count, the entries fillfree doubts (or the first, when it doubts none),
- * and the rest folded away under "N more", or every entry, `whole`. Chips, as skills are, show the
+ * One row: its label and count, its first entry (the resume's lead, as the current role is) and
+ * each after it that fillfree doubts, in the list's order, and the rest folded away under "N more",
+ * or every entry, `whole`. Chips, as skills are, show the
  * first six; a doubt about them all is fixed by removing the ones that aren't the person's. A list
  * that `adds` ends with "Add a role" or the like, which opens an empty editor at its end.
  */
@@ -590,14 +591,11 @@ function Row({
   const [open, setOpen] = useState(false);
   // The field of the entry "Add a role" opened: made once, when it's pressed.
   const [adding, setAdding] = useState<string>();
-  const flagged = entries.filter(standsOut);
   const folded = whole
     ? entries
     : chips
       ? entries.slice(0, 6)
-      : flagged.length > 0
-        ? flagged
-        : entries.slice(0, 1);
+      : entries.filter((entry, index) => index === 0 || standsOut(entry));
   const shown = open ? entries : folded;
   const more = entries.length - folded.length;
   if (chips && fixing?.open === chips.field) {

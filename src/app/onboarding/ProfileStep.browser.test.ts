@@ -7,6 +7,7 @@ import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
+import type { Unsure } from '../../resume/parse';
 import { ProfileStep } from './ProfileStep';
 
 /*
@@ -32,6 +33,7 @@ const profile = Profile.parse({
 function show(
   onFix: (field: string, values: Record<string, string>) => Promise<void>,
   shown: Profile = profile,
+  unsure: readonly Unsure[] = [],
 ) {
   const host = document.createElement('div');
   document.body.append(host);
@@ -43,7 +45,7 @@ function show(
       { value: { step: 'onboarding' } },
       createElement(ProfileStep, {
         profile: shown,
-        unsure: [],
+        unsure,
         onLooksRight: vi.fn(),
         onLater: vi.fn(),
         onFix,
@@ -87,6 +89,28 @@ describe('the profile step', () => {
     show(vi.fn(), roles);
     await expect.element(page.getByRole('button', { name: '1 more' })).toBeVisible();
     expect(page.getByRole('button', { name: 'Add a role' }).elements()).toHaveLength(0);
+  });
+
+  it('keeps a list’s first entry in view, then the ones in doubt, and folds the rest', async () => {
+    const roles = Profile.parse({
+      ...profile,
+      experience: [
+        { id: 'experience-1', company: 'Harbour Ferries', title: 'Deck officer', current: true },
+        { id: 'experience-2', company: 'Northwind', title: 'Deckhand' },
+        { id: 'experience-3', company: 'Saltmarsh Ferries', title: 'Ticket clerk' },
+      ],
+    });
+    show(vi.fn(), roles, [
+      { field: 'experience.experience-2.dates', reason: 'No dates were given' },
+    ]);
+    await expect.element(page.getByRole('button', { name: '1 more' })).toBeVisible();
+    // The current role leads, as on the resume, though it's the older one that needs a look.
+    expect(
+      page
+        .getByText(/^(Deck officer|Deckhand|Ticket clerk), /u)
+        .elements()
+        .map((line) => line.textContent),
+    ).toEqual(['Deck officer, Harbour Ferries', 'Deckhand, Northwind']);
   });
 
   it('draws “1 more” as quiet as the “Edit” on the line before it', async () => {
