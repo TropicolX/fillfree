@@ -45,7 +45,10 @@ describe('words cut to fit', () => {
     expect(cutAtWord('Night runs. Day runs. Weekend runs.', 22)).toBe('Night runs. Day runs…');
   });
 
-  it('cuts one word too long to end on where it falls', () => {
+  it('cuts where it falls when ending on a word would keep less than half the room', () => {
     expect(cutAtWord('harbourpilotsandnightcrews', 10)).toBe('harbourpi…');
+    expect(cutAtWord('Timetable: https://ferry-routes.example.com/night-crews', 30)).toBe(
+      'Timetable: https://ferry-rout…',
+    );
   });
 });
