@@ -112,8 +112,12 @@ for (const scheme of SCHEMES) {
 
   test(`the side panel's gallery saving a job and adding someone to it, ${scheme}`, async ({
     context,
+    page,
     extensionId,
   }) => {
+    // Setup begun with a resume, as in the gallery's other states, so "Finish setting up" at the
+    // panel's foot is where it is in them.
+    await withResume(page, extensionId);
     const { panel, job } = await panelIn(context, extensionId, scheme, LINKEDIN);
     const save = panel.getByRole('button', { name: 'Save this job' });
     await expect(save).toBeVisible();
