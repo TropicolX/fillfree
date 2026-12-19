@@ -275,7 +275,11 @@ describe('a start date and a salary from saved answers', () => {
     ).toBeUndefined();
     const written = asked('When could you start?', [], { kind: 'text' });
     expect(start(written, starting('now'))).toBe('Right away');
-    expect(start(written, starting('date', '2026-05-04'))).toBe('From 4 May 2026');
+    // The day in the browser's language, as the page it's filled on is read in it.
+    const may4 = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(
+      new Date(2026, 4, 4),
+    );
+    expect(start(written, starting('date', '2026-05-04'))).toBe(`From ${may4}`);
   });
 
   it('writes a salary range in words, and leaves a number, a band or "per job" to the person', () => {

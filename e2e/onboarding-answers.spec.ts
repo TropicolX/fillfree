@@ -14,6 +14,10 @@ import { readStore } from './storage';
  * time, each answer saved on the answer bank's first shelf and listed beside the card.
  */
 
+// A start date is written in the browser's language: American English, pinned so what's checked
+// doesn't hang on the machine's.
+test.use({ locale: 'en-US' });
+
 /**
  * The step with where they can already work said, nowhere, and everywhere else left for a form, as
  * its other cards' tests need.
@@ -665,13 +669,13 @@ test('picks a date to start from: today or later, said in words in the list', as
   const saved = page.getByRole('region', { name: /^Saved/ });
   await expect(saved.getByRole('listitem')).toHaveText([
     'Moving for a job · Open to it',
-    'Start date · From 3 March 2031',
+    'Start date · From March 3, 2031',
   ]);
   expect(await stored(page)).toEqual(
     expect.arrayContaining([
       {
         standing: { topic: 'start', choice: 'date', date: '2031-03-03' },
-        words: 'From 3 March 2031',
+        words: 'From March 3, 2031',
       },
     ]),
   );
