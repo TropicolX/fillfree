@@ -10,7 +10,8 @@ import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
 import { pdfOf } from '../../documents/pdf';
 import { SOURCE_SERIF_FOR_TESTS } from '../../documents/source-serif.fixture';
 import { LINNEA } from '../../documents/resume.fixture';
-import type { TemplateId } from '../../documents/template-ids';
+import { A4, pagesOf } from '../../documents/pages';
+import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
 import { TEMPLATES } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
 import { expectReportIt } from '../../errors/report-it.fixture';
@@ -25,6 +26,7 @@ import shell from '../shell.module.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
 import { NO_PROFILE, NOTHING_SET, resumeSentence } from './head-words';
 import { NO_LETTERS } from './letters.fixture';
+import { SAMPLE_RESUME } from './sample-resume';
 import type { Tailorings } from './tailorings';
 
 /*
@@ -266,6 +268,43 @@ describe('the Documents page', () => {
     expect(headText()).toBe(`Documentsno resume yet.${NO_PROFILE}Add your resume`);
     await userEvent.click(page.getByRole('button', { name: 'Add your resume' }));
     expect(addResume).toHaveBeenCalledOnce();
+    // Without the faces, no made-up resume either.
+    expect(picker().query()).toBeNull();
+  });
+
+  it('without a profile, sets a made-up resume in the template kept, marked as one', async () => {
+    const { keepTemplate, save } = show({
+      read: vi.fn(() => Promise.resolve(null)),
+      chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('banner')),
+    });
+    await expect.element(page.getByText('A made-up resume, till yours is in.')).toBeVisible();
+    expect(headText()).toBe(`Documentsno resume yet.${NO_PROFILE}Add your resume`);
+    await expect.element(card('Banner')).toBeChecked();
+    expect(banded()).toBe(true);
+    // "Sample" on its page, and nothing to download it with.
+    const sheet = page.getByRole('group', { name: 'Page 1 of 1' }).element().parentElement;
+    expect(sheet?.textContent).toMatch(/^Sample/u);
+    expect(page.getByRole('button', { name: /^Download/u }).elements()).toHaveLength(0);
+    await vi.waitFor(() => {
+      expect(cardPages()).toHaveLength(10);
+    }, CARDS_DRAWN);
+    for (const drawn of cardPages()) expect(drawn.textContent).toContain('Robin Hale');
+
+    // A pick is kept, for the first resume in.
+    await userEvent.click(cardName('Plain'));
+    await expect.element(card('Plain')).toBeChecked();
+    expect(banded()).toBe(false);
+    expect(keepTemplate).toHaveBeenCalledExactlyOnceWith('plain');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('sets the made-up resume on one page of A4, as the sheet held while it loads', () => {
+    const faces = { inter: INTER_FOR_TESTS, 'source-serif': SOURCE_SERIF_FOR_TESTS };
+    for (const template of TEMPLATE_IDS) {
+      const { layout, flows } = TEMPLATES[template].set(SAMPLE_RESUME, faces);
+      const { pages } = pagesOf(layout, flows);
+      expect([template, pages.length, pages[0]?.paper]).toEqual([template, 1, A4]);
+    }
   });
 
   it('with nothing in the profile to set, leads to the profile', async () => {
@@ -795,6 +834,20 @@ describe('the template picker', () => {
     const chosen = sheetsOf(first.element());
     expect(chosen).not.toBe(opened);
     expect(getComputedStyle(first.element()).animationName).not.toBe('none');
+  });
+
+  it('fades the made-up resume in as another template is picked, its "Sample" still', async () => {
+    await withMotion();
+    show({ read: vi.fn(() => Promise.resolve(null)) });
+    const first = page.getByRole('group', { name: 'Page 1 of 1' });
+    await expect.element(first).toBeVisible();
+    expect(getComputedStyle(first.element()).animationName).toBe('none');
+
+    await userEvent.click(cardName('Banner'));
+    await expect.poll(banded).toBe(true);
+    expect(getComputedStyle(first.element()).animationName).not.toBe('none');
+    const mark = page.getByText('Sample', { exact: true }).element();
+    expect(getComputedStyle(mark).animationName).toBe('none');
   });
 
   it('fades the pages in where the others were as another profile is shown', async () => {
