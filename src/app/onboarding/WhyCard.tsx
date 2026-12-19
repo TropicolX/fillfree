@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useGrow } from '../../ui/grow';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { ChipCheck } from '../../ui/components/ChipCheck';
 import { Button } from '../../ui/components/Button';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import { ERRORS } from '../../errors/errors';
@@ -267,12 +268,8 @@ export function WhyCard({
                   className={styles['chip']}
                   {...(index === 0 ? { ref: firstArea } : {})}
                 >
-                  {({ isSelected }) => (
-                    <>
-                      {isSelected && check}
-                      {label}
-                    </>
-                  )}
+                  <ChipCheck />
+                  {label}
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
@@ -335,12 +332,8 @@ export function WhyCard({
                 className={styles['chip']}
                 {...(index === 0 ? { ref: firstChip } : {})}
               >
-                {({ isSelected }) => (
-                  <>
-                    {isSelected && check}
-                    {label}
-                  </>
-                )}
+                <ChipCheck />
+                {label}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>

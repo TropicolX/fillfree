@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
+import { ChipCheck } from '../../ui/components/ChipCheck';
 import type { BankEntry } from '../../bank/entry';
 import { STORY_THEMES, themesOf } from '../../questions/themes';
 import chips from '../../ui/components/tap-card.module.css';
@@ -15,12 +16,6 @@ import { Failure } from '../../errors/Failure';
  * fillfree gives a story only the theme it was told for, never one guessed from its words, so the
  * rest are the person's to give.
  */
-
-const check = (
-  <svg className={chips['check']} viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 12.5l4.5 4.5L19 7.5" />
-  </svg>
-);
 
 export function StoryThemes({
   story,
@@ -48,12 +43,8 @@ export function StoryThemes({
       >
         {STORY_THEMES.map(({ id, name }) => (
           <ToggleButton key={id} id={id} className={chips['chip']}>
-            {({ isSelected }) => (
-              <>
-                {isSelected && check}
-                {name}
-              </>
-            )}
+            <ChipCheck />
+            {name}
           </ToggleButton>
         ))}
       </ToggleButtonGroup>

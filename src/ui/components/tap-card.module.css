@@ -9,15 +9,17 @@
 }
 
 /* A chip is a pill, as the card's answers are; tapped, it fills with the colour a chosen answer
-   takes on "answer once" and shows a check, so a tap shows by more than colour. Untapped, it keeps
-   the check's room, half each side, so a tap never widens it and the chips after it never move. */
+   takes on "answer once" and shows a check, so a tap shows by more than colour. Untapped, its
+   check is there unseen, the chip's words centred, so a tap never widens it and the chips after it
+   never move. */
 .chip {
   display: inline-flex;
   gap: var(--space-1-5);
   align-items: center;
   box-sizing: border-box;
   min-height: var(--target);
-  padding: var(--space-2) calc(var(--space-3-5) + (var(--icon-check) + var(--space-1-5)) / 2);
+  padding: var(--space-2) calc(var(--space-3-5) + (var(--icon-check) + var(--space-1-5)) / 2)
+    var(--space-2) calc(var(--space-3-5) - (var(--icon-check) + var(--space-1-5)) / 2);
   border: var(--border-control) solid var(--attention-border);
   border-radius: var(--radius-pill);
   background: var(--panel);
@@ -40,6 +42,9 @@
   border-color: var(--primary);
   background: var(--primary);
   color: var(--on-primary);
+
+  /* Ticked by a press, the fill comes in quickly; tapped off, it goes at once (DESIGN 5.4). */
+  transition-property: transform, border-color, background-color, color;
 }
 
 .chip[data-focus-visible] {
@@ -56,6 +61,21 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 3;
+}
+
+/* A chip's check, unseen while it's off; ticked by a press, it pops in past its size and back, as
+   the steps' checks pop. A chip shown ticked as its card opens has it there, still. */
+.chip .check {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.chip[data-selected] .check {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    transform var(--moment-pop) var(--ease-pop);
 }
 
 /* The one follow-up a mission or an impact asks: what it's about, as the card's second step. */

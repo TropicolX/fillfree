@@ -7,9 +7,9 @@ import styles from './pills.module.css';
 /**
  * Answers to a question with more than one, as the pill answers look (DESIGN 6, "Tick pills").
  * Each pill is a toggle, and so is its number key, anywhere on the page but in a field or an
- * overlay. A ticked one fills and takes the check, without the sweep a picked pill plays: ticking
- * isn't the answer yet. They stay two to a row whatever their length, a long one wrapping inside
- * its pill.
+ * overlay. A ticked one fills quickly and its check pops in, as a chip's does (DESIGN 5.4),
+ * without the sweep a picked pill plays: ticking isn't the answer yet. They stay two to a row
+ * whatever their length, a long one wrapping inside its pill.
  */
 export function TickPills({
   choices,
@@ -51,6 +51,7 @@ export function TickPills({
           <ToggleButton
             key={id}
             className={styles['pill']}
+            data-ticks
             isSelected={on}
             // React Aria's buttons pass on only some aria attributes, and not this one.
             ref={(node) => {
@@ -64,11 +65,10 @@ export function TickPills({
               {index + 1}
             </span>
             <span className={styles['words']}>{words}</span>
-            {on && (
-              <svg className={styles['check']} viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-            )}
+            {/* There while it's off too, unseen, so a tick pops it in (DESIGN 5.4). */}
+            <svg className={styles['check']} viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
           </ToggleButton>
         );
       })}

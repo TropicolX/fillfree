@@ -44,6 +44,13 @@
   color: var(--on-primary);
 }
 
+/* A tick pill ticked by a press takes its fill quickly, without the sweep, and its check pops in
+   as a chip's does; ticked off, it's plain at once (DESIGN 5.4). Its check is there unseen while
+   it's off, so it keeps its own room. */
+.pill[data-ticks][data-selected] {
+  transition-property: border-color, background-color, color;
+}
+
 .number {
   display: flex;
   flex: none;
@@ -102,7 +109,7 @@
 
 /* The check's room is kept while it's away, so picking or ticking a pill never rewraps its words
    and moves what's under it. */
-.pill:not([data-picked], [data-selected]) .words {
+.pill:not([data-picked], [data-selected], [data-ticks]) .words {
   margin-right: calc(var(--space-3) + var(--answer-check));
 }
 
@@ -116,6 +123,19 @@
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.pill[data-ticks] .check {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.pill[data-ticks][data-selected] .check {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    transform var(--moment-pop) var(--ease-pop);
 }
 
 /* A choice too long to share a row, or a window too narrow for two: one each. */
