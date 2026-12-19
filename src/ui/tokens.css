@@ -394,6 +394,8 @@
   --moment-count: 900ms; /* a number rolling up from zero */
   --moment-count-quick: 500ms; /* added: practice done's numbers, done as its stamp lands */
   --moment-pulse: 900ms; /* added: a ring pulsing out once from where something landed */
+  --moment-beckon: 1200ms; /* added: a ring going out from where to press (900ms), then a rest */
+  --moment-breathe: 1000ms; /* added: a waiting dot fading down, then back up as long again */
   --moment-flash: 300ms; /* added: the highlighter's flash over a field as the practice run fills it */
 
   /* Layers. UI on job sites sits above the page's own layers. */

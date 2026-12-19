@@ -32,7 +32,8 @@ const CONTROLS: Readonly<Record<Browser, { name: string; drawing: ReactNode }>> 
  * A browser's toolbar, as the onboarding reference draws it on "pin it": a window with its one
  * tab, the toolbar, and the top of a page. Before fillfree is pinned, its place is empty, the
  * extensions menu's puzzle piece is open, and the menu hangs from it with fillfree's row, the
- * control that pins it ringed: step 2, where people get lost, in `browser`'s own control. Pinned,
+ * control that pins it ringed: step 2, where people get lost, in `browser`'s own control, a ring
+ * going out from it three times as the page comes in. Pinned,
  * the menu has gone and fillfree's button is there with a check; pinned on this visit, the button
  * drops in, a ring pulses out from it, and the check pops (SPEC 4.1's medium moment). A picture,
  * so screen readers pass it by.

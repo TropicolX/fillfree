@@ -227,6 +227,20 @@ const pinNow = (page: Page) =>
     (globalThis as unknown as { pinNow: () => void }).pinNow();
   });
 
+test('waiting, it rings what to click and breathes its dot, both gone with the pin', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await atPin(page, extensionId);
+  // DESIGN 5.4: a ring goes out from the control three times; the dot breathes while it listens.
+  expect(await playing(page, '_beckon_')).toBe(1);
+  expect(await playing(page, '_breathe_')).toBe(1);
+  await pinNow(page);
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  expect(await playing(page, '_beckon_|_breathe_')).toBe(0);
+});
+
 test('pinned while the step is open, the medium moment plays', async ({ page, extensionId }) => {
   await withMotion(page);
   await atPin(page, extensionId);
@@ -338,6 +352,7 @@ test('with reduced motion the pin lands at once, with the same words', async ({
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await atPin(page, extensionId);
+  expect(await playing(page, '_beckon_|_breathe_')).toBe(0);
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
   await expect(page.getByRole('button', { name: 'Try it on a practice form' })).toBeVisible();
