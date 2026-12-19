@@ -376,8 +376,14 @@ describe('the tracker’s board', () => {
       const open = (way: string) => onward(way)?.hasAttribute('data-disabled') === false;
       await expect.poll(() => board.dataset['more']).toBe('end');
       await expect.poll(() => open('end')).toBe(true);
-      // Both ways there, the one with nothing past it unavailable, so neither moves.
+      // Both ways there, the one with nothing past it unavailable, so neither moves, and faded as
+      // every unavailable button is.
       expect(onward('start')?.hasAttribute('data-disabled')).toBe(true);
+      const faded = getComputedStyle(document.documentElement).getPropertyValue(
+        '--disabled-opacity',
+      );
+      expect(getComputedStyle(onward('start') ?? document.body).opacity).toBe(faded.trim());
+      expect(getComputedStyle(onward('end') ?? document.body).opacity).toBe('1');
       // For a pointer only: screen readers and Tab reach every column already.
       expect(onward('end')?.closest('[aria-hidden="true"]')).not.toBeNull();
       expect(onward('end')?.tabIndex).toBe(-1);

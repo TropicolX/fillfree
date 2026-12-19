@@ -379,13 +379,10 @@
   cursor: pointer;
 }
 
-/*
- * The way with nothing past it, faded. Not the unavailable button's look, which in dark fills it
- * and makes it the one that stands out of the two.
- */
+/* The way with nothing past it, faded as every unavailable button is, in either theme. */
 .onward[data-disabled] {
   cursor: default;
-  opacity: var(--way-shut-opacity);
+  opacity: var(--disabled-opacity);
 }
 
 /* Hover and press lay the system's veil over it, as on every button. */
