@@ -1,0 +1,27 @@
+import { STARTER_EMPLOYERS } from '../src/feed/starter';
+import { expect, test } from './fixtures';
+
+/*
+ * The Jobs page with no job yet, in the built extension: what the feed reads, counted from the
+ * person's own employers, and "Change them", which opens Settings at its "Job feed".
+ */
+
+test('says what the feed reads, and “Change them” opens Settings at the feed', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await expect(page.getByText('no jobs yet.')).toBeVisible();
+  const count = String(STARTER_EMPLOYERS.length);
+  await expect(
+    page.getByText(`From ${count} employers’ job boards, Hacker News and Remote OK.`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText('Your first jobs land here after the next read.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Change them' }).click();
+  const title = page.getByRole('heading', { name: 'Job feed' });
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+});

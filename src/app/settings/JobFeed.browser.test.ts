@@ -30,10 +30,24 @@ function show(
   {
     at = (): Promise<Added> => Promise.resolve({ is: 'not-a-board' }),
     failing = false,
-  }: { at?: (address: string) => Promise<Added>; failing?: boolean } = {},
+    opened,
+    reading,
+  }: {
+    at?: (address: string) => Promise<Added>;
+    failing?: boolean;
+    /** Whether the page was opened for it, below the fold, as under Settings' other sections. */
+    opened?: boolean;
+    /** The read, held till the test lets it land. */
+    reading?: Promise<readonly Employer[]>;
+  } = {},
 ) {
   const kept: (readonly Employer[])[] = [];
   const host = document.createElement('div');
+  if (opened !== undefined) {
+    const above = document.createElement('div');
+    above.style.height = '3000px';
+    document.body.append(above);
+  }
   document.body.append(host);
   const shown = createRoot(host);
   root = shown;
@@ -41,12 +55,14 @@ function show(
     shown.render(
       createElement(JobFeed, {
         read: () =>
-          employers instanceof Error ? Promise.reject(employers) : Promise.resolve(employers),
+          reading ??
+          (employers instanceof Error ? Promise.reject(employers) : Promise.resolve(employers)),
         keep: (list) => {
           kept.push(list);
           return failing ? Promise.reject(new Error('Database closed.')) : Promise.resolve();
         },
         employerAt: at,
+        ...(opened !== undefined && { opened }),
       }),
     );
   });
@@ -155,6 +171,33 @@ describe('settings’ “Job feed”', () => {
     await expect.element(page.getByRole('alert')).toHaveTextContent('That didn’t save. Try again.');
     await expectReportIt('E109', 'settings');
     await expect.element(listed()).toHaveLength(2);
+  });
+
+  it('comes into view, its title focused, once read, where the page opened for it', async () => {
+    let read: (kept: readonly Employer[]) => void = () => undefined;
+    const reading = new Promise<readonly Employer[]>((resolve) => {
+      read = resolve;
+    });
+    show([NORTHWIND], { opened: true, reading });
+    const title = page.getByRole('heading', { name: 'Job feed' });
+    await expect.element(title).toBeInTheDocument();
+    scrollTo(0, 0);
+    expect(title.element().getBoundingClientRect().top).toBeGreaterThan(innerHeight);
+    expect(document.activeElement).toBe(document.body);
+    read([NORTHWIND]);
+
+    await expect.element(title).toHaveFocus();
+    const top = title.element().getBoundingClientRect().top;
+    expect(top >= 0 && top < innerHeight).toBe(true);
+  });
+
+  it('leaves the focus and the page where they are where it wasn’t opened for', async () => {
+    scrollTo(0, 0);
+    show([NORTHWIND], { opened: false });
+
+    await expect.element(listed()).toHaveLength(1);
+    expect(document.activeElement).toBe(document.body);
+    expect(scrollY).toBe(0);
   });
 
   it('says so where there are none, or the list can’t be read', async () => {

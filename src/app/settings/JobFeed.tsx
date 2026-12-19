@@ -32,8 +32,21 @@ const ALREADY = 'That employer’s already in your feed.';
 const same = (one: Employer, other: Employer) =>
   one.board === other.board && one.name === other.name;
 
-export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
+export function JobFeed({
+  read,
+  keep,
+  employerAt,
+  opened = false,
+}: JobFeedServices & {
+  /**
+   * The page was opened for this section (the empty Jobs page's "Change them"): it's brought into
+   * view, its heading with the keyboard, once its employers are read.
+   */
+  opened?: boolean;
+}) {
   const [employers, setShown] = useState<readonly Employer[] | 'unread'>();
+  const title = useRef<HTMLHeadingElement>(null);
+  const broughtIn = useRef(false);
   // The list as it is now, for what's done after a wait: an add waits on a board for up to 20
   // seconds, and a remove meanwhile mustn't be undone by it.
   const latest = useRef<readonly Employer[] | undefined>(undefined);
@@ -61,6 +74,13 @@ export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
       gone.abort();
     };
   }, [read]);
+
+  useEffect(() => {
+    if (!opened || employers === undefined || broughtIn.current) return;
+    broughtIn.current = true;
+    title.current?.scrollIntoView({ block: 'start' });
+    title.current?.focus();
+  }, [opened, employers]);
 
   /**
    * Keeps the list, showing it at once. Where it doesn't save, it's put back, unless another
@@ -101,7 +121,7 @@ export function JobFeed({ read, keep, employerAt }: JobFeedServices) {
 
   return (
     <section className={shell['section']} aria-labelledby="settings-feed">
-      <h2 id="settings-feed" className={shell['sectionTitle']}>
+      <h2 id="settings-feed" ref={title} tabIndex={-1} className={shell['sectionTitle']}>
         Job feed
       </h2>
       <p className={shell['sectionText']}>

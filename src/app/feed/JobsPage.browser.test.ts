@@ -18,6 +18,7 @@ import {
   type SavedSearch,
 } from '../../jobs/saved-searches';
 import type { KeptPosting } from '../../jobs/postings';
+import type { Employer } from '../../feed/employer-board';
 import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
 import type { FitInUse, PostingsOf } from './fit-scores';
@@ -125,6 +126,7 @@ const NO_FIT: {
   postings: PostingsOf;
   resumeVisit: string;
   homeCountry?: () => Promise<string | undefined>;
+  employers?: () => Promise<readonly Employer[]>;
 } = {
   fitAgainst: () => Promise.resolve(undefined),
   postings: (ids) => Promise.resolve(ids.map(() => undefined)),
@@ -452,6 +454,48 @@ describe('the feed’s page', () => {
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t read your jobs. Reload the page to try again.');
     await expectReportIt('E125', 'jobs');
+  });
+
+  it('draws the feed to come: what it reads, a way to change that, and its rows', async () => {
+    const northwind: Employer = { board: 'greenhouse', name: 'northwind', company: 'Northwind' };
+    const pike: Employer = { board: 'lever', name: 'pike-and-harrow', company: 'Pike And Harrow' };
+    show(() => Promise.resolve([]), 0, undefined, undefined, undefined, {
+      ...NO_FIT,
+      employers: () => Promise.resolve([northwind, pike]),
+    });
+
+    const from = 'From 2 employers’ job boards, Hacker News and Remote OK.';
+    await expect.element(page.getByText(from, { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Change them' }))
+      .toHaveAttribute('href', '#/settings?focus=feed');
+    await expect
+      .element(page.getByText('Your first jobs land here after the next read.', { exact: true }))
+      .toBeVisible();
+    // Three rows to come, each its tile, title, line and Apply, hidden from screen readers.
+    expect(document.querySelectorAll('[aria-hidden="true"][class*="slot"]')).toHaveLength(12);
+  });
+
+  it('says what the feed reads without a count where its employers can’t be read', async () => {
+    show(() => Promise.resolve([]), 0, undefined, undefined, undefined, {
+      ...NO_FIT,
+      employers: () => Promise.reject(new Error('Storage closed.')),
+    });
+
+    const from = 'From the employers’ job boards in your feed, Hacker News and Remote OK.';
+    await expect.element(page.getByText(from, { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Change them' })).toBeVisible();
+  });
+
+  it('keeps the slots off a feed with a job in it', async () => {
+    show(() => Promise.resolve([job(1, 100)]), 0, undefined, undefined, undefined, {
+      ...NO_FIT,
+      employers: () => Promise.resolve([]),
+    });
+
+    await expect.element(rows()).toHaveLength(1);
+    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+    expect(page.getByRole('link', { name: 'Change them' }).query()).toBeNull();
   });
 
   it('applies where the employer’s page is known, and looks for it at the person’s press where it isn’t', async () => {
