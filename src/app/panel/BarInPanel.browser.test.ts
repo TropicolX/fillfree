@@ -10,6 +10,7 @@ import { SidePanel } from '../SidePanel';
 import type { AgentPanel } from './agent-panel';
 import { field, panel, settled, TITLE } from './application-world';
 import { RunSaid } from './RunSaid';
+import { withMotion } from '../../ui/browser-test-motion';
 
 /*
  * The side panel's bar beside a form counts its fields: in each section's segment, the share
@@ -51,8 +52,7 @@ const FORM = (): Field[] => [
 ];
 
 /** The side panel at its narrowest, beside the form. */
-async function beside() {
-  const form = FORM();
+async function beside(form = FORM()) {
   const made = panel(form);
   made.world.beside = {
     is: 'application',
@@ -192,5 +192,27 @@ describe('the side panel’s bar beside a form', () => {
     if (note === undefined) throw new Error('no note on the row');
     expect(note.right).toBeCloseTo(row.right, 0);
     expect(Math.abs(note.top + note.height / 2 - (row.top + row.height / 2))).toBeLessThan(2);
+  });
+
+  it('brings the rows back as the last card goes, its ticks not popping again', async () => {
+    await withMotion();
+    // Contact details the profile fills whole, and a question for a card.
+    const made = await beside(FORM().filter((each) => each.id !== 'e4'));
+    await made.app.fill();
+    await settled();
+    await expect.element(page.getByText('One for you')).toBeVisible();
+    const list = () => document.querySelector('[aria-label="The form’s sections"]');
+    // Contact details' tick popped as it was done; let it finish.
+    await Promise.all(
+      (list()?.getAnimations({ subtree: true }) ?? []).map(async (each) => each.finished),
+    );
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await settled();
+    await expect.element(page.getByRole('list', { name: 'The form’s sections' })).toBeVisible();
+    // Back as they were: the tick's pop over, not played again.
+    const moving = list()
+      ?.getAnimations({ subtree: true })
+      .filter((each) => each.playState === 'running');
+    expect(moving).toEqual([]);
   });
 });
