@@ -6,3 +6,22 @@
   border: var(--border-control) dashed var(--slot-edge);
   border-radius: var(--radius-card);
 }
+
+/* A line of words: as tall as its line, so the lines sit as the words would, and no longer than
+   where it sits. Its outline is thinner than the line, so it reads as words, not as a field to
+   fill in. */
+.line {
+  position: relative;
+  max-inline-size: 100%;
+  block-size: 1lh;
+  border: none;
+}
+
+.line::before {
+  position: absolute;
+  inset: 20% 0;
+  box-sizing: border-box;
+  border: var(--border-control) dashed var(--slot-edge);
+  border-radius: var(--radius-pill);
+  content: '';
+}

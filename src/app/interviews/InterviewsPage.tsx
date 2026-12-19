@@ -11,6 +11,7 @@ import { shownOrder } from '../applications/Interviews';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
 import { hrefOf } from '../router';
+import { EmptyInterviews } from './EmptyInterviews';
 import { PAST_DAYS } from './head-words';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
 import { InterviewsHead } from './InterviewsHead';
@@ -370,7 +371,9 @@ export function InterviewsPage({
         onReady={ready}
       />
       <PageBody>
-        {!empty && (
+        {empty ? (
+          <EmptyInterviews />
+        ) : (
           <div ref={page} className={styles['page']}>
             {coming.length > 0 && onBoard('Coming up', coming)}
             {past.length > 0 && onBoard('Past', past)}

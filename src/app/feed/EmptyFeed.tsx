@@ -59,8 +59,8 @@ export function EmptyFeed({
           <div key={each} className={empty['row']}>
             <Slot className={empty['mark']} />
             <span className={empty['job']}>
-              <Slot className={empty['title']} />
-              <Slot className={empty['meta']} />
+              <Slot line className={empty['title']} />
+              <Slot line className={empty['meta']} />
             </span>
             <Slot className={empty['apply']} />
           </div>
