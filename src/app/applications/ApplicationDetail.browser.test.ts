@@ -1321,7 +1321,7 @@ describe('an application’s interviews on its page', () => {
     });
 
     const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
-    await card.getByRole('button', { name: 'Get ready' }).click();
+    await card.getByRole('button', { name: /^Get ready/ }).click();
     const past = part('Interviews').getByRole('listitem').filter({ hasText: 'Phone screen' });
     expect(past.getByRole('button').elements()).toHaveLength(0);
     // On its own page, a button: there's no page to go to.
@@ -1373,7 +1373,7 @@ describe('an application’s interviews on its page', () => {
     });
 
     const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
-    await card.getByRole('button', { name: 'Get ready' }).click();
+    await card.getByRole('button', { name: /^Get ready/ }).click();
     await userEvent.fill(card.getByRole('textbox', { name: 'Add a step' }), 'Print the portfolio');
     await userEvent.keyboard('{Enter}');
 

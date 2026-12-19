@@ -213,12 +213,12 @@ describe('the Interviews page', () => {
         'Northwind Freight: Fleet Planner interview' +
         'With Ama Mensah' +
         'Join the call' +
-        'Get ready',
+        'Get ready, 0 of 6 done',
       `In\u00a04\u00a0days ${timeWords(LATER.interview.start, LATER.interview.end, NOW)}` +
         'Harbour Pilot' +
         'Pilotage assessment' +
         'Brightwater pilot station' +
-        'Get ready',
+        'Get ready, 0 of 5 done',
     ]);
     // Over, there's nothing to get ready for: it asks how it went, and what to remember.
     expect(cards('Past')).toEqual([
@@ -1341,7 +1341,7 @@ describe('“Get ready”', () => {
       ]);
     await expect
       .element(readyOf('Coming up', 'Fleet Planner interview'))
-      .toHaveTextContent('Get ready');
+      .toHaveTextContent('Get ready, 0 of 8 done');
     await tomorrow.getByText('Iron a shirt').click();
     expect(store.done).toContain('tick tomorrow own-2');
     await expect
@@ -1506,7 +1506,7 @@ describe('“Get ready”', () => {
       expect(theirs()).toEqual(['Print the portfolio', 'Book a taxi']);
       await expect
         .element(readyOf('Coming up', 'Fleet Planner interview'))
-        .toHaveTextContent('Get ready');
+        .toHaveTextContent('Get ready, 0 of 8 done');
 
       await toasts().getByRole('button', { name: 'Undo' }).click();
       expect(store.done).toEqual(['delete tomorrow own-2', 'restore tomorrow own-2']);
@@ -1882,6 +1882,8 @@ describe('the Interviews head', () => {
         // The two off the board that are still coming up, so "4" adds up with the two under
         // "Coming up".
         '2 more aren’t on your board yet.' +
+        // The next one's "Get ready", from none of its six steps.
+        '0 of 6 done to get ready' +
         'Get ready for it' +
         'or' +
         'Add a calendar',
@@ -1939,5 +1941,37 @@ describe('the Interviews head', () => {
     await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
     await page.getByRole('button', { name: 'Get ready for it' }).click();
     await expect.element(tomorrow.getByRole('checkbox').first()).toHaveFocus();
+  });
+
+  it('fills the next one’s bar a step at a time as they’re ticked, then: ready', async () => {
+    const store = readying([LATER, TOMORROW]);
+    show(store.live, { changes: store.changes });
+    const segments = () =>
+      [...(document.querySelector('header')?.querySelectorAll('[data-state]') ?? [])].map((each) =>
+        each.getAttribute('data-state'),
+      );
+    await expect.poll(headText).toContain('0 of 6 done to get ready');
+    expect(segments()).toEqual(Array<string>(6).fill('upcoming'));
+
+    await page.getByRole('button', { name: 'Get ready for it' }).click();
+    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const box = (step: string) => tomorrow.getByRole('checkbox', { name: step });
+    const tick = (step: string) => tomorrow.getByText(step, { exact: true }).click();
+    await tick('Read the posting again');
+    await expect.poll(headText).toContain('1 of 6 done to get ready');
+    expect(segments()).toEqual(['done', ...Array<string>(5).fill('upcoming')]);
+
+    for (const step of [
+      'Reread what you sent them',
+      'Look up who you’re meeting',
+      'Pick two stories that fit',
+      'Write two questions to ask them',
+      'Test the call link',
+    ]) {
+      await tick(step);
+      await expect.element(box(step)).toBeChecked();
+    }
+    await expect.poll(headText).toContain('Ready for it');
+    expect(segments()).toEqual(Array<string>(6).fill('done'));
   });
 });
