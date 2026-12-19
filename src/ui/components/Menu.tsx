@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  Button as AriaButton,
   Header,
   Menu as AriaMenu,
   MenuItem,
@@ -74,6 +75,34 @@ export function Menu({
         )}
       </AriaMenu>
     </Popover>
+  );
+}
+
+/**
+ * A quiet "more" mark, three dots, at the end of what it belongs to, opening a `Menu` of what's
+ * rarer to do with it, lined up with the mark's end. `label` names both, "More: <what it is>".
+ * Marked `data-more`, so focus can be given back to it when what it opened is done.
+ */
+export function MoreMenu({
+  label,
+  items,
+  onAction,
+}: {
+  label: string;
+  items: readonly MenuAction[];
+  onAction: (id: string) => void;
+}) {
+  return (
+    <MenuTrigger>
+      <AriaButton className={styles['more']} aria-label={label} data-more>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="5.5" cy="12" r="1.75" />
+          <circle cx="12" cy="12" r="1.75" />
+          <circle cx="18.5" cy="12" r="1.75" />
+        </svg>
+      </AriaButton>
+      <Menu label={label} align="end" items={items} onAction={onAction} />
+    </MenuTrigger>
   );
 }
 
