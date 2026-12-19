@@ -83,12 +83,31 @@ describe('the story card', () => {
     expect(kept.at(-1)?.words).toBe('The rota left us short, so I swapped the shifts round.');
   });
 
+  it('says where it is among its steps at the end of its title line, and has no bar', async () => {
+    show();
+    const count = page.getByText('Step 1 of 4', { exact: true });
+    await expect.element(count).toBeVisible();
+    const title = page.getByText('One for you', { exact: true }).element().getBoundingClientRect();
+    const said = count.element().getBoundingClientRect();
+    const card = page.getByRole('region').element();
+    const style = getComputedStyle(card);
+    // Where the card's content ends: inside its border and padding.
+    const inner =
+      card.getBoundingClientRect().right -
+      parseFloat(style.borderRightWidth) -
+      parseFloat(style.paddingRight);
+    // On the title's line, at its end.
+    expect(Math.abs(said.bottom - title.bottom)).toBeLessThan(3);
+    expect(said.right).toBeCloseTo(inner, 0);
+    expect(card.querySelector('[class*="segments"]')).toBeNull();
+  });
+
   it('asks for a spark, where it was and what happened, keeping each as it goes', async () => {
     const { kept, closed } = show();
 
-    await expect.element(page.getByText('Step 1 of 4: a moment that comes to mind')).toBeVisible();
+    await expect.element(page.getByText('Step 1 of 4', { exact: true })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
-    await expect.element(page.getByText('Step 2 of 4: where it was')).toBeVisible();
+    await expect.element(page.getByText('Step 2 of 4', { exact: true })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: /Volunteering/ }));
     await expect
       .element(page.getByLabelText('Tell me what happened, like you’d tell a friend.'))
@@ -150,7 +169,7 @@ describe('the story card', () => {
     );
     await userEvent.click(page.getByRole('button', { name: 'Next' }));
 
-    await expect.element(page.getByText('Step 4 of 4: the gaps')).toBeVisible();
+    await expect.element(page.getByText('Step 4 of 4', { exact: true })).toBeVisible();
     const bar = page.getByRole('list', { name: 'What your story has' });
     await expect
       .element(bar)
@@ -449,9 +468,7 @@ describe('the story card', () => {
         asked.push(words);
         return heard();
       });
-      await expect
-        .element(page.getByText('Step 1 of 5: a moment that comes to mind'))
-        .toBeVisible();
+      await expect.element(page.getByText('Step 1 of 5', { exact: true })).toBeVisible();
       await userEvent.click(page.getByRole('button', { name: 'Skip' }));
       await userEvent.click(page.getByRole('button', { name: 'Skip' }));
       await userEvent.fill(
@@ -480,7 +497,7 @@ describe('the story card', () => {
       await userEvent.click(page.getByRole('button', { name: 'Next' }));
 
       // Still telling it: asked before it's heard, its first answer taking the keyboard.
-      await expect.element(page.getByText('Step 3 of 5: what happened')).toBeVisible();
+      await expect.element(page.getByText('Step 3 of 5', { exact: true })).toBeVisible();
       await expect.element(page.getByText('Who’s Tunde?')).toBeVisible();
       await expect
         .element(
@@ -499,7 +516,7 @@ describe('the story card', () => {
       await userEvent.click(page.getByRole('button', { name: 'Not a person' }));
 
       // Two at most: Dr Okafor isn't asked about, and the story moves on to be heard.
-      await expect.element(page.getByText('Step 5 of 5: the facts')).not.toBeInTheDocument();
+      await expect.element(page.getByText('Step 5 of 5', { exact: true })).not.toBeInTheDocument();
       expect(page.getByText('Who’s Okafor?').query()).toBeNull();
       const people = [
         { name: 'Tunde', as: 'someone' },
@@ -584,7 +601,7 @@ describe('the story card', () => {
       const { kept, closed, asked } = await toTheCheck(() => Promise.resolve(HEARD));
 
       // Every piece is there, so the gaps are passed by, and the check is the last step.
-      await expect.element(page.getByText('Step 5 of 5: the facts')).toBeVisible();
+      await expect.element(page.getByText('Step 5 of 5', { exact: true })).toBeVisible();
       await expect.element(page.getByRole('list', { name: 'What I heard' })).toBeVisible();
       // The chips take the keyboard as they come, as each step does.
       await expect

@@ -169,11 +169,11 @@ describe('the story cards asked before a queue starts', () => {
 
   it('has their AI check the story only where one is connected, as the side panel does', async () => {
     const { step } = show([capture(FAILED, ['1'])]);
-    await expect.element(step.getByText('Step 1 of 4:')).toBeVisible();
+    await expect.element(step.getByText('Step 1 of 4', { exact: true })).toBeVisible();
     root?.unmount();
     document.body.replaceChildren();
 
     const heard = show([capture(FAILED, ['1'])], { canHear: true });
-    await expect.element(heard.step.getByText('Step 1 of 5:')).toBeVisible();
+    await expect.element(heard.step.getByText('Step 1 of 5', { exact: true })).toBeVisible();
   });
 });
