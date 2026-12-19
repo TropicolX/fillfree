@@ -198,6 +198,7 @@ const EXEMPT: Record<string, string> = {
   '--app-icon-tile': 'the app icon, drawn as the browser shows it',
   '--app-icon-caret': 'the app icon, drawn as the browser shows it',
   '--pin-frame': 'a drawing of the browser round the page, its frame only',
+  '--slot-edge': 'a slot is hidden from screen readers; its line in words says what lands there',
 };
 
 const channel = (hex: string, index: number) => {
@@ -280,6 +281,17 @@ describe('contrast, WCAG 2.2 AA', () => {
     );
     expect(blue).toBeGreaterThan(Math.max(red, green));
     expect(contrast(dark.get('--attention-border') ?? '', fill)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])('draws a slot’s dashed edge at 2:1 or more on the panel and a column in %s', (_, theme) => {
+    // Under 3:1 on purpose, as it's decoration; at 2:1 its shape still reads.
+    for (const ground of ['--panel', '--canvas']) {
+      const ratio = contrast(theme.get('--slot-edge') ?? '', theme.get(ground) ?? '');
+      expect(ratio, `on ${ground}`).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('checks every colour token, or says why it is exempt', () => {

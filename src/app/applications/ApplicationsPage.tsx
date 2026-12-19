@@ -275,7 +275,14 @@ export function ApplicationsPage({
               <Skeleton type="small" width="medium" />
             </div>
           )
-        ) : empty ? null : (
+        ) : empty ? (
+          // The board as it will be: its columns, and what lands in the first two.
+          !opened && (
+            <GlideScope className={shell['sections']} ready>
+              <BoardSection cards={[]} now={current} moving={moving} welcome />
+            </GlideScope>
+          )
+        ) : (
           // Kept while an application is open, so the board is as they left it when they're back.
           // A section that grows or shrinks at a press moves the ones under it with it.
           <GlideScope className={shell['sections']} hidden={opened} ready>

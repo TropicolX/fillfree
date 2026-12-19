@@ -469,6 +469,43 @@ describe('the tracker’s board', () => {
       .not.toBeInTheDocument();
   });
 
+  it('is drawn as it will be on an empty page: seven columns, and what lands in two', async () => {
+    show([]);
+    const board = page.getByRole('region', { name: 'Your applications 0' });
+    await expect.element(board).toBeVisible();
+    expect(
+      board
+        .getByRole('heading', { level: 3 })
+        .elements()
+        .map((each) => each.textContent),
+    ).toEqual([
+      'Saved 0',
+      'Applied 0',
+      'Screening 0',
+      'Interviewing 0',
+      'Offer 0',
+      'Rejected 0',
+      'Withdrawn 0',
+    ]);
+    await expect.element(board.getByText('Jobs you save land here.')).toBeVisible();
+    await expect
+      .element(board.getByText('Send one with fillfree and it moves here by itself.'))
+      .toBeVisible();
+    expect(board.getByText('None yet').elements()).toHaveLength(5);
+    // A card's slot over each of the two, hidden from screen readers, and nothing to download.
+    const slots = board.element().querySelectorAll('[aria-hidden="true"][class*="slot"]');
+    expect(slots).toHaveLength(2);
+    expect(board.getByRole('button', { name: 'Download CSV' }).elements()).toHaveLength(0);
+  });
+
+  it('keeps its slots off a board with an application on it', async () => {
+    show(BOARD.slice(0, 1));
+    const board = page.getByRole('region', { name: /^Your applications 1/u });
+    await expect.element(board).toBeVisible();
+    expect(page.getByText('Jobs you save land here.').elements()).toHaveLength(0);
+    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+  });
+
   it('holds the seven wells while it’s read, and says where it can’t be', async () => {
     show(undefined, [sent]);
     await expect.element(page.getByRole('status')).toHaveTextContent('Loading your applications');

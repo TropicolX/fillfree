@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef } from 'react';
 import { GridList, isTextDropItem, useDragAndDrop } from 'react-aria-components';
 import type { Stage } from '../../tracker/record';
 import { CountChip } from '../../ui/components/CountChip';
+import { Slot } from '../../ui/components/Slot';
 import { useLanded } from '../../ui/components/Glide';
 import { type Card, type Column, STAGE_NAMES } from './board';
 import { BoardCard, CardFace } from './BoardCard';
@@ -22,12 +23,15 @@ export function StageColumn({
   onMove,
   settled,
   onFocused,
+  welcome,
 }: {
   column: Column;
   now: number;
   onMove: (id: string, to: Stage) => void;
   settled: Settled | undefined;
   onFocused: () => void;
+  /** On an empty board, what lands in this column and how, under a card's slot. */
+  welcome?: string | undefined;
 }) {
   const heading = useId();
   const title = useRef<HTMLHeadingElement>(null);
@@ -93,11 +97,18 @@ export function StageColumn({
         dragAndDropHooks={dragAndDropHooks}
         keyboardNavigationBehavior="tab"
         className={styles['cards']}
-        renderEmptyState={() => (
-          <p data-glide className={styles['none']}>
-            None yet
-          </p>
-        )}
+        renderEmptyState={() =>
+          welcome === undefined ? (
+            <p data-glide className={styles['none']}>
+              None yet
+            </p>
+          ) : (
+            <div data-glide className={styles['welcome']}>
+              <Slot className={styles['cardSlot']} />
+              <p className={styles['none']}>{welcome}</p>
+            </div>
+          )
+        }
       >
         {(card) => (
           <BoardCard

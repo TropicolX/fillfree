@@ -118,6 +118,18 @@
   font: var(--type-small);
 }
 
+/* On an empty board, a card's slot, and under it what lands there and how. */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* As tall as a card with a one-line title, its company and its day. */
+.cardSlot {
+  block-size: calc(var(--space-14) + var(--space-7));
+}
+
 /* The rest of the well, all of it a place to drop a card. */
 .cards {
   display: flex;
