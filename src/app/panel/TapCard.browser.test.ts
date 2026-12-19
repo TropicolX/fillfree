@@ -235,6 +235,11 @@ describe('a tap card', () => {
     if (over == null || !(mark instanceof HTMLElement)) throw new Error('nothing over the box');
     const { lineHeight } = getComputedStyle(box);
     expect(box.getBoundingClientRect().height).toBeGreaterThan(5 * parseFloat(lineHeight));
+    // The draft follows the box by a resize observer, whose word comes after the next frame's own
+    // callbacks and before it's drawn: two frames on, the box's growth has reached it.
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
     const [drawn, under] = [over, box].map(
       (each) => each.getBoundingClientRect().toJSON() as object,
     );
