@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asOne, capitalized, range } from './text';
+import { asOne, capitalized, cutAtWord, range } from './text';
 
 describe('a line with a capital at its start', () => {
   it('capitalizes only the first letter, and leaves a name in its own case', () => {
@@ -25,5 +25,27 @@ describe('words said as one', () => {
   it('holds a range’s “to” to both its ends', () => {
     expect(range('14:00', '14:45')).toBe('14:00\u00a0to\u00a014:45');
     expect(range('2019', 'now')).toBe('2019\u00a0to\u00a0now');
+  });
+});
+
+describe('words cut to fit', () => {
+  it('keeps words that fit whole, and cuts the rest at a word’s end, never inside one', () => {
+    expect(cutAtWord('Harbour Pilot', 20)).toBe('Harbour Pilot');
+    expect(
+      cutAtWord('I grew up by the harbour and spent three summers crewing the ferries', 60),
+    ).toBe('I grew up by the harbour and spent three summers crewing…');
+    // A word that ends right at the room's end is whole, and kept.
+    expect(cutAtWord('Night crew lead, Rotterdam', 11)).toBe('Night crew…');
+  });
+
+  it('leaves no comma or stop before the “…”', () => {
+    expect(cutAtWord('Route Analyst, Inland Waterways and Coastal Freight', 16)).toBe(
+      'Route Analyst…',
+    );
+    expect(cutAtWord('Night runs. Day runs. Weekend runs.', 22)).toBe('Night runs. Day runs…');
+  });
+
+  it('cuts one word too long to end on where it falls', () => {
+    expect(cutAtWord('harbourpilotsandnightcrews', 10)).toBe('harbourpi…');
   });
 });

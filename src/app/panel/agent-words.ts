@@ -7,6 +7,7 @@ import type { Ask } from '../../agent/loop';
 import type { Mode } from '../../agent/policy';
 import { postingAt } from '../../boards/posting';
 import { oneLine } from '../../agent/view';
+import { cutAtWord } from '../../lib/text';
 import type { RunLine } from '../../agent/words';
 import { ERRORS } from '../../errors/errors';
 import { connectionNameInSentence } from '../settings/connection-name';
@@ -26,10 +27,7 @@ import type { Finish } from './run-words';
 const LONGEST = 160;
 
 /** The model's own words, quoted on one line, at most `LONGEST` characters. */
-export const quoted = (words: string) => {
-  const line = oneLine(words);
-  return `“${line.length > LONGEST ? `${line.slice(0, LONGEST - 1).trimEnd()}…` : line}”`;
-};
+export const quoted = (words: string) => `“${cutAtWord(oneLine(words), LONGEST)}”`;
 
 /** A run the person stopped. */
 const STOPPED = 'Stopped. Nothing more will be done.';

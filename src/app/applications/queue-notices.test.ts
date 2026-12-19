@@ -33,11 +33,11 @@ describe('the queue’s notifications', () => {
     expect(
       pauseNotice(row('Dock Scheduler', { state: 'paused', why: 'ready-to-submit' }), NOW),
     ).toBeUndefined();
-    // A long title is cut, as the side panel's notifications cut theirs.
+    // A long title is cut at a word's end, as the side panel's notifications cut theirs.
     const long =
       'Route Analyst, Inland Waterways and Coastal Freight Planning (Night Shift Rotation)';
     expect(pauseNotice(row(long, { state: 'paused', why: 'bot-check' }), NOW)?.title).toBe(
-      'Route Analyst, Inland Waterways and Coastal Freight Plannin…',
+      'Route Analyst, Inland Waterways and Coastal Freight…',
     );
   });
 

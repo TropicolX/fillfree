@@ -1,4 +1,5 @@
 import { oneLine } from '../../agent/view';
+import { cutAtWord } from '../../lib/text';
 import type { QueueItem } from '../../queue/item';
 import type { Notice } from '../panel/agent-notice';
 import { clockTime } from '../clock';
@@ -15,10 +16,7 @@ import { figure } from '../../lib/written-in';
 /** The longest an application's name is in a notification's title, in characters. */
 const LONGEST = 60;
 
-const named = (title: string) => {
-  const name = oneLine(title);
-  return name.length > LONGEST ? `${name.slice(0, LONGEST - 1).trimEnd()}…` : name;
-};
+const named = (title: string) => cutAtWord(oneLine(title), LONGEST);
 
 /** A paused application's notification, where it needs the person; none for one ready to submit. */
 export function pauseNotice(item: QueueItem, now: number): Notice | undefined {

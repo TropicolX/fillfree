@@ -1,5 +1,6 @@
 import type { AgentElement } from './action';
 import type { RunEvent } from './loop';
+import { cutAtWord } from '../lib/text';
 import { oneLine } from './view';
 
 /*
@@ -21,10 +22,7 @@ export interface RunLine {
 /** The longest a label or a value is shown in a line, in characters. */
 const LONGEST = 60;
 
-const cut = (words: string) => {
-  const line = oneLine(words);
-  return line.length > LONGEST ? `${line.slice(0, LONGEST - 1).trimEnd()}…` : line;
-};
+const cut = (words: string) => cutAtWord(oneLine(words), LONGEST);
 
 /** What an element is called in a line: its label, quoted. */
 const named = (element: AgentElement | undefined) =>

@@ -1,4 +1,5 @@
 import { oneLine } from '../../agent/view';
+import { cutAtWord } from '../../lib/text';
 import type { Notice } from '../panel/agent-notice';
 import { applicationWords, type DueStep } from './due-steps';
 import { dayOf } from './next-steps';
@@ -16,10 +17,7 @@ export const REMIND_AT = 9;
 /** The longest a step's words or an application's name is in a notification, in characters. */
 const LONGEST = 60;
 
-const cut = (words: string) => {
-  const line = oneLine(words);
-  return line.length > LONGEST ? `${line.slice(0, LONGEST - 1).trimEnd()}…` : line;
-};
+const cut = (words: string) => cutAtWord(oneLine(words), LONGEST);
 
 /** Where a reminder takes the person, pressed: the one step's application, or the list of all. */
 export type Opens = { application: string } | 'next-steps';
