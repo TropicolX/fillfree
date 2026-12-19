@@ -96,7 +96,7 @@ const covered = () =>
   });
 
 describe('the side panel’s bar beside a form', () => {
-  it('before a run, shows in each section the share a run will fill, in its own colour', async () => {
+  it('before a run, draws the share a run will fill in each section as a line', async () => {
     await beside();
     await expect
       .element(page.getByRole('status').first())
@@ -105,9 +105,21 @@ describe('the side panel’s bar beside a form', () => {
       [0.75, 0],
       [0, 0],
     ]);
-    const [ready, done] = segments()[0]?.children ?? [];
-    expect(ready && getComputedStyle(ready).backgroundColor).toBe('rgb(156, 164, 248)');
-    expect(done && getComputedStyle(done).backgroundColor).toBe('rgb(43, 59, 255)');
+    const [first, second] = segments();
+    const [ready, done] = first?.children ?? [];
+    if (first === undefined || second === undefined || ready === undefined || done === undefined)
+      throw new Error('No segments.');
+    // In the done colour, told from done by its height: a line through the middle, 2px tall.
+    expect(getComputedStyle(ready).backgroundColor).toBe('rgb(43, 59, 255)');
+    expect(getComputedStyle(done).backgroundColor).toBe('rgb(43, 59, 255)');
+    const slot = first.getBoundingClientRect();
+    const band = ready.getBoundingClientRect();
+    expect(band.height).toBe(2);
+    expect(band.top - slot.top).toBeCloseTo(slot.bottom - band.bottom, 5);
+    // The rest of it, and the section with nothing ready, is an empty slot: a ring at 3:1.
+    const { boxShadow, backgroundColor } = getComputedStyle(second);
+    expect(backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(boxShadow).toBe('rgb(128, 132, 158) 0px 0px 0px 1.5px inset');
   });
 
   it('puts the ready line’s count on the highlighter, and nothing once it’s filled', async () => {

@@ -16,7 +16,6 @@
   --brand-tag: #dce0ff; /* the small tag on the welcome screen */
   --head-ground: #2b3bff; /* added: a working page's head, the brand ground */
   --head-edge: #2b3bff;
-  --head-segment: #6b76ff; /* added: a step still to come in a head's progress bar, the ground's tint */
   --brand-cta: #ffffff;
   --on-brand-cta: #0e0f1a;
   --chatgpt-button: #000000; /* added: OpenAI's sign-in button, black on a light page */
@@ -68,7 +67,6 @@
   --on-done: #ffffff;
   --current-ring: #0e0f1a;
   --upcoming-segment: #e8eaf3;
-  --ready-segment: #9ca4f8; /* added: a segment's share a run will fill, cobalt to come */
   --upcoming-ring: #c9ccdc;
   --disabled-opacity: 0.4; /* added: an unavailable button, its own look faded */
 
@@ -419,7 +417,6 @@
   --on-chatgpt-button: #000000;
   --head-ground: #1824bf;
   --head-edge: #1824bf;
-  --head-segment: #5d66d2; /* the ground's tint, 30% white, as light's is */
 
   --canvas: #0e0f1a;
   --panel: #171a2b;
@@ -455,7 +452,6 @@
   --on-done: #0e0f1a;
   --current-ring: #f3f5ff;
   --upcoming-segment: #2a2f4a;
-  --ready-segment: #455292;
   --upcoming-ring: #4a5070;
 
   --attention: #1c2034;
