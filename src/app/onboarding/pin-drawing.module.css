@@ -172,12 +172,16 @@
   box-shadow: var(--pin-menu-shadow);
 }
 
+/* Shut, the menu is hidden once its room has closed, not left in the page at no opacity. */
 .room[data-shut] .menu {
+  visibility: hidden;
   opacity: 0;
 }
 
 .room[data-landing] .menu {
-  transition: opacity var(--duration-quick) var(--ease-out);
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    visibility 0s linear var(--duration-base);
 }
 
 .menuTitle {
@@ -241,6 +245,11 @@
     opacity: 0;
     transform: scale(1.7);
   }
+}
+
+/* Pinned, what to click has been clicked: no more rings from it as the menu goes. */
+.room[data-shut] .control::after {
+  animation: none;
 }
 
 .control svg {
