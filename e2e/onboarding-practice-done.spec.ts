@@ -87,7 +87,7 @@ test('shows how long it took, what was filled, the answer saved, and nothing sen
   ).toHaveText('8');
   await expect(
     page.getByText(
-      'That’s every application from now on: fillfree fills it, you check it, then you submit.',
+      'That’s how fillfree applies for you: it fills the form, you check it, then you submit.',
     ),
   ).toBeVisible();
   // The stamp lands on a picture of the application as it went, its words as the form's were.
@@ -293,7 +293,7 @@ test('everything on it is in by 400 ms, “Finish setup” too', async ({ page, 
     0.75,
   );
   expect(
-    await shown(page.getByText(/^That’s every application from now on/)),
+    await shown(page.getByText(/^That’s how fillfree applies for you/)),
   ).toBeGreaterThanOrEqual(0.75);
   expect(await shown(page.getByRole('listitem').first())).toBeGreaterThanOrEqual(0.75);
   const highlight = await page
