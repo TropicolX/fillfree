@@ -83,20 +83,25 @@
   gap: var(--space-1-5);
 }
 
+/* A segment to come is a slot to fill: a field's edge, at 3:1 on its ground, with nothing in it.
+   A pale fill all but vanished (1.2:1), and one dark enough to see reads as filled. What's done,
+   or ready, fills it from the left, over the edge. */
 .segment {
   position: relative;
   overflow: hidden;
   height: var(--segment-height);
   border-radius: var(--radius-pill);
-  background: var(--upcoming-segment);
+  box-shadow: inset 0 0 0 var(--border-control) var(--input-border);
 }
 
 .segment[data-state='done'] {
   background: var(--done);
+  box-shadow: none;
 }
 
 .segment[data-state='current'] {
   background: var(--highlighter);
+  box-shadow: none;
 }
 
 /* The current segment's ring, over the shares inside it. */
@@ -108,16 +113,13 @@
   content: '';
 }
 
-/* A target too big for a segment each: one bar, filled to its share. */
+/* A target too big for a segment each: one slot, filled to its share. */
 .whole {
   display: block;
   height: var(--segment-height);
   border-radius: var(--radius-pill);
-  background: linear-gradient(
-    to right,
-    var(--done) var(--share),
-    var(--upcoming-segment) var(--share)
-  );
+  background: linear-gradient(to right, var(--done) var(--share), transparent var(--share));
+  box-shadow: inset 0 0 0 var(--border-control) var(--input-border);
 }
 
 /* A share of the segment's step, from the left: what's done, over what's ready to be. It grows
@@ -130,8 +132,11 @@
   transition: transform var(--moment-segment) var(--ease-out);
 }
 
+/* What a run will fill: a line of the done colour through the middle, pencilled in where done is
+   inked. Told from done by its height, as no shade is 3:1 from both done and the ground. */
 .shareReady {
-  background: var(--ready-segment);
+  inset: calc((var(--segment-height) - var(--space-0-5)) / 2) 0;
+  background: var(--done);
 }
 
 .shareDone {

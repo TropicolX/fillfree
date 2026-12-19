@@ -8,6 +8,7 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { contrast } from '../../ui/browser-test-contrast';
 import { ApplicationsHead } from './ApplicationsHead';
 import type { Card } from './board';
 import { type GoalServices, useHeadGoal } from './WeeklyGoal';
@@ -146,6 +147,15 @@ describe('the weekly goal in the Applications head', () => {
     // A segment a sent application to make: the first two filled.
     expect(segments()).toEqual(['done', 'done', ...Array<string>(8).fill('upcoming')]);
     expect(sentence()).not.toMatch(/Goal met/);
+    // Done filled in the ground's text; one to make an empty ring that reads on the ground.
+    const ground = getComputedStyle(head().element()).backgroundColor;
+    const done = head().element().querySelector('[data-state="done"]');
+    const to = head().element().querySelector('[data-state="upcoming"]');
+    if (done === null || to === null) throw new Error('No segments.');
+    expect(getComputedStyle(done).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(to).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    const ring = /^(rgb\([^)]*\))/u.exec(getComputedStyle(to).boxShadow)?.[1] ?? '';
+    expect(contrast(ring, ground)).toBeGreaterThanOrEqual(3);
   });
 
   it('says the goal met in the week’s words, and past it, every segment filled', async () => {

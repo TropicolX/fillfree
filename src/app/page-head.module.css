@@ -69,11 +69,11 @@
 }
 
 /* How far toward its target the page is, its bar first and its words after: done segments in the
-   ground's text, the rest in its tint. The words say it all, so the bar is hidden from screen
-   readers. */
+   ground's text, the rest rings in its muted text. The words say it all, so the bar is hidden from
+   screen readers. */
 .progress {
   --done: var(--brand-text);
-  --upcoming-segment: var(--head-segment);
+  --input-border: var(--brand-muted);
 
   display: flex;
   flex-wrap: wrap;
