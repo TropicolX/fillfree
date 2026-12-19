@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Locator } from '@playwright/test';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
-import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
 import { MORE_ABOUT_YOU as MORE } from './onboarding-steps';
 
 /*
@@ -60,7 +60,6 @@ class Person {
 // It times what the person waits for, so it runs alone, before the rest (`playwright.config.ts`).
 test('the happy path: a resume, OpenRouter and every step, in few actions and little waiting @timed', async ({
   page,
-  context,
   extensionId,
 }) => {
   await page.addInitScript(() => {
@@ -146,10 +145,7 @@ test('the happy path: a resume, OpenRouter and every step, in few actions and li
 
   // 3. Your AI: OpenRouter's page, left out, then fillfree finishing the connection.
   person.actions.push('connect OpenRouter');
-  const signingIn = context.waitForEvent('page');
-  await openRouter.getByRole('button', { name: 'Connect OpenRouter' }).click();
-  const signIn = await signingIn;
-  await signIn.waitForEvent('close');
+  await signInOn(openRouter);
   await person.waitFor('OpenRouter’s page', button('Continue'));
   await expect(openRouter).toContainText('Connected using its free models');
   await person.does('continue', 1, () => page.keyboard.press('Enter'), button('Looks right'));

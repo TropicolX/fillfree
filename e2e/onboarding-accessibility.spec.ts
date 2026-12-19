@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { expectKeyboardWalk, SCHEMES, violations } from './accessibility';
 import { test as base, expect } from './fixtures';
-import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
 import { MORE_ABOUT_YOU, putSetting, storedSetting } from './onboarding-steps';
 
 /*
@@ -39,7 +39,6 @@ const DOUBTS = [
 for (const colorScheme of SCHEMES) {
   test(`every onboarding screen passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
     page,
-    context,
     extensionId,
     openRouter,
   }) => {
@@ -103,9 +102,7 @@ for (const colorScheme of SCHEMES) {
     );
     await check('your AI');
     const openRouterCard = page.getByRole('group', { name: 'Free AI with OpenRouter' });
-    const signingIn = context.waitForEvent('page');
-    await openRouterCard.getByRole('button', { name: 'Connect OpenRouter' }).click();
-    await (await signingIn).waitForEvent('close');
+    await signInOn(openRouterCard);
     await expect(openRouterCard).toContainText('Connected using its free models');
     await check('your AI, connected');
 

@@ -2,7 +2,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { test as base, expect } from './fixtures';
-import { startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
+import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
 import { putSetting, settled, storedSetting } from './onboarding-steps';
 
 /*
@@ -66,7 +66,7 @@ interface Moment {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`onboarding's gallery, ${theme}`, async ({ page, context, extensionId, openRouter }) => {
+  test(`onboarding's gallery, ${theme}`, async ({ page, extensionId, openRouter }) => {
     test.setTimeout(240_000);
     const dir = join(OUT ?? '', 'onboarding', theme);
     await mkdir(dir, { recursive: true });
@@ -189,11 +189,7 @@ for (const theme of ['light', 'dark'] as const) {
     // 3. Your AI: OpenRouter connected in place.
     const openRouterCard = page.getByRole('group', { name: 'Free AI with OpenRouter' });
     await frames('ai-connected', {
-      start: async () => {
-        const signingIn = context.waitForEvent('page');
-        await openRouterCard.getByRole('button', { name: 'Connect OpenRouter' }).click();
-        await (await signingIn).waitForEvent('close');
-      },
+      start: () => signInOn(openRouterCard),
       drawn: () => expect(openRouterCard).toContainText('Connected using its free models'),
     });
     await shot('05-ai-connected');
