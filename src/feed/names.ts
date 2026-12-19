@@ -43,7 +43,7 @@ const SAID_AS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Where a listing was found, as a job says it ("Found on …", "See it on …", the row's link):
+ * Where a listing was found, as a job says it ("See it on …", the row's link):
  * `listedName`, with what the board is where its name alone could be taken for something else.
  * The search's "Found on" keeps `listedName`, as its pill already says what the names are.
  */

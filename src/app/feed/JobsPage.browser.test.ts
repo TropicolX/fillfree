@@ -1027,7 +1027,8 @@ describe('a job’s detail', () => {
     expect(location.hash).toBe('#/jobs/j1200');
     expect(scrollY).toBe(0);
     await expect.element(article().getByRole('heading', { name: 'Harbour Pilot' })).toHaveFocus();
-    await expect.element(article()).toMatchTextContent(/^Back to jobsFound on Lever/);
+    // Nothing between the way back and the job's title: where it's listed says where it was found.
+    await expect.element(article()).toMatchTextContent(/^Back to jobsHarbour Pilot/);
     await expect
       .element(article())
       .toMatchTextContent(/Northwind Freight · Ystad, Sweden · Hybrid/);
@@ -1060,9 +1061,6 @@ describe('a job’s detail', () => {
     show(() => Promise.resolve([saved]));
 
     await expect
-      .element(article())
-      .toMatchTextContent(/^Back to jobsFound on careers\.northwind\.example/);
-    await expect
       .element(article().getByRole('link', { name: 'See it on careers.northwind.example' }))
       .toHaveAttribute('href', 'https://careers.northwind.example/jobs/12');
   });
@@ -1077,9 +1075,6 @@ describe('a job’s detail', () => {
     history.replaceState(null, '', '#/jobs/j1');
     show(() => Promise.resolve([found]));
 
-    await expect
-      .element(article())
-      .toMatchTextContent(/^Back to jobsFound on Remote OK \(job board\)Harbour Pilot/);
     await expect
       .element(article().getByRole('link', { name: 'See it on Remote OK (job board)' }))
       .toHaveAttribute('href', 'https://remoteok.com/remote-jobs/7');
@@ -1236,13 +1231,13 @@ describe('a job’s detail', () => {
       const side = article().getByRole('heading', { name: 'Where it’s listed' });
       await expect.element(side).toBeVisible();
       const box = (found: Locator) => found.element().getBoundingClientRect();
-      const eyebrow = article().getByText('Found on Lever');
-      // Beside it, from the eyebrow's top, past the lead's measure and the rule's room.
-      expect(box(side).top).toBeCloseTo(box(eyebrow).top, 0);
-      expect(box(side).left).toBeGreaterThanOrEqual(box(eyebrow).left + 540 + 2 * 32);
+      const title = article().getByRole('heading', { level: 2 });
+      // Beside it, from the title's top, past the lead's measure and the rule's room.
+      expect(box(side).top).toBeCloseTo(box(title).top, 0);
+      expect(box(side).left).toBeGreaterThanOrEqual(box(title).left + 540 + 2 * 32);
 
       await page.viewport(1_279, 900);
-      await expect.poll(() => box(side).left).toBe(box(eyebrow).left);
+      await expect.poll(() => box(side).left).toBe(box(title).left);
       const ways = article().getByRole('button', { name: /^Add to queue/ });
       expect(box(side).top).toBeGreaterThan(box(ways).bottom);
     } finally {

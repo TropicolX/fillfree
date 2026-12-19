@@ -174,7 +174,6 @@ export function JobDetail({
           <div className={styles['detailMain']}>
             <header className={styles['detailHeading']}>
               <div className={styles['named']}>
-                <span className={styles['eyebrow']}>Found on {foundOnName(job)}</span>
                 <h2 id={named} ref={titled} tabIndex={-1} className={styles['detailTitle']}>
                   {job.title}
                 </h2>
