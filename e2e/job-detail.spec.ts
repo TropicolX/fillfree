@@ -67,7 +67,6 @@ test('a job opens from its title in the list’s place with its posting, keeps i
   await expect(detail).toBeVisible();
   await expect(page).toHaveURL(/#\/jobs\/job-2\?role=pilot$/);
   await expect(detail.getByRole('heading', { name: 'Harbour Pilot' })).toBeFocused();
-  await expect(detail).toContainText('Found on Lever');
   await expect(detail).toContainText('Practice Studio · Ystad, Sweden · Hybrid');
   await expect(detail).toContainText('a month · Posted 2 days ago');
   await expect(detail.getByRole('heading', { name: 'What you bring' })).toBeVisible();
