@@ -218,7 +218,7 @@ it('glides a part moved again from where it’s drawn, faded in as far as it is'
   expect(opacity).toBeLessThan(1);
 });
 
-it('takes what shows in a part’s place under its name as that part, there at once over what makes its room', async () => {
+it('takes what shows in a part’s place under its name as that part, there at once and opening with what makes its room', async () => {
   await withMotion();
   const host = document.createElement('div');
   document.body.append(host);
@@ -266,6 +266,29 @@ it('takes what shows in a part’s place under its name as that part, there at o
   expect(delays(form)).toEqual([0]);
   expect(starts(after())).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
   expect(layers(after())).toEqual([undefined]);
+  // It opens from the row's height to its own as what's under it moves down, at its pace: its
+  // foot, cut by the 40px it grew, comes down with them, so it covers none of them on the way.
+  const [opening] = form?.getAnimations() ?? [];
+  const [moving] = after()?.getAnimations() ?? [];
+  const frames = (opening?.effect as KeyframeEffect | undefined)?.getKeyframes() ?? [];
+  expect(frames.map((frame) => frame['clipPath'])).toEqual([
+    'inset(-4px -4px 40px)',
+    'inset(-4px -4px 0px)',
+  ]);
+  const timing = (animation: Animation | undefined) => {
+    const { duration, easing } = animation?.effect?.getTiming() ?? {};
+    return { duration, easing };
+  };
+  expect(timing(opening)).toEqual(timing(moving));
+  for (const animation of document.getAnimations()) {
+    animation.pause();
+    animation.currentTime = Number(timing(moving).duration) / 2;
+  }
+  const cut = /inset\(-4px -4px ([\d.]+)px\)/u.exec(
+    getComputedStyle(form ?? document.body).clipPath,
+  );
+  const foot = (form?.getBoundingClientRect().bottom ?? 0) - Number(cut?.[1]);
+  expect(foot).toBeCloseTo(after()?.getBoundingClientRect().top ?? 0, 0);
 
   for (const animation of document.getAnimations()) animation.finish();
   await show(false);
