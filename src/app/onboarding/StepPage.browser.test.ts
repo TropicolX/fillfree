@@ -187,6 +187,38 @@ it('glides a step back to the middle as something folds away', async () => {
   expect(room().top).toBeGreaterThan(top + 90);
 });
 
+it.each([
+  ['gliding', true],
+  ['with reduced motion', false],
+])('takes what opens on its way back to the middle there with it, %s', async (_, moving) => {
+  if (moving) await withMotion();
+  await showStep(400);
+  press();
+  await tallAs(200);
+  // What comes in a frame after the fold, as an AI's line does after its ways fold away.
+  await tallAs(250);
+  await Promise.all(
+    room()
+      .column.getAnimations()
+      .map(async (glide) => glide.finished),
+  );
+  const { above, below } = room();
+  expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+});
+
+it('holds what opens once a step is back in the middle', async () => {
+  await showStep(400);
+  press();
+  await tallAs(200);
+  // Longer than the way back takes.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 400);
+  });
+  const { top } = room();
+  await tallAs(250);
+  expect(room().top).toBe(top);
+});
+
 it('puts a held step back in the middle at once as the window changes size', async () => {
   await showStep(200);
   press();
