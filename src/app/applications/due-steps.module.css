@@ -35,7 +35,7 @@
   color: inherit;
 }
 
-/* "Show all next steps", at the list's start. */
+/* "Show all", at the list's start. */
 .more {
   align-self: flex-start;
 }
