@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { lineOf, wordsIn } from '../../ui/browser-test-baseline';
 import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
 import { AppDb } from '../../storage/db';
@@ -115,6 +116,15 @@ async function beside(saving: Saving, fields = [field('e1', 'First name')]) {
 
 const heading = () => page.getByRole('heading', { level: 1 });
 const saveButton = () => page.getByRole('button', { name: 'Save this job' });
+const openIt = () => page.getByRole('link', { name: 'Open it' });
+
+/** That "Open it" is in the type of the line it ends, on the same baseline. */
+function expectOneLine(line: Element, words: string, link: Element) {
+  const said = lineOf(wordsIn(line, words));
+  const open = lineOf(wordsIn(link, 'Open it'));
+  expect(open.size).toBe(said.size);
+  expect(open.baseline).toBeCloseTo(said.baseline, 1);
+}
 
 describe('saving the job on a page fillfree reads by itself', () => {
   it('offers “Save this job” under the page’s name, and shows the job saved in the body’s place', async () => {
@@ -148,6 +158,22 @@ describe('saving the job on a page fillfree reads by itself', () => {
       .element(kept.getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(saveButton().elements()).toHaveLength(0);
+  });
+
+  it('sets “Open it” on the line it ends, in that line’s type, saved and then kept', async () => {
+    const { saving, answer } = savingOf();
+    await beside(saving);
+    await saveButton().click();
+    answer({ is: 'saved', job: SAVED });
+
+    const said = page.getByRole('status').filter({ hasText: 'Saved to your applications.' });
+    await expect.element(said).toBeVisible();
+    expectOneLine(said.element(), 'Saved to your applications.', openIt().element());
+
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    const kept = page.getByRole('status').filter({ hasText: 'In your applications' });
+    await expect.element(kept).toBeVisible();
+    expectOneLine(kept.element(), 'In your applications', openIt().element());
   });
 
   it('says a job kept already is in their applications, and where it stands', async () => {

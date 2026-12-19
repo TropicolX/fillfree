@@ -95,15 +95,20 @@ export interface ButtonLinkProps extends Omit<LinkProps, 'className' | 'style' |
   children: ReactNode;
   /** For moving focus to it after something the person did, such as a request that failed. */
   ref?: Ref<HTMLAnchorElement>;
+  /** A link that ends a line of words: in the line's size, not the buttons'. */
+  inLine?: boolean;
 }
 
 /**
  * A link that looks as a button does, for a way that goes somewhere: an email, a page elsewhere, or
  * another page of fillfree's. It's still a link, so it can be opened in a new tab or copied.
  */
-export function ButtonLink({ variant, children, ...props }: ButtonLinkProps) {
+export function ButtonLink({ variant, children, inLine = false, ...props }: ButtonLinkProps) {
   return (
-    <Link {...props} className={[styles['button'], styles[variant]].join(' ')}>
+    <Link
+      {...props}
+      className={[styles['button'], styles[variant], inLine ? styles['inLine'] : ''].join(' ')}
+    >
       {variant === 'link' ? <span className={styles['words']}>{children}</span> : children}
     </Link>
   );

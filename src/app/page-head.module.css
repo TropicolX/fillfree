@@ -113,6 +113,11 @@
   align-items: center;
 }
 
+/* "or" reads into the link after it, so it sits on the link's baseline, in its own quieter type. */
+.others {
+  align-items: baseline;
+}
+
 .or {
   color: var(--brand-muted);
   font: var(--type-body);

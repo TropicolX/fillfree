@@ -252,11 +252,12 @@ textarea.box.gives {
   column-gap: var(--space-4);
 }
 
-/* Its answer saved: a line, with the check that pops as the small moment does (SPEC 4.1). */
+/* Its answer saved: a line, with the check that pops as the small moment does (SPEC 4.1). The
+   check keeps to the top; the line's baseline is its words', for a row that sets a link by them. */
 .saved {
   display: flex;
   gap: var(--space-2);
-  align-items: flex-start;
+  align-items: baseline;
   margin: 0;
   color: var(--panel-text);
   font: var(--type-question);
@@ -274,6 +275,7 @@ textarea.box.gives {
   flex: none;
   align-items: center;
   justify-content: center;
+  align-self: flex-start;
   width: var(--step-marker);
   height: var(--step-marker);
   border-radius: var(--radius-pill);

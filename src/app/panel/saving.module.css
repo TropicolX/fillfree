@@ -53,12 +53,12 @@
 }
 
 /* A job kept already, said in the muted small type with the way to it beside it, as the Jobs
-   page's "In your queue" is. */
+   page's "In your queue" is: on the line's baseline, as the link takes the line's type. */
 .kept {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-3);
-  align-items: center;
+  align-items: baseline;
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-small);
@@ -78,13 +78,14 @@
   align-items: flex-start;
 }
 
-/* "Saved to your applications." with "Open it" beside it, as a job kept already says it,
-   wrapping under it where the panel is narrow. */
+/* "Saved to your applications." with "Open it" beside it, as a job kept already says it, in the
+   line's type and on its baseline, wrapping under it where the panel is narrow. */
 .savedLine {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-3);
-  align-items: center;
+  align-items: baseline;
+  font: var(--type-question);
 }
 
 /* What drew them to it, under the job: a card of its own, the panel's width, as a form's question

@@ -38,13 +38,22 @@ export function KeptTick() {
 
 /**
  * The way to an application's page in the dashboard, in a tab of its own: link-style, or a pill
- * where it's the main way on.
+ * where it's the main way on. `inLine` where it ends a line of words, in that line's type.
  */
-export function OpenIt({ id, variant = 'link' }: { id: string; variant?: 'link' | 'secondary' }) {
+export function OpenIt({
+  id,
+  variant = 'link',
+  inLine = false,
+}: {
+  id: string;
+  variant?: 'link' | 'secondary';
+  inLine?: boolean;
+}) {
   const dashboard = useContext(DashboardAddress);
   return (
     <ButtonLink
       variant={variant}
+      inLine={inLine}
       href={`${dashboard}${hrefOf('applications', id)}`}
       target="_blank"
       rel="noreferrer"
@@ -86,7 +95,7 @@ export function JobSaved({
           <KeptTick />
           Saved to your applications.
         </p>
-        <OpenIt id={job.id} />
+        <OpenIt id={job.id} inLine />
       </div>
       <div className={styles['job']}>
         <h2 id={heading} className={styles['title']}>
