@@ -108,7 +108,7 @@ describe('“Undo the fill” once the agent’s run is over', () => {
     const { made, done } = await besideRun();
     await expect
       .element(page.getByRole('list', { name: 'The form’s sections' }))
-      .toHaveTextContent('Contact details, doneQuestions, now, 2 left');
+      .toHaveTextContent('Contact details, doneQuestions, now, 2 left, optional');
 
     await page.getByRole('button', { name: 'Undo the fill' }).click();
 
