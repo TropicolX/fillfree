@@ -108,6 +108,18 @@
   content: '';
 }
 
+/* A target too big for a segment each: one bar, filled to its share. */
+.whole {
+  display: block;
+  height: var(--segment-height);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--done) var(--share),
+    var(--upcoming-segment) var(--share)
+  );
+}
+
 /* A share of the segment's step, from the left: what's done, over what's ready to be. It grows
    as the run fills. */
 .share {

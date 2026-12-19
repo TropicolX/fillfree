@@ -96,18 +96,6 @@
   max-width: 100%;
 }
 
-/* A target too big for a segment each: one bar, filled to its share. */
-.share {
-  display: block;
-  height: var(--segment-height);
-  border-radius: var(--radius-pill);
-  background: linear-gradient(
-    to right,
-    var(--done) var(--share),
-    var(--upcoming-segment) var(--share)
-  );
-}
-
 /* The page's ways, or its search, across the words' width, set apart from the sentence. */
 .action,
 .search {

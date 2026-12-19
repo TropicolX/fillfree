@@ -10,6 +10,9 @@ import { applicationWords, dueAcross } from '../applications/due-steps';
 import { COUNTED_WORDS, countedOf, weekWords } from '../applications/head-words';
 import { soonWords, timeWords } from '../applications/interview-words';
 import { dueOf } from '../applications/next-steps';
+
+/** A step's day as the dashboard says and marks it (`dueOf`). */
+type Day = NonNullable<ReturnType<typeof dueOf>>;
 import { sentInWeek } from '../applications/weekly-goal';
 import { live, type Live } from '../live';
 
@@ -28,8 +31,8 @@ export interface Glance {
   week?: { sent: number; goal: number };
   /** The next interview on an application: what it's for, and when, as Interviews says it. */
   interview?: { id: string; what: string; when: string };
-  /** The soonest step due: its words, the application it's for, and its day. */
-  step?: { id: string; words: string; application: string; due: string; overdue: boolean };
+  /** The soonest step due: its words, the application it's for, and its day as the dashboard's. */
+  step?: { id: string; words: string; application: string; day: Day };
 }
 
 /** The applications kept, and the weekly goal, as the glance is worked out from them. */
@@ -91,8 +94,7 @@ function soonestStep(cards: readonly Card[], now: number, locale?: string) {
     id: soonest.application.id,
     words: soonest.step.words.trim(),
     application: applicationWords(soonest.application),
-    due: day.words,
-    overdue: day.overdue,
+    day,
   };
 }
 

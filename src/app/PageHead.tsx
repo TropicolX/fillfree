@@ -1,5 +1,5 @@
-import { createContext, useContext, type CSSProperties, type ReactNode, type Ref } from 'react';
-import { Segments } from '../ui/components/Progress';
+import { createContext, useContext, type ReactNode, type Ref } from 'react';
+import { TargetBar } from '../ui/components/Progress';
 import styles from './page-head.module.css';
 
 /*
@@ -31,9 +31,6 @@ export interface HeadProgress {
   /** Its bar, where there's a target: how many are done, of how many. */
   bar?: { done: number; of: number } | undefined;
 }
-
-/** The most a target can be and still take a segment each: thinner ones don't read. */
-const SEGMENTS_MOST = 15;
 
 export function PageHead({
   title,
@@ -81,7 +78,11 @@ export function PageHead({
           {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
           {progress !== undefined && (
             <div className={styles['progress']}>
-              {progress.bar !== undefined && <HeadBar {...progress.bar} />}
+              {progress.bar !== undefined && (
+                <div className={styles['bar']}>
+                  <TargetBar {...progress.bar} />
+                </div>
+              )}
               <p className={styles['progressWords']}>{progress.words}</p>
             </div>
           )}
@@ -139,27 +140,6 @@ export function PageBody({
       )}
       {frame?.notice}
       {children}
-    </div>
-  );
-}
-
-/**
- * A head's progress bar: a segment for each of its target, done ones filled; past 15, one bar
- * filled to its share. It only repeats the words beside it, so screen readers skip it.
- */
-function HeadBar({ done, of }: { done: number; of: number }) {
-  return (
-    <div className={styles['bar']} aria-hidden="true">
-      {of <= SEGMENTS_MOST ? (
-        <Segments
-          states={Array.from({ length: of }, (_, index) => (index < done ? 'done' : 'upcoming'))}
-        />
-      ) : (
-        <span
-          className={styles['share']}
-          style={{ '--share': `${String(Math.min(100, (done / of) * 100))}%` } as CSSProperties}
-        />
-      )}
     </div>
   );
 }
