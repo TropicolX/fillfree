@@ -151,6 +151,47 @@ describe('the common questions the stories cover', () => {
     }
   });
 
+  it('puts the next to tell first, twice as wide, so seven cards fill their rows at any width', async () => {
+    // A disagreement covered, so the next is the second in the list's order.
+    show([story('s5', 'Turned back for the fog', ['disagreement']), ...BANK]);
+    const region = page.getByRole('region', { name: /^Common questions/ });
+    await expect.element(region).toBeVisible();
+    const cards = () => [...region.element().querySelectorAll('li')];
+    expect(cards().map((card) => card.querySelector('[id$="-name"]')?.textContent)).toEqual([
+      'A mistake',
+      'A disagreement',
+      'Taking the lead',
+      'Learning fast',
+      'A tight deadline',
+      'Something you’re proud of',
+      'Helping someone',
+    ]);
+    expect(segments(4)[0]).toBe('current');
+
+    // Four across, two or one: each row ends at the list's edge, never short of it.
+    for (const [width, rows] of [
+      [1000, 2],
+      [700, 4],
+      [400, 7],
+    ] as const) {
+      (region.element() as HTMLElement).style.width = `${String(width)}px`;
+      const list = region.element().querySelector('ul')?.getBoundingClientRect();
+      const boxes = cards().map((card) => card.getBoundingClientRect());
+      const tops = [...new Set(boxes.map(({ top }) => Math.round(top)))];
+      expect(tops, `${String(width)}px`).toHaveLength(rows);
+      for (const top of tops) {
+        const right = Math.max(
+          ...boxes.filter((box) => Math.round(box.top) === top).map((box) => box.right),
+        );
+        expect(Math.abs(right - (list?.right ?? 0)), `${String(width)}px`).toBeLessThanOrEqual(1);
+      }
+      // The first twice as wide as the others, gap and all, where there's more than one across.
+      const [first, second] = boxes;
+      if (first === undefined || second === undefined) throw new Error('No cards.');
+      expect(first.width > second.width * 1.5, `${String(width)}px`).toBe(rows < 7);
+    }
+  });
+
   it('shows each covered one’s newest story, private ones apart, and offers “Tell one” where none is', async () => {
     show(BANK);
     await expect
@@ -261,10 +302,11 @@ describe('the common questions the stories cover', () => {
     await expect
       .element(themeRow('A disagreement'))
       .toHaveTextContent('A disagreementAsked we wait an hour');
-    // Its own segment fills in, the first, and "Next" moves on to the first still open.
+    // "Next" moves on to the first still open, whose card comes first now, and the covered card's
+    // own segment fills in, after it.
     expect(segments(4)).toEqual([
-      'done filling',
       'current',
+      'done filling',
       'done',
       'done',
       'upcoming',
@@ -293,7 +335,8 @@ describe('the common questions the stories cover', () => {
     await page.getByRole('button', { name: 'These are right' }).click();
 
     await expect.element(covering(4)).toBeVisible();
-    expect(segments(4)[0]).toBe('done filling');
+    // Second, after the card "Next" has moved on to.
+    expect(segments(4)[1]).toBe('done filling');
   });
 
   it('fills in the segment of the card a way in covered, wherever that card is', async () => {
