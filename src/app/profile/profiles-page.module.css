@@ -16,13 +16,14 @@
 
 /* Two columns, as an application's: the switch and the profile at the lead's measure, and beside
    them from the top, after a hairline rule, the side. The second row takes what height the side
-   needs past them, so the profile keeps its own; the gap under the switch is the profile's. */
+   needs past them, so the profile keeps its own. No gap between rows: the one under the switch
+   is the profile's margin, so there's none under a profile with no switch above it. */
 @media (width >= 1280px) {
   .page {
     display: grid;
     grid-template-rows: auto 1fr;
     grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
-    column-gap: var(--space-8);
+    gap: 0 var(--space-8);
     align-items: start;
     max-width: none;
   }

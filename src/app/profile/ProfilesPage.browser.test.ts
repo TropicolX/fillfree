@@ -1150,6 +1150,24 @@ describe('the profile as a form gets it', () => {
     }
   });
 
+  it('keeps the switch as far over the profile as under 1280px', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      show(both());
+      const line = page.getByText('Forms get this one.');
+      await expect.element(line).toBeVisible();
+      const first = page.getByText('Contact', { exact: true });
+      const apart = () =>
+        first.element().getBoundingClientRect().top - line.element().getBoundingClientRect().bottom;
+      const beside = apart();
+      await page.viewport(1_279, 900);
+      await expect.poll(() => onAForm().elements()).toHaveLength(0);
+      expect(apart()).toBeCloseTo(beside, 0);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('keeps it in sight as a long profile scrolls, where the window holds it', async () => {
     const roles = Array.from({ length: 30 }, (_, at) => ({
       id: `experience-${String(at + 3)}`,
