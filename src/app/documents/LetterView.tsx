@@ -95,7 +95,7 @@ export function LetterView({
   /** The select of profiles, under the lead, where there's more than one. */
   select?: ReactNode;
   /**
-   * The letter as it prints, given its words as they are on the page: under it, or from 1440px in
+   * The letter as it prints, given its words as they are on the page: under it, or from 1280px in
    * a column beside it.
    */
   printed?: (words: Words) => ReactNode;

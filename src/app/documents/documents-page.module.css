@@ -52,9 +52,10 @@
   }
 }
 
-/* A job's letter the same way: the editor and what's over it, then the letter as it prints. The
-   editor keeps the lead's measure to write in, so the two fit beside each other from 1440px. */
-@media (width >= 1440px) {
+/* A job's letter the same way from 1280px: the editor and what's over it, then the letter as it
+   prints. The editor keeps the lead's measure to write in, and the sheet takes what's left (396px
+   at 1280px), as it's there for its shape, its pages and its downloads: its words are beside it. */
+@media (width >= 1280px) {
   .page:has(> .written > .resume) {
     max-width: calc(var(--measure-lead) + var(--space-8) + var(--measure-list));
   }
