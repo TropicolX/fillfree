@@ -10,7 +10,7 @@ import { hrefOf } from '../router';
 import type { ApplicationChanges } from './application-changes';
 import type { Card } from './board';
 import { applicationWords, byDay, DUE_SHOWN, dueAcross, type DueStep } from './due-steps';
-import { useHeld } from './held';
+import { LEAVING, useHeld } from './held';
 import { dueOf } from './next-steps';
 import { StepDay } from './StepDay';
 import steps from './application.module.css';
@@ -256,7 +256,12 @@ function DueRow({
   const dayId = useId();
   const day = dueOf(step, now);
   return (
-    <li data-step={step.id} data-glide={step.id} className={styles['row']}>
+    <li
+      data-step={step.id}
+      data-glide={step.id}
+      className={`${styles['row'] ?? ''} ${held ? (steps['leaving'] ?? '') : ''}`}
+      {...(held ? { style: LEAVING } : {})}
+    >
       <Checkbox
         long
         isSelected={held}

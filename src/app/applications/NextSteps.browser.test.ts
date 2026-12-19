@@ -10,10 +10,11 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { Step } from '../../tracker/record';
 import type { Taken } from '../../tracker/records-repository';
+import { withMotion } from '../../ui/browser-test-motion';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import type { ApplicationChanges } from './application-changes';
-import { holdMoments } from './held.fixture';
+import { fadeOf, holdMoments } from './held.fixture';
 import { NextSteps } from './NextSteps';
 
 /* An application's next steps on its page, over a made-up application's steps. */
@@ -263,6 +264,18 @@ describe('an application’s next steps', () => {
     await expect.element(box('Send a thank-you note')).not.toBeChecked();
     expect(named()).toEqual(['Send a thank-you note', 'Send the right-to-work form']);
     expect(replace.mock.calls[1]?.[2]).not.toHaveProperty('doneAt');
+  });
+
+  it('fades a ticked step out where it is over its moment’s last 120ms', async () => {
+    await withMotion();
+    show({ steps: [step('thank', 'Send a thank-you note', { due: '2026-12-14' })] });
+    holdMoments();
+
+    await press('Send a thank-you note');
+    await expect.element(box('Send a thank-you note')).toBeChecked();
+    expect(fadeOf(box('Send a thank-you note').element())).toEqual([
+      { delay: 480, duration: 120, to: '0' },
+    ]);
   });
 
   it('keeps a step unticked in its moment where it is, with nothing said', async () => {
