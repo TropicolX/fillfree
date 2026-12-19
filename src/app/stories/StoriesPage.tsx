@@ -22,6 +22,7 @@ import { StoryView } from './StoryView';
 import type { Applications } from './used-in';
 import { keptWords, WayIn, type Stocking, type Way } from './WayIn';
 import styles from './stories.module.css';
+import { figure } from '../../lib/written-in';
 
 /*
  * The Stories page (DESIGN 7, "The Stories head"; SPEC 4.14's "your stories" page): a head with
@@ -223,7 +224,7 @@ export function StoriesPage({
             <h2 id={heading} ref={yours} tabIndex={-1} className={styles['title']}>
               Your stories
               {kept !== undefined && kept.length > 0 && (
-                <span className={styles['count']}>{kept.length.toLocaleString()}</span>
+                <span className={styles['count']}>{figure(kept.length)}</span>
               )}
             </h2>
             {kept === undefined ? (

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { AnswerCategory, BankEntryInput } from './entry';
+import { writtenIn } from '../lib/written-in';
 
 /**
  * The questions fillfree asks once, on onboarding's "answer once" (SPEC 4.1, step 5), so it never
@@ -441,10 +442,13 @@ const PER = { year: 'a year', month: 'a month', hour: 'an hour' } as const;
  * language, as every other day fillfree writes is ("From March 3, 2031" in US English), unless
  * `locale` says otherwise.
  */
-export function answerWords(standing: Standing, locale?: string): string {
+export function answerWords(standing: Standing, locale = writtenIn()): string {
   if (standing.topic === 'start' && standing.date !== null) {
     const date = new Date(`${standing.date}T00:00:00Z`);
-    const day = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+    const day = new Intl.DateTimeFormat(locale, {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    });
     return `From ${day.format(date)}`;
   }
   if (standing.topic === 'salary' && standing.range !== null) {

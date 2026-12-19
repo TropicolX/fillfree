@@ -2,6 +2,7 @@ import { lacks } from '../../documents/fonts';
 import { LETTER, type Page } from '../../documents/pages';
 import type { Profile } from '../../profiles/profile';
 import { DOT } from '../../lib/text';
+import { figure } from '../../lib/written-in';
 
 /** The most characters the notice names before "and 3 more". */
 const NAMED_AT_MOST = 8;
@@ -18,7 +19,7 @@ export const paperNameOf = (pages: readonly Page[]): string =>
 
 /** "Banner · A4 · 2 pages": the resume's template, its paper, and how many pages it runs to. */
 export function summaryOf(template: string, pages: readonly Page[]): string {
-  const count = pages.length === 1 ? '1 page' : `${pages.length.toLocaleString()} pages`;
+  const count = pages.length === 1 ? '1 page' : `${figure(pages.length)} pages`;
   return `${template}${DOT}${paperNameOf(pages)}${DOT}${count}`;
 }
 
@@ -60,7 +61,7 @@ export function lackingWords(
 ): { title: string; text: string } {
   const named = missing.slice(0, NAMED_AT_MOST).join(' ');
   const more = missing.length - NAMED_AT_MOST;
-  const listed = more > 0 ? `${named} and ${more.toLocaleString()} more` : named;
+  const listed = more > 0 ? `${named} and ${figure(more)} more` : named;
   const one = missing.length === 1;
   return {
     title: one ? 'A character prints as a black bar' : 'Some characters print as black bars',

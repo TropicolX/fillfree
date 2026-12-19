@@ -6,6 +6,7 @@ import type { ResumeLine } from './behind';
 import { DigBehind } from './DigBehind';
 import { FromWriting } from './FromWriting';
 import { Practice } from './Practice';
+import { figure } from '../../lib/written-in';
 
 /*
  * A way to add stories (SPEC 4.14's stocking up; DESIGN 7, "The Stories head"), started from the
@@ -56,7 +57,7 @@ export function keptWords(count: number, way: Way): string {
     const name = STORY_THEMES.find(({ id }) => id === way.theme)?.name ?? '';
     return `Kept a story about ${lowerFirst(name)}.`;
   }
-  const stories = count === 1 ? 'a story' : `${count.toLocaleString()} stories`;
+  const stories = count === 1 ? 'a story' : `${figure(count)} stories`;
   return `Kept ${stories} from ${FROM[way.from]}.`;
 }
 

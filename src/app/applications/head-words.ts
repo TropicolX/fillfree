@@ -2,6 +2,7 @@ import type { Stage } from '../../tracker/record';
 import type { Card } from './board';
 import { dueAcross } from './due-steps';
 import { dueOf } from './next-steps';
+import { writtenIn } from '../../lib/written-in';
 
 /*
  * What the Applications head says (DESIGN 7, "The Applications head" and "Lead with what's
@@ -66,7 +67,11 @@ export function countedOf(cards: readonly Pick<Card, 'stage' | 'day'>[]): {
  * The week's sent applications in words, against the goal where there's one ("2 of 10 sent this
  * week", "Goal met: 10 of 10 sent this week"); without one, nothing where none is sent.
  */
-export function weekWords(sent: number, goal: number | null, locale?: string): string | undefined {
+export function weekWords(
+  sent: number,
+  goal: number | null,
+  locale = writtenIn(),
+): string | undefined {
   const count = sent.toLocaleString(locale);
   if (goal === null) return sent === 0 ? undefined : `${count} sent this week`;
   const said = `${count} of ${goal.toLocaleString(locale)} sent this week`;
@@ -77,7 +82,7 @@ export function weekWords(sent: number, goal: number | null, locale?: string): s
  * The week as the Applications head says it, every week (DESIGN 7, "A head says how far you've
  * come"): "0 sent this week" where none has gone, which the side panel leaves out.
  */
-export const weekSaid = (sent: number, goal: number | null, locale?: string): string =>
+export const weekSaid = (sent: number, goal: number | null, locale = writtenIn()): string =>
   weekWords(sent, goal, locale) ?? `${(0).toLocaleString(locale)} sent this week`;
 
 /** A step's words to fit the sentence: cut at a word with "…", and with no stop of their own. */
@@ -96,7 +101,7 @@ export function nextWords(
   cards: readonly Card[],
   now: number,
   counted: Counted,
-  locale?: string,
+  locale = writtenIn(),
 ): string {
   const [soonest] = dueAcross(cards);
   const day = soonest === undefined ? undefined : dueOf(soonest.step, now, locale);

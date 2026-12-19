@@ -28,11 +28,12 @@ interface WithWeek {
 
 /**
  * The day a week starts on, from 1 (Monday) to 7 (Sunday): the locale's own where the browser
- * says it, else Monday. With no locale, the browser's.
+ * says it, else Monday. With no locale, the browser's own language: it's the person's week, not
+ * fillfree's words.
  */
 export function firstDayOf(locale?: string): number {
   try {
-    const named = locale ?? new Intl.DateTimeFormat().resolvedOptions().locale;
+    const named = locale ?? navigator.language;
     const at: WithWeek = new Intl.Locale(named);
     const day = at.getWeekInfo?.().firstDay ?? at.weekInfo?.firstDay;
     return day !== undefined && Number.isInteger(day) && day >= MONDAY && day <= SUNDAY

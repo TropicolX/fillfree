@@ -4,20 +4,21 @@ import { cameWords } from '../applications/answer-words';
 import { detailsIn } from './details';
 import type { Proposed as Row } from './proposed';
 import styles from './application.module.css';
+import { writtenIn } from '../../lib/written-in';
 
 /** Under a value fillfree shows for review, here and on Profiles' form. */
 export const UNSURE = 'fillfree isn’t sure of this. Check it once it’s in.';
 
 /**
  * A value as a person reads it: a date written as one ("2027-03-01") in words, as their browser's
- * language writes one ("1 March 2027", "March 1, 2027"), held together on one line; anything
+ * English writes one ("1 March 2027", "March 1, 2027"), held together on one line; anything
  * else as it is. The page shows a date its own way.
  */
 function readable(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const at = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(at.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(writtenIn(), { dateStyle: 'long', timeZone: 'UTC' })
     .format(at)
     .replace(/\s/g, '\u00a0');
 }

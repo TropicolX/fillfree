@@ -18,6 +18,7 @@ import shell from '../shell.module.css';
 import { connectionName, removedName } from './connection-name';
 import styles from './usage.module.css';
 import { asOne, DOT } from '../../lib/text';
+import { writtenIn } from '../../lib/written-in';
 
 /** What went wrong with a request, in a few plain words. */
 const WENT: Readonly<Record<ProviderErrorKind, string>> = {
@@ -52,7 +53,7 @@ export const requestsWords = (count: number): string =>
   count === 1 ? '1 request' : `${String(count)} requests`;
 
 /** When a request was made: the time if it was today, the day and the time if before. */
-export function whenWords(at: number, now: number, locale?: string): string {
+export function whenWords(at: number, now: number, locale = writtenIn()): string {
   const then = new Date(at);
   // Each said as one, so a line never ends inside the day or the time.
   const time = asOne(then.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }));

@@ -8,6 +8,7 @@ import { stepsLeft } from '../../engine/run';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { Tone } from '../../writing/write';
 import { askedBy, whyLeft } from './run-words';
+import { writtenIn } from '../../lib/written-in';
 
 /*
  * The questions a form leaves for the person, as the panel asks them: one card a question, in
@@ -308,10 +309,10 @@ export const cardNow = (
 ): Card | undefined => cardsFor(steps, known).find((card) => !aside.includes(card.id));
 
 /**
- * A date or a month as a person reads it, in their browser's language: "1 December 2026",
+ * A date or a month as a person reads it, in their browser's English: "1 December 2026",
  * "March 2027". Its words are held together by no-break spaces, so a line never ends inside a date.
  */
-function inWords(written: string, kind: 'date' | 'month', locale?: string): string {
+function inWords(written: string, kind: 'date' | 'month', locale = writtenIn()): string {
   const at = new Date(`${kind === 'month' ? `${written}-01` : written}T00:00:00Z`);
   if (Number.isNaN(at.getTime())) return written;
   return new Intl.DateTimeFormat(locale, {
@@ -338,7 +339,7 @@ function outOfRange(
   given: string,
   min?: string,
   max?: string,
-  locale?: string,
+  locale = writtenIn(),
 ): string {
   const written = `This field takes ${kind === 'date' ? 'a date' : 'a month'}, written as ${kind === 'date' ? '2027-03-01' : '2027-03'}.`;
   if (!WRITTEN_AS_DATE.test(given)) return written;
@@ -359,7 +360,7 @@ function outOfRange(
  * nothing when it can (`fitOf` is the judge). Never a reason to cut them short. Nothing is said
  * of a box with no words in it: there's nothing wrong with them yet.
  */
-export function problemWith(step: Step, words: string, locale?: string): string | undefined {
+export function problemWith(step: Step, words: string, locale = writtenIn()): string | undefined {
   if (words.trim() === '' || fitOf(step, words) !== undefined) return undefined;
   const { kind, limits } = step.field;
   const typed = words.trim().length;

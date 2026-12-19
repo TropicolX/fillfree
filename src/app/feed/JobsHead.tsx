@@ -8,6 +8,7 @@ import type { FitInUse, FitScores } from './fit-scores';
 import { noneWellWords } from './head-words';
 import { useTally } from './use-tally';
 import type { Week } from './use-week';
+import { figure } from '../../lib/written-in';
 
 /*
  * The Jobs page's head (DESIGN 7, "The Jobs head"): how many of the jobs read fit the profile in
@@ -18,7 +19,7 @@ import type { Week } from './use-week';
  * has jobs whenever it's drawn, with the search under its words.
  */
 
-const jobsCount = (count: number) => (count === 1 ? '1 job' : `${count.toLocaleString()} jobs`);
+const jobsCount = (count: number) => (count === 1 ? '1 job' : `${figure(count)} jobs`);
 
 export function JobsHead({
   jobs,
@@ -46,7 +47,7 @@ export function JobsHead({
       new Set(jobs.flatMap((job) => [job.source, ...job.alsoOn.map(({ source }) => source)])).size,
     [jobs],
   );
-  const boardsCount = boards === 1 ? '1 board' : `${boards.toLocaleString()} boards`;
+  const boardsCount = boards === 1 ? '1 board' : `${figure(boards)} boards`;
   const from = `from ${boardsCount}`;
   const yours = fit?.named === undefined ? 'your profile' : `your ${fit.named} profile`;
   const progress: HeadProgress | undefined = week && {
@@ -104,7 +105,7 @@ export function JobsHead({
   }
   const line = (
     <>
-      {strong.toLocaleString()} {strong === 1 ? 'fits' : 'fit'} you{' '}
+      {figure(strong)} {strong === 1 ? 'fits' : 'fit'} you{' '}
       <Highlighter size="step">well.</Highlighter>
     </>
   );

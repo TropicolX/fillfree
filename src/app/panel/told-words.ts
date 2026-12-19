@@ -1,11 +1,13 @@
+import { figure, writtenIn } from '../../lib/written-in';
+
 /*
  * The words of "what you told them" on the panel (DESIGN 6): the line, and the heading over each
- * application sent. Days in the person's own time and in their browser's language, as the
+ * application sent. Days in the person's own time and in their browser's English, as the
  * dashboard says them, held together by no-break spaces, so a line never ends inside one.
  */
 
 /** "3 December", or "3 December 2025" from another year; "December 3" in American English. */
-export const sentDay = (at: number, now: Date, locale?: string): string =>
+export const sentDay = (at: number, now: Date, locale = writtenIn()): string =>
   new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
@@ -24,7 +26,7 @@ const NAMES = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 /** "once", "twice", "3 times". */
 const times = (count: number) =>
-  count === 1 ? 'once' : count === 2 ? 'twice' : `${count.toLocaleString()} times`;
+  count === 1 ? 'once' : count === 2 ? 'twice' : `${figure(count)} times`;
 
 /**
  * The profile one went with, by its name then, where that isn't the one this form fills from;
@@ -66,7 +68,7 @@ export function toldLine(
   sent: readonly Went[],
   now: Date,
   profileId?: string,
-  locale?: string,
+  locale = writtenIn(),
 ): string {
   const [only] = sent;
   const said =
@@ -81,7 +83,7 @@ export function toldHeading(
   sent: Went & { title: string },
   now: Date,
   profileId?: string,
-  locale?: string,
+  locale = writtenIn(),
 ) {
   const other = otherProfile(sent, profileId)?.name;
   const heading = `${sent.title}, ${sentDay(sent.sentAt, now, locale)}`;

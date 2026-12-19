@@ -1,3 +1,5 @@
+import { writtenIn } from '../../lib/written-in';
+
 /*
  * The Documents head's words (DESIGN 7, "The Documents head"): how many pages the resume runs to,
  * and a sentence saying what it is and how it's set.
@@ -10,7 +12,7 @@ export const NOTHING_SET =
   'Add your name and what you’ve done to your profile, and your resume shows here.';
 
 /** The number the line says, on the highlighter: "1 page", or "2 pages". */
-export const pageWords = (count: number, locale?: string): string =>
+export const pageWords = (count: number, locale = writtenIn()): string =>
   count === 1 ? '1 page' : `${count.toLocaleString(locale)} pages`;
 
 /**

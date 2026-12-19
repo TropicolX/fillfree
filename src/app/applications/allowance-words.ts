@@ -1,4 +1,5 @@
 import type { Allowance } from '../../ai/allowance';
+import { figure } from '../../lib/written-in';
 
 /*
  * What's left of today's free allowance, said beside "Start applying" (SPEC 4.9's "Show what's
@@ -19,8 +20,7 @@ export interface AllowanceToday {
   average?: number;
 }
 
-const requests = (count: number) =>
-  count === 1 ? '1 request' : `${count.toLocaleString()} requests`;
+const requests = (count: number) => (count === 1 ? '1 request' : `${figure(count)} requests`);
 
 const capital = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
@@ -28,11 +28,9 @@ const capital = (words: string) => `${words.charAt(0).toUpperCase()}${words.slic
 function covers(left: number, average: number, upNext: number): string {
   const about = Math.floor(left / average);
   if (about >= upNext)
-    return upNext === 1
-      ? 'enough for the one up next'
-      : `enough for all ${upNext.toLocaleString()} up next`;
+    return upNext === 1 ? 'enough for the one up next' : `enough for all ${figure(upNext)} up next`;
   if (about === 0) return 'likely not enough for one application';
-  return `enough for about ${about.toLocaleString()} of the ${upNext.toLocaleString()} up next`;
+  return `enough for about ${figure(about)} of the ${figure(upNext)} up next`;
 }
 
 /** The line beside "Start applying", or nothing where no free AI the agent can run on is connected. */

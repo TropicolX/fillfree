@@ -9,6 +9,7 @@ import { useThingTitle } from '../PageHead';
 import styles from './stories.module.css';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
+import { figure } from '../../lib/written-in';
 
 /** A step of a way in: what's asked, and how a story told for it is kept. */
 export interface TellingStep {
@@ -142,7 +143,7 @@ export function TellingSteps({
           {title}
           {!one && (
             <span className={styles['where']}>
-              {counted} {(at + 1).toLocaleString()} of {steps.length.toLocaleString()}
+              {counted} {figure(at + 1)} of {figure(steps.length)}
             </span>
           )}
         </h2>

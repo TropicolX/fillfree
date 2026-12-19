@@ -8,6 +8,7 @@ import { HeadWays, PageHead } from '../PageHead';
 import { coveredCount, nextToTell } from './next-to-tell';
 import { lowerFirst } from './WayIn';
 import styles from './stories.module.css';
+import { figure } from '../../lib/written-in';
 
 /*
  * The Stories page's head (DESIGN 7, "The Stories head"): how many of the common questions have a
@@ -64,7 +65,7 @@ export function StoriesHead({
     ) : (
       <>
         <Highlighter size="step">
-          {covered.toLocaleString()} of {STORY_THEMES.length.toLocaleString()}
+          {figure(covered)} of {figure(STORY_THEMES.length)}
         </Highlighter>{' '}
         covered.
       </>

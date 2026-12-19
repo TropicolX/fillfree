@@ -2,6 +2,7 @@ import { oneLine } from '../../agent/view';
 import type { Notice } from '../panel/agent-notice';
 import { applicationWords, type DueStep } from './due-steps';
 import { dayOf } from './next-steps';
+import { figure } from '../../lib/written-in';
 
 /*
  * The reminder of the next steps due on a day (SPEC 4.11; DESIGN 7, "Next steps, reminders and a
@@ -48,8 +49,8 @@ export function reminderOf(due: readonly DueStep[]): Reminder | undefined {
   const more = due.length - 2;
   const two = `${cut(first.step.words)}${more === 0 ? ' and ' : ', '}${cut(second.step.words)}`;
   return {
-    title: `${due.length.toLocaleString()} next steps due today`,
-    message: more === 0 ? two : `${two} and ${more.toLocaleString()} more`,
+    title: `${figure(due.length)} next steps due today`,
+    message: more === 0 ? two : `${two} and ${figure(more)} more`,
     opens: 'next-steps',
   };
 }

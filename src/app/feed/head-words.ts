@@ -1,3 +1,5 @@
+import { writtenIn } from '../../lib/written-in';
+
 /*
  * The Jobs head's words where none of the jobs read fits well (DESIGN 7, "The Jobs head"): its
  * line counts what was found, so the sentence says why none is on the highlighter.
@@ -11,7 +13,7 @@ export function noneWellWords(
   jobs: number,
   scored: number,
   yours: string,
-  locale?: string,
+  locale = writtenIn(),
 ): string {
   if (scored === 0)
     return jobs === 1

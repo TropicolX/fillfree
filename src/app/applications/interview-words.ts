@@ -1,6 +1,7 @@
 import type { Went } from '../../calendars/kept-interviews';
 import { WebAddress, type Contact } from '../../tracker/record';
 import { asOne, range } from '../../lib/text';
+import { writtenIn } from '../../lib/written-in';
 
 /*
  * How an interview's card says it (DESIGN 7, "Interviews"): when, in their own time and format,
@@ -44,7 +45,7 @@ export function isNext(start: number, now: number): boolean {
  * isn't this one, and the end's day where it ends on another. A day, a time and a range within a
  * day are each said as one, so a line never ends inside them.
  */
-export function timeWords(start: number, end: number, now: number, locale?: string): string {
+export function timeWords(start: number, end: number, now: number, locale = writtenIn()): string {
   const thisYear = new Date(now).getFullYear();
   const day = (at: number) =>
     asOne(

@@ -5,6 +5,7 @@ import type { KeptLetter } from '../../letters/kept-letters';
 import { centsOf, payWords } from '../feed/read-words';
 import { paperNameOf, summaryOf, type FileKind } from './resume-words';
 import { DOT } from '../../lib/text';
+import { figure } from '../../lib/written-in';
 
 /* The words of a job's cover letter page, as the person reads them. */
 
@@ -113,7 +114,7 @@ const LONGEST = 400;
  */
 export function letterSummaryOf(template: string, pages: readonly Page[], words: number): string {
   if (words === 0) return `${template}${DOT}${paperNameOf(pages)}${DOT}0 words`;
-  const count = words === 1 ? '1 word' : `${words.toLocaleString()} words`;
+  const count = words === 1 ? '1 word' : `${figure(words)} words`;
   const line = `${summaryOf(template, pages)}${DOT}${count}`;
   return words > LONGEST || pages.length > 1 ? `${line}, longer than most` : line;
 }

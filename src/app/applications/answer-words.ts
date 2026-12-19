@@ -1,4 +1,5 @@
 import type { Answered, Came } from '../../tracker/record';
+import { figure } from '../../lib/written-in';
 
 /*
  * The answers of an application ready to submit, as its row shows them (SPEC 2.4's "Reviewing
@@ -53,11 +54,11 @@ export const paragraphs = (words: string): string[] =>
 
 /** "1 new answer", "3 new answers". */
 export const freshLine = (count: number) =>
-  `${count.toLocaleString()} new ${count === 1 ? 'answer' : 'answers'}`;
+  `${figure(count)} new ${count === 1 ? 'answer' : 'answers'}`;
 
 /** "1 answer the same as you approved before", "12 answers the same as you approved before". */
 export const sameLine = (count: number) =>
-  `${count.toLocaleString()} ${count === 1 ? 'answer' : 'answers'} the same as you approved before`;
+  `${figure(count)} ${count === 1 ? 'answer' : 'answers'} the same as you approved before`;
 
 /** Where a reused answer came from: "From your profile", "From your answer for Harbour Ferries". */
 export function cameWords({ from, company }: Came): string {

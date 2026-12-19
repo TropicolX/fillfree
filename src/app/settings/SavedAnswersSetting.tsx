@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ButtonLink } from '../../ui/components/Button';
 import shell from '../shell.module.css';
+import { figure } from '../../lib/written-in';
 
 /*
  * Settings' "Saved answers" (DESIGN 6, "Self-ID on “answer once”", after setup): the questions
@@ -38,7 +39,7 @@ export function SavedAnswersSetting({ stillOpen, address }: SavedAnswersServices
       </h2>
       <p className={shell['sectionText']}>
         The questions fillfree never guesses, as you answered them on “answer once”.
-        {open !== undefined && open > 0 && ` ${open.toLocaleString()} not answered yet.`}
+        {open !== undefined && open > 0 && ` ${figure(open)} not answered yet.`}
       </p>
       <ButtonLink variant="secondary" href={address}>
         See and change them

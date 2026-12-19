@@ -10,6 +10,7 @@ import tseslint from 'typescript-eslint';
 import { HTML_SELECTORS } from './lint/html-rules.js';
 import { PAGE_FILES, PAGE_SELECTORS, SRC_SELECTORS } from './lint/page-rules.js';
 import { TOKEN_SELECTORS } from './lint/token-rules.js';
+import { WORDS_SELECTORS } from './lint/words-rules.js';
 
 export default defineConfig(
   globalIgnores([
@@ -71,7 +72,14 @@ export default defineConfig(
         },
       ],
       // Colours, type and spacing come from tokens.css (SPEC 5); lint/token-rules.test.ts proves it.
-      'no-restricted-syntax': ['error', ...TOKEN_SELECTORS, ...SRC_SELECTORS, ...HTML_SELECTORS],
+      // Days and counts say their language (lint/words-rules.js).
+      'no-restricted-syntax': [
+        'error',
+        ...TOKEN_SELECTORS,
+        ...SRC_SELECTORS,
+        ...HTML_SELECTORS,
+        ...WORDS_SELECTORS,
+      ],
     },
   },
   {
@@ -85,6 +93,7 @@ export default defineConfig(
         ...TOKEN_SELECTORS,
         ...SRC_SELECTORS,
         ...HTML_SELECTORS,
+        ...WORDS_SELECTORS,
         ...PAGE_SELECTORS,
       ],
     },
@@ -94,7 +103,7 @@ export default defineConfig(
     // tokens.css, so they're values here, the one file in src that may hold them.
     files: ['src/documents/colours.ts'],
     rules: {
-      'no-restricted-syntax': ['error', ...SRC_SELECTORS, ...HTML_SELECTORS],
+      'no-restricted-syntax': ['error', ...SRC_SELECTORS, ...HTML_SELECTORS, ...WORDS_SELECTORS],
     },
   },
   {

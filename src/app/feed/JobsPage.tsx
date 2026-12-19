@@ -49,6 +49,7 @@ import { useWeek } from './use-week';
 import { atCompanyOf } from './at-company';
 import type { Card } from '../applications/board';
 import type { GoalServices } from '../applications/WeeklyGoal';
+import { figure } from '../../lib/written-in';
 
 /*
  * The feed's page (SPEC 4.3): every job fillfree keeps, newest first or best fit first. It's
@@ -61,7 +62,7 @@ import type { GoalServices } from '../applications/WeeklyGoal';
 
 const NONE: readonly Job[] = [];
 
-const jobsCount = (count: number) => (count === 1 ? '1 job' : `${count.toLocaleString()} jobs`);
+const jobsCount = (count: number) => (count === 1 ? '1 job' : `${figure(count)} jobs`);
 
 /** How long the count waits to be said, so it's said once, as the typing stops. */
 const SAY_AFTER = 500;
@@ -214,7 +215,7 @@ export function JobsPage({
     [all, lastLook],
   );
   const countLine = searching
-    ? `${found.length.toLocaleString()} of ${jobsCount(all.length)}`
+    ? `${figure(found.length)} of ${jobsCount(all.length)}`
     : jobsCount(all.length);
   const said = useSaidOnceSettled(
     searching && found.length === 0 ? 'No jobs match this search.' : countLine,
@@ -480,7 +481,7 @@ export function JobsPage({
             <VisuallyHidden role="status">{said}</VisuallyHidden>
             {waiting > 0 && (
               <Button variant="secondary" onPress={() => void showNew()}>
-                {waiting === 1 ? 'Show 1 new job' : `Show ${waiting.toLocaleString()} new jobs`}
+                {waiting === 1 ? 'Show 1 new job' : `Show ${figure(waiting)} new jobs`}
               </Button>
             )}
             {scores !== undefined && (
