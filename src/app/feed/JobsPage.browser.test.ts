@@ -1713,7 +1713,7 @@ describe('the feed’s rows', () => {
       show(() =>
         Promise.resolve([job(1, 300, { pay, postedAt: Date.now() - 3 * DAY }), job(2, 200)]),
       );
-      // Chromium writes the thousands "k", Node "K".
+      // ICU writes the thousands "k" in some versions, "K" in others.
       const amount = rows()
         .first()
         .getByText(/^NOK\u00a0620\u2013710k a year$/i);

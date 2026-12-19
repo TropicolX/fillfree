@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { Pay } from '../../jobs/facts';
 import { payShort, payWords, postedWords, workplaceWords } from './job-words';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 11, 12);
+
+/** A row's pay, its thousands read as "K": ICU writes "k" in some versions, "K" in others. */
+const short = (pay: Pay) => payShort(pay).replace(/(?<=\d)k\b/g, 'K');
 
 describe('a job’s facts, as its detail says them', () => {
   it('says its pay with the currency plain, a range or one end of one, for its span', () => {
@@ -19,26 +23,25 @@ describe('a job’s facts, as its detail says them', () => {
   });
 
   it('says its pay short on its row: thousands as K, under a thousand as money is written', () => {
-    // Node writes the thousands "K"; a browser may write "k".
-    expect(payShort({ currency: 'NOK', min: 620_000, max: 710_000, per: 'year' })).toBe(
+    expect(short({ currency: 'NOK', min: 620_000, max: 710_000, per: 'year' })).toBe(
       'NOK\u00a0620\u2013710K a year',
     );
-    expect(payShort({ currency: 'SEK', min: 42_000, max: 48_000, per: 'month' })).toBe(
+    expect(short({ currency: 'SEK', min: 42_000, max: 48_000, per: 'month' })).toBe(
       'SEK\u00a042\u201348K a month',
     );
-    expect(payShort({ currency: 'USD', min: 1_200_000, max: 1_500_000, per: 'year' })).toBe(
+    expect(short({ currency: 'USD', min: 1_200_000, max: 1_500_000, per: 'year' })).toBe(
       'US$1.2\u20131.5M a year',
     );
-    expect(payShort({ currency: 'CAD', min: 52.5, max: 60, per: 'hour' })).toBe(
+    expect(short({ currency: 'CAD', min: 52.5, max: 60, per: 'hour' })).toBe(
       'CA$52.50\u201360 an hour',
     );
-    expect(payShort({ currency: 'GBP', min: 38_000, per: 'year' })).toBe('From £38K a year');
-    expect(payShort({ currency: 'USD', max: 30, per: 'hour' })).toBe('Up to US$30 an hour');
-    expect(payShort({ currency: 'EUR', min: 45, max: 45, per: 'hour' })).toBe('€45 an hour');
-    expect(payShort({ currency: 'NOK', min: 900_000, max: 1_200_000, per: 'year' })).toBe(
+    expect(short({ currency: 'GBP', min: 38_000, per: 'year' })).toBe('From £38K a year');
+    expect(short({ currency: 'USD', max: 30, per: 'hour' })).toBe('Up to US$30 an hour');
+    expect(short({ currency: 'EUR', min: 45, max: 45, per: 'hour' })).toBe('€45 an hour');
+    expect(short({ currency: 'NOK', min: 900_000, max: 1_200_000, per: 'year' })).toBe(
       'NOK\u00a0900K \u2013 NOK\u00a01.2M a year',
     );
-    expect(payShort({ currency: 'SEK', min: 40_000, max: 40_040, per: 'year' })).toBe(
+    expect(short({ currency: 'SEK', min: 40_000, max: 40_040, per: 'year' })).toBe(
       '~SEK\u00a040K a year',
     );
   });
