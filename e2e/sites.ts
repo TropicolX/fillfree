@@ -357,18 +357,38 @@ export const runStatus = (panel: Page | Locator) =>
 
 /**
  * The way past an application's capture card (a story or a tap card, SPEC 4.14) that someone
- * who'd rather type it takes: the question's own card then asks it, with its Skip.
+ * who'd rather type it takes, where it's a button: beside a tap card's "Write it".
  */
 const typeItMyself = (panel: Page) =>
   cardIn(panel).getByRole('button', { name: 'I’ll type it myself' });
 
-/** Skips the question the panel asks now, past its capture card first where it has one. */
-export async function skipCard(panel: Page): Promise<void> {
+/**
+ * Passes the capture card the panel asks now to its question's own card, as someone who'd rather
+ * type it does: "I'll type it myself" beside a tap card's "Write it", or in a story card's menu at
+ * the end of its title line. A card that's neither is left as it is.
+ */
+export async function toItsOwnCard(panel: Page): Promise<void> {
   const typeIt = typeItMyself(panel);
+  const more = cardIn(panel).getByRole('button', { name: 'More for this question' });
   if (await typeIt.isVisible()) {
     await typeIt.click();
     await expect(typeIt).toHaveCount(0);
+  } else if (await more.isVisible()) {
+    await more.click();
+    await expect(panel.getByRole('menu')).toBeVisible();
+    const item = panel.getByRole('menuitem', { name: 'I’ll type it myself' });
+    if ((await item.count()) === 0) await panel.keyboard.press('Escape');
+    else {
+      await item.click();
+      await expect(more).toHaveCount(0);
+    }
+    await expect(panel.getByRole('menu')).toHaveCount(0);
   }
+}
+
+/** Skips the question the panel asks now, past its capture card first where it has one. */
+export async function skipCard(panel: Page): Promise<void> {
+  await toItsOwnCard(panel);
   await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
 }
 

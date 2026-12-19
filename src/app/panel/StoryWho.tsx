@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Pills } from '../../ui/components/Pills';
 import type { Unplaced } from '../../writing/people';
 import type { StoryDraft } from './story';
@@ -26,6 +26,7 @@ export function StoryWho({
   story,
   onGive,
   onDone,
+  skip,
 }: {
   /** Who to ask about, two at most, in the order their words name them. */
   asks: readonly Unplaced[];
@@ -33,6 +34,8 @@ export function StoryWho({
   onGive: (next: StoryDraft) => void;
   /** Done asking, with the story as it now is. */
   onDone: (story: StoryDraft) => void;
+  /** The card's "Skip", under the taps. */
+  skip: ReactNode;
 }) {
   const asked = useId();
   const [at, setAt] = useState(0);
@@ -66,6 +69,7 @@ export function StoryWho({
         labelledBy={asked}
         onPick={pick}
       />
+      <div className={styles['ways']}>{skip}</div>
     </div>
   );
 }

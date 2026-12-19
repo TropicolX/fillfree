@@ -5,6 +5,7 @@ import { hookKey } from '../../research/ai-hooks';
 import { Button } from '../../ui/components/Button';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import card from '../../ui/components/card.module.css';
+import { MoreMenu } from '../../ui/components/Menu';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import styles from '../../ui/components/tap-card.module.css';
@@ -243,16 +244,35 @@ export function TapCard({
         }),
   };
 
-  const heading = inside?.heading ?? (
-    <>
-      <p id={title} className={card['title']}>
-        One for you
-      </p>
-      <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
-        {question}
-      </h2>
-    </>
+  // "Don't ask me this kind again", rarer than the way past it beside "Write it": in a menu at the
+  // end of the title line, as the story card has it (DESIGN 7, "One way past a capture card").
+  // Not over a draft, as it would go with the card.
+  const menu = onNotAsked !== undefined && draft === undefined && (
+    <MoreMenu
+      label="More for this question"
+      items={[{ id: 'not', label: 'Don’t ask me this kind again' }]}
+      onAction={onNotAsked}
+    />
   );
+  const heading =
+    inside === undefined ? (
+      <>
+        <div className={card['head']}>
+          <p id={title} className={card['title']}>
+            One for you
+          </p>
+          {menu}
+        </div>
+        <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
+          {question}
+        </h2>
+      </>
+    ) : (
+      <div className={card['head']}>
+        {inside.heading}
+        {menu}
+      </div>
+    );
   // Its own card, or laid out as one inside another's.
   const Frame = inside === undefined ? 'section' : 'div';
   // Either way it holds a landing draft, drawn where its box lies.
@@ -308,14 +328,6 @@ export function TapCard({
       settle(undefined);
     });
   };
-
-  const notAsked = onNotAsked !== undefined && (
-    <span className={styles['skip']}>
-      <Button variant="link" onPress={onNotAsked}>
-        Don’t ask me this kind again
-      </Button>
-    </span>
-  );
 
   if (draft !== undefined) {
     const left = leftOut?.(tapped, line.trim(), said) ?? '';
@@ -547,7 +559,6 @@ export function TapCard({
           </>
         )}
       </div>
-      {notAsked}
     </Frame>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
@@ -20,6 +20,8 @@ export function StoryCheck({
   hear,
   story,
   onDone,
+  lead = 'secondary',
+  skip,
 }: {
   /** The story as told so far, to hear. */
   words: string;
@@ -31,6 +33,13 @@ export function StoryCheck({
   story: StoryDraft;
   /** Done with the check, with the story as it now is. */
   onDone: (story: StoryDraft) => void;
+  /** "These are right": the story card's primary pill, but inside another card. */
+  lead?: 'primary' | 'secondary';
+  /**
+   * The story card's "Skip", beside "These are right", and alone while the story's read back.
+   * Left out on the Stories page, which has its own ways past it.
+   */
+  skip?: ReactNode;
 }) {
   const label = useId();
   const [heard, setHeard] = useState<string[]>();
@@ -77,9 +86,12 @@ export function StoryCheck({
 
   if (heard === undefined) {
     return (
-      <p aria-live="polite" className={styles['hint']}>
-        Reading your story back…
-      </p>
+      <>
+        <p aria-live="polite" className={styles['hint']}>
+          Reading your story back…
+        </p>
+        {skip !== undefined && <div className={styles['ways']}>{skip}</div>}
+      </>
     );
   }
 
@@ -88,6 +100,20 @@ export function StoryCheck({
     const text = typed.trim();
     return heard.map((fact, each) => (each === fixing && text !== '' ? text : fact));
   };
+
+  const right = (
+    <Button
+      ref={keep}
+      variant={lead}
+      onPress={() => {
+        // A fix still open counts as typed: they meant it, though they didn't press "Done".
+        const kept = fixed();
+        onDone(kept.length === 0 ? story : { ...story, facts: kept });
+      }}
+    >
+      These are right
+    </Button>
+  );
 
   const fix = () => {
     setHeard(fixed());
@@ -169,17 +195,14 @@ export function StoryCheck({
       </ul>
       {/* A chip's words fix it, which nothing else shows: said, in SPEC 4.14's words. */}
       <p className={styles['hint']}>Tap one to fix it. Only what you keep goes into an answer.</p>
-      <Button
-        ref={keep}
-        variant="secondary"
-        onPress={() => {
-          // A fix still open counts as typed: they meant it, though they didn't press "Done".
-          const kept = fixed();
-          onDone(kept.length === 0 ? story : { ...story, facts: kept });
-        }}
-      >
-        These are right
-      </Button>
+      {skip === undefined ? (
+        right
+      ) : (
+        <div className={styles['ways']}>
+          {right}
+          {skip}
+        </div>
+      )}
     </>
   );
 }

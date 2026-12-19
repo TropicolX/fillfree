@@ -8,6 +8,8 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { Said } from '../../bank/entry';
+import buttons from '../../ui/components/button.module.css';
+import { fromMenu, inMenu, more } from './more-menu.fixture';
 import { wheresFrom, type StoryDraft } from './story';
 import { StoryCard } from './StoryCard';
 
@@ -83,12 +85,22 @@ describe('the story card', () => {
     expect(kept.at(-1)?.words).toBe('The rota left us short, so I swapped the shifts round.');
   });
 
-  it('says where it is among its steps at the end of its title line, and has no bar', async () => {
+  it('ends its title line with its count and then its menu, and has no bar', async () => {
+    // With no menu, to measure the line without it.
+    show(undefined, undefined, undefined, undefined, false);
+    const line = () => page.getByText('One for you', { exact: true }).element().parentElement;
+    await expect.element(page.getByText('Step 1 of 4', { exact: true })).toBeVisible();
+    expect(more().query()).toBeNull();
+    const bare = line()?.getBoundingClientRect().height;
+    root?.unmount();
+    document.body.replaceChildren();
+
     show();
     const count = page.getByText('Step 1 of 4', { exact: true });
     await expect.element(count).toBeVisible();
     const title = page.getByText('One for you', { exact: true }).element().getBoundingClientRect();
     const said = count.element().getBoundingClientRect();
+    const dots = more().element().querySelector('svg')?.getBoundingClientRect();
     const card = page.getByRole('region').element();
     const style = getComputedStyle(card);
     // Where the card's content ends: inside its border and padding.
@@ -96,9 +108,18 @@ describe('the story card', () => {
       card.getBoundingClientRect().right -
       parseFloat(style.borderRightWidth) -
       parseFloat(style.paddingRight);
-    // On the title's line, at its end.
+    // The count on the title's line, then the dots, which end it, on it too.
     expect(Math.abs(said.bottom - title.bottom)).toBeLessThan(3);
-    expect(said.right).toBeCloseTo(inner, 0);
+    expect(dots?.right).toBeCloseTo(inner, 0);
+    expect(said.right).toBeLessThan(dots?.left ?? 0);
+    expect(
+      Math.abs((dots?.top ?? 0) + (dots?.height ?? 0) / 2 - (title.top + title.bottom) / 2),
+    ).toBeLessThan(2);
+    // A whole target to press, though the line is no taller for it, its circle clear of the count.
+    const target = more().element().getBoundingClientRect();
+    expect(target.height).toBe(44);
+    expect(target.left - said.right).toBeCloseTo(4, 0);
+    expect(line()?.getBoundingClientRect().height).toBe(bare);
     expect(card.querySelector('[class*="segments"]')).toBeNull();
   });
 
@@ -363,36 +384,74 @@ describe('the story card', () => {
     const turnedOff: true[] = [];
     show(undefined, undefined, () => turnedOff.push(true));
 
-    await userEvent.click(page.getByRole('button', { name: 'Don’t ask me this kind again' }));
+    await fromMenu('Don’t ask me this kind again');
     expect(turnedOff).toEqual([true]);
 
     root?.unmount();
     document.body.replaceChildren();
     show();
     await expect.element(page.getByRole('button', { name: 'Skip' })).toBeVisible();
-    expect(document.body.textContent).not.toContain('Don’t ask me this kind again');
+    expect(await inMenu()).toEqual(['I’ll type it myself']);
   });
 
-  it('puts its ways out on one row, the last wrapping under the others where the card is narrow', async () => {
+  it('ends each step in its way on and Skip beside it, the rarer ways in its menu', async () => {
     show(undefined, undefined, () => undefined);
     const card = document.body.firstElementChild as HTMLElement;
-    const way = (name: string) => page.getByRole('button', { name, exact: true }).element();
-    const tops = () =>
-      ['Skip', 'I’ll type it myself', 'Don’t ask me this kind again'].map((name) =>
-        Math.round(way(name).getBoundingClientRect().top),
-      );
-    await expect.element(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+    const box = (name: string) =>
+      page.getByRole('button', { name, exact: true }).element().getBoundingClientRect();
+    const skip = page.getByRole('button', { name: 'Skip', exact: true });
 
-    // The panel at 480px, between its gutters: one row.
-    card.style.width = '448px';
-    const [skip = 0, type, ask] = tops();
-    expect([type, ask]).toEqual([skip, skip]);
+    // Under the taps, Skip alone; the rest in the menu, not on the card.
+    await expect.element(skip).toBeVisible();
+    expect(box('Skip').top).toBeGreaterThan(box('Something else').bottom);
+    for (const rarer of ['I’ll type it myself', 'Don’t ask me this kind again']) {
+      expect(page.getByRole('button', { name: rarer }).query()).toBeNull();
+    }
+    expect(await inMenu()).toEqual(['I’ll type it myself', 'Don’t ask me this kind again']);
 
-    // At 320px: the first two still side by side, the third under them, a target's height down.
-    card.style.width = '288px';
-    const [narrowSkip = 0, narrowType, narrowAsk = 0] = tops();
-    expect(narrowType).toBe(narrowSkip);
-    expect(narrowAsk - narrowSkip).toBe(way('Skip').getBoundingClientRect().height);
+    // On "Tell it", "Next" stays the microphone's secondary, and Skip is 16px after it on its
+    // row, at the panel's widest and its narrowest.
+    await userEvent.click(skip);
+    await userEvent.click(skip);
+    const next = page.getByRole('button', { name: 'Next', exact: true });
+    await expect.element(next).toBeVisible();
+    expect(next.element().classList.contains(buttons['secondary'] ?? '')).toBe(true);
+    for (const width of ['448px', '288px']) {
+      card.style.width = width;
+      const [on, past] = [box('Next'), box('Skip')];
+      expect(past.left - on.right).toBe(16);
+      expect(past.top + past.height / 2).toBeCloseTo(on.top + on.height / 2, 0);
+    }
+  });
+
+  it('makes a step’s way on the primary pill where it’s its only button', async () => {
+    show(undefined, async () => Promise.resolve(['short on the rota']));
+    const skip = page.getByRole('button', { name: 'Skip', exact: true });
+    const isPrimary = (name: string) =>
+      page
+        .getByRole('button', { name, exact: true })
+        .element()
+        .classList.contains(buttons['primary'] ?? '');
+    const besideSkip = (name: string) =>
+      page.getByRole('button', { name, exact: true }).element().parentElement ===
+      skip.element().parentElement;
+    await userEvent.click(skip);
+    await userEvent.click(skip);
+    // Said with "we" alone, so it asks for their part.
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      'We were short on the rota in the busy season.',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+
+    // The gaps: "Next" under the box, with Skip beside it.
+    await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
+    expect([isPrimary('Next'), besideSkip('Next')]).toEqual([true, true]);
+
+    // The check: "These are right", with Skip beside it.
+    await userEvent.click(skip);
+    await expect.element(page.getByRole('button', { name: 'These are right' })).toBeVisible();
+    expect([isPrimary('These are right'), besideSkip('These are right')]).toEqual([true, true]);
   });
 
   it('asks no one who someone is where there’s no AI to hear the story', async () => {
@@ -429,7 +488,7 @@ describe('the story card', () => {
       page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
       told,
     );
-    await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+    await fromMenu('I’ll type it myself');
 
     expect(typed).toEqual([true]);
     expect(kept).toEqual([{ words: told }]);
@@ -439,7 +498,7 @@ describe('the story card', () => {
     const { kept, closed, typed } = show();
 
     await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
-    await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+    await fromMenu('I’ll type it myself');
 
     expect(kept).toEqual([{ spark: 'A plan you pushed back on' }]);
     expect(typed).toEqual([true]);
@@ -453,7 +512,7 @@ describe('the story card', () => {
     document.body.replaceChildren();
     show(undefined, undefined, undefined, undefined, false);
     await expect.element(page.getByRole('button', { name: 'Skip' })).toBeVisible();
-    expect(document.body.textContent).not.toContain('I’ll type it myself');
+    expect(await inMenu()).toEqual([]);
   });
 
   describe('with an AI to hear the story', () => {
@@ -570,7 +629,7 @@ describe('the story card', () => {
       );
       await userEvent.click(page.getByRole('button', { name: 'Next' }));
       await expect.element(page.getByText('Who’s Tunde?')).toBeVisible();
-      await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+      await fromMenu('I’ll type it myself');
 
       expect(typed).toEqual([true]);
       expect(kept.at(-1)).toMatchObject({ people: [{ name: 'Tunde', as: 'someone' }] });
@@ -590,7 +649,7 @@ describe('the story card', () => {
         page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
         told,
       );
-      await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+      await fromMenu('I’ll type it myself');
 
       expect(typed).toEqual([true]);
       expect(kept.at(-1)).toEqual({ words: told, people: [{ name: 'Tunde', as: 'someone' }] });
