@@ -269,59 +269,6 @@
   min-width: 0;
 }
 
-/* A step's menu: a quiet 44px mark that lays a veil of its own colour on hover and press, as the
-   toast's close does, and darkens to the text's colour on hover and while its menu is open. */
-.more {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--target);
-  height: var(--target);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--panel-muted);
-  cursor: pointer;
-}
-
-.more::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: currentcolor;
-  opacity: 0;
-  transition: opacity var(--duration-quick) var(--ease-out);
-}
-
-.more[data-hovered],
-.more[aria-expanded='true'] {
-  color: var(--panel-text);
-}
-
-.more[data-hovered]::after {
-  opacity: var(--veil-hover);
-}
-
-.more[data-pressed]::after,
-.more[aria-expanded='true']::after {
-  opacity: var(--veil-press);
-}
-
-/* Its ring is React Aria's alone, so focus given back to it after a click draws none. */
-.more:focus-visible:not([data-focus-visible]) {
-  outline-color: transparent;
-}
-
-.more svg {
-  width: var(--icon-state);
-  height: var(--icon-state);
-  fill: currentcolor;
-}
-
 /* A step being edited, a little apart from the steps around it. Taller than its row, it's there at
    once over what moves down out of its way (Glide), on the panel's ground so that doesn't show
    through. */
