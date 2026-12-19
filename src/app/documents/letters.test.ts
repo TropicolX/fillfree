@@ -157,7 +157,10 @@ describe('a cover letter for a job, for its page', () => {
     const { letter, kept, changed, offer, again, rewriting } = await opened(made);
 
     expect(letter.frame).toEqual({
-      date: '12 December 2026',
+      // Today, as the language these tests run in writes it: `frame.test.ts` names two.
+      date: new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(
+        new Date('2026-12-12T12:00:00Z'),
+      ),
       to: ['Practice Studio', 'Leeds'],
       greeting: 'Dear hiring team at Practice Studio,',
       signOff: 'Kind regards,',
