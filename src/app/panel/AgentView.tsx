@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef } from 'react';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
+import type { Step } from '../../engine/plan';
+import { sectionsOf } from '../../engine/sections';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { Button } from '../../ui/components/Button';
 import { OneForYou } from '../../ui/components/OneForYou';
+import { Segments, Steps } from '../../ui/components/Progress';
 import { ErrorCode } from '../../errors/Failure';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { AgentShown } from './agent-panel';
@@ -11,6 +14,7 @@ import { AskedFields } from './AskedFields';
 import { PanelFooter } from './PanelFooter';
 import { jobNamed, overJob } from './job-named';
 import { RunSaid } from './RunSaid';
+import { withLeft } from './sections-left';
 import styles from './application.module.css';
 import own from './agent-view.module.css';
 
@@ -18,8 +22,10 @@ import own from './agent-view.module.css';
  * The auto-apply agent's run on the application beside the panel (DESIGN 8's fourth
  * moment): the application it's applying to, where the run is in a sentence, and what it has
  * done as it goes, newest last, with the one under way marked "Now". The panel's header holds
- * the stop while it works. Once it's over, the ways on: back to the form, and where the AI was
- * the trouble, trying again or connecting one.
+ * the stop while it works. Once it's over, what a fill's view shows (DESIGN 7, "The agent's run
+ * has a fill's ways back"): the form's sections as the run left it, the log folded to its last
+ * line, and "Undo the fill"; then the ways on: back to the form, and where the AI was the trouble,
+ * trying again or connecting one.
  */
 export function AgentView({
   shown: { state, title, site: where, company },
@@ -30,6 +36,8 @@ export function AgentView({
   onAllow,
   onNoAi,
   onShow,
+  steps,
+  onUndo,
 }: {
   shown: AgentShown;
   onBack: () => void;
@@ -52,6 +60,10 @@ export function AgentView({
    * there.
    */
   onShow: (id: string) => Promise<boolean>;
+  /** The run's form as the panel last read it, for its sections once the run is over. */
+  steps?: readonly Step[];
+  /** Takes out what the runs put into the page, where anything went in (`AgentPanel.put`). */
+  onUndo?: () => void;
 }) {
   const heading = useId();
   const name = useRef<HTMLHeadingElement>(null);
@@ -82,6 +94,13 @@ export function AgentView({
     state.is === 'ended' && state.ending.why === 'paused' && state.ending.pause.why === 'asks-no-ai'
       ? state.ending.pause
       : undefined;
+  const over = state.is === 'ended' || state.is === 'failed';
+  // Once it's over, the form's sections as the run left it, as after a fill; not while a card
+  // asks for what only the person can do, as the card needs the room.
+  const sections =
+    over && handOver === undefined && steps !== undefined && steps.length > 0
+      ? withLeft(sectionsOf(steps, 'over'))
+      : undefined;
   const view = (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
@@ -104,6 +123,14 @@ export function AgentView({
           <ErrorCode error={{ code: state.said.code }} step="form" site={where} />
         )}
       </div>
+      {sections !== undefined && (
+        <div className={styles['progress']}>
+          <Segments states={sections.map(({ state: each }) => each)} shares={sections} />
+          <div className={styles['steps']}>
+            <Steps steps={sections} pop label="The form’s sections" />
+          </div>
+        </div>
+      )}
       {handOver !== undefined && (
         <OneForYou
           question={handOver.question}
@@ -124,7 +151,17 @@ export function AgentView({
       <WrittenForAnAI planted={planted} on="page" />
       {lines.length > 0 && (
         <div className={styles['log']}>
-          <ActivityLog entries={lines} rise />
+          {/* Folded to its last line once over, as what's next matters more than each step. */}
+          <ActivityLog entries={lines} rise folded={over} />
+          {/* With what it did, the way to take it back, as after a fill (SPEC 5: "can stop or undo
+              it"). */}
+          {over && onUndo !== undefined && (
+            <div className={styles['takeBack']}>
+              <Button variant="link" onPress={onUndo}>
+                Undo the fill
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </article>

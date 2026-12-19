@@ -43,3 +43,23 @@ export const undoing = (desk: Desk) =>
     const after = desk.seen();
     if (after.is === 'application') desk.show({ ...after, undone: stuck });
   };
+
+/** What the agent's runs put into a tab's page, as the side panel keeps it (`PutIn`). */
+export interface RunPut {
+  tabId: number;
+  frame: string;
+  put: readonly (readonly [id: string, was: string])[];
+}
+
+/**
+ * Takes out what the agent's runs put into the page (DESIGN 7, "The agent's run has a fill's ways
+ * back") as `undo` takes out a fill's: given to it as this visit's, where the panel looks at that
+ * tab's form, and nothing where it looks at another.
+ */
+export const undoingRun = (desk: Desk, undo: () => Promise<void>) =>
+  async function undoRun(run: RunPut): Promise<void> {
+    const seen = desk.seen();
+    if (seen.is !== 'application' || seen.tabId !== run.tabId || seen.frame !== run.frame) return;
+    desk.put = run.put.map(([id, was]) => [id, was]);
+    await undo();
+  };

@@ -34,7 +34,7 @@ import { done, startOf } from './start';
 import { noting } from './noting';
 import { tapping } from './tapping';
 import { telling } from './telling';
-import { undoing } from './undoing';
+import { undoing, undoingRun, type RunPut } from './undoing';
 import { keepingTyped } from './keeping-typed';
 import { leftOnTabs, theirsIn } from './typed-answers';
 
@@ -195,6 +195,7 @@ export function createApplication({
   const { answer, attach } = answering(desk, settle);
   const { tick, untick } = ticking(desk, settle);
   const undo = undoing(desk);
+  const undoRun = undoingRun(desk, undo);
   const search = searching(desk);
   const story = telling(desk, ai.stories, turnOffKind);
   const offer = offering(desk, ai.stories);
@@ -748,6 +749,11 @@ export function createApplication({
      * it: once whatever is being done there now is over.
      */
     undo: (): Promise<void> => whenFree(undo),
+    /**
+     * Takes out what the agent's runs put into the page beside the panel, as `undo` takes out a
+     * fill's, once whatever is being done there now is over.
+     */
+    undoRun: (run: RunPut): Promise<void> => whenFree(() => undoRun(run)),
     /** Stops a run before its next field. */
     stop: () => {
       stopping = true;

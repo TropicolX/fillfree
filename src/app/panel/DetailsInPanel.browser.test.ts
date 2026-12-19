@@ -36,6 +36,7 @@ const agent: AgentPanel = {
   asked: () => undefined,
   show: () => Promise.resolve(false),
   put: () => undefined,
+  tookOut: () => undefined,
 };
 
 /** The side panel beside the world's form, once they've had one filled. */

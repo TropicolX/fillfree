@@ -1,0 +1,114 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import { SidePanel } from '../SidePanel';
+import type { AgentPanel, AgentShown, PutIn } from './agent-panel';
+import { panel, settled, TITLE } from './application-world';
+
+/*
+ * "Undo the fill" once the agent's run is over, in the side panel (DESIGN 7, "The agent's run has
+ * a fill's ways back"): beside a made-up form the run put the profile's three answers into.
+ */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+const PUT: PutIn = {
+  tabId: 7,
+  frame: 'board',
+  address: 'https://jobs.example/harbourline/deck-officer',
+  put: [
+    ['e1', 'Linnea'],
+    ['e2', 'Haverkamp'],
+    ['e3', 'linnea.h@example.com'],
+  ],
+};
+
+/** The agent, its run over at the submit in the form's tab, with what it did kept. */
+function agentOver(done: string[]): AgentPanel {
+  const listeners = new Set<() => void>();
+  let shown: AgentShown = {
+    title: TITLE,
+    tabId: 7,
+    state: {
+      is: 'ended',
+      ending: {
+        why: 'paused',
+        pause: { why: 'ready-to-submit', action: { action: 'click', id: 'e9' } },
+      },
+      lines: [{ id: 'a', icon: 'done', text: 'Filled 3 fields for you', time: '14:02' }],
+    },
+  };
+  let put: PutIn | undefined = PUT;
+  return {
+    shown: () => shown,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    apply: () => undefined,
+    again: () => undefined,
+    carryOn: () => undefined,
+    stop: () => undefined,
+    notAllowed: () => undefined,
+    back: () => {
+      done.push('back');
+      shown = { state: { is: 'ready' }, title: '' };
+      for (const listener of listeners) listener();
+    },
+    asked: () => undefined,
+    show: () => Promise.resolve(false),
+    put: () => put,
+    tookOut: () => {
+      done.push('took out');
+      put = undefined;
+    },
+  };
+}
+
+describe('“Undo the fill” once the agent’s run is over', () => {
+  it('takes out what the run put in, and goes back to the form, which says so', async () => {
+    const made = panel();
+    for (const [at, value] of ['Linnea', 'Haverkamp', 'linnea.h@example.com'].entries()) {
+      const each = made.fields[at];
+      if (each) each.value = value;
+    }
+    const done: string[] = [];
+    const host = document.createElement('div');
+    host.style.width = '380px';
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(SidePanel, {
+          application: made.app,
+          agent: agentOver(done),
+          onAddResume: () => undefined,
+        }),
+      );
+    });
+    await settled();
+    await expect
+      .element(page.getByRole('list', { name: 'The form’s sections' }))
+      .toHaveTextContent('Contact details, doneQuestions, now, 2 left');
+
+    await page.getByRole('button', { name: 'Undo the fill' }).click();
+
+    await expect
+      .element(page.getByText('Took out what fillfree filled.', { exact: false }))
+      .toBeVisible();
+    expect(made.world.emptied.map(([id]) => id)).toEqual(['e3', 'e2', 'e1']);
+    expect(made.fields.map(({ value }) => value)).toEqual(['', '', '', '', '']);
+    expect(done).toEqual(['took out', 'back']);
+    await expect.element(page.getByRole('button', { name: 'Fill it' })).toBeVisible();
+  });
+});

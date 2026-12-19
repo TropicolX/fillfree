@@ -7,7 +7,9 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { LogEntry } from '../../ui/components/ActivityLog';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import { plan } from '../../engine/plan';
 import type { AgentShown } from './agent-panel';
+import { field, PERSON } from './application-world';
 import { AgentView } from './AgentView';
 import { finishLayout, stampOf } from './finish.fixture';
 
@@ -209,6 +211,8 @@ describe('the agent’s run in the side panel', () => {
         line(String(at), `Pressed “Next” on page ${String(at + 1)}`, '14:03'),
       );
       show({ title: TITLE, state: { is: 'ended', ending: { why: 'sent' }, lines } });
+      // Over, the log is folded to its last line: opened, it's taller than the panel.
+      await page.getByRole('button', { name: 'Show all' }).click();
       const back = page.getByRole('button', { name: 'Back to the form' });
       await expect.element(back).toBeVisible();
       expect(document.documentElement.scrollHeight).toBeGreaterThan(window.innerHeight);
@@ -479,5 +483,90 @@ describe('the agent’s run in the side panel', () => {
 
     await expect.element(page.getByRole('button', { name: 'Back to the form' })).toBeVisible();
     expect(page.getByText('One for you').elements()).toHaveLength(0);
+  });
+});
+
+describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', () => {
+  const LINES = [
+    line('a', 'Filled 3 fields for you', '14:02'),
+    line('b', 'Pressed “Next”', '14:03'),
+    line('c', 'Stopped before the submit', '14:05'),
+  ];
+  const AT_SUBMIT = ended({
+    why: 'paused',
+    pause: { why: 'ready-to-submit', action: { action: 'click', id: 'e9' } },
+  });
+  /** The form as the run left it: the profile's three in, and the question still to answer. */
+  const STEPS = plan(
+    [
+      field('e1', 'First name', { value: 'Linnea' }),
+      field('e2', 'Last name', { value: 'Haverkamp' }),
+      field('e3', 'Email', { kind: 'email', value: 'linnea.h@example.com' }),
+      field('e4', 'Why Northwind?', { kind: 'longText' }),
+    ],
+    PERSON,
+  );
+
+  /** The view in a state, with the form as the panel read it and an undo, where given. */
+  function over(shown: AgentShown, undo = true) {
+    const pressed: string[] = [];
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(AgentView, {
+          shown:
+            'lines' in shown.state ? { ...shown, state: { ...shown.state, lines: LINES } } : shown,
+          steps: STEPS,
+          ...(undo ? { onUndo: () => pressed.push('undo') } : {}),
+          onBack: () => pressed.push('back'),
+          onAgain: () => pressed.push('again'),
+          onConnect: () => pressed.push('connect'),
+          onCarryOn: () => pressed.push('carry on'),
+          onAllow: () => pressed.push('allow'),
+          onNoAi: () => pressed.push('no AI'),
+          onShow: () => Promise.resolve(true),
+        }),
+      );
+    });
+    return pressed;
+  }
+  const sections = () => page.getByRole('list', { name: 'The form’s sections' });
+
+  it('shows the sections as it left them, its log folded, and undoes the fill', async () => {
+    const pressed = over(AT_SUBMIT);
+
+    await expect
+      .element(sections())
+      .toHaveTextContent('Contact details, doneQuestions, now, 1 left');
+    // Folded to its last line, the rest a press away.
+    await expect.element(page.getByText('Stopped before the submit')).toBeVisible();
+    await expect.element(page.getByText('Filled 3 fields for you')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Show all' }).click();
+    await expect.element(page.getByText('Filled 3 fields for you')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Undo the fill' }).click();
+    expect(pressed).toEqual(['undo']);
+  });
+
+  it('shows none of it while it works, and no sections while a card asks', async () => {
+    over({ title: TITLE, state: { is: 'working', lines: [] } });
+    expect(sections().query()).toBeNull();
+    expect(page.getByRole('button', { name: 'Undo the fill' }).query()).toBeNull();
+    expect(page.getByRole('button', { name: 'Show all' }).query()).toBeNull();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    over(ended({ why: 'paused', pause: { why: 'bot-check' } }));
+    await expect.element(page.getByText('Done the check on the page?')).toBeVisible();
+    expect(sections().query()).toBeNull();
+    await expect.element(page.getByRole('button', { name: 'Undo the fill' })).toBeVisible();
+  });
+
+  it('offers no undo where nothing went in that can be taken out', async () => {
+    over(AT_SUBMIT, false);
+    await expect.element(sections()).toBeVisible();
+    expect(page.getByRole('button', { name: 'Undo the fill' }).query()).toBeNull();
   });
 });

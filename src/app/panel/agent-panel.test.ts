@@ -3,7 +3,7 @@ import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { Puts } from '../../agent/driver';
 import type { AgentPage } from '../../agent/loop';
 import type { SiteName } from '../../report/report';
-import { agentPanel } from './agent-panel';
+import { agentPanel, lookWhenOver } from './agent-panel';
 import type { AgentServices } from './agent-run';
 
 /* The agent's run as the side panel holds it: one at a time, from the press to back again. */
@@ -355,5 +355,35 @@ describe('the agent’s run in the side panel', () => {
     await expect.poll(() => model.requests.length).toBe(4);
     await expect.poll(() => panel.shown().state.is).toBe('ended');
     expect(panel.put()?.put).toHaveLength(3);
+
+    // Taken out, there's nothing more to take out there.
+    panel.tookOut();
+    expect(panel.put()).toBeUndefined();
+    expect(given[0]?.put).toEqual([]);
+  });
+
+  it('says the tab a run is in, and asks for a look each time one is over', async () => {
+    const panel = agentPanel(
+      servicesFor(
+        [step({ action: 'stop', reason: 'Done.' }), step({ action: 'stop', reason: 'Done.' })],
+        [],
+      ),
+    );
+    let looks = 0;
+    lookWhenOver(panel, () => {
+      looks += 1;
+    });
+
+    panel.apply(7, 'Harbour Pilot');
+    expect(panel.shown()).toMatchObject({ state: { is: 'starting' }, tabId: 7 });
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(looks).toBe(1);
+    // Going back to the form is no run ending.
+    panel.back();
+    expect(looks).toBe(1);
+    panel.apply(8, 'Deck Officer');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(panel.shown().tabId).toBe(8);
+    expect(looks).toBe(2);
   });
 });

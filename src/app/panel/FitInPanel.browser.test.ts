@@ -38,6 +38,7 @@ const agent: AgentPanel = {
   asked: () => undefined,
   show: () => Promise.resolve(false),
   put: () => undefined,
+  tookOut: () => undefined,
 };
 
 /** The side panel, 380px wide, beside a made-up form called `title`, its job's fit `fit`. */

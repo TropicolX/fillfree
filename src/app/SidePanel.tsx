@@ -100,6 +100,20 @@ export function SidePanel({
   useEffect(() => application.start(), [application]);
   const filling = seen.is === 'application' && seen.run.state === 'filling';
   const working = applying.state.is === 'starting' || applying.state.is === 'working';
+  // Once the agent's run is over, its form as the panel looks at it now, and the way to take out
+  // what its runs put in, where the panel looks at the run's tab and frame (DESIGN 7, "The agent's
+  // run has a fill's ways back"). Taken out, the form's view says how that went.
+  const onRunsTab = seen.is === 'application' && seen.tabId === applying.tabId;
+  const runPut = agent?.put();
+  const undoRun =
+    runPut !== undefined && onRunsTab && seen.frame === runPut.frame
+      ? () => {
+          void application.undoRun(runPut).then(() => {
+            agent?.tookOut();
+            agent?.back();
+          });
+        }
+      : undefined;
   // The job on a page fillfree reads by itself, to save, but not while anything fills it: after a
   // run, whether it's kept is looked up again, as filling keeps its application.
   const saved = useSaveJob(
@@ -237,6 +251,8 @@ export function SidePanel({
         {agent !== undefined && applying.state.is !== 'ready' && (
           <AgentView
             shown={applying}
+            {...(onRunsTab ? { steps: seen.steps } : {})}
+            {...(undoRun === undefined ? {} : { onUndo: undoRun })}
             onBack={agent.back}
             onAgain={agent.again}
             onConnect={onConnectAi}

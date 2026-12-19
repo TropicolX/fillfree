@@ -249,7 +249,18 @@ for (const scheme of SCHEMES) {
     await expect(runStatus(panel)).toHaveText(
       'Ready to submit. Check it, then submit it yourself.',
     );
+    // Once over, the form as the run left it, looked at again, with the way to take it back.
+    await expect(panel.getByRole('list', { name: 'The form’s sections' })).toBeVisible();
     await shoot(panel, scheme, 'agent-ready-to-submit');
+
+    // Taken out, the form's view says how that went, ready to fill again: here, as after a fill,
+    // with the board's lists it can't empty named.
+    await panel.getByRole('button', { name: 'Undo the fill' }).click();
+    await expect(panel.getByRole('button', { name: 'Fill it' })).toBeVisible();
+    await expect(
+      panel.getByText(/^fillfree couldn’t take out what it filled in for/),
+    ).toBeVisible();
+    await shoot(panel, scheme, 'agent-undone');
   });
 
   test.describe(() => {

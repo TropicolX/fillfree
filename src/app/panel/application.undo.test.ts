@@ -167,3 +167,59 @@ describe('undoing a fill from the side panel', () => {
     expect(made.app.seen()).toEqual({ is: 'elsewhere' });
   });
 });
+
+describe('undoing the agent’s run from the side panel', () => {
+  /** What its runs put into the form, in order, as the agent panel keeps it (`put`). */
+  const RUN = {
+    tabId: 7,
+    frame: 'board',
+    put: [
+      ['e1', 'Linnea'],
+      ['e2', 'Haverkamp'],
+      ['e3', 'linnea.h@example.com'],
+    ],
+  } as const;
+
+  /** The panel beside the form as the agent's run left it, looked at again once it was over. */
+  async function afterRun() {
+    const made = await opened(FORM());
+    for (const [at, value] of ['Linnea', 'Haverkamp', 'linnea.h@example.com'].entries()) {
+      const each = made.fields[at];
+      if (each) each.value = value;
+    }
+    await made.app.again();
+    return made;
+  }
+
+  it('takes out what its runs put in, the last first, but what they changed since', async () => {
+    const { app, world, fields } = await afterRun();
+    const last = fields.find(({ id }) => id === 'e2');
+    if (last) last.value = 'Haverkamp-Lund';
+
+    await app.undoRun(RUN);
+
+    expect(world.emptied.map(([id]) => id)).toEqual(['e3', 'e2', 'e1']);
+    expect(fields.map(({ value }) => value)).toEqual(['', 'Haverkamp-Lund', '', '']);
+    // Looked at afresh, as after a fill's undo: ready to fill again, the undo said.
+    expect(application(app.seen())).toMatchObject({
+      run: { state: 'ready' },
+      undoable: false,
+      undone: [],
+    });
+  });
+
+  it('takes out nothing where the panel looks at another tab or frame', async () => {
+    const { app, world, fields } = await afterRun();
+
+    await app.undoRun({ ...RUN, tabId: 8 });
+    await app.undoRun({ ...RUN, frame: 'cookies' });
+
+    expect(world.emptied).toEqual([]);
+    expect(fields.map(({ value }) => value)).toEqual([
+      'Linnea',
+      'Haverkamp',
+      'linnea.h@example.com',
+      '',
+    ]);
+  });
+});
