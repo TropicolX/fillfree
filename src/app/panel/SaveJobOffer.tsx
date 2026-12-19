@@ -63,7 +63,7 @@ function Kept({ job, named, focus }: { job: KeptJob; named: boolean; focus: bool
   return (
     <p role="status" ref={line} tabIndex={-1} className={styles['kept']}>
       {named && job.title !== '' ? `${keptAt(job)}: ${nameOf(job)}.` : keptAt(job)}
-      <OpenIt id={job.id} />
+      <OpenIt id={job.id} inLine />
     </p>
   );
 }

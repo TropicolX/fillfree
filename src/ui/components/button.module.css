@@ -159,6 +159,13 @@
   font: var(--type-link);
 }
 
+/* A link that ends a line of words ("In your applications, at Saved", then "Open it") is in the
+   line's size, so the two read as one line; the row sets them on one baseline. */
+.link.inLine {
+  font-size: inherit;
+  line-height: inherit;
+}
+
 /*
  * A link has no fill, so the veil the other buttons lay over theirs would draw a grey pill behind
  * its words. It answers with its words instead: on hover, on press and while the menu it opens is
