@@ -7,6 +7,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { SidePanel } from '../SidePanel';
 import type { AgentPanel, AgentShown, PutIn } from './agent-panel';
+import type { Application } from './application';
 import { panel, settled, TITLE } from './application-world';
 
 /*
@@ -75,28 +76,36 @@ function agentOver(done: string[]): AgentPanel {
   };
 }
 
+type Made = ReturnType<typeof panel>;
+
+/** The side panel beside the form the run filled, its run over; `swap` changes the application. */
+async function besideRun(swap: (made: Made) => Application = (made) => made.app) {
+  const made = panel();
+  for (const [at, value] of ['Linnea', 'Haverkamp', 'linnea.h@example.com'].entries()) {
+    const each = made.fields[at];
+    if (each) each.value = value;
+  }
+  const done: string[] = [];
+  const host = document.createElement('div');
+  host.style.width = '380px';
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(SidePanel, {
+        application: swap(made),
+        agent: agentOver(done),
+        onAddResume: () => undefined,
+      }),
+    );
+  });
+  await settled();
+  return { made, done };
+}
+
 describe('“Undo the fill” once the agent’s run is over', () => {
   it('takes out what the run put in, and goes back to the form, which says so', async () => {
-    const made = panel();
-    for (const [at, value] of ['Linnea', 'Haverkamp', 'linnea.h@example.com'].entries()) {
-      const each = made.fields[at];
-      if (each) each.value = value;
-    }
-    const done: string[] = [];
-    const host = document.createElement('div');
-    host.style.width = '380px';
-    document.body.append(host);
-    root = createRoot(host);
-    flushSync(() => {
-      root?.render(
-        createElement(SidePanel, {
-          application: made.app,
-          agent: agentOver(done),
-          onAddResume: () => undefined,
-        }),
-      );
-    });
-    await settled();
+    const { made, done } = await besideRun();
     await expect
       .element(page.getByRole('list', { name: 'The form’s sections' }))
       .toHaveTextContent('Contact details, doneQuestions, now, 2 left');
@@ -110,5 +119,20 @@ describe('“Undo the fill” once the agent’s run is over', () => {
     expect(made.fields.map(({ value }) => value)).toEqual(['', '', '', '', '']);
     expect(done).toEqual(['took out', 'back']);
     await expect.element(page.getByRole('button', { name: 'Fill it' })).toBeVisible();
+  });
+
+  it('keeps what the run put in, and its view, where the undo couldn’t be done', async () => {
+    // As where the page went from under it while the undo waited its turn.
+    const { made, done } = await besideRun((each) => ({
+      ...each.app,
+      undoRun: () => Promise.resolve(false),
+    }));
+
+    await page.getByRole('button', { name: 'Undo the fill' }).click();
+    await settled();
+
+    expect(done).toEqual([]);
+    expect(made.world.emptied).toEqual([]);
+    await expect.element(page.getByRole('button', { name: 'Undo the fill' })).toBeVisible();
   });
 });

@@ -108,7 +108,9 @@ export function SidePanel({
   const undoRun =
     runPut !== undefined && onRunsTab && seen.frame === runPut.frame
       ? () => {
-          void application.undoRun(runPut).then(() => {
+          // Where it couldn't be done after all, what the runs put in is kept, to undo again.
+          void application.undoRun(runPut).then((took) => {
+            if (!took) return;
             agent?.tookOut();
             agent?.back();
           });

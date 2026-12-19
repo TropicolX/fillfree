@@ -29,7 +29,9 @@ test('moves through every step of an application, says each as it goes, and tell
 
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(steps.locator('[aria-current="step"]')).toHaveText('Review');
-  // Each step pressed on from is a line of the live log, after what code filled there.
+  // Each step pressed on from is a line of the log, after what code filled there: folded once
+  // it's over, and opened.
+  await panel.getByRole('button', { name: /^Show all/ }).click();
   await expect(panel.getByText('Pressed “Save and Continue”')).toHaveCount(4);
   await expect(panel.getByText(/^Filled \d+ fields? for you$/).first()).toBeVisible();
   const saw = await siteSaw(job);

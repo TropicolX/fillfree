@@ -9,11 +9,11 @@ import { askedBy } from './run-words';
  * What couldn't be taken out is said by its question, to be changed on the page.
  */
 export const undoing = (desk: Desk) =>
-  async function undo(): Promise<void> {
+  async function undo(): Promise<boolean> {
     const before = desk.seen();
-    if (before.is !== 'application' || desk.busy() || desk.put.length === 0) return;
+    if (before.is !== 'application' || desk.busy() || desk.put.length === 0) return false;
     const { empty } = desk.formIn(before.tabId, before.frame);
-    if (empty === undefined) return;
+    if (empty === undefined) return false;
     const stuck: string[] = [];
     /** A field still holds what fillfree put in: said by its question, in the form's order. */
     const stillIn = (id: string) => {
@@ -42,6 +42,7 @@ export const undoing = (desk: Desk) =>
     // Asked afresh: the look has put something new on show.
     const after = desk.seen();
     if (after.is === 'application') desk.show({ ...after, undone: stuck });
+    return true;
   };
 
 /** What the agent's runs put into a tab's page, as the side panel keeps it (`PutIn`). */
@@ -54,12 +55,18 @@ export interface RunPut {
 /**
  * Takes out what the agent's runs put into the page (DESIGN 7, "The agent's run has a fill's ways
  * back") as `undo` takes out a fill's: given to it as this visit's, where the panel looks at that
- * tab's form, and nothing where it looks at another.
+ * tab's form. Says whether it was: not where the panel looks at another or the undo can't start,
+ * and then what this visit's fill put in is left to its own undo.
  */
-export const undoingRun = (desk: Desk, undo: () => Promise<void>) =>
-  async function undoRun(run: RunPut): Promise<void> {
+export const undoingRun = (desk: Desk, undo: () => Promise<boolean>) =>
+  async function undoRun(run: RunPut): Promise<boolean> {
     const seen = desk.seen();
-    if (seen.is !== 'application' || seen.tabId !== run.tabId || seen.frame !== run.frame) return;
+    if (seen.is !== 'application' || seen.tabId !== run.tabId || seen.frame !== run.frame) {
+      return false;
+    }
+    const before = desk.put;
     desk.put = run.put.map(([id, was]) => [id, was]);
-    await undo();
+    const took = await undo();
+    if (!took) desk.put = before;
+    return took;
   };

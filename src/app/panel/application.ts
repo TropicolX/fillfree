@@ -751,9 +751,15 @@ export function createApplication({
     undo: (): Promise<void> => whenFree(undo),
     /**
      * Takes out what the agent's runs put into the page beside the panel, as `undo` takes out a
-     * fill's, once whatever is being done there now is over.
+     * fill's, once whatever is being done there now is over. Says whether it was done.
      */
-    undoRun: (run: RunPut): Promise<void> => whenFree(() => undoRun(run)),
+    undoRun: async (run: RunPut): Promise<boolean> => {
+      let took = false;
+      await whenFree(async () => {
+        took = await undoRun(run);
+      });
+      return took;
+    },
     /** Stops a run before its next field. */
     stop: () => {
       stopping = true;

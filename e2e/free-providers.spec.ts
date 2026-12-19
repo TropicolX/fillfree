@@ -101,7 +101,8 @@ test('a free AI used up for the day gives way to the next free one mid-run, the 
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
   // The log's line for the move, with when OpenRouter comes back on the person's clock, as the
-  // browser has it, on its own line under it.
+  // browser has it, on its own line under it: the log folded once it's over, and opened.
+  await panel.getByRole('button', { name: /^Show all/ }).click();
   const locale = await panel.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().locale);
   await expect(moved(panel)).toContainText(
     `Using your Gemini key The free AI with OpenRouter is used up until ${clockTime(back, locale)}`,

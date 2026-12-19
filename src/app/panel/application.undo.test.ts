@@ -196,7 +196,7 @@ describe('undoing the agent’s run from the side panel', () => {
     const last = fields.find(({ id }) => id === 'e2');
     if (last) last.value = 'Haverkamp-Lund';
 
-    await app.undoRun(RUN);
+    expect(await app.undoRun(RUN)).toBe(true);
 
     expect(world.emptied.map(([id]) => id)).toEqual(['e3', 'e2', 'e1']);
     expect(fields.map(({ value }) => value)).toEqual(['', 'Haverkamp-Lund', '', '']);
@@ -211,8 +211,8 @@ describe('undoing the agent’s run from the side panel', () => {
   it('takes out nothing where the panel looks at another tab or frame', async () => {
     const { app, world, fields } = await afterRun();
 
-    await app.undoRun({ ...RUN, tabId: 8 });
-    await app.undoRun({ ...RUN, frame: 'cookies' });
+    expect(await app.undoRun({ ...RUN, tabId: 8 })).toBe(false);
+    expect(await app.undoRun({ ...RUN, frame: 'cookies' })).toBe(false);
 
     expect(world.emptied).toEqual([]);
     expect(fields.map(({ value }) => value)).toEqual([
@@ -221,5 +221,15 @@ describe('undoing the agent’s run from the side panel', () => {
       'linnea.h@example.com',
       '',
     ]);
+  });
+
+  it('leaves a fill’s own undo to it where a run’s undo did nothing', async () => {
+    const { app, world } = await filled();
+
+    expect(await app.undoRun({ ...RUN, put: [] })).toBe(false);
+    expect(world.emptied).toEqual([]);
+
+    await app.undo();
+    expect(world.emptied.map(([id]) => id)).toEqual(['e3', 'e2', 'e1']);
   });
 });

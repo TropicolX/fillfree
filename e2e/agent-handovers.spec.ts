@@ -117,7 +117,9 @@ test('hands an application over at its submit where a question it never guesses 
   expect((await siteSaw(job)).submissions).toBe(0);
   expect(openRouter.seen.agentRequests).toHaveLength(2);
 
-  // The rings go with the card.
+  // Back to the form as the run left it, looked at again once it was over: nothing more for
+  // fillfree, and what's left for the person ringed, as after a fill.
   await panel.getByRole('button', { name: 'Back to the form' }).click();
-  await expect.poll(() => ringed(job)).toBe(false);
+  await expect(panel.getByText('Nothing here fillfree can fill. 4 left for you.')).toBeVisible();
+  await expect.poll(() => ringed(job)).toBe(true);
 });
