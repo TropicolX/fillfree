@@ -41,6 +41,35 @@ export function payWords({ currency, min, max, per }: Pay): string {
   return `${amount(min ?? max ?? 0, currency)} ${span}`;
 }
 
+/**
+ * Amounts short, as a row says them: thousands and millions as K and M ("NOK 620K"); under a
+ * thousand, as money is written ("CA$52.50", "US$30"), not "CA$52.5".
+ */
+const short = (currency: string, largest: number) =>
+  new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'symbol',
+    ...(largest < 1_000
+      ? { trailingZeroDisplay: 'stripIfInteger' }
+      : { notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 }),
+  });
+
+/**
+ * What a job pays, short, for its row (DESIGN 7, "Pay and when it was posted"): "NOK 620–710K a
+ * year", "From £38K a year", "Up to US$30 an hour". The pane says it in full (`payWords`).
+ */
+export function payShort({ currency, min, max, per }: Pay): string {
+  const span = PER[per];
+  const amounts = short(currency, Math.max(min ?? 0, max ?? 0));
+  if (min !== undefined && max !== undefined && min !== max) {
+    return `${amounts.formatRange(min, max)} ${span}`;
+  }
+  if (min !== undefined && max === undefined) return `From ${amounts.format(min)} ${span}`;
+  if (min === undefined && max !== undefined) return `Up to ${amounts.format(max)} ${span}`;
+  return `${amounts.format(min ?? max ?? 0)} ${span}`;
+}
+
 /** "1 week", "3 weeks". */
 const counted = (count: number, unit: string) =>
   `${String(count)} ${unit}${count === 1 ? '' : 's'}`;

@@ -635,9 +635,9 @@ describe('the Jobs page’s search', () => {
     ]);
   };
 
-  /** The titles the list shows, in order. */
+  /** The titles the list shows, in order: each row's line with its link. */
   const titles = () =>
-    [...document.querySelectorAll('ol[aria-label="Jobs"] li p:first-child')].map(
+    [...document.querySelectorAll('ol[aria-label="Jobs"] li p:has(> a)')].map(
       (title) => title.textContent,
     );
   const said = () => document.querySelector('[role="status"]')?.textContent;
@@ -1703,6 +1703,32 @@ describe('the feed’s rows', () => {
     expect(ferries.element().closest('[aria-hidden="true"]')).not.toBeNull();
     expect(getComputedStyle(ferries.element()).backgroundColor).toBe(token('--upcoming-segment'));
     expect(getComputedStyle(ferries.element()).color).toBe(token('--accent'));
+  });
+
+  it('ends a row with its pay and age, but only where the list is wide', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const pay = { currency: 'NOK', min: 620_000, max: 710_000, per: 'year' } as const;
+    await page.viewport(1_280, 900);
+    try {
+      show(() =>
+        Promise.resolve([job(1, 300, { pay, postedAt: Date.now() - 3 * DAY }), job(2, 200)]),
+      );
+      // Chromium writes the thousands "k", Node "K".
+      const amount = rows()
+        .first()
+        .getByText(/^NOK\u00a0620\u2013710k a year$/i);
+      const posted = rows().first().getByText('Posted 3 days ago', { exact: true });
+      await expect.element(amount).toBeVisible();
+      await expect.element(posted).toBeVisible();
+      expect(getComputedStyle(amount.element()).color).toBe(token('--panel-text'));
+      expect(getComputedStyle(posted.element()).color).toBe(token('--panel-muted'));
+      // A job that says neither has nothing there.
+      expect(rows().nth(1).element().textContent).not.toMatch(/Posted|a year/);
+    } finally {
+      await page.viewport(414, 896);
+    }
+    // Narrow, the company and title keep the room.
+    await expect.element(rows().first().getByText('Posted 3 days ago')).not.toBeVisible();
   });
 
   it('has one quiet button, “Apply”, and “Add to queue” only while the pointer or the keyboard is on its row', async () => {
