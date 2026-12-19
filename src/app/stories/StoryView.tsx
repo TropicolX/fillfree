@@ -232,50 +232,54 @@ function Parts({
   const facts = story.facts.filter(({ confirmed }) => confirmed);
   const words = story.words.trim();
   return (
-    <>
-      <Part title="In your words">
-        {words === '' ? (
-          <p className={styles['none']}>Not told yet.</p>
-        ) : (
-          <p className={styles['words']}>{words}</p>
-        )}
-      </Part>
-      <Part title="Facts">
-        {facts.length === 0 ? (
-          <p className={styles['none']}>None yet.</p>
-        ) : (
-          <ul className={styles['facts']}>
-            {facts.map(({ id, text }) => (
-              <li key={id}>{text}</li>
-            ))}
-          </ul>
-        )}
-      </Part>
-      {story.taps.length > 0 && (
-        <Part title="How it ended">
-          <p className={styles['words']}>{story.taps.join(', ')}</p>
+    <div className={styles['parts']}>
+      <div className={styles['partsMain']}>
+        <Part title="In your words">
+          {words === '' ? (
+            <p className={styles['none']}>Not told yet.</p>
+          ) : (
+            <p className={styles['words']}>{words}</p>
+          )}
         </Part>
-      )}
-      <StoryPeople story={story} known={known} changes={changes} />
-      <StoryThemes story={story} changes={changes} />
-      <StoryPrivate story={story} changes={changes} />
-      <StoryFigures story={story} changes={changes} />
-      <Part title="Used in">
-        <Uses uses={story.uses} applications={applications} />
-      </Part>
-      {onMerge !== undefined && (
-        <Part title="Told it twice?">
-          <div className={styles['told']}>
-            <p className={styles['note']}>
-              Merge another story into this one, so an answer can draw on both.
-            </p>
-            <Button variant="secondary" ref={mergeButton} onPress={onMerge}>
-              Merge another story
-            </Button>
-          </div>
+        <Part title="Facts">
+          {facts.length === 0 ? (
+            <p className={styles['none']}>None yet.</p>
+          ) : (
+            <ul className={styles['facts']}>
+              {facts.map(({ id, text }) => (
+                <li key={id}>{text}</li>
+              ))}
+            </ul>
+          )}
         </Part>
-      )}
-    </>
+        {story.taps.length > 0 && (
+          <Part title="How it ended">
+            <p className={styles['words']}>{story.taps.join(', ')}</p>
+          </Part>
+        )}
+        <StoryThemes story={story} changes={changes} />
+      </div>
+      <div className={styles['partsSide']}>
+        <StoryPeople story={story} known={known} changes={changes} />
+        <StoryPrivate story={story} changes={changes} />
+        <StoryFigures story={story} changes={changes} />
+        <Part title="Used in">
+          <Uses uses={story.uses} applications={applications} />
+        </Part>
+        {onMerge !== undefined && (
+          <Part title="Told it twice?">
+            <div className={styles['told']}>
+              <p className={styles['note']}>
+                Merge another story into this one, so an answer can draw on both.
+              </p>
+              <Button variant="secondary" ref={mergeButton} onPress={onMerge}>
+                Merge another story
+              </Button>
+            </div>
+          </Part>
+        )}
+      </div>
+    </div>
   );
 }
 
