@@ -5,8 +5,8 @@ import { detailsIn } from './details';
 import type { Proposed as Row } from './proposed';
 import styles from './application.module.css';
 
-/** Under a value fillfree shows for review. */
-const UNSURE = 'fillfree isn’t sure of this. Check it once it’s in.';
+/** Under a value fillfree shows for review, here and on Profiles' form. */
+export const UNSURE = 'fillfree isn’t sure of this. Check it once it’s in.';
 
 /**
  * A value as a person reads it: a date written as one ("2027-03-01") in words, as their browser's

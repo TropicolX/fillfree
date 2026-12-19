@@ -216,6 +216,33 @@ describe('the rail’s look', () => {
     }
   });
 
+  it('ends a page on its own panel under its last line, not at the window’s foot', async () => {
+    await page.viewport(1280, 900);
+    try {
+      location.hash = '#/report';
+      const short: ReactNode = createElement('div', { style: { height: '200px' } });
+      const pages = Object.fromEntries(ROUTES.map((each) => [each, short])) as Record<
+        Route,
+        ReactNode
+      >;
+      const host = document.createElement('div');
+      document.body.append(host);
+      root = createRoot(host);
+      flushSync(() => {
+        root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+      });
+      const panel = page.getByRole('main').element();
+      const last = panel.lastElementChild?.getBoundingClientRect().bottom ?? 0;
+      const style = getComputedStyle(panel);
+      const foot =
+        Number.parseFloat(style.paddingBottom) + Number.parseFloat(style.borderBottomWidth);
+      expect(panel.getBoundingClientRect().bottom).toBeCloseTo(last + foot, 0);
+      expect(panel.getBoundingClientRect().bottom).toBeLessThan(600);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('marks the page it’s on with a short bar in the accent at its chip’s start, and no other', async () => {
     show(counting(0).fresh, 'applications');
     const current = link('Applications');

@@ -1,0 +1,87 @@
+/* The profile as a form gets it: a heading and its line, then a form's first fields on a sheet,
+   each its label over its box, as a form draws them, no wider than a form's column. Where it's
+   shown is the page's to say. */
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--measure-lead);
+}
+
+.heading {
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.line {
+  margin: 0 0 var(--space-2);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-6);
+  border: var(--border-hairline) solid var(--card-edge);
+  border-radius: var(--radius-input);
+  background: var(--panel);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* A value as its box would hold it, on one line, cut with "…" where it's longer. */
+.value,
+.empty {
+  overflow: hidden;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-control) solid var(--input-border);
+  border-radius: var(--radius-input);
+  font: var(--type-body);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.value {
+  color: var(--panel-text);
+}
+
+.empty {
+  border-style: dashed;
+  color: var(--panel-muted);
+}
+
+/* A value fillfree isn't sure of: on the highlighter, as the side panel's "What goes in" has it. */
+.doubt {
+  position: relative;
+  z-index: 0;
+  color: var(--on-highlighter);
+}
+
+.doubt::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--space-0-5) * -1) calc(var(--space-1) * -1);
+  border-radius: var(--radius-mark);
+  background: var(--highlighter);
+  content: '';
+}
+
+.why {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
