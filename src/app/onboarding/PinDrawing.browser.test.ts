@@ -9,9 +9,9 @@ import { PinDrawing } from './PinDrawing';
 import type { Browser } from './pin-words';
 
 /*
- * The toolbar drawn on "pin it", on its own: before fillfree is pinned, the browser's extensions
- * menu drawn open with fillfree's row, and the control that pins it in that browser marked, as its
- * step 2 names it.
+ * The corner of a browser drawn on "pin it", on its own: before fillfree is pinned, the browser's
+ * extensions menu drawn open with fillfree's row, and the control that pins it in that browser
+ * marked, as its step 2 names it.
  */
 
 let root: Root | undefined;
@@ -43,6 +43,16 @@ function show(browser: Browser, pinned = false) {
   });
   return host;
 }
+
+/** Pins fillfree in the drawing shown, as the step does on the visit it happens. */
+function pin() {
+  flushSync(() => {
+    root?.render(createElement(PinDrawing, { pinned: true, landing: true, browser: 'chrome' }));
+  });
+}
+
+/** The drawing's toolbar, 96px, and its edges, 1px each: all there is of it once pinned. */
+const TOOLBAR_ALONE = 98;
 
 describe('the drawing on "pin it"', () => {
   for (const [browser, control] of [
@@ -91,20 +101,69 @@ describe('the drawing on "pin it"', () => {
     expect(show('chrome', true).querySelector('[data-menu]')).toBeNull();
   });
 
-  it('draws fillfree’s own mark wherever its icon shows: the tab, the menu and the toolbar', () => {
+  it('draws the toolbar’s corner close up: no tab, no way back, no page under the menu', () => {
+    const drawing = show('chrome').firstElementChild ?? document.body;
+    expect(drawing.textContent).not.toContain('fillfree setup');
+    // The toolbar starts with its address bar, running in from the faded edge.
+    const frame = drawing.firstElementChild ?? document.body;
+    const toolbar = frame.firstElementChild ?? document.body;
+    expect(toolbar.firstElementChild?.tagName).toBe('SPAN');
+    expect(toolbar.getBoundingClientRect().height).toBe(96);
+    expect(getComputedStyle(frame).maskImage).toContain('linear-gradient');
+    // The menu hangs from it over the page's own ground, with room under it for its shadow only.
+    expect(frame.getBoundingClientRect().height).toBe(TOOLBAR_ALONE);
+    const menu = drawing.querySelector('[data-menu]')?.getBoundingClientRect() ?? new DOMRect();
+    expect(drawing.getBoundingClientRect().bottom - menu.bottom).toBeLessThanOrEqual(33);
+  });
+
+  it('draws the toolbar alone once pinned, the menu’s room shut', () => {
+    const drawing = show('chrome', true).firstElementChild ?? document.body;
+    expect(drawing.getBoundingClientRect().height).toBe(TOOLBAR_ALONE);
+  });
+
+  it('closes the menu’s room as the menu fades, on the visit it’s pinned', async () => {
+    await withMotion();
+    const drawing = show('chrome').firstElementChild ?? document.body;
+    expect(drawing.getBoundingClientRect().height).toBeGreaterThan(TOOLBAR_ALONE + 100);
+    pin();
+    const closing = drawing
+      .getAnimations({ subtree: true })
+      .filter((each) => each instanceof CSSTransition);
+    expect(
+      closing.map((each) => [each.transitionProperty, each.effect?.getTiming().duration]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['grid-template-rows', 200],
+        ['opacity', 120],
+      ]),
+    );
+    await Promise.all(closing.map((each) => each.finished));
+    expect(drawing.getBoundingClientRect().height).toBe(TOOLBAR_ALONE);
+  });
+
+  it('shuts the menu’s room at once with reduced motion', () => {
+    const drawing = show('chrome').firstElementChild ?? document.body;
+    pin();
+    expect(drawing.getBoundingClientRect().height).toBe(TOOLBAR_ALONE);
+  });
+
+  it('draws fillfree’s own mark wherever its icon shows: the menu and the toolbar', () => {
     // The person looks for this icon in their real menu, so the drawing never shows a plain
     // square for it.
     const before = show('chrome');
     const icons = [...before.querySelectorAll('[data-app]')];
-    expect(icons).toHaveLength(2);
+    expect(icons).toHaveLength(1);
     for (const icon of icons) {
       expect(icon.querySelector('svg rect')).not.toBeNull();
       const { width, height } = icon.getBoundingClientRect();
-      expect([width, height]).toEqual([16, 16]);
+      expect([width, height]).toEqual([24, 24]);
     }
     root?.unmount();
     document.body.replaceChildren();
-    // Pinned: the tab's, and the toolbar's at full size.
-    expect(show('chrome', true).querySelectorAll('[data-app] svg rect').length).toBeGreaterThan(0);
+    // Pinned: the toolbar's, at the drawing's scale.
+    const button = show('chrome', true).querySelector('[data-app]');
+    expect(button?.querySelector('svg rect')).not.toBeNull();
+    const { width, height } = button?.getBoundingClientRect() ?? new DOMRect();
+    expect([width, height]).toEqual([44, 44]);
   });
 });

@@ -102,7 +102,7 @@
 
   /* Elevation. */
   --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
-  --pin-frame: var(--canvas); /* added: the drawn browser's tab strip, address and pressed button */
+  --pin-frame: var(--canvas); /* added: the drawn browser's address bar and pressed button */
   --pin-menu: #ffffff; /* added: the extensions menu drawn on "pin it", the panel's white */
   --pin-menu-edge: var(--card-edge); /* added */
   --pin-menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu drawn small, on "pin it" */
@@ -159,6 +159,8 @@
   --type-button: 600 14px / normal var(--font-text);
   --type-small: 400 13px / normal var(--font-text);
   --type-small-strong: 600 13px / normal var(--font-text);
+  --type-pin-menu-title: 600 18px / normal var(--font-text); /* added: "Extensions", at 1.5 times */
+  --type-pin-menu-row: 400 19px / normal var(--font-text); /* added: the menu row, at 1.5 times */
   --type-small-wrap: 400 13px / 1.65 var(--font-text); /* added: a ready row's answer, room for its highlighter line by line */
   --type-label: 600 12px / normal var(--font-text);
   --type-field-label: 600 13px / normal var(--font-text);
@@ -277,28 +279,26 @@
   --logo-tile-size: 30px;
   --logo-mark-lg: 40px;
   --logo-mark-sm: 24px;
-  --logo-mark-favicon: 13px; /* added: the mark on a 16px tile, in the 30px tile's proportions */
+  --logo-mark-favicon: 20px; /* added: the mark on a 24px tile, in the 30px tile's proportions */
 
-  /* The toolbar drawn on "pin it" (added), as the onboarding reference draws it. */
+  /* The corner of a browser drawn on "pin it" (added), at one and a half times a toolbar's size. */
   --pin-window-max: 820px;
-  --pin-tabs: 44px;
-  --pin-tab-height: 34px;
-  --pin-tab-width: 230px;
-  --pin-toolbar: 64px;
-  --pin-address: 36px;
-  --pin-slot: 40px;
-  --pin-page: 96px;
-  --pin-icon: 20px;
-  --pin-puzzle: 22px;
-  --pin-avatar: 28px;
-  --pin-favicon: 16px;
-  --pin-badge: 20px;
-  --pin-badge-check: 11px;
-  --pin-badge-offset: -7px;
-  --pin-ring: 3px;
-  --pin-menu-width: 232px;
-  --pin-control: 28px;
-  --pin-control-icon: 16px;
+  --pin-toolbar: 96px;
+  --pin-address: 52px;
+  --pin-slot: 60px;
+  --pin-puzzle: 32px;
+  --pin-avatar: 40px;
+  --pin-favicon: 24px;
+  --pin-app-tile: 44px; /* added: fillfree's button, the 30px tile drawn at the drawing's scale */
+  --pin-app-mark: 35px; /* added: its mark, in the 30px tile's proportions */
+  --pin-app-radius: 13px; /* added: its corners, in the same proportions */
+  --pin-badge: 28px;
+  --pin-badge-check: 16px;
+  --pin-badge-offset: -10px;
+  --pin-ring: 4px;
+  --pin-menu-width: 340px;
+  --pin-control: 42px;
+  --pin-control-icon: 24px;
   --icon-log: 14px;
 
   /* Centres a log icon on the first line of its text. */
@@ -353,7 +353,7 @@
   --radius-mark: 7px; /* added: what fillfree doubts, on the highlighter, on the profile step */
   --radius-window: 18px; /* added: the browser window drawn on "pin it" */
   --radius-tab: 12px; /* added: its tab */
-  --radius-favicon: 5px; /* added: its tab's icon */
+  --radius-favicon: 7px; /* added: its menu's icon, at the drawing's scale */
   --border-hairline: 1px;
   --border-control: 1.5px;
   --border-fill-ring: 2px; /* added: the ring round the field fillfree is filling (DESIGN 7) */

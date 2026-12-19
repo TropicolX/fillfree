@@ -1,62 +1,42 @@
-/* The toolbar drawn on "pin it", as the onboarding reference draws it: a window with one tab, its
-   toolbar, and the top of a page. Every value comes from tokens.css. */
+/* The corner of a browser drawn on "pin it", close up: the toolbar's right end and the extensions
+   menu, at one and a half times a toolbar's size. Every value comes from tokens.css. */
 
-.window {
-  box-sizing: border-box;
+/* The column's width: the toolbar, and the menu hanging from it over the page's ground. */
+.drawing {
+  /* From the toolbar's right edge to its puzzle piece's left, where the menu's right edge is. */
+  --puzzle-inset: calc(var(--space-7) + var(--pin-avatar) + var(--space-5));
+
   width: 100%;
   max-width: var(--pin-window-max);
+}
+
+/*
+ * The toolbar, its left edge fading into the ground, so it reads as a crop of the person's own
+ * browser. The fade ends at 40% of the width, or before fillfree's place where that's nearer.
+ */
+.window {
+  --buttons-reach: calc(var(--puzzle-inset) + 2 * var(--pin-slot) + 2 * var(--space-5));
+
+  box-sizing: border-box;
   overflow: hidden;
   border: var(--border-hairline) solid var(--card-edge);
   border-radius: var(--radius-window);
   background: var(--panel);
-}
-
-.tabs {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-end;
-  box-sizing: border-box;
-  height: var(--pin-tabs);
-  padding: 0 var(--space-3-5);
-  border-bottom: var(--border-hairline) solid var(--card-edge);
-  background: var(--pin-frame);
-}
-
-.tab {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  box-sizing: border-box;
-  width: var(--pin-tab-width);
-  max-width: 60%;
-  height: var(--pin-tab-height);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-tab) var(--radius-tab) 0 0;
-  background: var(--panel);
-  color: var(--panel-muted);
-  font: var(--type-small);
-  white-space: nowrap;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentcolor min(40%, 100% - var(--buttons-reach))
+  );
 }
 
 .toolbar {
   display: flex;
-  gap: var(--space-3-5);
+  gap: var(--space-5);
   align-items: center;
   box-sizing: border-box;
   height: var(--pin-toolbar);
-  padding: 0 var(--space-4-5);
+  padding: 0 var(--space-7) 0 0;
   color: var(--panel-muted);
-}
-
-.icon {
-  flex: none;
-  width: var(--pin-icon);
-  height: var(--pin-icon);
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .address {
@@ -67,8 +47,13 @@
   background: var(--pin-frame);
 }
 
-/* Where fillfree's button goes, right of the address, left of the extensions menu. */
+/* Where fillfree's button goes, right of the address, left of the extensions menu: its icon at
+   the drawing's scale. */
 .slot {
+  --logo-tile-size: var(--pin-app-tile);
+  --logo-mark-sm: var(--pin-app-mark);
+  --radius-tile: var(--pin-app-radius);
+
   position: relative;
   display: flex;
   flex: none;
@@ -144,42 +129,72 @@
   background: var(--upcoming-segment);
 }
 
-.page {
-  position: relative;
-  height: var(--pin-page);
-  border-top: var(--border-hairline) solid var(--card-edge);
+/*
+ * Under the toolbar, only the menu's room: the menu and a margin for its shadow, on the page's
+ * ground. Pinned, the room is shut; on the visit it's pinned, it closes as the glides do while the
+ * menu fades.
+ */
+.room {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.room[data-shut] {
+  grid-template-rows: 0fr;
+}
+
+.room[data-landing] {
+  transition: grid-template-rows var(--duration-base) var(--ease-out);
+}
+
+.under {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
+  padding-right: var(--puzzle-inset);
 }
 
 /* The extensions menu, drawn open under its puzzle piece, its right edge on the button's: a
    floating panel at the drawing's scale, with the cards' edge and a shadow to match its size. */
 .menu {
-  position: absolute;
-  top: var(--space-1-5);
-  right: calc(var(--space-4-5) + var(--pin-avatar) + var(--space-3-5));
   display: flex;
   flex-direction: column;
-  gap: var(--space-1-5);
+  gap: var(--space-2);
   box-sizing: border-box;
   width: var(--pin-menu-width);
-  max-width: calc(100% - 2 * var(--space-4-5));
-  padding: var(--space-2-5) var(--space-3);
+  max-width: 100%;
+  margin: var(--space-2) 0 var(--space-8);
+  padding: var(--space-4) var(--space-4-5);
   border: var(--border-hairline) solid var(--pin-menu-edge);
   border-radius: var(--radius-card);
   background: var(--pin-menu);
   box-shadow: var(--pin-menu-shadow);
 }
 
+/* Shut, the menu is hidden once its room has closed, not left in the page at no opacity. */
+.room[data-shut] .menu {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.room[data-landing] .menu {
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    visibility 0s linear var(--duration-base);
+}
+
 .menuTitle {
   color: var(--panel-muted);
-  font: var(--type-label);
+  font: var(--type-pin-menu-title);
 }
 
 .menuRow {
   display: flex;
-  gap: var(--space-2-5);
+  gap: var(--space-4);
   align-items: center;
   color: var(--panel-text);
-  font: var(--type-small);
+  font: var(--type-pin-menu-row);
 }
 
 .menuName {
@@ -230,6 +245,11 @@
     opacity: 0;
     transform: scale(1.7);
   }
+}
+
+/* Pinned, what to click has been clicked: no more rings from it as the menu goes. */
+.room[data-shut] .control::after {
+  animation: none;
 }
 
 .control svg {

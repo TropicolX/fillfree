@@ -92,12 +92,16 @@ test('before it’s pinned, the drawing opens the extensions menu and rings what
   expect(await control.evaluate((element) => getComputedStyle(element).boxShadow)).toContain(
     'rgb(43, 59, 255)',
   );
-  // Pinned, the menu has done its work, and fillfree's button is in the toolbar.
+  // Pinned, the menu has done its work and goes, its room with it, and fillfree's button is in
+  // the toolbar.
   await page.evaluate(() => {
     (globalThis as unknown as { pinNow: () => void }).pinNow();
   });
   await expect(title(page)).toHaveText('fillfree is pinned.');
-  await expect(menu).toHaveCount(0);
+  await expect(menu).toBeHidden();
+  const drawing = page.locator('[aria-hidden="true"]').filter({ has: page.locator('[data-app]') });
+  const toolbar = drawing.locator(':scope > *').first();
+  expect((await drawing.boundingBox())?.height).toBe((await toolbar.boundingBox())?.height);
 });
 
 test('in Edge, the drawing rings the eye that shows fillfree in the toolbar', async ({
@@ -113,24 +117,29 @@ test('draws fillfree’s icon as the browser shows it, cobalt in dark mode too',
   extensionId,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  await atPin(page, extensionId, { pinned: true });
-  await expect(title(page)).toHaveText('fillfree is pinned.');
-  // The drawing's toolbar button and its tab's icon: the app icon's cobalt, not the product's
-  // night logo tile.
+  await atPin(page, extensionId);
+  // The menu's icon, then the toolbar's button once pinned: the app icon's cobalt, not the
+  // product's night logo tile, its mark as the icon files draw it, the caret ink, never cobalt.
   const background = (selector: string) =>
     page
       .locator(selector)
       .first()
       .evaluate((element) => getComputedStyle(element).backgroundColor);
+  const fills = () =>
+    page
+      .locator('[data-app] svg *')
+      .evaluateAll((parts) => parts.map((part) => getComputedStyle(part).fill));
   const cobalt = 'rgb(43, 59, 255)';
-  expect(await background('[data-app]:not([data-size])')).toBe(cobalt);
   expect(await background('[data-app][data-size="favicon"]')).toBe(cobalt);
-  // Its mark as the icon files draw it: the caret ink, never cobalt.
-  const fills = await page
-    .locator('[data-app] svg *')
-    .evaluateAll((parts) => parts.map((part) => getComputedStyle(part).fill));
-  expect(fills).toContain('rgb(14, 15, 26)');
-  expect(fills).not.toContain(cobalt);
+  expect(await fills()).toContain('rgb(14, 15, 26)');
+  expect(await fills()).not.toContain(cobalt);
+  await page.evaluate(() => {
+    (globalThis as unknown as { pinNow: () => void }).pinNow();
+  });
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  expect(await background('[data-app]:not([data-size])')).toBe(cobalt);
+  expect(await fills()).toContain('rgb(14, 15, 26)');
+  expect(await fills()).not.toContain(cobalt);
   // The product's own logo tile is the night cobalt in dark mode.
   expect(
     await page.evaluate(() =>
@@ -139,14 +148,14 @@ test('draws fillfree’s icon as the browser shows it, cobalt in dark mode too',
   ).toBe('#1824bf');
 });
 
-test('in dark mode, the drawing’s frame sits below the page and its open menu above it', async ({
+test('in dark mode, the drawing’s address bar sits below the page and its open menu above it', async ({
   page,
   extensionId,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await atPin(page, extensionId);
-  // How light each part is drawn: the page round the drawing, the window, its tab strip, and the
-  // menu open over the window. A shadow barely shows on dark, so lighter is what lifts.
+  // How light each part is drawn: the page round the drawing, the toolbar, its address bar, and
+  // the menu open over the page. A shadow barely shows on dark, so lighter is what lifts.
   const light = await page.locator('[data-menu]').evaluate((menu) => {
     const lightness = (element: Element) => {
       const [r = 0, g = 0, b = 0] = (getComputedStyle(element).backgroundColor.match(/\d+/g) ?? [])
@@ -156,15 +165,17 @@ test('in dark mode, the drawing’s frame sits below the page and its open menu 
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
     const drawing = menu.closest('[aria-hidden="true"]');
-    const strip = drawing?.firstElementChild;
+    // The toolbar's frame, and in it the toolbar, its address bar first.
+    const frame = drawing?.firstElementChild;
+    const strip = frame?.firstElementChild?.firstElementChild;
     let ground = drawing?.parentElement;
     while (ground != null && getComputedStyle(ground).backgroundColor === 'rgba(0, 0, 0, 0)') {
       ground = ground.parentElement;
     }
-    if (drawing == null || strip == null || ground == null) throw new Error('No drawing.');
+    if (frame == null || strip == null || ground == null) throw new Error('No drawing.');
     return {
       ground: lightness(ground),
-      window: lightness(drawing),
+      window: lightness(frame),
       strip: lightness(strip),
       menu: lightness(menu),
     };
