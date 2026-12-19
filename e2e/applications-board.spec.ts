@@ -425,6 +425,27 @@ test('a weekly goal set in the page’s head counts this week’s sent, and is k
 
   await page.reload();
   await expect(head.getByText('1 of 5 sent this week')).toBeVisible();
+
+  // The Jobs head says the same week, where the week's applications start.
+  await putRecord(page, 'fillfree', 'jobs', {
+    id: 'job-1',
+    createdAt: 1,
+    updatedAt: 1,
+    source: 'greenhouse',
+    sourceId: 'island-lines/1',
+    title: 'Second Officer',
+    company: 'Island Lines',
+    place: 'Bergen, Norway',
+    listing: 'https://job-boards.greenhouse.io/island-lines/jobs/1',
+    application: { state: 'unknown' },
+    alsoOn: [],
+  });
+  await page
+    .getByRole('navigation', { name: 'fillfree' })
+    .getByRole('link', { name: 'Jobs' })
+    .click();
+  await expect(head.getByRole('heading', { name: 'Jobs' })).toBeVisible();
+  await expect(head.getByText('1 of 5 sent this week')).toBeVisible();
 });
 
 test('an application added by hand from the empty page is on the board, kept, and its page has its stage', async ({
