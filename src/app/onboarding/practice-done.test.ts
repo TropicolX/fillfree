@@ -34,9 +34,18 @@ describe('a longer answer on practice done’s picture', () => {
     );
   });
 
-  it('isn’t cut at a stop inside a sentence, and is all of an answer of one', () => {
+  it('isn’t cut at a stop inside a sentence, a title’s or an initial’s too, and is all of an answer of one', () => {
     expect(firstSentence('I want to lead, e.g. a small team, again. And more.')).toBe(
       'I want to lead, e.g. a small team, again.',
+    );
+    expect(firstSentence('I want a Sr. Designer role at a U.S. Company. More.')).toBe(
+      'I want a Sr. Designer role at a U.S. Company.',
+    );
+    expect(firstSentence('Working with Dr. Ines Marlow. Next.')).toBe(
+      'Working with Dr. Ines Marlow.',
+    );
+    expect(firstSentence('I want to work in the U.S.\n\nFor this job: the leads rotate.')).toBe(
+      'I want to work in the U.S.',
     );
     expect(firstSentence('Room to grow')).toBe('Room to grow');
     expect(firstSentence('')).toBe('');

@@ -38,13 +38,25 @@ const SHOWN = [
 const SENTENCES = new Intl.Segmenter('en', { granularity: 'sentence' });
 
 /**
+ * Words so far that end on a title's stop or an initial's ("a Sr.", "the U.S."), with no line
+ * after it. The segmenter ends a sentence there whenever a capital follows, as in "a Sr. Designer
+ * role", so the sentence goes on.
+ */
+const STOPPED_SHORT =
+  /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|Sr|Jr|St|Prof|vs|[A-Za-z](?:\.[A-Za-z])*)\.[^\S\n]*$/;
+
+/**
  * A longer answer's first sentence, which is what its box on the picture has room for. Cut there,
  * not where two lines run out, so the box never ends on a full stop with the cut's "…" after it,
  * read as four dots: a sentence that fits shows whole, and one that doesn't is cut inside it.
  */
 export function firstSentence(answer: string): string {
-  const [first] = SENTENCES.segment(answer);
-  return first?.segment.trim() ?? answer;
+  let sentence = '';
+  for (const { segment } of SENTENCES.segment(answer)) {
+    sentence += segment;
+    if (!STOPPED_SHORT.test(sentence)) break;
+  }
+  return sentence.trim();
 }
 
 /**
