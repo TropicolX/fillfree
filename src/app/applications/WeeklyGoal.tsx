@@ -9,8 +9,8 @@ import { GOAL, goalOf } from './weekly-goal';
 
 /*
  * The weekly goal, in the Applications head (SPEC 4.11; DESIGN 7, "The Applications head"): read
- * as the page opens, then "Set a weekly goal" or "Change the goal" among the head's links. Either
- * opens the goal's form in place of the head's ways, and focus goes back to the link as it closes.
+ * as the page opens, then "Set a weekly goal" or "Change the goal" ending the week's line. Either
+ * opens the goal's form in that line's place, and focus goes back to the link as it closes.
  */
 
 export interface GoalServices {
@@ -30,7 +30,7 @@ export interface HeadGoal {
   goal: number | null | 'off' | undefined;
   /** "Set a weekly goal" or "Change the goal", where there's a goal to offer. */
   link: ReactNode;
-  /** The goal's form, while it's open, for the head to show in place of its ways. */
+  /** The goal's form, while it's open, for the head to show in place of the week. */
   form: ReactNode;
 }
 
@@ -91,6 +91,7 @@ export function useHeadGoal(services: GoalServices | undefined): HeadGoal {
   const link = (
     <Button
       variant="link"
+      inLine
       ref={opener}
       onPress={() => {
         setEditing(true);
@@ -114,7 +115,7 @@ export function useHeadGoal(services: GoalServices | undefined): HeadGoal {
 }
 
 /**
- * The goal's form, in place of the head's ways: its number, focused as it opens, with "Save goal",
+ * The goal's form, in place of the head's week: its number, focused as it opens, with "Save goal",
  * "Remove goal" where there's one to remove, and "Cancel". Enter saves; Escape leaves it as it was.
  */
 function GoalForm({

@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref } from 'react';
+import { useState, type Ref } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandBoard } from '../../ui/components/BrandBoard';
@@ -6,15 +6,15 @@ import { Button } from '../../ui/components/Button';
 import { HeadWays, PageHead } from '../PageHead';
 import type { Card } from './board';
 import { CSV_TYPES } from './csv-table';
-import { COUNTED_WORDS, countedOf, nextWords, weekWords } from './head-words';
+import { COUNTED_WORDS, countedOf, nextWords, weekSaid } from './head-words';
 import { firstDayOf, sentInWeek } from './weekly-goal';
 import type { HeadGoal } from './WeeklyGoal';
 
 /*
  * The Applications page's head (DESIGN 7, "The Applications head"): how many applications are in
- * play, the soonest next step, the week's sent applications against the weekly goal where there's
- * one, and "Add an application" as the white pill, with "Import a CSV" and the goal's link after
- * "or". The goal's form takes the ways' place while it's open.
+ * play, the soonest next step, the week's sent applications, against the weekly goal where there's
+ * one, with the goal's link ending that line, and "Add an application" as the white pill, with
+ * "Import a CSV" after "or". The goal's form takes the week's place while it's open.
  */
 
 /** What the head is about: the board while it's read, none at all, or every application. */
@@ -49,8 +49,8 @@ export function ApplicationsHead({
   if (shown === 'loading' || target === undefined)
     return <PageHead title="Applications" counting band />;
 
-  const ways = (link?: ReactNode) =>
-    onAdd === undefined && onImport === undefined && link === undefined ? undefined : (
+  const ways = () =>
+    onAdd === undefined && onImport === undefined ? undefined : (
       <HeadWays
         main={
           onAdd !== undefined && (
@@ -63,23 +63,18 @@ export function ApplicationsHead({
             </Button>
           )
         }
-        {...(onImport === undefined && link === undefined
+        {...(onImport === undefined
           ? {}
           : {
               others: (
-                <>
-                  {onImport !== undefined && (
-                    <FileTrigger acceptedFileTypes={CSV_TYPES} onSelect={onImport}>
-                      <Button
-                        variant="link"
-                        {...(importButton === undefined ? {} : { ref: importButton })}
-                      >
-                        Import a CSV
-                      </Button>
-                    </FileTrigger>
-                  )}
-                  {link}
-                </>
+                <FileTrigger acceptedFileTypes={CSV_TYPES} onSelect={onImport}>
+                  <Button
+                    variant="link"
+                    {...(importButton === undefined ? {} : { ref: importButton })}
+                  >
+                    Import a CSV
+                  </Button>
+                </FileTrigger>
               ),
             })}
       />
@@ -109,7 +104,7 @@ export function ApplicationsHead({
     );
   const set = typeof target === 'number' ? target : null;
   const sent = sentInWeek(shown, now, firstDay);
-  const week = weekWords(sent, set);
+  const week = weekSaid(sent, set);
   const { counted, count } = countedOf(shown);
   return (
     <PageHead
@@ -120,14 +115,15 @@ export function ApplicationsHead({
         </>
       }
       sentence={nextWords(shown, now, counted)}
-      progress={
-        week === undefined
-          ? undefined
-          : { words: week, bar: set === null ? undefined : { done: sent, of: set } }
-      }
+      progress={{
+        words: week,
+        bar: set === null ? undefined : { done: sent, of: set },
+        link: goal?.link,
+        form: goal?.form,
+      }}
       band
     >
-      {goal?.form ?? ways(goal?.link)}
+      {ways()}
     </PageHead>
   );
 }

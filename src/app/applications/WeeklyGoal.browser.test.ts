@@ -111,17 +111,24 @@ const logs = () => {
 };
 
 describe('the weekly goal in the Applications head', () => {
-  it('with none set, offers one among the links, and sets it in place of the ways', async () => {
+  it('with none set, offers one ending the week’s line, and sets it in its place', async () => {
     const { keeps } = show(null);
 
     await expect.element(week('2 sent this week')).toBeVisible();
-    await userEvent.click(head().getByRole('button', { name: 'Set a weekly goal' }));
+    const set = head().getByRole('button', { name: 'Set a weekly goal' });
+    // On the week's line, in its size, as it's about the week; not among the ways.
+    expect(week('2 sent this week').element().parentElement?.contains(set.element())).toBe(true);
+    expect(getComputedStyle(set.element()).fontSize).toBe(
+      getComputedStyle(week('2 sent this week').element()).fontSize,
+    );
+    await userEvent.click(set);
     await expect.element(field()).toHaveFocus();
     await expect
       .element(field())
       .toHaveAccessibleDescription('How many you’d like to send. You can change it any time.');
-    // The form stands in the ways' place, with nothing to remove yet.
-    expect(head().getByRole('button', { name: 'Add an application' }).elements()).toHaveLength(0);
+    // The form stands in the week's place, with nothing to remove yet; the ways stay.
+    expect(week('2 sent this week').elements()).toHaveLength(0);
+    await expect.element(head().getByRole('button', { name: 'Add an application' })).toBeVisible();
     expect(head().getByRole('button', { name: 'Remove goal' }).elements()).toHaveLength(0);
     await userEvent.keyboard('10{Enter}');
 

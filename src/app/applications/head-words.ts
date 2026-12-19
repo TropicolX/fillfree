@@ -73,6 +73,13 @@ export function weekWords(sent: number, goal: number | null, locale?: string): s
   return sent >= goal ? `Goal met: ${said}` : said;
 }
 
+/**
+ * The week as the Applications head says it, every week (DESIGN 7, "A head says how far you've
+ * come"): "0 sent this week" where none has gone, which the side panel leaves out.
+ */
+export const weekSaid = (sent: number, goal: number | null, locale?: string): string =>
+  weekWords(sent, goal, locale) ?? `${(0).toLocaleString(locale)} sent this week`;
+
 /** A step's words to fit the sentence: cut at a word with "…", and with no stop of their own. */
 function stepWords(words: string): string {
   const one = words.trim().replace(/\s+/g, ' ').replace(/\.+$/, '');
