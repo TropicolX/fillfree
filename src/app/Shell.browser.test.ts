@@ -237,6 +237,18 @@ describe('the rail’s look', () => {
     expect(getComputedStyle(link('Jobs').element(), '::before').content).toBe('none');
   });
 
+  it('lights Settings while the report shows, as where they are, not as the page', async () => {
+    show(counting(0).fresh, 'report');
+    const settings = link('Settings');
+    await expect.element(settings).toHaveAttribute('aria-current', 'true');
+    expect(document.querySelectorAll('nav [aria-current="page"]')).toHaveLength(0);
+    // Drawn as the page it's on is.
+    const lit = getComputedStyle(settings.element());
+    expect([lit.backgroundColor, lit.fontWeight]).toEqual([token('--panel'), '700']);
+    expect(getComputedStyle(settings.element(), '::before').content).toBe('""');
+    expect(getComputedStyle(link('Jobs').element(), '::before').content).toBe('none');
+  });
+
   it('counts what’s new in the muted small type, not on the highlighter', async () => {
     show(counting(12).fresh);
     await expect.poll(shownBeside).toBe('12');
