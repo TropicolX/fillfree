@@ -53,7 +53,7 @@
 }
 
 /* The app icon in a drawing of the browser: cobalt whatever the theme, its caret ink, as the
-   browser shows it (dark mode turns the product's caret cobalt). */
+   browser shows it, whatever the product's own mark is drawn in. */
 .tile[data-app] {
   --mark-caret: var(--app-icon-caret);
 

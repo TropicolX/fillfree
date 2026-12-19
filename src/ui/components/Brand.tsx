@@ -24,8 +24,8 @@ export function Lockup() {
 }
 
 /**
- * The mark on its tile: the product's logo tile, dark in dark mode; or, with `app`, fillfree's app
- * icon as a browser's toolbar shows it, cobalt in every theme.
+ * The mark on its tile: the product's logo tile, night cobalt in dark mode; or, with `app`,
+ * fillfree's app icon as a browser's toolbar shows it, cobalt in every theme.
  */
 export function MarkTile({
   app = false,
