@@ -14,9 +14,10 @@ import { figure } from '../../lib/written-in';
 /*
  * The common questions the person's stories cover (SPEC 4.14's "coverage of common
  * question kinds": "leadership ✓, a mistake ✗"; DESIGN 7, "The Stories head", step (b)): a bar
- * with a segment for each card, in the cards' order, then the seven as cards. A covered one shows its newest story; an open one
- * an example of what to tell and "Tell one", which asks its interview question in the page's
- * place, as the head's ways in do; the next to tell is marked "Next", as the head's pill tells it.
+ * with a segment for each card, in the cards' order, then the seven as cards. A covered one shows
+ * its newest story; an open one an example of what to tell and "Tell one", which asks its interview
+ * question in the page's place, as the head's ways in do; the next to tell is marked "Next", as the
+ * head's pill tells it, and comes first, twice as wide, so seven cards fill their rows.
  * Only the next one's "Tell one" is always in sight; the others show on their card's hover or
  * focus, so the grid isn't a column of the same words under the head's own "Tell one about …".
  */
@@ -60,7 +61,10 @@ export function StoryCoverage({
   onTell: (theme: StoryTheme, question: string, from: string) => void;
 }) {
   const next = nextToTell(kept)?.id;
-  const cards = coverage(kept).map((each) => ({ ...each, mark: markOf(each, next) }));
+  // The next to tell first, as it's where they start; the rest in the list's order.
+  const cards = coverage(kept)
+    .map((each) => ({ ...each, mark: markOf(each, next) }))
+    .sort((one, other) => Number(other.mark === 'next') - Number(one.mark === 'next'));
   const covered = cards.filter(({ mark }) => mark === 'covered').length;
   const filling =
     before === undefined
