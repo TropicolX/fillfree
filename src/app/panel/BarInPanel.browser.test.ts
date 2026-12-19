@@ -10,6 +10,7 @@ import { SidePanel } from '../SidePanel';
 import type { AgentPanel } from './agent-panel';
 import { field, panel, settled, TITLE } from './application-world';
 import { RunSaid } from './RunSaid';
+import { withMotion } from '../../ui/browser-test-motion';
 
 /*
  * The side panel's bar beside a form counts its fields: in each section's segment, the share
@@ -51,8 +52,7 @@ const FORM = (): Field[] => [
 ];
 
 /** The side panel at its narrowest, beside the form. */
-async function beside() {
-  const form = FORM();
+async function beside(form = FORM()) {
   const made = panel(form);
   made.world.beside = {
     is: 'application',
@@ -75,10 +75,10 @@ async function beside() {
   return made;
 }
 
-/** The bar's segments, beside the steps they stand for. */
+/** The bar's segments, over the steps they stand for, shown or making way for a card. */
 const segments = () => {
-  const steps = page.getByRole('list', { name: 'The form’s sections' }).element();
-  return [...(steps.previousElementSibling?.children ?? [])];
+  const steps = document.querySelector('[aria-label="The form’s sections"]');
+  return [...(steps?.parentElement?.previousElementSibling?.children ?? [])];
 };
 
 /** How much of each segment its layers cover, as drawn: what's ready (from what's done), then what's done. */
@@ -175,6 +175,14 @@ describe('the side panel’s bar beside a form', () => {
     await expect
       .element(page.getByRole('status').first())
       .toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
+    // While a card asks, they make way for it; once none does, they're back.
+    await expect.element(page.getByText('One for you')).toBeVisible();
+    expect(rows.elements()).toEqual([]);
+    const skip = page.getByRole('button', { name: 'Skip' });
+    while (skip.query() !== null) {
+      await skip.click();
+      await settled();
+    }
     await expect
       .poll(() => rows.elements().map((row) => row.textContent))
       .toEqual(['Contact details, now, 1 left', 'Questions, to do, 1 left']);
@@ -184,5 +192,27 @@ describe('the side panel’s bar beside a form', () => {
     if (note === undefined) throw new Error('no note on the row');
     expect(note.right).toBeCloseTo(row.right, 0);
     expect(Math.abs(note.top + note.height / 2 - (row.top + row.height / 2))).toBeLessThan(2);
+  });
+
+  it('brings the rows back as the last card goes, its ticks not popping again', async () => {
+    await withMotion();
+    // Contact details the profile fills whole, and a question for a card.
+    const made = await beside(FORM().filter((each) => each.id !== 'e4'));
+    await made.app.fill();
+    await settled();
+    await expect.element(page.getByText('One for you')).toBeVisible();
+    const list = () => document.querySelector('[aria-label="The form’s sections"]');
+    // Contact details' tick popped as it was done; let it finish.
+    await Promise.all(
+      (list()?.getAnimations({ subtree: true }) ?? []).map(async (each) => each.finished),
+    );
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await settled();
+    await expect.element(page.getByRole('list', { name: 'The form’s sections' })).toBeVisible();
+    // Back as they were: the tick's pop over, not played again.
+    const moving = list()
+      ?.getAnimations({ subtree: true })
+      .filter((each) => each.playState === 'running');
+    expect(moving).toEqual([]);
   });
 });
