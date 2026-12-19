@@ -7,7 +7,7 @@ import { DOT } from '../../lib/text';
  * soonest first, with the application it's for.
  */
 
-/** How many show before "Show all next steps". */
+/** How many show before "Show all". */
 export const DUE_SHOWN = 5;
 
 /** A step due, with the application it's for. */

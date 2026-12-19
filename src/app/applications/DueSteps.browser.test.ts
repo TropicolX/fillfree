@@ -292,7 +292,7 @@ describe('the next steps due across applications', () => {
     expect(section().getByText('Nothing else is due.').elements()).toHaveLength(0);
   });
 
-  it('shows five, and the rest behind “Show all next steps”', async () => {
+  it('shows five, and the rest behind “Show all”, which says how many there are', async () => {
     show([
       record('d', {
         steps: Array.from({ length: 7 }, (_, at) =>
@@ -303,7 +303,7 @@ describe('the next steps due across applications', () => {
 
     await expect.element(section().getByRole('checkbox').nth(4)).toBeVisible();
     expect(section().getByRole('checkbox').elements()).toHaveLength(5);
-    await userEvent.click(section().getByRole('button', { name: 'Show all next steps (7)' }));
+    await userEvent.click(section().getByRole('button', { name: 'Show all 7', exact: true }));
     expect(section().getByRole('checkbox').elements()).toHaveLength(7);
     await userEvent.click(section().getByRole('button', { name: 'Show fewer' }));
     expect(section().getByRole('checkbox').elements()).toHaveLength(5);
@@ -344,10 +344,10 @@ describe('the next steps due across applications', () => {
     expect(starts(rowOf('Step 6'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
   });
 
-  it('opens up for the rest at “Show all next steps”, the press going down', async () => {
+  it('opens up for the rest at “Show all”, the press going down', async () => {
     await withMotion();
     show(seven(), { glide: true });
-    const more = page.getByRole('button', { name: 'Show all next steps (7)' });
+    const more = page.getByRole('button', { name: 'Show all 7', exact: true });
     await expect.element(more).toBeVisible();
     const gap =
       (rowOf('Step 2')?.getBoundingClientRect().top ?? 0) -

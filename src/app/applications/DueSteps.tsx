@@ -23,7 +23,8 @@ import { DOT } from '../../lib/text';
  * weekly goal"): every step not done that has a day, across applications, the soonest first, each
  * ticked here as on its application's page, with its day and the application it's for, a link to
  * its page. A step ticked stays in its row a moment, ticked, then leaves with a toast and "Undo".
- * Five show, the rest behind "Show all next steps". Not there with none due as the page opens.
+ * Five show, the rest behind "Show all", with how many there are. Not there with none due as the
+ * page opens.
  */
 
 /**
@@ -229,7 +230,7 @@ export function DueSteps({
               setAll(!all);
             }}
           >
-            {all ? 'Show fewer' : `Show all next steps (${String(listed.length)})`}
+            {all ? 'Show fewer' : `Show all ${String(listed.length)}`}
           </Button>
         </span>
       )}
