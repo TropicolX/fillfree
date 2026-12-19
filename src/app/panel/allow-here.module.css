@@ -1,9 +1,9 @@
 /* The panel's ask to be allowed on a site, on the empty state's brand ground. */
 
-/* A no at the browser, under the button: in the sentence's type, and in the ground's full text
+/* The browser not asked, under the button: in the sentence's type, and in the ground's full text
    colour over its muted sentence, as it's what's new on the card (in the small muted type it read
-   as a footnote). */
-.refused {
+   as a footnote). A no isn't said here: the title and the sentence say where it stands. */
+.unasked {
   max-width: var(--measure);
   margin: 0;
   overflow-wrap: anywhere;

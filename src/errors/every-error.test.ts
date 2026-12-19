@@ -105,7 +105,8 @@ const NOT_ERRORS = new Map([
       [lead, 'leads lines found written for an AI in a job’s posting: nothing failed'] as const,
   ),
   ...[
-    'You didn’t allow this site, so fillfree hasn’t read this form. To fill it, try again and say yes when your browser asks.',
+    // The panel's sentence beside a form, up to the site's name.
+    'You didn’t allow',
     'You didn’t allow …, so fillfree hasn’t read it. To read it, try again and say yes when your browser asks.',
     'You didn’t allow …, so fillfree hasn’t read it. To look there, try again and say yes when your browser asks.',
   ].map(
