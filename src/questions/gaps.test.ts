@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { asksAboutFailure, followUps, piecesIn } from './gaps';
+import {
+  asksAboutFailure,
+  followUps,
+  piecesIn,
+  storyPieces,
+  strengthWords,
+  type Piece,
+} from './gaps';
 
 const has = (words: string) => [...piecesIn(words)].sort();
 
@@ -50,5 +57,42 @@ describe('a told story’s gaps, found in code', () => {
     expect(asksAboutFailure('Tell us about a time you failed.')).toBe(true);
     expect(asksAboutFailure('Describe a mistake you made at work.')).toBe(true);
     expect(asksAboutFailure('Tell us about a time you led a team.')).toBe(false);
+  });
+});
+
+describe('a kept story’s strength', () => {
+  const told = 'The timetable slipped every winter.';
+  const kept = (over: Partial<Parameters<typeof storyPieces>[0]> = {}) => ({
+    words: told,
+    taps: [],
+    facts: [],
+    ...over,
+  });
+
+  it('finds the pieces in its words, how it ended where kept, and a confirmed figure', () => {
+    expect([...storyPieces(kept())]).toEqual(['situation']);
+    expect(storyPieces(kept({ taps: ['Shipped on time'] })).has('ending')).toBe(true);
+    const figure = { text: '12%', confirmed: true };
+    expect(storyPieces(kept({ facts: [figure] })).has('number')).toBe(true);
+    // Only what they confirmed counts, as only that reaches an answer; and only with a figure.
+    expect(storyPieces(kept({ facts: [{ ...figure, confirmed: false }] })).has('number')).toBe(
+      false,
+    );
+    const named = { text: 'Rebuilt the rota', confirmed: true };
+    expect(storyPieces(kept({ facts: [named] })).has('number')).toBe(false);
+    expect(storyPieces(kept({ words: '' })).size).toBe(0);
+  });
+
+  it('says how many of four it has, and names what would make it stronger', () => {
+    const of = (...pieces: Piece[]) => strengthWords(new Set(pieces));
+    expect(of('situation', 'part', 'ending', 'number')).toBe('Has all 4.');
+    expect(of('situation', 'part', 'ending')).toBe('Has 3 of 4. A number would make it stronger.');
+    expect(of('situation', 'number')).toBe(
+      'Has 2 of 4. Your part and how it ended would make it stronger.',
+    );
+    expect(of('ending')).toBe(
+      'Has 1 of 4. What was going on, your part and a number would make it stronger.',
+    );
+    expect(of()).toBe('Has 0 of 4. Tell it in your words to start.');
   });
 });

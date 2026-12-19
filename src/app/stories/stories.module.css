@@ -480,6 +480,31 @@
   margin-top: 0;
 }
 
+/* How strong it is, under its name and where, as a head's progress line is drawn: done segments
+   in the ground's text, the rest in their tint, and its words after them, under them where the
+   column is too narrow for both. The words say it all, so the bar is hidden from screen readers. */
+.strength {
+  --done: var(--panel-text);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  margin-block-start: var(--space-1);
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.strengthBar {
+  flex: 0 0 var(--head-bar-width);
+  max-width: 100%;
+}
+
+.strengthWords {
+  margin: 0;
+}
+
 /* A story changed: its fields one under another at the reading width, each fact on a row of its
    own with its "Remove" at the end, and "Save" with "Cancel" after them all. */
 .editor {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { BankEntry } from '../../bank/entry';
+import { PIECES, storyPieces, strengthWords } from '../../questions/gaps';
 import { Button } from '../../ui/components/Button';
+import { TargetBar } from '../../ui/components/Progress';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { hrefOf } from '../router';
 import { storyRow } from './story-rows';
@@ -18,11 +20,11 @@ import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
 
 /*
- * A story seen whole, on the Stories page at its own address (SPEC 4.14's "view"): its
- * name, where it happened, their words, the facts they confirmed, how it ended, the themes it's a
- * good answer for, which the person sets here, and the applications it was used in. "Edit story"
- * changes its name, words and facts in place of the parts (`StoryEditor`), and "Merge another
- * story" makes another story it was told as part of it (`StoryMerge`).
+ * A story seen whole, on the Stories page at its own address (SPEC 4.14's "view"): its name,
+ * where it happened, how strong it is, their words, the facts they confirmed, how it ended, the
+ * themes it's a good answer for, which the person sets here, and the applications it was used in.
+ * "Edit story" changes its name, words and facts in place of the parts (`StoryEditor`), and "Merge
+ * another story" makes another story it was told as part of it (`StoryMerge`).
  */
 
 /** The story open, or that it's still being read, or that there's none at its address. */
@@ -148,6 +150,7 @@ function Whole({
             {title}
           </h2>
           {story.where !== null && <p className={styles['meta']}>{story.where.name}</p>}
+          <Strength story={story} />
         </div>
         {!editing && !merging && (
           <Button
@@ -185,6 +188,23 @@ function Whole({
         />
       )}
     </>
+  );
+}
+
+/**
+ * How strong it is (SPEC 4.14's strength bar; DESIGN 7, "A head says how far you've come"): a
+ * segment for each of the four pieces a story needs, those it has done, and what it's missing in
+ * words beside them, found in code with no model asked.
+ */
+function Strength({ story }: { story: BankEntry }) {
+  const has = storyPieces(story);
+  return (
+    <div className={styles['strength']}>
+      <span className={styles['strengthBar']}>
+        <TargetBar done={has.size} of={PIECES.length} />
+      </span>
+      <p className={styles['strengthWords']}>{strengthWords(has)}</p>
+    </div>
   );
 }
 

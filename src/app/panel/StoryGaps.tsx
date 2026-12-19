@@ -3,17 +3,9 @@ import { VisuallyHidden } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Pills } from '../../ui/components/Pills';
-import { followUps, PIECES, piecesIn, type Piece } from '../../questions/gaps';
+import { followUps, PIECE_NAMES, PIECES, piecesIn, type Piece } from '../../questions/gaps';
 import type { StoryDraft } from './story';
 import styles from './story-card.module.css';
-
-/** What the story has, a piece each, as its checklist names them (DESIGN 6). */
-const LABELS: Readonly<Record<Piece, string>> = {
-  situation: 'What was going on',
-  part: 'Your part',
-  ending: 'How it ended',
-  number: 'A number',
-};
 
 /** How it ended, as SPEC 4.14 offers it; "Not sure" keeps nothing. */
 const ENDINGS = [
@@ -117,7 +109,7 @@ export function StoryGaps({
                 </svg>
               )}
             </span>
-            {LABELS[piece]}
+            {PIECE_NAMES[piece]}
             <VisuallyHidden>{has.has(piece) ? ': said' : ': not yet'}</VisuallyHidden>
           </li>
         ))}
