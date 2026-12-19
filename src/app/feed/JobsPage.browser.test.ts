@@ -292,7 +292,8 @@ describe('the feed’s page', () => {
       ...fit,
       fitAgainst: () => Promise.resolve(undefined),
     });
-    await expect.element(rows().first()).toMatchTextContent(/^NFNewFleet Planner 1/);
+    // Every job read is new, so none says it: the row starts at the company's tile.
+    await expect.element(rows().first()).toMatchTextContent(/^NFFleet Planner 1/);
     expect(asked).toHaveLength(1);
   });
 
@@ -1703,6 +1704,28 @@ describe('the feed’s rows', () => {
     expect(ferries.element().closest('[aria-hidden="true"]')).not.toBeNull();
     expect(getComputedStyle(ferries.element()).backgroundColor).toBe(token('--upcoming-segment'));
     expect(getComputedStyle(ferries.element()).color).toBe(token('--accent'));
+  });
+
+  it('says “New” only where it tells one job from another: none on a first look', async () => {
+    show(() => Promise.resolve([job(2, 200), job(1, 100)]), 0);
+    await expect.element(rows().nth(1)).toBeVisible();
+    expect(
+      rows()
+        .elements()
+        .map((row) => row.textContent),
+    ).not.toContainEqual(expect.stringMatching(/New/));
+  });
+
+  it('ends a board’s name with an arrow out, underlined only under the pointer', async () => {
+    show(() => Promise.resolve([job(1, 100, { source: 'greenhouse', sourceId: 'n/1' })]));
+    const board = rows().first().getByRole('link', { name: 'Greenhouse', exact: true });
+    await expect.element(board).toBeVisible();
+    const arrow = board.element().querySelector('svg');
+    expect(arrow?.getAttribute('aria-hidden')).toBe('true');
+    expect(arrow?.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(getComputedStyle(board.element()).textDecorationLine).toBe('none');
+    await userEvent.hover(board);
+    expect(getComputedStyle(board.element()).textDecorationLine).toBe('underline');
   });
 
   it('ends a row with its pay and age, but only where the list is wide', async () => {

@@ -227,7 +227,23 @@
 .source {
   color: var(--panel-text);
   font: var(--type-small);
+  text-decoration: none;
   text-underline-offset: var(--space-0-75);
+}
+
+.source:hover {
+  text-decoration: underline;
+}
+
+/* After the board's name: it leaves for the board's listing. In the line, on its baseline. */
+.away {
+  display: inline-block;
+  width: var(--icon-away);
+  height: var(--icon-away);
+  margin-inline-start: var(--space-0-5);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
 }
 
 .source:focus-visible {

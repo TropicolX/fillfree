@@ -325,6 +325,7 @@
   --piece-mark-first-line: calc((1lh - var(--piece-mark)) / 2); /* added: level with its label */
 
   --icon-check: 12px;
+  --icon-away: 12px; /* added: the arrow after a board's name in a job's row, a link out */
   --icon-mic: 16px; /* added: the microphone on "Say it" */
   --piece-mark: 16px; /* added: a piece of a story, ticked or not, in the story card */
   --piece-mark-check: 10px;
