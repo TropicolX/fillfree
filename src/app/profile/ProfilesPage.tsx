@@ -7,6 +7,7 @@ import type { NewProfile as Made, TakenOut } from '../../profiles/profiles-repos
 import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { PageBody } from '../PageHead';
+import { EmptyProfile } from './EmptyProfile';
 import type { NextRole, ProfileName, ProfileWithDoubts } from './changes';
 import type { Removed } from './fix-profile';
 import { NewProfile, type Making } from './NewProfile';
@@ -206,7 +207,9 @@ export function ProfilesPage({
             addResume();
           }}
         />
-        <PageBody />
+        <PageBody>
+          <EmptyProfile />
+        </PageBody>
       </>
     );
   }
