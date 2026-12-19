@@ -62,7 +62,8 @@ export function SettingsPage({
   version,
 }: PageServices) {
   const { preference, choose } = useTheme();
-  // Opened at a section from elsewhere in the dashboard: the Interviews page's "add a calendar".
+  // Opened at a section from elsewhere in the dashboard: the Interviews page's "add a calendar",
+  // the empty Jobs page's "Change them".
   const focus = new URLSearchParams(useQuery()).get('focus');
   const sections = useRef<HTMLDivElement>(null);
   return (
@@ -82,7 +83,7 @@ export function SettingsPage({
         <SavedAnswersSetting {...savedAnswers} />
         <QuestionsNotAsked {...notAsked} />
         <HowYouWrite {...voice} />
-        <JobFeed {...employers} />
+        <JobFeed {...employers} opened={focus === 'feed'} />
         <Reminders {...reminders} />
         <CalendarsSetting {...calendars} opened={focus === 'calendars'} />
         <Sites sites={sites} connections={connections} />

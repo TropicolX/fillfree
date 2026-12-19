@@ -28,6 +28,8 @@ import type { Live } from '../live';
 import { openOf, useOpen } from '../router';
 import type { NewJobs } from '../new-jobs';
 import { PageBody, PageHead } from '../PageHead';
+import type { Employer } from '../../feed/employer-board';
+import { EmptyFeed } from './EmptyFeed';
 import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
@@ -121,6 +123,8 @@ export interface FeedServices {
   resumeVisit: string;
   /** The country of the profile in use, for the other boards' searches; none without one. */
   homeCountry?: (() => Promise<string | undefined>) | undefined;
+  /** The employers whose boards the feed reads, for what an empty page says it reads. */
+  employers?: (() => Promise<readonly Employer[]>) | undefined;
 }
 
 type Shown =
@@ -169,6 +173,7 @@ export function JobsPage({
   letters,
   resumeVisit,
   homeCountry,
+  employers,
 }: FeedServices) {
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
@@ -388,7 +393,9 @@ export function JobsPage({
           sentence="fillfree fills this from the job boards you pick, every 20 minutes."
           picture={<BrandFields still />}
         />
-        <PageBody />
+        <PageBody>
+          <EmptyFeed employers={employers} />
+        </PageBody>
       </>
     );
   }

@@ -190,7 +190,7 @@ export interface PageServices {
 
 /** What each page shows. */
 export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNode>> => ({
-  jobs: <JobsPage {...services.feed} />,
+  jobs: <JobsPage {...services.feed} employers={services.employers.read} />,
   applications: (
     <ApplicationsPage
       queue={services.queue}
