@@ -141,3 +141,38 @@ test('a caption under a see-through layer drawn by a part of its own is still me
     expect.stringMatching(/^color-contrast \(measured\): b /u),
   ]);
 });
+
+test('text a layer leaves as the end comes into sight is measured once it has gone, not on its way', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 400 });
+  // Twenty rows over a footer pinned to the bottom, and a see-through layer above the footer that
+  // leaves, over a second, once the scroll reaches the end: as the side panel's footer fades what
+  // runs on under it. The seventeenth row is under the layer at rest, and still is at the end.
+  await page.setContent(`<!doctype html>
+<html lang="en">
+<title>Made up</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #fff; }
+  .row { height: 20px; margin: 0; color: #333; font-size: 14px; }
+  footer { position: sticky; bottom: 0; height: 40px; background: #fff; }
+  .layer {
+    position: absolute; bottom: 100%; left: 0; right: 0; height: 80px;
+    background: rgb(255 255 255 / 90%); pointer-events: none; transition: opacity 1s;
+  }
+  .end .layer { opacity: 0; }
+</style>
+<main>
+  ${'<p class="row"></p>'.repeat(16)}
+  <p class="row">Under the layer</p>
+  ${'<p class="row"></p>'.repeat(3)}
+  <footer><span class="layer"></span></footer>
+</main>
+<script>
+  addEventListener('scroll', () => {
+    const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 1;
+    document.querySelector('footer').classList.toggle('end', end);
+  });
+</script>`);
+  expect(await violations(page)).toEqual([]);
+});

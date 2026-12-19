@@ -49,6 +49,24 @@ export async function violations(page: Page): Promise<string[]> {
 }
 
 /**
+ * Waits, after a scroll, for what it set off to rest: a few frames for its listeners and observers
+ * to answer, then each transition or animation that ends, to its end.
+ */
+async function rested(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise((next) => requestAnimationFrame(next));
+    }
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
+  });
+}
+
+/**
  * Where axe can't tell a text's contrast, as where its ground is drawn by a pseudo-element, its
  * words have a shadow, its letters are copies drawn by a pseudo-element, or something is laid
  * over it: measured from what's drawn, against WCAG 2.2's 1.4.3 (4.5:1, or 3:1 for text of 24px,
@@ -62,10 +80,19 @@ export async function violations(page: Page): Promise<string[]> {
  * drawings. Says what fell short, or null.
  */
 async function measured(page: Page, selector: string): Promise<string | null> {
+  // Brought into view, then left to rest: what the scroll sets off, as a pinned footer's fade
+  // leaving once the end is in sight, is measured where it ends, not on its way.
+  const there = await page.evaluate((target) => {
+    const element = document.querySelector(target);
+    if (!(element instanceof HTMLElement)) return false;
+    element.scrollIntoView({ block: 'center' });
+    return true;
+  }, selector);
+  if (!there) return null;
+  await rested(page);
   const box = await page.evaluate((target) => {
     const element = document.querySelector(target);
     if (!(element instanceof HTMLElement)) return null;
-    element.scrollIntoView({ block: 'center' });
     // Text under something solid, as a checked disc over a step's number, isn't seen: from the
     // top down at its middle, what's clear is looked through, and the first thing with a solid
     // ground that isn't what holds the text covers it. Everything is hit for the look, as what
