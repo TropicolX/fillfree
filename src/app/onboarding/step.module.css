@@ -109,18 +109,15 @@
     grid-column: 2;
   }
 
-  /* A side panel runs to the window's foot, as the practice run's reference draws it and a
-     browser's side panel runs its height, whatever it holds, so it doesn't grow as the run's log
-     does. Beginning beside the form instead cost it 100 pixels, and its card was cut at the
-     window's foot. */
+  /* A side panel ends under its last line and grows as the run's log and its card do, up to the
+     window's foot, past which what's in it scrolls inside (DESIGN 7, "Onboarding's pages use the
+     window"). Run to the foot whatever it held, as a browser's side panel runs its height, it
+     read as a panel with nothing in it. */
   .column[data-aside='panel'] > .aside {
     /* Held where it starts, so it stays put as the form beside it scrolls, as a browser's side
        panel does. Held at the window's top instead, it rose with the form and left a band of
        page under it. */
     top: calc(var(--step-bar-height) + var(--space-12) - var(--step-title-rise));
-    height: calc(
-      100vh - var(--step-bar-height) - var(--space-12) - var(--space-6) + var(--step-title-rise)
-    );
   }
 }
 
