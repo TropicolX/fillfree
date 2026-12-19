@@ -4,11 +4,10 @@ import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { Pills } from '../../ui/components/Pills';
 import type { PillChoice } from '../../ui/components/pill-choices';
-import { Progress } from '../../ui/components/Progress';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import type { Said, Where } from '../../bank/entry';
 import { asksAboutFailure, followUps } from '../../questions/gaps';
-import { stepLine, stepsFor, storyFields, type StoryDraft, type StoryStep } from './story';
+import { stepCount, stepsFor, storyFields, type StoryDraft, type StoryStep } from './story';
 import { StoryCheck } from './StoryCheck';
 import { StoryGaps } from './StoryGaps';
 import { StoryWho } from './StoryWho';
@@ -153,12 +152,17 @@ export function StoryCard({
   };
 
   // As the question's own card has them (AskCard), so the panel's headings and the question's
-  // lines stay as they were when one card takes the other's place.
-  const heading = (
+  // lines stay as they were when one card takes the other's place. Its title line ends with where
+  // it is among its steps, as a step row ends with what's left in it: one count on the card, never
+  // a second bar under the form's (DESIGN 7, "The panel's working views are calm").
+  const heading = (count?: string) => (
     <>
-      <p id={title} className={card['title']}>
-        One for you
-      </p>
+      <div className={styles['head']}>
+        <p id={title} className={card['title']}>
+          One for you
+        </p>
+        {count !== undefined && <p className={styles['count']}>{count}</p>}
+      </div>
       <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
         {question}
       </h2>
@@ -169,7 +173,7 @@ export function StoryCard({
     if (inside !== undefined) return null;
     return (
       <section className={card['card']} aria-labelledby={`${title} ${asked}`}>
-        {heading}
+        {heading()}
         <p role="status" className={styles['closed']}>
           {kept(story)
             ? 'Saved what you told me. It helps the next draft.'
@@ -179,8 +183,7 @@ export function StoryCard({
     );
   }
 
-  const line = stepLine(step, steps);
-  const at = steps.indexOf(step);
+  const count = stepCount(step, steps);
   const Frame = inside === undefined ? 'section' : 'div';
   return (
     <Frame
@@ -188,14 +191,16 @@ export function StoryCard({
         ? { className: card['card'], 'aria-labelledby': `${title} ${asked}` }
         : { className: styles['inside'] })}
     >
-      {inside?.heading ?? heading}
-      <Progress
-        headline={line.headline}
-        detail={line.detail}
-        segments={steps.map((_, index) =>
-          index < at ? 'done' : index === at ? 'current' : 'upcoming',
-        )}
-      />
+      {/* Inside another card, as on the queue's step, there's no title line: the count is its
+          own line under the question. */}
+      {inside === undefined ? (
+        heading(count)
+      ) : (
+        <>
+          {inside.heading}
+          <p className={styles['count']}>{count}</p>
+        </>
+      )}
       <div ref={body} key={step} className={styles['step']}>
         {step === 'spark' && (
           <>

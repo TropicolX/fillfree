@@ -1,6 +1,27 @@
 /* The story card's own parts (DESIGN 6), inside the "one for you" card: one step at a time, its
    prompt, its answers, and its ways out at the foot. */
 
+/* The title line: "One for you", and where the card is among its steps at its end, in the muted
+   small type with figures that keep their width, as a step row's "1 left" is. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.head > p {
+  margin: 0;
+}
+
+.count {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
 .step {
   display: flex;
   flex-direction: column;
