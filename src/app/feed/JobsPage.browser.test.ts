@@ -396,6 +396,87 @@ describe('the feed’s page', () => {
     }
   });
 
+  it('says where a job stands once its application has gone, in the place of its ways, in its row and on its page', async () => {
+    const onBoard = (id: number) =>
+      job(id, 100 + id, {
+        source: 'greenhouse',
+        sourceId: `northwind/${String(id)}`,
+        listing: `https://job-boards.greenhouse.io/northwind/jobs/${String(id)}`,
+      });
+    const card = (id: string, jobId: string, stage: Card['stage']): Card => ({
+      id,
+      jobId,
+      stage,
+      title: 'Fleet Planner',
+      day: { sent: stage !== 'saved', at: 1 },
+      came: 1,
+      due: [],
+    });
+    let cards = [card('a2', 'j2', 'interviewing'), card('a1', 'j1', 'saved')];
+    const heard = new Set<() => void>();
+    history.replaceState(null, '', '#/jobs');
+    // It opens the job: the next test starts at no address, as the others here do.
+    onTestFinished(() => {
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+    });
+    show(() => Promise.resolve([onBoard(2), onBoard(1)]), 0, undefined, undefined, undefined, {
+      ...NO_FIT,
+      board: {
+        subscribe: (listener) => {
+          heard.add(listener);
+          return () => heard.delete(listener);
+        },
+        value: () => cards,
+      },
+    });
+    await expect.element(page.getByText('2 jobs')).toBeVisible();
+
+    // Sent: where it stands and the way to it, in the muted small type, and no way to apply to it
+    // or queue it again, even with the pointer on it.
+    const sent = rows().first();
+    await userEvent.hover(sent);
+    await expect.element(sent).toMatchTextContent(/In your applications, at InterviewingOpen it$/);
+    const openIt = sent.getByRole('link', { name: 'Open it: Fleet Planner 2' });
+    expect(openIt.element().getAttribute('href')).toBe('#/applications/a2');
+    const line = openIt.element().parentElement;
+    expect(line === null ? '' : getComputedStyle(line).color).toBe(token('--panel-muted'));
+    expect(line === null ? '' : getComputedStyle(line).fontSize).toBe(
+      getComputedStyle(sent.getByText('Northwind Freight', { exact: true }).element()).fontSize,
+    );
+    await expect.element(sent.getByRole('link', { name: /^Apply/ })).not.toBeInTheDocument();
+    await expect
+      .element(sent.getByRole('button', { name: /^Add to queue/ }))
+      .not.toBeInTheDocument();
+    // Only saved, it's still to apply to.
+    await expect
+      .element(rows().nth(1).getByRole('link', { name: 'Apply: Fleet Planner 1' }))
+      .toBeVisible();
+
+    // A move on the board shows at once.
+    cards = [card('a2', 'j2', 'offer'), card('a1', 'j1', 'saved')];
+    for (const listener of heard) listener();
+    await expect.element(sent).toMatchTextContent(/at OfferOpen it$/);
+
+    // On its page, the same in the body type, as its fit's words are, in the text's colour.
+    await userEvent.click(sent.getByRole('link', { name: 'Fleet Planner 2', exact: true }));
+    const article = page.getByRole('article', { name: 'Fleet Planner 2' });
+    const there = article.getByRole('link', { name: 'Open it: Fleet Planner 2' });
+    await expect.element(there).toBeVisible();
+    expect(there.element().getAttribute('href')).toBe('#/applications/a2');
+    expect(there.element().parentElement?.textContent).toBe(
+      'In your applications, at OfferOpen it',
+    );
+    const said = getComputedStyle(there.element().parentElement ?? there.element());
+    expect(said.fontSize).toBe(
+      getComputedStyle(article.getByText(/^Add your resume to see/).element()).fontSize,
+    );
+    expect(said.color).toBe(token('--panel-text'));
+    await expect.element(article.getByRole('link', { name: /^Apply/ })).not.toBeInTheDocument();
+    await expect
+      .element(article.getByRole('button', { name: /^Add to queue/ }))
+      .not.toBeInTheDocument();
+  });
+
   it('brings in jobs kept while it’s open only at the person’s word, marked new', async () => {
     let kept = [job(1, 100)];
     const { arrive, seen, seenAt } = show(() => Promise.resolve(kept), 150);

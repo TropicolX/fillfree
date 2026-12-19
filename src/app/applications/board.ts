@@ -31,6 +31,8 @@ export const STAGE_NAMES: Record<Stage, string> = {
 export interface Card {
   id: string;
   stage: Stage;
+  /** The feed's job it's for, where it was kept from one. */
+  jobId?: string;
   /** The job's title, where fillfree knows the job, else the application as fillfree names it. */
   title: string;
   /** The company it's for, where that's known. */
@@ -96,6 +98,7 @@ export function cardOf(
   return {
     id: record.id,
     stage: record.stage,
+    ...(record.jobId === undefined ? {} : { jobId: record.jobId }),
     title: job === undefined ? applicationName(record) : job.title,
     ...(company === '' ? {} : { company }),
     day:
@@ -108,6 +111,21 @@ export function cardOf(
       interviews: interviews.map(({ start, end }) => ({ start, end })),
     }),
   };
+}
+
+/**
+ * Each feed job's application that has gone, by the job's ID: past Saved, so it's been sent, and
+ * where two are for one job, the one that came to its stage last. A job only saved isn't here: it's
+ * still to apply to.
+ */
+export function sentByJob(cards: readonly Card[]): ReadonlyMap<string, Card> {
+  const sent = new Map<string, Card>();
+  for (const card of cards) {
+    if (card.jobId === undefined || card.stage === 'saved') continue;
+    const other = sent.get(card.jobId);
+    if (other === undefined || card.came > other.came) sent.set(card.jobId, card);
+  }
+  return sent;
 }
 
 /** The seven columns in SPEC's order, each with the last to come to it first. */
