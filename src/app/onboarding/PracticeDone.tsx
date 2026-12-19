@@ -88,7 +88,9 @@ export function PracticeDone({
         </Stats>
       )}
       <p className={`${styles['line'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
-        That’s every application from now on: fillfree fills it, you check it, then you submit.
+        {/* The welcome's "applies for you.", then what it means: a line each. */}
+        That’s how fillfree applies for you: <br />
+        it fills the form, you check it, then you submit.
       </p>
       {/* Everything on it, the way on too, is in by 400 ms. */}
       <div className={`${styles['actions'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
