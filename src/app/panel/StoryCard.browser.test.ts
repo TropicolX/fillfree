@@ -9,6 +9,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { Said } from '../../bank/entry';
 import buttons from '../../ui/components/button.module.css';
+import { contrast } from '../../ui/browser-test-contrast';
 import { fromMenu, inMenu, more } from './more-menu.fixture';
 import { wheresFrom, type StoryDraft } from './story';
 import { StoryCard } from './StoryCard';
@@ -22,6 +23,15 @@ afterEach(() => {
   root = undefined;
   document.body.replaceChildren();
 });
+
+/** The colour an element is seen on: the first background behind it that isn't clear. */
+function groundOf(element: Element): string {
+  for (let at: Element | null = element; at !== null; at = at.parentElement) {
+    const colour = getComputedStyle(at).backgroundColor;
+    if (colour !== 'rgba(0, 0, 0, 0)') return colour;
+  }
+  return 'rgb(255, 255, 255)';
+}
 
 const SPARKS = [
   'You and a teammate saw it differently',
@@ -287,13 +297,13 @@ describe('the story card', () => {
       .elements();
     expect(items).toHaveLength(4);
     const marks = items.map((item) => item.querySelector('[aria-hidden="true"]'));
-    // A check on a done disc by the piece it has; by each it lacks, nothing: no ring that reads
-    // as a choice to tap.
-    expect(marks.map((mark) => mark?.querySelector('svg') != null)).toEqual([
-      true,
-      false,
-      false,
-      false,
+    // A check on a done disc by the piece it has; by each it lacks, a dot that keeps the mark's
+    // place: no ring that reads as a choice to tap.
+    expect(marks.map((mark) => (mark?.querySelector('circle') == null ? 'check' : 'dot'))).toEqual([
+      'check',
+      'dot',
+      'dot',
+      'dot',
     ]);
     // The done colour as the page computes it.
     const probe = document.createElement('span');
@@ -311,6 +321,16 @@ describe('the story card', () => {
       expect(drawn.backgroundColor).toBe('rgba(0, 0, 0, 0)');
       // No border, not a clear one, which forced colours would draw.
       expect(drawn.borderTopStyle).toBe('none');
+      // The dot in the label's muted colour, at the middle of the mark's room, seen on the card.
+      const dot = mark.querySelector('circle');
+      const room = mark.getBoundingClientRect();
+      const drawnDot = dot?.getBoundingClientRect();
+      if (dot == null || drawnDot === undefined) throw new Error('No dot.');
+      expect(getComputedStyle(dot).fill).toBe(getComputedStyle(items[index] as Element).color);
+      expect(drawnDot.width).toBe(6);
+      expect(drawnDot.left + drawnDot.width / 2).toBe(room.left + room.width / 2);
+      expect(drawnDot.top + drawnDot.height / 2).toBe(room.top + room.height / 2);
+      expect(contrast(getComputedStyle(dot).fill, groundOf(mark))).toBeGreaterThanOrEqual(3);
     }
     // Two rows of two.
     const [first, second, third, fourth] = items.map((item) => item.getBoundingClientRect());

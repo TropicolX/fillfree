@@ -84,7 +84,7 @@
 
 /* What the story has (DESIGN 6): SPEC 4.14's strength bar, drawn as a checklist so it doesn't read
    as a second step meter under the card's own. Two rows of two, a --done disc with the stepper's
-   check by each piece it has, and by each it lacks nothing but the room for one, its label muted:
+   check by each piece it has, and by each it lacks a muted dot in its place, its label muted:
    a list of what's there, not choices to tap, as empty rings over the card's options read. Each
    mark level with its label's first line, with room under them before the question. */
 .pieces {
@@ -132,6 +132,15 @@
   height: var(--piece-mark-check);
   fill: none;
   stroke: currentcolor;
+}
+
+/* By a piece it lacks, a dot in the label's muted colour holds the mark's place, so each column's
+   labels start at one edge. A bullet, not a ring: nothing here to tap. Drawn, not a background,
+   so forced colours keep it. */
+.dot {
+  width: var(--piece-mark-dot);
+  height: var(--piece-mark-dot);
+  fill: currentcolor;
 }
 
 /* The check's chips (DESIGN 6): what was heard, side by side, as the removable tags are drawn

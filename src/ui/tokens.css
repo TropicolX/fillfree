@@ -327,6 +327,7 @@
   --icon-mic: 16px; /* added: the microphone on "Say it" */
   --piece-mark: 16px; /* added: a piece of a story, ticked or not, in the story card */
   --piece-mark-check: 10px;
+  --piece-mark-dot: 6px;
   --connect-badge: 26px; /* added: the check on a connected card */
   --connect-badge-check: 14px;
   --connect-card-min: 300px; /* added: the narrowest a card gets before the cards wrap */

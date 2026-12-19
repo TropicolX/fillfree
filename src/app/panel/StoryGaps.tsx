@@ -103,9 +103,13 @@ export function StoryGaps({
         {PIECES.map((piece) => (
           <li key={piece} className={styles['piece']} data-has={has.has(piece) || undefined}>
             <span className={styles['mark']} aria-hidden="true">
-              {has.has(piece) && (
+              {has.has(piece) ? (
                 <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
                   <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              ) : (
+                <svg className={styles['dot']} viewBox="0 0 2 2">
+                  <circle cx="1" cy="1" r="1" />
                 </svg>
               )}
             </span>
