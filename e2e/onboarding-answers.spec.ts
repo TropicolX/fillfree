@@ -14,6 +14,10 @@ import { readStore } from './storage';
  * time, each answer saved on the answer bank's first shelf and listed beside the card.
  */
 
+// A start date is written in the browser's language: American English, pinned so what's checked
+// doesn't hang on the machine's.
+test.use({ locale: 'en-US' });
+
 /**
  * The step with where they can already work said, nowhere, and everywhere else left for a form, as
  * its other cards' tests need.
