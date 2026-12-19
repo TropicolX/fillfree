@@ -35,7 +35,9 @@ const PATHS: Record<LogIcon, string> = {
  * shows only the newest, with "Show all" at its end where its time was, for when something else
  * needs the room (the practice panel's card, waiting on the person): what fillfree did last stays
  * in view, and the rest is a press away. It gives no count: under "Filled 9 of 10 fields.", a
- * count of lines read as a count of fields.
+ * count of lines read as a count of fields. A time shows only where it isn't the line above's, so
+ * a run's lines, all in one minute, show it once (DESIGN 7, "The panel's working views are calm");
+ * the rest keep it for a screen reader, as a line read alone has no line above it.
  */
 export function ActivityLog({
   entries,
@@ -56,7 +58,7 @@ export function ActivityLog({
     <ol id={list} className={styles['log']} aria-label={label}>
       {/* Folded, the others stay on the page, hidden, so none rises in again when they're shown:
           an entry rises in once, as it arrives. */}
-      {entries.map((entry) => (
+      {entries.map((entry, index) => (
         <li
           key={entry.id}
           className={`${styles['entry'] ?? ''} ${rise ? (moment['up'] ?? '') : ''}`}
@@ -90,7 +92,12 @@ export function ActivityLog({
               </Button>
             </span>
           ) : (
-            <span className={styles['time']}>{entry.time}</span>
+            <span
+              className={styles['time']}
+              data-same={entries[index - 1]?.time === entry.time ? '' : undefined}
+            >
+              {entry.time}
+            </span>
           )}
         </li>
       ))}
