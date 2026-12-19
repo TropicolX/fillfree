@@ -225,9 +225,9 @@ type Started = Going & { part: Element };
 /**
  * Starts the glides from `was` to `places`: each part that moved goes from where it's drawn to its
  * place; one that's new fades in once what's in its way has moved, and one that took a smaller
- * one's place is there at once, over it. A part `carried` there by a pointer and dropped is in its
- * place at once, over any part still making its room. What's started, whether any part moved, and
- * the parts dropped, landed.
+ * one's place is there at once, opening to its height with what makes its room. A part `carried`
+ * there by a pointer and dropped is in its place at once, over any part still making its room.
+ * What's started, whether any part moved, and the parts dropped, landed.
  */
 function glidesFor(
   scope: Element,
@@ -240,7 +240,8 @@ function glidesFor(
   const { move, room } = paceOf(pace, scope);
   const started: Started[] = [];
   const added: Element[] = [];
-  const grown: Element[] = [];
+  // Each part in a smaller one's place, and how much taller it is.
+  const grown: { part: Element; by: number }[] = [];
   const dropped: Element[] = [];
   // Where each part that moved was: a new part there waits for it to go.
   const left: Box[] = [];
@@ -250,7 +251,7 @@ function glidesFor(
       if (carried && placeBefore(part, at, was, true) !== undefined) dropped.push(part);
       else added.push(part);
     } else if (!was.has(part) && !apart(before, at) && at.box.height > before.box.height + 0.5) {
-      grown.push(part);
+      grown.push({ part, by: at.box.height - before.box.height });
     } else if (!still && apart(before, at)) {
       // One gliding already goes on from where it's drawn, faded in as far as it is; one whose
       // place didn't change keeps its glide as it was.
@@ -282,12 +283,22 @@ function glidesFor(
     const animation = fadeUp(part, { still, wait, from: replaces ? arrival : 0 }, scope);
     started.push({ part, animation, fades: true, lands: false });
   }
-  // One in a smaller one's place shows at once, as it took that one's place: over what has to move
-  // out of its way, until it has, so nothing shows where the smaller one was while it waits. Its
-  // look gives it the page's ground, so what slides out from under it doesn't show through.
-  for (const part of grown) {
+  // One in a smaller one's place shows at once, as it took that one's place, and opens from that
+  // one's height to its own as what has to move out of its way does, at its pace: its foot goes
+  // down with them, so it never covers one on its way and nothing shows where the smaller one was.
+  // Over them still, with a ring's room on its other sides, so nothing of its own is cut but its
+  // foot.
+  const ring = numberOf(scope, '--focus-width', 2) + numberOf(scope, '--focus-offset', 2);
+  for (const { part, by } of grown) {
     if (waitFor(part) > 0) {
-      const animation = part.animate([{ zIndex: 1 }, { zIndex: 1 }], { duration: move });
+      const room = `-${String(ring)}px`;
+      const animation = part.animate(
+        [
+          { zIndex: 1, clipPath: `inset(${room} ${room} ${String(by)}px)` },
+          { zIndex: 1, clipPath: `inset(${room} ${room} 0px)` },
+        ],
+        { duration: move, easing: tokenOf(scope, '--ease-in-out') },
+      );
       started.push({ part, animation, fades: false, lands: false });
     }
   }
