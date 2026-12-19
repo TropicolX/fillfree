@@ -8,6 +8,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { JobsHead } from './JobsHead';
+import type { Week } from './use-week';
 
 let root: Root | undefined;
 
@@ -65,8 +66,13 @@ const fitOf = (named?: string): FitInUse => ({
   ...(named !== undefined && { named }),
 });
 
-/** The head, once every job's fit is worked out. */
-async function show(jobs: Job[], kept: Record<string, string>, fit: FitInUse | undefined) {
+/** The head, once every job's fit is worked out, with the week's applications where `week`. */
+async function show(
+  jobs: Job[],
+  kept: Record<string, string>,
+  fit: FitInUse | undefined,
+  week?: Week,
+) {
   const scores = fit && new FitScores(fit.of, postingsOf(kept));
   await scores?.askAll(jobs);
   const host = document.createElement('div');
@@ -79,6 +85,7 @@ async function show(jobs: Job[], kept: Record<string, string>, fit: FitInUse | u
         fit,
         scores,
         resumeVisit: 'https://setup.example/#/resume',
+        week,
         children: createElement('div', { role: 'search', 'aria-label': 'Jobs' }),
       }),
     );
@@ -86,6 +93,11 @@ async function show(jobs: Job[], kept: Record<string, string>, fit: FitInUse | u
 }
 
 const head = () => page.getByRole('banner');
+/** The states of the week's bar's segments, in order. */
+const segments = () =>
+  [...head().element().querySelectorAll('[data-state]')].map((each) =>
+    each.getAttribute('data-state'),
+  );
 
 describe('the Jobs page’s head', () => {
   it('says how many of the jobs read fit well, out of how many, from how many boards', async () => {
@@ -209,5 +221,24 @@ describe('the Jobs page’s head', () => {
 
     await scores.askAll(jobs);
     await expect.element(head()).toMatchTextContent(/^Jobs1 fits you well\./);
+  });
+
+  it('says the week’s sent applications under its sentence, with the goal’s bar', async () => {
+    const kept = { j1: 'Tidal modelling', j2: 'Sonar mapping' };
+    await show([onTwo, job(2)], kept, fitOf(), { sent: 2, goal: 5 });
+    await expect.element(head().getByText('2 of 5 sent this week', { exact: true })).toBeVisible();
+    expect(segments()).toEqual(['done', 'done', 'upcoming', 'upcoming', 'upcoming']);
+    // Under the sentence, not in it.
+    const sentence = head()
+      .getByText(/^Of 2 jobs/)
+      .element();
+    const week = head().getByText('2 of 5 sent this week').element();
+    expect(week.getBoundingClientRect().top).toBeGreaterThan(sentence.getBoundingClientRect().top);
+  });
+
+  it('says the week from 0 where none was sent, and with no goal draws no bar', async () => {
+    await show([job(2)], {}, undefined, { sent: 0, goal: null });
+    await expect.element(head().getByText('0 sent this week', { exact: true })).toBeVisible();
+    expect(segments()).toEqual([]);
   });
 });
