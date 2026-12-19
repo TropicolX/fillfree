@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { ChipCheck } from '../../ui/components/ChipCheck';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { MOST_WHY_LINE, type Why } from '../../tracker/record';
@@ -18,12 +19,6 @@ const DREW = whyAsks().asks[0];
 
 /** How long after their last tap or keystroke what they've said is kept, in milliseconds. */
 const KEEP_AFTER = 600;
-
-const check = (
-  <svg className={tap['check']} viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 12.5l4.5 4.5L19 7.5" />
-  </svg>
-);
 
 /** What they've said, as it's kept: none where they've tapped nothing and written nothing. */
 function whyOf(drew: ReadonlySet<Key>, line: string): Why | undefined {
@@ -122,12 +117,8 @@ export function WhyOnSave({
           >
             {DREW?.choices.map((choice) => (
               <ToggleButton key={choice.id} id={choice.id} className={tap['chip']}>
-                {({ isSelected }) => (
-                  <>
-                    {isSelected && check}
-                    {choice.words}
-                  </>
-                )}
+                <ChipCheck />
+                {choice.words}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
