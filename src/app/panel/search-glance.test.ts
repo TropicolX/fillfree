@@ -99,12 +99,19 @@ describe('the search at a glance', () => {
       id: 'soonest',
       words: 'Send references to the harbour master',
       application: 'Harbour Pilot\u00a0· Practice Studio',
-      due: expect.stringMatching(/^Overdue since /u) as string,
-      overdue: true,
+      day: {
+        words: expect.stringMatching(/^Overdue since /u) as string,
+        overdue: true,
+        byToday: true,
+      },
     });
-    expect(
-      glance([card('a', { due: [step('s1', 'Follow up', '2026-12-20')] })])?.step,
-    ).toMatchObject({ due: expect.stringMatching(/^Due /u) as string, overdue: false });
+    const dayOf = (due: string) => glance([card('a', { due: [step('s1', 'Follow up', due)] })]);
+    expect(dayOf('2026-12-15')?.step?.day).toMatchObject({ overdue: false, byToday: true });
+    expect(dayOf('2026-12-20')?.step?.day).toEqual({
+      words: expect.stringMatching(/^Due /u) as string,
+      overdue: false,
+      byToday: false,
+    });
     expect(glance([card('a')])?.step).toBeUndefined();
   });
 });

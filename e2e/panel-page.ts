@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { giveResume } from './onboarding-steps';
+import { giveResume, putSetting } from './onboarding-steps';
+import { putRecord } from './storage';
 
 /*
  * The pages the side panel's end-to-end specs open it beside, and the ways they open it: an
@@ -306,3 +307,78 @@ export async function withResume(page: Page, extensionId: string): Promise<void>
 
 /** The card the panel asks a question in. */
 export const card = (panel: Page) => panel.getByRole('region', { name: /^One for you/ });
+
+const HOUR = 60 * 60 * 1000;
+
+/** An application as the tracker keeps one, made up. */
+export const applicationRecord = (id: string, over: Record<string, unknown>) => ({
+  id,
+  createdAt: Date.now() - 48 * HOUR,
+  updatedAt: Date.now() - 48 * HOUR,
+  address: `https://jobs.lever.co/saltmarsh-ferries/${id}/apply`,
+  title: '',
+  stage: 'saved',
+  moves: [],
+  by: 'panel',
+  documents: [],
+  answers: [],
+  notes: '',
+  steps: [],
+  contacts: [],
+  ...over,
+});
+
+/** Today in the browser's own time, as a date field writes it, and 10:00 tomorrow there. */
+export const daysIn = (page: Page): Promise<{ today: string; tomorrowAtTen: number }> =>
+  page.evaluate(() => {
+    const day = new Date();
+    const two = (part: number) => String(part).padStart(2, '0');
+    return {
+      today: `${String(day.getFullYear())}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
+      tomorrowAtTen: new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 10).getTime(),
+    };
+  });
+
+/**
+ * Gives the person a search for the panel's quiet pages to show: two applications in play, one
+ * sent now with a step due today, the other with an interview at 10:00 tomorrow, and a weekly goal
+ * of 5. From one of fillfree's pages; a panel open already reads it once reloaded.
+ */
+export async function withSearch(page: Page): Promise<void> {
+  const { today, tomorrowAtTen } = await daysIn(page);
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    applicationRecord('search-1', {
+      title: 'Deck Officer',
+      company: 'Saltmarsh Ferries',
+      stage: 'applied',
+      sentAt: Date.now(),
+      sentBy: 'person',
+      steps: [{ id: 's1', words: 'Send references to Saltmarsh Ferries', at: 1, due: today }],
+    }),
+  );
+  await putRecord(
+    page,
+    'fillfree',
+    'records',
+    applicationRecord('search-2', {
+      title: 'Harbour Pilot',
+      company: 'Brightwater Ports',
+      stage: 'interviewing',
+    }),
+  );
+  await putRecord(page, 'fillfree', 'interviews', {
+    uid: 'search-interview',
+    calendarId: 'calendar-1',
+    recordId: 'search-2',
+    title: 'Interview: Harbour Pilot',
+    start: tomorrowAtTen,
+    end: tomorrowAtTen + HOUR,
+    place: '',
+    people: [],
+    foundAt: 1,
+  });
+  await putSetting(page, 'weeklyGoal', 5);
+}

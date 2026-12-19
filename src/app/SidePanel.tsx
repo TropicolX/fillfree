@@ -39,6 +39,7 @@ const unsubscribed = () => () => undefined;
 
 export function SidePanel({
   notice,
+  search,
   application,
   agent,
   onAddResume,
@@ -53,6 +54,8 @@ export function SidePanel({
 }: {
   /** What's left of setting up, at the foot of the body while no form is open. */
   notice?: ReactNode;
+  /** The person's search, under the head card where the notice may show (`YourSearch`). */
+  search?: ReactNode;
   /** The panel's side of the page beside it. */
   application: Application;
   /** fillfree's agent, applying on the page beside it (SPEC 4.9); left out where it can't. */
@@ -364,9 +367,15 @@ export function SidePanel({
               onChangeNoAi={application.changeNoAi}
             />
           )}
-        {/* What's left of setup, at the foot: not while a form is open, its run or the agent's,
-            and not while the panel first looks at the page, so it never shows only to go. */}
-        {idle && seen.is !== 'application' && seen.is !== 'looking' && notice}
+        {/* The search, then what's left of setup at the foot: not while a form is open, its run
+            or the agent's, and not while the panel first looks at the page, so neither shows
+            only to go. */}
+        {idle && seen.is !== 'application' && seen.is !== 'looking' && (
+          <>
+            {search}
+            {notice}
+          </>
+        )}
       </main>
     </div>
   );

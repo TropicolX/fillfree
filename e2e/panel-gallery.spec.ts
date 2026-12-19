@@ -5,7 +5,7 @@ import { SCHEMES } from './accessibility';
 import { idsOn, setUp, test } from './agent-setup';
 import { expect } from './fixtures';
 import { giveResume, settled } from './onboarding-steps';
-import { beside, card, SPONSORSHIP, WHY, withResume } from './panel-page';
+import { beside, card, SPONSORSHIP, WHY, withResume, withSearch } from './panel-page';
 import {
   answerBoards,
   cardIn,
@@ -88,6 +88,11 @@ for (const scheme of SCHEMES) {
     await alone.goto(`chrome-extension://${extensionId}/sidepanel.html`);
     await expect(alone.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
     await shoot(alone, scheme, 'alone');
+    // With applications on the go, the search under the head card.
+    await withSearch(page);
+    await alone.reload();
+    await expect(alone.getByRole('region', { name: 'Your search' })).toBeVisible();
+    await shoot(alone, scheme, 'alone-search');
     await alone.close();
 
     const { panel } = await beside(context, extensionId, {
@@ -116,8 +121,9 @@ for (const scheme of SCHEMES) {
     extensionId,
   }) => {
     // Setup begun with a resume, as in the gallery's other states, so "Finish setting up" at the
-    // panel's foot is where it is in them.
+    // panel's foot is where it is in them, and a search on the go for the panel to show.
     await withResume(page, extensionId);
+    await withSearch(page);
     const { panel, job } = await panelIn(context, extensionId, scheme, LINKEDIN);
     const save = panel.getByRole('button', { name: 'Save this job' });
     await expect(save).toBeVisible();
@@ -239,6 +245,7 @@ for (const scheme of SCHEMES) {
       extensionId,
     }) => {
       await withResume(page, extensionId);
+      await withSearch(page);
       const { panel } = await panelBeside(context, extensionId, EMPLOYER_FORM);
       await panel.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await expect(panel.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();

@@ -86,6 +86,28 @@ export function Progress({
   );
 }
 
+/** The most a target can be and still take a segment each: thinner ones don't read. */
+const SEGMENTS_MOST = 15;
+
+/**
+ * A bar toward a target, as a head's progress and the panel's week draw it: a segment for each of
+ * it, done ones filled; past 15, one bar filled to its share. It only repeats the words beside it,
+ * so screen readers skip it.
+ */
+export function TargetBar({ done, of }: { done: number; of: number }) {
+  return of <= SEGMENTS_MOST ? (
+    <Segments
+      states={Array.from({ length: of }, (_, index) => (index < done ? 'done' : 'upcoming'))}
+    />
+  ) : (
+    <span
+      className={styles['whole']}
+      aria-hidden="true"
+      style={{ '--share': `${String(Math.min(100, (done / of) * 100))}%` } as CSSProperties}
+    />
+  );
+}
+
 /** How much of a segment's step is done, and how much more is ready to be: shares, 0 to 1. */
 export interface Share {
   done: number;

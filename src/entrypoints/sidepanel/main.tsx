@@ -11,6 +11,9 @@ import type { TemplateId } from '../../documents/template-ids';
 import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
+import { searchView } from '../../app/panel/search-glance';
+import { YourSearch } from '../../app/panel/YourSearch';
+import { KeptInterviews } from '../../calendars/kept-interviews';
 import { addressOf } from '../../app/onboarding/steps';
 import { browserLanguageModel, readyOnDevice } from '../../ai/adapters/chrome-ai';
 import { chatGptAccount } from '../../ai/chatgpt/browser-account';
@@ -186,6 +189,9 @@ async function start() {
   );
   // The day's totals (SPEC 2.9), where the panel's fills are counted.
   const totals = new Totals(getDb());
+  // The person's search, for the panel's quiet pages: the applications with their interviews,
+  // and the weekly goal, kept read.
+  const search = searchView(records, jobs, new KeptInterviews(getDb(), totals), settings);
   const application = createApplication({
     look: (at, asked) => lookBeside({ at, asked }),
     watch: (changed) => watchBeside(changed),
@@ -556,6 +562,7 @@ async function start() {
               <CountedIn.Provider value={totals}>
                 <SidePanel
                   notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
+                  search={<YourSearch view={search} />}
                   application={application}
                   agent={agent}
                   onAddResume={() => {
