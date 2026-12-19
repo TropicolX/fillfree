@@ -285,7 +285,7 @@ describe('the stylesheet', () => {
     expect(dark).toMatch(
       /^@media \(prefers-color-scheme: dark\) \{\n:root \{\n\s+color-scheme: dark;/u,
     );
-    expect(dark).toContain('--brand-ground: #0e0f1a;');
+    expect(dark).toContain('--brand-ground: #1824bf;');
     // A mention of the block in a comment isn't the block.
     const mention = "/* dark is [data-theme='dark'] { } */\n:root {\n  --a: 1;\n}";
     expect(followingTheSystem(mention)).toBe(mention);

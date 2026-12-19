@@ -8,9 +8,8 @@
   gap: var(--space-3);
   align-items: flex-start;
 
-  /* Its edge is cobalt, so in dark the near-black card stands off the panel's navy and keeps the
-     brand's colour; in light it's the card's own ground. The padding gives the hairline back, so
-     the card is the size it was. */
+  /* Its edge is the card's own ground, unseen, in both themes. The padding gives the hairline
+     back, so the card is the size it was. */
   padding: calc(var(--space-6) - var(--border-hairline));
   border: var(--border-hairline) solid var(--brand-edge);
   border-radius: var(--radius-card);
