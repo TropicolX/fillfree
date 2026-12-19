@@ -75,6 +75,24 @@ const isNumberWord = (word: string): boolean =>
     .split(/[-‐‑]/u)
     .every((part) => NUMBER_WORDS.has(part));
 
+/** The units a span of time is counted in. */
+const TIME_UNIT = /^(minute|hour|day|week|month|year)s?$/u;
+
+/**
+ * Whether a word is a span of time, a number joined to its unit ("five-year", "5-year",
+ * "24-hour"): it cuts a phrase as "years" does. A number joined to anything else is kept whole
+ * ("two-factor").
+ */
+export const isTimeSpan = (word: string): boolean => {
+  const parts = word.split(/[-‐‑]/u);
+  const unit = parts.pop() ?? '';
+  return (
+    parts.length > 0 &&
+    TIME_UNIT.test(unit) &&
+    parts.every((part) => /^\d+$/u.test(part) || NUMBER_WORDS.has(part))
+  );
+};
+
 /** Whether a phrase of one word says too little to be a term: "business", "systems", "five". */
 export const saysLittleAlone = (word: string): boolean =>
   ALONE_WORDS.has(word) || isNumberWord(word);

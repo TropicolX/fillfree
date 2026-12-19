@@ -104,7 +104,7 @@ describe('what a posting asks for', () => {
     ).toEqual(['Distributed systems']);
   });
 
-  it('takes a number or a count in words for no term, and keeps a number word in a phrase', () => {
+  it('takes a number, a count or a span of time for no term, and keeps a number in a phrase', () => {
     expect(
       termsOf([
         part(
@@ -113,6 +113,7 @@ describe('what a posting asks for', () => {
           'Two+ years with AIS, at least twenty-five on the water',
           'Several seasons crewing, a dozen vessels, hundreds of sailings a week',
           'Six Sigma and first aid',
+          'A five-year record of chartering, a 24-hour rota and two-factor sign-in',
         ),
       ])?.map(([shown]) => shown),
     ).toEqual([
@@ -120,10 +121,13 @@ describe('what a posting asks for', () => {
       'seasons crewing',
       'Six Sigma',
       'first aid',
+      'two-factor sign-in',
       'AIS',
       'water',
       'vessels',
       'sailings',
+      'chartering',
+      'rota',
     ]);
   });
 
