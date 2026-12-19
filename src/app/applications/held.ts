@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 /** How long a step just ticked stays where it was, ticked: long enough to see the tick. */
 export const HELD_FOR = 600;
+
+/** A step's row in its moment, ticked: it fades out over the moment's last part (`leaving`). */
+export const LEAVING = { '--held-for': `${String(HELD_FOR)}ms` } as CSSProperties;
 
 /** A step held where it is: what its list shows for it, and whether it's shown ticked. */
 export interface Held<T> {

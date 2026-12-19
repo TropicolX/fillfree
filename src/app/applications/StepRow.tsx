@@ -5,6 +5,7 @@ import { Checkbox } from '../../ui/components/Choice';
 import { DateField } from '../../ui/components/DateField';
 import { Field } from '../../ui/components/Field';
 import { EditMenu } from './EditMenu';
+import { LEAVING } from './held';
 import { dueOf, WORDS_MOST } from './next-steps';
 import { StepDay } from './StepDay';
 import styles from './application.module.css';
@@ -42,7 +43,12 @@ export function StepRow({
   const day = dueOf(step, now);
   const ticked = held || step.doneAt !== undefined;
   return (
-    <li data-step={step.id} data-glide={step.id} className={styles['step']}>
+    <li
+      data-step={step.id}
+      data-glide={step.id}
+      className={`${styles['step'] ?? ''} ${held ? (styles['leaving'] ?? '') : ''}`}
+      {...(held ? { style: LEAVING } : {})}
+    >
       <Checkbox
         long
         isSelected={ticked}

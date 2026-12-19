@@ -12,7 +12,7 @@ import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import { cardOf } from './board';
 import { DueSteps, forgetShownForAddress } from './DueSteps';
-import { holdMoments } from './held.fixture';
+import { fadeOf, holdMoments } from './held.fixture';
 import type { ApplicationChanges } from './application-changes';
 /** A day as the text matcher reads it, which takes its no-break spaces for spaces. */
 const spaced = (day: string) => day.replace(/\u00a0/g, ' ');
@@ -228,6 +228,22 @@ describe('the next steps due across applications', () => {
     await moments.pass();
     await expect.element(box('Call the recruiter back')).not.toBeInTheDocument();
     await expect.element(page.getByText('Next step done.')).toBeVisible();
+  });
+
+  it('fades one ticked out over its moment’s last 120ms, and not one unticked', async () => {
+    await withMotion();
+    show(RECORDS);
+    holdMoments();
+
+    await tick('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    expect(fadeOf(box('Call the recruiter back').element())).toEqual([
+      { delay: 480, duration: 120, to: '0' },
+    ]);
+
+    await tick('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(fadeOf(box('Call the recruiter back').element())).toEqual([]);
   });
 
   it('keeps one unticked in its moment in its row, kept as not done, with nothing said', async () => {

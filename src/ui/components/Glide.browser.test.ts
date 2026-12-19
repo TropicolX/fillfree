@@ -204,13 +204,16 @@ it('glides a part moved again from where it’s drawn, faded in as far as it is'
       animation.currentTime = time;
     }
   };
-  // One halfway from 40px up; New 30ms into its fade, after its 120ms wait.
-  hold(row('One'), 100);
+  // One partway from 40px up, well short of its place; New 30ms into its fade, after its wait.
+  hold(row('One'), 20);
   hold(row('New'), 150);
+  const drawn = new DOMMatrix(getComputedStyle(row('One') ?? document.body).transform).m42;
+  expect(drawn).toBeLessThan(-10);
 
   await show(['Newer', 'New', 'One']);
 
-  expect(down(row('One'))).toBeCloseTo(-60, 0);
+  // From where it's drawn, 40px further from its new place.
+  expect(down(row('One'))).toBeCloseTo(drawn - 40, 0);
   expect(down(row('New'))).toBeGreaterThan(-40);
   expect(down(row('New'))).toBeLessThan(-36);
   const opacity = Number(starts(row('New'))[0]?.opacity);
@@ -299,7 +302,18 @@ it('takes what shows in a part’s place under its name as that part, there at o
   expect(starts(after())).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
 });
 
-it('closes up behind a row that leaves', async () => {
+/** The easing of each animation running on `element`, as a token of the page's (DESIGN 5.4). */
+const easings = (element: Element | undefined) => {
+  const tokens = getComputedStyle(document.documentElement);
+  return (element?.getAnimations() ?? []).map((animation) => {
+    const easing = animation.effect?.getTiming().easing;
+    return ['--ease-out', '--ease-in-out'].find(
+      (token) => tokens.getPropertyValue(token).trim() === easing,
+    );
+  });
+};
+
+it('closes up behind a row that leaves, fast at first, so no room shows empty', async () => {
   await withMotion();
   const { show, row } = list();
   await show(['One', 'Two', 'Three']);
@@ -309,6 +323,7 @@ it('closes up behind a row that leaves', async () => {
 
   expect(starts(row('One'))).toEqual([]);
   expect(starts(row('Three'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+  expect(easings(row('Three'))).toEqual(['--ease-out']);
 });
 
 it('moves nothing with reduced motion, and fades in what was added', async () => {
@@ -429,7 +444,7 @@ const layers = (element: Element | undefined) =>
     (animation) => (animation.effect as KeyframeEffect).getKeyframes()[0]?.['zIndex'],
   );
 
-it('takes a part across to another column from where it was, over the rest, at the slow pace', async () => {
+it('takes a part across to another column as a move, over the rest, slowly', async () => {
   await withMotion();
   const { show, row } = board();
   await show(['One', 'Two'], []);
@@ -444,8 +459,11 @@ it('takes a part across to another column from where it was, over the rest, at t
   expect([across, down]).toEqual([-200, 0]);
   expect(layers(row('One'))).toEqual(['1']);
   expect(row('One')?.getAnimations()[0]?.effect?.getTiming().duration).toBe(320);
+  expect(easings(row('One'))).toEqual(['--ease-in-out']);
+  // The column it left closes its room as a list does.
   expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
   expect(layers(row('Two'))).toEqual([undefined]);
+  expect(easings(row('Two'))).toEqual(['--ease-out']);
 });
 
 it('has a part a pointer carried and dropped in its place at once, over the parts making its room', async () => {

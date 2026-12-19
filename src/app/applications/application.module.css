@@ -300,6 +300,18 @@
   overflow-wrap: anywhere;
 }
 
+/* A step ticked a moment ago fades out in its place over the moment's last part, then goes. */
+.leaving {
+  animation: step-leaves var(--duration-quick) var(--ease-in-out)
+    calc(var(--held-for) - var(--duration-quick)) forwards;
+}
+
+@keyframes step-leaves {
+  to {
+    opacity: 0;
+  }
+}
+
 /* Due today or past and not done: on the highlighter, a little heavier, as the next thing to do. */
 .dayNext {
   font: var(--type-small);

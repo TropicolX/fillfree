@@ -166,7 +166,9 @@ const paceOf = (pace: 'base' | 'slow', scope: Element): Pace =>
 
 /**
  * Glides `part` to its place from `from` against it, fading it on from `opacity`; `above` the
- * parts it passes, for one that left its place for another's, as a card for another column.
+ * parts it passes, for one that left its place for another's, as a card for another column. One
+ * that `travels` there goes at the move's easing; the rest make or close room at the entrance's,
+ * fast at first, so the room a part left or needs never shows empty (DESIGN 5.4).
  */
 function glideFrom(
   part: Element,
@@ -174,9 +176,10 @@ function glideFrom(
   {
     opacity,
     above,
+    travels,
     duration,
     scope,
-  }: { opacity: number; above: boolean; duration: number; scope: Element },
+  }: { opacity: number; above: boolean; travels: boolean; duration: number; scope: Element },
 ): Animation {
   const first: Keyframe = { transform: `translate(${String(from.x)}px, ${String(from.y)}px)` };
   const last: Keyframe = { transform: 'none' };
@@ -188,7 +191,8 @@ function glideFrom(
     first['zIndex'] = 1;
     last['zIndex'] = 1;
   }
-  return part.animate([first, last], { duration, easing: tokenOf(scope, '--ease-in-out') });
+  const easing = tokenOf(scope, travels ? '--ease-in-out' : '--ease-out');
+  return part.animate([first, last], { duration, easing });
 }
 
 /**
@@ -263,7 +267,13 @@ function glidesFor(
       const animation = glideFrom(
         part,
         { x: before.x + off.x - at.x, y: before.y + off.y - at.y },
-        { opacity: fades ? off.opacity : 1, above: !was.has(part), duration: move, scope },
+        {
+          opacity: fades ? off.opacity : 1,
+          above: !was.has(part),
+          travels: lands,
+          duration: move,
+          scope,
+        },
       );
       started.push({ part, animation, fades, lands });
       left.push(before.box);
@@ -297,7 +307,7 @@ function glidesFor(
           { zIndex: 1, clipPath: `inset(${room} ${room} ${String(by)}px)` },
           { zIndex: 1, clipPath: `inset(${room} ${room} 0px)` },
         ],
-        { duration: move, easing: tokenOf(scope, '--ease-in-out') },
+        { duration: move, easing: tokenOf(scope, '--ease-out') },
       );
       started.push({ part, animation, fades: false, lands: false });
     }

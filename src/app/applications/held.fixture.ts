@@ -39,3 +39,15 @@ export function holdMoments() {
     },
   };
 }
+
+/**
+ * How the row holding `box`, a step's, fades in its moment: each animation on the row itself, when
+ * it starts, how long it runs, and the opacity it ends at (DESIGN 5.4, "a ticked step fades out
+ * over its moment's last 120ms").
+ */
+export const fadeOf = (box: Element) =>
+  (box.closest('li')?.getAnimations() ?? []).map((animation) => {
+    const { delay, duration } = animation.effect?.getTiming() ?? {};
+    const frames = (animation.effect as KeyframeEffect).getKeyframes();
+    return { delay, duration, to: frames.at(-1)?.['opacity'] };
+  });
