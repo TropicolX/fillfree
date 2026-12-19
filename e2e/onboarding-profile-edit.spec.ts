@@ -243,8 +243,13 @@ test('edits a language folded under "1 more", which stays in view once edited', 
 }) => {
   const profileId = await checkProfile(page, extensionId, [], 'sam-okoro.pdf');
   const languages = read(page).getByText('Languages · 2').locator('..');
+  const more = languages.getByRole('button', { name: '1 more' });
 
-  await languages.getByRole('button', { name: '1 more' }).click();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await more.click();
+  await languages.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(page.getByRole('button', { name: 'Edit Yoruba' })).toBeHidden();
+  await more.click();
   await page.getByRole('button', { name: 'Edit Yoruba' }).click();
   const language = page.getByLabel('Language', { exact: true });
   await expect(language).toBeFocused();
@@ -253,8 +258,8 @@ test('edits a language folded under "1 more", which stays in view once edited', 
   await page.getByRole('button', { name: 'Done' }).click();
 
   await expect(page.getByRole('button', { name: 'Edit Igbo' })).toBeFocused();
-  await languages.getByRole('button', { name: 'Show fewer' }).click();
-  await expect(page.getByRole('button', { name: 'Edit Igbo' })).toBeVisible();
+  // Fixed, it stays in view after the first, so the row has nothing left to fold.
+  await expect(languages.getByRole('button', { name: /^(Show fewer|\d+ more)$/u })).toHaveCount(0);
   expect(await readStore(page, 'fillfree', 'profiles', profileId)).toMatchObject({
     languages: [{ name: 'English' }, { name: 'Igbo' }],
   });
