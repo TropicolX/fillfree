@@ -331,7 +331,7 @@ export function JobsPage({
   if (shown.is === 'loading') {
     return (
       <>
-        <PageHead title="Jobs" counting picture={<BrandFields still />} />
+        <PageHead title="Jobs" counting band />
         <PageBody>
           <Rows waiting="Loading your jobs" />
         </PageBody>

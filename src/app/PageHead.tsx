@@ -42,6 +42,7 @@ export function PageHead({
   sentence,
   progress,
   children,
+  search,
   picture,
   band = false,
 }: {
@@ -55,8 +56,10 @@ export function PageHead({
   sentence?: ReactNode;
   /** How far toward its target the page is, under the sentence. */
   progress?: HeadProgress | undefined;
-  /** The page's one main action, or its search. */
+  /** The page's ways: its one main action, and the others after "or". */
   children?: ReactNode;
+  /** The page's search, in the ways' place: under the words, on a band too. */
+  search?: ReactNode;
   /** The page's own picture at the head's right edge, from the window's 1280px; not on a band. */
   picture?: ReactNode;
   /** The head as a band, for a page with something on it, or while it's read. */
@@ -84,6 +87,7 @@ export function PageHead({
           )}
         </div>
         {children !== undefined && <div className={styles['action']}>{children}</div>}
+        {search !== undefined && <div className={styles['search']}>{search}</div>}
       </div>
       {!band && picture !== undefined && (
         <div className={styles['picture']} aria-hidden="true">

@@ -74,7 +74,13 @@ async function show(jobs: Job[], kept: Record<string, string>, fit: FitInUse | u
   root = createRoot(host);
   flushSync(() => {
     root?.render(
-      createElement(JobsHead, { jobs, fit, scores, resumeVisit: 'https://setup.example/#/resume' }),
+      createElement(JobsHead, {
+        jobs,
+        fit,
+        scores,
+        resumeVisit: 'https://setup.example/#/resume',
+        children: createElement('div', { role: 'search', 'aria-label': 'Jobs' }),
+      }),
     );
   });
 }
@@ -165,6 +171,26 @@ describe('the Jobs page’s head', () => {
     await expect
       .element(head().getByRole('link', { name: 'Add your resume' }))
       .toHaveAttribute('href', 'https://setup.example/#/resume');
+  });
+
+  it('is a band, scored or not, with its search under its words and across it', async () => {
+    for (const fit of [fitOf(), undefined]) {
+      await show([onTwo, job(2)], { j1: 'Tidal modelling' }, fit);
+      await expect.element(head()).toMatchTextContent(/found\.|well\./u);
+      const band = head().element();
+      expect(band.hasAttribute('data-band')).toBe(true);
+
+      const line = head()
+        .getByText(/found\.|well\./u)
+        .element()
+        .getBoundingClientRect();
+      const search = page.getByRole('search').element().getBoundingClientRect();
+      expect(search.top).toBeGreaterThan(line.bottom);
+      const inside = band.clientWidth - 2 * Number.parseFloat(getComputedStyle(band).paddingLeft);
+      expect(search.width).toBeCloseTo(inside, 0);
+      root?.unmount();
+      document.body.replaceChildren();
+    }
   });
 
   it('holds the line’s place until every job is worked out', async () => {

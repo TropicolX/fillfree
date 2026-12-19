@@ -108,8 +108,9 @@
   );
 }
 
-/* The page's main action, or its search, across the words' width, set apart from the sentence. */
-.action {
+/* The page's ways, or its search, across the words' width, set apart from the sentence. */
+.action,
+.search {
   align-self: stretch;
   margin-block-start: var(--space-5);
 }
@@ -192,6 +193,12 @@
 .head[data-band] .action {
   flex: 0 1 auto;
   align-self: center;
+  margin-block-start: 0;
+}
+
+/* A search is too wide for the band's end: it goes under the words, across the band. */
+.head[data-band] .search {
+  flex: 1 0 100%;
   margin-block-start: 0;
 }
 

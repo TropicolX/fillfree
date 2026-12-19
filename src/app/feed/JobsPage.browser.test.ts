@@ -426,11 +426,19 @@ describe('the feed’s page', () => {
     expect(rows().elements().length).toBeLessThan(60);
   });
 
+  it('draws its head as a band while the jobs are read', async () => {
+    show(() => new Promise(() => undefined));
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(page.getByRole('banner').element().hasAttribute('data-band')).toBe(true);
+  });
+
   it('says so when there are no jobs yet, or they can’t be read', async () => {
     show(() => Promise.resolve([]));
-    // The head is the empty state: the page's name, then its line and what fills it.
+    // The head is the empty state, the full head: the page's name, then its line and what fills it.
     await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
     await expect.element(page.getByText('no jobs yet.', { exact: true })).toBeVisible();
+    expect(page.getByRole('banner').element().hasAttribute('data-band')).toBe(false);
     await expect
       .element(
         page.getByText('fillfree fills this from the job boards you pick, every 20 minutes.'),

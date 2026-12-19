@@ -1,7 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
-import { BrandFields } from '../../ui/components/BrandFields';
 import { PageHead } from '../PageHead';
 import { hrefOf } from '../router';
 import type { FitInUse, FitScores } from './fit-scores';
@@ -12,7 +11,8 @@ import { useTally } from './use-tally';
  * The Jobs page's head (DESIGN 7, "The Jobs head"): how many of the jobs read fit the profile in
  * use well, out of how many, from how many boards; or, with none that does or no profile to
  * measure, how many were found. Counted over every job read, not the search's, so it holds still
- * while they type.
+ * while they type. It's always a band, as the page has jobs whenever it's drawn, with the search
+ * under its words.
  */
 
 const jobsCount = (count: number) => (count === 1 ? '1 job' : `${count.toLocaleString()} jobs`);
@@ -43,7 +43,6 @@ export function JobsHead({
   const boardsCount = boards === 1 ? '1 board' : `${boards.toLocaleString()} boards`;
   const from = `from ${boardsCount}`;
   const yours = fit?.named === undefined ? 'your profile' : `your ${fit.named} profile`;
-  const picture = <BrandFields still />;
   const found = (
     <>
       {jobsCount(jobs.length)} <Highlighter size="step">found.</Highlighter>
@@ -61,19 +60,12 @@ export function JobsHead({
             <a href={resumeVisit}>Add your resume</a> to see how each one fits you.
           </>
         }
-        picture={picture}
-      >
-        {children}
-      </PageHead>
+        search={children}
+        band
+      />
     );
   }
-  if (tally === undefined) {
-    return (
-      <PageHead title="Jobs" counting picture={picture}>
-        {children}
-      </PageHead>
-    );
-  }
+  if (tally === undefined) return <PageHead title="Jobs" counting search={children} band />;
   const { scored, strong } = tally;
   if (strong === 0) {
     // What was found goes on the line, and why none is on the highlighter in the sentence.
@@ -92,10 +84,9 @@ export function JobsHead({
             )}
           </>
         }
-        picture={picture}
-      >
-        {children}
-      </PageHead>
+        search={children}
+        band
+      />
     );
   }
   const line = (
@@ -109,9 +100,5 @@ export function JobsHead({
       ? `Of ${jobsCount(jobs.length)} ${from}`
       : `Of the ${jobsCount(scored)} ${from} with a posting to read`;
   const sentence = `${of}, ${scored === 1 ? '' : 'each '}scored out of 100 for ${yours}.`;
-  return (
-    <PageHead title="Jobs" line={line} sentence={sentence} picture={picture}>
-      {children}
-    </PageHead>
-  );
+  return <PageHead title="Jobs" line={line} sentence={sentence} search={children} band />;
 }
