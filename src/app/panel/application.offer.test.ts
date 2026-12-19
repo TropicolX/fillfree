@@ -36,7 +36,14 @@ describe('an answer kept from an earlier form', () => {
     await app.again();
 
     expect(application(app.seen()).proposed).toEqual([
-      { id: 'e1', asked: 'First name', value: 'Linnea', from: 'profile', sure: true },
+      {
+        id: 'e1',
+        asked: 'First name',
+        value: 'Linnea',
+        from: 'profile',
+        sure: true,
+        topic: 'first-name',
+      },
       { id: 'e2', asked: SPONSORSHIP, value: 'No', from: 'kept', sure: true },
       { id: 'e3', asked: WATER, value: 'The tides, mostly.', from: 'kept', sure: true },
     ]);

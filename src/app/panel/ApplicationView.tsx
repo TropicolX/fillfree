@@ -653,7 +653,11 @@ function Run({
           )}
           {/* Its details, opened at their press, fold again at another application. */}
           {(run.state === 'ready' || run.state === 'stopped') && (
-            <WhatGoesIn key={`${String(tabId)} ${title}`} rows={proposed} fold={filledBefore} />
+            <WhatGoesIn
+              key={`goes in ${String(tabId)} ${title}`}
+              rows={proposed}
+              fold={filledBefore}
+            />
           )}
         </>
       )}
