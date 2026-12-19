@@ -34,33 +34,41 @@ export interface HeadGoal {
   form: ReactNode;
 }
 
-export function useHeadGoal(services: GoalServices | undefined): HeadGoal {
-  const [goal, setGoal] = useState<HeadGoal['goal']>(services === undefined ? 'off' : undefined);
-  const [editing, setEditing] = useState(false);
-  const [failed, setFailed] = useState(false);
-  // The link, which focus goes back to as the form closes.
-  const opener = useRef<HTMLButtonElement>(null);
-  const refocus = useRef(false);
-  const read = services?.read;
-  const keep = services?.keep;
-
+/**
+ * The weekly goal as it's read, for a head that counts the week (Applications, and Jobs, which
+ * only reads it): with `set` to change it as it's kept.
+ */
+export function useKeptGoal(read: GoalServices['read'] | undefined) {
+  const [goal, set] = useState<HeadGoal['goal']>(read === undefined ? 'off' : undefined);
   useEffect(() => {
     if (read === undefined) return;
     let live = true;
     read().then(
       (kept) => {
-        if (live) setGoal(kept);
+        if (live) set(kept);
       },
       (error: unknown) => {
         // Without it, the head counts the week on its own: the goal is no more than a measure.
         logger.error('Applications: the weekly goal couldn’t be read', error);
-        if (live) setGoal('off');
+        if (live) set('off');
       },
     );
     return () => {
       live = false;
     };
   }, [read]);
+  return { goal, set };
+}
+
+export function useHeadGoal(services: GoalServices | undefined): HeadGoal {
+  const read = services?.read;
+  const keep = services?.keep;
+  const { goal, set: setGoal } = useKeptGoal(read);
+  const [editing, setEditing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // The link, which focus goes back to as the form closes.
+  const opener = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
 
   useEffect(() => {
     if (editing || !refocus.current) return;

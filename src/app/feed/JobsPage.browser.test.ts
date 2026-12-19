@@ -18,11 +18,13 @@ import {
   type SavedSearch,
 } from '../../jobs/saved-searches';
 import type { KeptPosting } from '../../jobs/postings';
+import type { Card } from '../applications/board';
+import { firstDayOf, weekOf } from '../applications/weekly-goal';
 import type { Employer } from '../../feed/employer-board';
 import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
 import type { FitInUse, PostingsOf } from './fit-scores';
-import { JobsPage } from './JobsPage';
+import { JobsPage, type FeedServices } from './JobsPage';
 import type { SavedSearchServices } from './SavedSearches';
 
 /* The feed's page, over made-up jobs and stand-ins for what it reads. */
@@ -127,6 +129,8 @@ const NO_FIT: {
   resumeVisit: string;
   homeCountry?: () => Promise<string | undefined>;
   employers?: () => Promise<readonly Employer[]>;
+  board?: FeedServices['board'];
+  weeklyGoal?: FeedServices['weeklyGoal'];
 } = {
   fitAgainst: () => Promise.resolve(undefined),
   postings: (ids) => Promise.resolve(ids.map(() => undefined)),
@@ -1560,6 +1564,29 @@ describe('the feed’s head', () => {
     await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'Fleet Planner 2');
     await expect.element(page.getByText(/^\d+ of 250 jobs$/)).toBeVisible();
     await expect.element(head).toMatchTextContent(/^Jobs249 fit you well\./);
+  });
+
+  it('says the week’s sent applications under its line, against the weekly goal', async () => {
+    const now = Date.now();
+    const sent = (id: string, at: number): Card => ({
+      id,
+      stage: 'applied',
+      title: 'Fleet Planner',
+      company: 'Northwind Freight',
+      day: { sent: true, at },
+      came: at,
+      due: [],
+    });
+    // One sent this week, and one the week before.
+    const lastWeek = weekOf(now, firstDayOf()).from - 2 * 24 * 60 * 60 * 1000;
+    const cards = [sent('a1', now), sent('a2', lastWeek)];
+    show(() => Promise.resolve([job(1, 100)]), 0, undefined, undefined, undefined, {
+      ...NO_FIT,
+      board: { subscribe: () => () => undefined, value: () => cards },
+      weeklyGoal: { read: () => Promise.resolve(3), keep: () => Promise.resolve() },
+    });
+    const head = page.getByRole('banner');
+    await expect.element(head.getByText('1 of 3 sent this week', { exact: true })).toBeVisible();
   });
 });
 

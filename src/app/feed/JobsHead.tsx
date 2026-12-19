@@ -1,18 +1,21 @@
 import { useMemo, type ReactNode } from 'react';
 import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
-import { PageHead } from '../PageHead';
+import { weekSaid } from '../applications/head-words';
+import { PageHead, type HeadProgress } from '../PageHead';
 import { hrefOf } from '../router';
 import type { FitInUse, FitScores } from './fit-scores';
 import { noneWellWords } from './head-words';
 import { useTally } from './use-tally';
+import type { Week } from './use-week';
 
 /*
  * The Jobs page's head (DESIGN 7, "The Jobs head"): how many of the jobs read fit the profile in
  * use well, out of how many, from how many boards; or, with none that does or no profile to
  * measure, how many were found. Counted over every job read, not the search's, so it holds still
- * while they type. It's always a band, as the page has jobs whenever it's drawn, with the search
- * under its words.
+ * while they type. Under it, the week's applications as the Applications head says them, its bar
+ * where there's a weekly goal ("A head says how far you've come"). It's always a band, as the page
+ * has jobs whenever it's drawn, with the search under its words.
  */
 
 const jobsCount = (count: number) => (count === 1 ? '1 job' : `${count.toLocaleString()} jobs`);
@@ -22,6 +25,7 @@ export function JobsHead({
   fit,
   scores,
   resumeVisit,
+  week,
   children,
 }: {
   /** Every job read. */
@@ -31,6 +35,8 @@ export function JobsHead({
   scores?: FitScores | undefined;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
+  /** The week's sent applications and the goal, once both are read. */
+  week?: Week | undefined;
   /** The page's search. */
   children?: ReactNode;
 }) {
@@ -43,6 +49,10 @@ export function JobsHead({
   const boardsCount = boards === 1 ? '1 board' : `${boards.toLocaleString()} boards`;
   const from = `from ${boardsCount}`;
   const yours = fit?.named === undefined ? 'your profile' : `your ${fit.named} profile`;
+  const progress: HeadProgress | undefined = week && {
+    words: weekSaid(week.sent, week.goal),
+    bar: week.goal === null ? undefined : { done: week.sent, of: week.goal },
+  };
   const found = (
     <>
       {jobsCount(jobs.length)} <Highlighter size="step">found.</Highlighter>
@@ -60,12 +70,14 @@ export function JobsHead({
             <a href={resumeVisit}>Add your resume</a> to see how each one fits you.
           </>
         }
+        progress={progress}
         search={children}
         band
       />
     );
   }
-  if (tally === undefined) return <PageHead title="Jobs" counting search={children} band />;
+  if (tally === undefined)
+    return <PageHead title="Jobs" counting progress={progress} search={children} band />;
   const { scored, strong } = tally;
   if (strong === 0) {
     // What was found goes on the line, and why none is on the highlighter in the sentence.
@@ -84,6 +96,7 @@ export function JobsHead({
             )}
           </>
         }
+        progress={progress}
         search={children}
         band
       />
@@ -100,5 +113,14 @@ export function JobsHead({
       ? `Of ${jobsCount(jobs.length)} ${from}`
       : `Of the ${jobsCount(scored)} ${from} with a posting to read`;
   const sentence = `${of}, ${scored === 1 ? '' : 'each '}scored out of 100 for ${yours}.`;
-  return <PageHead title="Jobs" line={line} sentence={sentence} search={children} band />;
+  return (
+    <PageHead
+      title="Jobs"
+      line={line}
+      sentence={sentence}
+      progress={progress}
+      search={children}
+      band
+    />
+  );
 }

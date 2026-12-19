@@ -1,0 +1,33 @@
+import { useState, useSyncExternalStore } from 'react';
+import type { Card } from '../applications/board';
+import { firstDayOf, sentInWeek } from '../applications/weekly-goal';
+import { useKeptGoal, type GoalServices } from '../applications/WeeklyGoal';
+import type { Live } from '../live';
+
+/** The week the Jobs head counts: how many went, and the weekly goal where there's one. */
+export interface Week {
+  sent: number;
+  goal: number | null;
+}
+
+const NO_BOARD: Live<undefined> = {
+  subscribe: () => () => undefined,
+  value: () => undefined,
+};
+
+/**
+ * This week's sent applications, as the Applications head counts them, and the weekly goal, read
+ * for the Jobs head (DESIGN 7, "A head says how far you've come"): nothing until both are read, or
+ * where the applications can't be. Where the goal can't be read, the week is counted on its own.
+ */
+export function useWeek(
+  board: Live<readonly Card[] | 'unread' | undefined> | undefined,
+  goals: GoalServices | undefined,
+): Week | undefined {
+  const read = board ?? NO_BOARD;
+  const cards = useSyncExternalStore(read.subscribe, read.value);
+  const { goal } = useKeptGoal(goals?.read);
+  const [[now, firstDay]] = useState(() => [Date.now(), firstDayOf()] as const);
+  if (cards === undefined || cards === 'unread' || goal === undefined) return undefined;
+  return { sent: sentInWeek(cards, now, firstDay), goal: typeof goal === 'number' ? goal : null };
+}

@@ -45,6 +45,9 @@ import { SaveSearch } from './SaveSearch';
 import { jobsAddress, useJobsAddress } from './search-address';
 import { SearchBar } from './SearchBar';
 import { isWide, useWide } from './wide';
+import { useWeek } from './use-week';
+import type { Card } from '../applications/board';
+import type { GoalServices } from '../applications/WeeklyGoal';
 
 /*
  * The feed's page (SPEC 4.3): every job fillfree keeps, newest first or best fit first. It's
@@ -125,6 +128,10 @@ export interface FeedServices {
   homeCountry?: (() => Promise<string | undefined>) | undefined;
   /** The employers whose boards the feed reads, for what an empty page says it reads. */
   employers?: (() => Promise<readonly Employer[]>) | undefined;
+  /** Every application as its card, for the week the head counts. */
+  board?: Live<readonly Card[] | 'unread' | undefined> | undefined;
+  /** The weekly goal, read for the week's bar; it's set on the Applications page. */
+  weeklyGoal?: GoalServices | undefined;
 }
 
 type Shown =
@@ -174,7 +181,10 @@ export function JobsPage({
   resumeVisit,
   homeCountry,
   employers,
+  board,
+  weeklyGoal,
 }: FeedServices) {
+  const week = useWeek(board, weeklyGoal);
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
@@ -401,7 +411,13 @@ export function JobsPage({
   }
   return (
     <>
-      <JobsHead jobs={shown.jobs} fit={shown.fit} scores={shown.scores} resumeVisit={resumeVisit}>
+      <JobsHead
+        jobs={shown.jobs}
+        fit={shown.fit}
+        scores={shown.scores}
+        resumeVisit={resumeVisit}
+        week={week}
+      >
         <SearchBar
           ref={bar}
           saved={
