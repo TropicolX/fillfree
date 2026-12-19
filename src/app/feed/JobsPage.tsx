@@ -397,7 +397,7 @@ export function JobsPage({
   );
   if (open !== undefined && !beside) {
     return (
-      <PageBody plain="Jobs">
+      <PageBody one="Jobs">
         <div className={styles['feed']}>
           {detail(open)}
           <Toasts />

@@ -186,7 +186,7 @@ export function StoriesPage({
           }}
         />
       )}
-      <PageBody {...(alone ? { plain: 'Stories' } : {})}>
+      <PageBody {...(alone ? { one: 'Stories' } : {})}>
         {open !== undefined && (
           <StoryView
             story={

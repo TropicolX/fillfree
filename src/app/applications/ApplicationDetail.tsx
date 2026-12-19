@@ -19,6 +19,7 @@ import { ErrorState } from '../../ui/components/States';
 import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { Back } from '../Back';
+import { useThingTitle } from '../PageHead';
 import { hrefOf, useQuery } from '../router';
 import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
@@ -89,6 +90,7 @@ export function ApplicationDetail({
   const found = useFound(people, reading);
   const shown = useContext(ShownAt);
   const named = useId();
+  const titled = useThingTitle(heading);
   // Opened at a part, from a card's "What you told them" on the Interviews page.
   const asked = new URLSearchParams(useQuery()).get('focus');
   return (
@@ -110,7 +112,7 @@ export function ApplicationDetail({
           {/* One heading while it's read and once it is, so focus given it as the page opens
               stays. */}
           <header className={styles['head']}>
-            <h2 id={named} ref={heading} tabIndex={-1} className={styles['title']}>
+            <h2 id={named} ref={titled} tabIndex={-1} className={styles['title']}>
               {reading === undefined ? (
                 <>
                   <VisuallyHidden>Loading the application</VisuallyHidden>

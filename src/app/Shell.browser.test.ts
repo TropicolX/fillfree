@@ -9,7 +9,7 @@ import { ErrorCode, ShownAt } from '../errors/Failure';
 import { expectReportIt } from '../errors/report-it.fixture';
 import type { Live } from './live';
 import type { NewJobs } from './new-jobs';
-import { PageBody, PageHead } from './PageHead';
+import { PageBody, PageHead, useThingTitle } from './PageHead';
 import { ROUTES, type Route } from './router';
 import { Shell } from './Shell';
 import type { Waiting } from './waiting';
@@ -348,5 +348,72 @@ describe('a page’s heading', () => {
     next();
     await expect.element(page.getByText('Not read.')).toBeVisible();
     expect(document.activeElement).toBe(heading.element());
+  });
+});
+
+describe('one thing’s page', () => {
+  /** A job's page as it's drawn: its name said, its title once it's read, and a way in kept out
+      of sight under it, as Stories keeps one under a story. */
+  let draw: (step: number) => unknown = () => undefined;
+  function Title({ children }: { children: string }) {
+    const titled = useThingTitle();
+    return createElement('h2', { ref: titled, tabIndex: -1 }, children);
+  }
+  function Job() {
+    const [step, setStep] = useState(0);
+    useEffect(() => {
+      draw = (next) => {
+        flushSync(() => {
+          setStep(next);
+        });
+      };
+    }, []);
+    return createElement(
+      PageBody,
+      { one: 'Jobs' },
+      step >= 1 && createElement(Title, null, 'Dock Scheduler'),
+      step >= 2 && createElement('div', { hidden: true }, createElement(Title, null, 'Kept')),
+    );
+  }
+  function showJob(notice?: ReactNode) {
+    location.hash = '#/applications';
+    const pages = Object.fromEntries(
+      ROUTES.map((each) => [each, each === 'jobs' ? createElement(Job) : null]),
+    ) as Record<Route, ReactNode>;
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(createElement(Shell, { pages, fresh: counting(0).fresh, notice }));
+    });
+  }
+
+  it('says the page’s name, draws none of it, and shows no notice over the thing', async () => {
+    showJob(createElement('p', null, 'Finish setting up'));
+    location.hash = '#/jobs';
+    const named = page.getByRole('heading', { level: 1, name: 'Jobs' });
+    await expect.element(named).toBeInTheDocument();
+    const box = named.element().getBoundingClientRect();
+    expect([box.width, box.height]).toEqual([1, 1]);
+    expect(getComputedStyle(named.element()).clipPath).toBe('inset(50%)');
+    expect(page.getByText('Finish setting up').elements()).toHaveLength(0);
+  });
+
+  it('gives a move’s focus to the thing’s title once it’s drawn, and “Skip to the page” too', async () => {
+    showJob();
+    location.hash = '#/jobs';
+    // While it's read, the page's name has the focus.
+    const named = page.getByRole('heading', { level: 1, name: 'Jobs' });
+    await expect.element(named).toHaveFocus();
+
+    draw(1);
+    const title = page.getByRole('heading', { level: 2, name: 'Dock Scheduler' });
+    await expect.element(title).toHaveFocus();
+
+    // With a title kept out of sight after it, the one in view still takes the skip's focus.
+    draw(2);
+    page.getByRole('button', { name: 'Skip to the page' }).element().focus();
+    await page.getByRole('button', { name: 'Skip to the page' }).click();
+    await expect.element(title).toHaveFocus();
   });
 });

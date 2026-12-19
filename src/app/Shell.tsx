@@ -82,14 +82,21 @@ export function Shell({
     interviews: [coming, 'coming up'],
   };
   const heading = useRef<HTMLHeadingElement>(null);
+  // The titles of the one thing a page shows in its list's place: the one in view is focused in
+  // the page's heading's place, as a way in kept under a story open over it isn't.
+  const titles = useRef(new Set<HTMLHeadingElement>());
   const opened = useRef(false);
+  const toPage = useCallback(() => {
+    const shown = [...titles.current].find((each) => each.checkVisibility());
+    (shown ?? heading.current)?.focus();
+  }, []);
 
   // After a move, focus lands on the new page's heading, so keyboard and screen-reader users start
   // there. The first page leaves focus where the browser puts it.
   useEffect(() => {
-    if (opened.current) heading.current?.focus();
+    if (opened.current) toPage();
     opened.current = true;
-  }, [route]);
+  }, [route, toPage]);
 
   // A page that draws its own heading draws it anew as it changes (loading, then its list), so
   // the one that had the focus hands it to the next, rather than leaving it on the page's body.
@@ -105,9 +112,25 @@ export function Shell({
     handedOn.current = false;
   }, []);
 
+  // A thing's title takes the focus from the page's heading as it's drawn (a job's resume, once
+  // it's read), and hands it on to the next as a heading does.
+  const titleHandedOn = useRef(false);
+  const title = useCallback((element: HTMLHeadingElement) => {
+    titles.current.add(element);
+    const taking =
+      titleHandedOn.current ||
+      (heading.current !== null && document.activeElement === heading.current);
+    titleHandedOn.current = false;
+    if (taking && element.checkVisibility()) element.focus({ preventScroll: true });
+    return () => {
+      titles.current.delete(element);
+      if (document.activeElement === element) titleHandedOn.current = true;
+    };
+  }, []);
+
   const frame = useMemo<PageFrame>(
-    () => ({ heading: attach, notice: route === 'jobs' ? notice : undefined }),
-    [attach, route, notice],
+    () => ({ heading: attach, title, notice: route === 'jobs' ? notice : undefined }),
+    [attach, title, route, notice],
   );
 
   // A page's errors report it as their step: a card or SayIt can't know which page it's on.
@@ -121,13 +144,7 @@ export function Shell({
   return (
     <div className={styles['shell']}>
       {/* A button, not a #main link: the address is the router's, so a link would change pages. */}
-      <button
-        type="button"
-        className={styles['skip']}
-        onClick={() => {
-          heading.current?.focus();
-        }}
-      >
+      <button type="button" className={styles['skip']} onClick={toPage}>
         Skip to the page
       </button>
       <div className={styles['side']}>
@@ -162,14 +179,7 @@ export function Shell({
             })}
           </ul>
         </nav>
-        {ask !== undefined && (
-          <AskCard
-            ask={ask}
-            closed={() => {
-              heading.current?.focus();
-            }}
-          />
-        )}
+        {ask !== undefined && <AskCard ask={ask} closed={toPage} />}
       </div>
       {HEADED.has(route) ? (
         <main className={styles['headed']}>

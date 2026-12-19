@@ -5,6 +5,7 @@ import { Button } from '../../ui/components/Button';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { StoryCheck } from '../panel/StoryCheck';
 import story from '../panel/story-card.module.css';
+import { useThingTitle } from '../PageHead';
 import styles from './stories.module.css';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
@@ -77,6 +78,7 @@ export function TellingSteps({
   onDone: (kept: number) => void;
 }) {
   const heading = useId();
+  const titled = useThingTitle();
   const told = useId();
   const [at, setAt] = useState(0);
   const [words, setWords] = useState(steps[0]?.words ?? '');
@@ -136,7 +138,7 @@ export function TellingSteps({
   return (
     <section className={styles['way']} aria-labelledby={heading}>
       <div className={styles['head']}>
-        <h2 id={heading} className={styles['title']}>
+        <h2 id={heading} ref={titled} tabIndex={-1} className={styles['wayTitle']}>
           {title}
           {!one && (
             <span className={styles['where']}>

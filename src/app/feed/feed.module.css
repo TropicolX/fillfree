@@ -331,14 +331,15 @@
 }
 
 /* "Back to jobs", a link in the muted text with a chevron, on a target's height; "Close" with a
-   cross beside the list. */
+   cross beside the list. The target reaches into the room over and under it: the words start at
+   the panel's padding as a page's first line does, and sit close over the title. */
 .back {
   display: inline-flex;
   gap: var(--space-1);
   align-items: center;
   align-self: flex-start;
   min-height: var(--target);
-  margin-bottom: calc(var(--space-3) - var(--space-6));
+  margin-block: calc(var(--space-3) - var(--space-6));
   color: var(--panel-muted);
   font: var(--type-body);
   text-decoration: underline;
@@ -348,6 +349,11 @@
 .back:hover {
   color: var(--panel-text);
   text-decoration-thickness: var(--link-underline-active);
+}
+
+/* Beside the list, "Close" keeps to the top of the job's own scroll. */
+.detailBeside > .back {
+  margin-top: 0;
 }
 
 .chevron {
