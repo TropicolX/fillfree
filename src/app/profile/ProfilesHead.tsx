@@ -38,9 +38,9 @@ export function ProfilesHead({
   onAdd: () => void;
 }) {
   const picture = <BrandPerson />;
-  if (shown === 'loading') return <PageHead title="Profiles" counting picture={picture} />;
+  if (shown === 'loading') return <PageHead title="Profiles" counting band />;
   // It can't be read: the body says so.
-  if (shown === 'unread') return <PageHead title="Profiles" picture={picture} />;
+  if (shown === 'unread') return <PageHead title="Profiles" band />;
   if (shown === 'none')
     return (
       <PageHead
@@ -81,7 +81,7 @@ export function ProfilesHead({
         </>
       }
       sentence={profileSentence(toCheck, profiles, filled)}
-      picture={picture}
+      band
     >
       {toCheck > 0 ? (
         <HeadWays

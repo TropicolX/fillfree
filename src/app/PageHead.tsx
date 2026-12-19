@@ -6,7 +6,9 @@ import styles from './page-head.module.css';
  * A working page as DESIGN 7 draws it ("The working pages: a brand head, a calm body"): a head on
  * the brand ground with the page's name, its one number said as a thing, a sentence of what's
  * counted, its progress toward a target where it has one, and the page's one main action, and
- * under it the page's body on a calm panel.
+ * under it the page's body on a calm panel. The full head, with its picture, is the page's welcome,
+ * for when it's empty; once it has something on it, the head is a band ("The head steps aside once
+ * the page has something on it"), its line smaller and its ways at its end.
  */
 
 /** What the dashboard gives a page that draws its own head. */
@@ -41,6 +43,7 @@ export function PageHead({
   progress,
   children,
   picture,
+  band = false,
 }: {
   /** The page's name, as the rail says it: its heading. */
   title: string;
@@ -54,31 +57,35 @@ export function PageHead({
   progress?: HeadProgress | undefined;
   /** The page's one main action, or its search. */
   children?: ReactNode;
-  /** The page's own picture at the head's right edge, from the window's 1280px. */
+  /** The page's own picture at the head's right edge, from the window's 1280px; not on a band. */
   picture?: ReactNode;
+  /** The head as a band, for a page with something on it, or while it's read. */
+  band?: boolean;
 }) {
   const frame = useContext(PageFrameContext);
   return (
-    <header className={styles['head']} data-surface="brand">
+    <header className={styles['head']} data-surface="brand" data-band={band || undefined}>
       <div className={styles['words']}>
-        <h1 ref={frame?.heading} tabIndex={-1} className={styles['title']}>
-          {title}
-        </h1>
-        {counting ? (
-          <span className={styles['held']} aria-hidden="true" />
-        ) : (
-          line !== undefined && <p className={styles['line']}>{line}</p>
-        )}
-        {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
-        {progress !== undefined && (
-          <div className={styles['progress']}>
-            {progress.bar !== undefined && <HeadBar {...progress.bar} />}
-            <p className={styles['progressWords']}>{progress.words}</p>
-          </div>
-        )}
+        <div className={styles['says']}>
+          <h1 ref={frame?.heading} tabIndex={-1} className={styles['title']}>
+            {title}
+          </h1>
+          {counting ? (
+            <span className={styles['held']} aria-hidden="true" />
+          ) : (
+            line !== undefined && <p className={styles['line']}>{line}</p>
+          )}
+          {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
+          {progress !== undefined && (
+            <div className={styles['progress']}>
+              {progress.bar !== undefined && <HeadBar {...progress.bar} />}
+              <p className={styles['progressWords']}>{progress.words}</p>
+            </div>
+          )}
+        </div>
         {children !== undefined && <div className={styles['action']}>{children}</div>}
       </div>
-      {picture !== undefined && (
+      {!band && picture !== undefined && (
         <div className={styles['picture']} aria-hidden="true">
           {picture}
         </div>

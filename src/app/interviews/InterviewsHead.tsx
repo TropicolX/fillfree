@@ -47,9 +47,9 @@ export function InterviewsHead({
   onReady: () => void;
 }) {
   const picture = <BrandMonth />;
-  if (shown === 'loading') return <PageHead title="Interviews" counting picture={picture} />;
+  if (shown === 'loading') return <PageHead title="Interviews" counting band />;
   // They can't be read: the body says so.
-  if (shown === 'unread') return <PageHead title="Interviews" picture={picture} />;
+  if (shown === 'unread') return <PageHead title="Interviews" band />;
 
   const { coming, done, next, calendars, empty } = shown;
   const calendar = (variant: 'cta' | 'link') => (
@@ -97,7 +97,7 @@ export function InterviewsHead({
         </>
       }
       sentence={coming > 0 ? sentence : `${DONE_WHEN} ${sentence}`}
-      picture={picture}
+      band
     >
       {ways === false ? undefined : ways}
     </PageHead>

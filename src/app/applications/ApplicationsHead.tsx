@@ -47,7 +47,7 @@ export function ApplicationsHead({
   // The line waits for the goal too, so it doesn't change its words once it's read.
   const target = goal === undefined ? 'off' : goal.goal;
   if (shown === 'loading' || target === undefined)
-    return <PageHead title="Applications" counting picture={picture} />;
+    return <PageHead title="Applications" counting band />;
 
   const ways = (link?: ReactNode) =>
     onAdd === undefined && onImport === undefined && link === undefined ? undefined : (
@@ -103,7 +103,7 @@ export function ApplicationsHead({
   // The board can't be read: it says so in the body, and the head keeps only its ways.
   if (shown === 'unread')
     return (
-      <PageHead title="Applications" picture={picture}>
+      <PageHead title="Applications" band>
         {ways()}
       </PageHead>
     );
@@ -125,7 +125,7 @@ export function ApplicationsHead({
           ? undefined
           : { words: week, bar: set === null ? undefined : { done: sent, of: set } }
       }
-      picture={picture}
+      band
     >
       {goal?.form ?? ways(goal?.link)}
     </PageHead>

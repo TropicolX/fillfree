@@ -124,6 +124,7 @@
   --type-step: 800 64px / 1 var(--font-display); /* onboarding step titles */
   --type-step-tracking: -0.02em; /* changed: the reference's -0.045em touched the same */
   --type-step-lead: 400 18px / 1.5 var(--font-text); /* added: the onboarding reference's lead */
+  --type-head-band: 800 40px / 1 var(--font-display); /* added: a working page's line in its band */
   --type-choice-title: 700 19px / normal var(--font-display); /* added: a card on the AI step */
   --type-choice-title-tracking: -0.01em;
   --type-choice-line: 400 14px / 1.45 var(--font-text); /* added: what the card offers */
@@ -195,6 +196,7 @@
   --head-fields-right: 45px;
   --head-fields-overhang: 35px;
   --head-bar-width: 240px; /* added: a head's progress bar, beside its words */
+  --head-band-words: 320px; /* added: the least a band's words take before its ways go under them */
   --deck-behind-opacity: 0.4; /* added: the furthest story field in the Stories head's deck */
   --deck-between-opacity: 0.7; /* added: the story field between it and the front one */
   --board-column-opacity: 0.18; /* added: the Applications head board's columns, under their fields */
