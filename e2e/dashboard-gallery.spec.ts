@@ -22,7 +22,6 @@ import { settled } from './onboarding-steps';
 const OUT = process.env['GALLERY_DIR'];
 const WIDTHS = [1280, 1920] as const;
 
-test.use({ grantedSites: [`${CALENDARS}/*`] });
 test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 
 /** Pictures of what's showing now, at each width, the pointer out of the way. */
@@ -39,53 +38,71 @@ async function shoot(page: Page, folder: string, name: string) {
   }
 }
 
-for (const scheme of SCHEMES) {
-  test(`the dashboard's gallery, ${scheme}`, async ({ page, context, extensionId }) => {
-    test.setTimeout(300_000);
-    const folder = join(OUT ?? '', 'dashboard', scheme);
-    await mkdir(folder, { recursive: true });
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+/** The folder for a theme's pictures, with the page in that theme and still. */
+async function inTheme(page: Page, scheme: (typeof SCHEMES)[number]): Promise<string> {
+  const folder = join(OUT ?? '', 'dashboard', scheme);
+  await mkdir(folder, { recursive: true });
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  return folder;
+}
 
+// Each page empty, in a browser that has allowed no site, as on a first visit: Settings lists
+// none under "Sites you allowed".
+for (const scheme of SCHEMES) {
+  test(`the dashboard's gallery, empty, ${scheme}`, async ({ page, extensionId }) => {
+    test.setTimeout(300_000);
+    const folder = await inTheme(page, scheme);
     for (const route of ROUTES) {
       await openPage(page, extensionId, route, false);
       await shoot(page, folder, `${route}-empty`);
     }
-
-    await fillDashboard(page, context, extensionId);
-    for (const route of ROUTES) {
-      await openPage(page, extensionId, route, true);
-      await shoot(page, folder, route);
-    }
-
-    // What opens over the pages.
-    await openPage(page, extensionId, 'applications', true);
-    await page.getByRole('button', { name: 'Add an application' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await shoot(page, folder, 'applications-add');
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toBeHidden();
-    await page.getByRole('link', { name: 'Fleet Planner', exact: true }).hover();
-    await page.getByRole('button', { name: /^Move: Fleet Planner/u }).click();
-    await expect(page.getByRole('menu')).toBeVisible();
-    await shoot(page, folder, 'applications-move');
-    await page.keyboard.press('Escape');
-
-    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
-    await page.reload();
-    await expect(page.getByRole('article', { name: 'Fleet Planner' })).toBeVisible();
-    await shoot(page, folder, 'application');
-
-    await openPage(page, extensionId, 'jobs', true);
-    await page.getByText('Dock Scheduler', { exact: true }).first().click();
-    await expect(page.getByRole('article', { name: 'Dock Scheduler' })).toBeVisible();
-    await shoot(page, folder, 'job');
-
-    await openPage(page, extensionId, 'stories', true);
-    await page
-      .getByRole('region', { name: /^Your stories/ })
-      .getByRole('link', { name: STORY.label })
-      .click();
-    await expect(page.getByRole('link', { name: 'Back to your stories' })).toBeVisible();
-    await shoot(page, folder, 'story');
   });
 }
+
+// Each page with something on it, the calendar added in Settings a site they allowed.
+test.describe('with content', () => {
+  test.use({ grantedSites: [`${CALENDARS}/*`] });
+
+  for (const scheme of SCHEMES) {
+    test(`the dashboard's gallery, ${scheme}`, async ({ page, context, extensionId }) => {
+      test.setTimeout(300_000);
+      const folder = await inTheme(page, scheme);
+      await fillDashboard(page, context, extensionId);
+      for (const route of ROUTES) {
+        await openPage(page, extensionId, route, true);
+        await shoot(page, folder, route);
+      }
+
+      // What opens over the pages.
+      await openPage(page, extensionId, 'applications', true);
+      await page.getByRole('button', { name: 'Add an application' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await shoot(page, folder, 'applications-add');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await page.getByRole('link', { name: 'Fleet Planner', exact: true }).hover();
+      await page.getByRole('button', { name: /^Move: Fleet Planner/u }).click();
+      await expect(page.getByRole('menu')).toBeVisible();
+      await shoot(page, folder, 'applications-move');
+      await page.keyboard.press('Escape');
+
+      await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
+      await page.reload();
+      await expect(page.getByRole('article', { name: 'Fleet Planner' })).toBeVisible();
+      await shoot(page, folder, 'application');
+
+      await openPage(page, extensionId, 'jobs', true);
+      await page.getByText('Dock Scheduler', { exact: true }).first().click();
+      await expect(page.getByRole('article', { name: 'Dock Scheduler' })).toBeVisible();
+      await shoot(page, folder, 'job');
+
+      await openPage(page, extensionId, 'stories', true);
+      await page
+        .getByRole('region', { name: /^Your stories/ })
+        .getByRole('link', { name: STORY.label })
+        .click();
+      await expect(page.getByRole('link', { name: 'Back to your stories' })).toBeVisible();
+      await shoot(page, folder, 'story');
+    });
+  }
+});
