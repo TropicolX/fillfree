@@ -1,6 +1,7 @@
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandMonth } from '../../ui/components/BrandMonth';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { readyHeadWords, readyOf } from '../applications/get-ready';
 import { HeadWays, PageHead } from '../PageHead';
 import { hrefOf } from '../router';
 import {
@@ -17,7 +18,9 @@ import type { Listed } from './interviews-read';
  * The Interviews page's head (DESIGN 7, "The Interviews head"): how many interviews are coming up,
  * as the rail counts them, else how many the page shows from the last 30 days; the soonest on an
  * application named, and "Get ready for it" as the white pill, opening that one's checklist, with
- * "Add a calendar" after "or". With nothing at all to show, it's the page's empty state.
+ * "Add a calendar" after "or". Over the pill, how far that one's "Get ready" has come, its steps
+ * as a bar's segments ("A head says how far you've come"). With nothing at all to show, it's the
+ * page's empty state.
  */
 
 /** Settings, opened at its "Calendars". */
@@ -88,6 +91,7 @@ export function InterviewsHead({
     );
   const { number, words } = lineOf(coming, done);
   const sentence = headSentence(next, shown, now);
+  const ready = next && readyOf(next.interview);
   return (
     <PageHead
       title="Interviews"
@@ -97,6 +101,7 @@ export function InterviewsHead({
         </>
       }
       sentence={coming > 0 ? sentence : `${DONE_WHEN} ${sentence}`}
+      progress={ready && { words: readyHeadWords(ready), bar: ready }}
       band
     >
       {ways === false ? undefined : ways}

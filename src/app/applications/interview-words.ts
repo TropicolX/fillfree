@@ -95,3 +95,7 @@ export function webAddress(text: string | undefined): string | undefined {
   if (trimmed === undefined || trimmed === '') return undefined;
   return WebAddress.safeParse(trimmed).success ? trimmed : undefined;
 }
+
+/** Its call's address: the one the calendar keeps apart, else a place that's a web address. */
+export const callAddress = ({ call, place }: { call?: string | undefined; place: string }) =>
+  webAddress(call) ?? webAddress(place);

@@ -468,10 +468,15 @@ test('a step of “Get ready” ticked on the Interviews page is kept through la
     .filter({ hasText: 'Deck officer interview' });
   const ready = card.getByRole('button', { name: /^Get ready/ });
 
+  // The head counts the next one's steps from none, and each as it's ticked.
+  const head = page.locator('main header').first();
+  await expect(head.getByText('0 of 6 done to get ready')).toBeVisible();
+  await expect(ready).toHaveText('Get ready, 0 of 6 done');
   await ready.click();
   await expect(card.getByRole('checkbox')).toHaveCount(6);
   await card.getByText('Read the posting again').click();
   await expect(ready).toHaveText('Get ready, 1 of 6 done');
+  await expect(head.getByText('1 of 6 done to get ready')).toBeVisible();
 
   // Read again, eleven minutes on, the tick is still there.
   await readAgainAsItOpens(page);

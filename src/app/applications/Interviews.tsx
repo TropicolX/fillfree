@@ -9,7 +9,14 @@ import { applicationWords } from './due-steps';
 import { readySteps, readyWords } from './get-ready';
 import { type Checklist, GetReady, type Ready, readyFor } from './GetReady';
 import { type AfterIt, HowItWent } from './HowItWent';
-import { isNext, soonWords, timeWords, webAddress, withWords } from './interview-words';
+import {
+  callAddress,
+  isNext,
+  soonWords,
+  timeWords,
+  webAddress,
+  withWords,
+} from './interview-words';
 import styles from './application.module.css';
 
 /*
@@ -122,7 +129,7 @@ export function InterviewCard({
   const over = end <= now;
   const soon = over ? undefined : soonWords(start, now);
   const placeAddress = webAddress(place);
-  const join = over ? undefined : (webAddress(call) ?? placeAddress);
+  const join = over ? undefined : callAddress({ call, place });
   const where = placeAddress === undefined ? place.trim() : '';
   const who = withWords(people, contacts);
   const joining = join !== undefined && (
