@@ -30,6 +30,7 @@ export function BoardSection({
   returning,
   onReturned,
   onDownload,
+  welcome = false,
 }: {
   /** Every application as its card; nothing until they're read, "unread" where they can't be. */
   cards: readonly Card[] | 'unread' | undefined;
@@ -44,6 +45,11 @@ export function BoardSection({
   onReturned?: () => void;
   /** Makes the CSV of every application and hands it to the browser. */
   onDownload?: () => void;
+  /**
+   * The board of an empty page (DESIGN 7, "An empty page shows what comes"): its columns as they
+   * will be, the first two saying what lands in them and how.
+   */
+  welcome?: boolean;
 }) {
   const heading = useId();
   const shown = useContext(ShownAt);
@@ -113,6 +119,7 @@ export function BoardSection({
                   onMove={onMove}
                   settled={focusOn}
                   onFocused={focused}
+                  welcome={welcome ? WELCOMES[column.stage] : undefined}
                 />
               ))}
             </GlideScope>
@@ -186,6 +193,12 @@ function turnPage(board: HTMLElement, way: 'start' | 'end') {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   board.scrollBy({ left: by, behavior: still ? 'auto' : 'smooth' });
 }
+
+/** What lands in the first two columns of an empty board, and how. */
+const WELCOMES: Partial<Record<Stage, string>> = {
+  saved: 'Jobs you save land here.',
+  applied: 'Send one with fillfree and it moves here by itself.',
+};
 
 /** The stages whose wells hold a card's shape while the board is read. */
 const FILLED_WHILE_LOADING = new Set<Stage>(['saved', 'applied']);

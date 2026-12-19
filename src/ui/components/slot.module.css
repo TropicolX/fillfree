@@ -1,0 +1,8 @@
+/* Where something will land on an empty page: its outline, dashed, the thing's own corners. Its
+   size is the shape it stands for, set where it's used. */
+.slot {
+  display: block;
+  box-sizing: border-box;
+  border: var(--border-control) dashed var(--slot-edge);
+  border-radius: var(--radius-card);
+}

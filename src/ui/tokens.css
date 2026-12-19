@@ -32,6 +32,7 @@
   --panel-divider: #eef0f6;
   --row-hover: #f7f8fc; /* added: a list's row under the pointer, a step off the panel */
   --control-border: #e3e5f0;
+  --slot-edge: #a7acc4; /* added: where something will land on an empty page, dashed */
   --card-edge: #e3e5f0; /* added: a card's edge on onboarding's steps, as its reference draws it */
   --input-border: #80849e; /* added: 3:1 or better */
   --primary: #2b3bff;
@@ -423,6 +424,7 @@
   --panel-divider: #262a42;
   --row-hover: #1c2034;
   --control-border: #343954;
+  --slot-edge: #474d6e;
   --card-edge: #262a42;
   --input-border: #6e7491;
 
