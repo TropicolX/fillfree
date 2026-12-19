@@ -1,12 +1,17 @@
 import type { BankEntry } from '../../bank/entry';
 import { questionOn } from '../../questions/practice';
-import { coverage, STORY_THEMES } from '../../questions/themes';
+import { coverage, STORY_THEMES, type StoryTheme } from '../../questions/themes';
 
 type Told = Pick<BankEntry, 'questionKinds' | 'private'>;
 
+/** The common questions with a story fillfree may use, in the list's order. */
+export const coveredOnes = (kept: readonly Told[]): StoryTheme[] =>
+  coverage(kept)
+    .filter(({ stories }) => stories > 0)
+    .map(({ theme }) => theme);
+
 /** How many of the common questions have a story fillfree may use. */
-export const coveredCount = (kept: readonly Told[]): number =>
-  coverage(kept).filter(({ stories }) => stories > 0).length;
+export const coveredCount = (kept: readonly Told[]): number => coveredOnes(kept).length;
 
 /**
  * The common question to tell a story for next: the first, in the list's order, with no story
