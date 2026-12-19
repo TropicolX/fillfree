@@ -2,13 +2,14 @@ import { createElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import type { TakenOut } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
+import { UNSURE } from '../panel/WhatGoesIn';
 import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
 import type { ProfileWithDoubts } from './changes';
@@ -1096,5 +1097,105 @@ describe('a new profile on the Profiles page', () => {
       .element(dialog.getByRole('radio', { name: 'Nothing yet. I’ll add it here' }))
       .toBeChecked();
     await expect.element(profileSelect()).toHaveTextContent('Linnea Haverkamp');
+  });
+});
+
+/** Linnea's profile with each of a form's first fields but her phone. */
+const filled = Profile.parse({
+  ...linnea,
+  contact: { ...linnea.contact, location: { city: 'Tromsø', country: 'Norway' } },
+  experience: [{ ...linnea.experience[0], current: true }, linnea.experience[1]],
+  links: [{ id: 'link-1', kind: 'linkedin', url: 'linkedin.com/in/linnea-example' }],
+});
+
+/** "On a form": the profile as a form gets it, beside the profile from 1280px. */
+const onAForm = () => page.getByRole('region', { name: 'On a form' });
+
+/** Each of its fields as its label, then what's in its box, then what's said under it. */
+const fieldsOf = () =>
+  [...onAForm().element().querySelectorAll('dl > div')].map((field) =>
+    [...field.querySelectorAll('dt, dd')].map((part) => part.textContent),
+  );
+
+describe('the profile as a form gets it', () => {
+  it('fills a form’s first fields beside the profile from 1280px', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      show(services({ profile: filled, unsure: [] }));
+      await expect.element(onAForm()).toBeVisible();
+      expect(fieldsOf()).toEqual([
+        ['First name', 'Linnea'],
+        ['Last name', 'Haverkamp'],
+        ['Email', 'linnea@example.com'],
+        ['Phone', 'Not in this profile'],
+        ['Location', 'Tromsø, Norway'],
+        ['LinkedIn profile', 'linkedin.com/in/linnea-example'],
+        ['Current company', 'Harbour Ferries'],
+        ['Current title', 'Deck officer'],
+      ]);
+      const box = (found: Locator) => found.element().getBoundingClientRect();
+      const read = page.getByRole('region', { name: 'What fillfree read' });
+      const name = read.getByText('Linnea Haverkamp', { exact: true });
+      const heading = onAForm().getByRole('heading', { name: 'On a form' });
+      // Level with the profile's first words, past the lead's measure and the rule's room.
+      // Its 14px beside the row's 15px: their tops under 2px apart, by each browser's metrics.
+      expect(Math.abs(box(heading).top - box(name).top)).toBeLessThan(2);
+      expect(box(onAForm()).left).toBeGreaterThanOrEqual(box(read).left + 540 + 2 * 32);
+
+      // Not under it below: the side panel shows each value on a form.
+      await page.viewport(1_279, 900);
+      await expect.element(onAForm()).not.toBeInTheDocument();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('keeps it in sight as a long profile scrolls, where the window holds it', async () => {
+    const roles = Array.from({ length: 30 }, (_, at) => ({
+      id: `experience-${String(at + 3)}`,
+      company: `Ferry line ${String(at + 1)}`,
+      title: 'Deckhand',
+      start: String(1980 + at),
+      end: String(1981 + at),
+    }));
+    const long = Profile.parse({ ...filled, experience: [...filled.experience, ...roles] });
+    await page.viewport(1_280, 900);
+    try {
+      show(services({ profile: long, unsure: [] }));
+      await expect.element(onAForm()).toBeVisible();
+      const top = () => onAForm().element().getBoundingClientRect().top;
+      document.documentElement.scrollTop = 600;
+      expect(document.documentElement.scrollTop).toBe(600);
+      const held = top();
+      expect(held).toBeGreaterThan(0);
+      document.documentElement.scrollTop = 800;
+      await expect.poll(top).toBe(held);
+      // Too short a window for all of it: it scrolls with the profile, its end in reach.
+      await page.viewport(1_280, 799);
+      await expect.poll(top).toBeLessThan(0);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('marks a name it can’t split for sure as the panel does, once it’s changed', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      show(services({ profile: filled, unsure: [] }));
+      await userEvent.click(page.getByRole('button', { name: 'Edit contact details' }));
+      await userEvent.fill(page.getByRole('textbox', { name: 'Name' }), 'Linnea van Haverkamp');
+      await userEvent.click(page.getByRole('button', { name: 'Done' }));
+
+      await expect.element(onAForm().getByText('van Haverkamp')).toBeVisible();
+      expect(fieldsOf().slice(0, 3)).toEqual([
+        ['First name', 'Linnea', UNSURE],
+        ['Last name', 'van Haverkamp', UNSURE],
+        ['Email', 'linnea@example.com'],
+      ]);
+      const marked = onAForm().element().querySelectorAll('dd > span[class*="doubt"]');
+      expect([...marked].map((each) => each.textContent)).toEqual(['Linnea', 'van Haverkamp']);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 });

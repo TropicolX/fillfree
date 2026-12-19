@@ -74,11 +74,13 @@ test('a change made here is what the next form is filled with', async ({
   await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
   await page.getByLabel('Email').fill('alex.r@example.org');
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText('alex.r@example.org')).toBeVisible();
+  // In the profile, not "On a form" beside it, which has it too.
+  const profile = page.getByRole('region', { name: 'What fillfree read' });
+  await expect(profile.getByText('alex.r@example.org')).toBeVisible();
   await page.getByRole('button', { name: /^Edit linkedin\.com/u }).click();
   await page.getByLabel('Link').fill('https://www.linkedin.com/in/alex-rivera-harbour');
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText('linkedin.com/in/alex-rivera-harbour')).toBeVisible();
+  await expect(profile.getByText('linkedin.com/in/alex-rivera-harbour')).toBeVisible();
 
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
   await panel.getByRole('button', { name: 'Fill it' }).click();
@@ -112,7 +114,8 @@ test('another profile, chosen and put in use here, is what the next form is fill
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);
   await page.getByRole('button', { name: /\bProfile\b/u }).click();
   await page.getByRole('option', { name: 'Pilotage roles' }).click();
-  await expect(page.getByText('alex.pilot@example.org')).toBeVisible();
+  const profile = page.getByRole('region', { name: 'What fillfree read' });
+  await expect(profile.getByText('alex.pilot@example.org')).toBeVisible();
   await page.getByRole('button', { name: 'Use this one instead' }).click();
   await expect(page.getByText('Forms get this one.')).toBeVisible();
   expect(await storedSetting(page, 'profileInUse')).toBe('profile-for-pilotage');

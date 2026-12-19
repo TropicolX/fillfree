@@ -10,6 +10,7 @@ import { PageBody } from '../PageHead';
 import { EmptyProfile } from './EmptyProfile';
 import type { NextRole, ProfileName, ProfileWithDoubts } from './changes';
 import type { Removed } from './fix-profile';
+import { FormPreview } from './FormPreview';
 import { NewProfile, type Making } from './NewProfile';
 import { doubtsIn, type PanelHandle, ProfilePanel } from './ProfilePanel';
 import { missingOf, PARTS } from './missing';
@@ -371,6 +372,9 @@ export function ProfilesPage({
                 });
               }}
             />
+          </div>
+          <div className={styles['side']}>
+            <FormPreview profile={profile} />
           </div>
         </div>
       </PageBody>
