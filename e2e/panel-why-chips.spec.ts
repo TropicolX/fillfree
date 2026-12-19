@@ -75,7 +75,7 @@ test('asks what drew them as the job is saved; skipped there, the why question a
   await expect(panel.getByRole('toolbar', { name: DREW })).toHaveAccessibleDescription(
     'For when the job’s form asks why you want it. The pay stays out of your answer.',
   );
-  await panel.getByRole('button', { name: 'Done' }).click();
+  await panel.getByRole('button', { name: 'Skip' }).click();
   await expect(panel.getByRole('toolbar', { name: DREW })).toHaveCount(0);
 
   // Asked again at the form's why question, nothing tapped.

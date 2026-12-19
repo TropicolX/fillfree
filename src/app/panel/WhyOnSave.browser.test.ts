@@ -99,10 +99,14 @@ async function saved(saving: Saving) {
 
 /** The light theme's `--attention`, a form's question card's ground. */
 const ATTENTION = 'rgb(255, 248, 214)';
+/** The light theme's `--primary` and `--panel`: a primary button's fill, and a secondary's. */
+const PRIMARY = 'rgb(43, 59, 255)';
+const PANEL = 'rgb(255, 255, 255)';
 
 const chip = (words: string) => page.getByRole('button', { name: words, exact: true });
 const line = () => page.getByRole('textbox', { name: 'In your own words (optional)' });
 const done = () => page.getByRole('button', { name: 'Done' });
+const skip = () => page.getByRole('button', { name: 'Skip' });
 const kept = () => page.getByRole('status').filter({ hasText: 'In your applications' });
 
 describe('what drew them to a job, asked as it’s saved', () => {
@@ -174,7 +178,7 @@ describe('what drew them to a job, asked as it’s saved', () => {
       true,
     ]);
     const card = asked.parentElement?.parentElement;
-    expect(card?.contains(done().element())).toBe(true);
+    expect(card?.contains(skip().element())).toBe(true);
     // On the attention ground, as a form's question card is.
     expect(card && getComputedStyle(card).backgroundColor).toBe(ATTENTION);
   });
@@ -194,11 +198,39 @@ describe('what drew them to a job, asked as it’s saved', () => {
     ]);
   });
 
+  it('says “Skip” while nothing’s said, and “Done”, filled, once something is, one size either way', async () => {
+    const { saving } = savingOf();
+    await saved(saving);
+    const look = (button: Element) => {
+      const { left, height } = button.getBoundingClientRect();
+      const { backgroundColor: fill, paddingLeft: side } = getComputedStyle(button);
+      return { left, height, side, fill };
+    };
+
+    const skipped = look(skip().element());
+    expect(skipped.fill).toBe(PANEL);
+
+    await chip('Growth').click();
+    const tapped = look(done().element());
+    expect(tapped).toEqual({ ...skipped, fill: PRIMARY });
+    await expect.element(skip()).not.toBeInTheDocument();
+
+    // Untapped, nothing's said again.
+    await chip('Growth').click();
+    expect(look(skip().element())).toEqual(skipped);
+
+    // Words alone count, and spaces alone don't.
+    await line().fill('   ');
+    await expect.element(skip()).toBeVisible();
+    await line().fill('Their charts are hand-drawn.');
+    expect(look(done().element())).toEqual(tapped);
+  });
+
   it('keeps nothing where they skip it', async () => {
     const { saving, whys } = savingOf();
     await saved(saving);
 
-    await done().click();
+    await skip().click();
 
     await expect.element(kept()).toBeVisible();
     expect(whys).toEqual([]);

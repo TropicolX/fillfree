@@ -40,7 +40,7 @@ export function EmptyState({
   after?: ReactNode;
   /**
    * Its line takes the focus, as it comes back in the place of what had it (the panel's job
-   * saved, after "Done"), so the keyboard keeps its place and it's read out.
+   * saved, after "Skip" or "Done"), so the keyboard keeps its place and it's read out.
    */
   focus?: boolean;
 }) {

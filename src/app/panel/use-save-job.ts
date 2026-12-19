@@ -21,14 +21,14 @@ export interface SaveJob {
   /** Its application where it's kept, `null` where it isn't, unknown until looked up. */
   kept: KeptJob | null | undefined;
   pressed: Pressed;
-  /** Set by "Done", so what says it's kept can take the focus "Done" had. */
+  /** Set by "Skip" or "Done", so what says it's kept can take the focus the press had. */
   back: boolean;
   save: () => void;
-  /** "Done" on the saved job: the panel as it was, with the job kept. */
+  /** "Skip" or "Done" on the saved job: the panel as it was, with the job kept. */
   done: () => void;
   /**
    * Back from a job saved another way (the page's menu): whether it's kept is looked up again,
-   * and what says it's kept takes the focus "Done" had.
+   * and what says it's kept takes the focus "Skip" or "Done" had.
    */
   lookAgain: () => void;
   /** Keeps what drew them to a job saved, by its application's ID: whether it was kept. */

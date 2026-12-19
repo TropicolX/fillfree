@@ -115,7 +115,7 @@ const said = () => page.getByRole('status').filter({ hasText: 'Saved to your app
 const empty = () => page.getByRole('heading', { name: 'open a job to start.' });
 
 describe('a job saved from the page’s menu, beside a page fillfree can’t see', () => {
-  it('shows the job saved in the body’s place, and after “Done” the panel as it was', async () => {
+  it('shows the job saved in the body’s place, and after “Skip” the panel as it was', async () => {
     const { menu, dropped } = pressesOf({ 7: { is: 'saved', job: SAVED } });
     await besideOf(ELSEWHERE, menu);
 
@@ -128,7 +128,7 @@ describe('a job saved from the page’s menu, beside a page fillfree can’t see
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(empty().elements()).toHaveLength(0);
 
-    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     // Back in the place of what had the focus, the empty state's line takes it.
     await expect.element(empty()).toHaveFocus();
     expect(said().elements()).toHaveLength(0);
@@ -213,7 +213,7 @@ describe('a job saved from the page’s menu, beside a page fillfree reads by it
     address,
   };
 
-  it('shows the job saved in the body’s place, and after “Done” says it’s kept', async () => {
+  it('shows the job saved in the body’s place, and after “Skip” says it’s kept', async () => {
     const kept: Record<string, string> = {};
     const { menu } = pressesOf({ 7: { is: 'saved', job: SAVED } });
     await besideOf(form, menu, savingOf(kept));
@@ -223,14 +223,14 @@ describe('a job saved from the page’s menu, beside a page fillfree reads by it
 
     // Kept by the background meanwhile, found again once they're done.
     kept[address] = 'a1';
-    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
     const inThem = page.getByRole('status').filter({ hasText: 'In your applications' });
     await expect.element(inThem).toHaveFocus();
     expect(page.getByRole('button', { name: 'Save this job' }).elements()).toHaveLength(0);
   });
 
-  it('keeps a run’s account after “Done” on a job saved from the menu once the form is filled', async () => {
+  it('keeps a run’s account after “Skip” on a job saved from the menu once the form is filled', async () => {
     const { menu, press } = pressesOf();
     await besideOf(form, menu);
     const FILLED = 'Filled all 1 field. Check it before you go on.';
@@ -240,7 +240,7 @@ describe('a job saved from the page’s menu, beside a page fillfree reads by it
 
     press(7, { is: 'saved', job: SAVED });
     await expect.element(said()).toHaveFocus();
-    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
 
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
     await settled();
@@ -265,7 +265,7 @@ describe('a job saved from the page’s menu, beside a page fillfree reads by it
     await expect.element(said()).toHaveFocus();
     expect(page.getByRole('alert').elements()).toHaveLength(0);
     expect(dropped).toEqual([7]);
-    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     await expect
       .element(page.getByRole('status').filter({ hasText: 'In your applications' }))
       .toBeVisible();

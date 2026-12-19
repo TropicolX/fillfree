@@ -106,9 +106,16 @@
   margin: 0;
 }
 
-/* "Done" at the card's foot, its own width. */
+/* "Skip" or "Done" at the card's foot, its own width. It holds the primary's height and sides as it
+   turns from one to the other, so the first tap doesn't grow the card under the person's hand and
+   the word starts where it did. */
 .done {
   align-self: flex-start;
+}
+
+.done > button {
+  min-height: var(--button-primary-height);
+  padding-inline: var(--space-6);
 }
 
 /* The job as it was read: its title, then where and what it pays, close under it. */

@@ -150,7 +150,7 @@ describe('saving the job on a page fillfree reads by itself', () => {
       .toMatchTextContent(/Harbourline · Harbourtown/);
     expect(heading().elements()).toHaveLength(0);
 
-    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     await expect.element(heading()).toBeVisible();
     const kept = page.getByRole('status').filter({ hasText: 'In your applications' });
     await expect.element(kept).toHaveFocus();
@@ -170,7 +170,7 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await expect.element(said).toBeVisible();
     expectOneLine(said.element(), 'Saved to your applications.', openIt().element());
 
-    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     const kept = page.getByRole('status').filter({ hasText: 'In your applications' });
     await expect.element(kept).toBeVisible();
     expectOneLine(kept.element(), 'In your applications', openIt().element());

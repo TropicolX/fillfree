@@ -5,23 +5,23 @@ export interface MenuSaveShown {
   /** How the page menu's last press in the tab beside the panel got on, while it's shown. */
   save: MenuSave | undefined;
   /**
-   * Set by `done` until the panel looks again, so what it shows next can take the focus "Done"
-   * had, and nothing shown after another look takes it.
+   * Set by `done` until the panel looks again, so what it shows next can take the focus "Skip" or
+   * "Done" had, and nothing shown after another look takes it.
    */
   back: boolean;
-  /** "Done" on the job it saved: the press is forgotten, and the panel is as it was. */
+  /** "Skip" or "Done" on the job it saved: the press is forgotten, and the panel is as it was. */
   done: () => void;
   /** Forgets the press, as another way of saving the job is tried in its place. */
   forget: () => void;
 }
 
-/** No "Done" since the last look. */
+/** No "Skip" or "Done" since the last look. */
 const NOT_BACK = Symbol('not back');
 
 interface State {
   tabId: number | undefined;
   save: MenuSave | undefined;
-  /** The look "Done" was pressed in. */
+  /** The look "Skip" or "Done" was pressed in. */
   backIn: unknown;
 }
 

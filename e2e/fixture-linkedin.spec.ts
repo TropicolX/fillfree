@@ -340,7 +340,7 @@ test.describe('saving the job open on the LinkedIn stand-in', () => {
     );
     const address = await open.getAttribute('href');
 
-    await panel.getByRole('button', { name: 'Done' }).click();
+    await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(panel.getByText('In your applications')).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Save this job' })).toHaveCount(0);
     // Opened again, the panel knows from the address alone.

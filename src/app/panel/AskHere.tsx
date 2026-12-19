@@ -28,8 +28,8 @@ const OR_SAVE =
  * The panel on LinkedIn, where fillfree reads a page only when asked (SPEC 2.6): "Read Easy Apply"
  * and, with a job open, "Save this job" under it, or "In your applications" where
  * it's kept already, known from the address alone. Saved, the job takes the state's place until
- * "Done". Another job open starts afresh. On someone's own page, it offers to add them to an
- * application instead (SPEC 4.10), each person's page afresh.
+ * "Skip" or "Done". Another job open starts afresh. On someone's own page, it offers to add them
+ * to an application instead (SPEC 4.10), each person's page afresh.
  */
 export function AskHere({
   tabId,

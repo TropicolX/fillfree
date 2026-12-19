@@ -26,7 +26,7 @@ test('adds them as a contact on the job saved, and knows them after', async ({
 }) => {
   const { panel, job } = await panelBeside(context, extensionId, LINKEDIN);
   await panel.getByRole('button', { name: 'Save this job' }).click();
-  await panel.getByRole('button', { name: 'Done' }).click();
+  await panel.getByRole('button', { name: 'Skip' }).click();
 
   await openStandIn(job, LINKEDIN_PERSON);
   await panel.getByRole('button', { name: 'Add to an application' }).click();
@@ -85,7 +85,7 @@ test('chooses the application at the company they work at now, though another ch
     contacts: [],
   });
   await panel.getByRole('button', { name: 'Save this job' }).click();
-  await panel.getByRole('button', { name: 'Done' }).click();
+  await panel.getByRole('button', { name: 'Skip' }).click();
 
   await openStandIn(job, LINKEDIN_PERSON);
   await panel.getByRole('button', { name: 'Add to an application' }).click();
