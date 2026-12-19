@@ -240,6 +240,41 @@ describe('a story seen whole', () => {
     expect(Math.max(...rights)).toBeLessThanOrEqual(end);
   });
 
+  it('sets who’s in it, what goes and where it went beside the rest from 1280px', async () => {
+    const told = story('s3', {
+      label: 'Covered the night rota',
+      words: 'My manager, Priya, asked me to cover, and we saved £30k on fuel.',
+    });
+    location.hash = '#/stories/s3';
+    await page.viewport(1_280, 900);
+    try {
+      show(stories([told, FOG]).read);
+      const whole = page.getByRole('article', { name: 'Covered the night rota' });
+      const words = whole.getByRole('heading', { name: 'In your words' });
+      const people = whole.getByRole('heading', { name: 'People in it' });
+      await expect.element(people).toBeVisible();
+      const box = (found: typeof words) => found.element().getBoundingClientRect();
+      // Beside the rest from its top, past the lead's measure and the rule's room.
+      expect(box(people).top).toBeCloseTo(box(words).top, 0);
+      expect(box(people).left).toBeGreaterThanOrEqual(box(words).left + 540 + 2 * 32);
+      for (const part of ['Send exact sums', 'Keep private']) {
+        const { left } = box(whole.getByText(part, { exact: true }));
+        expect(left).toBeGreaterThanOrEqual(box(people).left);
+      }
+      for (const part of ['Used in', 'Told it twice?']) {
+        expect(box(whole.getByRole('heading', { name: part })).left).toBe(box(people).left);
+      }
+
+      // Under it below, in the same order.
+      await page.viewport(1_279, 900);
+      await expect.poll(() => box(people).left).toBe(box(words).left);
+      const themes = whole.getByRole('toolbar', { name: 'Good for questions about' });
+      expect(box(people).top).toBeGreaterThan(box(themes).bottom);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('says what’s not there yet in a story only started', async () => {
     location.hash = '#/stories/s1';
     show(stories([FOG, STARTED]).read);

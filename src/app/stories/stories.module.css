@@ -394,6 +394,32 @@
   overflow-wrap: anywhere;
 }
 
+/* What they told and what it answers, then who's in it, what goes and where it went: one after
+   the other, in the order the two columns are read in from 1280px. */
+.parts,
+.partsMain,
+.partsSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* From 1280px, where the card has room for both, who's in it, what goes and where it went go
+   beside the rest, after a hairline rule, as an application's who and when do. */
+@media (width >= 1280px) {
+  .parts {
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+
+  .partsSide {
+    padding-inline-start: var(--space-8);
+    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+  }
+}
+
 .part {
   display: flex;
   flex-direction: column;
