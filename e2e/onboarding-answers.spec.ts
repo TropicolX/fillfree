@@ -665,13 +665,13 @@ test('picks a date to start from: today or later, said in words in the list', as
   const saved = page.getByRole('region', { name: /^Saved/ });
   await expect(saved.getByRole('listitem')).toHaveText([
     'Moving for a job · Open to it',
-    'Start date · From 3 March 2031',
+    'Start date · From March 3, 2031',
   ]);
   expect(await stored(page)).toEqual(
     expect.arrayContaining([
       {
         standing: { topic: 'start', choice: 'date', date: '2031-03-03' },
-        words: 'From 3 March 2031',
+        words: 'From March 3, 2031',
       },
     ]),
   );

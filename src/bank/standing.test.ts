@@ -40,7 +40,12 @@ describe('standing answers', () => {
     const range = { currency: 'GBP', min: 45_000, max: 60_000, per: 'year' };
     const salary = Standing.parse({ topic: 'salary', choice: 'range', range });
 
-    expect(answerWords(start)).toBe('From 3 March 2027');
+    // The day in the browser's language, or the one asked for.
+    expect(answerWords(start, 'en-GB')).toBe('From 3 March 2027');
+    expect(answerWords(start, 'en-US')).toBe('From March 3, 2027');
+    expect(answerWords(start)).toBe(
+      `From ${new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date(2027, 2, 3))}`,
+    );
     expect(answerWords(salary)).toBe('£45,000 to £60,000 a year');
     // Pence shown when there are some.
     const hourly = { currency: 'GBP', min: 25.5, max: 30, per: 'hour' };

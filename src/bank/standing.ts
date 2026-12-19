@@ -437,12 +437,14 @@ const PER = { year: 'a year', month: 'a month', hour: 'an hour' } as const;
 
 /**
  * What they said, in words: the choice, the date or range it came with, or the groups picked, in
- * the order they're offered ("Black or African, White").
+ * the order they're offered ("Black or African, White"). A start date is written in the browser's
+ * language, as every other day fillfree writes is ("From March 3, 2031" in US English), unless
+ * `locale` says otherwise.
  */
-export function answerWords(standing: Standing): string {
+export function answerWords(standing: Standing, locale?: string): string {
   if (standing.topic === 'start' && standing.date !== null) {
     const date = new Date(`${standing.date}T00:00:00Z`);
-    const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+    const day = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
     return `From ${day.format(date)}`;
   }
   if (standing.topic === 'salary' && standing.range !== null) {
