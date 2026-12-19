@@ -24,20 +24,15 @@ export interface Frame {
   name: string;
 }
 
-const DATE = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
-
 /**
- * The frame of a letter to `job` from `profile`, dated `now`. No name of a person to greet, as a
- * posting rarely gives one and a guess would be wrong.
+ * The frame of a letter to `job` from `profile`, dated `now` in their browser's language, as they'd
+ * write it and as the dashboard says dates ("12 December 2026", "December 12, 2026"). No name of a
+ * person to greet, as a posting rarely gives one and a guess would be wrong.
  */
-export function frameOf(job: LetterJob, profile: Profile, now: Date): Frame {
+export function frameOf(job: LetterJob, profile: Profile, now: Date, locale?: string): Frame {
   const company = job.company.trim();
   return {
-    date: DATE.format(now),
+    date: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(now),
     to: [company, job.place.trim()].filter((line) => line !== ''),
     greeting: company === '' ? 'Dear hiring team,' : `Dear hiring team at ${company},`,
     signOff: 'Kind regards,',

@@ -1,19 +1,16 @@
 /*
  * The words of "what you told them" on the panel (DESIGN 6): the line, and the heading over each
- * application sent. Days in the person's own time, held together by no-break spaces, so a line
- * never ends inside one.
+ * application sent. Days in the person's own time and in their browser's language, as the
+ * dashboard says them, held together by no-break spaces, so a line never ends inside one.
  */
 
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
-const DAY_AND_YEAR = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
-
-/** "3 December", or "3 December 2025" from another year. */
-export const sentDay = (at: number, now: Date): string =>
-  (new Date(at).getFullYear() === now.getFullYear() ? DAY : DAY_AND_YEAR)
+/** "3 December", or "3 December 2025" from another year; "December 3" in American English. */
+export const sentDay = (at: number, now: Date, locale?: string): string =>
+  new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    ...(new Date(at).getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  })
     .format(at)
     .replace(/\s/g, ' ');
 
@@ -69,18 +66,24 @@ export function toldLine(
   sent: readonly Went[],
   now: Date,
   profileId?: string,
+  locale?: string,
 ): string {
   const [only] = sent;
   const said =
     sent.length === 1 && only !== undefined
-      ? `You applied to ${company} on ${sentDay(only.sentAt, now)}`
+      ? `You applied to ${company} on ${sentDay(only.sentAt, now, locale)}`
       : `You applied to ${company} ${times(sent.length)} before`;
   return `${said}${withOthers(sent, profileId)}.`;
 }
 
 /** "Fleet Planner, 3 December", with ", with your Pilotage roles profile" for another's. */
-export function toldHeading(sent: Went & { title: string }, now: Date, profileId?: string) {
+export function toldHeading(
+  sent: Went & { title: string },
+  now: Date,
+  profileId?: string,
+  locale?: string,
+) {
   const other = otherProfile(sent, profileId)?.name;
-  const heading = `${sent.title}, ${sentDay(sent.sentAt, now)}`;
+  const heading = `${sent.title}, ${sentDay(sent.sentAt, now, locale)}`;
   return other === undefined ? heading : `${heading}, with your ${other} profile`;
 }

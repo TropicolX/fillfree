@@ -440,6 +440,8 @@ describe('why a card’s words can’t go in', () => {
 describe('why a form can’t take the date given in a card', () => {
   /** A date as the card writes it: its words held together, so no line ends inside it. */
   const held = (words: string) => words.replaceAll(' ', '\u00a0');
+  /** Days said as in a British English browser; the language is the browser's. */
+  const GB = 'en-GB';
   const sailed = (limits: Partial<Field['limits']> = {}): Step =>
     yours(
       field('When did you last sail?', { kind: 'date', limits: { inputType: 'date', ...limits } }),
@@ -447,14 +449,21 @@ describe('why a form can’t take the date given in a card', () => {
 
   it('takes a date as the picker gives it, and says a range in words', () => {
     expect(problemWith(sailed(), '2026-11-03')).toBeUndefined();
-    expect(problemWith(sailed({ min: '2026-12-01', max: '2027-03-31' }), '2026-11-03')).toBe(
+    expect(problemWith(sailed({ min: '2026-12-01', max: '2027-03-31' }), '2026-11-03', GB)).toBe(
       `This field takes a date from ${held('1 December 2026')} to ${held('31 March 2027')}.`,
     );
-    expect(problemWith(sailed({ min: '2026-12-01' }), '2026-11-03')).toBe(
+    expect(problemWith(sailed({ min: '2026-12-01' }), '2026-11-03', GB)).toBe(
       `This field takes a date no earlier than ${held('1 December 2026')}.`,
     );
-    expect(problemWith(sailed({ max: '2026-10-31' }), '2026-11-03')).toBe(
+    expect(problemWith(sailed({ max: '2026-10-31' }), '2026-11-03', GB)).toBe(
       `This field takes a date no later than ${held('31 October 2026')}.`,
+    );
+  });
+
+  it('says the range in the browser’s language, as the dashboard says dates', () => {
+    const limits = { min: '2026-12-01', max: '2027-03-31' };
+    expect(problemWith(sailed(limits), '2026-11-03', 'en-US')).toBe(
+      `This field takes a date from ${held('December 1, 2026')} to ${held('March 31, 2027')}.`,
     );
   });
 

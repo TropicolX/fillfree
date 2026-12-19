@@ -27,9 +27,13 @@ test('a date the form leaves is asked in the browser’s own date box, and one i
   // Earlier than the form takes: said in words, and nothing goes in.
   await box.fill('2026-11-03');
   await card(panel).getByRole('button', { name: 'Fill it in' }).click();
-  await expect(card(panel)).toContainText(
-    'This field takes a date no earlier than 1 December 2026.',
+  // In the browser's language: "1 December 2026", "December 1, 2026" in American English.
+  const earliest = await panel.evaluate(() =>
+    new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' }).format(
+      new Date('2026-12-01T00:00:00Z'),
+    ),
   );
+  await expect(card(panel)).toContainText(`This field takes a date no earlier than ${earliest}.`);
   await expect(job.locator('#sailed')).toHaveValue('');
 
   await box.fill('2026-12-05');

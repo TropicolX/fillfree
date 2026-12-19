@@ -25,6 +25,7 @@ afterEach(() => {
 });
 
 const ADDRESS = 'https://jobs.example/harbourline/deck-officer';
+// Days as the browser's language says them: the test browser's is American English.
 const NBSP = ' ';
 const YEAR = new Date().getFullYear();
 const WHY = 'Harbour Ferries runs the routes I grew up on.\n\nI’d like to keep them running.';
@@ -120,14 +121,14 @@ describe('what they told a company before, in the side panel', () => {
     await see().click();
 
     await expect.element(hide()).toHaveAttribute('aria-expanded', 'true');
-    const sent = page.getByRole('region', { name: `Fleet Planner, 3${NBSP}January` });
+    const sent = page.getByRole('region', { name: `Fleet Planner, January${NBSP}3` });
     await expect
       .element(hide())
       .toHaveAttribute('aria-controls', sent.element().parentElement?.id ?? 'none');
     const opened = sent.element().parentElement;
     expect([...(opened?.querySelectorAll('h2') ?? [])].map((each) => each.textContent)).toEqual([
-      `Fleet Planner, 3${NBSP}January`,
-      `Deck Officer, 14${NBSP}March${NBSP}${String(YEAR - 1)}`,
+      `Fleet Planner, January${NBSP}3`,
+      `Deck Officer, March${NBSP}14,${NBSP}${String(YEAR - 1)}`,
     ]);
     expect(
       sent
@@ -143,7 +144,7 @@ describe('what they told a company before, in the side panel', () => {
     ).toEqual([['Alex'], WHY.split('\n\n')]);
     await expect
       .element(page.getByRole('region', { name: /^Deck Officer/ }))
-      .toHaveTextContent(`Deck Officer, 14 March ${String(YEAR - 1)}Notice periodTwo weeks`);
+      .toHaveTextContent(`Deck Officer, March 14, ${String(YEAR - 1)}Notice periodTwo weeks`);
     // Nothing here is new, and nothing goes in the form.
     expect(document.querySelector('mark')).toBeNull();
     expect(made.world.fills).toEqual(filled);
@@ -186,8 +187,8 @@ describe('what they told a company before, in the side panel', () => {
     await see().click();
     const opened = page.getByRole('region', { name: /^Fleet Planner/ }).element().parentElement;
     expect([...(opened?.querySelectorAll('h2') ?? [])].map((each) => each.textContent)).toEqual([
-      `Fleet Planner, 3${NBSP}January, with your Pilotage roles profile`,
-      `Deck Officer, 14${NBSP}March${NBSP}${String(YEAR - 1)}`,
+      `Fleet Planner, January${NBSP}3, with your Pilotage roles profile`,
+      `Deck Officer, March${NBSP}14,${NBSP}${String(YEAR - 1)}`,
     ]);
   });
 
@@ -197,7 +198,7 @@ describe('what they told a company before, in the side panel', () => {
 
     await expect.element(told()).toBeVisible();
     // The matcher folds a no-break space into a space, so the line's own text is read.
-    expect(told().element().textContent).toBe(`You applied to Harbour Ferries on 3${NBSP}January.`);
+    expect(told().element().textContent).toBe(`You applied to Harbour Ferries on January${NBSP}3.`);
     await expect.element(see()).not.toBeInTheDocument();
   });
 

@@ -308,13 +308,13 @@ export const cardNow = (
 ): Card | undefined => cardsFor(steps, known).find((card) => !aside.includes(card.id));
 
 /**
- * A date or a month as a person reads it: "1 December 2026", "March 2027". Its words are held
- * together by no-break spaces, so a line never ends inside a date.
+ * A date or a month as a person reads it, in their browser's language: "1 December 2026",
+ * "March 2027". Its words are held together by no-break spaces, so a line never ends inside a date.
  */
-function inWords(written: string, kind: 'date' | 'month'): string {
+function inWords(written: string, kind: 'date' | 'month', locale?: string): string {
   const at = new Date(`${kind === 'month' ? `${written}-01` : written}T00:00:00Z`);
   if (Number.isNaN(at.getTime())) return written;
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(locale, {
     ...(kind === 'date' ? { day: 'numeric' as const } : {}),
     month: 'long',
     year: 'numeric',
@@ -333,11 +333,17 @@ const WRITTEN_AS_DATE = /^\d{4}(-\d{2}(-\d{2})?)?$/;
  * (Firefox does for a month), and "March 2027" isn't early or late, only unreadable. A date
  * written as one that the form still can't take is outside its limits, said in words.
  */
-function outOfRange(kind: 'date' | 'month', given: string, min?: string, max?: string): string {
+function outOfRange(
+  kind: 'date' | 'month',
+  given: string,
+  min?: string,
+  max?: string,
+  locale?: string,
+): string {
   const written = `This field takes ${kind === 'date' ? 'a date' : 'a month'}, written as ${kind === 'date' ? '2027-03-01' : '2027-03'}.`;
   if (!WRITTEN_AS_DATE.test(given)) return written;
   const [least, most] = [min, max].map((each) =>
-    each === undefined || each === '' ? undefined : inWords(each, kind),
+    each === undefined || each === '' ? undefined : inWords(each, kind, locale),
   );
   const what = kind === 'date' ? 'a date' : 'a month';
   if (least !== undefined && most !== undefined) {
@@ -353,7 +359,7 @@ function outOfRange(kind: 'date' | 'month', given: string, min?: string, max?: s
  * nothing when it can (`fitOf` is the judge). Never a reason to cut them short. Nothing is said
  * of a box with no words in it: there's nothing wrong with them yet.
  */
-export function problemWith(step: Step, words: string): string | undefined {
+export function problemWith(step: Step, words: string, locale?: string): string | undefined {
   if (words.trim() === '' || fitOf(step, words) !== undefined) return undefined;
   const { kind, limits } = step.field;
   const typed = words.trim().length;
@@ -361,7 +367,7 @@ export function problemWith(step: Step, words: string): string | undefined {
     return `This field takes ${String(limits.maxLength)} characters at most. Yours is ${String(typed)}.`;
   }
   if (kind === 'date' || kind === 'month') {
-    return outOfRange(kind, words.trim(), limits.min, limits.max);
+    return outOfRange(kind, words.trim(), limits.min, limits.max, locale);
   }
   if (kind === 'number') {
     const [least, most] = [limits.min, limits.max].map((each) => (each === '' ? undefined : each));
