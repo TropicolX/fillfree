@@ -12,7 +12,14 @@ import { Profile } from '../profiles/profile';
 import type { ClosedAsked, Picked } from '../writing/picks';
 import { heardOn } from '../questions/heard';
 import type { AgentElement } from './action';
-import { drivenPage, type Answered, type Driving, type OpenAsked, type Where } from './driver';
+import {
+  drivenPage,
+  type Answered,
+  type Driving,
+  type OpenAsked,
+  type Puts,
+  type Where,
+} from './driver';
 import { runAgent, type AgentPage } from './loop';
 
 /*
@@ -1777,5 +1784,83 @@ describe('the agent’s page, as pages move on', () => {
       done: false,
       why: 'this run cannot go to another page',
     });
+  });
+});
+
+describe('what the agent’s runs put into the page, for an undo', () => {
+  const now = () => Promise.resolve();
+  const RESUME = { name: 'linnea-haverkamp.pdf', type: 'application/pdf', data: 'JVBERgD/gAo=' };
+  const WHY = 'What draws you to working on the water?';
+
+  /** The Lever stand-in, driven with a record of what goes in, from a form found at `locate`. */
+  function keeping(puts: Puts, locate: () => Promise<Where>, answers: Answers = PERSON) {
+    return drivenPage({ locate, answers, puts, wait: now });
+  }
+
+  it('keeps each fill and file that goes in, in order, at the page’s address', async () => {
+    show(lever);
+    const puts: Puts = { address: '', put: [] };
+    const where = lineTo(FRAME);
+    const driver = keeping(puts, () => Promise.resolve(where), { ...PERSON, resume: RESUME });
+    const { address, elements } = await driver.read();
+    await driver.codeFirst();
+    const why = elements.find(({ label }) => label.includes(WHY))?.id ?? '';
+    await driver.fill(why, 'I grew up working the ferries.');
+    // Refused, as there's no such field: nothing went in, so nothing's kept.
+    await driver.fill('e999', 'Anything');
+
+    const idOf = (words: string) => elements.find(({ label }) => label === words)?.id;
+    expect(puts).toEqual({
+      address,
+      put: [
+        [idOf('Resume/CV'), 'linnea-haverkamp.pdf'],
+        [idOf('Full name'), 'Linnea Haverkamp'],
+        [idOf('Email'), 'linnea.h@example.com'],
+        [idOf('When could you start?'), 'In two weeks'],
+        [why, 'I grew up working the ferries.'],
+      ],
+    });
+  });
+
+  it('adds to what a run before put in on the page, and starts afresh on another', async () => {
+    show(lever);
+    const where = lineTo(FRAME);
+    const { address } = await keeping({ address: '', put: [] }, () =>
+      Promise.resolve(where),
+    ).read();
+    const before: [string, string][] = [['e90', 'Kept from the run before']];
+
+    const same: Puts = { address, put: [...before] };
+    const driver = keeping(same, () => Promise.resolve(where));
+    const why = (await driver.read()).elements.find(({ label }) => label.includes(WHY))?.id ?? '';
+    await driver.fill(why, 'I grew up working the ferries.');
+    expect(same.put).toEqual([...before, [why, 'I grew up working the ferries.']]);
+
+    // A page at another address has IDs of its own: the run before's are no undo here.
+    const other: Puts = { address: 'https://jobs.lever.co/practice-studio/other/apply', put: [] };
+    other.put.push(...before);
+    await keeping(other, () => Promise.resolve(where)).read();
+    expect(other).toEqual({ address, put: [] });
+  });
+
+  it('starts afresh once the page moves on, as each page’s IDs are its own', async () => {
+    show(lever);
+    let moved = false;
+    const first = lineTo('frame-first', () => moved);
+    const second = lineTo('frame-second');
+    const puts: Puts = { address: '', put: [] };
+    const driver = keeping(puts, () => Promise.resolve(moved ? second : first));
+    const { elements } = await driver.read();
+    const idOf = (words: string) => elements.find(({ label }) => label === words)?.id ?? '';
+    await driver.fill(idOf(WHY), 'I grew up working the ferries.');
+    expect(puts.put).toHaveLength(1);
+
+    // The page moves on at the same address, as a form's next step can: its frame answers nothing.
+    moved = true;
+    await driver.read();
+
+    expect(puts.put).toEqual([]);
+    await driver.fill(idOf('Current company'), 'Harbour Ferries');
+    expect(puts.put).toEqual([[idOf('Current company'), 'Harbour Ferries']]);
   });
 });

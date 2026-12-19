@@ -1,4 +1,5 @@
 import type { Action } from '../../agent/action';
+import type { Puts } from '../../agent/driver';
 import type { Remembered } from '../../agent/loop';
 import type { SiteName } from '../../report/report';
 import { agentRun, goalFor, type AgentServices, type AgentState } from './agent-run';
@@ -29,6 +30,14 @@ export interface AgentShown {
   site?: SiteName;
   /** The company the application is for, as the panel names it, where it's known. */
   company?: string;
+}
+
+/** What the runs in a tab put into its page (`Puts`), and the frame its form was last found in. */
+export interface PutIn {
+  tabId: number;
+  frame: string;
+  address: string;
+  put: readonly (readonly [id: string, was: string])[];
 }
 
 /** The agent's run, as the side panel holds it. */
@@ -64,6 +73,11 @@ export interface AgentPanel {
   asked: () => Rings | undefined;
   /** Shows the person one of those fields on the page: whether it's still there. */
   show: (id: string) => Promise<boolean>;
+  /**
+   * What the runs in the last run's tab put into its page, for "Undo the fill" once a run is
+   * over: nothing while one is on, before one, or where nothing went in.
+   */
+  put: () => PutIn | undefined;
 }
 
 const READY: AgentShown = { state: { is: 'ready' }, title: '' };
@@ -78,7 +92,12 @@ interface Applied {
 
 /** The agent's run for the side panel, with the services for a run in a tab. */
 export function agentPanel(
-  servicesFor: (tabId: number, title: string, site?: SiteName) => PanelServices,
+  servicesFor: (
+    tabId: number,
+    title: string,
+    site: SiteName | undefined,
+    puts: Puts,
+  ) => PanelServices,
 ): AgentPanel {
   let shown = READY;
   let run: ReturnType<typeof agentRun> | undefined;
@@ -89,6 +108,9 @@ export function agentPanel(
   // and wherever the person went between. The run starts it afresh once the tab
   // is on another job's application.
   const remembered = new Map<number, Remembered>();
+  // What the runs in each tab put into its page, so a run carried on there adds to what the one
+  // before put in, and one "Undo the fill" takes out both. On another page it starts afresh.
+  const puts = new Map<number, Puts>();
   const listeners = new Set<() => void>();
   const show = (next: AgentShown) => {
     shown = next;
@@ -101,7 +123,9 @@ export function agentPanel(
     last = applied;
     const memory = remembered.get(tabId) ?? { newWords: false };
     remembered.set(tabId, memory);
-    services = servicesFor(tabId, title, site);
+    const put = puts.get(tabId) ?? { address: '', put: [] };
+    puts.set(tabId, put);
+    services = servicesFor(tabId, title, site, put);
     run = agentRun(
       services,
       goalFor(title),
@@ -160,5 +184,12 @@ export function agentPanel(
       return { tabId: last.tabId, frame, ids: ask.fields.map(({ id }) => id) };
     },
     show: (id) => services?.show?.(id) ?? Promise.resolve(false),
+    put: () => {
+      const frame = services?.frame?.();
+      if (busy() || last === undefined || frame === undefined) return undefined;
+      const kept = puts.get(last.tabId);
+      if (kept === undefined || kept.put.length === 0) return undefined;
+      return { tabId: last.tabId, frame, address: kept.address, put: [...kept.put] };
+    },
   };
 }

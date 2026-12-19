@@ -174,6 +174,7 @@ describe('a job saved from the page’s menu, beside a page fillfree can’t see
       back: () => undefined,
       asked: () => undefined,
       show: () => Promise.resolve(false),
+      put: () => undefined,
     } satisfies AgentPanel;
     await besideOf(ELSEWHERE, menu, savingOf(), agent);
 

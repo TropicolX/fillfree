@@ -108,8 +108,24 @@ export interface Driving {
    * for none.
    */
   asks?: (steps: readonly Step[], address: string) => Promise<readonly AskedField[]>;
+  /**
+   * What the runs in this tab have put into its page, kept by the side panel from run to run
+   * (`Puts`): each fill and file this run puts in is added. Left out, none is kept.
+   */
+  puts?: Puts;
   /** How the driver waits between looks; a test's own, to run without a clock. */
   wait?: (ms: number) => Promise<void>;
+}
+
+/**
+ * What the side panel's runs have put into the page in one tab, for "Undo the fill" once one is
+ * over: each field's ID and what the page said it held after, in order, on the page at `address`.
+ * A run carried on there adds to it. It starts afresh at another address, and where the page moved
+ * on, as each page's IDs are its own.
+ */
+export interface Puts {
+  address: string;
+  put: [id: string, was: string][];
 }
 
 /** An open question on the page, by its field, with what the form says of it. */
@@ -391,12 +407,15 @@ export function drivenPage({
   picks,
   jobsLike,
   asks,
+  puts,
   wait = (ms) =>
     new Promise((done) => {
       setTimeout(done, ms);
     }),
 }: Driving): AgentPage {
   let where: Where | undefined;
+  // Whether the form was found once already: found again, the page has moved on.
+  let found = false;
   // The address of the page as last read, which code fills as it was read.
   let readAt = '';
   // Where each address's job is, asked once a run: a board that failed says nothing this run.
@@ -449,6 +468,31 @@ export function drivenPage({
       ...(named?.theirs === undefined ? {} : { theirs: named.theirs }),
     };
   };
+  /**
+   * The form as found, each fill and file that goes in added to `puts`. Found again, the page has
+   * moved on, and what went into the one before is no longer there to take out.
+   */
+  const keeping = (at: Where | undefined): Where | undefined => {
+    if (at === undefined || puts === undefined) return at;
+    if (found) puts.put = [];
+    found = true;
+    const { form } = at;
+    const kept = (id: string, result: FillResult) => {
+      if (result.done) puts.put.push([id, result.value]);
+      return result;
+    };
+    const { attach } = form;
+    return {
+      ...at,
+      form: {
+        ...form,
+        fill: async (id, fit, over) => kept(id, await form.fill(id, fit, over)),
+        ...(attach === undefined
+          ? {}
+          : { attach: async (id, file) => kept(id, await attach(id, file)) }),
+      },
+    };
+  };
   type Send = ReturnType<typeof createClient<typeof PageContract>>;
   /**
    * Reads the form where it is. A frame that no longer answers, as a page that has moved on
@@ -456,7 +500,7 @@ export function drivenPage({
    */
   const withForm = async <T>(read: (send: Send, at: Where) => Promise<T>): Promise<T> => {
     const once = async () => {
-      where ??= await locate();
+      where ??= keeping(await locate());
       if (where === undefined) throw noForm();
       return read(createClient(PageContract, where.transport, { to: where.frame }), where);
     };
@@ -517,6 +561,11 @@ export function drivenPage({
       if (seen === undefined) return { address: '', elements: [] };
       const { page, actions, blocker } = seen;
       readAt = page.address;
+      // Another page's IDs are its own: what went into the one before stays out of an undo here.
+      if (puts !== undefined && puts.address !== readAt) {
+        puts.address = readAt;
+        puts.put = [];
+      }
       const known = await answersAt(page.address);
       // A question fillfree never guesses is the person's, or a saved answer's: never the
       // model's, whoever the plan gives it to. A saved answer code couldn't put in stays where

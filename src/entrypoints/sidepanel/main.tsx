@@ -485,11 +485,12 @@ async function start() {
   // while its card shows.
   let ring: AgentRing | undefined;
   const ringListeners = new Set<() => void>();
-  const agent = agentPanel((tabId, title, site) =>
+  const agent = agentPanel((tabId, title, site, puts) =>
     agentServices({
       tabId,
       title,
       ...(site === undefined ? {} : { site }),
+      puts,
       totals,
       filled: markFilled,
       keepRecord: (input) => records.keep(input),
