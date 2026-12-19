@@ -1,10 +1,61 @@
-/* The Profiles page's body (DESIGN.md section 7): which profile is shown, then the profile. */
+/* The Profiles page's body (DESIGN.md section 7): which profile is shown, then the profile, and
+   from 1280px beside them the profile as a form gets it. */
 
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   max-width: var(--measure-lead);
+}
+
+/* Shown beside the profile only: under it, it would be far from the rows it reads, and on a form
+   the side panel shows each value before it's filled. */
+.side {
+  display: none;
+}
+
+/* Two columns, as an application's: the switch and the profile at the lead's measure, and beside
+   them from the top, after a hairline rule, the side. The second row takes what height the side
+   needs past them, so the profile keeps its own. No gap between rows: the one under the switch
+   is the profile's margin, so there's none under a profile with no switch above it. */
+@media (width >= 1280px) {
+  .page {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
+    gap: 0 var(--space-8);
+    align-items: start;
+    max-width: none;
+  }
+
+  .page > * {
+    grid-column: 1;
+  }
+
+  .page > .side {
+    display: block;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    padding-inline-start: var(--space-8);
+    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+  }
+
+  .page > .profile:not(:first-child) {
+    margin-block-start: var(--space-6);
+  }
+
+  /* Its heading level with the first row's words, past the row's room above them. */
+  .page > .profile:first-child ~ .side {
+    padding-block-start: var(--space-4-5);
+  }
+}
+
+/* In sight as the profile scrolls, where the window is tall enough to hold all of it. */
+@media (width >= 1280px) and (height >= 800px) {
+  .page > .side {
+    position: sticky;
+    top: var(--space-6);
+  }
 }
 
 /* Which profile is shown, and what forms get, over the panel. */
