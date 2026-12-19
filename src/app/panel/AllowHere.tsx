@@ -7,16 +7,12 @@ import { EmptyState } from '../../ui/components/States';
 import { Address } from '../../ui/components/Whole';
 import styles from './allow-here.module.css';
 
-/** A no at the browser: why nothing was read, and how to read it. */
-export const REFUSED =
-  'You didn’t allow this site, so fillfree hasn’t read this form. To fill it, try again and say yes when your browser asks.';
-
 /**
  * The panel beside a form on a site the person hasn't allowed fillfree on, as the press of
  * fillfree's icon shows it (DESIGN, "The panel beside a form on a site fillfree may not use yet"):
  * it asks to be allowed there. "Allow this site" asks the browser within the press, and a yes
- * reads the form as beside any allowed site. A no is said under the button, with what it means and
- * how to go on; the button stays, as asking again is theirs to do.
+ * reads the form as beside any allowed site. A no changes the title and the sentence to where it
+ * stands, what it means and how to go on; the button stays, as asking again is theirs to do.
  */
 export function AllowHere({
   address,
@@ -30,20 +26,33 @@ export function AllowHere({
   const site = new URL(address).host;
   // A no is theirs, said as such; a failed ask is fillfree's, said with its code.
   const [answer, setAnswer] = useState<'refused' | 'unasked'>();
+  const refused = answer === 'refused';
+  const host = (
+    <span className={styles['site']}>
+      <Address>{site}</Address>
+    </span>
+  );
   return (
     <EmptyState
       title={
-        <>
-          allow fillfree <Highlighter size="title">here.</Highlighter>
-        </>
+        refused ? (
+          <>
+            fillfree isn’t allowed <Highlighter size="title">here.</Highlighter>
+          </>
+        ) : (
+          <>
+            allow fillfree <Highlighter size="title">here.</Highlighter>
+          </>
+        )
       }
       action={{
         label: 'Allow this site',
         onPress: () => {
-          setAnswer(undefined);
+          // A no stays said while the browser asks again; a failed ask goes as it's tried again.
+          if (answer === 'unasked') setAnswer(undefined);
           void onAllow(address).then(
             (allowed) => {
-              if (!allowed) setAnswer('refused');
+              setAnswer(allowed ? undefined : 'refused');
             },
             (error: unknown) => {
               logger.warn('Side panel: the browser’s ask to allow a site failed', error);
@@ -53,26 +62,28 @@ export function AllowHere({
         },
       }}
       after={
-        answer === 'refused' ? (
-          <p role="status" className={styles['refused']}>
-            {REFUSED}
-          </p>
-        ) : answer === 'unasked' ? (
+        answer === 'unasked' && (
           <Failure
             error={ERRORS.siteUnasked}
             role="status"
-            className={styles['refused']}
+            className={styles['unasked']}
             lowercase
             step="form"
           />
-        ) : undefined
+        )
       }
     >
-      fillfree can read this form once you allow{' '}
-      <span className={styles['site']}>
-        <Address>{site}</Address>
+      {/* A live status from the first, so a no that changes it is heard. */}
+      <span role="status">
+        {refused ? (
+          <>
+            You didn’t allow {host}, so fillfree hasn’t read this form. To fill it, try again and
+            say yes when your browser asks.
+          </>
+        ) : (
+          <>fillfree can read this form once you allow {host}. You can take it back in Settings.</>
+        )}
       </span>
-      . You can take it back in Settings.
     </EmptyState>
   );
 }

@@ -20,6 +20,10 @@ afterEach(() => {
 
 const ADDRESS = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
 
+/** The ask's sentence. */
+const ASK =
+  'fillfree can read this form once you allow careers.practice-studio.example. You can take it back in Settings.';
+
 /** The ask, with the browser's answer to each press given when the test says. */
 function shown() {
   const asked: string[] = [];
@@ -50,33 +54,38 @@ describe('the panel’s ask beside a form on a site not allowed yet', () => {
     const { asked } = shown();
 
     await expect.element(page.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
-    await expect
-      .element(
-        page.getByText(
-          'fillfree can read this form once you allow careers.practice-studio.example. You can take it back in Settings.',
-        ),
-      )
-      .toBeVisible();
+    await expect.element(page.getByText(ASK)).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'Allow this site' }));
 
     expect(asked).toEqual([ADDRESS]);
   });
 
-  it('says why nothing was read where the browser’s answer is no, and how to read it; the button stays', async () => {
+  it('says where it stands in its title and sentence after a no; the button stays', async () => {
     const { asked, answers } = shown();
+    // The sentence is a live status from the first, so the no that changes it is heard.
+    const sentence = page.getByRole('status').element();
     await userEvent.click(page.getByRole('button', { name: 'Allow this site' }));
 
     answers[0]?.(false);
 
     await expect
+      .element(page.getByRole('heading', { name: 'fillfree isn’t allowed here.' }))
+      .toBeVisible();
+    await expect
       .element(page.getByRole('status'))
       .toHaveTextContent(
-        'You didn’t allow this site, so fillfree hasn’t read this form. To fill it, try again and say yes when your browser asks.',
+        'You didn’t allow careers.practice-studio.example, so fillfree hasn’t read this form. To fill it, try again and say yes when your browser asks.',
       );
+    expect(page.getByRole('status').element()).toBe(sentence);
     await userEvent.click(page.getByRole('button', { name: 'Allow this site' }));
     expect(asked).toEqual([ADDRESS, ADDRESS]);
-    // Asked again, the last no is gone until the browser answers.
-    await expect.element(page.getByRole('status')).not.toBeInTheDocument();
+    // Asked again, the no stays said while the browser asks; a yes is the ask's again.
+    await expect
+      .element(page.getByRole('heading', { name: 'fillfree isn’t allowed here.' }))
+      .toBeVisible();
+    answers[1]?.(true);
+    await expect.element(page.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
+    await expect.element(page.getByRole('status')).toHaveTextContent(ASK);
   });
 
   it('says the browser couldn’t be asked where its ask fails, not that they said no, and logs why', async () => {
@@ -89,8 +98,15 @@ describe('the panel’s ask beside a form on a site not allowed yet', () => {
       fails[0]?.(new Error('permissions.request may only be called from a user gesture.'));
 
       await expect
-        .element(page.getByRole('status'))
+        .element(page.getByRole('status').filter({ hasText: 'couldn’t ask' }))
         .toHaveTextContent('fillfree couldn’t ask your browser about this site. Try again.');
+      // Not a no of theirs: the title and the sentence are the ask's.
+      await expect
+        .element(page.getByRole('heading', { name: 'allow fillfree here.' }))
+        .toBeVisible();
+      await expect
+        .element(page.getByRole('status').filter({ hasText: 'once you allow' }))
+        .toBeVisible();
       // On the brand ground, in its lower case.
       await expect.element(page.getByRole('region')).toMatchTextContent(/code E315 · report it/);
       await expect
@@ -120,6 +136,7 @@ describe('the panel’s ask beside a form on a site not allowed yet', () => {
     answers[0]?.(true);
     await Promise.resolve();
 
-    await expect.element(page.getByRole('status')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
+    await expect.element(page.getByRole('status')).toHaveTextContent(ASK);
   });
 });

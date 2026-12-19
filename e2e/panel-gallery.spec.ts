@@ -284,7 +284,9 @@ for (const scheme of SCHEMES) {
       await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
       await shoot(panel, scheme, 'allow');
       await panel.getByRole('button', { name: 'Allow this site' }).click();
-      await expect(panel.getByText('You didn’t allow this site')).toBeVisible();
+      await expect(
+        panel.getByRole('heading', { name: 'fillfree isn’t allowed here.' }),
+      ).toBeVisible();
       await shoot(panel, scheme, 'allow-refused');
     });
   });
