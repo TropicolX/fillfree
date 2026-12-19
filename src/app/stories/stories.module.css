@@ -344,8 +344,8 @@
 }
 
 /* The example under a card's name, or the story that covers it, runs the card's width: balanced,
-   it broke at about 130px of 230 and left the cards half empty (92b round 3). Pretty keeps a word
-   from ending it alone. */
+   it broke at about 130px of 230 and left the cards half empty. Pretty keeps a word from ending
+   it alone. */
 .theme > .meta,
 .coveredBy {
   text-wrap: wrap;
