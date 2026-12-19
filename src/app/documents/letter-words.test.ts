@@ -67,6 +67,8 @@ describe('what a cover letter as it prints says', () => {
     expect(letterSummaryOf('Spacious', on(A4, 2), 380)).toBe(
       'Spacious\u00a0· A4\u00a0· 2 pages\u00a0· 380 words, longer than most',
     );
+    // With no words its page isn't shown, so it isn't counted.
+    expect(letterSummaryOf('Plain', on(A4, 1), 0)).toBe('Plain\u00a0· A4\u00a0· 0 words');
   });
 
   it('names its files for them and the employer, without what’s unsaid', () => {
