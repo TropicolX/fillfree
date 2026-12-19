@@ -64,7 +64,7 @@
   font: var(--type-label);
 }
 
-/* A value as its box showed it: one line, or the start of a longer answer. */
+/* A value as its box showed it: one line, or a longer answer's first sentence. */
 .value {
   padding: var(--space-2) var(--space-3);
   border: var(--border-control) solid var(--input-border);

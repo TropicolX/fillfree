@@ -218,6 +218,20 @@ describe('the practice application as it was sent', () => {
     ]);
   });
 
+  it('reads back what they’re looking for by its first sentence, for its box on the picture', async () => {
+    const form = show().querySelector('form');
+    const answer = form?.querySelector('textarea');
+    if (!form || !answer) throw new Error('no form');
+    await fillPractice(form, { profile, saved, workIn: ['IE'] });
+    answer.value =
+      'I want my work to help small businesses, and room to grow as a designer.\n\n' +
+      'For this job: I like that this team builds tools for independent shops.';
+    expect(sentRows(form).at(-1)).toEqual({
+      label: 'What you’re looking for',
+      value: 'I want my work to help small businesses, and room to grow as a designer.',
+    });
+  });
+
   it('marks the question the panel’s card asks in the card’s yellow, with the card’s words, so it isn’t read as focus or as the fill', () => {
     const host = document.createElement('div');
     host.style.width = '788px';
