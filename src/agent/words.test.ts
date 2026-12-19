@@ -59,13 +59,16 @@ describe('the activity log’s lines for the agent', () => {
     expect(lineOf({ is: 'doing', action: fill })?.text).toBe('Writing a field');
   });
 
-  it('quotes what went in, cut to one short line, and shows nothing where it left a field empty', () => {
+  it('quotes what went in, cut to one short line at a word’s end, and shows nothing where it left a field empty', () => {
     const filled = (value: string) =>
       lineOf({ is: 'done', action: { ...fill, value }, element: WHY, outcome: DONE });
 
     expect(filled(`The routes\nand the ${'night crew '.repeat(10)}`)?.detail).toMatch(
       /^“The routes and the night crew .*…”$/,
     );
+    expect(
+      filled('I grew up by the harbour and spent three summers crewing the ferries')?.detail,
+    ).toBe('“I grew up by the harbour and spent three summers crewing…”');
     expect(filled(' \n ')).toEqual({ icon: 'done', text: 'Filled “Why Northwind?”' });
   });
 });

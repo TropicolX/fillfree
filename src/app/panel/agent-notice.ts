@@ -1,4 +1,5 @@
 import { oneLine } from '../../agent/view';
+import { cutAtWord } from '../../lib/text';
 import type { AgentPanel, AgentShown } from './agent-panel';
 import { agentStatus } from './agent-words';
 
@@ -25,8 +26,7 @@ const LONGEST = 60;
 export function noticeOf({ state, title }: AgentShown): Notice | undefined {
   if (state.is !== 'ended' && state.is !== 'failed') return undefined;
   if (state.is === 'ended' && state.ending.why === 'cancelled') return undefined;
-  const name = oneLine(title);
-  const cut = name.length > LONGEST ? `${name.slice(0, LONGEST - 1).trimEnd()}…` : name;
+  const cut = cutAtWord(oneLine(title), LONGEST);
   return { title: cut === '' ? 'Your application' : cut, message: agentStatus(state) };
 }
 

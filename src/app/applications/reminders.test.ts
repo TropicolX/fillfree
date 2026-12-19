@@ -52,15 +52,13 @@ describe('the day’s reminder of next steps due', () => {
     });
   });
 
-  it('says long words on one line of 60 characters at most', () => {
+  it('says long words on one line of 60 characters at most, cut at a word’s end', () => {
     const words =
       'Prepare a fifteen-minute\ntalk on how I would plan the winter timetable across the routes';
     const told = reminderOf([due('s1', words, '2026-12-16')]);
 
-    expect(told?.title).toBe(
-      'Due today: Prepare a fifteen-minute talk on how I would plan the winte…',
-    );
-    expect(told?.title.slice('Due today: '.length)).toHaveLength(60);
+    expect(told?.title).toBe('Due today: Prepare a fifteen-minute talk on how I would plan the…');
+    expect(told?.title.slice('Due today: '.length).length).toBeLessThanOrEqual(60);
   });
 
   it('is none with none due', () => {
