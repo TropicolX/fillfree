@@ -35,6 +35,7 @@ const agentShowing = (shown: AgentShown): AgentPanel => ({
   back: () => undefined,
   asked: () => undefined,
   show: () => Promise.resolve(false),
+  put: () => undefined,
 });
 const READY = agentShowing({ state: { is: 'ready' }, title: TITLE });
 

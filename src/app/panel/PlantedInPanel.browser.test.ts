@@ -38,6 +38,7 @@ const agent: AgentPanel = {
   back: () => undefined,
   asked: () => undefined,
   show: () => Promise.resolve(false),
+  put: () => undefined,
 };
 
 /** The side panel beside a made-up form, filled. */

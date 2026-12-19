@@ -48,6 +48,7 @@ function agentShowing(first: AgentShown) {
     back: () => undefined,
     asked: () => undefined,
     show: () => Promise.resolve(false),
+    put: () => undefined,
   } satisfies AgentPanel;
   const show = (next: AgentShown) => {
     flushSync(() => {
@@ -114,6 +115,7 @@ describe('the side panel while the agent’s run shows', () => {
       back: () => did.push('back'),
       asked: () => undefined,
       show: () => Promise.resolve(false),
+      put: () => undefined,
     });
 
     await page.getByRole('button', { name: 'Use my AI anyway' }).click();

@@ -43,6 +43,7 @@ function agentReady() {
     back: () => undefined,
     asked: () => undefined,
     show: () => Promise.resolve(false),
+    put: () => undefined,
   };
   return { agent, applied };
 }

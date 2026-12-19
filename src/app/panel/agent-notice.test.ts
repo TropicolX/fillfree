@@ -67,6 +67,7 @@ describe('following the agent’s run', () => {
       back: () => undefined,
       asked: () => undefined,
       show: () => Promise.resolve(false),
+      put: () => undefined,
     } satisfies AgentPanel;
     const show = (next: AgentShown) => {
       shown = next;

@@ -42,6 +42,7 @@ const agent: AgentPanel = {
   back: () => undefined,
   asked: () => undefined,
   show: () => Promise.resolve(false),
+  put: () => undefined,
 };
 
 /** The side panel beside a form at that address, with the agent's mode as Settings has it. */

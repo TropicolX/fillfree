@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
+import type { Puts } from '../../agent/driver';
 import type { AgentPage } from '../../agent/loop';
 import type { SiteName } from '../../report/report';
 import { agentPanel } from './agent-panel';
@@ -295,5 +296,64 @@ describe('the agent’s run in the side panel', () => {
     panel.apply(7, 'Harbour Pilot: step 3 of 3');
 
     expect(await ended(0)).toMatchObject(held);
+  });
+
+  it('keeps what a tab’s runs put into its page, a run carried on adding to it', async () => {
+    const address = 'https://jobs.lever.co/a/b/apply';
+    const model = scriptedProvider([
+      step({ action: 'ask_user', ids: [], question: 'Which of your two portfolios?' }),
+      step({ action: 'stop', reason: 'Done.' }),
+      step({ action: 'stop', reason: 'Done.' }),
+      step({ action: 'stop', reason: 'Done.' }),
+    ]);
+    const given: Puts[] = [];
+    // Code goes first on each run's page, each a field of its own: as the driver keeps it.
+    const panel = agentPanel((_tabId, _title, _site, puts) => {
+      given.push(puts);
+      const run = given.length;
+      return {
+        route: () => Promise.resolve({ ok: true, provider: model }),
+        answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+        page: () => ({
+          ...blank(),
+          codeFirst: () => {
+            puts.address = address;
+            if (run !== 3) puts.put.push([`e${String(run)}`, `Answer ${String(run)}`]);
+            return Promise.resolve(1);
+          },
+        }),
+        mayUse: () => Promise.resolve(true),
+        frame: () => 'board-form',
+      };
+    });
+    expect(panel.put()).toBeUndefined();
+
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(panel.put()).toEqual({
+      tabId: 7,
+      frame: 'board-form',
+      address,
+      put: [['e1', 'Answer 1']],
+    });
+    panel.carryOn();
+    await expect.poll(() => model.requests.length).toBe(2);
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(given[1]).toBe(given[0]);
+    expect(panel.put()?.put).toEqual([
+      ['e1', 'Answer 1'],
+      ['e2', 'Answer 2'],
+    ]);
+
+    // Another tab's page has its own, and one where nothing went in has nothing to take out.
+    panel.apply(8, 'Deck Officer');
+    await expect.poll(() => model.requests.length).toBe(3);
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(given[2]).not.toBe(given[0]);
+    expect(panel.put()).toBeUndefined();
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => model.requests.length).toBe(4);
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(panel.put()?.put).toHaveLength(3);
   });
 });

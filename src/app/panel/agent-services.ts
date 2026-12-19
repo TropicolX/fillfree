@@ -101,6 +101,8 @@ export interface AgentDeps {
   filledFrom?: Driving['filledFrom'];
   /** The questions a queued run stops for, as nothing asked them before the start (`Driving`). */
   asks?: Driving['asks'];
+  /** What the side panel's runs in the tab have put into its page (`Driving.puts`). */
+  puts?: Driving['puts'];
   /**
    * An employer that asks for no AI (SPEC 2.4): the sentence in the job's posting at an address
    * that says so, the company the application there is for, what the person chose at a company,
@@ -137,6 +139,7 @@ export function agentServices({
   drafts,
   filledFrom,
   asks,
+  puts,
   noAi,
   log,
   startsAt,
@@ -213,6 +216,7 @@ export function agentServices({
         ...(filledFrom === undefined ? {} : { filledFrom }),
         ...askedOfYourAi(given),
         ...(asks === undefined ? {} : { asks }),
+        ...(puts === undefined ? {} : { puts }),
         navigate: navigator(tabId),
       });
       return {
