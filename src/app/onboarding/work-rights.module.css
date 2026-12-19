@@ -118,7 +118,8 @@
   display: flex;
 }
 
-/* An answer as a pill, the chosen one ink on the highlighter, as a segmented control's is. */
+/* An answer as a pill, the chosen one ink on the highlighter, as a segmented control's is. The
+   other's edge is a field's, at 3:1: beside the chosen one, it's all that says it can be chosen. */
 .choice {
   display: flex;
   flex: 1;
@@ -127,7 +128,7 @@
   min-height: var(--target);
   box-sizing: border-box;
   padding: var(--space-2) var(--space-4);
-  border: var(--border-control) solid var(--control-border);
+  border: var(--border-control) solid var(--input-border);
 
   /* Round ends at its 44px, and a rounded box, not an oval, if its words ever wrap. */
   border-radius: calc(var(--target) / 2);
@@ -141,7 +142,7 @@
 }
 
 .choice[data-hovered] {
-  border-color: var(--input-border);
+  border-color: var(--panel-muted);
 }
 
 .choice[data-selected] {

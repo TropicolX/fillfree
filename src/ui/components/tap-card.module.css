@@ -11,7 +11,8 @@
 /* A chip is a pill, as the card's answers are; tapped, it fills with the colour a chosen answer
    takes on "answer once" and shows a check, so a tap shows by more than colour. Untapped, its
    check is there unseen, the chip's words centred, so a tap never widens it and the chips after it
-   never move. */
+   never move. Its edge is a field's, at 3:1 on the card and on the panel: beside a tapped one, the
+   edge is all that says it can be tapped too (the card's own pale yellow read as unavailable). */
 .chip {
   display: inline-flex;
   gap: var(--space-1-5);
@@ -20,7 +21,7 @@
   min-height: var(--target);
   padding: var(--space-2) calc(var(--space-3-5) + (var(--icon-check) + var(--space-1-5)) / 2)
     var(--space-2) calc(var(--space-3-5) - (var(--icon-check) + var(--space-1-5)) / 2);
-  border: var(--border-control) solid var(--attention-border);
+  border: var(--border-control) solid var(--input-border);
   border-radius: var(--radius-pill);
   background: var(--panel);
   color: var(--panel-text);

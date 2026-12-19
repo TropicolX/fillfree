@@ -158,6 +158,8 @@ const PAIRS: [string, string, number][] = [
   ['--attention-title', '--attention', TEXT],
   ['--attention-caption', '--attention', TEXT],
   ['--focus', '--attention', NON_TEXT],
+  // A chip not tapped, on the tap card.
+  ['--input-border', '--attention', NON_TEXT],
   // The extensions menu drawn on “pin it”: its heading, fillfree’s row, and what pins it.
   ['--panel-muted', '--pin-menu', TEXT],
   ['--panel-text', '--pin-menu', TEXT],

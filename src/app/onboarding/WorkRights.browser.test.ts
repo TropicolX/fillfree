@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { contrast } from '../../ui/browser-test-contrast';
 import type { WorkRow } from './work-rights';
 import { WorkRights } from './WorkRights';
 
@@ -18,6 +19,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  delete document.documentElement.dataset['theme'];
 });
 
 /** The card, starting from `start`, with what it was asked to save or leave. */
@@ -67,6 +69,23 @@ describe('where can you already work?', () => {
       .getBoundingClientRect();
     expect(cross.left - name.right).toBeGreaterThanOrEqual(0);
     expect(cross.left - name.right).toBeLessThan(24);
+  });
+
+  it('edges the answer not chosen at 3:1 beside the chosen one, in both themes', async () => {
+    show([{ country: 'KE', choice: 'later' }]);
+    await expect.element(answer('Kenya', 'I’ll need sponsorship later')).toBeChecked();
+    const pill = answer('Kenya', 'No sponsorship needed').element().closest('label');
+    const card = document.body.firstElementChild;
+    if (pill === null || !(card instanceof HTMLElement)) throw new Error('The answer has no pill.');
+    // On the step's card, as the page shows it.
+    card.style.background = 'var(--panel)';
+
+    for (const theme of ['light', 'dark']) {
+      document.documentElement.dataset['theme'] = theme;
+      const behind = getComputedStyle(card).backgroundColor;
+      const { borderTopColor: edge } = getComputedStyle(pill);
+      expect(contrast(edge, behind), theme).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('starts a row the person answered before with that answer', async () => {
