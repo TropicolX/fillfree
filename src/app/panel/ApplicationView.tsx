@@ -228,6 +228,9 @@ function Run({
   const card = asks ? (again ?? cardNow(steps, aside, { resumeKept, kept, typed })) : undefined;
   const asked =
     again === undefined ? steps.find((step) => step.field.id === card?.id) : changing?.step;
+  // Whether a card has been here, so the steps that come back as it goes fade in, not jump in.
+  const [hadCard, setHadCard] = useState(card !== undefined);
+  if (card !== undefined && !hadCard) setHadCard(true);
   // The steps mark where the card asks, once it does. Before a run, or after a stop, the bar shows
   // what one will fill, as "What goes in" lists it.
   const sections = sectionsOf(
@@ -361,20 +364,28 @@ function Run({
             <div className={styles['progress']}>
               <Segments states={sections.map(({ state }) => state)} shares={sections} />
               {/* After a fill, a section with anything left says how much, as the line over it
-                  counts what's left for them. */}
-              <Steps
-                steps={
-                  run.state === 'filled'
-                    ? sections.map((section) =>
-                        section.left > 0 && section.state !== 'done'
-                          ? { ...section, note: `${String(section.left)} left` }
-                          : section,
-                      )
-                    : sections
-                }
-                pop
-                label="The form’s sections"
-              />
+                  counts what's left for them. While a card asks, they make way for it, as on
+                  onboarding's practice run: the line and the bar say where the form is, and the
+                  card needs the room (DESIGN 7, "The panel's working views are calm"). */}
+              <div
+                className={styles['steps']}
+                data-leaving={card === undefined ? undefined : ''}
+                data-back={card === undefined && hadCard ? '' : undefined}
+              >
+                <Steps
+                  steps={
+                    run.state === 'filled'
+                      ? sections.map((section) =>
+                          section.left > 0 && section.state !== 'done'
+                            ? { ...section, note: `${String(section.left)} left` }
+                            : section,
+                        )
+                      : sections
+                  }
+                  pop
+                  label="The form’s sections"
+                />
+              </div>
             </div>
           )}
           {said !== null && (

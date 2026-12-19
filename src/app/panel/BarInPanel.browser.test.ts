@@ -75,10 +75,10 @@ async function beside() {
   return made;
 }
 
-/** The bar's segments, beside the steps they stand for. */
+/** The bar's segments, over the steps they stand for, shown or making way for a card. */
 const segments = () => {
-  const steps = page.getByRole('list', { name: 'The form’s sections' }).element();
-  return [...(steps.previousElementSibling?.children ?? [])];
+  const steps = document.querySelector('[aria-label="The form’s sections"]');
+  return [...(steps?.parentElement?.previousElementSibling?.children ?? [])];
 };
 
 /** How much of each segment its layers cover, as drawn: what's ready (from what's done), then what's done. */
@@ -175,6 +175,14 @@ describe('the side panel’s bar beside a form', () => {
     await expect
       .element(page.getByRole('status').first())
       .toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
+    // While a card asks, they make way for it; once none does, they're back.
+    await expect.element(page.getByText('One for you')).toBeVisible();
+    expect(rows.elements()).toEqual([]);
+    const skip = page.getByRole('button', { name: 'Skip' });
+    while (skip.query() !== null) {
+      await skip.click();
+      await settled();
+    }
     await expect
       .poll(() => rows.elements().map((row) => row.textContent))
       .toEqual(['Contact details, now, 1 left', 'Questions, to do, 1 left']);
