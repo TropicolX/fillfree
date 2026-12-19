@@ -87,7 +87,7 @@
   --logo-tile: #2b3bff;
 
   /* Added: the app icon's tile, cobalt in every theme, as the browser shows it (DESIGN.md section 3).
-     Drawings of the browser use it; the product's own logo tile turns dark in dark mode. */
+     Drawings of the browser use it; the product's own logo tile is night cobalt in dark mode. */
   --app-icon-tile: #2b3bff;
   --app-icon-caret: #0e0f1a; /* its caret, ink in every theme, as the icon files draw it */
 
@@ -409,14 +409,15 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --brand-ground: #0e0f1a;
+  /* Changed: cobalt toned for night (DESIGN 5.1, "Dark keeps cobalt"). On it, the brand's muted
+     words, its tag, the fields and the mark are as light draws them on cobalt. */
+  --brand-ground: #1824bf;
+  --brand-edge: #1824bf;
   --chatgpt-button: #ffffff; /* white on a dark one */
   --on-chatgpt-button: #000000;
-  --brand-muted: #b8bcd6;
-  --brand-tag: #b8bcd6;
-  --head-ground: #05060c; /* under the canvas, which is the brand ground in dark */
-  --head-edge: #262a42;
-  --head-segment: #323858;
+  --head-ground: #1824bf;
+  --head-edge: #1824bf;
+  --head-segment: #5d66d2; /* the ground's tint, 30% white, as light's is */
 
   --canvas: #0e0f1a;
   --panel: #171a2b;
@@ -459,14 +460,13 @@
   --attention-title: #ffe45c;
   --attention-caption: #cfc79e;
 
-  --mark-caret: #2b3bff;
-  --logo-tile: #05060c;
+  --logo-tile: #1824bf;
 
   --focus: #8ea0ff;
   --focus-on-inverse: #2b3bff; /* added: a ring on the light toast */
 
   --panel-shadow: 0 30px 70px rgb(0 0 0 / 50%);
-  --pin-frame: var(--head-ground); /* below the page, as a dark browser's frame is */
+  --pin-frame: #05060c; /* below the page, as a dark browser's frame is */
   --pin-menu: #22263c; /* lifted off the page under it: a shadow barely shows on dark */
   --pin-menu-edge: var(--control-border);
   --pin-menu-shadow: 0 8px 20px rgb(0 0 0 / 40%);

@@ -152,7 +152,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 const MARK = {
   light: { caret: 'rgb(14, 15, 26)', tile: 'rgb(43, 59, 255)' },
-  dark: { caret: 'rgb(43, 59, 255)', tile: 'rgb(5, 6, 12)' },
+  dark: { caret: 'rgb(14, 15, 26)', tile: 'rgb(24, 36, 191)' },
 };
 
 for (const theme of ['light', 'dark'] as const) {

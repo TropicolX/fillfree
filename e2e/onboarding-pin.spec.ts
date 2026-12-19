@@ -116,7 +116,7 @@ test('draws fillfree’s icon as the browser shows it, cobalt in dark mode too',
   await atPin(page, extensionId, { pinned: true });
   await expect(title(page)).toHaveText('fillfree is pinned.');
   // The drawing's toolbar button and its tab's icon: the app icon's cobalt, not the product's
-  // dark logo tile.
+  // night logo tile.
   const background = (selector: string) =>
     page
       .locator(selector)
@@ -125,18 +125,18 @@ test('draws fillfree’s icon as the browser shows it, cobalt in dark mode too',
   const cobalt = 'rgb(43, 59, 255)';
   expect(await background('[data-app]:not([data-size])')).toBe(cobalt);
   expect(await background('[data-app][data-size="favicon"]')).toBe(cobalt);
-  // Its mark as the icon files draw it: the caret ink, never the product's dark-mode cobalt.
+  // Its mark as the icon files draw it: the caret ink, never cobalt.
   const fills = await page
     .locator('[data-app] svg *')
     .evaluateAll((parts) => parts.map((part) => getComputedStyle(part).fill));
   expect(fills).toContain('rgb(14, 15, 26)');
   expect(fills).not.toContain(cobalt);
-  // The product's own logo tile is still dark in dark mode.
+  // The product's own logo tile is the night cobalt in dark mode.
   expect(
     await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--logo-tile').trim(),
     ),
-  ).toBe('#05060c');
+  ).toBe('#1824bf');
 });
 
 test('in dark mode, the drawing’s frame sits below the page and its open menu above it', async ({

@@ -8,8 +8,8 @@ import '../base.css';
 import { EmptyState } from './States';
 
 /*
- * An empty state's brand card (DESIGN.md section 6) on the panel: cobalt on white in light; in
- * dark its near-black ground is close to the panel's navy, so its cobalt edge stands it off.
+ * An empty state's brand card (DESIGN.md section 6) on the panel: cobalt on white in light, and
+ * the night cobalt on the panel's navy in dark, its edge its own ground in both.
  */
 
 let root: Root | undefined;
@@ -58,20 +58,17 @@ function contrast(one: string, other: string) {
 }
 
 describe('an empty state’s brand card', () => {
-  it('stands off the panel in dark by a cobalt edge, keeping its near-black ground', async () => {
+  it('is the night cobalt in dark, off the panel by its ground, its edge unseen', async () => {
     const { host, card } = await show('dark');
     const style = getComputedStyle(card);
     const panel = getComputedStyle(host).backgroundColor;
-    // Its ground is near-black, about 1.1:1 on the panel's navy, as it was.
-    expect(style.backgroundColor).toBe('rgb(14, 15, 26)');
-    expect(contrast(style.backgroundColor, panel)).toBeLessThan(1.2);
-    // The edge runs all round it, in the brand's cobalt.
+    // The brand's ground toned for night, not the near-black it was (about 1.1:1 on the panel).
+    expect(style.backgroundColor).toBe('rgb(24, 36, 191)');
+    expect(contrast(style.backgroundColor, panel)).toBeGreaterThan(1.6);
+    // Its edge is its own ground all round, as in light.
     for (const side of ['top', 'right', 'bottom', 'left']) {
-      expect(style.getPropertyValue(`border-${side}-style`)).toBe('solid');
-      expect(style.getPropertyValue(`border-${side}-width`)).toBe('1px');
-      expect(style.getPropertyValue(`border-${side}-color`)).toBe('rgb(43, 59, 255)');
+      expect(style.getPropertyValue(`border-${side}-color`)).toBe(style.backgroundColor);
     }
-    expect(contrast(style.borderTopColor, panel)).toBeGreaterThan(2.5);
   });
 
   it('in light, has no edge to see, and its words sit where they did', async () => {

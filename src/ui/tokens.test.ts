@@ -30,9 +30,9 @@ const dark = new Map([...tokens.light, ...tokens.dark]);
  * edit to this list in the same PR.
  */
 const REFERENCE: [role: string, token: string, light: string, dark: string][] = [
-  ['Brand ground (welcome, empty states, store art)', '--brand-ground', '#2b3bff', '#0e0f1a'],
+  ['Brand ground (welcome, empty states, store art)', '--brand-ground', '#2b3bff', '#1824bf'],
   ['Text on brand ground', '--brand-text', '#ffffff', '#ffffff'],
-  ['Muted text on brand ground', '--brand-muted', '#e3e6ff', '#b8bcd6'],
+  ['Muted text on brand ground', '--brand-muted', '#e3e6ff', '#e3e6ff'],
   ['Highlighter (key word, fit score, current step)', '--highlighter', '#ffe45c', '#ffe45c'],
   ['Text on highlighter', '--on-highlighter', '#0e0f1a', '#0e0f1a'],
   ['Brand call-to-action button', '--brand-cta', '#ffffff', '#ffffff'],
@@ -56,10 +56,10 @@ const REFERENCE: [role: string, token: string, light: string, dark: string][] = 
   ['Attention card border', '--attention-border', '#f2dc6a', '#8f7c2c'],
   ['Attention card title', '--attention-title', '#5c4a00', '#ffe45c'],
   ['Attention card caption', '--attention-caption', '#5c5338', '#cfc79e'],
-  ['Mark caret and bottom field', '--mark-caret', '#0e0f1a', '#2b3bff'],
+  ['Mark caret and bottom field', '--mark-caret', '#0e0f1a', '#0e0f1a'],
   ['Mark field', '--mark-field', '#ffffff', '#ffffff'],
   ['Mark fill and top field', '--mark-fill', '#ffe45c', '#ffe45c'],
-  ['App icon / logo tile', '--logo-tile', '#2b3bff', '#05060c'],
+  ['App icon / logo tile', '--logo-tile', '#2b3bff', '#1824bf'],
   ['Stop / destructive', '--stop', '#e5484d', '#e5484d'],
 ];
 
@@ -195,6 +195,7 @@ const EXEMPT: Record<string, string> = {
   '--logo-tile': 'part of the logo',
   '--app-icon-tile': 'the app icon, drawn as the browser shows it',
   '--app-icon-caret': 'the app icon, drawn as the browser shows it',
+  '--pin-frame': 'a drawing of the browser round the page, its frame only',
 };
 
 const channel = (hex: string, index: number) => {
