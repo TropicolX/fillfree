@@ -115,9 +115,12 @@
   translate: 0 -50%;
 }
 
+/* A page on the shell's own panel (Settings, the report): the panel ends under its last line, as
+   a working page's body does, not at the window's foot. */
 .page {
   display: flex;
   flex-direction: column;
+  align-self: start;
   gap: var(--space-6);
   min-width: 0;
   margin: var(--space-4) var(--space-4) var(--space-4) 0;
