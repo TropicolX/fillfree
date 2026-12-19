@@ -29,6 +29,7 @@ import { DocumentsHead } from './DocumentsHead';
 import { resumeSentence } from './head-words';
 import { fileNameOf, nameOf, paperNameOf } from './resume-words';
 import { useDownloads } from './use-downloads';
+import { SampleResume } from './SampleResume';
 import { TemplatePicker } from './TemplatePicker';
 
 /** What the Documents page reads a resume from, and saves its PDF with. */
@@ -103,7 +104,10 @@ async function jobsOf(
   return rowsOf(resumes, written);
 }
 
-/** The profile in use as a resume, every profile, and the template; null with no profile. */
+/**
+ * The profile in use as a resume, every profile, and the template; with no profile, the template
+ * and the faces a made-up resume is set in, none where they can't be read.
+ */
 async function opening({
   read,
   list,
@@ -115,8 +119,8 @@ async function opening({
   DocumentServices,
   'read' | 'list' | 'faces' | 'chosenTemplate' | 'tailorings' | 'letters'
 >) {
-  // Without a profile the faces aren't needed, and one that can't be read changes nothing. A
-  // template that can't be read is Plain, the one each profile starts with.
+  // Without a profile the faces only set a made-up resume, so one that can't be read leaves it
+  // out. A template that can't be read is Plain, the one each profile starts with.
   const reading = read();
   const [profile, names, set, template, forJobs] = await Promise.all([
     reading,
@@ -131,7 +135,7 @@ async function opening({
     }),
     reading.then((theirs) => (theirs === null ? [] : jobsOf({ tailorings, letters }, theirs))),
   ]);
-  if (profile === null) return null;
+  if (profile === null) return { resume: null, faces: set, template } as const;
   if (set === undefined) throw new Error('The faces a resume is set in couldn’t be read.');
   return {
     resume: { profile, faces: set, forJobs },
@@ -165,7 +169,8 @@ export function DocumentsPage(services: DocumentServices) {
  * template chosen, and its PDF to download. It's read and set each time the page opens, so a
  * change made on the Profiles page shows here. With more than one profile, a select shows another,
  * which changes nothing about the one forms get. The template chosen is kept for every profile.
- * Under its lead, the jobs the profile shown is tailored to, each a way to its own page.
+ * Under its lead, the jobs the profile shown is tailored to, each a way to its own page. With no
+ * profile, a made-up resume in the template chosen, for one to be picked before theirs is in.
  */
 function ProfileResume({
   read,
@@ -183,6 +188,8 @@ function ProfileResume({
   const [shown, setShown] = useState<Shown>();
   const [listed, setListed] = useState<Listed>();
   const [template, setTemplate] = useState<TemplateId>('plain');
+  /** With no profile, the faces the made-up resume is set in; none where they can't be read. */
+  const [sample, setSample] = useState<FacesByTypeface>();
   /** Whether the pages shown took others' place at a press: another template or profile. */
   const [swapped, setSwapped] = useState(false);
   /** The profile last chosen in the select: one chosen before it and read after isn't shown. */
@@ -192,10 +199,15 @@ function ProfileResume({
     opening({ read, list, faces, chosenTemplate, tailorings, letters }).then(
       (opened) => {
         if (!reading) return;
-        chosen.current = opened?.resume.profile.id;
-        setShown(opened?.resume ?? null);
-        setListed(opened?.listed);
-        if (opened !== null) setTemplate(opened.template);
+        setTemplate(opened.template);
+        if (opened.resume === null) {
+          setSample(opened.faces);
+          setShown(null);
+          return;
+        }
+        chosen.current = opened.resume.profile.id;
+        setShown(opened.resume);
+        setListed(opened.listed);
       },
       (error: unknown) => {
         logger.error('Documents: the resume couldn’t be opened', error);
@@ -245,7 +257,17 @@ function ProfileResume({
             addResume();
           }}
         />
-        <PageBody />
+        <PageBody>
+          {sample !== undefined && (
+            <SampleResume
+              faces={sample}
+              template={template}
+              swapped={swapped}
+              onTemplate={pickTemplate}
+            />
+          )}
+        </PageBody>
+        <Toasts />
       </>
     );
   }

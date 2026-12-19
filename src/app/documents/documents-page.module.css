@@ -140,7 +140,7 @@
 /* Another template or profile chosen at a press: what's on its pages fades in where the others'
    was, from part of the way so no frame is empty, as another job's words do beside the Jobs list;
    the paper stays. Still as the page opens. On the Documents page and on a job's resume. */
-.pages[data-swapped] > .sheets > .sheet > *,
+.pages[data-swapped] > .sheets > .sheet > :not(.sample),
 .resume[data-swapped] > .sheets > .sheet > * {
   animation: pages-in var(--duration-quick) var(--ease-out);
 }
@@ -149,6 +149,36 @@
   from {
     opacity: var(--arrival-opacity);
   }
+}
+
+/* With no profile yet, the made-up resume: its line over its pages in the picker's label's row,
+   at its size, so its sheet's top is level with the cards'. */
+.pages:has(> .sampleLine) {
+  gap: var(--space-2);
+}
+
+.sampleLine {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* "Sample" on its first page's top corner, in fillfree's cobalt and not the page's ink, ringed in
+   the paper's white so it parts from a template's own band. Still as another template comes in. */
+.sheet:has(> .sample) {
+  position: relative;
+}
+
+.sample {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  padding: var(--space-1) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  background: var(--brand-ground);
+  box-shadow: 0 0 0 var(--border-chosen) var(--document-paper);
+  color: var(--brand-text);
+  font: var(--type-small-strong);
 }
 
 /* While it loads: a still sheet at A4's proportions, the paper most resumes are on. */

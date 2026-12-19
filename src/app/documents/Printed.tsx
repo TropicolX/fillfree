@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Page } from '../../documents/pages';
 import type { FacesByTypeface } from '../../documents/templates';
 import { Button } from '../../ui/components/Button';
@@ -56,12 +57,21 @@ export function Printed({ summary, held, showing, swapped = false, ...file }: Pr
   );
 }
 
-/** A document's pages, as they print. */
-export function Sheets({ pages, faces }: { pages: readonly Page[]; faces: FacesByTypeface }) {
+/** A document's pages, as they print; on a sample's first, `mark` over its corner. */
+export function Sheets({
+  pages,
+  faces,
+  mark,
+}: {
+  pages: readonly Page[];
+  faces: FacesByTypeface;
+  mark?: ReactNode;
+}) {
   return (
     <div className={styles['sheets']}>
       {pages.map((page, at) => (
         <div key={at} className={styles['sheet']}>
+          {at === 0 && mark}
           <PagePreview
             page={page}
             faces={faces}
