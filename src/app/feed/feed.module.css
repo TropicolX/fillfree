@@ -441,6 +441,90 @@
   border-top: var(--border-hairline) solid var(--panel-divider);
 }
 
+/* The job and its fit, what to make for it and where else to find it, then its posting: one
+   after the other, in the order the two columns are read in from 1280px. */
+.detailParts,
+.detailMain,
+.detailSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* From 1280px, the job in the list's place: what to make for it and where else to find it go
+   beside the job from its name's top, after a hairline rule, as an application's who and when
+   do; the posting under the job. The side's spare height goes under the job, so its parts keep
+   their places. */
+@media (width >= 1280px) {
+  .detail:not(.detailBeside) {
+    max-width: none;
+  }
+
+  .detail:not(.detailBeside) > .back {
+    max-width: var(--measure-lead);
+  }
+
+  .detail:not(.detailBeside) .detailParts {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
+    gap: var(--space-6) var(--space-8);
+    align-items: start;
+  }
+
+  .detail:not(.detailBeside) .detailSide {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    padding-inline-start: var(--space-8);
+    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+  }
+
+  .detail:not(.detailBeside) .detailRest {
+    grid-column: 1;
+  }
+}
+
+.sidePart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sideHeading {
+  margin: 0;
+  font: var(--type-field-label);
+}
+
+/* Its company's other jobs, each its title over where it is, opening it in this one's place. */
+.others {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.other {
+  display: flex;
+  flex-direction: column;
+}
+
+.otherTitle {
+  color: var(--panel-text);
+  font: var(--type-body-strong);
+  text-decoration: none;
+}
+
+.otherTitle:hover {
+  text-decoration: underline;
+}
+
+.otherWhere {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
 .listings {
   display: flex;
   flex-wrap: wrap;
@@ -457,4 +541,10 @@
   color: var(--panel-text);
   font: var(--type-small);
   text-underline-offset: var(--space-0-75);
+}
+
+/* Under its heading, a listing's words sit a part's gap from it, its target round them. */
+.sidePart > .listings {
+  margin-block: calc(-1 * var(--target-line-inset));
+  font: var(--type-small);
 }

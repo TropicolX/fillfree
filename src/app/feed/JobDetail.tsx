@@ -26,6 +26,10 @@ import { QueueAction } from './QueueAction';
 import { LetterWayIn } from './LetterWayIn';
 import { TailoringWayIn } from './TailoringWayIn';
 import { DOT } from '../../lib/text';
+import { jobsAddress } from './search-address';
+
+/** How many of its company's other jobs a job's detail lists. */
+const MORE_SHOWN = 3;
 
 /*
  * A job opened from the Jobs list, in the list's place or beside it: where it was found, its
@@ -63,6 +67,8 @@ export function JobDetail({
   find,
   queued,
   add,
+  atCompany,
+  addressOf,
 }: {
   /** The job, or that it isn't in the list any more. */
   job: Job | 'gone';
@@ -94,6 +100,10 @@ export function JobDetail({
   find: (job: Job) => Promise<unknown>;
   queued: QueueItem['state'] | undefined;
   add: (job: Job) => Promise<unknown>;
+  /** The feed's other jobs at its company, newest first: none beside the list, which has them. */
+  atCompany: readonly Job[];
+  /** A job's address on the page, the list's search kept. */
+  addressOf: (id: string) => string;
 }) {
   const named = useId();
   const id = job === 'gone' ? undefined : job.id;
@@ -156,84 +166,119 @@ export function JobDetail({
           <p className={styles['detailFacts']}>It may have gone from your feed.</p>
         </div>
       ) : (
-        <>
-          <header className={styles['detailHeading']}>
-            <div className={styles['named']}>
-              <span className={styles['eyebrow']}>Found on {foundOnName(job)}</span>
-              <h2 id={named} ref={heading} tabIndex={-1} className={styles['detailTitle']}>
-                {job.title}
-              </h2>
-              <p className={styles['detailMeta']}>{metaOf(job)}</p>
-              {factsOf(job, readAt) !== '' && (
-                <p className={styles['detailFacts']}>{factsOf(job, readAt)}</p>
-              )}
+        <div className={styles['detailParts']}>
+          <div className={styles['detailMain']}>
+            <header className={styles['detailHeading']}>
+              <div className={styles['named']}>
+                <span className={styles['eyebrow']}>Found on {foundOnName(job)}</span>
+                <h2 id={named} ref={heading} tabIndex={-1} className={styles['detailTitle']}>
+                  {job.title}
+                </h2>
+                <p className={styles['detailMeta']}>{metaOf(job)}</p>
+                {factsOf(job, readAt) !== '' && (
+                  <p className={styles['detailFacts']}>{factsOf(job, readAt)}</p>
+                )}
+              </div>
+              {score !== undefined && <FitScore score={score} strong={score >= STRONG_FIT} />}
+            </header>
+            <div className={styles['detailActions']}>
+              <ApplyAction job={job} find={find} look="detail" />
+              <QueueAction job={job} queued={queued} add={add} look="detail" />
             </div>
-            {score !== undefined && <FitScore score={score} strong={score >= STRONG_FIT} />}
-          </header>
-          <div className={styles['detailActions']}>
-            <ApplyAction job={job} find={find} look="detail" />
-            <QueueAction job={job} queued={queued} add={add} look="detail" />
+            {fit === undefined ? (
+              <div className={styles['fitState']}>
+                <p className={styles['fitWords']}>Add your resume to see how each job fits you.</p>
+                <ButtonLink variant="link" href={resumeVisit}>
+                  Add your resume
+                </ButtonLink>
+              </div>
+            ) : parts === undefined ? null : parts.length === 0 ? (
+              <p className={styles['fitWords']}>
+                Its board gave only the title, so there’s no fit to work out.
+              </p>
+            ) : jobFit === undefined ? (
+              <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
+            ) : (
+              <>
+                <FitView fit={jobFit} named={fit.named} />
+                {reads !== undefined && (
+                  <CloserReadView jobId={job.id} reads={reads} named={fit.named} />
+                )}
+              </>
+            )}
           </div>
-          {fit === undefined ? (
-            <div className={styles['fitState']}>
-              <p className={styles['fitWords']}>Add your resume to see how each job fits you.</p>
-              <ButtonLink variant="link" href={resumeVisit}>
-                Add your resume
-              </ButtonLink>
-            </div>
-          ) : parts === undefined ? null : parts.length === 0 ? (
-            <p className={styles['fitWords']}>
-              Its board gave only the title, so there’s no fit to work out.
-            </p>
-          ) : jobFit === undefined ? (
-            <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
-          ) : (
-            <>
-              <FitView fit={jobFit} named={fit.named} />
-              {reads !== undefined && (
-                <CloserReadView jobId={job.id} reads={reads} named={fit.named} />
-              )}
-            </>
-          )}
-          {tailorings !== undefined &&
-            fit !== undefined &&
-            parts !== undefined &&
-            parts.length > 0 && <TailoringWayIn jobId={job.id} tailorings={tailorings} />}
-          {letters !== undefined &&
-            fit !== undefined &&
-            parts !== undefined &&
-            parts.length > 0 && <LetterWayIn jobId={job.id} letters={letters} />}
+          <div className={styles['detailSide']}>
+            {tailorings !== undefined &&
+              fit !== undefined &&
+              parts !== undefined &&
+              parts.length > 0 && <TailoringWayIn jobId={job.id} tailorings={tailorings} />}
+            {letters !== undefined &&
+              fit !== undefined &&
+              parts !== undefined &&
+              parts.length > 0 && <LetterWayIn jobId={job.id} letters={letters} />}
+            <section className={styles['sidePart']} aria-labelledby={`${named}-listed`}>
+              <h3 id={`${named}-listed`} className={styles['sideHeading']}>
+                Where it’s listed
+              </h3>
+              <ul className={styles['listings']}>
+                {[job, ...job.alsoOn].map((listed) => (
+                  <li key={`${listed.source}|${listed.sourceId}`}>
+                    <a
+                      href={listed.listing}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles['listing']}
+                    >
+                      See it on {foundOnName(listed)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            {atCompany.length > 0 && (
+              <section className={styles['sidePart']} aria-labelledby={`${named}-more`}>
+                <h3 id={`${named}-more`} className={styles['sideHeading']}>
+                  More at {job.company}
+                </h3>
+                <ul className={styles['others']}>
+                  {atCompany.slice(0, MORE_SHOWN).map((other) => (
+                    <li key={other.id} className={styles['other']}>
+                      <a href={addressOf(other.id)} className={styles['otherTitle']}>
+                        {other.title}
+                      </a>
+                      {other.place !== '' && (
+                        <span className={styles['otherWhere']}>{other.place}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {/* The rest by the list's own search, so no count: it finds the name's words
+                    in titles and other companies' names too. */}
+                {atCompany.length > MORE_SHOWN && (
+                  <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
+                    Search for {job.company}
+                  </a>
+                )}
+              </section>
+            )}
+          </div>
           {posting !== undefined &&
             ('failed' in posting ? (
               <Failure
                 error={ERRORS.postingUnread}
-                className={styles['problem']}
+                className={`${styles['problem'] ?? ''} ${styles['detailRest'] ?? ''}`}
                 step="jobs"
                 role="status"
               />
             ) : (
               posting.parts.length > 0 && (
-                <div className={styles['detailPosting']}>
+                <div className={`${styles['detailPosting'] ?? ''} ${styles['detailRest'] ?? ''}`}>
                   <WrittenForAnAI planted={planted} read={false} />
                   <PostingView parts={posting.parts} />
                 </div>
               )
             ))}
-          <ul className={styles['listings']}>
-            {[job, ...job.alsoOn].map((listed) => (
-              <li key={`${listed.source}|${listed.sourceId}`}>
-                <a
-                  href={listed.listing}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={styles['listing']}
-                >
-                  See it on {foundOnName(listed)}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
+        </div>
       )}
     </article>
   );

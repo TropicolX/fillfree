@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { commands, page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent, type Locator } from 'vitest/browser';
 import { seen, tapped } from '../../ui/components/row-ways.fixture';
 import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -1103,7 +1103,7 @@ describe('a job’s detail', () => {
     expect(location.hash).toBe('#/jobs?role=harbour');
   });
 
-  it('shows its posting after its ways on and before its listings, and none where it has none', async () => {
+  it('shows its posting after where it’s listed, and none where it has none', async () => {
     const kept: KeptPosting = {
       jobId: 'j1200',
       from: 'lever|practice/1200',
@@ -1135,18 +1135,119 @@ describe('a job’s detail', () => {
     const bring = article().getByRole('heading', { name: 'What you bring', level: 3 });
     await expect.element(bring).toBeVisible();
     await expect
-      .element(article().getByRole('list').first())
+      .element(article().getByRole('list').filter({ hasText: 'Tidal modelling' }))
       .toMatchTextContent(/^Tidal modelling\s*Route planning$/);
     await expect
       .element(article())
       .toMatchTextContent(
-        /Add to queue.*We run the night crossings.*What you bring.*A calm head at night\..*See it on Lever/,
+        /Add to queue.*Where it’s listed.*See it on Lever.*night crossings.*head at night\.$/,
       );
 
     location.hash = '#/jobs/j1201';
     const other = page.getByRole('article', { name: 'Fleet Planner 1201' });
     await expect.element(other).toBeVisible();
     await expect.element(other).not.toMatchTextContent(/night crossings|What you bring/);
+  });
+
+  it('lists three more at its company, newest first, then a search for it', async () => {
+    const island = { ...listed(1_205), company: 'Island Lines' };
+    const others = [1_201, 1_202, 1_203, 1_204].map((at) => listed(at));
+    history.replaceState(null, '', '#/jobs/j1200?role=fleet');
+    show(() => Promise.resolve([listed(1_200), ...others, island]));
+
+    const more = article().getByRole('region', { name: 'More at Northwind Freight' });
+    await expect
+      .element(more)
+      .toMatchTextContent(
+        /^More at Northwind Freight(Fleet Planner 120[1-3]Ystad, Sweden){3}Search for Northwind/,
+      );
+    await expect
+      .element(more.getByRole('listitem').first())
+      .toHaveTextContent('Fleet Planner 1201Ystad, Sweden');
+    await expect
+      .element(more.getByRole('link', { name: 'Fleet Planner 1201' }))
+      .toHaveAttribute('href', '#/jobs/j1201?role=fleet');
+    await expect
+      .element(more.getByRole('link', { name: 'Search for Northwind Freight' }))
+      .toHaveAttribute('href', '#/jobs?role=Northwind+Freight');
+
+    await userEvent.click(more.getByRole('link', { name: 'Fleet Planner 1201' }));
+    const next = page.getByRole('article', { name: 'Fleet Planner 1201' });
+    await expect.element(next.getByRole('heading', { name: 'Fleet Planner 1201' })).toHaveFocus();
+    expect(scrollY).toBe(0);
+    await expect
+      .element(
+        next.getByRole('region', { name: 'More at Northwind Freight' }).getByRole('listitem'),
+      )
+      .toHaveLength(3);
+    await expect
+      .element(next.getByRole('link', { name: 'Harbour Pilot' }))
+      .toHaveAttribute('href', '#/jobs/j1200?role=fleet');
+
+    // The only one at its company has none.
+    location.hash = '#/jobs/j1205';
+    await expect.element(page.getByRole('article', { name: 'Fleet Planner 1205' })).toBeVisible();
+    await expect.element(page.getByRole('region', { name: /^More at/ })).not.toBeInTheDocument();
+
+    // The rest by the list's own search for its company.
+    location.hash = '#/jobs/j1200';
+    await userEvent.click(page.getByRole('link', { name: 'Search for Northwind Freight' }));
+    await expect.element(page.getByText('5 of 6 jobs')).toBeVisible();
+  });
+
+  it('lists all of its company’s other jobs where there are three or fewer', async () => {
+    history.replaceState(null, '', '#/jobs/j1200');
+    show(() => Promise.resolve([listed(1_200), listed(1_201), listed(1_202)]));
+
+    const more = article().getByRole('region', { name: 'More at Northwind Freight' });
+    await expect.element(more.getByRole('listitem')).toHaveLength(2);
+    await expect.element(more.getByRole('link', { name: /^Search for / })).not.toBeInTheDocument();
+  });
+
+  it('leaves its company’s other jobs to the list, beside it', async () => {
+    await page.viewport(1_600, 900);
+    try {
+      history.replaceState(null, '', '#/jobs/j1200');
+      show(() => Promise.resolve([listed(1_200), listed(1_201)]));
+
+      await expect
+        .element(article().getByRole('heading', { name: 'Where it’s listed' }))
+        .toBeVisible();
+      await expect
+        .element(
+          page
+            .getByRole('list', { name: 'Jobs' })
+            .getByRole('link', { name: 'Fleet Planner 1201' }),
+        )
+        .toBeVisible();
+      await expect
+        .element(article().getByRole('region', { name: /^More at/ }))
+        .not.toBeInTheDocument();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('puts its resume, letter and listings beside it from 1280px, and under it below', async () => {
+    history.replaceState(null, '', '#/jobs/j1200');
+    await page.viewport(1_280, 900);
+    try {
+      show(() => Promise.resolve([listed(1_200), listed(1_201)]));
+      const side = article().getByRole('heading', { name: 'Where it’s listed' });
+      await expect.element(side).toBeVisible();
+      const box = (found: Locator) => found.element().getBoundingClientRect();
+      const eyebrow = article().getByText('Found on Lever');
+      // Beside it, from the eyebrow's top, past the lead's measure and the rule's room.
+      expect(box(side).top).toBeCloseTo(box(eyebrow).top, 0);
+      expect(box(side).left).toBeGreaterThanOrEqual(box(eyebrow).left + 540 + 2 * 32);
+
+      await page.viewport(1_279, 900);
+      await expect.poll(() => box(side).left).toBe(box(eyebrow).left);
+      const ways = article().getByRole('button', { name: /^Add to queue/ });
+      expect(box(side).top).toBeGreaterThan(box(ways).bottom);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('says the lines in its posting written for an AI over it, and that fillfree won’t follow them', async () => {
