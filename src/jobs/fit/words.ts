@@ -26,22 +26,24 @@ const SMALL = `a about above across after again against all also although am amo
  */
 const EVERY_POSTING = `abilities ability able acumen added advanced amazing anyone anything
   applicant applicants approach appropriate area areas aspects attention bachelor bachelors based
-  basic best better bonus candidate candidates capable career challenge challenges clear closely
-  comfortable committed company complex consistent consistently critical cross-functional day days
-  decision decisions degree degrees demonstrated desire detail details different doctorate dynamic
-  effective effectively enough environment equivalent everyone everything example examples
-  excellent exceptional excited exciting expected experience experienced experiences expert
-  expertise extensive familiar familiarity fast fast-paced fit focus focused form forms full goal
-  goals good great hands-on happy highly hours idea ideal ideally ideas impact impactful important
-  including individual initiative initiatives innovative interest job judgement judgment knowledge
-  larger least level levels long looking love many master masters meaningful means mindset minimum
-  mission months multiple net new nice number objective objectives old opportunities opportunity
-  outcome outcomes ownership part passion passionate person phd place plus position potential
-  practical practice practices preferred previous prior priorities priority proficiency proficient
-  proven record related relevant required requirements responsibilities responsible results role
-  roles self-starter senior sense similar skill skilled skills solid someone something sometimes
-  strong successful supporting team teams term thing things thrive time title track type
-  understanding various ways weeks willing willingness world year years`;
+  basic best better billion billions bonus candidate candidates capable career challenge
+  challenges clear closely comfortable committed company complex consistent consistently couple
+  critical cross-functional day days decision decisions degree degrees demonstrated desire detail
+  details different doctorate dozen dozens dynamic effective effectively enough environment
+  equivalent everyone everything example examples excellent exceptional excited exciting expected
+  experience experienced experiences expert expertise extensive familiar familiarity fast
+  fast-paced fit focus focused form forms full goal goals good great half hands-on happy highly
+  hour hours hundred hundreds idea ideal ideally ideas impact impactful important including
+  individual initiative initiatives innovative interest job judgement judgment knowledge larger
+  least level levels long looking love many master masters meaningful means million millions
+  mindset minimum mission month months multiple net new nice number numerous objective objectives
+  old opportunities opportunity outcome outcomes ownership part passion passionate person phd
+  place plus position potential practical practice practices preferred previous prior priorities
+  priority proficiency proficient proven record related relevant required requirements
+  responsibilities responsible results role roles self-starter senior sense several similar skill
+  skilled skills solid someone something sometimes strong successful supporting team teams term
+  thing things thousand thousands thrive time title track type understanding various ways week
+  weeks willing willingness world year years`;
 
 /**
  * Words that say little alone but much in a phrase: "customer success", "deep learning",
@@ -58,8 +60,24 @@ const ALONE = `base business businesses change changes client clients continuous
 
 const ALONE_WORDS = wordSet(ALONE);
 
-/** Whether a phrase of one word says too little to be a term: "business", "systems". */
-export const saysLittleAlone = (word: string): boolean => ALONE_WORDS.has(word);
+/**
+ * Numbers written as words, which count rather than name: never a term alone, as "Five years"
+ * asks for years, but kept in a phrase, as "Six Sigma" and "First aid" are terms.
+ */
+const NUMBER_WORDS = wordSet(`zero one two three four five six seven eight nine ten eleven twelve
+  thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty
+  seventy eighty ninety first second third fourth fifth sixth seventh eighth ninth tenth`);
+
+/** Whether a word is a number written out: "five", "two+", "twenty-five". */
+const isNumberWord = (word: string): boolean =>
+  word
+    .replace(/\+$/u, '')
+    .split(/[-‐‑]/u)
+    .every((part) => NUMBER_WORDS.has(part));
+
+/** Whether a phrase of one word says too little to be a term: "business", "systems", "five". */
+export const saysLittleAlone = (word: string): boolean =>
+  ALONE_WORDS.has(word) || isNumberWord(word);
 
 /**
  * Words for who someone is rather than what they can do: a posting's "proactive" or "tenacious"
