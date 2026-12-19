@@ -175,25 +175,48 @@ describe('the tracker’s board', () => {
         .elements()
         .map((each) => each.textContent),
     ).toEqual([
-      `NFDock SchedulerNorthwind FreightApplied ${shortDay(NOW - DAY, NOW)}Move`,
-      `NFFleet PlannerNorthwind FreightApplied ${shortDay(NOW - 3 * DAY, NOW)}Move`,
+      `NFDock SchedulerNorthwind FreightSince ${shortDay(NOW - DAY, NOW)}Move`,
+      `NFFleet PlannerNorthwind FreightSince ${shortDay(NOW - 3 * DAY, NOW)}Move`,
     ]);
     await expect
       .element(board.getByRole('grid', { name: 'Saved 1' }))
       .toHaveTextContent(
-        `BPHarbour PilotBrightwater PortsSaved ${spaced(shortDay(NOW - 11 * DAY, NOW))}Move`,
+        `BPHarbour PilotBrightwater PortsSince ${spaced(shortDay(NOW - 11 * DAY, NOW))}Move`,
       );
-    // A day of another year says its year.
-    expect(shortDay(LAST_YEAR, NOW)).toContain('2025');
+    // Sent last year, at Screening for two days: the day it came there, not a stage it left.
     await expect
       .element(board.getByRole('grid', { name: 'Screening 1' }))
       .toHaveTextContent(
-        `NFRoute AnalystNorthwind FreightApplied ${spaced(shortDay(LAST_YEAR, NOW))}Move`,
+        `NFRoute AnalystNorthwind FreightSince ${spaced(shortDay(NOW - 2 * DAY, NOW))}Move`,
       );
     // A stage with nothing at it is its well and its "0", and no card: it says "None yet".
     const offer = board.getByRole('grid', { name: 'Offer 0' });
     expect(offer.getByRole('link').elements()).toHaveLength(0);
     await expect.element(offer).toMatchTextContent('None yet');
+  });
+
+  it('names a card’s next interview on a line of its own, in the title’s colour', async () => {
+    const booked = { start: NOW + 6 * DAY, end: NOW + 6 * DAY + 60 * 60 * 1000 };
+    show([card('2', 'Fleet Planner', { interviews: [booked] })]);
+
+    const row = page.getByRole('grid', { name: 'Applied 1' }).getByRole('row');
+    await expect
+      .element(row)
+      .toHaveTextContent(
+        `NFFleet PlannerNorthwind FreightInterview on ${spaced(shortDay(booked.start, NOW))}` +
+          `Since ${spaced(shortDay(NOW - 3 * DAY, NOW))}Move`,
+      );
+    const line = (words: string) => {
+      const found = row.getByText(words).element();
+      return { color: getComputedStyle(found).color, top: found.getBoundingClientRect().top };
+    };
+    const title = getComputedStyle(row.getByRole('link').element()).color;
+    const coming = line(`Interview on ${shortDay(booked.start, NOW)}`);
+    const since = line(`Since ${shortDay(NOW - 3 * DAY, NOW)}`);
+    // A day booked reads as the title does; how long it's sat, muted, on the line under it.
+    expect(coming.color).toBe(title);
+    expect(since.color).not.toBe(title);
+    expect(since.top).toBeGreaterThan(coming.top);
   });
 
   it('marks each card with its company’s initials, hidden from screen readers, and counts each column on a chip', async () => {

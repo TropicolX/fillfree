@@ -12,8 +12,8 @@ import { dayOf } from './next-steps';
 
 /*
  * The tracker's board (SPEC 4.11): SPEC's seven stages, each a column of the applications that
- * stand there, the last to come first, each card by its job and the day it was sent, else saved,
- * or its next interview's (DESIGN 7, "Interviews").
+ * stand there, the last to come first, each card by its job, its next interview where one's coming
+ * (DESIGN 7, "Interviews") and the day it came to its column.
  */
 
 /** Each stage as its column is headed. */
@@ -37,9 +37,9 @@ export interface Card {
   company?: string;
   /**
    * The day it was sent, or the day they gave for it (a move to a stage that says it went gives
-   * one), where there's one; else the day it came in, and whether it was imported.
+   * one), where there's one; else the day it came in.
    */
-  day: { sent: boolean; at: number; imported?: true };
+  day: { sent: boolean; at: number };
   /** When it came to the stage it's at. */
   came: number;
   /** Its next steps not done that have a day they're due by, as it keeps them. */
@@ -100,7 +100,7 @@ export function cardOf(
     ...(company === '' ? {} : { company }),
     day:
       record.sentAt === undefined
-        ? { sent: false, at: record.createdAt, ...(record.imported && { imported: true as const }) }
+        ? { sent: false, at: record.createdAt }
         : { sent: true, at: record.sentAt },
     came: cameAt(record),
     due: record.steps.filter(isDue),
@@ -119,24 +119,26 @@ export function columnsOf(cards: readonly Card[]): Column[] {
 }
 
 /**
- * "Interview 18 Dec", the day of the soonest interview on it not over yet, with the year only
- * where it's half a year off or more. Else by its stage, so it never names one it has left or not
- * reached: at Saved, "Saved 1 Dec", the day it came there; past it, "Applied 3 Dec", the day it
- * was sent or given; else "Imported 13 Dec" or "Added 11 Dec", the day it came in (added past
- * Saved with no day, or withdrawn unsent). With the year where it isn't this one.
+ * "Interview on 18 Dec", the day of the soonest interview on it not over yet, with the year only
+ * where it's half a year off or more; nothing where there's none coming.
  */
-export function dayWords(
-  { stage, came, day, interviews = [] }: Pick<Card, 'stage' | 'came' | 'day' | 'interviews'>,
+export function interviewWords(
+  { interviews = [] }: Pick<Card, 'interviews'>,
   now: number,
   locale?: string,
-): string {
+): string | undefined {
   const next = Math.min(...interviews.flatMap(({ start, end }) => (end > now ? [start] : [])));
+  if (next === Infinity) return undefined;
   // `shortDay` leaves the year out where the day is in the year of the `now` it's given.
-  if (next !== Infinity)
-    return `Interview ${shortDay(next, next - now < NO_YEAR_AHEAD ? next : now, locale)}`;
-  if (stage === 'saved' && day.imported !== true) return `Saved ${shortDay(came, now, locale)}`;
-  if (stage !== 'saved' && day.sent) return `Applied ${shortDay(day.at, now, locale)}`;
-  return `${day.imported === true ? 'Imported' : 'Added'} ${shortDay(day.at, now, locale)}`;
+  return `Interview on ${shortDay(next, next - now < NO_YEAR_AHEAD ? next : now, locale)}`;
+}
+
+/**
+ * "Since 1 Dec", the day it came to the column it's in, by the one rule in every column, so the
+ * line never names a stage the card isn't at. With the year where it isn't this one.
+ */
+export function sinceWords({ came }: Pick<Card, 'came'>, now: number, locale?: string): string {
+  return `Since ${shortDay(came, now, locale)}`;
 }
 
 /**

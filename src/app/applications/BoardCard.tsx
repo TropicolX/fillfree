@@ -4,17 +4,18 @@ import type { Stage } from '../../tracker/record';
 import { Highlighter } from '../../ui/components/Brand';
 import { CompanyMark } from '../CompanyMark';
 import { hrefOf } from '../router';
-import { type Card, dayWords, stepNote } from './board';
+import { type Card, interviewWords, sinceWords, stepNote } from './board';
 import styles from './board.module.css';
 import { MoveMenu } from './MoveMenu';
 import ways from '../../ui/components/row-ways.module.css';
 
 /*
  * An application on the tracker's board (DESIGN 7, "The Applications head", step (c)): the
- * company's initials on its tile, its job, whose title opens its page, the company, a step due
- * today or overdue on the highlighter with the card's edge in yellow, then the day and "Move",
- * whose menu lists the other six stages, shown on the card's hover or focus as the grip is. The
- * card itself can be dragged to another column.
+ * company's initials on its tile, its job, whose title opens its page, the company, its next
+ * interview where one's coming, a step due today or overdue on the highlighter with the card's
+ * edge in yellow, then the day it came to its column and "Move", whose menu lists the other six
+ * stages, shown on the card's hover or focus as the grip is. The card itself can be dragged to
+ * another column.
  */
 
 export function BoardCard({
@@ -65,8 +66,8 @@ export function BoardCard({
 }
 
 /**
- * What a card shows, here and as it's dragged: the company's tile, its job and the company, a step
- * due by today, and the day's line.
+ * What a card shows, here and as it's dragged: the company's tile, its job and the company, its
+ * next interview, a step due by today, and the day's line.
  */
 export function CardFace({
   card,
@@ -82,6 +83,7 @@ export function CardFace({
   children?: ReactNode;
 }) {
   const note = stepNote(card, now);
+  const coming = interviewWords(card, now);
   return (
     <div className={styles['face']}>
       <div className={styles['who']}>
@@ -104,13 +106,14 @@ export function CardFace({
           {card.company !== undefined && <p className={styles['company']}>{card.company}</p>}
         </div>
       </div>
+      {coming !== undefined && <p className={styles['coming']}>{coming}</p>}
       {note !== undefined && (
         <p className={styles['note']}>
           <Highlighter size="label">{note}</Highlighter>
         </p>
       )}
       <div className={styles['dayLine']}>
-        <p className={styles['day']}>{dayWords(card, now)}</p>
+        <p className={styles['day']}>{sinceWords(card, now)}</p>
         {children}
       </div>
     </div>

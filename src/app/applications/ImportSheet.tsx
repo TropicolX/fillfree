@@ -8,7 +8,7 @@ import { Button } from '../../ui/components/Button';
 import { Checkbox } from '../../ui/components/Choice';
 import { OverlayActions } from '../../ui/components/Overlay';
 import { Select } from '../../ui/components/Select';
-import { dayWords, STAGE_NAMES } from './board';
+import { cameAt, sinceWords, STAGE_NAMES } from './board';
 import { dayIn, type Order, orderOfLanguage } from './csv-days';
 import {
   applicationsIn,
@@ -319,15 +319,8 @@ export function ImportSheet({
                   <span className={styles['meta']}>
                     {[
                       application.company,
-                      dayWords(
-                        {
-                          stage: application.stage,
-                          came: today,
-                          day:
-                            application.sentAt === undefined
-                              ? { sent: false, at: today, imported: true }
-                              : { sent: true, at: application.sentAt },
-                        },
+                      sinceWords(
+                        { came: cameAt({ ...application, moves: [], createdAt: today }) },
                         today,
                       ),
                     ]

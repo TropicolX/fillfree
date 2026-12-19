@@ -148,7 +148,7 @@ describe('adding an application by hand', () => {
     await expect
       .element(card)
       .toHaveTextContent(
-        `ILDeck OfficerIsland LinesApplied ${spaced(shortDay(Date.now(), Date.now()))}Move`,
+        `ILDeck OfficerIsland LinesSince ${spaced(shortDay(Date.now(), Date.now()))}Move`,
       );
     await expect.element(card).toHaveFocus();
     await expect.element(page.getByText('Added to Applied.')).toBeVisible();
