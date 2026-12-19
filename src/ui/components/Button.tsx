@@ -30,6 +30,8 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
   children: ReactNode;
   /** For moving focus to it after something the person did, such as connecting. */
   ref?: Ref<HTMLButtonElement>;
+  /** A link that ends a line of words, in the line's size, as `ButtonLink`'s can be. */
+  inLine?: boolean;
 }
 
 /**
@@ -67,7 +69,14 @@ function useSaidWithButton(id: string, named: boolean) {
 
 /** A pill button. React Aria gives it hover, press and keyboard focus states that behave the same
  * for mouse, touch and keyboard. */
-export function Button({ variant, destructive = false, children, id, ...props }: ButtonProps) {
+export function Button({
+  variant,
+  destructive = false,
+  inLine = false,
+  children,
+  id,
+  ...props
+}: ButtonProps) {
   const own = useId();
   const buttonId = id ?? own;
   useSaidWithButton(buttonId, props['aria-labelledby'] !== undefined);
@@ -75,7 +84,12 @@ export function Button({ variant, destructive = false, children, id, ...props }:
     <AriaButton
       {...props}
       id={buttonId}
-      className={[styles['button'], styles[variant], destructive ? styles['destructive'] : '']
+      className={[
+        styles['button'],
+        styles[variant],
+        destructive ? styles['destructive'] : '',
+        inLine ? styles['inLine'] : '',
+      ]
         .join(' ')
         .trim()}
     >

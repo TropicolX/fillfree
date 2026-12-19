@@ -1,5 +1,5 @@
 /*
- * The weekly goal's form, in place of the Applications head's ways (DESIGN 7, "The Applications
+ * The weekly goal's form, in place of the Applications head's week (DESIGN 7, "The Applications
  * head"): its number in a short white box, "Save goal" beside it, then "Remove goal" and "Cancel".
  */
 
@@ -20,6 +20,9 @@
   flex-direction: column;
   gap: var(--space-2);
   max-width: var(--measure);
+
+  /* Set apart from the head's sentence, as the line it stands in for isn't a part of it. */
+  margin-block-start: var(--space-2);
 }
 
 .form input {

@@ -30,6 +30,10 @@ export interface HeadProgress {
   words: string;
   /** Its bar, where there's a target: how many are done, of how many. */
   bar?: { done: number; of: number } | undefined;
+  /** A link about it, ending its line: the weekly goal's. */
+  link?: ReactNode;
+  /** What stands in its place while it's being changed: the weekly goal's form. */
+  form?: ReactNode;
 }
 
 export function PageHead({
@@ -76,16 +80,18 @@ export function PageHead({
             line !== undefined && <p className={styles['line']}>{line}</p>
           )}
           {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
-          {progress !== undefined && (
-            <div className={styles['progress']}>
-              {progress.bar !== undefined && (
-                <div className={styles['bar']}>
-                  <TargetBar {...progress.bar} />
-                </div>
-              )}
-              <p className={styles['progressWords']}>{progress.words}</p>
-            </div>
-          )}
+          {progress !== undefined &&
+            (progress.form ?? (
+              <div className={styles['progress']}>
+                {progress.bar !== undefined && (
+                  <div className={styles['bar']}>
+                    <TargetBar {...progress.bar} />
+                  </div>
+                )}
+                <p className={styles['progressWords']}>{progress.words}</p>
+                {progress.link}
+              </div>
+            ))}
         </div>
         {children !== undefined && <div className={styles['action']}>{children}</div>}
         {search !== undefined && <div className={styles['search']}>{search}</div>}

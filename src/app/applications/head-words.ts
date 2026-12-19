@@ -66,6 +66,13 @@ export function countedOf(cards: readonly Pick<Card, 'stage' | 'day'>[]): {
  * The week's sent applications in words, against the goal where there's one ("2 of 10 sent this
  * week", "Goal met: 10 of 10 sent this week"); without one, nothing where none is sent.
  */
+/**
+ * The week as the Applications head says it, every week (DESIGN 7, "A head says how far you've
+ * come"): "0 sent this week" where none has gone, which the side panel leaves out.
+ */
+export const weekSaid = (sent: number, goal: number | null, locale?: string): string =>
+  weekWords(sent, goal, locale) ?? `${(0).toLocaleString(locale)} sent this week`;
+
 export function weekWords(sent: number, goal: number | null, locale?: string): string | undefined {
   const count = sent.toLocaleString(locale);
   if (goal === null) return sent === 0 ? undefined : `${count} sent this week`;

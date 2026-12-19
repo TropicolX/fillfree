@@ -88,12 +88,13 @@ describe('the Applications head', () => {
     expect(getComputedStyle(marked).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 
-  it('leads with what’s in play where nothing was sent this week, saying nothing of the week', async () => {
+  it('leads with what’s in play where none was sent this week, the week from 0', async () => {
     show([card('a3', LAST_WEEK), card('a4', undefined)]);
     await expect.element(head().getByText('1 in play.')).toBeVisible();
     expect(words()).toEqual([
       '1 in play.',
       'Sent and still open, from Applied to Offer.',
+      '0 sent this week',
       'Add an application',
       'Import a CSV',
     ]);
