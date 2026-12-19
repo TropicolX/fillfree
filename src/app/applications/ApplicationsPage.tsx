@@ -247,7 +247,7 @@ export function ApplicationsPage({
           {...(importing === undefined ? {} : { onImport: chooseFile, importButton })}
         />
       )}
-      <PageBody {...(opened ? { plain: 'Applications' } : {})}>
+      <PageBody {...(opened ? { one: 'Applications' } : {})}>
         {opened && (
           <ApplicationDetail
             key={open}

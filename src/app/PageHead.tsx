@@ -1,4 +1,11 @@
-import { createContext, useContext, type ReactNode, type Ref } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  type ReactNode,
+  type Ref,
+  type RefCallback,
+} from 'react';
 import { TargetBar } from '../ui/components/Progress';
 import styles from './page-head.module.css';
 
@@ -18,11 +25,42 @@ export interface PageFrame {
    * which hands its focus on to the heading drawn in its place.
    */
   heading: Ref<HTMLHeadingElement>;
+  /**
+   * Gives the dashboard the title of the one thing a page shows in its list's place, which takes
+   * the focus in the page's heading's place while it's in view (DESIGN 7, "One thing's page starts
+   * with the thing"); what it returns takes it back.
+   */
+  title: (element: HTMLHeadingElement) => () => void;
   /** What the dashboard shows at the top of the page's body, where something is due. */
   notice?: ReactNode;
 }
 
 export const PageFrameContext = createContext<PageFrame | undefined>(undefined);
+
+const given = (ref: Ref<HTMLHeadingElement> | undefined, element: HTMLHeadingElement | null) => {
+  if (typeof ref === 'function') ref(element);
+  else if (ref) ref.current = element;
+};
+
+/**
+ * The ref for the title of the one thing a page shows in its list's place: given the dashboard,
+ * so a move to it and "Skip to the page" land there, and the page's own where it has one.
+ */
+export function useThingTitle(own?: Ref<HTMLHeadingElement>): RefCallback<HTMLHeadingElement> {
+  const title = useContext(PageFrameContext)?.title;
+  return useCallback(
+    (element: HTMLHeadingElement | null) => {
+      if (element === null) return;
+      const taken = title?.(element);
+      given(own, element);
+      return () => {
+        taken?.();
+        given(own, null);
+      };
+    },
+    [title, own],
+  );
+}
 
 /** How far toward its target a page is, as its head says it under the sentence. */
 export interface HeadProgress {
@@ -126,25 +164,36 @@ export function HeadWays({ main, others }: { main: ReactNode; others?: ReactNode
 /**
  * The page's body under its head: a calm panel, with the dashboard's notice at its top. With
  * `plain`, it has no head over it, and starts with the page's name as a plain heading instead:
- * where it shows one thing in its list's place, which the head's count and search aren't about.
+ * where the page couldn't be read. With `one`, it shows one thing in its list's place, which the
+ * head's count and search aren't about: the page's name is its heading for screen readers alone,
+ * and the thing's own title leads, with no notice over it (DESIGN 7, "One thing's page starts
+ * with the thing").
  */
 export function PageBody({
   children,
   plain,
+  one,
 }: {
   children?: ReactNode;
   /** The page's name, as the rail says it. */
   plain?: string;
+  /** The page's name, as the rail says it, said and not drawn. */
+  one?: string;
 }) {
   const frame = useContext(PageFrameContext);
+  const name = plain ?? one;
   return (
     <div className={styles['body']}>
-      {plain !== undefined && (
-        <h1 ref={frame?.heading} tabIndex={-1} className={styles['plain']}>
-          {plain}
+      {name !== undefined && (
+        <h1
+          ref={frame?.heading}
+          tabIndex={-1}
+          className={one === undefined ? styles['plain'] : styles['said']}
+        >
+          {name}
         </h1>
       )}
-      {frame?.notice}
+      {one === undefined && frame?.notice}
       {children}
     </div>
   );

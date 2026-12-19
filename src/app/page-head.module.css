@@ -217,11 +217,23 @@
   max-width: var(--measure-lead);
 }
 
-/* The page's name as a plain heading, where the body shows one thing in its list's place. */
+/* The page's name as a plain heading, where the page couldn't be read. */
 .plain {
   margin: 0;
   font: var(--type-title);
   letter-spacing: var(--type-display-tracking);
+}
+
+/* The page's name where the body shows one thing in its list's place: said, not drawn, as the
+   thing's own title leads. Out of the column's flow, so the body's gap doesn't count it. */
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 @keyframes appear {

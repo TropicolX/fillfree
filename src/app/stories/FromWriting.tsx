@@ -4,6 +4,7 @@ import type { StoryFields } from '../../bank/entry';
 import { Button } from '../../ui/components/Button';
 import type { Speech } from '../../ui/components/SayIt';
 import story from '../panel/story-card.module.css';
+import { useThingTitle } from '../PageHead';
 import styles from './stories.module.css';
 import { TellingSteps, type TellingStep } from './TellingSteps';
 import { storyPasted } from './told';
@@ -46,6 +47,7 @@ export function FromWriting({
   onDone: (kept: number) => void;
 }) {
   const heading = useId();
+  const titled = useThingTitle();
   const box = useId();
   const [text, setText] = useState('');
   const [finding, setFinding] = useState(false);
@@ -111,7 +113,7 @@ export function FromWriting({
   return (
     <section className={styles['way']} aria-labelledby={heading}>
       <div className={styles['head']}>
-        <h2 id={heading} className={styles['title']}>
+        <h2 id={heading} ref={titled} tabIndex={-1} className={styles['wayTitle']}>
           {TITLE}
         </h2>
       </div>

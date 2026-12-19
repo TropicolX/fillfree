@@ -13,6 +13,7 @@ import { ButtonLink } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
 import type { Letters } from '../documents/letters';
 import type { Tailorings } from '../documents/tailorings';
+import { useThingTitle } from '../PageHead';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import { ApplyAction } from './ApplyAction';
 import type { CloserReads } from './closer-reads';
@@ -106,6 +107,9 @@ export function JobDetail({
   addressOf: (id: string) => string;
 }) {
   const named = useId();
+  // Alone, its title is the page's to focus; beside the list, the list's head is.
+  const ownTitle = useThingTitle(heading);
+  const titled = beside ? heading : ownTitle;
   const id = job === 'gone' ? undefined : job.id;
   const [read, setRead] = useState<PostingRead>();
   useEffect(() => {
@@ -160,7 +164,7 @@ export function JobDetail({
       </a>
       {job === 'gone' ? (
         <div className={styles['named']}>
-          <h2 id={named} ref={heading} tabIndex={-1} className={styles['detailTitle']}>
+          <h2 id={named} ref={titled} tabIndex={-1} className={styles['detailTitle']}>
             That job isn’t here
           </h2>
           <p className={styles['detailFacts']}>It may have gone from your feed.</p>
@@ -171,7 +175,7 @@ export function JobDetail({
             <header className={styles['detailHeading']}>
               <div className={styles['named']}>
                 <span className={styles['eyebrow']}>Found on {foundOnName(job)}</span>
-                <h2 id={named} ref={heading} tabIndex={-1} className={styles['detailTitle']}>
+                <h2 id={named} ref={titled} tabIndex={-1} className={styles['detailTitle']}>
                   {job.title}
                 </h2>
                 <p className={styles['detailMeta']}>{metaOf(job)}</p>

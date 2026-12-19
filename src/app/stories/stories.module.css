@@ -126,18 +126,31 @@
 }
 
 /* A way's title, with what the last step did ("Kept.") in its row, so the card under it doesn't
-   move as that comes and goes. */
+   move as that comes and goes; 16px over the card, as the title leads the page. */
 .head {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-4);
   align-items: baseline;
+  margin-bottom: calc(var(--space-4) - var(--space-2));
 }
 
 .said {
   margin: 0;
   color: var(--panel-text);
   font: var(--type-small);
+}
+
+/* A way in's title, leading the page in the title's size as a story's name does, where it is
+   beside it on the line. */
+.wayTitle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
 }
 
 /* Where a way in is: "Line 2 of 14", beside its title. */
@@ -348,16 +361,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  margin-top: calc(var(--space-3) - var(--space-6));
 }
 
-/* "Back to your stories", a link in the muted text with a chevron, on a target's height. */
+/* "Back to your stories", a link in the muted text with a chevron, on a target's height: the
+   target reaches up into the panel's padding, so the words start at it as a page's first line
+   does. */
 .back {
   display: inline-flex;
   gap: var(--space-1);
   align-items: center;
   align-self: flex-start;
   min-height: var(--target);
+  margin-top: calc(var(--space-3) - var(--space-6));
   color: var(--panel-muted);
   font: var(--type-body);
   text-decoration: underline;
@@ -385,12 +400,12 @@
   margin-top: calc(var(--space-3) - var(--space-6));
 }
 
-/* Its name, in a card title's size: under the page's title, over its parts'. */
+/* Its name, leading the page in the title's size, as a job's does: nothing sits over it. */
 .name {
   max-width: var(--measure-lead);
   margin: 0;
-  font: var(--type-choice-title);
-  letter-spacing: var(--type-choice-title-tracking);
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
   overflow-wrap: anywhere;
 }
 

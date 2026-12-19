@@ -4,6 +4,7 @@ import { PIECES, storyPieces, strengthWords } from '../../questions/gaps';
 import { Button } from '../../ui/components/Button';
 import { TargetBar } from '../../ui/components/Progress';
 import { Skeleton } from '../../ui/components/Skeleton';
+import { useThingTitle } from '../PageHead';
 import { hrefOf } from '../router';
 import { storyRow } from './story-rows';
 import type { StoryChanges } from './changes';
@@ -54,6 +55,7 @@ export function StoryView({
   known?: readonly string[];
 }) {
   const named = useId();
+  const titled = useThingTitle(heading);
   return (
     <article className={styles['whole']} aria-labelledby={named}>
       <a className={styles['back']} href={hrefOf('stories')}>
@@ -64,14 +66,14 @@ export function StoryView({
       </a>
       {story === 'loading' ? (
         <div className={styles['loading']} aria-busy="true" aria-label="Loading the story">
-          <h2 id={named} ref={heading} tabIndex={-1} className={styles['name']}>
+          <h2 id={named} ref={titled} tabIndex={-1} className={styles['name']}>
             <Skeleton type="body" width="medium" />
           </h2>
           <Skeleton type="body" width="long" />
         </div>
       ) : story === 'gone' ? (
         <div className={styles['named']}>
-          <h2 id={named} ref={heading} tabIndex={-1} className={styles['name']}>
+          <h2 id={named} ref={titled} tabIndex={-1} className={styles['name']}>
             That story isn’t here
           </h2>
           <p className={styles['none']}>It may have been deleted.</p>
@@ -82,7 +84,7 @@ export function StoryView({
           story={story}
           others={others}
           named={named}
-          heading={heading}
+          heading={titled}
           applications={applications}
           changes={changes}
           onDelete={onDelete}
