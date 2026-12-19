@@ -5,8 +5,8 @@ import { payShort, payWords, postedWords, workplaceWords } from './job-words';
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 11, 12);
 
-/** A row's pay, its thousands read as "K": ICU writes "k" in some versions, "K" in others. */
-const short = (pay: Pay) => payShort(pay).replace(/(?<=\d)k\b/g, 'K');
+/** A row's pay, its units read as "K" and "M": some ICU versions write "k" and "m". */
+const short = (pay: Pay) => payShort(pay).replace(/(?<=\d)[km]\b/g, (unit) => unit.toUpperCase());
 
 describe('a job’s facts, as its detail says them', () => {
   it('says its pay with the currency plain, a range or one end of one, for its span', () => {
