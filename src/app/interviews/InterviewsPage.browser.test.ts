@@ -1973,5 +1973,24 @@ describe('the Interviews head', () => {
     }
     await expect.poll(headText).toContain('Ready for it');
     expect(segments()).toEqual(Array<string>(6).fill('done'));
+    // Ready, so the pill offers a look back over it, not getting ready again.
+    await expect.element(page.getByRole('button', { name: 'Look it over' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Get ready for it' }).elements()).toHaveLength(0);
+  });
+
+  it('“Look it over”, with every step ticked, opens the next one’s “Get ready” as before', async () => {
+    const all = ['posting', 'sent', 'people', 'stories', 'questions', 'call'];
+    const done = { ...TOMORROW, interview: { ...TOMORROW.interview, ready: all } };
+    const store = readying([LATER, done]);
+    show(store.live, { changes: store.changes });
+    await expect.poll(headText).toContain('Ready for it');
+
+    await page.getByRole('button', { name: 'Look it over' }).click();
+    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    await expect.element(tomorrow.getByRole('checkbox').first()).toHaveFocus();
+    await expect.element(tomorrow.getByRole('checkbox').first()).toBeChecked();
+    await expect
+      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .toHaveAttribute('aria-expanded', 'true');
   });
 });

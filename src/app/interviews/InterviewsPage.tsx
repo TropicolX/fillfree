@@ -344,7 +344,7 @@ export function InterviewsPage({
   );
 
   const next = coming[0];
-  /** "Get ready for it": the next one's checklist opens, focus on its first box. */
+  /** "Get ready for it", "Look it over": the next one's checklist opens, focus on its first box. */
   const ready = () => {
     if (next === undefined) return;
     const { uid } = next.interview;

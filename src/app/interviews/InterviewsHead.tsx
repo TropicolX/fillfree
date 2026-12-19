@@ -19,8 +19,9 @@ import type { Listed } from './interviews-read';
  * as the rail counts them, else how many the page shows from the last 30 days; the soonest on an
  * application named, and "Get ready for it" as the white pill, opening that one's checklist, with
  * "Add a calendar" after "or". Over the pill, how far that one's "Get ready" has come, its steps
- * as a bar's segments ("A head says how far you've come"). With nothing at all to show, it's the
- * page's empty state.
+ * as a bar's segments ("A head says how far you've come"); once they're all ticked the line says
+ * "Ready for it" and the pill "Look it over", opening the same. With nothing at all to show, it's
+ * the page's empty state.
  */
 
 /** Settings, opened at its "Calendars". */
@@ -60,12 +61,13 @@ export function InterviewsHead({
       Add a calendar
     </ButtonLink>
   );
+  const ready = next && readyOf(next.interview);
   const ways =
     next !== undefined ? (
       <HeadWays
         main={
           <Button variant="cta" onPress={onReady}>
-            Get ready for it
+            {ready !== undefined && ready.done >= ready.of ? 'Look it over' : 'Get ready for it'}
           </Button>
         }
         others={calendar('link')}
@@ -91,7 +93,6 @@ export function InterviewsHead({
     );
   const { number, words } = lineOf(coming, done);
   const sentence = headSentence(next, shown, now);
-  const ready = next && readyOf(next.interview);
   return (
     <PageHead
       title="Interviews"
