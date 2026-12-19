@@ -188,8 +188,16 @@ for (const scheme of SCHEMES) {
 
     const why = await atTheCard(GREENHOUSE, WHY);
     await shoot(why.panel, scheme, 'why');
-    await why.card.getByRole('button', { name: 'The people' }).click();
+    // As a person answers it: a few of the chips, and a line of their own.
+    for (const chip of ['The mission', 'The people', 'Growth']) {
+      await why.card.getByRole('button', { name: chip }).click();
+    }
     await shoot(why.panel, scheme, 'why-picked');
+    await why.card
+      .getByRole('textbox', { name: 'In your own words (optional)' })
+      .fill(
+        'I’ve designed tools for delivery crews and want to work closer to the people who use them',
+      );
     await why.card.getByRole('button', { name: 'Write it' }).click();
     await expect(why.card.getByRole('textbox', { name: 'The answer' })).not.toHaveValue('');
     await shoot(why.panel, scheme, 'why-answer');
@@ -208,12 +216,16 @@ for (const scheme of SCHEMES) {
     const told = story.card.getByLabel('Tell me what happened, like you’d tell a friend.');
     await expect(told).toBeVisible();
     await shoot(story.panel, scheme, 'story-telling');
-    await told.fill('The crew was short on the night run and the skipper was stuck');
+    await told.fill(
+      'A week before the holiday rush the driver app’s route screen kept crashing, and the lead who owned it was off sick',
+    );
     await story.card.getByRole('button', { name: 'Next' }).click();
     const part = story.card.getByRole('textbox', { name: 'What was your part?' });
     await expect(part).toBeFocused();
     await shoot(story.panel, scheme, 'story-part');
-    await part.fill('I ran the handover');
+    await part.fill(
+      'I ran a short call each morning with the two engineers and redrew the screen to load one stop at a time',
+    );
     await story.card.getByRole('button', { name: 'Next' }).click();
     await expect(story.card.getByRole('button', { name: 'Shipped on time' })).toBeVisible();
     await shoot(story.panel, scheme, 'story-ending');
@@ -241,7 +253,12 @@ for (const scheme of SCHEMES) {
     await shoot(panel, scheme, 'agent-before');
     const { why, submit } = await idsOn(serviceWorker, GREENHOUSE);
     openRouter.agentSteps.push(
-      { action: 'fill', id: why, value: 'The harbour at first light.' },
+      {
+        action: 'fill',
+        id: why,
+        value:
+          'I grew up by the harbour and spent three summers crewing the ferries, so the water is the part of the job I already know. Piloting would let me use that every day.',
+      },
       { action: 'click', id: submit },
     );
 
