@@ -72,7 +72,7 @@ test('says they are set by the name they wrote, counts the answers saved, and go
   expect(await storedSetting(page, 'onboardingDone')).toContain('set');
 });
 
-test('its words sit in the middle of the space under the header, as the reference draws them', async ({
+test('its words and the drawing sit level, in the middle of the space under the header', async ({
   page,
   extensionId,
 }) => {
@@ -90,6 +90,13 @@ test('its words sit in the middle of the space under the header, as the referenc
   const above = first.y - (header.y + header.height);
   const below = 900 - (last.y + last.height);
   expect(Math.abs(above - below)).toBeLessThanOrEqual(80);
+  // The drawing beside them, whole in the window, its middle level with theirs.
+  const fields = await page.locator('svg[viewBox="0 0 560 416"]').boundingBox();
+  const words = await page.getByRole('main').boundingBox();
+  if (fields === null || words === null) throw new Error('Not on screen.');
+  expect(fields.y + fields.height).toBeLessThanOrEqual(900);
+  expect(fields.x).toBeGreaterThanOrEqual(words.x + words.width);
+  expect(Math.abs(fields.y + fields.height / 2 - (words.y + words.height / 2))).toBeLessThan(1);
 });
 
 test('with no name and no answers saved, it says only that they are set', async ({
@@ -190,6 +197,14 @@ test('its headline leads, and the fields rise after it, not before any words sho
       }),
   );
   expect(risen).toEqual([false, false, false]);
+  // And none of them shows yet: each waits under the drawing's foot, which hides what's under it.
+  const shown = await page.locator('svg[viewBox="0 0 560 416"]').evaluate((drawing) => {
+    const foot = drawing.getBoundingClientRect().bottom;
+    return [...drawing.querySelectorAll('rect')].filter(
+      (part) => part.getBoundingClientRect().top < foot - 1,
+    ).length;
+  });
+  expect(shown).toBe(0);
 });
 
 test('its count rolls as its line comes in, and the highlight and the button are in by 400 ms', async ({

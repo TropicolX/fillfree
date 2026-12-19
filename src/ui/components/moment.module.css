@@ -90,7 +90,7 @@
 
 @keyframes rise {
   from {
-    transform: translateY(140%);
+    transform: translateY(var(--rise-from, 140%));
   }
 }
 

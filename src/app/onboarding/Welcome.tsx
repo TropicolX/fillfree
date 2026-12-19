@@ -32,6 +32,8 @@ export function Welcome({
   }, []);
   useEnterToContinue(onStart, !restoring);
 
+  // The headline's two lines, each rising in.
+  const line = `${styles['line'] ?? ''} ${moment['up'] ?? ''}`;
   const restore = (files: FileList | null) => {
     const file = files?.[0];
     if (file === undefined) return;
@@ -49,52 +51,54 @@ export function Welcome({
 
   return (
     <div className={styles['welcome']} data-surface="brand">
-      <BrandFields />
       <header className={styles['header']}>
         <Lockup />
         <span className={styles['tag']}>{`free${DOT}no account${DOT}your ai`}</span>
       </header>
-      <main className={styles['main']}>
-        <div className={styles['intro']}>
-          <h1 ref={heading} tabIndex={-1} className={styles['hero']}>
-            <span className={`${styles['line'] ?? ''} ${moment['up'] ?? ''}`}>never fill a</span>{' '}
-            <span className={`${styles['line'] ?? ''} ${moment['up'] ?? ''}`} {...at(1)}>
-              job form <Highlighter sweepAt={1}>again.</Highlighter>
-            </span>
-          </h1>
-          <p className={`${styles['lead'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
-            fillfree finds the jobs, fills the forms and tracks every reply. Free, with no account,
-            on AI you already have.
-          </p>
-        </div>
-        <div className={`${styles['promises'] ?? ''} ${moment['up'] ?? ''}`} {...at(3)}>
-          <span>
-            <span className={styles['key']}>applies</span> for you.
-          </span>
-          <span>
-            <span className={styles['key']}>sounds</span> like you.
-          </span>
-          <span>
-            <span className={styles['key']}>stays</span> true to you.
-          </span>
-        </div>
-        <div className={`${styles['start'] ?? ''} ${moment['up'] ?? ''}`} {...at(4)}>
-          <div className={styles['actions']}>
-            <Button variant="cta" onPress={onStart} isDisabled={restoring}>
-              start applying
-            </Button>
-            <FileTrigger acceptedFileTypes={['application/json', '.json']} onSelect={restore}>
-              <Button variant="link" isDisabled={restoring}>
-                {restoring ? 'restoring your backup' : 'restore a backup'}
-              </Button>
-            </FileTrigger>
+      <div className={styles['stage']}>
+        <main className={styles['main']}>
+          <div className={styles['intro']}>
+            <h1 ref={heading} tabIndex={-1} className={styles['hero']}>
+              <span className={line}>never fill a</span>{' '}
+              <span className={line} {...at(1)}>
+                job form <Highlighter sweepAt={1}>again.</Highlighter>
+              </span>
+            </h1>
+            <p className={`${styles['lead'] ?? ''} ${moment['up'] ?? ''}`} {...at(2)}>
+              fillfree finds the jobs, fills the forms and tracks every reply. Free, with no
+              account, on AI you already have.
+            </p>
           </div>
-          <span className={styles['note']}>about 3 minutes. no account, no email.</span>
-          {problem !== undefined && (
-            <Failure error={problem} step="onboarding" className={styles['problem']} lowercase />
-          )}
-        </div>
-      </main>
+          <div className={`${styles['promises'] ?? ''} ${moment['up'] ?? ''}`} {...at(3)}>
+            <span>
+              <span className={styles['key']}>applies</span> for you.
+            </span>
+            <span>
+              <span className={styles['key']}>sounds</span> like you.
+            </span>
+            <span>
+              <span className={styles['key']}>stays</span> true to you.
+            </span>
+          </div>
+          <div className={`${styles['start'] ?? ''} ${moment['up'] ?? ''}`} {...at(4)}>
+            <div className={styles['actions']}>
+              <Button variant="cta" onPress={onStart} isDisabled={restoring}>
+                start applying
+              </Button>
+              <FileTrigger acceptedFileTypes={['application/json', '.json']} onSelect={restore}>
+                <Button variant="link" isDisabled={restoring}>
+                  {restoring ? 'restoring your backup' : 'restore a backup'}
+                </Button>
+              </FileTrigger>
+            </div>
+            <span className={styles['note']}>about 3 minutes. no account, no email.</span>
+            {problem !== undefined && (
+              <Failure error={problem} step="onboarding" className={styles['problem']} lowercase />
+            )}
+          </div>
+        </main>
+        <BrandFields />
+      </div>
     </div>
   );
 }
