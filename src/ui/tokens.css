@@ -262,7 +262,6 @@
   --icon-grip: 16px; /* added: the grip a board card is picked up by from the keyboard */
   --icon-grip-height: 24px; /* added: the grip's height, beside Move */
   --card-carried-opacity: 0.4; /* added: a board card while it's dragged */
-  --way-shut-opacity: 0.4; /* added: a board's way on with nothing past it, in both themes */
   --menu-max-width: 320px;
   --tooltip-max-width: 240px;
   --toast-max-width: 480px;
