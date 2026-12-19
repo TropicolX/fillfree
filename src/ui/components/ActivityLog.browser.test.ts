@@ -48,6 +48,22 @@ describe('the activity log', () => {
     expect(page.getByRole('button').all()).toHaveLength(0);
   });
 
+  it('shows a time once where lines share it, each line still saying it when read', () => {
+    show(ENTRIES, false);
+    const times = lines()
+      .all()
+      .map((line) => {
+        const time = line.element().lastElementChild;
+        if (time === null) throw new Error('No time on the line');
+        return [line.element().textContent, getComputedStyle(time).opacity];
+      });
+    expect(times).toEqual([
+      ['Filled your name 14:02', '1'],
+      ['Filled your email and phone 14:02', '0'],
+      ['Filled your city 14:03', '1'],
+    ]);
+  });
+
   it('puts what went in on its own line under what it did, its time kept on the first', () => {
     const said: LogEntry = {
       id: 'why',

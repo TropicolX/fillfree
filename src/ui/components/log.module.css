@@ -75,6 +75,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The line above's time again: unseen, but keeping its room, so every line wraps at the same
+   width, and still read out. */
+.time[data-same] {
+  opacity: 0;
+}
+
 /* "Show all" at the end of a folded log's one entry, where its time was, in the entry's own small
    type: a link with the 44px target every link has, overhanging the line above and below so the
    entry stays one line tall. */
