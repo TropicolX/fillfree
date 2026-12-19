@@ -2,7 +2,7 @@
    onboarding reference draw the panel: 24px corners, a 64px header, 16px in, floating over the
    canvas. */
 
-/* Beside the form, it fills the height its column gives it, as a browser's side panel does. */
+/* Beside the form, it's as tall as what's in it, up to the height its column allows. */
 .panel {
   display: flex;
   flex: 1 1 auto;
@@ -46,10 +46,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Held to the window's height, what's under the header fits it: a card with more to offer than
-   there's room for gives up height and scrolls inside itself (tap-card.module.css), so its whole
-   outline and what fillfree did last, under it, stay in view. Only when even that isn't enough
-   (a very short window) does all of it scroll, on its own, never the page. */
+/* Held to the window's height at most, what's under the header fits it: a card with more to
+   offer than there's room for gives up height and scrolls inside itself (tap-card.module.css), so
+   its whole outline and what fillfree did last, under it, stay in view. Only when even that isn't
+   enough (a very short window) does all of it scroll, on its own, never the page. */
 .scroll {
   display: flex;
   flex: 1 1 auto;

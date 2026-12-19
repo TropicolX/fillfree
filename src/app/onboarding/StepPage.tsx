@@ -38,10 +38,10 @@ export function StepPage({
   /** What sits beside the step, such as the practice run's side panel. */
   aside?: ReactNode;
   /**
-   * What's beside the step: a picture, at its own height (practice done's), or a side panel, which
-   * runs to the window's foot as a browser's own side panel runs its height (the practice run, as
-   * its reference draws it). Either starts level with the title's highlighter, so the two halves
-   * share their top line.
+   * What's beside the step: a picture, at its own height (practice done's), or a side panel, as
+   * tall as what it holds up to the window's foot, which stays put as the step scrolls (the
+   * practice run's). Either starts level with the title's highlighter, so the two halves share
+   * their top line.
    */
   asideAs?: 'picture' | 'panel';
   children: ReactNode;

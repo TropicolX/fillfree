@@ -326,7 +326,7 @@ const inView = (control: Locator) =>
     return box.top >= 0 && box.bottom <= innerHeight && middle !== null && element.contains(middle);
   });
 
-test('the panel runs from the title’s highlighter to the window’s foot, beside the form, in the column every step has', async ({
+test('the panel runs from the title’s highlighter to its last line, beside the form', async ({
   page,
   extensionId,
 }) => {
@@ -343,10 +343,14 @@ test('the panel runs from the title’s highlighter to the window’s foot, besi
   if (panel === null || form === null || mark === null || words === null) {
     throw new Error('Not on screen.');
   }
-  // Level with the highlighter's top, as the reference draws it, and down to the window's foot,
-  // 24 pixels clear of it, as a browser's side panel runs the window's height.
+  // Level with the highlighter's top, as the reference draws it, and down to the 16 pixels under
+  // its last line ("Fill it"), well clear of the window's foot.
   expect(Math.abs(panel.y - mark.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(panel.y + panel.height - (900 - 24))).toBeLessThanOrEqual(1);
+  const fill = await panelOf(page).getByRole('button', { name: 'Fill it' }).boundingBox();
+  const spare = panel.y + panel.height - (fill?.y ?? 0) - (fill?.height ?? 0);
+  expect(spare).toBeGreaterThanOrEqual(16);
+  expect(spare).toBeLessThanOrEqual(18);
+  expect(panel.y + panel.height).toBeLessThan(900 - 200);
   // The form and the 380px panel, 32 apart, in the column every step has: from 180 to 1260
   // pixels in this window, so the title doesn't move left as the practice run comes.
   expect(Math.round(panel.width)).toBe(380);
@@ -402,14 +406,17 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.getByRole('button', { name: 'Fill it' }).click();
     await expect(cardOf(panel).getByRole('button', { name: 'Write it' })).toBeVisible();
     await settled(page);
-    // The form has scrolled to it, with its label, and room under it; the panel hasn't moved.
+    // The form has scrolled to it, with its label, and room under it; the panel's top hasn't
+    // moved, and its foot has come down with the card.
     expect(await uncut(asked)).toBe(true);
     expect(
       await uncut(page.getByRole('form').getByText('What are you looking for in your next role?')),
     ).toBe(true);
     const field = await edgesOf(asked);
     expect((await page.evaluate(() => innerHeight)) - field.bottom).toBeGreaterThanOrEqual(24);
-    expect(await edgesOf(panel)).toEqual(where);
+    const now = await edgesOf(panel);
+    expect(now.top).toBe(where.top);
+    expect(now.bottom).toBeGreaterThan(where.bottom);
 
     // Its mark is the highlighter's, as the card is, not the cobalt that says fillfree is writing.
     const mark = await asked.evaluate((control) => {

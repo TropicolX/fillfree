@@ -54,6 +54,37 @@ it('starts what sits beside a step level with its title, and keeps it in the win
   expect(aside.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
 });
 
+it('sets a side panel as tall as what it holds, up to the window’s foot', async () => {
+  await page.viewport(1000, 700);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(
+      createElement(StepPage, {
+        bar: createElement('div', { style: { height: 'var(--step-bar-height)' } }),
+        title: 'a title',
+        aside: createElement('div', { 'data-held': '', style: { height: '200px' } }),
+        asideAs: 'panel',
+        children: createElement('div', { style: { height: '1500px' } }),
+      }),
+    );
+  });
+  await document.fonts.ready;
+  const held = document.querySelector<HTMLElement>('[data-held]');
+  const panel = held?.parentElement;
+  if (held === null || panel === null || panel === undefined) throw new Error('Not drawn.');
+  // It ends under what it holds, not at the window's foot.
+  expect(panel.getBoundingClientRect().height).toBe(200);
+  // As what's in it grows, so does it.
+  held.style.height = '400px';
+  expect(panel.getBoundingClientRect().height).toBe(400);
+  // Taller than the room, it stops 24 pixels above the window's foot.
+  held.style.height = '2000px';
+  expect(Math.round(window.innerHeight - panel.getBoundingClientRect().bottom)).toBe(24);
+});
+
 /** A step page at 1440 by 900 with its bar and footer, its body `start` pixels tall. */
 async function showStep(start: number) {
   await page.viewport(1440, 900);
