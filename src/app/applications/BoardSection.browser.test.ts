@@ -337,7 +337,7 @@ describe('the tracker’s board', () => {
     expect(fade()).toBe('none');
   });
 
-  it('shows a way on over an edge with more past it, a page of whole columns at a press', async () => {
+  it('shows its ways on at its heading line’s end while it runs past an edge, a page of whole columns at a press', async () => {
     await page.viewport(1024, 768);
     try {
       show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
@@ -350,22 +350,26 @@ describe('the tracker’s board', () => {
       const board = scrollerOf(wells[0] ?? document.body);
       const onward = (way: string) =>
         region.element().querySelector<HTMLElement>(`[data-way="${way}"]`);
+      const open = (way: string) => onward(way)?.hasAttribute('data-disabled') === false;
       await expect.poll(() => board.dataset['more']).toBe('end');
-      await expect.poll(() => onward('end')).not.toBeNull();
-      expect(onward('start')).toBeNull();
+      await expect.poll(() => open('end')).toBe(true);
+      // Both ways there, the one with nothing past it unavailable, so neither moves.
+      expect(onward('start')?.hasAttribute('data-disabled')).toBe(true);
       // For a pointer only: screen readers and Tab reach every column already.
       expect(onward('end')?.closest('[aria-hidden="true"]')).not.toBeNull();
       expect(onward('end')?.tabIndex).toBe(-1);
-      // Level with the columns' names, inside the panel, over the faded edge.
-      const button = onward('end')?.getBoundingClientRect();
-      const name = region
-        .getByRole('heading', { name: /^Saved/ })
-        .element()
-        .getBoundingClientRect();
+      // On the heading's line, at its end, and clear of every column: none of their names is
+      // covered (the column cut by the edge's included).
+      const button = onward('end')?.getBoundingClientRect() ?? new DOMRect();
+      const title = region.getByRole('heading', { level: 2 }).element().getBoundingClientRect();
       expect(
-        Math.abs((button?.top ?? 0) + (button?.height ?? 0) / 2 - (name.top + name.height / 2)),
-      ).toBeLessThan(12);
-      expect(button?.right ?? 0).toBeLessThanOrEqual(board.getBoundingClientRect().right);
+        Math.abs(button.top + button.height / 2 - (title.top + title.height / 2)),
+      ).toBeLessThan(2);
+      expect(button.right).toBeCloseTo(region.element().getBoundingClientRect().right, 0);
+      for (const well of wells) {
+        const column = well.getBoundingClientRect();
+        expect(button.bottom <= column.top || button.top >= column.bottom).toBe(true);
+      }
 
       // The first column not wholly clear of the end's fade comes to just inside the start's.
       const fade = parseFloat(getComputedStyle(board).scrollPaddingInlineStart);
@@ -378,12 +382,12 @@ describe('the tracker’s board', () => {
       await expect
         .poll(() => firstCut?.getBoundingClientRect().left)
         .toBeCloseTo(edge.left + fade, 0);
-      await expect.poll(() => onward('start')).not.toBeNull();
+      await expect.poll(() => open('start')).toBe(true);
 
       // At the end, only the way back.
       board.scrollLeft = board.scrollWidth;
       await expect.poll(() => board.dataset['more']).toBe('start');
-      await expect.poll(() => onward('end')).toBeNull();
+      await expect.poll(() => open('end')).toBe(false);
       await userEvent.click(onward('start') ?? document.body);
       await expect.poll(() => board.dataset['more']).not.toBe('start');
     } finally {
@@ -405,15 +409,16 @@ describe('the tracker’s board', () => {
       expect(board.clientWidth - 2 * fade).toBeLessThan(well.getBoundingClientRect().width);
       const onward = (way: string) =>
         region.element().querySelector<HTMLElement>(`[data-way="${way}"]`);
+      const open = (way: string) => onward(way)?.hasAttribute('data-disabled') === false;
       // The board reads a press on the scroll's event, after the press: until then its state and
       // its buttons agree on where it was. Settled, its state is where it is now.
       const settled = (way: string) =>
         board.dataset['more'] === moreOf(board) &&
-        (onward(way) !== null) === ['both', way].includes(board.dataset['more'] ?? '');
+        open(way) === ['both', way].includes(board.dataset['more'] ?? '');
 
       for (const way of ['end', 'start']) {
         await expect.poll(() => settled(way)).toBe(true);
-        for (let press = 0; onward(way) !== null; press += 1) {
+        for (let press = 0; open(way); press += 1) {
           // A column a press at least, so no more presses than columns.
           expect(press).toBeLessThan(wells.length);
           const before = board.scrollLeft;

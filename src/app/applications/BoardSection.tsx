@@ -11,13 +11,13 @@ import { type Card, columnsOf, STAGE_NAMES } from './board';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
 import { StageColumn } from './StageColumn';
-import { useSideways } from './use-sideways';
+import { type More, useSideways } from './use-sideways';
 
 /*
  * "Your applications" on the Applications page (SPEC 4.11): "Download CSV" at the end of its
- * heading's line, then the tracker's board, a column for each of SPEC's seven stages, each
- * application a card in the one it stands at. Adding, importing and the weekly goal are in the
- * page's head.
+ * heading's line, and the ways on while the board runs past an edge, then the tracker's board, a
+ * column for each of SPEC's seven stages, each application a card in the one it stands at.
+ * Adding, importing and the weekly goal are in the page's head.
  */
 
 /** How long Undo waits for its card to show back in place, in milliseconds. */
@@ -89,11 +89,14 @@ export function BoardSection({
             <span className={styles['count']}>{cards.length.toLocaleString()}</span>
           )}
         </h2>
-        {onDownload !== undefined && (
-          <Button variant="link" onPress={onDownload}>
-            Download CSV
-          </Button>
-        )}
+        <div className={styles['tools']}>
+          {onDownload !== undefined && (
+            <Button variant="link" onPress={onDownload}>
+              Download CSV
+            </Button>
+          )}
+          {typeof cards === 'object' && more !== undefined && <Ways more={more} board={board} />}
+        </div>
       </div>
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
@@ -114,8 +117,6 @@ export function BoardSection({
               ))}
             </GlideScope>
           </div>
-          {(more === 'start' || more === 'both') && <Onward way="start" board={board} />}
-          {(more === 'end' || more === 'both') && <Onward way="end" board={board} />}
         </div>
       )}
     </section>
@@ -123,26 +124,31 @@ export function BoardSection({
 }
 
 /**
- * Over an edge the board runs on past, a round button with a chevron pointing that way: the cue
- * that there's more to see, and for a pointer the way to it, a page of whole columns at a time.
+ * At the end of the heading's line while the board runs on past an edge: a round button each way,
+ * its chevron pointing there, the one with nothing past it unavailable. The cue that there's more
+ * to see, clear of every column, and for a pointer the way to it, a page of whole columns a press.
  * Hidden from screen readers and from Tab, which reach every column already, card by card.
  */
-function Onward({ way, board }: { way: 'start' | 'end'; board: HTMLElement | null }) {
+function Ways({ more, board }: { more: More; board: HTMLElement | null }) {
   return (
-    // Hidden round the button, as React Aria's button keeps no aria-hidden of its own.
-    <span aria-hidden="true">
-      <AriaButton
-        className={styles['onward']}
-        data-way={way}
-        excludeFromTabOrder
-        onPress={() => {
-          if (board !== null) turnPage(board, way);
-        }}
-      >
-        <svg viewBox="0 0 24 24">
-          <path d="M9.5 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </AriaButton>
+    // Hidden round the buttons, as React Aria's button keeps no aria-hidden of its own.
+    <span className={styles['ways']} aria-hidden="true">
+      {(['start', 'end'] as const).map((way) => (
+        <AriaButton
+          key={way}
+          className={styles['onward']}
+          data-way={way}
+          excludeFromTabOrder
+          isDisabled={more !== way && more !== 'both'}
+          onPress={() => {
+            if (board !== null) turnPage(board, way);
+          }}
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M9.5 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </AriaButton>
+      ))}
     </span>
   );
 }
