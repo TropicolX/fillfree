@@ -277,6 +277,14 @@ describe('the Interviews page', () => {
     await expect.element(join).toHaveAttribute('target', '_blank');
   });
 
+  it('keeps the slots off a page with an interview on it', async () => {
+    show(fixed({ listed: [YESTERDAY], unplaced: [], applications: [], calendars: 1 }));
+
+    await expect.element(part('Past')).toBeVisible();
+    expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
+    expect(page.getByText(/lands here/u).elements()).toHaveLength(0);
+  });
+
   it('has no heading with nothing under it', async () => {
     const found = changing({ listed: [YESTERDAY], unplaced: [], applications: [], calendars: 1 });
     show(found.live);
@@ -292,14 +300,26 @@ describe('the Interviews page', () => {
   it('with no calendar, asks for one, its link opening Settings at “Calendars”', async () => {
     show(fixed({ listed: [], unplaced: [], applications: [], calendars: 0 }));
 
-    // The head is the empty state, and the body under it shows nothing.
+    // The head is the empty state, and under it "Coming up" as it will be, with what lands there.
     await expect.element(page.getByText(EMPTY)).toBeVisible();
     expect(headText()).toBe(
       `Interviews${EMPTY}` +
         'Add your calendar’s private link, and interviews show up here.' +
         'Add a calendar',
     );
-    expect(page.getByRole('region').elements()).toHaveLength(0);
+    expect(page.getByRole('region').elements()).toHaveLength(1);
+    await expect
+      .element(part('Coming up'))
+      .toHaveTextContent(
+        'Coming up' +
+          'An interview in your calendar with a company on your board lands here, with a way to ' +
+          'get ready for it.',
+      );
+    // A card's slot, its five lines in it, hidden from screen readers.
+    const slots = part('Coming up')
+      .element()
+      .querySelectorAll('[aria-hidden="true"][class*="slot"]');
+    expect(slots).toHaveLength(6);
     const add = page.getByRole('link', { name: 'Add a calendar' });
     await expect.element(add).toHaveAttribute('href', '#/settings?focus=calendars');
     expect(add.element().getAttribute('target')).toBeNull();

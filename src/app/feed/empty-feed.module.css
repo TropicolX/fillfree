@@ -31,23 +31,15 @@
   min-width: 0;
 }
 
-/* Over the slot's own corners. A line of words each, as tall and as long as the type it stands
-   for would be, in its own characters, the rows' lengths not all one. */
-.row .title,
-.row .meta {
-  max-inline-size: 100%;
-  border-radius: var(--radius-pill);
-}
-
+/* A line of words each, as long as the type it stands for would be, in its own characters, the
+   rows' lengths not all one. */
 .row .title {
   inline-size: 18ch;
-  block-size: 1lh;
   font: var(--type-job-title);
 }
 
 .row .meta {
   inline-size: 40ch;
-  block-size: 1lh;
   font: var(--type-small);
 }
 

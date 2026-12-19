@@ -18,3 +18,53 @@
   gap: var(--space-2);
   max-width: var(--measure-list);
 }
+
+/* On an empty page, an interview card's slot at the list's width, its lines' slots in it as a
+   card has them: when, what, where, then its two ways. Over the slot's own block. */
+.page .cardSlot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+  padding: var(--space-3);
+}
+
+.page .whenSlot {
+  inline-size: 36ch;
+  font: var(--type-body-strong);
+}
+
+.page .whatSlot {
+  inline-size: 26ch;
+  font: var(--type-body);
+}
+
+.page .whereSlot {
+  inline-size: 30ch;
+  font: var(--type-small);
+}
+
+.waysSlot {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  min-block-size: var(--target);
+  margin-block-end: var(--log-link-overhang);
+}
+
+.page .readySlot {
+  inline-size: 9ch;
+  font: var(--type-small);
+}
+
+.page .changeSlot {
+  inline-size: 18ch;
+  font: var(--type-small);
+}
+
+/* What lands in it, under it. */
+.next {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
