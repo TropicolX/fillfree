@@ -151,7 +151,7 @@ describe('saving the job open on LinkedIn', () => {
     expect(page.getByRole('button', { name: 'Read Easy Apply' }).elements()).toHaveLength(0);
 
     // The keyboard goes from the line that took focus to "Open it", then what drew them: its
-    // chips, its line, and "Done".
+    // chips, its line, and "Skip", as nothing's said.
     await userEvent.tab();
     await expect.element(open).toHaveFocus();
     await userEvent.tab();
@@ -161,11 +161,11 @@ describe('saving the job open on LinkedIn', () => {
       .element(page.getByRole('textbox', { name: 'In your own words (optional)' }))
       .toHaveFocus();
     await userEvent.tab();
-    await expect.element(page.getByRole('button', { name: 'Done' })).toHaveFocus();
+    await expect.element(page.getByRole('button', { name: 'Skip' })).toHaveFocus();
 
     await userEvent.keyboard('{Enter}');
     await expect.element(state()).toMatchTextContent(/In your applications/);
-    // The line that says so takes the focus "Done" had, so the keyboard keeps its place.
+    // The line that says so takes the focus "Skip" had, so the keyboard keeps its place.
     await expect.element(state().getByRole('status')).toHaveFocus();
     await expect
       .element(state().getByRole('status'))

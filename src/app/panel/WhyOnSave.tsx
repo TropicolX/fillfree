@@ -72,8 +72,10 @@ function useKeptAsTheyGo(why: Why | undefined, keep: (why: Why | undefined) => P
 /**
  * Under a job just saved: what drew them to it, as the why card asks it at the question, the pay
  * among the chips for their own tracking. Kept on its application as they go, so the question
- * doesn't ask it again; skipped, it does. "Done" keeps what's left and puts the panel back. Where
- * it can't be kept, that's said with its code, and "Done" pressed again goes on without it.
+ * doesn't ask it again; skipped, it does. Its one button says which: "Skip" while nothing's said,
+ * "Done", leading the card, once something is (DESIGN, "The why card's one button says what it
+ * does"); either keeps what's left and puts the panel back. Where it can't be kept, that's said
+ * with its code, and the button pressed again goes on without it.
  */
 export function WhyOnSave({
   keep,
@@ -93,7 +95,8 @@ export function WhyOnSave({
   const [drew, setDrew] = useState<ReadonlySet<Key>>(new Set());
   const [line, setLine] = useState('');
   const lineBox = useRef<HTMLInputElement>(null);
-  const { now, failed } = useKeptAsTheyGo(whyOf(drew, line), keep);
+  const why = whyOf(drew, line);
+  const { now, failed } = useKeptAsTheyGo(why, keep);
   return (
     <div className={`${card['card'] ?? ''} ${styles['why'] ?? ''}`}>
       {/* The question, and why it's asked now, before the chips that answer it. */}
@@ -161,7 +164,7 @@ export function WhyOnSave({
       </div>
       <span className={styles['done']}>
         <Button
-          variant="secondary"
+          variant={why === undefined ? 'secondary' : 'primary'}
           onPress={() => {
             // Said already, the failure isn't a reason to stay: the question asks it.
             const told = failed;
@@ -170,7 +173,7 @@ export function WhyOnSave({
             });
           }}
         >
-          Done
+          {why === undefined ? 'Skip' : 'Done'}
         </Button>
       </span>
     </div>

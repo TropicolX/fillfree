@@ -52,8 +52,8 @@ export function SaveJobOffer({
 }
 
 /**
- * A job kept already. Back from the job just saved, it takes the focus "Done" had, so the
- * keyboard keeps its place and it's read out.
+ * A job kept already. Back from the job just saved, it takes the focus "Skip" or "Done" had, so
+ * the keyboard keeps its place and it's read out.
  */
 function Kept({ job, named, focus }: { job: KeptJob; named: boolean; focus: boolean }) {
   const line = useRef<HTMLParagraphElement>(null);

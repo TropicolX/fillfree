@@ -81,7 +81,7 @@ test('the side panel shows the job the page’s menu saved in its tab, at the ta
     'Island Lines · Portsmouth',
   );
 
-  await panel.getByRole('button', { name: 'Done' }).click();
+  await panel.getByRole('button', { name: 'Skip' }).click();
   await expect(panel.getByRole('heading', { level: 1 })).toBeVisible();
   await expect
     .poll(() => serviceWorker.evaluate(async (key) => chrome.storage.session.get(key), key))

@@ -67,7 +67,8 @@ export function OpenIt({
  * A job just saved from the page beside the panel, in the place of what was there: the line that
  * says so, which takes focus so it's read out, with the way to its page in the dashboard beside
  * it, as a job kept already has; the job as it was read, what its page didn't show, and what drew
- * them to it, in a card of its own. "Done" puts the panel back as it was.
+ * them to it, in a card of its own. "Skip", or "Done" once they've said something, puts the
+ * panel back as it was.
  */
 export function JobSaved({
   job,

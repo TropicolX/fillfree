@@ -129,7 +129,7 @@ export function SidePanel({
   );
   // A job saved from the page's menu in the tab beside the panel, shown while the tab shows the
   // page it was pressed on and the agent isn't at work; saved, it takes the body's place until
-  // "Done", as a job saved from the panel does.
+  // "Skip" or "Done", as a job saved from the panel does.
   // Asked again at each look, which gives a new `seen`; an application's own changes (a run, a
   // card) give one too, but its page and frame are the same until it's another.
   const looked =
@@ -275,7 +275,7 @@ export function SidePanel({
             }}
           />
         )}
-        {/* Saved, the job takes the body's place until "Done". */}
+        {/* Saved, the job takes the body's place until "Skip" or "Done". */}
         {applying.state.is === 'ready' &&
           fromMenu === undefined &&
           seen.is === 'application' &&

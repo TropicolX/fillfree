@@ -28,7 +28,7 @@ test('beside a board’s page, saves its job, shows it saved, and says it’s ke
   );
   const address = await open.getAttribute('href');
 
-  await panel.getByRole('button', { name: 'Done' }).click();
+  await panel.getByRole('button', { name: 'Skip' }).click();
   const kept = panel.getByRole('status').filter({ hasText: 'In your applications' });
   await expect(kept).toBeFocused();
   await expect(panel.getByRole('heading', { level: 1 })).toBeVisible();

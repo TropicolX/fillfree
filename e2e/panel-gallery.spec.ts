@@ -142,7 +142,7 @@ for (const scheme of SCHEMES) {
     await save.click();
     await expect(panel.getByText('Saved to your applications.')).toBeFocused();
     await shoot(panel, scheme, 'job-saved');
-    await panel.getByRole('button', { name: 'Done' }).click();
+    await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(
       panel.getByRole('status').filter({ hasText: 'In your applications' }),
     ).toBeVisible();

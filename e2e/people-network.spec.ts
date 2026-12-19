@@ -123,7 +123,7 @@ test('adding someone from their LinkedIn page asks no one: the page beside it is
 }) => {
   const { panel, job } = await panelBeside(context, extensionId, LINKEDIN);
   await panel.getByRole('button', { name: 'Save this job' }).click();
-  await panel.getByRole('button', { name: 'Done' }).click();
+  await panel.getByRole('button', { name: 'Skip' }).click();
 
   // From the profile opening: the panel sees it, offers the press, reads it and adds them.
   const asked = watch(context);
