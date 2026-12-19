@@ -113,7 +113,8 @@ export function Shell({
   }, []);
 
   // A thing's title takes the focus from the page's heading as it's drawn (a job's resume, once
-  // it's read), and hands it on to the next as a heading does.
+  // it's read), and hands it on to one drawn in its place in the same change; once that change
+  // is over, as on the browser's Back to the list, a title drawn later takes nothing.
   const titleHandedOn = useRef(false);
   const title = useCallback((element: HTMLHeadingElement) => {
     titles.current.add(element);
@@ -124,7 +125,11 @@ export function Shell({
     if (taking && element.checkVisibility()) element.focus({ preventScroll: true });
     return () => {
       titles.current.delete(element);
-      if (document.activeElement === element) titleHandedOn.current = true;
+      if (document.activeElement !== element) return;
+      titleHandedOn.current = true;
+      queueMicrotask(() => {
+        titleHandedOn.current = false;
+      });
     };
   }, []);
 
