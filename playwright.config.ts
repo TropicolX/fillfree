@@ -33,12 +33,15 @@ export default defineConfig({
     // the welcome's "ready within 300 ms" measured anything from 72 to 355 ms, and 84 to 157 ms
     // alone, so the suite's own load was what the bound was catching. The practice run's ring and
     // flash failed the same way.
-    // They time what a person waits for with motion, as most people have it.
+    // They time what a person waits for with motion, as most people have it. And with no trace:
+    // its snapshots of the page, taken around each action, run on the page's own thread, 5 to
+    // 20 ms each at feed-many-jobs' 4x throttling, so the frames they took were counted as the
+    // list's.
     {
       name: 'timed',
       grep: TIMED,
       testIgnore: [...ELSEWHERE],
-      use: { reducedMotion: 'no-preference' },
+      use: { reducedMotion: 'no-preference', trace: 'off' },
     },
     { name: 'chromium', grepInvert: TIMED, testIgnore: [...ELSEWHERE], ...shardFiles },
     // Firefox runs a smoke test of the main flows (SPEC 6) in stock Firefox, over WebDriver BiDi.
