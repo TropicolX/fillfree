@@ -190,27 +190,30 @@ describe('the rail’s look', () => {
 
   it('stays where it is while a long page scrolls beside it', async () => {
     await page.viewport(1280, 900);
-    location.hash = '#/jobs';
-    const tall: ReactNode = createElement('div', { style: { height: '3000px' } });
-    const pages = Object.fromEntries(ROUTES.map((each) => [each, tall])) as Record<
-      Route,
-      ReactNode
-    >;
-    const host = document.createElement('div');
-    document.body.append(host);
-    root = createRoot(host);
-    flushSync(() => {
-      root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
-    });
-    await expect.element(link('Jobs')).toBeVisible();
-    const before = link('Jobs').element().getBoundingClientRect().top;
+    // The window goes back to how the tests after this one expect it, pass or fail.
+    try {
+      location.hash = '#/jobs';
+      const tall: ReactNode = createElement('div', { style: { height: '3000px' } });
+      const pages = Object.fromEntries(ROUTES.map((each) => [each, tall])) as Record<
+        Route,
+        ReactNode
+      >;
+      const host = document.createElement('div');
+      document.body.append(host);
+      root = createRoot(host);
+      flushSync(() => {
+        root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+      });
+      await expect.element(link('Jobs')).toBeVisible();
+      const before = link('Jobs').element().getBoundingClientRect().top;
 
-    window.scrollTo(0, 1500);
-    await expect.poll(() => window.scrollY).toBe(1500);
-    expect(link('Jobs').element().getBoundingClientRect().top).toBeCloseTo(before, 0);
-
-    window.scrollTo(0, 0);
-    await page.viewport(414, 896);
+      window.scrollTo(0, 1500);
+      await expect.poll(() => window.scrollY).toBe(1500);
+      expect(link('Jobs').element().getBoundingClientRect().top).toBeCloseTo(before, 0);
+    } finally {
+      window.scrollTo(0, 0);
+      await page.viewport(414, 896);
+    }
   });
 
   it('marks the page it’s on with a short bar in the accent at its chip’s start, and no other', async () => {
