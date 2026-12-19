@@ -46,6 +46,7 @@ import { jobsAddress, useJobsAddress } from './search-address';
 import { SearchBar } from './SearchBar';
 import { isWide, useWide } from './wide';
 import { useWeek } from './use-week';
+import { atCompanyOf } from './at-company';
 import type { Card } from '../applications/board';
 import type { GoalServices } from '../applications/WeeklyGoal';
 
@@ -228,6 +229,11 @@ export function JobsPage({
   // From 1440px a job opens beside the list, which keeps its place; under that, in its place.
   const wide = useWide();
   const beside = wide && open !== undefined;
+  // Its company's other jobs, where the job takes the list's place: beside it, the list has them.
+  const atCompany = useMemo(
+    () => (open === undefined || beside ? NONE : atCompanyOf(all, open)),
+    [all, open, beside],
+  );
   const listShown = open === undefined || wide;
   const named = useRef<HTMLHeadingElement>(null);
   // Where the list was scrolled to, kept while it's shown, and the job whose title takes focus
@@ -385,6 +391,8 @@ export function JobsPage({
       find={find}
       queued={inQueue.get(id)}
       add={addToQueue}
+      atCompany={atCompany}
+      addressOf={addressOf}
     />
   );
   if (open !== undefined && !beside) {
