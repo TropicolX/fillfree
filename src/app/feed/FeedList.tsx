@@ -71,6 +71,10 @@ function FoundOn({ job }: { job: Job }) {
             className={styles['source']}
           >
             {part.value}
+            {/* It's a link, and it leaves for the board: said by the arrow, as colour can't. */}
+            <svg className={styles['away']} viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 18 18 6M8 6h10v10" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </a>
         );
       })}
@@ -93,7 +97,8 @@ export function FeedList({
   onFocused,
 }: {
   jobs: readonly Job[];
-  since: number;
+  /** The person's last look: the jobs kept after it say "New". None do where it's undefined. */
+  since?: number | undefined;
   /** When the jobs were read, that each one's age is counted back from. */
   readAt: number;
   /** Where each job's detail is, its title a link there. */
@@ -170,7 +175,9 @@ export function FeedList({
             <CompanyMark company={job.company} />
             <div className={styles['job']}>
               <p className={styles['title']}>
-                {job.createdAt > since && <span className={styles['new']}>New</span>}
+                {since !== undefined && job.createdAt > since && (
+                  <span className={styles['new']}>New</span>
+                )}
                 <a
                   href={addressOf(job.id)}
                   className={styles['open']}

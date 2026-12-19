@@ -205,6 +205,13 @@ export function JobsPage({
   const tally = useTally(scores, all);
   const fitColumn = scores !== undefined && tally?.scored !== 0;
   const listed = byFit ? best : found;
+  // "New" only where it tells one job from another: where every job read is new, as on a first
+  // look, no row says it.
+  const lastLook = shown.is === 'shown' ? shown.since : 0;
+  const newSince = useMemo(
+    () => (all.some(({ createdAt }) => createdAt <= lastLook) ? lastLook : undefined),
+    [all, lastLook],
+  );
   const countLine = searching
     ? `${found.length.toLocaleString()} of ${jobsCount(all.length)}`
     : jobsCount(all.length);
@@ -488,7 +495,7 @@ export function JobsPage({
             ) : (
               <FeedList
                 jobs={listed}
-                since={shown.since}
+                since={newSince}
                 readAt={shown.readAt}
                 scores={shown.scores}
                 fitColumn={fitColumn}
