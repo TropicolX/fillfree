@@ -55,9 +55,8 @@
   scroll-padding-inline: var(--board-fade);
 }
 
-/* The board and, over an edge it runs on past, the way to what's there. */
+/* The board's box, kept from growing its section to its columns' width. */
 .sideways {
-  position: relative;
   min-width: 0;
 }
 
@@ -323,13 +322,27 @@
 }
 
 /*
- * The way on past an edge: the secondary button's look, round, its chevron pointing the way the
- * board runs on. In the panel's inset over the faded cut, a step in from the panel's edge, and
- * level with the columns' names, so it's seen with them.
+ * The heading line's end: "Download CSV", then the board's ways on while it runs past an edge.
+ * Kept to the line's end where the line wraps.
  */
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-inline-start: auto;
+}
+
+/* The two ways on, their targets overhanging the heading's line without making it taller. */
+.ways {
+  display: flex;
+  gap: var(--space-2);
+  margin-block: calc(-1 * var(--target-line-inset));
+  font: var(--type-card-title);
+}
+
+/* A way on: the secondary button's look, round, its chevron pointing the way it scrolls. */
 .onward {
-  position: absolute;
-  top: 0;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -344,12 +357,13 @@
   cursor: pointer;
 }
 
-.onward[data-way='end'] {
-  right: calc(var(--space-2) - var(--body-inset, var(--space-2)));
-}
-
-.onward[data-way='start'] {
-  left: calc(var(--space-2) - var(--body-inset, var(--space-2)));
+/*
+ * The way with nothing past it, faded. Not the unavailable button's look, which in dark fills it
+ * and makes it the one that stands out of the two.
+ */
+.onward[data-disabled] {
+  cursor: default;
+  opacity: var(--way-shut-opacity);
 }
 
 /* Hover and press lay the system's veil over it, as on every button. */
