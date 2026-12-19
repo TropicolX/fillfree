@@ -15,7 +15,7 @@ import type { Live } from '../live';
 import { ApplicationsPage } from './ApplicationsPage';
 import type { Reading } from './application-view';
 import type { StartAsking } from './BeforeStart';
-import { type Card, cardOf, dayWords } from './board';
+import { type Card, cardOf, sinceWords } from './board';
 import { orderOfLanguage } from './csv-days';
 import { MOST_BYTES, MOST_ROWS } from './csv-table';
 import type { Importing } from './ImportApplications';
@@ -188,10 +188,7 @@ const TEMPLATE =
   ',,FALSE,,\r\n';
 
 /** A day as the card says it, in the browser's own language. */
-const applied = (at: number) =>
-  dayWords({ stage: 'applied', came: at, day: { sent: true, at } }, NOW);
-const imported = (at: number) =>
-  dayWords({ stage: 'applied', came: at, day: { sent: false, at, imported: true } }, NOW);
+const since = (at: number) => sinceWords({ came: at }, NOW);
 
 /** Chooses a file as the picker would hand it over. */
 async function choose(contents: BlobPart, name = 'job-search.csv') {
@@ -235,9 +232,9 @@ describe('importing applications from a CSV', () => {
     await expect.element(picker('Every application goes to')).toHaveTextContent('Applied');
     await expect.element(stages()).not.toBeInTheDocument();
     await expect
-      .element(sheet().getByText(`Island Lines · ${applied(new Date(2026, 11, 3, 12).getTime())}`))
+      .element(sheet().getByText(`Island Lines · ${since(new Date(2026, 11, 3, 12).getTime())}`))
       .toBeVisible();
-    await expect.element(sheet().getByText(`Harbourline · ${imported(NOW)}`)).toBeVisible();
+    await expect.element(sheet().getByText(`Harbourline · ${since(NOW)}`)).toBeVisible();
     await expect
       .element(sheet().getByText('2 to add. Left out: 1 with no job title.'))
       .toBeVisible();
@@ -345,15 +342,15 @@ describe('importing applications from a CSV', () => {
     await expect.element(picker('Left empty · 1')).toHaveTextContent('Applied');
     await expect.element(picker('Phone screen · 2')).toHaveTextContent('Screening');
     expect(firstRows()).toEqual([
-      `Deck OfficerIsland Lines\u00a0· ${imported(NOW)}Screening`,
-      `PurserHarbourline\u00a0· ${imported(NOW)}Applied`,
-      `StewardBrightwater Ports\u00a0· ${imported(NOW)}Screening`,
+      `Deck OfficerIsland Lines\u00a0· ${since(NOW)}Screening`,
+      `PurserHarbourline\u00a0· ${since(NOW)}Applied`,
+      `StewardBrightwater Ports\u00a0· ${since(NOW)}Screening`,
     ]);
 
     await userEvent.click(picker('Maybe later · 1'));
     await userEvent.click(page.getByRole('option', { name: 'Saved' }));
     await expect.element(picker('Maybe later · 1')).toHaveTextContent('Saved');
-    expect(firstRows()[1]).toBe(`PurserHarbourline\u00a0· ${imported(NOW)}Saved`);
+    expect(firstRows()[1]).toBe(`PurserHarbourline\u00a0· ${since(NOW)}Saved`);
 
     await userEvent.click(sheet().getByRole('button', { name: 'Import 4 applications' }));
     await expect.element(page.getByText('Imported 4 applications.')).toBeVisible();
@@ -398,13 +395,13 @@ describe('importing applications from a CSV', () => {
     await expect.element(dates.getByText('03/04/2026 is')).toBeVisible();
     await expect.element(picker('03/04/2026 is')).toHaveTextContent(long(dayFirst ? april : march));
     await expect
-      .element(sheet().getByText(`Island Lines · ${applied(dayFirst ? april : march)}`))
+      .element(sheet().getByText(`Island Lines · ${since(dayFirst ? april : march)}`))
       .toBeVisible();
 
     await userEvent.click(picker('03/04/2026 is'));
     await userEvent.click(page.getByRole('option', { name: long(dayFirst ? march : april) }));
     await expect
-      .element(sheet().getByText(`Island Lines · ${applied(dayFirst ? march : april)}`))
+      .element(sheet().getByText(`Island Lines · ${since(dayFirst ? march : april)}`))
       .toBeVisible();
     await userEvent.click(sheet().getByRole('button', { name: 'Import 3 applications' }));
     await expect.element(page.getByText('Imported 3 applications.')).toBeVisible();
@@ -470,8 +467,8 @@ describe('importing applications from a CSV', () => {
     await expect.element(picker('Company')).toHaveTextContent('Company: Island Lines');
     await expect.element(picker('Stage')).toHaveTextContent('Status: Applied');
     expect(firstRows()).toEqual([
-      `Deck OfficerIsland Lines\u00a0· ${applied(new Date(2026, 11, 3, 12).getTime())}Applied`,
-      `PurserHarbourline\u00a0· ${applied(new Date(2026, 11, 8, 12).getTime())}Interviewing`,
+      `Deck OfficerIsland Lines\u00a0· ${since(new Date(2026, 11, 3, 12).getTime())}Applied`,
+      `PurserHarbourline\u00a0· ${since(new Date(2026, 11, 8, 12).getTime())}Interviewing`,
     ]);
   });
 

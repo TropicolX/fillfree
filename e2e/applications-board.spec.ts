@@ -859,7 +859,7 @@ test('a card’s day keeps its line beside the grip and Move', async ({ page, ex
   );
   await page.reload();
 
-  const day = page.getByRole('grid', { name: 'Applied 1' }).getByText('Applied Nov 30');
+  const day = page.getByRole('grid', { name: 'Applied 1' }).getByText('Since Nov 30');
   const lines = await day.evaluate((words) => {
     const range = document.createRange();
     range.selectNodeContents(words);

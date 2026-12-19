@@ -242,6 +242,16 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * "Interview on 18 Dec", under who it's for: in the card's own text, not the muted, as it's a day
+ * booked, where the day under it is only how long it's sat.
+ */
+.coming {
+  margin: var(--space-1-5) 0 0;
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
 /* "Step due today" or "Step overdue", on the highlighter, under who it's for. */
 .note {
   margin: var(--space-1-5) 0 0;

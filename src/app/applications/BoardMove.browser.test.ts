@@ -105,7 +105,7 @@ describe('moving a card on the board', () => {
     // Out of Saved, it's said to be sent that day.
     await expect
       .element(page.getByRole('grid', { name: 'Applied 2' }).getByRole('row').first())
-      .toHaveTextContent(`Harbour PilotApplied ${today()}Move`);
+      .toHaveTextContent(`Harbour PilotSince ${today()}Move`);
     await expect.element(page.getByText('Moved to Applied.')).toBeVisible();
     const moved = cardIn('Applied 2', 'Harbour Pilot');
     await expect.element(moved).toHaveFocus();
@@ -146,7 +146,7 @@ describe('moving a card on the board', () => {
     await expect.element(page.getByRole('grid', { name: 'Saved 1' })).toBeVisible();
     await expect
       .element(page.getByRole('grid', { name: 'Saved 1' }))
-      .toHaveTextContent(`Harbour PilotSaved ${today()}Move`);
+      .toHaveTextContent(`Harbour PilotSince ${today()}Move`);
     await expect.element(page.getByRole('heading', { name: 'Screening 0' })).toBeVisible();
     await expect.element(cardIn('Saved 1', 'Harbour Pilot')).toHaveFocus();
     const kept = await records.get(pilot.id);

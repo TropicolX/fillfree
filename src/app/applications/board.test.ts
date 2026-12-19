@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApplicationRecord } from '../../tracker/record';
-import { type Card, cardOf, columnsOf, dayWords, stepNote } from './board';
+import { type Card, cardOf, columnsOf, interviewWords, sinceWords, stepNote } from './board';
 
 /* The tracker's board, with made-up applications. */
 
@@ -44,73 +44,62 @@ describe('an application’s card', () => {
     expect(bare).not.toHaveProperty('company');
   });
 
-  it('says the day it was sent, else the day it was saved', () => {
-    const now = new Date(2026, 11, 12).getTime();
-    const sent = cardOf(record({ stage: 'screening', sentAt: new Date(2026, 11, 3).getTime() }));
-    expect(dayWords(sent, now, 'en-GB')).toBe('Applied 3\u00a0Dec');
-    const saved = cardOf(record({ createdAt: new Date(2025, 11, 1).getTime() }));
-    expect(dayWords(saved, now, 'en-GB')).toBe('Saved 1\u00a0Dec\u00a02025');
-  });
-
-  it('never names a stage it has left or not reached', () => {
+  it('says the day it came to the column it’s in, by one rule in every column', () => {
     const now = new Date(2026, 11, 16).getTime();
     const on = (day: number) => new Date(2026, 11, day).getTime();
     const says = (over: Partial<ApplicationRecord>) =>
-      dayWords(cardOf(record({ createdAt: on(1), ...over })), now, 'en-GB');
+      sinceWords(cardOf(record({ createdAt: on(1), ...over })), now, 'en-GB');
 
-    // Added past Saved with no day they applied: the day it came in, never "Saved".
-    expect(says({ stage: 'applied' })).toBe('Added 1\u00a0Dec');
-    // Withdrawn before it was sent, as a move there keeps no day: the same.
-    const withdrawn = [{ to: 'withdrawn' as const, at: on(9) }];
-    expect(says({ stage: 'withdrawn', moves: withdrawn })).toBe('Added 1\u00a0Dec');
-    // Sent by fillfree, then moved back to Saved: the day it came back, never "Applied".
+    // Kept at Saved: the day it was kept.
+    expect(says({})).toBe('Since 1\u00a0Dec');
+    // Sent: the day it was sent, as the day it came past Saved.
+    expect(says({ stage: 'applied', sentAt: on(3) })).toBe('Since 3\u00a0Dec');
+    // Moved on since: the day of the move, never the day it was sent.
+    const on9 = [{ to: 'interviewing' as const, at: on(9) }];
+    expect(says({ stage: 'interviewing', sentAt: on(3), moves: on9 })).toBe('Since 9\u00a0Dec');
+    // Sent by fillfree, then moved back to Saved: the day it came back.
     const back = [{ to: 'saved' as const, at: on(12) }];
     const sent = { sentAt: on(3), sentBy: 'agent' as const };
-    expect(says({ stage: 'saved', ...sent, moves: back })).toBe('Saved 12\u00a0Dec');
-    // Imported at Saved: imported, as before.
-    expect(says({ imported: { stage: 'saved' } })).toBe('Imported 1\u00a0Dec');
-  });
-
-  it('says the day one imported with no day it was sent was imported, never that it was saved', () => {
-    const now = new Date(2026, 11, 13).getTime();
+    expect(says({ stage: 'saved', ...sent, moves: back })).toBe('Since 12\u00a0Dec');
+    // Added past Saved with no day they applied, or imported with none: the day it came in.
+    expect(says({ stage: 'applied' })).toBe('Since 1\u00a0Dec');
     const imported = {
       stage: 'interviewing' as const,
       imported: { stage: 'interviewing' as const },
     };
-    expect(dayWords(cardOf(record({ ...imported, createdAt: now })), now, 'en-GB')).toBe(
-      'Imported 13\u00a0Dec',
-    );
-    const sent = cardOf(record({ ...imported, sentAt: new Date(2026, 10, 30).getTime() }));
-    expect(dayWords(sent, now, 'en-GB')).toBe('Applied 30\u00a0Nov');
+    expect(says(imported)).toBe('Since 1\u00a0Dec');
+    // Another year's: with its year.
+    expect(says({ createdAt: new Date(2025, 11, 1).getTime() })).toBe('Since 1\u00a0Dec\u00a02025');
   });
 
-  it('says the day of the soonest interview on it not over yet, until it’s over', () => {
+  it('names the soonest interview on it not over yet, until it’s over', () => {
     const now = new Date(2026, 11, 13, 14).getTime();
     const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
-    const sent = record({ stage: 'interviewing', sentAt: new Date(2026, 11, 3).getTime() });
+    const sent = record({ stage: 'applied', sentAt: new Date(2026, 11, 3).getTime() });
     const card = cardOf(sent, undefined, [
       { start: at(11, 10), end: at(11, 11) },
       { start: at(22, 9), end: at(22, 10) },
       { start: at(18, 15), end: at(18, 16) },
     ]);
 
-    expect(dayWords(card, now, 'en-GB')).toBe('Interview 18\u00a0Dec');
+    expect(interviewWords(card, now, 'en-GB')).toBe('Interview on 18\u00a0Dec');
     // Under way, it's still the one named; over, the next is.
-    expect(dayWords(card, at(18, 15) + 1, 'en-GB')).toBe('Interview 18\u00a0Dec');
-    expect(dayWords(card, at(18, 16), 'en-GB')).toBe('Interview 22\u00a0Dec');
-    // All over, or none: the day it was sent.
-    expect(dayWords(card, at(22, 10), 'en-GB')).toBe('Applied 3\u00a0Dec');
-    expect(dayWords(cardOf(sent, undefined, []), now, 'en-GB')).toBe('Applied 3\u00a0Dec');
+    expect(interviewWords(card, at(18, 15) + 1, 'en-GB')).toBe('Interview on 18\u00a0Dec');
+    expect(interviewWords(card, at(18, 16), 'en-GB')).toBe('Interview on 22\u00a0Dec');
+    // All over, or none: nothing, and the day under it is the day it came to its column still.
+    expect(interviewWords(card, at(22, 10), 'en-GB')).toBeUndefined();
+    expect(interviewWords(cardOf(sent, undefined, []), now, 'en-GB')).toBeUndefined();
+    expect(sinceWords(card, now, 'en-GB')).toBe('Since 3\u00a0Dec');
     // Next month's, in December: no year, as it can only be next month's. Half a year off or
     // more, with its year.
     const january = cardOf(sent, undefined, [
       { start: new Date(2027, 0, 5, 9).getTime(), end: Infinity },
     ]);
-    expect(dayWords(january, now, 'en-GB')).toBe('Interview 5\u00a0Jan');
+    expect(interviewWords(january, now, 'en-GB')).toBe('Interview on 5\u00a0Jan');
     const july = cardOf(sent, undefined, [
       { start: new Date(2027, 6, 14, 9).getTime(), end: Infinity },
     ]);
-    expect(dayWords(july, now, 'en-GB')).toBe('Interview 14\u00a0Jul\u00a02027');
+    expect(interviewWords(july, now, 'en-GB')).toBe('Interview on 14\u00a0Jul\u00a02027');
   });
 
   it('came to its stage with its last move there, else as it was sent, else as it was kept', () => {

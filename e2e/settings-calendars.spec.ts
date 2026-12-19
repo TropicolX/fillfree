@@ -198,7 +198,7 @@ test('an interview found as a calendar is added names its day on its board card'
   const card = page.getByRole('grid', { name: 'Applied 1' }).getByRole('row');
   await putRecord(page, 'fillfree', 'records', { ...APPLICATION, sentAt: Date.now() - 86_400_000 });
   await page.reload();
-  await expect(card).toContainText('Applied ');
+  await expect(card).toContainText('Since ');
   await page.getByRole('link', { name: 'Settings' }).click();
   const section = page.getByRole('region', { name: 'Calendars' });
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
@@ -211,8 +211,8 @@ test('an interview found as a calendar is added names its day on its board card'
     (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
     IN_A_WEEK,
   );
-  await expect(card).toContainText(`Interview ${day}`);
-  await expect(card).not.toContainText('Applied ');
+  // On its own line, over the day it came to its column.
+  await expect(card).toContainText(`Interview on ${day}Since `);
 });
 
 test('the Interviews page asks for a calendar, opens Settings at it, and lists what it finds, each opening its application', async ({
