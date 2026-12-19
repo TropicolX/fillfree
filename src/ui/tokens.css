@@ -120,10 +120,9 @@
   --font-text: 'fillfree text', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* added: values to copy */
   --type-hero: 800 clamp(56px, 7.7vw, 112px) / 0.95 var(--font-display);
-  --type-hero-tracking: -0.05em;
+  --type-hero-tracking: -0.02em; /* changed: the reference's -0.05em touched "of", "co", "it" */
   --type-step: 800 64px / 1 var(--font-display); /* onboarding step titles */
-  --type-step-tracking: -0.045em;
-  --type-apostrophe-room: 0.04em; /* added: around an apostrophe in hero and step type */
+  --type-step-tracking: -0.02em; /* changed: the reference's -0.045em touched the same */
   --type-step-lead: 400 18px / 1.5 var(--font-text); /* added: the onboarding reference's lead */
   --type-choice-title: 700 19px / normal var(--font-display); /* added: a card on the AI step */
   --type-choice-title-tracking: -0.01em;
@@ -174,7 +173,7 @@
   --measure-lead: 540px;
   --measure-step: 560px; /* added: an onboarding step's lead, as its reference sets it */
   --measure-list: 720px; /* added: a list in settings, with room for a model's name beside its row's links */
-  --step-column: 1120px; /* added: the onboarding column */
+  --step-column: 1160px; /* added: the onboarding column, its longest title one line at 1440 */
   --step-title-rise: 7px; /* added: how far a step title's highlighter rises above the title's line */
   --profile-label: 150px; /* added: the label column on onboarding's profile step */
   --chip-height: 32px; /* added: a skill on onboarding's profile step */
