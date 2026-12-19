@@ -188,6 +188,7 @@ describe('a story seen whole', () => {
         'Back to your stories',
         'Crossed in fog',
         'Harbour Ferries',
+        'Has all 4.',
         'Edit story',
         'In your words',
         'Two engines went down off the point. I brought her in on one.',
@@ -246,7 +247,9 @@ describe('a story seen whole', () => {
     await expect
       .element(whole)
       .toHaveTextContent(
-        'Back to your storiesA plan you pushed back onEdit storyIn your wordsNot told yet.' +
+        'Back to your storiesA plan you pushed back on' +
+          'Has 0 of 4. Tell it in your words to start.' +
+          'Edit storyIn your wordsNot told yet.' +
           'FactsNone yet.' +
           'Good for questions about' +
           'A disagreementA mistakeTaking the leadLearning fastA tight deadlineSomething you’re proud ofHelping someone' +
@@ -259,6 +262,40 @@ describe('a story seen whole', () => {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     await expect.element(whole.getByRole('heading', { level: 2 })).not.toHaveFocus();
+  });
+
+  it('says how strong it is under its name, a segment a piece, as it changes', async () => {
+    const WINTER = story('s3', {
+      label: 'The winter timetable',
+      words: 'The timetable slipped every winter, so I rebuilt it and we shipped it on time.',
+      where: { kind: 'job', name: 'Harbour Ferries' },
+    });
+    const kept = stories([WINTER]);
+    location.hash = '#/stories/s3';
+    show(kept.read);
+    const whole = page.getByRole('article', { name: 'The winter timetable' });
+    const said = whole.getByText('Has 3 of 4. A number would make it stronger.');
+    await expect.element(said).toBeVisible();
+    // The words and the bar beside them, which stay as the story changes.
+    const strength = said.element().parentElement;
+    const segments = () =>
+      [...(strength?.querySelectorAll('[data-state]') ?? [])].map((each) =>
+        each.getAttribute('data-state'),
+      );
+    expect(segments()).toEqual(['done', 'done', 'done', 'upcoming']);
+    // Under where it happened, its done segments in the page's own text colour.
+    const where = whole.getByText('Harbour Ferries').element().getBoundingClientRect();
+    expect(said.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(where.bottom);
+    const done = strength?.querySelector('[data-state="done"]');
+    const name = whole.getByRole('heading', { name: 'The winter timetable' }).element();
+    expect(done && getComputedStyle(done).backgroundColor).toBe(getComputedStyle(name).color);
+
+    // A figure they confirmed makes it whole.
+    kept.set([
+      { ...WINTER, facts: [{ id: 'f1', text: '12% fewer late sailings', confirmed: true }] },
+    ]);
+    await expect.element(whole.getByText('Has all 4.')).toBeVisible();
+    expect(segments()).toEqual(['done', 'done', 'done', 'done']);
   });
 
   it('keeps a way in as it was while a story is open over it', async () => {
