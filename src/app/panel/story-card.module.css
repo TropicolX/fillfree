@@ -1,20 +1,8 @@
 /* The story card's own parts (DESIGN 6), inside the "one for you" card: one step at a time, its
    prompt, its answers, and its ways out at the foot. */
 
-/* The title line: "One for you", and where the card is among its steps at its end, in the muted
+/* Where the card is among its steps, at the end of its title line before the menu, in the muted
    small type with figures that keep their width, as a step row's "1 left" is. */
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-3);
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.head > p {
-  margin: 0;
-}
-
 .count {
   margin: 0;
   color: var(--attention-caption);
@@ -67,9 +55,9 @@
   color: var(--panel-muted);
 }
 
-/* The card's ways out ("Skip", "I'll type it myself", "Don't ask me this kind again") on one row,
-   as links beside each other are elsewhere, wrapping where the card is narrow. Each is a whole
-   target tall, so a wrapped row needs no gap of its own. */
+/* A step's foot: its way on and "Skip" beside it, 16px apart as a button and its link are, or
+   "Skip" alone under the taps that answer it. Wrapped where the card is narrow; each is a whole
+   target tall, so the rows need no gap of their own. */
 .ways {
   display: flex;
   flex-wrap: wrap;

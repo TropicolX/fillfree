@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
@@ -68,11 +68,17 @@ export function StoryGaps({
   story,
   onGive,
   onDone,
+  lead,
+  skip,
 }: {
   story: StoryDraft;
   onGive: (next: StoryDraft) => void;
   /** Done with the gaps, with the story as it now is. */
   onDone: (story: StoryDraft) => void;
+  /** A question's way on, its only button: the primary pill, but inside another card. */
+  lead: 'primary' | 'secondary';
+  /** The card's "Skip", beside each question's way on, or under its taps. */
+  skip: ReactNode;
 }) {
   const asked = useId();
   const [asks] = useState(() => followUps(story.words ?? ''));
@@ -128,15 +134,18 @@ export function StoryGaps({
               onChange={setTyped}
               placeholder="For example, I redid the rota"
             />
-            <Button
-              variant="secondary"
-              onPress={() => {
-                const part = typed.trim();
-                next(part === '' ? undefined : { ...story, part });
-              }}
-            >
-              Next
-            </Button>
+            <div className={styles['ways']}>
+              <Button
+                variant={lead}
+                onPress={() => {
+                  const part = typed.trim();
+                  next(part === '' ? undefined : { ...story, part });
+                }}
+              >
+                Next
+              </Button>
+              {skip}
+            </div>
           </>
         )}
         {ask === 'ending' && (
@@ -151,6 +160,7 @@ export function StoryGaps({
                 next(ending === NOT_SURE ? undefined : { ...story, ending });
               }}
             />
+            <div className={styles['ways']}>{skip}</div>
           </>
         )}
         {ask === 'number' && unit === undefined && (
@@ -173,6 +183,7 @@ export function StoryGaps({
                 }
               }}
             />
+            <div className={styles['ways']}>{skip}</div>
           </>
         )}
         {ask === 'number' && unit !== undefined && (
@@ -186,15 +197,18 @@ export function StoryGaps({
               onChange={setTyped}
               placeholder={`For example, ${unit.example}`}
             />
-            <Button
-              variant="secondary"
-              onPress={() => {
-                const value = typed.trim();
-                next(value === '' ? undefined : { ...story, figure: unit.as(value) });
-              }}
-            >
-              Add it
-            </Button>
+            <div className={styles['ways']}>
+              <Button
+                variant={lead}
+                onPress={() => {
+                  const value = typed.trim();
+                  next(value === '' ? undefined : { ...story, figure: unit.as(value) });
+                }}
+              >
+                Add it
+              </Button>
+              {skip}
+            </div>
           </>
         )}
       </div>

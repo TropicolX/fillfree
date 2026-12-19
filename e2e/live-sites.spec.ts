@@ -4,7 +4,7 @@ import { API_SITES } from '../src/ai/sites';
 import { BOARD_APIS, expect, test } from './fixtures';
 import { connectLive, liveKey } from './live-ai';
 import { giveResume, putSetting, saveAnswers } from './onboarding-steps';
-import { cardIn, runStatus } from './sites';
+import { cardIn, runStatus, toItsOwnCard } from './sites';
 
 /*
  * Live checks on real postings: fillfree with a made-up person, beside a real
@@ -59,11 +59,7 @@ async function answerCards(panel: Page) {
   const card = cardIn(panel);
   for (let each = 0; each < 40 && (await nextCard(panel)); each += 1) {
     const question = (await card.getByRole('heading').first().textContent()) ?? '';
-    const typeIt = card.getByRole('button', { name: 'I’ll type it myself' });
-    if (await typeIt.isVisible()) {
-      await typeIt.click();
-      await expect(typeIt).toHaveCount(0);
-    }
+    await toItsOwnCard(panel);
     // Each card is drawn afresh, so its going is seen even where the next asks in the same words.
     const was = await card.elementHandle();
     const box = card.getByRole('textbox', { name: question });

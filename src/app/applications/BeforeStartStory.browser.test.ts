@@ -11,6 +11,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { BeforeStart, type StartAsking } from './BeforeStart';
 import type { CaptureAsked } from './start-questions';
+import { fromMenu, inMenu } from '../panel/more-menu.fixture';
 
 /*
  * The story cards asked before a made-up queue starts (DESIGN 7): the side panel's story card, inside
@@ -118,10 +119,10 @@ describe('the story cards asked before a queue starts', () => {
     await expect.element(step.getByText('Asked by Fleet Planner and Harbour Pilot.')).toBeVisible();
     // Under the step's own heading, not the panel's card title.
     await expect.element(page.getByText('One for you')).not.toBeInTheDocument();
-    await expect.element(button('Skip this question')).toBeVisible();
     await expect.element(button('Skip this step')).toBeVisible();
     await expect.element(button('Skip')).not.toBeInTheDocument();
-    await expect.element(button('Don’t ask me this kind again')).toBeVisible();
+    // Its rarer ways in the menu ending the question's line.
+    expect(await inMenu()).toEqual(['Skip this question', 'Don’t ask me this kind again']);
 
     await button('Something you shipped that broke').click();
     await button('Harbour Ferries').click();
@@ -149,7 +150,7 @@ describe('the story cards asked before a queue starts', () => {
     const { kept, step } = show([capture(FAILED, ['1']), capture(DISAGREED, ['2'])]);
     await button('Something you shipped that broke').click();
 
-    await button('Skip this question').click();
+    await fromMenu('Skip this question');
 
     const next = step.getByRole('heading', { level: 4 });
     await expect.element(next).toHaveTextContent(DISAGREED);
@@ -161,7 +162,7 @@ describe('the story cards asked before a queue starts', () => {
   it('asks no more story cards once they say not to ask this kind again', async () => {
     const { off, step } = show([capture(FAILED, ['1']), capture(DISAGREED, ['2'])]);
 
-    await button('Don’t ask me this kind again').click();
+    await fromMenu('Don’t ask me this kind again');
 
     await expect.element(step).not.toBeInTheDocument();
     expect(off).toEqual(['a-time-when']);

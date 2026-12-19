@@ -7,6 +7,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { SidePanel } from '../SidePanel';
 import { field, panel, settled } from './application-world';
+import { fromMenu } from './more-menu.fixture';
 
 /* The story card in the side panel, beside a made-up employer's form (SPEC 4.14). */
 
@@ -99,7 +100,7 @@ describe('the story card in the side panel', () => {
     await userEvent.click(page.getByRole('button', { name: 'Next' }));
     // It says nothing of their part, so the card asks: they leave it there.
     await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
+    await fromMenu('I’ll type it myself');
 
     await expect
       .element(page.getByText('Your story is in the box. Change it, or fill it in as it is.'))

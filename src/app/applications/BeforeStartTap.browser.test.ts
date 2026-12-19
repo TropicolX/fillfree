@@ -15,6 +15,7 @@ import type { KeptTapKind } from '../panel/seen';
 import { tapFacts } from '../panel/tap-facts';
 import { BeforeStart, type StartAsking } from './BeforeStart';
 import type { CaptureAsked } from './start-questions';
+import { fromMenu } from '../panel/more-menu.fixture';
 
 /*
  * The tap cards asked before a made-up queue starts (DESIGN 7): the side panel's tap card, inside
@@ -369,7 +370,7 @@ describe('the tap cards asked before a queue starts', () => {
       capture(WINTER, 'opinion', ['2']),
     ]);
 
-    await button('Don’t ask me this kind again').click();
+    await fromMenu('Don’t ask me this kind again');
 
     await expect.element(step.getByRole('heading', { level: 4 })).toHaveTextContent(WINTER);
     expect(off).toEqual(['how-you-work']);

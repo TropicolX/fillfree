@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useGrow } from '../../ui/grow';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
+import { MoreMenu } from '../../ui/components/Menu';
 import { Pills } from '../../ui/components/Pills';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
@@ -37,8 +38,10 @@ const EXAMPLE =
  * The story card (SPEC 4.14; DESIGN 6), for a "time when" question the person has no story for:
  * a spark to think of a moment, where it was, what happened, in their own words, and what the
  * story's missing, found in code. Every step can be skipped, and what they gave is kept as they
- * go (`onKeep`), so leaving half way still helps the next draft. "I'll type it myself" leaves at
- * any step, keeping what it was given, for the question's own card to ask it.
+ * go (`onKeep`), so leaving half way still helps the next draft. Each step ends in its way on and
+ * "Skip"; "I'll type it myself", which leaves at any step, keeping what it was given, for the
+ * question's own card to ask it, and "Don't ask me this kind again" are in the menu that ends its
+ * title line (DESIGN 7, "One way past a capture card").
  */
 export function StoryCard({
   question,
@@ -90,8 +93,9 @@ export function StoryCard({
   speech?: Speech | undefined;
   /**
    * Where it's drawn inside another card, as on the queue's step before it starts (DESIGN 7): that
-   * card's heading for the question in place of its own, and the words of `onType`'s way out. Its
-   * Skip reads "Skip this step" there, so it isn't taken for that card's "Skip this question".
+   * card's heading for the question in place of its own, its menu at the end of it, and the words
+   * of `onType`'s way out. Its Skip reads "Skip this step" there, so it isn't taken for that
+   * card's "Skip this question".
    * Done, it's drawn no more: what comes next takes its place.
    */
   inside?: { heading: ReactNode; leave: string };
@@ -151,17 +155,54 @@ export function StoryCard({
     onClose(kept(next));
   };
 
+  /**
+   * "I'll type it myself": what it was given is kept, with a name not yet answered said as
+   * "someone", as Skip has it. What's typed and not yet sent with "Next" is kept too, as it's what
+   * they'd go on to type, and with no one asked who's who, every name in it that an AI would hear
+   * is "someone".
+   */
+  const typeIt = () => {
+    const said = words.trim();
+    if (step === 'tell' && who !== undefined) keep(someone(latest.current, who));
+    else if (step === 'tell' && said !== '') {
+      const next = { ...latest.current, words: said };
+      keep(someone(next, hear === undefined ? [] : unplaced([said], known, next.people)));
+    }
+    setStep('closed');
+    onType?.();
+  };
+
+  // The rarer ways past the question, kept out of the step's own foot.
+  const rarer = [
+    ...(onType === undefined
+      ? []
+      : [{ id: 'type', label: inside?.leave ?? 'I’ll type it myself' }]),
+    ...(onNotAsked === undefined ? [] : [{ id: 'not', label: 'Don’t ask me this kind again' }]),
+  ];
+  const menu = rarer.length > 0 && (
+    <MoreMenu
+      label="More for this question"
+      items={rarer}
+      onAction={(id) => {
+        if (id === 'type') typeIt();
+        else onNotAsked?.();
+      }}
+    />
+  );
+
   // As the question's own card has them (AskCard), so the panel's headings and the question's
   // lines stay as they were when one card takes the other's place. Its title line ends with where
   // it is among its steps, as a step row ends with what's left in it: one count on the card, never
-  // a second bar under the form's (DESIGN 7, "The panel's working views are calm").
-  const heading = (count?: string) => (
+  // a second bar under the form's (DESIGN 7, "The panel's working views are calm"), and then
+  // `end`, the menu.
+  const heading = (count?: string, end?: ReactNode) => (
     <>
-      <div className={styles['head']}>
+      <div className={card['head']}>
         <p id={title} className={card['title']}>
           One for you
         </p>
         {count !== undefined && <p className={styles['count']}>{count}</p>}
+        {end}
       </div>
       <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
         {question}
@@ -184,6 +225,23 @@ export function StoryCard({
   }
 
   const count = stepCount(step, steps);
+  // A step's way on, where it's its only button, is the primary pill, but inside another card.
+  const lead = inside === undefined ? 'primary' : 'secondary';
+  // Passes the step it's on: beside the step's way on, or under its taps.
+  const skip = (
+    <Button
+      variant="link"
+      onPress={() => {
+        // Who's who skipped: each name not yet answered is said as "someone".
+        if (step === 'tell' && who !== undefined) {
+          setWho(undefined);
+          onward(someone(latest.current, who));
+        } else onward(story);
+      }}
+    >
+      {inside === undefined ? 'Skip' : 'Skip this step'}
+    </Button>
+  );
   const Frame = inside === undefined ? 'section' : 'div';
   return (
     <Frame
@@ -191,13 +249,16 @@ export function StoryCard({
         ? { className: card['card'], 'aria-labelledby': `${title} ${asked}` }
         : { className: styles['inside'] })}
     >
-      {/* Inside another card, as on the queue's step, there's no title line: the count is its
-          own line under the question. */}
+      {/* Inside another card, as on the queue's step, there's no title line: the menu ends the
+          question's line, and the count is its own line under it. */}
       {inside === undefined ? (
-        heading(count)
+        heading(count, menu)
       ) : (
         <>
-          {inside.heading}
+          <div className={card['head']}>
+            {inside.heading}
+            {menu}
+          </div>
           <p className={styles['count']}>{count}</p>
         </>
       )}
@@ -218,6 +279,7 @@ export function StoryCard({
                 onward(spark === undefined ? story : { ...story, spark });
               }}
             />
+            <div className={styles['ways']}>{skip}</div>
           </>
         )}
         {step === 'where' && (
@@ -233,6 +295,7 @@ export function StoryCard({
                 onward(where === undefined ? story : { ...story, where });
               }}
             />
+            <div className={styles['ways']}>{skip}</div>
           </>
         )}
         {step === 'tell' && who !== undefined && (
@@ -244,6 +307,7 @@ export function StoryCard({
               setWho(undefined);
               onward(next);
             }}
+            skip={skip}
           />
         )}
         {step === 'tell' && who === undefined && (
@@ -278,74 +342,46 @@ export function StoryCard({
                 setWords(event.target.value);
               }}
             />
-            <Button
-              variant="secondary"
-              onPress={() => {
-                const said = words.trim();
-                const next = said === '' ? story : { ...story, words: said };
-                // Who the people in it are, before their AI hears it: none asked with no AI.
-                const asks = hear === undefined ? [] : unplaced([said], known, next.people);
-                if (asks.length === 0) onward(next);
-                else {
-                  // Past the second, a name nothing marks as someone's is said as "someone".
-                  keep(
-                    someone(
-                      next,
-                      asks.slice(MOST_ASKED).filter(({ sure }) => !sure),
-                    ),
-                  );
-                  setWho(asks.slice(0, MOST_ASKED));
-                }
-              }}
-            >
-              Next
-            </Button>
+            {/* "Next" is the microphone's secondary, as voice comes first here. */}
+            <div className={styles['ways']}>
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  const said = words.trim();
+                  const next = said === '' ? story : { ...story, words: said };
+                  // Who the people in it are, before their AI hears it: none asked with no AI.
+                  const asks = hear === undefined ? [] : unplaced([said], known, next.people);
+                  if (asks.length === 0) onward(next);
+                  else {
+                    // Past the second, a name nothing marks as someone's is said as "someone".
+                    keep(
+                      someone(
+                        next,
+                        asks.slice(MOST_ASKED).filter(({ sure }) => !sure),
+                      ),
+                    );
+                    setWho(asks.slice(0, MOST_ASKED));
+                  }
+                }}
+              >
+                Next
+              </Button>
+              {skip}
+            </div>
           </>
         )}
-        {step === 'gaps' && <StoryGaps story={story} onGive={keep} onDone={onward} />}
+        {step === 'gaps' && (
+          <StoryGaps story={story} onGive={keep} onDone={onward} lead={lead} skip={skip} />
+        )}
         {step === 'check' && hear !== undefined && (
-          <StoryCheck words={storyFields(story).words} hear={hear} story={story} onDone={onward} />
-        )}
-      </div>
-      {/* Its ways out on one row, wrapping where the card is narrow: each a link, so the row stays
-          quiet under the step's own answers. */}
-      <div className={styles['ways']}>
-        <Button
-          variant="link"
-          onPress={() => {
-            // Who's who skipped: each name not yet answered is said as "someone".
-            if (step === 'tell' && who !== undefined) {
-              setWho(undefined);
-              onward(someone(latest.current, who));
-            } else onward(story);
-          }}
-        >
-          {inside === undefined ? 'Skip' : 'Skip this step'}
-        </Button>
-        {onType !== undefined && (
-          <Button
-            variant="link"
-            onPress={() => {
-              // A name not yet answered is said as "someone", as Skip has it. What's typed and not
-              // yet sent with "Next" is kept too, as it's what they'd go on to type, and with no
-              // one asked who's who, every name in it that an AI would hear is "someone".
-              const said = words.trim();
-              if (step === 'tell' && who !== undefined) keep(someone(latest.current, who));
-              else if (step === 'tell' && said !== '') {
-                const next = { ...latest.current, words: said };
-                keep(someone(next, hear === undefined ? [] : unplaced([said], known, next.people)));
-              }
-              setStep('closed');
-              onType();
-            }}
-          >
-            {inside?.leave ?? 'I’ll type it myself'}
-          </Button>
-        )}
-        {onNotAsked !== undefined && (
-          <Button variant="link" onPress={onNotAsked}>
-            Don’t ask me this kind again
-          </Button>
+          <StoryCheck
+            words={storyFields(story).words}
+            hear={hear}
+            story={story}
+            onDone={onward}
+            lead={lead}
+            skip={skip}
+          />
         )}
       </div>
     </Frame>
