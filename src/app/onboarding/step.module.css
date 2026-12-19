@@ -8,15 +8,18 @@
   color: var(--panel-text);
 }
 
+/* The step's column, as tall as what it holds, its margins taking the room above and below it:
+   a step shorter than the window sits in its middle, between the bar and the footer, and a
+   taller one starts under the bar (DESIGN 7, "Onboarding's pages use the window"). `useSettle`
+   holds its top as something opens on it. */
 .column {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: var(--space-7);
   box-sizing: border-box;
   width: 100%;
   max-width: var(--step-column);
-  margin: 0 auto;
+  margin: auto;
   padding: var(--space-12) var(--space-10) var(--space-8);
 }
 

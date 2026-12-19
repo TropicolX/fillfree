@@ -26,6 +26,16 @@ const segments = (page: Page) =>
     .locator('[data-state]')
     .evaluateAll((all) => all.map((segment) => segment.getAttribute('data-state')));
 
+/** The room above a step, under the bar, and below it, over its footer or the page's foot. */
+const roomOf = (page: Page) =>
+  page.getByRole('main').evaluate((main) => {
+    const { top, bottom } = main.getBoundingClientRect();
+    const bar = main.parentElement?.querySelector(':scope > header')?.getBoundingClientRect();
+    const footer = main.parentElement?.querySelector(':scope > footer')?.getBoundingClientRect();
+    const foot = footer?.top ?? document.documentElement.scrollHeight - scrollY;
+    return { above: top - (bar?.bottom ?? 0), below: foot - bottom };
+  });
+
 test('screens 2 to 8 share the bar, with the logo and the step in words, and the welcome and “you’re set” have none', async ({
   page,
   extensionId,
@@ -113,7 +123,7 @@ test('keeps where the person is in one place on every step', async ({ page, exte
   }
 });
 
-test('names each step once, in the bar, with its headline in the same place on every step', async ({
+test('names each step once, in the bar, and sits it in the middle of the room under it', async ({
   page,
   extensionId,
 }) => {
@@ -125,16 +135,20 @@ test('names each step once, in the bar, with its headline in the same place on e
     ['pin', 'Pin it'],
     ['practice', 'Practice run'],
   ] as const;
-  const tops: (number | undefined)[] = [];
+  const rooms: { step: string; above: number; below: number }[] = [];
   for (const [step, name] of steps) {
     await at(page, extensionId, step);
     await expect(page.getByRole('banner')).toContainText(name);
     await expect(page.getByRole('main').getByText(name, { exact: true })).toHaveCount(0);
     // Where it ends up, not where it is as the step rises in.
     await settled(page);
-    tops.push((await page.getByRole('heading', { level: 1 }).boundingBox())?.y);
+    rooms.push({ step, ...(await roomOf(page)) });
   }
-  expect(new Set(tops).size).toBe(1);
+  // A step shorter than the room sits in its middle, and a taller one starts under the bar, its
+  // headline where every other tall step's is.
+  expect(rooms.filter(({ above, below }) => Math.abs(above - below) > 1)).toEqual([]);
+  // In this window the profile, with nothing read, is the one shorter than the room.
+  expect(rooms.filter(({ above }) => above > 1).map(({ step }) => step)).toEqual(['profile']);
 });
 
 test('skip setup lands on the dashboard, whose short list leads back to each step left', async ({

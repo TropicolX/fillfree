@@ -1,14 +1,16 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useSettle } from './settle';
 import styles from './step.module.css';
 
 /**
  * One onboarding step's page (SPEC 4.1, built to the onboarding reference): the canvas, one column,
- * the step's title and lead, then what the step asks. The bar above names the step, so the page
- * doesn't name it again. Focus moves to the title when the step shows, so the keyboard starts there
- * and screen readers announce the step. Something can sit beside the step, as the side panel does
- * on the practice run: to the right of the title and what follows it on a wide window, level with
- * the title's highlighter, under the title on a narrow one, and next after the title for the
- * keyboard either way.
+ * the step's title and lead, then what the step asks; in the window's middle where it's shorter
+ * than the window, and never moving under the person (`useSettle`). The bar above names the step,
+ * so the page doesn't name it again. Focus moves to the title when the step shows, so the keyboard
+ * starts there and screen readers announce the step. Something can sit beside the step, as the
+ * side panel does on the practice run: to the right of the title and what follows it on a wide
+ * window, level with the title's highlighter, under the title on a narrow one, and next after the
+ * title for the keyboard either way.
  */
 export function StepPage({
   bar,
@@ -45,13 +47,19 @@ export function StepPage({
   children: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const column = useRef<HTMLElement>(null);
+  useSettle(column);
   useEffect(() => {
     heading.current?.focus();
   }, []);
   return (
     <div className={styles['page']}>
       {bar}
-      <main className={styles['column']} data-aside={aside === undefined ? undefined : asideAs}>
+      <main
+        ref={column}
+        className={styles['column']}
+        data-aside={aside === undefined ? undefined : asideAs}
+      >
         <div className={styles['intro']} data-beside={beside === undefined ? undefined : ''}>
           <h1 ref={heading} tabIndex={-1} className={styles['title']}>
             {title}
