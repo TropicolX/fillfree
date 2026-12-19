@@ -111,6 +111,12 @@ export interface PanelServices {
    * under "Let fillfree apply". Left out, or failing, it's the default, "Review before submit".
    */
   agentMode?: () => Promise<Mode>;
+  /**
+   * Whether they've had fillfree fill a form, or its agent apply, before (DESIGN 7, "What goes
+   * in, folded once they've filled a form"), and the way to say they have, as a fill starts. Left
+   * out, or failing, every row of "What goes in" shows.
+   */
+  filled?: { before: () => Promise<boolean>; now: () => Promise<void> };
   /** The form in one frame of a tab, for a run. */
   formIn: (tabId: number, frame: string) => FormPage;
   /** Loads a tab again. */
@@ -497,6 +503,8 @@ export type Seen =
       told: ToldHere | null;
       /** The agent's mode as the person chose it when the page was looked at (SPEC 4.9). */
       agentMode: Mode;
+      /** Whether they'd had fillfree fill a form, or apply, before the page was looked at. */
+      filledBefore: boolean;
       /** The job's fit score against the profile in use, where its posting gives one. */
       fit?: number;
       /**

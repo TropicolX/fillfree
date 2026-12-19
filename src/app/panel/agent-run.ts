@@ -63,6 +63,11 @@ export interface AgentServices {
   totals?: Pick<Totals, 'count'>;
   /** The site the application is on, as a report names it: another site where it isn't known. */
   site?: SiteName;
+  /**
+   * Says they've had fillfree fill a form, as a run that works on the page does
+   * (`filledBefore`).
+   */
+  filled?: () => Promise<void>;
   now?: () => Date;
 }
 
@@ -248,6 +253,7 @@ export function agentRun(
         worked = true;
         // One that goes on from a step the person approved in review is the same fill.
         if (approved === undefined) void services.totals?.count(`fills started: ${site}`);
+        void services.filled?.().catch(() => undefined);
         set({ is: 'working', lines, planted });
         const { ending } = await runAgent({
           goal,

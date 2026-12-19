@@ -21,6 +21,10 @@ const SAVED: Answers = {
   resume: RESUME,
 };
 
+/** A row code fills from the profile, sure of it. */
+const profile = (id: string, asked: string, value: string) =>
+  ({ id, asked, value, from: 'profile', sure: true }) as const;
+
 describe('what a run will put in', () => {
   it('lists each field code fills, in the form’s order, by the form’s question and the value', () => {
     const fields = [
@@ -31,10 +35,17 @@ describe('what a run will put in', () => {
     ];
 
     expect(proposedOf(plan(fields, SAVED), SAVED)).toEqual([
-      { id: 'e1', asked: 'First name', value: 'Linnea', from: 'profile', sure: true },
-      { id: 'e3', asked: 'Email', value: 'linnea.h@example.com', from: 'profile', sure: true },
+      { ...profile('e1', 'First name', 'Linnea'), topic: 'first-name' },
+      { ...profile('e3', 'Email', 'linnea.h@example.com'), topic: 'email' },
       // A saved answer, as the choice of the form's own that says it.
-      { id: 'e4', asked: SPONSORSHIP, value: 'No', from: 'saved', sure: true },
+      {
+        id: 'e4',
+        asked: SPONSORSHIP,
+        value: 'No',
+        from: 'saved',
+        sure: true,
+        topic: 'visa-sponsorship',
+      },
     ]);
   });
 
@@ -76,7 +87,7 @@ describe('what a run will put in', () => {
     );
 
     expect(proposedOf(steps, answers)).toEqual([
-      { id: 'e1', asked: 'First name', value: 'Linnea', from: 'profile', sure: false },
+      { ...profile('e1', 'First name', 'Linnea'), sure: false, topic: 'first-name' },
     ]);
   });
 

@@ -207,6 +207,8 @@ export interface World {
   toldAsked: [string, string][];
   /** How far the agent goes by itself, as Settings has it; or a failed read. */
   agentMode: Mode | 'fails';
+  /** Whether they've had fillfree fill a form before, as Settings has it; or a failed read. */
+  filledBefore: boolean | 'fails';
   /** Where a test holds a choice's keeping back: how to let each go, in the order they were made. */
   noAiKeepHeld: (() => void)[] | null;
   /** Where a test holds the reads back: how to let each go, in the order they were asked. */

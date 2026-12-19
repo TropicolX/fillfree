@@ -95,6 +95,7 @@ export function createApplication({
   whyAt,
   told,
   agentMode,
+  filled,
   stories,
   taps,
   turnOffKind,
@@ -359,7 +360,7 @@ export function createApplication({
       return !busy();
     };
     try {
-      const [beside, answered, earlier, theirAi, mode] = await Promise.all([
+      const [beside, answered, earlier, theirAi, mode, before] = await Promise.all([
         // When this look began, said with its reads: one a newer look overtakes may read the
         // page after it, and the page's script then knows to keep measuring from the newer.
         look(now().getTime(), (tabId, page) => askedPages.has(`${String(tabId)} ${page}`)),
@@ -370,6 +371,8 @@ export function createApplication({
         stories?.asking().catch(() => undefined),
         // As Settings has it now, so a mode changed there is said at the next look.
         agentMode?.().catch(() => undefined),
+        // Whether they've filled a form before: unknown is no, and every row shows.
+        filled?.before().catch(() => false),
       ]);
       if (!wanted()) return;
       if (beside.is !== 'application') {
@@ -581,6 +584,7 @@ export function createApplication({
         noAi: here,
         told: toldHere,
         agentMode: mode ?? DEFAULT_POLICY.mode,
+        filledBefore: before ?? false,
         ...(fit === undefined ? {} : { fit }),
         ...(name === undefined ? {} : { company: name }),
         changing: null,
@@ -639,6 +643,7 @@ export function createApplication({
     // Counted by its site, as a report names it: one whose address isn't known is another site.
     const site = seen.site ?? 'another site';
     void totals?.count(`fills started: ${site}`);
+    void filled?.now().catch(() => undefined);
     // What's filled on this visit already, by an earlier run stopped part way, say: not this run's.
     const earlier = seen.filled.length;
     inRun = true;

@@ -85,6 +85,7 @@ export interface AgentDeps {
   /** The day's totals, and the site the application is on, for its runs' counts (`AgentServices`). */
   totals?: AgentServices['totals'];
   site?: AgentServices['site'];
+  filled?: AgentServices['filled'];
   /** Where the job at an address is posted, as the panel's fill asks it (`Driving.whereIs`). */
   whereIs?: (address: string) => Promise<readonly string[] | undefined>;
   /** The company the application at an address is for, and whose names count (`Driving`). */
@@ -141,6 +142,7 @@ export function agentServices({
   startsAt,
   totals,
   site,
+  filled,
 }: AgentDeps): PanelServices {
   // Where the form was last found, so the ring is asked of the frame the IDs are from, and
   // "Show me" is sent there.
@@ -245,6 +247,7 @@ export function agentServices({
     mayUse,
     ...(totals === undefined ? {} : { totals }),
     ...(site === undefined ? {} : { site }),
+    ...(filled === undefined ? {} : { filled }),
     ...(policy === undefined ? {} : { policy }),
     ...(noAi === undefined
       ? {}

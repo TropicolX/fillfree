@@ -64,7 +64,14 @@ describe('the jobs and schools a run adds, before “Fill it”', () => {
     const fields = [field('e1', 'Email')];
 
     expect(proposedOf(plan(fields, answers), answers, ADDS)).toEqual([
-      { id: 'e1', asked: 'Email', value: 'linnea.h@example.com', from: 'profile', sure: true },
+      {
+        id: 'e1',
+        asked: 'Email',
+        value: 'linnea.h@example.com',
+        from: 'profile',
+        sure: true,
+        topic: 'email',
+      },
       {
         id: 'e9:0',
         asked: 'Work Experience',
