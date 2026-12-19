@@ -596,8 +596,8 @@ describe('a job’s cover letter as it prints', () => {
     expect([saved.getPageCount(), saved.getTitle()]).toEqual([1, TITLE]);
   });
 
-  it('sits beside the letter as it’s written from 1440px, and under it below', async () => {
-    await page.viewport(1_440, 900);
+  it('sits beside the letter as it’s written from 1280px, and under it below', async () => {
+    await page.viewport(1_280, 900);
     const box = (element: Element) => element.getBoundingClientRect();
     try {
       await show({ kept: WRITTEN });
@@ -609,11 +609,12 @@ describe('a job’s cover letter as it prints', () => {
       expect(box(title.element()).top).toBeLessThan(box(part('Date').element()).top);
       const printed = box(sheets().element());
       expect(printed.left).toBeGreaterThan(box(part('Paragraph 1').element()).right);
-      expect(printed.width).toBeGreaterThan(540);
+      // The sheet takes what's left beside the letter at its measure to write in.
+      expect(printed.width).toBeGreaterThan(380);
       expect(box(part('Paragraph 1').element()).width).toBeGreaterThan(400);
 
-      // Under 1440px, after it.
-      await page.viewport(1_439, 900);
+      // Under 1280px, after it.
+      await page.viewport(1_279, 900);
       await expect
         .poll(() => box(sheets().element()).top)
         .toBeGreaterThan(box(part('Your name').element()).bottom);
