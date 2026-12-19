@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ApplicationRecord } from '../../tracker/record';
-import { type Card, cardOf, columnsOf, interviewWords, sinceWords, stepNote } from './board';
+import {
+  type Card,
+  cardOf,
+  columnsOf,
+  interviewWords,
+  sentByJob,
+  sinceWords,
+  stepNote,
+} from './board';
 
 /* The tracker's board, with made-up applications. */
 
@@ -25,6 +33,11 @@ const card = (id: string, stage: Card['stage'], came: number): Card => ({
 });
 
 describe('an application’s card', () => {
+  it('keeps the feed’s job it was kept from, where there’s one', () => {
+    expect(cardOf(record({ jobId: 'j1' }))).toMatchObject({ jobId: 'j1' });
+    expect(cardOf(record())).not.toHaveProperty('jobId');
+  });
+
   it('names the job and its company where the feed has the job', () => {
     const job = { title: 'Fleet Planner', company: ' Northwind Freight ' };
     expect(cardOf(record({ company: 'Northwind' }), job)).toMatchObject({
@@ -156,5 +169,33 @@ describe('the board’s columns', () => {
     expect(columns[1]?.cards.map(({ id }) => id)).toEqual(['c', 'd', 'a']);
     expect(columns[2]?.cards.map(({ id }) => id)).toEqual(['b']);
     expect(columns[0]?.cards).toEqual([]);
+  });
+});
+
+describe('a feed job’s application that has gone', () => {
+  const of = (id: string, stage: Card['stage'], came: number, jobId?: string): Card => ({
+    ...card(id, stage, came),
+    ...(jobId === undefined ? {} : { jobId }),
+  });
+
+  it('is each job’s application past Saved, the one that came to its stage last', () => {
+    const sent = sentByJob([
+      of('a', 'applied', 1, 'j1'),
+      of('b', 'interviewing', 5, 'j1'),
+      of('c', 'rejected', 3, 'j1'),
+      of('d', 'withdrawn', 2, 'j2'),
+    ]);
+    expect([...sent].map(([job, { id }]) => [job, id])).toEqual([
+      ['j1', 'b'],
+      ['j2', 'd'],
+    ]);
+  });
+
+  it('leaves out a job only saved, and an application with no job', () => {
+    expect(sentByJob([of('a', 'saved', 9, 'j1'), of('b', 'applied', 1)]).size).toBe(0);
+    // Kept a second time, only saved, the one sent still stands for the job.
+    expect(sentByJob([of('a', 'saved', 9, 'j1'), of('b', 'applied', 1, 'j1')]).get('j1')?.id).toBe(
+      'b',
+    );
   });
 });

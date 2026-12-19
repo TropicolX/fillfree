@@ -8,6 +8,7 @@ import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
+import type { Card } from '../applications/board';
 import { postingText } from '../../research/ai-hooks';
 import { ButtonLink } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
@@ -24,6 +25,7 @@ import styles from './feed.module.css';
 import { payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
 import { QueueAction } from './QueueAction';
+import { SentAction } from './SentAction';
 import { LetterWayIn } from './LetterWayIn';
 import { TailoringWayIn } from './TailoringWayIn';
 import { DOT } from '../../lib/text';
@@ -67,6 +69,7 @@ export function JobDetail({
   heading,
   find,
   queued,
+  sent,
   add,
   atCompany,
   addressOf,
@@ -100,6 +103,8 @@ export function JobDetail({
   heading: Ref<HTMLHeadingElement>;
   find: (job: Job) => Promise<unknown>;
   queued: QueueItem['state'] | undefined;
+  /** Its application, where it's gone: then where it stands takes the ways' place. */
+  sent?: Pick<Card, 'id' | 'stage'> | undefined;
   add: (job: Job) => Promise<unknown>;
   /** The feed's other jobs at its company, newest first: none beside the list, which has them. */
   atCompany: readonly Job[];
@@ -185,8 +190,14 @@ export function JobDetail({
               {score !== undefined && <FitScore score={score} strong={score >= STRONG_FIT} />}
             </header>
             <div className={styles['detailActions']}>
-              <ApplyAction job={job} find={find} look="detail" />
-              <QueueAction job={job} queued={queued} add={add} look="detail" />
+              {sent === undefined ? (
+                <>
+                  <ApplyAction job={job} find={find} look="detail" />
+                  <QueueAction job={job} queued={queued} add={add} look="detail" />
+                </>
+              ) : (
+                <SentAction sent={sent} title={job.title} look="detail" />
+              )}
             </div>
             {fit === undefined ? (
               <div className={styles['fitState']}>

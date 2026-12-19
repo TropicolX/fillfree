@@ -45,6 +45,7 @@ import { SaveSearch } from './SaveSearch';
 import { jobsAddress, useJobsAddress } from './search-address';
 import { SearchBar } from './SearchBar';
 import { isWide, useWide } from './wide';
+import { useSent } from './use-sent';
 import { useWeek } from './use-week';
 import { atCompanyOf } from './at-company';
 import type { Card } from '../applications/board';
@@ -130,7 +131,7 @@ export interface FeedServices {
   homeCountry?: (() => Promise<string | undefined>) | undefined;
   /** The employers whose boards the feed reads, for what an empty page says it reads. */
   employers?: (() => Promise<readonly Employer[]>) | undefined;
-  /** Every application as its card, for the week the head counts. */
+  /** Every application as its card, for the week the head counts and where each job stands. */
   board?: Live<readonly Card[] | 'unread' | undefined> | undefined;
   /** The weekly goal, read for the week's bar; it's set on the Applications page. */
   weeklyGoal?: GoalServices | undefined;
@@ -190,6 +191,7 @@ export function JobsPage({
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
+  const sent = useSent(board);
   const { search, order, setSearch, setOrder } = useJobsAddress();
   const searching = isSet(search);
   const all = shown.is === 'shown' ? shown.jobs : NONE;
@@ -391,6 +393,7 @@ export function JobsPage({
       heading={named}
       find={find}
       queued={inQueue.get(id)}
+      sent={sent.get(id)}
       add={addToQueue}
       atCompany={atCompany}
       addressOf={addressOf}
@@ -514,6 +517,7 @@ export function JobsPage({
                 onFocused={returned}
                 find={find}
                 queued={inQueue}
+                sent={sent}
                 add={addToQueue}
               />
             )}

@@ -84,3 +84,52 @@ test('a job opens from its title in the list’s place with its posting, keeps i
   await expect(rows).toHaveCount(2);
   await expect(page.getByRole('textbox', { name: 'Role or company' })).toHaveValue('pilot');
 });
+
+test('a job whose application has gone says where it stands in place of its ways, and opens the application', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', job(2, 'Harbour Pilot'));
+  await putRecord(page, 'fillfree', 'jobs', job(1, 'Deck Officer'));
+  // Sent from the job, and moved on since; the other only saved.
+  for (const [id, jobId, stage] of [
+    ['record-1', 'job-2', 'screening'],
+    ['record-2', 'job-1', 'saved'],
+  ] as const) {
+    await putRecord(page, 'fillfree', 'records', {
+      id,
+      createdAt: Date.now() - 4 * DAY,
+      updatedAt: Date.now() - DAY,
+      address: `https://jobs.lever.co/practice-studio/${jobId}/apply`,
+      title: 'Harbour Pilot',
+      jobId,
+      stage,
+      ...(stage === 'saved' ? {} : { sentAt: Date.now() - 4 * DAY }),
+      moves: stage === 'saved' ? [] : [{ to: stage, at: Date.now() - DAY }],
+      by: 'panel',
+      documents: [],
+      answers: [],
+      notes: '',
+      steps: [],
+      contacts: [],
+    });
+  }
+  await page.reload();
+  const rows = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
+  const sent = rows.filter({ hasText: 'Harbour Pilot' });
+  await expect(sent).toContainText('In your applications, at Screening');
+  await sent.hover();
+  await expect(sent.getByRole('link', { name: /^Apply/u })).toHaveCount(0);
+  await expect(sent.getByRole('button', { name: /^Add to queue/u })).toHaveCount(0);
+  await expect(
+    rows.filter({ hasText: 'Deck Officer' }).getByRole('link', { name: /^Apply/u }),
+  ).toBeVisible();
+
+  await sent.getByRole('link', { name: 'Harbour Pilot', exact: true }).click();
+  const detail = page.getByRole('article', { name: 'Harbour Pilot' });
+  await expect(detail).toContainText('In your applications, at Screening');
+  await detail.getByRole('link', { name: 'Open it: Harbour Pilot' }).click();
+  await expect(page).toHaveURL(/#\/applications\/record-1$/u);
+  await expect(page.getByRole('article', { name: 'Harbour Pilot' })).toContainText('Screening');
+});

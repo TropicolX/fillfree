@@ -1,0 +1,41 @@
+import { ButtonLink } from '../../ui/components/Button';
+import { type Card, STAGE_NAMES } from '../applications/board';
+import { hrefOf } from '../router';
+import styles from './feed.module.css';
+
+/*
+ * A job whose application has gone, in the place of its ways (DESIGN 7, "A job already sent"):
+ * where it stands, "In your applications, at Interviewing", as the panel says it of a kept job, and
+ * "Open it", to the application. Never "Apply" or "Add to queue" again: it's been sent, and the
+ * queue would send it twice. In a row, in the muted small type, as "In your queue" is; on the job's
+ * detail, where it's the page's way on, in the body type and the text's colour.
+ */
+export function SentAction({
+  sent,
+  title,
+  look = 'row',
+}: {
+  sent: Pick<Card, 'id' | 'stage'>;
+  /** The job's title, that its "Open it" is told from the others' by. */
+  title: string;
+  look?: 'row' | 'detail';
+}) {
+  return (
+    <p
+      className={
+        look === 'detail' ? `${styles['sent'] ?? ''} ${styles['sentDetail'] ?? ''}` : styles['sent']
+      }
+    >
+      In your applications, at {STAGE_NAMES[sent.stage]}
+      {/* Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3). */}
+      <ButtonLink
+        variant="link"
+        inLine
+        href={hrefOf('applications', sent.id)}
+        aria-label={`Open it: ${title}`}
+      >
+        Open it
+      </ButtonLink>
+    </p>
+  );
+}

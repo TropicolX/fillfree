@@ -3,11 +3,13 @@ import { foundOnName } from '../../feed/names';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
+import type { Card } from '../applications/board';
 import { FitScore } from '../../ui/components/Progress';
 import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import type { FitScores } from './fit-scores';
 import { QueueAction } from './QueueAction';
+import { SentAction } from './SentAction';
 import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
 import { useWindowed } from './window';
@@ -88,6 +90,7 @@ export function FeedList({
   readAt,
   find,
   queued,
+  sent,
   add,
   scores,
   fitColumn = false,
@@ -117,6 +120,8 @@ export function FeedList({
   find: (job: Job) => Promise<unknown>;
   /** Where each job's application stands in the queue, by the job's ID, if it's there. */
   queued: ReadonlyMap<string, QueueItem['state']>;
+  /** Each job's application that has gone, by the job's ID: where it stands takes the ways' place. */
+  sent: ReadonlyMap<string, Pick<Card, 'id' | 'stage'>>;
   /** Adds a job's application to the end of the queue. */
   add: (job: Job) => Promise<unknown>;
 }) {
@@ -150,6 +155,7 @@ export function FeedList({
       {jobs.slice(from, to).map((job, at) => {
         const index = from + at;
         const score = scores?.of(job.id);
+        const gone = sent.get(job.id);
         return (
           <li
             key={job.id}
@@ -199,8 +205,14 @@ export function FeedList({
             </div>
             <Figures job={job} readAt={readAt} />
             <div className={styles['ways']}>
-              <QueueAction job={job} queued={queued.get(job.id)} add={add} />
-              <ApplyAction job={job} find={find} />
+              {gone === undefined ? (
+                <>
+                  <QueueAction job={job} queued={queued.get(job.id)} add={add} />
+                  <ApplyAction job={job} find={find} />
+                </>
+              ) : (
+                <SentAction sent={gone} title={job.title} />
+              )}
             </div>
           </li>
         );
