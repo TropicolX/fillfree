@@ -21,7 +21,10 @@
   height: var(--step-marker);
   border: var(--border-control) solid var(--input-border);
   background: var(--panel);
-  transition: transform var(--duration-quick) var(--ease-out);
+  transition:
+    transform var(--duration-quick) var(--ease-out),
+    background-color var(--duration-quick) var(--ease-out),
+    border-color var(--duration-quick) var(--ease-out);
 }
 
 .box {
@@ -32,11 +35,15 @@
   border-radius: var(--radius-pill);
 }
 
+/* The check, measured as one length along its stroke (`pathLength`), so it can be drawn: hidden
+   past its end while the box is off. */
 .check {
   width: var(--icon-check);
   height: var(--icon-check);
   fill: none;
   stroke: var(--on-done);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
   opacity: 0;
 }
 
@@ -85,6 +92,14 @@
 .choice[data-selected] .check,
 .choice[data-selected] .dot::after {
   opacity: 1;
+}
+
+/* Ticked, the check draws from its short arm to its long one as the fill lands. A box ticked as
+   its page opens has nothing to move from, so it's drawn whole; an untick clears at once, as the
+   draw is only on the way in. */
+.choice[data-selected] .check {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--moment-tick) var(--ease-out) var(--duration-quick);
 }
 
 .choice[data-selected] .track {

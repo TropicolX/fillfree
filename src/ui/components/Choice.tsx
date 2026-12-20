@@ -38,7 +38,12 @@ export function Checkbox({
       <CheckboxButton className={`${styles['choice'] ?? ''} ${long ? (styles['long'] ?? '') : ''}`}>
         <span className={styles['box']} aria-hidden="true">
           <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
-            <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M5 12.5l4.5 4.5L19 7.5"
+              pathLength={1}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </span>
         {children}
