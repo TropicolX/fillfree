@@ -10,7 +10,7 @@ describe("a resume's summary", () => {
       profileId: 'profile-1',
       counts: { roles: 2, degrees: 1, skills: 0 },
       unsure: [
-        { field: 'contact.fullName', reason: 'it was all in capitals' },
+        { field: 'contact.fullName', reason: 'changed from all capitals' },
         { field: 'experience.1.dates', reason: 'the dates were unclear' },
         { field: 'education.0.degree', reason: 'check which is the degree and which the school' },
         {

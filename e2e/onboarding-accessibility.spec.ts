@@ -28,7 +28,7 @@ test.use({ grantedSites: OPENROUTER_SITES, viewport: { width: 1440, height: 900 
 
 /** What fillfree is unsure of on "check your profile": three things to check. */
 const DOUBTS = [
-  { field: 'contact.fullName', reason: 'It was all in capitals' },
+  { field: 'contact.fullName', reason: 'Changed from all capitals' },
   {
     field: 'experience.experience-1.title',
     reason: 'Check which is the role and which the company',

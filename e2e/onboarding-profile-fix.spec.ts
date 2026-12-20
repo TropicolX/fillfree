@@ -9,7 +9,7 @@ import { readStore } from './storage';
  */
 
 const DOUBTS = [
-  { field: 'contact.fullName', reason: 'It was all in capitals' },
+  { field: 'contact.fullName', reason: 'Changed from all capitals' },
   {
     field: 'experience.experience-1.title',
     reason: 'Check which is the role and which the company',

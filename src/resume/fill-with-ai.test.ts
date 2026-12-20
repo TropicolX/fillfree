@@ -57,7 +57,7 @@ async function imported(read: ProfileInput = READ): Promise<ResumeSummary> {
     profileId: profile.id,
     counts: { roles: 2, degrees: 0, skills: 0 },
     unsure: [
-      { field: 'contact.fullName', reason: 'it was all in capitals' },
+      { field: 'contact.fullName', reason: 'changed from all capitals' },
       {
         field: 'experience.experience-0.title',
         reason: 'check which is the role and which the company',
@@ -146,7 +146,7 @@ describe("filling in what code missed with the person's AI", () => {
     expect((await profiles.get(profileId))?.contact.fullName).toBe('Ada O.');
     expect((await settings.get('resumeImport'))?.unsure[0]).toEqual({
       field: 'contact.fullName',
-      reason: 'it was all in capitals',
+      reason: 'changed from all capitals',
     });
   });
 

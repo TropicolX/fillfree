@@ -9,7 +9,7 @@ import { giveResume, putSetting, settled, storedSetting } from './onboarding-ste
  */
 
 const DOUBTS = [
-  { field: 'contact.fullName', reason: 'It was all in capitals' },
+  { field: 'contact.fullName', reason: 'Changed from all capitals' },
   { field: 'experience.experience-1.dates', reason: 'The dates were unclear' },
   { field: 'skills', reason: 'Your AI filled this in' },
 ];
@@ -34,7 +34,7 @@ test('a line’s doubts sit under it, a reason a line, each with its “Fix” b
 }) => {
   // Two on one role, as the design reference draws it: its title and its dates.
   await checkProfile(page, extensionId, [
-    { field: 'contact.fullName', reason: 'It was all in capitals' },
+    { field: 'contact.fullName', reason: 'Changed from all capitals' },
     {
       field: 'experience.experience-1.title',
       reason: 'Check which is the role and which the company',
@@ -80,7 +80,7 @@ test('shows what the resume gave, grouped with counts, with only the doubts mark
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('check these 3.');
   await expect(read(page)).toContainText(
-    'Alex Rivera·alex.rivera@example.com·+1 555 0100 200·Portland, ORIt was all in capitals',
+    'Alex Rivera·alex.rivera@example.com·+1 555 0100 200·Portland, ORChanged from all capitals',
   );
   // The current role leads, as on the resume, and the older one in doubt follows it: with both
   // in view, nothing's folded.

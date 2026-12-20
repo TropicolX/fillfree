@@ -38,7 +38,7 @@ const profile = Profile.parse({
 });
 
 const unsure = [
-  { field: 'contact.fullName', reason: 'it was all in capitals' },
+  { field: 'contact.fullName', reason: 'changed from all capitals' },
   {
     field: 'experience.experience-0.title',
     reason: 'check which is the role and which the company',
@@ -52,7 +52,7 @@ describe('what fillfree asks an AI to fill from the resume', () => {
       {
         fields: ['contact.fullName'],
         read: '"Ada Okafor"',
-        why: 'it was all in capitals',
+        why: 'changed from all capitals',
         marks: 'contact.fullName',
       },
       { fields: ['headline'], read: 'nothing', why: 'nothing was read', marks: 'headline' },
@@ -189,7 +189,7 @@ describe('the request that asks for the fill', () => {
       `<page_content source="the resume the person gave fillfree">\n${RESUME}\n</page_content>`,
     );
     expect(user?.content).toContain(
-      '- contact.fullName: read "Ada Okafor" (it was all in capitals)',
+      '- contact.fullName: read "Ada Okafor" (changed from all capitals)',
     );
   });
 });
