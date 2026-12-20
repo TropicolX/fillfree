@@ -2,10 +2,9 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useSpeech } from '../ui/components/use-speech';
 import { whichBrowser } from './onboarding/pin-words';
 import { browser } from 'wxt/browser';
-import { Highlighter, PanelLogo } from '../ui/components/Brand';
+import { PanelLogo } from '../ui/components/Brand';
 import { Button } from '../ui/components/Button';
-import { EmptyState } from '../ui/components/States';
-import { Whole } from '../ui/components/Whole';
+import { logger } from '../lib/logger';
 import { Failure } from '../errors/Failure';
 import type { AgentPanel, AgentShown } from './panel/agent-panel';
 import { AgentView } from './panel/AgentView';
@@ -17,7 +16,8 @@ import { JobSaved } from './panel/JobSaved';
 import type { HandSentsBeside } from './panel/hand-sent';
 import type { MenuSavesBeside } from './panel/menu-saves';
 import type { AddingPeople } from './panel/adding-people';
-import type { LinkedInUse } from './panel/linkedin-use';
+import type { LinkedInUse, Use } from './panel/linkedin-use';
+import { AloneCard } from './panel/AloneCard';
 import type { Saving } from './panel/saving';
 import { SaveJobOffer } from './panel/SaveJobOffer';
 import { useHandSent } from './panel/use-hand-sent';
@@ -49,6 +49,7 @@ export function SidePanel({
   saving,
   people,
   linkedIn,
+  formUse,
   menu,
   handSent,
 }: {
@@ -80,6 +81,8 @@ export function SidePanel({
   people?: AddingPeople;
   /** Whether they've used the LinkedIn states, which then don't explain themselves. */
   linkedIn?: LinkedInUse;
+  /** Whether a form has been filled or a job saved from the panel (`formUsed`). */
+  formUse?: Use;
   /** The page menu's presses of "Save this job to fillfree", as the panel shows them (SPEC 4.11). */
   menu?: MenuSavesBeside;
   /** Applications the person just sent by hand on the boards' pages, as the panel says them. */
@@ -140,6 +143,12 @@ export function SidePanel({
   const sentHere = useHandSent(handSent, 'tabId' in seen ? seen.tabId : undefined, looked);
   // What they typed on its page to questions fillfree left them, to offer to keep.
   const tabHere = 'tabId' in seen ? seen.tabId : undefined;
+  // A form filled or a job saved from the panel: its opening card no longer explains itself.
+  const markUsed = () => {
+    void formUse?.use().catch((error: unknown) => {
+      logger.warn('Panel: that a form was used wasn’t kept', error);
+    });
+  };
   const typed = useTypedOffers(application.typedOffers, tabHere, sentHere);
   const idle = applying.state.is === 'ready';
   const fromMenu = idle && pressed.save?.is === 'saved' ? pressed.save.job : undefined;
@@ -208,24 +217,7 @@ export function SidePanel({
         {idle &&
           fromMenu === undefined &&
           pressed.save?.is !== 'saving' &&
-          seen.is === 'elsewhere' && (
-            <EmptyState
-              title={
-                <>
-                  open a job to <Highlighter size="title">start.</Highlighter>
-                </>
-              }
-              focus={pressed.back}
-              after={
-                <p className={savingStyles['menuTip']}>
-                  to save a job from any site, <Whole>right-click</Whole> its page and choose{' '}
-                  <span className={savingStyles['menuItem']}>“Save this job to fillfree”</span>.
-                </p>
-              }
-            >
-              on a job page, fillfree reads the form when you ask, and fills it in with you.
-            </EmptyState>
-          )}
+          seen.is === 'elsewhere' && <AloneCard formUse={formUse} focus={pressed.back} />}
         {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'ask' && (
           <AskHere
             tabId={seen.tabId}
@@ -308,6 +300,7 @@ export function SidePanel({
                           ...saved,
                           save: () => {
                             pressed.forget();
+                            markUsed();
                             saved.save();
                           },
                         }}
@@ -317,7 +310,10 @@ export function SidePanel({
                     ),
                   }
                 : {})}
-              onFill={() => void application.fill()}
+              onFill={() => {
+                markUsed();
+                void application.fill();
+              }}
               {...(agent !== undefined &&
               seen.is === 'application' &&
               // The agent is their AI at work, so it's offered only where their AI isn't held:
@@ -325,6 +321,7 @@ export function SidePanel({
               (seen.noAi === null || seen.noAi.chose === 'their-ai')
                 ? {
                     onApply: () => {
+                      markUsed();
                       agent.apply(seen.tabId, seen.title, seen.site, seen.company);
                     },
                   }

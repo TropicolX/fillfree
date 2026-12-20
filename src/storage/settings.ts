@@ -78,6 +78,11 @@ const SETTINGS = {
    * a person's "Add them". Once used, the state no longer explains itself.
    */
   linkedInUsed: { schema: z.array(z.enum(['job', 'person'])), fallback: [] },
+  /**
+   * Whether the person has filled a form or saved a job from the panel: once they have, its
+   * opening card beside no job no longer explains itself (DESIGN 7).
+   */
+  formUsed: { schema: z.boolean(), fallback: false },
   /** The resume onboarding read, if any: its profile, counts and what's unsure (SPEC 4.1). */
   resumeImport: { schema: ResumeSummary.nullable(), fallback: null },
   /**
