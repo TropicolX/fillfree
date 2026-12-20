@@ -590,23 +590,26 @@ describe('the Profiles page', () => {
     expect(profile.restore).toHaveBeenCalledOnce();
   });
 
-  it('keeps a doubt fixed while Undo is offered fixed once the entry comes back', async () => {
+  it('takes a removed entry’s Undo away once a doubt’s fix is opened, and keeps both', async () => {
     const doubt = { field: 'contact.fullName', reason: 'Changed from all capitals' };
     show(services({ profile: linnea, unsure: [doubt] }));
     await userEvent.click(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }));
     await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
+    const removed = page.getByText('Removed Deck officer, Harbour Ferries.');
+    await expect.element(removed).toBeVisible();
+
+    // Its Undo beside the fix would read as undoing the fix (DESIGN.md section 6, "Toasts").
     await userEvent.click(fixes().first());
+    // Gone well inside the 10 seconds it stays on its own.
+    await expect.poll(() => removed.elements().length, { timeout: 2000 }).toBe(0);
     await userEvent.fill(page.getByRole('textbox', { name: 'Name' }), 'Linnea M. Haverkamp');
     await userEvent.click(page.getByRole('button', { name: 'Done' }));
     await expect
       .element(page.getByText('on the highlighter', { exact: false }))
       .not.toBeInTheDocument();
-
-    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
-    await expect
-      .element(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }))
-      .toHaveFocus();
-    expect(page.getByText('on the highlighter', { exact: false }).elements()).toHaveLength(0);
+    expect(
+      page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }).elements(),
+    ).toHaveLength(0);
   });
 
   it('keeps a change open and says so, with its code, where it can’t be saved', async () => {

@@ -778,6 +778,20 @@ describe('an application’s next steps', () => {
     await expect.element(field()).toHaveFocus();
   });
 
+  it('takes a ticked step’s toast away once another step is opened to edit', async () => {
+    show({
+      steps: [step('call', 'Call the recruiter back'), step('form', 'Send the right-to-work form')],
+    });
+    await press('Call the recruiter back');
+    const done = page.getByText('Next step done.');
+    await expect.element(done).toBeVisible();
+
+    // Its Undo beside the edit would read as undoing the edit (DESIGN.md section 6, "Toasts").
+    await pick('Send the right-to-work form', 'Edit');
+    await expect.element(editField()).toHaveFocus();
+    await expect.poll(() => done.elements().length, { timeout: 2000 }).toBe(0);
+  });
+
   it('gives a done step back under what’s done, opened again so it’s seen', async () => {
     show({
       steps: [
