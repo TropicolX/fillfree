@@ -71,7 +71,7 @@ test('a job opens from its title in the list’s place with its posting, keeps i
   await expect(detail).toContainText('a month · Posted 2 days ago');
   await expect(detail.getByRole('heading', { name: 'What you bring' })).toBeVisible();
   await expect(detail.getByRole('listitem').filter({ hasText: 'A pilot’s licence' })).toBeVisible();
-  await expect(detail.getByRole('link', { name: 'See it on Lever' })).toHaveAttribute(
+  await expect(detail.getByRole('link', { name: 'Lever', exact: true })).toHaveAttribute(
     'href',
     'https://jobs.lever.co/practice-studio/2',
   );

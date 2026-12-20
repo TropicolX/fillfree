@@ -3,9 +3,9 @@ import { findPlantedInstructions } from '../../ai/planted-instructions';
 import type { PostingPart } from '../../boards/description';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import { foundOnName } from '../../feed/names';
 import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
+import { whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import type { Card } from '../applications/board';
@@ -21,6 +21,7 @@ import type { CloserReads } from './closer-reads';
 import { CloserReadView } from './CloserReadView';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { FitView } from './FitView';
+import { FoundOn } from './FoundOn';
 import styles from './feed.module.css';
 import { payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
@@ -35,10 +36,10 @@ import { jobsAddress } from './search-address';
 const MORE_SHOWN = 3;
 
 /*
- * A job opened from the Jobs list, in the list's place or beside it: where it was found, its
- * title, who and where and how it's worked, its pay and when it was posted, its fit and an AI's
- * closer read of it, the ways on the row has, its posting as its board gave it with any lines in
- * it written for an AI over it, and a link to each listing of it.
+ * A job opened from the Jobs list, in the list's place or beside it: its title, who and where and
+ * how it's worked with a link to each listing of it, its pay and when it was posted, its fit and an
+ * AI's closer read of it, the ways on the row has and what Apply does, and its posting as its board
+ * gave it with any lines in it written for an AI over it.
  */
 
 /** "Northwind Freight · Ystad, Sweden · Hybrid": each where it's known. */
@@ -142,6 +143,13 @@ export function JobDetail({
     return asks && fit.of(asks);
   }, [job, fit, parts]);
   const score = jobFit?.score;
+  // Who, where and how, where any is known, then the boards: no dot before them with none.
+  const meta = job === 'gone' ? '' : metaOf(job);
+  // Its resume and letter, where there's a posting with words and a profile to make them from.
+  const toMake = fit !== undefined && parts !== undefined && parts.length > 0;
+  // The side, only where it has something: with nothing in it, the job is one column.
+  const side =
+    (toMake && (tailorings !== undefined || letters !== undefined)) || atCompany.length > 0;
   // The lines in it written for an AI, said once over it (SPEC 2.4): found in code, as no AI need
   // have read it.
   const planted = useMemo(
@@ -182,21 +190,34 @@ export function JobDetail({
                 <h2 id={named} ref={titled} tabIndex={-1} className={styles['detailTitle']}>
                   {job.title}
                 </h2>
-                <p className={styles['detailMeta']}>{metaOf(job)}</p>
+                <p className={styles['detailMeta']}>
+                  {meta === '' ? 'via ' : `${meta}${DOT}via `}
+                  <FoundOn job={job} />
+                </p>
                 {factsOf(job, readAt) !== '' && (
                   <p className={styles['detailFacts']}>{factsOf(job, readAt)}</p>
                 )}
               </div>
               {score !== undefined && <FitScore score={score} strong={score >= STRONG_FIT} />}
             </header>
-            <div className={styles['detailActions']}>
-              {sent === undefined ? (
-                <>
-                  <ApplyAction job={job} find={find} look="detail" />
-                  <QueueAction job={job} queued={queued} add={add} look="detail" />
-                </>
-              ) : (
-                <SentAction sent={sent} title={job.title} look="detail" />
+            <div className={styles['applying']}>
+              <div className={styles['detailActions']}>
+                {sent === undefined ? (
+                  <>
+                    <ApplyAction job={job} find={find} look="detail" />
+                    <QueueAction job={job} queued={queued} add={add} look="detail" />
+                  </>
+                ) : (
+                  <SentAction sent={sent} title={job.title} look="detail" />
+                )}
+              </div>
+              {/* What Apply does, where it opens a form: the others say what they do. Nothing about
+                  sending, as the panel's "Let fillfree apply" may send it in "Submit for me", and
+                  its own caption says what it does in their mode. */}
+              {sent === undefined && whereToApply(job) !== undefined && (
+                <p className={styles['applyHint']}>
+                  Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.
+                </p>
               )}
             </div>
             {fit === undefined ? (
@@ -221,61 +242,40 @@ export function JobDetail({
               </>
             )}
           </div>
-          <div className={styles['detailSide']}>
-            {tailorings !== undefined &&
-              fit !== undefined &&
-              parts !== undefined &&
-              parts.length > 0 && <TailoringWayIn jobId={job.id} tailorings={tailorings} />}
-            {letters !== undefined &&
-              fit !== undefined &&
-              parts !== undefined &&
-              parts.length > 0 && <LetterWayIn jobId={job.id} letters={letters} />}
-            <section className={styles['sidePart']} aria-labelledby={`${named}-listed`}>
-              <h3 id={`${named}-listed`} className={styles['sideHeading']}>
-                Where it’s listed
-              </h3>
-              <ul className={styles['listings']}>
-                {[job, ...job.alsoOn].map((listed) => (
-                  <li key={`${listed.source}|${listed.sourceId}`}>
-                    <a
-                      href={listed.listing}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={styles['listing']}
-                    >
-                      <span data-words>See it on {foundOnName(listed)}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            {atCompany.length > 0 && (
-              <section className={styles['sidePart']} aria-labelledby={`${named}-more`}>
-                <h3 id={`${named}-more`} className={styles['sideHeading']}>
-                  More at {job.company}
-                </h3>
-                <ul className={styles['others']}>
-                  {atCompany.slice(0, MORE_SHOWN).map((other) => (
-                    <li key={other.id} className={styles['other']}>
-                      <a href={addressOf(other.id)} className={styles['otherTitle']}>
-                        {other.title}
-                      </a>
-                      {other.place !== '' && (
-                        <span className={styles['otherWhere']}>{other.place}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                {/* The rest by the list's own search, so no count: it finds the name's words
+          {side && (
+            <div className={styles['detailSide']}>
+              {tailorings !== undefined && toMake && (
+                <TailoringWayIn jobId={job.id} tailorings={tailorings} />
+              )}
+              {letters !== undefined && toMake && <LetterWayIn jobId={job.id} letters={letters} />}
+              {atCompany.length > 0 && (
+                <section className={styles['sidePart']} aria-labelledby={`${named}-more`}>
+                  <h3 id={`${named}-more`} className={styles['sideHeading']}>
+                    More at {job.company}
+                  </h3>
+                  <ul className={styles['others']}>
+                    {atCompany.slice(0, MORE_SHOWN).map((other) => (
+                      <li key={other.id} className={styles['other']}>
+                        <a href={addressOf(other.id)} className={styles['otherTitle']}>
+                          {other.title}
+                        </a>
+                        {other.place !== '' && (
+                          <span className={styles['otherWhere']}>{other.place}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {/* The rest by the list's own search, so no count: it finds the name's words
                     in titles and other companies' names too. */}
-                {atCompany.length > MORE_SHOWN && (
-                  <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
-                    <span data-words>Search for {job.company}</span>
-                  </a>
-                )}
-              </section>
-            )}
-          </div>
+                  {atCompany.length > MORE_SHOWN && (
+                    <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
+                      <span data-words>Search for {job.company}</span>
+                    </a>
+                  )}
+                </section>
+              )}
+            </div>
+          )}
           {posting !== undefined &&
             ('failed' in posting ? (
               <Failure
