@@ -9,8 +9,9 @@
 }
 
 /* The step's column, as tall as what it holds, starting at the same line under the bar on every
-   step, whatever its height, so nothing moves between steps and what opens on one grows it down
-   (DESIGN 7, "Onboarding's pages use the window", "A step starts at one line"). */
+   step, whatever its height, so nothing moves between steps and what opens on one grows it down;
+   the room under it keeps the footer at the window's foot (DESIGN 7, "Onboarding's pages use the
+   window", "A step starts at one line"). */
 .column {
   display: flex;
   flex-direction: column;
@@ -18,7 +19,7 @@
   box-sizing: border-box;
   width: 100%;
   max-width: var(--step-column);
-  margin: 0 auto;
+  margin: 0 auto auto;
   padding: var(--space-12) var(--space-10) var(--space-8);
 }
 

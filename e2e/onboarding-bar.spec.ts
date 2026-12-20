@@ -26,7 +26,6 @@ const segments = (page: Page) =>
     .locator('[data-state]')
     .evaluateAll((all) => all.map((segment) => segment.getAttribute('data-state')));
 
-/** The room above a step, under the bar, and below it, over its footer or the page's foot. */
 /** How far under the bar the step's column and its headline start. */
 const startOf = (page: Page) =>
   page.getByRole('main').evaluate((main) => {
