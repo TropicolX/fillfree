@@ -88,14 +88,16 @@ describe('the number a run’s line puts on the highlighter', () => {
 });
 
 describe('a run’s finish', () => {
-  it('is a fill that left nothing for the person: what it filled, then what’s theirs', () => {
+  it('is a fill that left nothing for the person: what it filled, then what’s theirs, and the card’s line', () => {
     expect(finishOf({ state: 'filled', filled: 9, total: 9, yours: 0 })).toEqual({
       done: 'Filled all 9 fields.',
       next: 'Check it before you go on.',
+      shown: { words: 'all 9 ', marked: 'filled.' },
     });
     expect(finishOf({ state: 'filled', filled: 6, total: 9, yours: 0 })).toEqual({
       done: 'Filled 6 of 9 fields.',
       next: 'Check it before you go on.',
+      shown: { words: '6 of 9 ', marked: 'filled.' },
     });
   });
 

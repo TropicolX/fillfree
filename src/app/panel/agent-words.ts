@@ -70,12 +70,17 @@ function readyNext(held: 'not-a-board' | 'new-words' | 'daily-cap' | undefined):
   }
 }
 
-const SENT: Finish = { done: 'Sent.', next: 'The page said it went through.' };
+const SENT: Finish = {
+  done: 'Sent.',
+  next: 'The page said it went through.',
+  shown: { words: '', marked: 'sent.' },
+};
 
 /** At the submit, for the person to check and send. */
 const ready = (held: Parameters<typeof readyNext>[0]): Finish => ({
   done: 'Ready to submit.',
   next: readyNext(held),
+  shown: { words: 'ready to ', marked: 'submit.' },
 });
 
 /** A finish's words as one line, as the status says them. */

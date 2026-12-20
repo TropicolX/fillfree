@@ -88,6 +88,11 @@ export const markedOf = (run: RunState): string | undefined =>
 export interface Finish {
   done: string;
   next: string;
+  /**
+   * The same as the brand's display line says it, lowercase, its last word on the highlighter
+   * (DESIGN 7, "The finish", its card): "all 7 filled.", "ready to submit.".
+   */
+  shown: { words: string; marked: string };
 }
 
 /** What a run filled, in a sentence: "Filled all 7 fields.", "Filled 6 of 7 fields." */
@@ -99,7 +104,15 @@ const filledWords = ({ filled, total }: { filled: number; total: number }) =>
 /** A run's finish: it has filled what it could, and left nothing on the panel for the person. */
 export function finishOf(run: RunState): Finish | undefined {
   if (run.state !== 'filled' || run.yours !== 0) return undefined;
-  return { done: filledWords(run), next: 'Check it before you go on.' };
+  const { filled, total } = run;
+  return {
+    done: filledWords(run),
+    next: 'Check it before you go on.',
+    shown: {
+      words: filled === total ? `all ${String(total)} ` : `${String(filled)} of ${String(total)} `,
+      marked: 'filled.',
+    },
+  };
 }
 
 /** What a field asks, as the panel names it: its own words, its group's, or that it has none. */

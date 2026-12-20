@@ -1,36 +1,51 @@
 /*
- * The finish beside a status line (DESIGN 7, "The finish"), as the browser draws it: the stamp,
- * and how it and the words sit.
+ * The finish around a status line (DESIGN 7, "The finish"), as the browser draws it: the brand's
+ * card, its display line and its stamp, and how they sit.
  */
 
-/** The stamp beside a status line, where there is one: before it, unheard, with the check. */
+/** The card a status line is in at a finish, where it is one. */
+const cardOf = (status: Element): Element | null => status.closest('[data-finish]');
+
+/** The stamp in a finish's card, where there is one: unheard, with the check. */
 export function stampOf(status: Element): Element | undefined {
-  const before = status.previousElementSibling;
-  return before?.getAttribute('aria-hidden') === 'true' && before.querySelector('svg path') !== null
-    ? before
+  const stamp = cardOf(status)?.firstElementChild;
+  return stamp?.getAttribute('aria-hidden') === 'true' && stamp.querySelector('svg path') !== null
+    ? stamp
     : undefined;
 }
 
+/** A finish's display line as the eye reads it, and its word on the highlighter. */
+export function shownOf(status: Element): { line: string; marked: string } | undefined {
+  const line = cardOf(status)?.querySelector('p[aria-hidden="true"]');
+  if (line === null || line === undefined) return undefined;
+  return { line: line.textContent, marked: line.lastElementChild?.textContent ?? '' };
+}
+
 /**
- * How a finish sits, once the stamp has landed: how far the stamp's middle is from the line's,
- * the room between it and the words, and how far under what was done what's next starts.
+ * How a finish sits once the stamp has landed: whether the card is the brand's, how far the
+ * stamp is from the card's top right corner, the room between the display line and the stamp, and
+ * how far under the display line what's theirs starts.
  */
 export async function finishLayout(status: Element) {
+  const card = cardOf(status);
   const stamp = stampOf(status);
-  const done = status.querySelector('strong');
-  const last = status.lastChild;
-  if (stamp === undefined || done === null || last === null) throw new Error('No finish here.');
+  const line = card?.querySelector('p[aria-hidden="true"]');
+  if (card === null || stamp === undefined || line === null || line === undefined) {
+    throw new Error('No finish here.');
+  }
   await Promise.all(stamp.getAnimations().map(({ finished }) => finished));
-  const next = document.createRange();
-  next.setStartAfter(done);
-  next.setEndAfter(last);
-  const [s, p, d, n] = [stamp, status, done, next].map((each) => each.getBoundingClientRect());
-  if (s === undefined || p === undefined || d === undefined || n === undefined) {
+  const words = document.createRange();
+  words.selectNodeContents(line);
+  const [c, s, l, w, n] = [card, stamp, line, words, status].map((each) =>
+    each.getBoundingClientRect(),
+  );
+  if (c === undefined || s === undefined || l === undefined || w === undefined || n === undefined) {
     throw new Error('Nothing measured.');
   }
   return {
-    offCentre: Math.abs((s.top + s.bottom) / 2 - (p.top + p.bottom) / 2),
-    room: p.left - s.right,
-    nextUnder: n.top - d.bottom,
+    brand: card.getAttribute('data-surface') === 'brand',
+    fromCorner: Math.max(c.right - s.right, s.top - c.top),
+    room: s.left - w.right,
+    nextUnder: n.top - l.bottom,
   };
 }

@@ -9,7 +9,7 @@ import type { Field } from '../../page/snapshot/fields';
 import { SidePanel } from '../SidePanel';
 import type { AgentPanel } from './agent-panel';
 import { field, panel, settled, TITLE } from './application-world';
-import { finishLayout, stampOf } from './finish.fixture';
+import { finishLayout, shownOf, stampOf } from './finish.fixture';
 
 /*
  * The side panel's finish beside a form (DESIGN 7, "The finish"): once a fill leaves nothing for
@@ -71,7 +71,7 @@ const status = () => page.getByRole('status').first();
 const apply = () => page.getByRole('button', { name: 'Let fillfree apply' });
 
 describe('the side panel’s finish', () => {
-  it('once a fill leaves nothing for them: what it filled in bold over what’s theirs, the stamp beside it, and no “Let fillfree apply”', async () => {
+  it('once a fill leaves nothing for them: the brand’s card, its line with the word on the highlighter over what’s theirs, the stamp in its corner, and no “Let fillfree apply”', async () => {
     const made = await beside([field('e1', 'First name'), field('e2', 'Email')]);
     await expect.element(apply()).toBeVisible();
     // The same status element before and after, so the change is heard.
@@ -85,10 +85,16 @@ describe('the side panel’s finish', () => {
       .element(status())
       .toHaveTextContent('Filled all 2 fields. Check it before you go on.');
     expect(status().element()).toBe(before);
-    expect(status().element().querySelector('strong')?.textContent).toBe('Filled all 2 fields.');
-    expect(stampOf(status().element())).toBeDefined();
-    const { offCentre, room, nextUnder } = await finishLayout(status().element());
-    expect(offCentre).toBeLessThan(1);
+    // Heard whole, as before; for the eye, the brand's display line.
+    expect(shownOf(status().element())).toEqual({ line: 'all 2 filled.', marked: 'filled.' });
+    const stamp = stampOf(status().element());
+    if (stamp === undefined) throw new Error('no stamp');
+    // At a card's size, with a card's corners, as "answer once" finished has it.
+    expect(getComputedStyle(stamp).width).toBe('64px');
+    expect(getComputedStyle(stamp).borderRadius).toBe('15px');
+    const { brand, fromCorner, room, nextUnder } = await finishLayout(status().element());
+    expect(brand).toBe(true);
+    expect(fromCorner).toBeLessThanOrEqual(24);
     expect(room).toBeGreaterThan(8);
     expect(nextUnder).toBeGreaterThanOrEqual(0);
     expect(apply().elements()).toHaveLength(0);
@@ -106,7 +112,7 @@ describe('the side panel’s finish', () => {
     await settled();
 
     await expect.element(status()).toHaveTextContent('Filled 2 of 3 fields. 1 left for you.');
-    expect(status().element().querySelector('strong')).toBeNull();
+    expect(shownOf(status().element())).toBeUndefined();
     expect(stampOf(status().element())).toBeUndefined();
     await expect.element(apply()).toBeVisible();
   });

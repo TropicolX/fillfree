@@ -1,22 +1,45 @@
-/* The status line, with the stamp at its start at a finish, centred on its two lines. */
 .said {
   display: flex;
-  gap: var(--space-3);
-  align-items: center;
+  flex-direction: column;
 }
 
-/* Practice done's stamp at the panel's size. */
+/* At a finish, the brand's card, as the quiet pages' head card (DESIGN 7, "The finish"): its ground,
+   its edge unseen, its padding, the stamp in its top corner. */
+.said[data-finish] {
+  position: relative;
+  gap: var(--space-2);
+  padding: calc(var(--space-6) - var(--border-hairline));
+  border: var(--border-hairline) solid var(--brand-edge);
+  border-radius: var(--radius-card);
+  background: var(--brand-ground);
+  color: var(--brand-text);
+}
+
+/* Practice done's stamp, at a card's size, in the card's top corner. */
 .stamp {
-  --stamp-size: var(--stamp-size-panel);
-  --radius-stamp: var(--radius-stamp-panel);
+  --stamp-size: var(--stamp-size-card);
+  --radius-stamp: var(--radius-stamp-card);
 
-  flex: none;
+  position: absolute;
+  top: var(--space-5);
+  right: var(--space-5);
 }
 
-/* What was done, on its own line over what's theirs. */
-.done {
-  display: block;
-  font: var(--type-body-strong);
+/* The display line, clear of the stamp beside it. */
+.shown {
+  margin: 0;
+  padding-right: calc(var(--stamp-size-card) + var(--space-3));
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+}
+
+/* What's theirs now, as the head card's sentence. */
+.next {
+  max-width: var(--measure);
+  margin: 0;
+  padding-right: calc(var(--stamp-size-card) + var(--space-3));
+  color: var(--brand-muted);
+  font: var(--type-question);
 }
 
 /*
