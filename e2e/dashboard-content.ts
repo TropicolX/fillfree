@@ -44,7 +44,13 @@ const CALENDAR = [
 /** When the person last looked at the jobs, a day ago: a job kept since then is new. */
 const LAST_LOOK = Date.now() - DAY;
 
-const job = (id: string, title: string, company: string, createdAt = 1) => ({
+/** What a job's source says of it beyond its words: when it was posted and what it pays. */
+interface Facts {
+  postedAt: number;
+  pay: { currency: string; min: number; max: number; per: 'month' };
+}
+
+const job = (id: string, title: string, company: string, facts: Facts, createdAt = 1) => ({
   id,
   createdAt,
   updatedAt: createdAt,
@@ -54,9 +60,74 @@ const job = (id: string, title: string, company: string, createdAt = 1) => ({
   company,
   place: 'Ystad, Sweden',
   listing: `https://jobs.lever.co/northwind/${id}`,
+  ...facts,
   application: { state: 'unknown' },
   alsoOn: [],
 });
+
+/** A job's posting as the feed's refresh keeps it, its parts each under its headings. */
+const posting = (id: string, parts: { headings: string[]; lines: string[] }[]) => ({
+  jobId: id,
+  from: `lever|northwind/${id}`,
+  stamp: '0'.repeat(64),
+  parts,
+});
+
+/**
+ * The jobs' postings against Alex Rivera's resume, a product designer's: Product Designer's asks
+ * for what it has, a strong fit; Fleet Planner's and Dock Scheduler's for some of it, so the job's
+ * page shows what fits and the words it doesn't use.
+ */
+const POSTINGS = [
+  posting('job-1', [
+    {
+      headings: ['About the job'],
+      lines: [
+        'Northwind Freight plans the routes for forty trucks out of Ystad. You’ll plan them with the drivers, and test each change on paper before it goes out.',
+      ],
+    },
+    {
+      headings: ['What you bring'],
+      lines: ['Route planning', 'Prototyping', 'User research with drivers', 'Figma'],
+    },
+  ]),
+  posting('job-3', [
+    {
+      headings: ['About the job'],
+      lines: [
+        'Brightwater Ports is building the app passengers book their crossings with. You’ll design it with the people who use it, from the first sketch to the release.',
+      ],
+    },
+    {
+      headings: ['What you bring'],
+      lines: [
+        '4 years or more designing products',
+        'Figma',
+        'Prototyping',
+        'User research',
+        'Design systems',
+        'Accessibility reviews',
+      ],
+    },
+  ]),
+  posting('job-2', [
+    {
+      headings: ['About the job'],
+      lines: [
+        'Island Lines runs eight ferries a day from Ystad. You’ll plan when each one docks, loads and leaves, and keep the quay crews in the loop when the weather moves things.',
+      ],
+    },
+    {
+      headings: ['What you bring'],
+      lines: [
+        '3 years or more planning schedules or operations',
+        'Prototyping a new plan before it reaches the quay',
+        'User research with crews',
+        'Swedish',
+      ],
+    },
+  ]),
+];
 
 const application = (id: string, fields: Record<string, unknown>) => ({
   id,
@@ -94,8 +165,9 @@ export const STORY = {
 };
 
 /**
- * Something on every page to read: a profile from the resume, two new jobs, three applications
- * (one with the calendar's interview), a story, and a calendar added in Settings.
+ * Something on every page to read: a profile from the resume, three jobs with their postings, one
+ * new, three applications (one with the calendar's interview), a story, and a calendar added in
+ * Settings.
  */
 export async function fillDashboard(page: Page, context: BrowserContext, extensionId: string) {
   await context.route(`${CALENDARS}/**`, (route) =>
@@ -103,14 +175,47 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
   );
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page);
-  await putRecord(page, 'fillfree', 'jobs', job('job-1', 'Fleet Planner', 'Northwind Freight'));
+  await putRecord(
+    page,
+    'fillfree',
+    'jobs',
+    job('job-1', 'Fleet Planner', 'Northwind Freight', {
+      postedAt: Date.now() - 12 * DAY,
+      pay: { currency: 'SEK', min: 38_000, max: 44_000, per: 'month' },
+    }),
+  );
+  await putRecord(
+    page,
+    'fillfree',
+    'jobs',
+    job(
+      'job-3',
+      'Product Designer',
+      'Brightwater Ports',
+      {
+        postedAt: Date.now() - 3 * DAY,
+        pay: { currency: 'SEK', min: 46_000, max: 52_000, per: 'month' },
+      },
+      LAST_LOOK - DAY,
+    ),
+  );
   // Kept since the last look, so the rail counts it and the Jobs page says it's new.
   await putRecord(
     page,
     'fillfree',
     'jobs',
-    job('job-2', 'Dock Scheduler', 'Island Lines', LAST_LOOK + DAY / 2),
+    job(
+      'job-2',
+      'Dock Scheduler',
+      'Island Lines',
+      {
+        postedAt: LAST_LOOK,
+        pay: { currency: 'SEK', min: 34_000, max: 39_000, per: 'month' },
+      },
+      LAST_LOOK + DAY / 2,
+    ),
   );
+  for (const each of POSTINGS) await putRecord(page, 'fillfree', 'postings', each);
   await putSetting(page, 'feedSeenAt', LAST_LOOK);
   for (const record of [
     // Sent by fillfree, then moved on the board as the employer wrote back, as one at
