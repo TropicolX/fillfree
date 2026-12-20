@@ -99,7 +99,7 @@ export function AgentView({
   // asks for what only the person can do, as the card needs the room.
   const sections =
     over && handOver === undefined && steps !== undefined && steps.length > 0
-      ? withLeft(sectionsOf(steps, 'over'))
+      ? withLeft(sectionsOf(steps, agentFinishOf(state) === undefined ? 'stopped' : 'finished'))
       : undefined;
   const view = (
     <article className={styles['application']} aria-labelledby={heading}>

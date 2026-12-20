@@ -172,9 +172,11 @@ export function PracticeStep({
   const phase: RunPhase =
     run?.state === 'filling'
       ? 'filling'
-      : run?.state === 'stopped' || run?.state === 'filled'
-        ? 'over'
-        : 'ready';
+      : run?.state === 'stopped'
+        ? 'stopped'
+        : run?.state === 'filled'
+          ? 'finished'
+          : 'ready';
   // What a run fills, code's fields, until each is done, a stopped run's rest too: the rest of
   // what's left is the person's (DESIGN 7, "The form's steps carry its progress").
   const byCode = new Set(

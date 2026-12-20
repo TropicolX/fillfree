@@ -45,8 +45,11 @@ const ORDER: readonly Section[] = ['Contact details', 'Experience', 'Documents',
 export const sectionOf = (topic: Topic): Section =>
   topic in SECTION_OF ? SECTION_OF[topic as ProfileTopic] : 'Questions';
 
-/** Where a run is: not started, filling, or over (finished or stopped). */
-export type RunPhase = 'ready' | 'filling' | 'over';
+/**
+ * Where a run is: not started, filling, stopped part way (by the person, or failing), or finished:
+ * done all it can, what's left the person's.
+ */
+export type RunPhase = 'ready' | 'filling' | 'stopped' | 'finished';
 
 /**
  * The side panel's steps for a form as it stands, planned again as it fills: the form's sections in
@@ -91,8 +94,7 @@ export function sectionsOf(
     );
   // Once a run has done all it can, what's left is the person's, and only a field the form needs
   // marks a section current: with only optional ones left, the form is ready to send. A stopped
-  // run, with fields left it fills, marks the first with anything left, where it stopped.
-  const finished = !present.some((section) => left(section, 'code'));
+  // run marks the first with anything left, where it stopped.
   const needs = (section: Section) =>
     its(section).some((step) => step.by !== 'nobody' && step.field.required);
   const current =
@@ -100,9 +102,11 @@ export function sectionsOf(
       ? present.find((section) => left(section, 'code'))
       : asking !== undefined
         ? sectionOf(asking)
-        : phase === 'over'
-          ? present.find((section) => (finished ? needs(section) : left(section)))
-          : undefined;
+        : phase === 'finished'
+          ? present.find(needs)
+          : phase === 'stopped'
+            ? present.find((section) => left(section))
+            : undefined;
   const isTheirs = (step: Step) => step.by !== 'nobody' && !fills.has(step.field.id);
   // The section a card asks in is current, though its field was answered before: the person is
   // changing it.

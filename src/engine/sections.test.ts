@@ -63,7 +63,7 @@ describe('the side panel’s sections', () => {
       needed(step('visa-sponsorship', 'person')),
       step('question', 'model'),
     ];
-    expect(states(form, 'over')).toEqual([
+    expect(states(form, 'finished')).toEqual([
       'Contact details: done',
       'Documents: upcoming',
       'Questions: current',
@@ -72,18 +72,9 @@ describe('the side panel’s sections', () => {
     expect(
       states(
         form.map((each) => ({ ...each, field: { ...each.field, required: false } })),
-        'over',
+        'finished',
       ),
     ).toEqual(['Contact details: done', 'Documents: upcoming', 'Questions: upcoming']);
-  });
-
-  it('once a run is stopped with fields left it fills, the first section with anything left is current: where it stopped', () => {
-    const form = [
-      step('first-name', 'nobody'),
-      step('email', 'code'),
-      step('cover-letter', 'person'),
-    ];
-    expect(states(form, 'over')).toEqual(['Contact details: current', 'Documents: upcoming']);
   });
 
   it('with a card asking, the section of its field is current, not the first with anything left', () => {
@@ -92,7 +83,7 @@ describe('the side panel’s sections', () => {
       step('cover-letter', 'person'),
       step('visa-sponsorship', 'person'),
     ];
-    expect(states(form, 'over', 'visa-sponsorship')).toEqual([
+    expect(states(form, 'finished', 'visa-sponsorship')).toEqual([
       'Contact details: done',
       'Documents: upcoming',
       'Questions: current',
@@ -107,7 +98,7 @@ describe('the side panel’s sections', () => {
 
   it('changing an answer already given, its section is current though nothing in it is left', () => {
     const form = [step('first-name', 'nobody'), step('visa-sponsorship', 'nobody')];
-    expect(states(form, 'over', 'visa-sponsorship')).toEqual([
+    expect(states(form, 'finished', 'visa-sponsorship')).toEqual([
       'Contact details: done',
       'Questions: current',
     ]);
@@ -167,11 +158,9 @@ describe('the side panel’s sections', () => {
       step('cover-letter', 'person'),
       step('question', 'nobody'),
     ];
-    expect(sectionsOf(form, 'over').map(({ label, left }) => `${label}: ${String(left)}`)).toEqual([
-      'Contact details: 2',
-      'Documents: 1',
-      'Questions: 0',
-    ]);
+    expect(
+      sectionsOf(form, 'finished').map(({ label, left }) => `${label}: ${String(left)}`),
+    ).toEqual(['Contact details: 2', 'Documents: 1', 'Questions: 0']);
   });
 
   it('counts, of what’s still to do, what the form marks as required', () => {
@@ -184,14 +173,19 @@ describe('the side panel’s sections', () => {
       step('question', 'nobody'),
     ];
     expect(
-      sectionsOf(form, 'over').map(
+      sectionsOf(form, 'finished').map(
         ({ label, left, needed: of }) => `${label}: ${String(left)}, ${String(of)}`,
       ),
     ).toEqual(['Contact details: 2, 1', 'Documents: 1, 0', 'Questions: 0, 0']);
   });
 
-  it('stopped part way, the section it stopped in is current', () => {
+  it('stopped part way, the section it stopped in is current, whatever the form needs', () => {
     const form = [step('first-name', 'nobody'), step('email', 'code'), step('question', 'model')];
-    expect(states(form, 'over')).toEqual(['Contact details: current', 'Questions: upcoming']);
+    expect(states(form, 'stopped')).toEqual(['Contact details: current', 'Questions: upcoming']);
+    // The agent stopped with only an answer of its own left, optional: still where it stopped.
+    expect(states([step('first-name', 'nobody'), step('question', 'model')], 'stopped')).toEqual([
+      'Contact details: done',
+      'Questions: current',
+    ]);
   });
 });
