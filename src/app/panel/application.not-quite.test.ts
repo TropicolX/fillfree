@@ -138,6 +138,18 @@ describe('“Not quite me” on a draft', () => {
     expect(made.world.writings).toHaveLength(1);
   });
 
+  it('takes “not true” as their story with how it ended, where they tapped it', async () => {
+    const made = await written((world) => {
+      world.bank = [BankEntry.parse({ ...STORY, taps: ['Late but better'] })];
+    });
+    void made.app.notQuite('e5', 'untrue');
+    expect(draftOf(made)).toMatchObject({
+      state: 'own',
+      words: `${ROTA} It was late, but better.`,
+    });
+    await settled();
+  });
+
   it('takes one reason a card', async () => {
     const made = await written();
     await made.app.notQuite('e5', 'formal');
