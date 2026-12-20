@@ -169,6 +169,25 @@
   font: var(--type-small);
 }
 
+/* The fields an undo couldn't empty, one to a line under its words (DESIGN.md section 6), in the
+   panel's text so they read as the page's own questions, each cut at the line's end. Set a step
+   apart from the words and the code, as a group of their own. */
+.leftIn {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-1) 0;
+  padding: 0;
+  color: var(--panel-text);
+  font: var(--type-small);
+  list-style: none;
+}
+
+.leftIn > li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The ways to take something back, under the log: each a link of its own, apart from the next. */
 .takeBack {
   display: flex;

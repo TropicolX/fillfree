@@ -6,6 +6,21 @@
   gap: var(--space-1);
 }
 
+/* An error's words wrap as running text (DESIGN.md section 6, "Error states"), to the width they
+   have: balanced, as the page's text is, a long one drew as a narrower block. `pretty` where the
+   browser has it, plain wrapping where it hasn't. */
+.words {
+  text-wrap: wrap;
+  text-wrap: pretty;
+}
+
+/* The words and what they name, said together, set out as the words and code are. */
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* Quiet, as a caption is: the words above are what the person reads first. */
 .code {
   margin: 0;

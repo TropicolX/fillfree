@@ -84,7 +84,7 @@ describe('the side panel’s errors on the page', () => {
     await expectReportIt('E302', 'form', 'Greenhouse');
   });
 
-  it('gives what an undo couldn’t take out its code, by each field’s question', async () => {
+  it('gives what an undo couldn’t take out its code, counted, with each field’s question under it', async () => {
     const { app } = await besideAForm(
       [field('e1', 'First name'), field('e3', 'Email', { kind: 'email' })],
       (world) => {
@@ -95,12 +95,43 @@ describe('the side panel’s errors on the page', () => {
 
     await app.undo();
 
+    const said = page.getByRole('status').filter({ hasText: 'take out' });
+    await expect
+      .element(
+        said.getByText(
+          'fillfree couldn’t take out what it filled in for these 2 fields. Change it on the page.',
+          { exact: true },
+        ),
+      )
+      .toBeVisible();
+    // One to a line, in the form's order, between the words and the code, and said with the words.
+    const left = said.getByRole('list', { name: 'Fields still filled in' });
+    expect(
+      left
+        .getByRole('listitem')
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual(['First name', 'Email']);
+    await expectReportIt('E307', 'form', 'Greenhouse');
+  });
+
+  it('names the one field an undo couldn’t take out in its words, with no list', async () => {
+    const { app } = await besideAForm(
+      [field('e1', 'First name'), field('e3', 'Email', { kind: 'email' })],
+      (world) => {
+        world.stuck = ['e3'];
+      },
+      ADDRESS,
+    );
+
+    await app.undo();
+
     await expect
       .element(page.getByRole('status').filter({ hasText: 'take out' }))
       .toHaveTextContent(
-        'fillfree couldn’t take out what it filled in for “First name”, “Email”. Change it on the page.',
+        'fillfree couldn’t take out what it filled in for “Email”. Change it on the page.',
       );
-    await expectReportIt('E307', 'form', 'Greenhouse');
+    expect(page.getByRole('list', { name: 'Fields still filled in' }).elements()).toHaveLength(0);
   });
 
   it('gives a card’s error the board too, as a story that couldn’t be kept', async () => {
