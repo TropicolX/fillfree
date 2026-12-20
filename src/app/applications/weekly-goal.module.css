@@ -1,11 +1,12 @@
 /*
  * The weekly goal's form, in place of the Applications head's week (DESIGN 7, "The Applications
- * head"): its number in a short white box, "Save goal" beside it, then "Remove goal" and "Cancel".
+ * head"): its number in a short box, "Save goal" beside it, then "Remove goal" and "Cancel".
  */
 
 /*
  * On the head's ground, as the Jobs head's search is: its label and help in the ground's words, a
- * white box with ink in it, and "Save goal" an unfilled pill, level with the box. What went wrong
+ * box white with ink in it in light and the ground lifted in dark, and "Save goal" an unfilled
+ * pill, level with the box. What went wrong
  * is said in white with its icon, as anything on the ground is: red on cobalt can't be read.
  */
 .form {
@@ -13,7 +14,7 @@
   --panel-text: var(--brand-text);
   --panel-muted: var(--brand-muted);
   --control-border: var(--brand-muted);
-  --input-border: var(--brand-cta);
+  --input-border: var(--brand-field-edge);
   --error-text: var(--brand-text);
 
   display: flex;
@@ -26,8 +27,8 @@
 }
 
 .form input {
-  --panel: var(--brand-cta);
-  --panel-text: var(--on-brand-cta);
+  --panel: var(--brand-field);
+  --panel-text: var(--on-brand-field);
 }
 
 /* A short box for a number, as Settings' daily limit has, not stretched by the buttons beside it. */
