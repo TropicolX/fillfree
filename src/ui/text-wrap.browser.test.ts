@@ -23,6 +23,7 @@ import saving from '../app/panel/saving.module.css';
 import panelView from '../app/panel/application.module.css';
 import card from './components/card.module.css';
 import failure from '../errors/failure.module.css';
+import totals from '../app/settings/anonymous-totals.module.css';
 import { DOT } from '../lib/text';
 
 /* How lines end: short text balanced, running text and what's typed not. */
@@ -109,7 +110,7 @@ describe('short text', () => {
 });
 
 describe('running text', () => {
-  it('isn’t balanced: a posting, an answer, their AI’s read, a story, an error and the report wrap as text does', () => {
+  it('isn’t balanced: a posting, an answer, their AI’s read, a story, an error, a list of sentences and the report wrap as text does', () => {
     // Firefox has no `pretty`, so there it wraps as it would anyway.
     const wanted = CSS.supports('text-wrap', 'pretty') ? 'pretty' : 'auto';
     for (const name of [
@@ -122,6 +123,7 @@ describe('running text', () => {
       answer['said'],
       stories['words'],
       failure['words'],
+      totals['counted'],
       report['preview'],
     ]) {
       const text = document.createElement('p');
