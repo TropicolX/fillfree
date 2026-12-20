@@ -61,6 +61,10 @@ interface Moment {
   drawn: () => Promise<void>;
   /** It counts up or fills at a pace, so the page's clock is held and moved on too. */
   timed?: boolean;
+  /** It plays as its page loads, so every animation on the page is its own. */
+  fresh?: boolean;
+  /** Its frames' times, where it runs past the usual 600 ms. */
+  times?: readonly number[];
   /** Its animations all start as it's drawn, so each frame sets them to the frame's time. */
   held?: boolean;
 }
@@ -113,19 +117,28 @@ for (const theme of ['light', 'dark'] as const) {
       });
     };
     /** A moment's frames, at 0, 150, 300 and 600 ms. */
-    const frames = async (name: string, { start, drawn, timed = false, held = true }: Moment) => {
+    const frames = async (
+      name: string,
+      { start, drawn, timed = false, held = true, fresh = false, times = FRAMES }: Moment,
+    ) => {
       // What's already moving or done belongs to the screen, not the moment: only what the moment
       // starts is held at each frame's time, or a screen's finished entrance would play again.
-      await page.evaluate(() => {
-        Object.assign(globalThis, { beforeMoment: new Set(document.getAnimations()) });
-      });
+      // A moment that plays as its page loads has the whole page to itself.
+      const before = () =>
+        page.evaluate((none) => {
+          Object.assign(globalThis, {
+            beforeMoment: new Set(none ? [] : document.getAnimations()),
+          });
+        }, fresh);
+      if (!fresh) await before();
       // Held a second ahead of now: the clock may already have passed a nearer time by the time
       // it's asked, under load. Nothing of the moment has started yet, so no frame changes.
       if (timed) await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
       await start();
       await drawn();
+      if (fresh) await before();
       let at = 0;
-      for (const ms of FRAMES) {
+      for (const ms of times) {
         if (timed) await page.clock.runFor(ms - at);
         at = ms;
         if (held) {
@@ -155,9 +168,16 @@ for (const theme of ['light', 'dark'] as const) {
       if (timed) await page.clock.resume();
     };
 
-    // 1. Welcome.
-    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
-    await expect(heading()).toBeFocused();
+    // 1. Welcome, as it plays in: the words rise, then the fields, then the middle one fills and
+    // the check pops.
+    await frames('welcome', {
+      start: async () => {
+        await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
+      },
+      drawn: () => expect(heading()).toBeFocused(),
+      fresh: true,
+      times: [0, 600, 1000, 1400, 2000],
+    });
     await shot('01-welcome');
 
     // 2. The resume: dropped, read, and on to the AI step, whose bar says how it went.

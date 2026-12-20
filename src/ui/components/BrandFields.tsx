@@ -5,8 +5,10 @@ import moment from './moment.module.css';
 /**
  * The three form fields on the brand ground (DESIGN 8's moment 1, measured from the onboarding
  * reference's 1440 by 900 frame): they rise out of the drawing's foot one after another as the
- * screen appears. Still, in a working page's head, it's the two fields alone, whole, with no
- * block under them (DESIGN 7, "The working pages", the head's picture).
+ * screen appears, then the middle one fills like the logo, its caret moving across with the fill,
+ * and the top one's check pops. Still, in a working page's head, it's the two fields alone,
+ * whole, with no block under them and nothing moving (DESIGN 7, "The working pages", the head's
+ * picture).
  */
 export function BrandFields({
   still = false,
@@ -16,6 +18,12 @@ export function BrandFields({
 }) {
   const rise = (stagger: Stagger) => (still ? {} : at(stagger));
   const rising = still ? undefined : moment['rise'];
+  // Once the middle field is all but up, it fills, and as the fill ends the check pops.
+  const moving = (name: string, stagger: Stagger) =>
+    still ? { name: undefined, at: {} } : { name: moment[name], at: at(stagger) };
+  const filling = moving('grow', 7);
+  const travelling = moving('caret', 7);
+  const popping = moving('pop', 14);
   return (
     <svg
       className={brand['fields']}
@@ -25,12 +33,32 @@ export function BrandFields({
       {/* Drawn from the top down, so each part rises from behind the one under it. */}
       <g className={`${brand['upper'] ?? ''} ${rising ?? ''}`} {...rise(3)}>
         <rect className={brand['top']} x="150" y="0" width="260" height="84" rx="22" />
-        <path className={brand['check']} d="M362 42l7 7 14-14" />
+        <path
+          {...popping.at}
+          className={[brand['check'], popping.name].filter(Boolean).join(' ')}
+          d="M362 42l7 7 14-14"
+        />
       </g>
       <g className={`${brand['middle'] ?? ''} ${rising ?? ''}`} {...rise(2)}>
         <rect className={brand['field']} x="70" y="106" width="420" height="120" rx="28" />
-        <rect className={brand['fill']} x="98" y="136" width="250" height="60" rx="14" />
-        <rect className={brand['caret']} x="362" y="128" width="8" height="76" rx="4" />
+        <rect
+          {...filling.at}
+          className={[brand['fill'], filling.name].filter(Boolean).join(' ')}
+          x="98"
+          y="136"
+          width="250"
+          height="60"
+          rx="14"
+        />
+        <rect
+          {...travelling.at}
+          className={[brand['caret'], travelling.name].filter(Boolean).join(' ')}
+          x="362"
+          y="128"
+          width="8"
+          height="76"
+          rx="4"
+        />
       </g>
       {!still && (
         <rect

@@ -42,6 +42,8 @@
 }
 
 .caret {
+  --from: var(--brand-fields-caret-travel);
+
   fill: var(--mark-caret);
 }
 
