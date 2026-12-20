@@ -12,6 +12,8 @@ import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { searchView } from '../../app/panel/search-glance';
+import { keptView } from '../../app/panel/new-jobs';
+import { NewJobs } from '../../app/panel/NewJobs';
 import { YourSearch } from '../../app/panel/YourSearch';
 import { sendsFrom } from '../../app/panel/finish-week';
 import { KeptInterviews } from '../../calendars/kept-interviews';
@@ -196,6 +198,8 @@ async function start() {
   // The person's search, for the panel's quiet pages: the applications with their interviews,
   // and the weekly goal, kept read.
   const search = searchView(records, jobs, new KeptInterviews(getDb(), totals), settings);
+  // The jobs kept since the Jobs page was last looked at, for the panel away from a job.
+  const kept = keptView(jobs, settings);
   // The week on a finish's card, and "I sent it" for the page's application (DESIGN 7).
   const sends = sendsFrom(records, search);
   const application = createApplication({
@@ -574,6 +578,7 @@ async function start() {
                 <SidePanel
                   notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
                   search={<YourSearch view={search} />}
+                  fresh={<NewJobs kept={kept} search={search} />}
                   application={application}
                   agent={agent}
                   onAddResume={() => {

@@ -8,6 +8,7 @@ import '../../ui/base.css';
 import { FinishSetupInPanel } from '../onboarding/FinishSetup';
 import { SidePanel } from '../SidePanel';
 import type { AgentPanel, AgentShown } from './agent-panel';
+import type { Beside } from './beside';
 import { field, panel, settled, TITLE } from './application-world';
 
 /*
@@ -73,10 +74,15 @@ function leftAt(
 
 /** The panel, 320px wide (its narrowest), beside a form or nothing, setup left at "Your profile"
  * with the resume and the AI done, or as `settings` has it. */
-async function shown(form: boolean, agent = READY, settings = leftAt('profile', ['resume', 'ai'])) {
+async function shown(
+  form: boolean,
+  agent = READY,
+  settings = leftAt('profile', ['resume', 'ai']),
+  beside: Beside = { is: 'elsewhere' },
+) {
   const opened: string[] = [];
   const made = panel([field('e1', 'First name')]);
-  if (!form) made.world.beside = { is: 'elsewhere' };
+  if (!form) made.world.beside = beside;
   const host = document.createElement('div');
   host.style.width = '320px';
   document.body.append(host);
@@ -87,6 +93,7 @@ async function shown(form: boolean, agent = READY, settings = leftAt('profile', 
         application: made.app,
         agent,
         onAddResume: () => undefined,
+        fresh: createElement('p', null, 'The new jobs'),
         notice: createElement(FinishSetupInPanel, {
           settings,
           open: (address: string) => opened.push(address),
@@ -228,6 +235,24 @@ describe('what’s left of setting up, in the side panel', () => {
   it('shows when whether it was put away can’t be read', async () => {
     await shown(false, READY, leftAt('profile', ['resume', 'ai'], 'unreadable'));
     await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+  });
+
+  it('has the new jobs over it away from a job, and not beside a page it asks about', async () => {
+    await shown(false);
+    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+    const fresh = page.getByText('The new jobs').element();
+    const row = page.getByRole('button', { name: ROW }).element();
+    expect(fresh.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    await shown(false, READY, leftAt('profile', ['resume', 'ai']), {
+      is: 'ask',
+      tabId: 1,
+      page: 'https://www.linkedin.com/jobs/view/1',
+    });
+    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+    expect(document.body.textContent).not.toContain('The new jobs');
   });
 
   it('isn’t there with every step finished', async () => {

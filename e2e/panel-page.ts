@@ -382,3 +382,33 @@ export async function withSearch(page: Page): Promise<void> {
   });
   await putSetting(page, 'weeklyGoal', 5);
 }
+
+/** A made-up job as the feed keeps it, first kept at `at`. */
+export const feedJob = (id: string, title: string, at: number, company = 'Island Lines') => ({
+  id,
+  createdAt: at,
+  updatedAt: at,
+  source: 'lever',
+  sourceId: `${company.toLowerCase().replaceAll(' ', '-')}/${id}`,
+  title,
+  company,
+  place: 'Ystad, Sweden',
+  listing: `https://jobs.lever.co/${company.toLowerCase().replaceAll(' ', '-')}/${id}`,
+  application: { state: 'unknown' },
+  alsoOn: [],
+});
+
+/**
+ * Four jobs kept since the Jobs page was last looked at, for the panel away from a job (DESIGN 7,
+ * "New jobs in the panel, away from a job"). From one of fillfree's pages.
+ */
+export async function withNewJobs(page: Page): Promise<void> {
+  const now = Date.now();
+  const jobs = [
+    feedJob('feed-1', 'Port Clerk', now, 'Brightwater Ports'),
+    feedJob('feed-2', 'Route Analyst', now + 1, 'Northwind Freight'),
+    feedJob('feed-3', 'Deck Officer', now + 2, 'Harbour Ferries'),
+    feedJob('feed-4', 'Dock Scheduler', now + 3),
+  ];
+  for (const job of jobs) await putRecord(page, 'fillfree', 'jobs', job);
+}

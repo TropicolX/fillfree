@@ -62,6 +62,9 @@ export const hrefOf = (route: Route, open?: string, part?: string): string =>
     ? `#/${route}`
     : `#/${route}/${encodeURIComponent(open)}${part === undefined ? '' : `/${part}`}`;
 
+/** Settings, opened at its "Job feed": where the boards the Jobs page reads are picked. */
+export const CHANGE_FEED = `${hrefOf('settings')}?focus=feed`;
+
 function subscribe(onChange: () => void): () => void {
   addEventListener('hashchange', onChange);
   return () => {

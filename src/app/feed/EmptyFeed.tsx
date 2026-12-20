@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ButtonLink } from '../../ui/components/Button';
 import { Slot } from '../../ui/components/Slot';
-import { hrefOf } from '../router';
+import { CHANGE_FEED } from '../router';
 import { feedFromWords } from './empty-words';
 import styles from './feed.module.css';
 import empty from './empty-feed.module.css';
@@ -10,9 +10,6 @@ import empty from './empty-feed.module.css';
  * The Jobs page with no job yet (DESIGN 7, "An empty page shows what comes"): under the setup
  * card, what the feed reads and a way to change it, then the feed's rows to come, as slots.
  */
-
-/** Settings, opened at its "Job feed". */
-export const CHANGE_FEED = `${hrefOf('settings')}?focus=feed`;
 
 export function EmptyFeed({
   employers,

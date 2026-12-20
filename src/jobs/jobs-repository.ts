@@ -63,6 +63,11 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
     return this.table.orderBy('createdAt').reverse().toArray();
   }
 
+  /** The jobs first kept after a moment, the last kept first: the feed's new ones, as listed. */
+  keptSince(at: number): Promise<Job[]> {
+    return this.table.where('createdAt').above(at).reverse().toArray();
+  }
+
   /** How many jobs were first kept after a moment: the feed's new ones since the person looked. */
   newSince(at: number): Promise<number> {
     return this.table.where('createdAt').above(at).count();

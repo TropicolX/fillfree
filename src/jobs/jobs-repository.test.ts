@@ -244,4 +244,19 @@ describe('the jobs fillfree keeps', () => {
 
     expect((await jobs.newestFirst()).map(({ title }) => title)).toEqual(['Mate', 'Deck Hand']);
   });
+
+  it('lists the jobs first kept after a moment, the last kept first', async () => {
+    let now = 1_000;
+    const jobs = new JobsRepository(freshDb(), { now: () => now });
+    await jobs.keep({ ...LISTING, sourceId: 'a', title: 'Deck Hand' });
+    now = 2_000;
+    await jobs.keep({ ...LISTING, sourceId: 'b', title: 'Mate' });
+    now = 3_000;
+    await jobs.keep({ ...LISTING, sourceId: 'c', title: 'Bosun' });
+    // Seen again after the moment, the first is still kept before it.
+    await jobs.keep({ ...LISTING, sourceId: 'a', title: 'Deck Hand' });
+
+    expect((await jobs.keptSince(1_000)).map(({ title }) => title)).toEqual(['Bosun', 'Mate']);
+    expect(await jobs.keptSince(3_000)).toEqual([]);
+  });
 });
