@@ -52,19 +52,52 @@
   }
 }
 
-/* A job's letter the same way from 1280px: the editor and what's over it, then the letter as it
-   prints. The editor keeps the lead's measure to write in, and the sheet takes what's left (396px
-   at 1280px), as it's there for its shape, its pages and its downloads: its words are beside it. */
+/* A job's letter the same way from 1280px: the editor and what's over it, then beside it the
+   letter as it prints and how they fit the job. The editor keeps the lead's measure to write in.
+   The sheet is a thumbnail, twice a template card's width, as it's there for its shape and its
+   pages: its words are beside it. */
+.beside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
 @media (width >= 1280px) {
-  .page:has(> .written > .resume) {
+  .page:has(> .written > .beside) {
     max-width: calc(var(--measure-lead) + var(--space-8) + var(--measure-list));
   }
 
-  .written:has(> .resume) {
+  .written:has(> .beside) {
     display: grid;
     grid-template-columns: minmax(var(--measure-lead), 1fr) minmax(0, var(--measure-list));
     gap: var(--space-8);
     align-items: start;
+  }
+
+  /* The sheet's line, then its downloads, in a part three template cards wide, room for both
+     buttons, with words or without, so nothing moves as the first is typed. How they fit comes
+     beside it where the column has room for both, at 1920px, and under it at 1280px. */
+  .beside {
+    flex-flow: row wrap;
+    align-items: flex-start;
+  }
+
+  .beside > .resume {
+    flex: 1 1 calc(var(--thumbnail-width) * 3);
+  }
+
+  .beside > .resume:first-child {
+    flex: 0 0 calc(var(--thumbnail-width) * 3);
+  }
+
+  .beside .bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .beside .sheets {
+    max-width: calc(var(--thumbnail-width) * 2);
   }
 }
 
