@@ -18,6 +18,9 @@
   --head-edge: #2b3bff;
   --brand-cta: #ffffff;
   --on-brand-cta: #0e0f1a;
+  --brand-field: #ffffff; /* added: a field to type in on the brand ground, white in light */
+  --on-brand-field: #0e0f1a;
+  --brand-field-edge: #ffffff;
   --chatgpt-button: #000000; /* added: OpenAI's sign-in button, black on a light page */
   --on-chatgpt-button: #ffffff;
   --highlighter: #ffe45c;
@@ -422,6 +425,9 @@
      words, its tag, the fields and the mark are as light draws them on cobalt. */
   --brand-ground: #1824bf;
   --brand-edge: #1824bf;
+  --brand-field: #2f3ac5; /* the ground lifted (10% white), so an empty field doesn't glare */
+  --on-brand-field: #ffffff;
+  --brand-field-edge: #e3e6ff; /* the muted words', as the head's filter pills are edged */
   --chatgpt-button: #ffffff; /* white on a dark one */
   --on-chatgpt-button: #000000;
   --head-ground: #1824bf;

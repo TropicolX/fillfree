@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
@@ -138,6 +138,21 @@ describe('the weekly goal in the Applications head', () => {
     await expect.element(head().getByRole('button', { name: 'Change the goal' })).toHaveFocus();
     expect(field().elements()).toHaveLength(0);
     await expect.element(head().getByRole('button', { name: 'Add an application' })).toBeVisible();
+  });
+
+  it('draws its box as a field on the ground is: in dark, the ground lifted with white words', async () => {
+    document.documentElement.dataset['theme'] = 'dark';
+    onTestFinished(() => {
+      delete document.documentElement.dataset['theme'];
+    });
+    show(null);
+    await userEvent.click(head().getByRole('button', { name: 'Set a weekly goal' }));
+    await expect.element(field()).toHaveFocus();
+
+    const box = getComputedStyle(field().element());
+    expect(box.backgroundColor).toBe('rgb(47, 58, 197)');
+    expect(box.color).toBe('rgb(255, 255, 255)');
+    expect(box.borderTopColor).toBe('rgb(227, 230, 255)');
   });
 
   it('counts this week’s sent applications against it, the bar filled to the share', async () => {

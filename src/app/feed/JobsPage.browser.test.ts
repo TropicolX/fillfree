@@ -1769,24 +1769,39 @@ describe('the feed’s head', () => {
 });
 
 describe('the feed’s search on its head', () => {
-  it('draws white boxes with ink in them, and its words and pills in the ground’s colours', async () => {
-    show(() => Promise.resolve([job(1, 100)]));
-    const head = page.getByRole('banner');
-    const box = head.getByRole('search').getByRole('textbox', { name: 'Role or company' });
-    await expect.element(box).toBeVisible();
-    const style = (element: Element) => getComputedStyle(element);
+  it.each(['light', 'dark'] as const)(
+    'draws its boxes as fields on the ground are, and its words and pills in the ground’s colours, %s',
+    async (theme) => {
+      if (theme === 'dark') {
+        document.documentElement.dataset['theme'] = 'dark';
+        onTestFinished(() => {
+          delete document.documentElement.dataset['theme'];
+        });
+      }
+      show(() => Promise.resolve([job(1, 100)]));
+      const head = page.getByRole('banner');
+      const box = head.getByRole('search').getByRole('textbox', { name: 'Role or company' });
+      await expect.element(box).toBeVisible();
+      const style = (element: Element) => getComputedStyle(element);
 
-    expect(style(box.element()).backgroundColor).toBe(token('--brand-cta'));
-    expect(style(box.element()).color).toBe(token('--on-brand-cta'));
-    expect(style(head.getByText('Role or company').element()).color).toBe(token('--brand-text'));
-    expect(style(head.getByText('A town, a country, or “remote”.').element()).color).toBe(
-      token('--brand-muted'),
-    );
-    const pill = head.getByRole('button', { name: /Way of working$/ });
-    expect(style(pill.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(style(pill.element()).color).toBe(token('--brand-text'));
-    expect(style(pill.element()).borderTopColor).toBe(token('--brand-muted'));
-  });
+      // White with ink in light; in dark the ground lifted with white words, so an empty box
+      // isn't the brightest thing on a dark screen.
+      expect(style(box.element()).backgroundColor).toBe(
+        theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(47, 58, 197)',
+      );
+      expect(style(box.element()).backgroundColor).toBe(token('--brand-field'));
+      expect(style(box.element()).color).toBe(token('--on-brand-field'));
+      expect(style(box.element()).borderTopColor).toBe(token('--brand-field-edge'));
+      expect(style(head.getByText('Role or company').element()).color).toBe(token('--brand-text'));
+      expect(style(head.getByText('A town, a country, or “remote”.').element()).color).toBe(
+        token('--brand-muted'),
+      );
+      const pill = head.getByRole('button', { name: /Way of working$/ });
+      expect(style(pill.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(style(pill.element()).color).toBe(token('--brand-text'));
+      expect(style(pill.element()).borderTopColor).toBe(token('--brand-muted'));
+    },
+  );
 
   it('veils a saved search’s remove button in its own colour, so its × shows on the ground', async () => {
     const pilots: SavedSearch = { id: 'a', name: 'Pilots', query: 'role=pilot' };
