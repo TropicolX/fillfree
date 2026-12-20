@@ -23,6 +23,7 @@ import { twoFit, type Answering, type Told, type Versions } from '../../writing/
 import { nameOf } from '../stories/story-rows';
 import { forThisJob } from './capture';
 import { cardsFor } from './cards';
+import { sentence } from './how-you-work';
 import type { Draft } from './seen';
 import { ENDINGS } from './story';
 import type { StoryAsking } from './telling';
@@ -117,7 +118,7 @@ export const notesOf = (entry: Told, fit: readonly Told[]): Told[] =>
 export function ownWords({ shelf, words, taps }: Pick<Told, 'shelf' | 'words' | 'taps'>): string {
   const ended = ENDINGS.find((ending) => taps.includes(ending.words));
   return shelf === 'stories' && words !== '' && ended !== undefined
-    ? `${words} ${ended.said}`
+    ? `${sentence(words)} ${ended.said}`
     : words;
 }
 

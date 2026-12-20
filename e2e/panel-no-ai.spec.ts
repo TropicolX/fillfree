@@ -106,7 +106,8 @@ test('with AI turned off, a why card’s taps make a sentence, the story card wo
   await card.getByRole('textbox', { name: 'What was your part?' }).fill(PART);
   await card.getByRole('button', { name: 'Next' }).click();
   await card.getByRole('button', { name: 'Shipped on time' }).click();
-  const told = `${TOLD}. ${PART}.`;
+  // Their words, then how it ended as they tapped it.
+  const told = `${TOLD}. ${PART}. It shipped on time.`;
   await expect(card.getByRole('textbox', { name: LED })).toHaveValue(told);
   await card.getByRole('button', { name: 'Fill it in' }).click();
   await expect(second.job.getByLabel(LED)).toHaveValue(told);
