@@ -152,3 +152,12 @@
   color: var(--panel-muted);
   font: var(--type-small);
 }
+
+/* In a phone-sized window the column and its footer keep the bar's 20px sides, level with the
+   logo: 40px each side left a 320px window's cards too narrow for their buttons. */
+@media (width <= 600px) {
+  .column,
+  .footer {
+    padding-inline: var(--space-5);
+  }
+}
