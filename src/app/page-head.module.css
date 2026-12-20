@@ -128,13 +128,22 @@
   color: inherit;
 }
 
-/* The picture's column; the picture itself sits on the head's foot, cropped by its edge. */
+/* The picture's column, as wide as it always was, so the words keep their room: the picture whole,
+   centred on the words, its right edge as far in from the head's as it always was, with nothing
+   under it (DESIGN 7, "The working pages", the head's picture). */
 .picture {
-  --brand-fields-width: var(--head-fields-width);
-  --brand-fields-right: var(--head-fields-right);
-  --brand-fields-overhang: var(--head-fields-overhang);
-
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: flex-end;
   width: calc(var(--head-fields-width) + var(--head-fields-right));
+  padding-inline-end: calc(var(--head-fields-right) - var(--space-10));
+}
+
+/* In the column's flow, not on the head's foot as the brand fields stand in onboarding. */
+.picture > svg {
+  position: static;
+  width: var(--head-fields-width);
 }
 
 @media (width < 1280px) {

@@ -8,8 +8,8 @@ const GAP = 21;
 /**
  * The Profiles head's picture (DESIGN 7, "The Profiles head"): a card of the person on the
  * ground's light tint, a round face and two lines beside it, the second paler, then a row of small
- * fields as the skills' chips, one on the highlighter with the caret, over the block that runs off
- * the head's foot. Drawn in the brand fields' box and colours, and still, as the other heads' are.
+ * fields as the skills' chips, one on the highlighter with the caret, whole, with nothing under
+ * it. Drawn in the brand fields' scale and colours, and still, as the other heads' are.
  */
 export function BrandPerson() {
   const chips = CHIPS.map((width, at) => ({
@@ -17,8 +17,7 @@ export function BrandPerson() {
     x: 52 + CHIPS.slice(0, at).reduce((sum, each) => sum + each + GAP, 0),
   }));
   return (
-    <svg className={brand['fields']} viewBox="0 0 560 416" aria-hidden="true">
-      <rect className={brand['bottom']} x="0" y="246" width="560" height="170" rx="34" />
+    <svg className={brand['fields']} viewBox="0 24 560 206" aria-hidden="true">
       <rect className={brand['column']} x="14" y="24" width="532" height="206" rx="30" />
       <circle className={brand['field']} cx="90" cy="92" r="38" />
       <rect className={brand['field']} x="154" y="60" width="255" height="26" rx="13" />

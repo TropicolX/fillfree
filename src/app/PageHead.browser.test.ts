@@ -8,6 +8,13 @@ import '../ui/tokens.css';
 import '../ui/base.css';
 import { lineOf, wordsIn } from '../ui/browser-test-baseline';
 import { Highlighter } from '../ui/components/Brand';
+import { BrandBoard } from '../ui/components/BrandBoard';
+import { BrandDeck } from '../ui/components/BrandDeck';
+import { BrandFields } from '../ui/components/BrandFields';
+import { BrandMonth } from '../ui/components/BrandMonth';
+import { BrandPerson } from '../ui/components/BrandPerson';
+import { BrandSheet } from '../ui/components/BrandSheet';
+import brand from '../ui/components/brand-fields.module.css';
 import { Button } from '../ui/components/Button';
 import styles from './page-head.module.css';
 import { HeadWays, PageHead } from './PageHead';
@@ -132,6 +139,65 @@ describe('a head as a band', () => {
       await page.viewport(414, 896);
     }
   });
+});
+
+/** Each working page's picture, as its head shows it on an empty page. */
+const PICTURES = [
+  ['Jobs', () => createElement(BrandFields, { still: true })],
+  ['Applications', () => createElement(BrandBoard)],
+  ['Interviews', () => createElement(BrandMonth)],
+  ['Profiles', () => createElement(BrandPerson)],
+  ['Stories', () => createElement(BrandDeck)],
+  ['Documents', () => createElement(BrandSheet)],
+] as const;
+
+describe('a head’s picture', () => {
+  it.each(PICTURES)(
+    'stands whole on the ground, centred on the words, with nothing under it: %s',
+    async (title, picture) => {
+      // From 1280px of window, where the head has its picture.
+      await page.viewport(1280, 900);
+      try {
+        const host = document.createElement('div');
+        host.style.width = '1040px';
+        document.body.append(host);
+        root = createRoot(host);
+        flushSync(() => {
+          root?.render(
+            createElement(PageHead, {
+              title,
+              line: 'nothing yet.',
+              sentence: 'What comes here, and how.',
+              picture: picture(),
+              children: createElement(Button, { variant: 'cta', children: 'Start' }),
+            }),
+          );
+        });
+        await expect.element(page.getByRole('button', { name: 'Start' })).toBeVisible();
+        const ground = host.querySelector(`.${styles['head'] ?? ''}`);
+        const head = ground?.getBoundingClientRect();
+        const words = host.querySelector(`.${styles['words'] ?? ''}`)?.getBoundingClientRect();
+        const drawing = host.querySelector(`.${styles['picture'] ?? ''} svg`);
+        const box = drawing?.getBoundingClientRect();
+        if (head === undefined || words === undefined || box === undefined) {
+          throw new Error('No head, words or picture.');
+        }
+        // No block under it, the mark's ink that ran off the head's foot.
+        expect(drawing?.querySelectorAll(`.${brand['bottom'] ?? ''}`)).toHaveLength(0);
+        // Whole, inside the head, as wide as ever and as far in from its right edge.
+        expect(box.width).toBe(280);
+        expect(box.top).toBeGreaterThanOrEqual(head.top);
+        expect(box.bottom).toBeLessThanOrEqual(head.bottom);
+        const edge = parseFloat(getComputedStyle(ground ?? document.body).borderRightWidth);
+        expect(head.right - edge - box.right).toBeCloseTo(45, 0);
+        expect(middle(box)).toBeCloseTo(middle(words), 0);
+        // The words keep their room beside it.
+        expect(box.left - words.right).toBeGreaterThanOrEqual(40);
+      } finally {
+        await page.viewport(414, 896);
+      }
+    },
+  );
 });
 
 /** A band's head with the week's progress: its words, and its days or its goal's bar. */

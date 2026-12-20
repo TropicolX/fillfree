@@ -8,17 +8,16 @@ const MARKED = 11;
 
 /**
  * The Interviews head's picture (DESIGN 7, "The Interviews head"): a month of small day fields on
- * the ground's light tint, those gone by paler, and one day on the highlighter with the caret, over
- * the block that runs off the head's foot. Drawn in the brand fields' box and colours, and still,
- * as a working page's head is opened many times a day.
+ * the ground's light tint, those gone by paler, and one day on the highlighter with the caret,
+ * whole, with nothing under it. Drawn in the brand fields' scale and colours, and still, as a
+ * working page's head is opened many times a day.
  */
 export function BrandMonth() {
   const days = ROWS.flatMap((count, row) =>
     Array.from({ length: count }, (_, column) => ({ row, column })),
   );
   return (
-    <svg className={brand['fields']} viewBox="0 0 560 416" aria-hidden="true">
-      <rect className={brand['bottom']} x="0" y="246" width="560" height="170" rx="34" />
+    <svg className={brand['fields']} viewBox="0 24 560 206" aria-hidden="true">
       <rect className={brand['column']} x="14" y="24" width="532" height="206" rx="30" />
       {days.map(({ row, column }, day) => {
         const x = 38 + column * 72;
