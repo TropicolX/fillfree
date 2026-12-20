@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { expect, firstRunTab, test } from './fixtures';
+import { storedSetting } from './onboarding-steps';
 import { countsToday, readStore } from './storage';
 
 /*
@@ -125,6 +126,9 @@ async function flip(tab: Page, extensionId: string, on: boolean): Promise<void> 
   await expect(toggle).toBeChecked({ checked: !on });
   await tab.getByText(SWITCH).click();
   await expect(toggle).toBeChecked({ checked: on });
+  // The switch shows the change as it's pressed and keeps it a moment later; leaving at once could
+  // cut that short, which no person does.
+  await expect.poll(() => storedSetting(tab, 'totalsOn')).toBe(on);
 }
 
 test.describe('built as Chrome’s release is', () => {
