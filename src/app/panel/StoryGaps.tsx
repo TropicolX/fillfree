@@ -4,16 +4,8 @@ import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { Pills } from '../../ui/components/Pills';
 import { followUps, PIECE_NAMES, PIECES, piecesIn, type Piece } from '../../questions/gaps';
-import type { StoryDraft } from './story';
+import { ENDINGS, NOT_SURE, type StoryDraft } from './story';
 import styles from './story-card.module.css';
-
-/** How it ended, as SPEC 4.14 offers it; "Not sure" keeps nothing. */
-const ENDINGS = [
-  'Shipped on time',
-  'Late but better',
-  'It didn’t work and I learned something',
-] as const;
-const NOT_SURE = 'Not sure';
 
 /** What a rough figure is of, each with its question and the shape of one in its box. */
 const UNITS = [
@@ -150,7 +142,10 @@ export function StoryGaps({
               How did it end?
             </p>
             <Pills
-              choices={[...ENDINGS, NOT_SURE].map((words) => ({ id: words, words }))}
+              choices={[...ENDINGS.map(({ words }) => words), NOT_SURE].map((words) => ({
+                id: words,
+                words,
+              }))}
               labelledBy={asked}
               onPick={(ending) => {
                 next(ending === NOT_SURE ? undefined : { ...story, ending });

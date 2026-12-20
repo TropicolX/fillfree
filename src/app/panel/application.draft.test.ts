@@ -353,6 +353,42 @@ describe('the draft on a question the bank covers', () => {
     expect(application(taps.app.seen()).drafts).toEqual([]);
   });
 
+  it('says how a story ended after their own words, where they tapped it, and nothing else tapped', async () => {
+    const ENDED = BankEntry.parse({ ...STORY, taps: ['Shipped on time'] });
+    const without = await looked((world) => {
+      world.heard = undefined;
+      world.bank = [ENDED];
+    });
+    expect(draftOf(without)).toMatchObject({ state: 'own', words: `${TOLD} It shipped on time.` });
+
+    const failed = await looked((world) => {
+      world.bank = [ENDED];
+      world.written = 'fails';
+    });
+    await failed.app.writeDraft('e5');
+    expect(draftOf(failed)).toMatchObject({ state: 'own', words: `${TOLD} It shipped on time.` });
+
+    const other = await looked((world) => {
+      world.heard = undefined;
+      world.bank = [BankEntry.parse({ ...STORY, taps: ['A written plan'] })];
+    });
+    expect(draftOf(other)).toMatchObject({ state: 'own', words: TOLD });
+
+    const unstopped = await looked((world) => {
+      world.heard = undefined;
+      world.bank = [
+        BankEntry.parse({
+          ...STORY,
+          words: 'We sailed late, but every crossing ran',
+          taps: ['Late but better'],
+        }),
+      ];
+    });
+    expect(draftOf(unstopped)?.words).toBe(
+      'We sailed late, but every crossing ran. It was late, but better.',
+    );
+  });
+
   it('drafts only a box of several lines, as a one-line box takes a few words, not a story', async () => {
     const made = await looked(undefined, [
       field('e5', DISAGREED, { kind: 'text', required: true }),

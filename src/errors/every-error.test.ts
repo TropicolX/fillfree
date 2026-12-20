@@ -133,6 +133,10 @@ const NOT_ERRORS = new Map([
     'a choice on the story card for how a story ended, in their voice',
   ],
   [
+    'It didn’t work, and I learned something.',
+    'that choice as a story’s draft says it after their words, with no AI to write it',
+  ],
+  [
     'fillfree couldn’t use your AI’s version, so your words are as you wrote them.',
     'a tone fillfree’s check refused, their words kept as they wrote them: the check at work',
   ],

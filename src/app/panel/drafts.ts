@@ -23,7 +23,9 @@ import { twoFit, type Answering, type Told, type Versions } from '../../writing/
 import { nameOf } from '../stories/story-rows';
 import { forThisJob } from './capture';
 import { cardsFor } from './cards';
+import { sentence } from './how-you-work';
 import type { Draft } from './seen';
+import { ENDINGS } from './story';
 import type { StoryAsking } from './telling';
 
 /*
@@ -109,12 +111,23 @@ export const storiesOf = (entry: Told, fit: readonly Told[]): Told[] =>
 export const notesOf = (entry: Told, fit: readonly Told[]): Told[] =>
   entry.shelf === 'stories' ? [] : fit.filter(({ shelf }) => shelf === entry.shelf);
 
+/**
+ * An entry's words as a draft offers them with nothing written: a story's with how it ended after
+ * them, where they tapped it on the story card (DESIGN 6), as an interviewer listens for it.
+ */
+export function ownWords({ shelf, words, taps }: Pick<Told, 'shelf' | 'words' | 'taps'>): string {
+  const ended = ENDINGS.find((ending) => taps.includes(ending.words));
+  return shelf === 'stories' && words !== '' && ended !== undefined
+    ? `${sentence(words)} ${ended.said}`
+    : words;
+}
+
 /** A question's draft from an entry: waiting to be written, where it will be, else its own words. */
 export const fresh = (id: string, entry: Told, writes: boolean): Draft => ({
   id,
   from: { id: entry.id, name: nameOf(entry), shelf: entry.shelf },
   state: writes ? 'waiting' : 'own',
-  words: writes ? '' : entry.words,
+  words: writes ? '' : ownWords(entry),
   broken: [],
 });
 

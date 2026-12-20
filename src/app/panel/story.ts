@@ -26,6 +26,20 @@ export interface StoryDraft {
   people?: readonly Said[];
 }
 
+/**
+ * How it ended, as the story card offers it (SPEC 4.14), and as a draft without an AI says it
+ * after their words (DESIGN 6). "Not sure" keeps nothing.
+ */
+export const ENDINGS = [
+  { words: 'Shipped on time', said: 'It shipped on time.' },
+  { words: 'Late but better', said: 'It was late, but better.' },
+  {
+    words: 'It didn’t work and I learned something',
+    said: 'It didn’t work, and I learned something.',
+  },
+] as const;
+export const NOT_SURE = 'Not sure';
+
 /** The steps that ask something, in order (DESIGN 6's story card). */
 export const STORY_STEPS = ['spark', 'where', 'tell', 'gaps', 'check'] as const;
 export type StoryStep = (typeof STORY_STEPS)[number];

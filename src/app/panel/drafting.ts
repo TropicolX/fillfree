@@ -26,6 +26,7 @@ import {
   fresh,
   type KindOf,
   notesOf,
+  ownWords,
   pickedOf,
   placeOf,
   shows,
@@ -602,7 +603,8 @@ export function drafting(
           // A bank that can't be read now can't say the entry wasn't made private since: it
           // isn't sent, and its words are as the look read them. One deleted
           // since has none.
-          words: now === undefined ? one.entry.words : (entry?.words ?? ''),
+          words:
+            now === undefined ? ownWords(one.entry) : entry === undefined ? '' : ownWords(entry),
           broken: [],
         },
       );
@@ -727,7 +729,9 @@ export function drafting(
       const { box: _left, ...draft } = one.draft;
       change(one, {
         ...draft,
-        ...(untrue ? { state: 'own', words: one.entry.words, broken: [] } : { state: 'writing' }),
+        ...(untrue
+          ? { state: 'own', words: ownWords(one.entry), broken: [] }
+          : { state: 'writing' }),
         notQuite: { reason, taught: false },
       });
       const now = await read().catch(() => undefined);
