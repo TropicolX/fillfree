@@ -105,7 +105,7 @@ export async function allowancesToday({
 }
 
 /** When the connection's provider's day began. */
-function dayBegan({ kind }: Pick<Connection, 'kind'>, now: number): number {
+export function dayBegan({ kind }: Pick<Connection, 'kind'>, now: number): number {
   const zone = DAY_ZONE[kind];
   if (zone !== undefined) return lastMidnight(zone, now);
   const midnight = new Date(now);

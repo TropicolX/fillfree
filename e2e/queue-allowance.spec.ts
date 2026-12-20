@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { dayBegan } from '../src/ai/allowance';
+import type { ProviderKind } from '../src/ai/providers';
 import { API_SITES } from '../src/ai/sites';
 import { OPENROUTER_SITES } from '../src/ai/openrouter/connect';
 import { FREE_CONNECTION_ID } from '../src/ai/openrouter/free-connection';
@@ -35,11 +37,23 @@ async function workedOn(page: Page, address: string, requests: number) {
   }
 }
 
-/** Requests a connection took today, as the log keeps them. */
-async function askedToday(page: Page, connectionId: string, kind: string, requests: number) {
+/**
+ * Requests a connection took today, as the log keeps them: stamped as they're written, and after
+ * its provider's day turns where it would turn before the page reads them.
+ */
+async function askedToday(page: Page, connectionId: string, kind: ProviderKind, requests: number) {
+  const now = Date.now();
+  const nextDay = dayBegan({ kind }, now + 30_000);
+  if (nextDay !== dayBegan({ kind }, now)) {
+    // The test's own time is lengthened by the wait, so the wait never runs it out.
+    const wait = nextDay - now + 1_000;
+    test.info().setTimeout(test.info().timeout + wait);
+    await page.waitForTimeout(wait);
+  }
+  const at = Date.now();
   for (let each = 0; each < requests; each++) {
     await putRecord(page, 'fillfree', 'usage', {
-      at: Date.now() - 60_000,
+      at,
       connectionId,
       kind,
       model: 'a-model',
