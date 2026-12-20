@@ -55,7 +55,7 @@ test('answers each question by press or number, one card at a time, and lists wh
   // Up front, what the step costs.
   await expect(
     page.getByText(
-      'fillfree never guesses these. Most take one key press. Skip any, and it’ll ask when one comes up.',
+      'fillfree never guesses these. Most take one choice. Skip any, and it’ll ask when one comes up.',
     ),
   ).toBeVisible();
   const saved = page.getByRole('region', { name: /^Saved/ });
