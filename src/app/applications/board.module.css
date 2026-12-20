@@ -46,8 +46,17 @@
   --board-inset: var(--body-inset, var(--focus-room));
   --board-fade: calc(var(--board-inset) + var(--space-4));
 
+  /* A fifth of the room less the four gaps and the fade's reach past the inset, so the five stages
+     from Saved to Offer are whole at 1280 (DESIGN 7, "The board", the columns); never narrower than
+     a card's day and Move need on one line, where the board scrolls; never wider than 220px. */
+  --board-column: clamp(
+    var(--board-column-min),
+    calc((100cqi - 4 * var(--space-2) - var(--space-4)) / 5),
+    var(--board-column-width)
+  );
+
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: calc(-1 * var(--focus-room)) calc(-1 * var(--board-inset));
   padding: var(--focus-room) var(--board-inset);
   overflow-x: auto;
@@ -55,16 +64,18 @@
   scroll-padding-inline: var(--board-fade);
 }
 
-/* The board's box, kept from growing its section to its columns' width. */
+/* The board's box, kept from growing its section to its columns' width, and what its columns
+   measure their room against. */
 .sideways {
   min-width: 0;
+  container-type: inline-size;
 }
 
 /* Its columns, in a row inside its scroll, where a card moved between them travels. */
 .track {
   display: flex;
   flex: none;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 /* A mask reads only how opaque it is: `currentcolor` stands for opaque, whatever it is. */
@@ -97,8 +108,8 @@
   flex-direction: column;
   gap: var(--space-3);
   box-sizing: border-box;
-  width: var(--board-column-width);
-  padding: var(--space-3);
+  width: var(--board-column);
+  padding: var(--space-2);
   border-radius: var(--radius-card);
   background: var(--canvas);
 }
@@ -107,7 +118,7 @@
 .columnTitle {
   margin: 0;
   font: var(--type-body-strong);
-  scroll-margin-inline: calc(var(--space-3) + var(--focus-room));
+  scroll-margin-inline: calc(var(--space-2) + var(--focus-room));
 }
 
 /* A column with no cards says so, quietly, where a card would be. */
@@ -158,7 +169,7 @@
 .card,
 .preview {
   box-sizing: border-box;
-  padding: var(--space-3);
+  padding: var(--space-2-5);
   border: var(--border-hairline) solid var(--panel-divider);
   border-radius: var(--radius-card);
   background: var(--panel);
@@ -217,7 +228,7 @@
 
 /* The card as it's carried, lifted off the page. */
 .preview {
-  width: calc(var(--board-column-width) - 2 * var(--space-3));
+  width: calc(var(--board-column) - 2 * var(--space-2));
   box-shadow: var(--panel-shadow);
 }
 
@@ -282,7 +293,7 @@
 /* The day, apart from who it's for, with "Move" on the right of its line. */
 .dayLine {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-1);
   align-items: center;
   margin-top: var(--space-1);
 }
