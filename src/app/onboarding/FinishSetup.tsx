@@ -7,8 +7,8 @@ import { Button as PillButton, ButtonLink } from '../../ui/components/Button';
 import { Segments } from '../../ui/components/Progress';
 import {
   addressOf,
+  NUMBERED_STEPS,
   nextToFinish,
-  segmentsOn,
   setupCount,
   stepOf,
   TO_DO,
@@ -44,12 +44,18 @@ function useLeft(settings: Settings): Left | undefined {
   return left;
 }
 
-/** The six segments, the next step's on the highlighter, and how far setup has come after them. */
-function HowFar({ next, done }: Pick<Left, 'next' | 'done'>) {
+/**
+ * The six segments, each finished step's filled and the rest empty, and how far setup has come
+ * after them. The bar counts what's done; the step to do next is named beside it, not marked in
+ * it (DESIGN 7, "The body").
+ */
+function HowFar({ done }: Pick<Left, 'done'>) {
   return (
     <>
       <span className={styles['segments']}>
-        <Segments states={segmentsOn(next.id, done)} />
+        <Segments
+          states={NUMBERED_STEPS.map(({ id }) => (done.includes(id) ? 'done' : 'upcoming'))}
+        />
       </span>
       <span className={styles['counted']}>{setupCount(done)}</span>
     </>
@@ -86,7 +92,7 @@ export function FinishSetup({ settings }: { settings: Settings }) {
           Finish setting up
         </h2>
         <p className={styles['count']}>
-          <HowFar next={next} done={done} />
+          <HowFar done={done} />
         </p>
       </div>
       <div className={styles['ways']}>
@@ -197,7 +203,7 @@ export function FinishSetupInPanel({
           <span className={styles['kind']}>Finish setting up</span>{' '}
           <span className={styles['what']}>{TO_DO[next.id]}</span>{' '}
           <span className={styles['far']}>
-            <HowFar next={next} done={done} />
+            <HowFar done={done} />
           </span>
         </Button>
         <Button

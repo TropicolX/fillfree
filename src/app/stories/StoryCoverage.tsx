@@ -39,8 +39,11 @@ const markOf = (
   next: StoryTheme | undefined,
 ): Mark => (stories > 0 ? 'covered' : theme === next ? 'next' : 'open');
 
-/** Each card's segment, so the bar shows a covered card done and the next one current. */
-const SEGMENT: Record<Mark, StepState> = { covered: 'done', next: 'current', open: 'upcoming' };
+/**
+ * Each card's segment: a covered card's done, the rest empty, the next one's too. The bar counts
+ * what's covered, and the card itself says Next (DESIGN 7, "The body").
+ */
+const SEGMENT: Record<Mark, StepState> = { covered: 'done', next: 'upcoming', open: 'upcoming' };
 
 /** The id of the section's title, where the keyboard goes back to once a "Tell one" is gone. */
 export const commonId = (base: string): string => `${base}-common`;
