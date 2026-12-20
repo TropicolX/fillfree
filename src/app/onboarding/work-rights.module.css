@@ -118,8 +118,9 @@
   display: flex;
 }
 
-/* An answer as a pill, the chosen one ink on the highlighter, as a segmented control's is. The
-   other's edge is a field's, at 3:1: beside the chosen one, it's all that says it can be chosen. */
+/* An answer as a pill, the chosen one filled in --primary with --on-primary words, as a segmented
+   control's is. The other's edge is a field's, at 3:1: beside the chosen one, it's all that says
+   it can be chosen. */
 .choice {
   display: flex;
   flex: 1;
@@ -145,10 +146,11 @@
   border-color: var(--panel-muted);
 }
 
+/* Chosen, as a picked answer on the same step is. */
 .choice[data-selected] {
-  border-color: var(--highlighter);
-  background: var(--highlighter);
-  color: var(--on-highlighter);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 /* A radio's focus is on its hidden input, so the pill draws the ring itself. */

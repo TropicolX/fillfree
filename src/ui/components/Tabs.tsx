@@ -19,8 +19,8 @@ export interface TabItem {
 }
 
 /**
- * Tabs (DESIGN.md section 6): pills, the selected one ink on the highlighter. Arrow keys move
- * between them, and each tab's panel follows it.
+ * Tabs (DESIGN.md section 6): pills, the selected one filled in --primary with --on-primary words.
+ * Arrow keys move between them, and each tab's panel follows it.
  */
 export function Tabs({ label, tabs }: { label: string; tabs: readonly TabItem[] }) {
   return (
@@ -42,9 +42,9 @@ export function Tabs({ label, tabs }: { label: string; tabs: readonly TabItem[] 
 }
 
 /**
- * A segmented control: one choice of a few, as pills in one track, the chosen one ink on the
- * highlighter. It's a radio group: Tab lands on the chosen pill, or the first where none is, and
- * arrow keys choose.
+ * A segmented control: one choice of a few, as pills in one track, the chosen one filled in
+ * --primary with --on-primary words. It's a radio group: Tab lands on the chosen pill, or the
+ * first where none is, and arrow keys choose.
  */
 export function Segmented({
   label,

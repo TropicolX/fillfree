@@ -88,6 +88,27 @@ describe('where can you already work?', () => {
     }
   });
 
+  it('fills the chosen answer with the colour of a picked answer, in both themes', async () => {
+    show([{ country: 'KE', choice: 'later' }]);
+    await expect.element(answer('Kenya', 'I’ll need sponsorship later')).toBeChecked();
+    const chosen = answer('Kenya', 'I’ll need sponsorship later').element().closest('label');
+    if (chosen === null) throw new Error('The answer has no pill.');
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--primary)';
+    probe.style.color = 'var(--on-primary)';
+    document.body.append(probe);
+    try {
+      for (const theme of ['light', 'dark']) {
+        document.documentElement.dataset['theme'] = theme;
+        const { backgroundColor: fill, color: ink } = getComputedStyle(probe);
+        await expect.poll(() => getComputedStyle(chosen).backgroundColor).toBe(fill);
+        expect(getComputedStyle(chosen).color, theme).toBe(ink);
+      }
+    } finally {
+      delete document.documentElement.dataset['theme'];
+    }
+  });
+
   it('starts a row the person answered before with that answer', async () => {
     show([{ country: 'KE', choice: 'later' }]);
     await expect.element(answer('Kenya', 'I’ll need sponsorship later')).toBeChecked();

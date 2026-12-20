@@ -9,7 +9,7 @@ const colours = (locator: Locator) =>
   });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`tabs move with the arrow keys, and the selected one is ink on the highlighter, ${theme}`, async ({
+  test(`tabs move with the arrow keys, and the selected one reads on its fill, ${theme}`, async ({
     page,
     extensionId,
   }) => {
@@ -65,7 +65,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(group.getByRole('radio', { name: 'dark' })).toBeChecked();
     await expect(pressed(page)).toHaveText('pressed: segment dark');
 
-    // The pill shows the ring, and the chosen one reads on the highlighter.
+    // The pill shows the ring, and the chosen one reads on its fill.
     const dark = group.locator('label').filter({ hasText: 'dark' });
     await expect
       .poll(async () => {

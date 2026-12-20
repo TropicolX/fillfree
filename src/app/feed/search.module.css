@@ -19,7 +19,7 @@
 /* On a page's head (DESIGN 7, "The Jobs head"): its labels, hint and pills in the ground's
    words, the pills unfilled, and boxes to type in that are white with ink in them in light and the
    ground lifted with white words in dark (DESIGN 5.1, the brand ground). A set pill is on
-   the highlighter, as anywhere. The lists the pills open float over the page in the panel's own
+   the highlighter. The lists the pills open float over the page in the panel's own
    colours, as they're drawn outside the head. */
 [data-surface='brand'] .search {
   --panel: transparent;
@@ -51,8 +51,8 @@
   display: inline-flex;
 }
 
-/* A filter's pill: a secondary pill saying its name, or what it's set to on the highlighter, as a
-   tab does. A 44px target. */
+/* A filter's pill: a secondary pill saying its name, or what it's set to on the highlighter. A
+   44px target. */
 .pill {
   position: relative;
   display: inline-flex;

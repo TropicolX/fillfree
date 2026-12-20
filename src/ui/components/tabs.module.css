@@ -1,5 +1,6 @@
-/* Tabs and segmented controls (DESIGN.md section 6): pills, the selected one ink on the
-   highlighter in light and dark. Every pill is a 44px target. */
+/* Tabs and segmented controls (DESIGN.md section 6): pills, the selected one filled with the
+   colour of what's pressed and picked, as a picked answer and a ticked box are, in light and dark.
+   Every pill is a 44px target. */
 
 .tabs {
   display: flex;
@@ -61,8 +62,8 @@
 }
 
 .pill[data-selected] {
-  background: var(--highlighter);
-  color: var(--on-highlighter);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 /* A radio's focus is on its hidden input, so the pill draws the ring itself. */
