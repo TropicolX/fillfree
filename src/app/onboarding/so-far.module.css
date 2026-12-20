@@ -164,7 +164,7 @@
    the form is heard, not seen, but for a read that failed, which they need to know before going on
    (on step 1, the resume's own box says it). */
 @media (width <= 1000px) {
-  .soFar:not([data-failed]) {
+  .soFar:not([data-failed], [data-recap]) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -188,4 +188,82 @@
   overflow: hidden;
   white-space: nowrap;
   clip-path: inset(50%);
+}
+
+/* On "you're set", the record whole, in the brand fields' slab (DESIGN 7, "So far"): larger, white
+   on the mark's ink in both themes, a done row's disc in yellow, as the panel's cobalt one would
+   barely show on the ink. */
+.soFar[data-recap] {
+  gap: var(--space-5);
+}
+
+.soFar[data-recap] .title {
+  align-items: baseline;
+  color: var(--brand-text);
+  font: var(--type-choice-title);
+  letter-spacing: var(--type-choice-title-tracking);
+}
+
+.soFar[data-recap] .count {
+  color: var(--slab-muted);
+  font: var(--type-row);
+  letter-spacing: normal;
+}
+
+.soFar[data-recap] .rows {
+  gap: var(--space-3) var(--space-5);
+}
+
+.soFar[data-recap] .label {
+  gap: var(--space-3);
+  color: var(--slab-muted);
+  font: var(--type-step-lead);
+}
+
+.soFar[data-recap] .value {
+  color: var(--brand-text);
+  font: var(--type-step-lead);
+}
+
+.soFar[data-recap] .passed {
+  color: var(--slab-muted);
+}
+
+/* A read still going when the screen came up runs over its bar on the ink, in the ring's colour. */
+.soFar[data-recap] .bar {
+  background: var(--slab-ring);
+}
+
+.soFar[data-recap] .marker {
+  width: var(--recap-marker);
+  height: var(--recap-marker);
+  border-color: var(--slab-ring);
+}
+
+.soFar[data-recap] .marker[data-state='done'] {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+.soFar[data-recap] .marker svg {
+  width: var(--recap-check);
+  height: var(--recap-check);
+}
+
+/* A card too narrow for a row's words beside its label: they go under it, from its left edge, a
+   size down, as a swept highlight keeps its line. */
+@container (width < 440px) {
+  .soFar[data-recap] .rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1-5);
+  }
+
+  .soFar[data-recap] .label,
+  .soFar[data-recap] .value {
+    font: var(--type-row);
+  }
+
+  .soFar[data-recap] .value {
+    margin-bottom: var(--space-2);
+  }
 }

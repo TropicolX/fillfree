@@ -33,7 +33,7 @@ import { PracticeDone } from './PracticeDone';
 import type { PracticeOutcome } from './practice-done';
 import { PracticeStep } from './PracticeStep';
 import type { WhyDraft, WhyRequest } from './why-draft';
-import { YouAreSet } from './YouAreSet';
+import { type SetRecord, YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
 import { PROVIDER_KINDS } from '../../ai/providers';
 import type { Totals } from '../../totals/totals';
@@ -54,6 +54,12 @@ const connecting = (hash: string) => /^#\/connect\/([a-z-]+)$/.exec(hash)?.[1];
 
 /** Resumes are rarely over 1 MB; past this, a file is something else. */
 const LARGEST_RESUME = 20_000_000;
+
+/**
+ * How long "you're set" waits for a resume read still going, so its record plays whole; a read
+ * takes under a second, and past this the screen comes up with the read shown as it goes.
+ */
+const READ_WAIT_MS = 2000;
 
 /** Whether the address names nothing yet, as when onboarding opens by itself. */
 const isBare = (hash: string) => hash === '' || hash === '#' || hash === '#/';
@@ -188,7 +194,11 @@ export function Onboarding({
         );
       });
   }, [settings, into, foundFor]);
-  const reads = useRef({ queue: Promise.resolve(), latest: 0 });
+  // `failed`: the latest read's failure, once it's settled, for the record on "you're set".
+  const reads = useRef<{ queue: Promise<void>; latest: number; failed?: ResumeState | undefined }>({
+    queue: Promise.resolve(),
+    latest: 0,
+  });
   // The person's AI reading the resume for what code missed (SPEC 4.1, step 3), in the background:
   // when onboarding opens, when an AI connects, and when a resume has been read. One at a time;
   // each costs nothing once this resume has been filled.
@@ -240,18 +250,20 @@ export function Onboarding({
     (file: File) => {
       const shown = { name: file.name, size: file.size };
       const ticket = ++reads.current.latest;
+      reads.current.failed = undefined;
       // Counted in the day's totals when read in setup, not on a visit to add another resume.
       const counted = (how: 'resume read' | 'resume not read') => {
         if (visit === undefined) void totals.countOnce(how);
       };
       if (file.size > LARGEST_RESUME) {
         counted('resume not read');
-        setResume({
+        reads.current.failed = {
           status: 'error',
           file: shown,
           message:
             'That file is over 20 MB, so it may not be a resume. Save yours as a PDF or a Word file, then try again.',
-        });
+        };
+        setResume(reads.current.failed);
         return;
       }
       setResume({ status: 'reading', file: shown });
@@ -283,12 +295,13 @@ export function Onboarding({
             error instanceof ResumeError
               ? { words: error.message, code: error.code }
               : ERRORS.resumeUnread;
-          setResume({
+          reads.current.failed = {
             status: 'error',
             file: shown,
             message: words,
             ...(code === undefined ? {} : { code }),
-          });
+          };
+          setResume(reads.current.failed);
         }
       });
     },
@@ -353,6 +366,40 @@ export function Onboarding({
           ),
         }
       : {};
+  /**
+   * The record whole for "you're set", from what's stored rather than this visit's state, so it's
+   * read all at once before the screen shows: the resume read into the profile in use, the steps
+   * finished, the AI and the answers. A resume read still going is waited for first, so the record
+   * says what it found, or that it couldn't read it; but only for a while, so the screen always
+   * comes up, with the read then shown as it goes.
+   */
+  const readRecord = useCallback(async (): Promise<SetRecord> => {
+    const settled = await Promise.race([
+      // Never rejects: each read catches its own failure.
+      reads.current.queue.then(() => true),
+      new Promise<false>((resolve) => {
+        setTimeout(() => {
+          resolve(false);
+        }, READ_WAIT_MS);
+      }),
+    ]);
+    const [given, finished, summary, inUse] = await Promise.all([
+      readSoFar().catch(() => ({ ai: undefined, answers: 0 })),
+      settings.get('onboardingDone').catch(() => []),
+      settings.get('resumeImport').catch(() => null),
+      settings.get('profileInUse').catch(() => null),
+    ]);
+    const stored = (): ResumeState =>
+      summary?.profileId === inUse
+        ? { status: 'read', file: { name: summary.fileName, size: summary.size }, summary }
+        : (reads.current.failed ?? { status: 'empty' });
+    return {
+      ...(settled && { resume: stored() }),
+      ai: given.ai,
+      answers: given.answers,
+      done: finished,
+    };
+  }, [readSoFar, settings]);
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
   const backWords = visit === 'documents' ? 'Back to documents' : 'Back to profiles';
@@ -736,7 +783,8 @@ export function Onboarding({
         key="set"
         settings={settings}
         profiles={profiles}
-        bank={bank}
+        readRecord={readRecord}
+        resume={resume}
         onDashboard={() => {
           // Saved before leaving, so leaving straight away never loses the step.
           void finish('set').then(openDashboard);

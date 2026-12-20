@@ -2,6 +2,7 @@ import { type ReactNode, useId } from 'react';
 import type { ResumeSummary } from '../../resume/summary';
 import { Highlighter } from '../../ui/components/Brand';
 import { CountUp } from '../../ui/components/CountUp';
+import { at, type Stagger } from '../../ui/components/moment';
 import { DOT } from '../../lib/text';
 import { countsOf, type ResumeState } from './ResumeStep';
 import moment from '../../ui/components/moment.module.css';
@@ -34,6 +35,14 @@ function partsOf(counts: ResumeSummary['counts']): [number, string, string][] {
     const count = counts[many];
     return count > 0 ? [[count, one, many] as [number, string, string]] : [];
   });
+}
+
+/** What the read found, in words: "2 roles · 1 degree · 4 skills", or "Read" for none of them. */
+function countsText(counts: ResumeSummary['counts']): string {
+  const parts = partsOf(counts).map(([count, one, many]) =>
+    count === 1 ? `1 ${one}` : `${String(count)} ${many}`,
+  );
+  return parts.length === 0 ? 'Read' : parts.join(DOT);
 }
 
 /** What's said aloud of the resume read as it goes. */
@@ -80,6 +89,9 @@ const notNow = <span className={styles['passed']}>Not now</span>;
  * running while it's read, its counts rolling up when it's read on this step, and, from a later
  * step, a way back to step 1 when it couldn't be read. One status line says each change aloud, but
  * on step 1, where the resume's own box says it.
+ *
+ * On "you're set", `step` is `set`: the record whole, "Your setup", nothing to come, every row done
+ * sweeping in on the highlighter one after another as the screen's moment.
  */
 export function SoFar({
   step,
@@ -89,8 +101,8 @@ export function SoFar({
   done,
   fresh,
 }: {
-  /** The step on screen. */
-  step: SoFarStep;
+  /** The step on screen, or `set` for the record whole on "you're set". */
+  step: SoFarStep | 'set';
   resume: ResumeState;
   /** The AI in use, by its name in settings; undefined while there's none. */
   ai?: string | undefined;
@@ -102,15 +114,28 @@ export function SoFar({
   fresh?: SoFarStep | undefined;
 }) {
   const title = useId();
-  const here = ROWS.findIndex((row) => row.step === step);
-  const words = (row: Row, text: string): ReactNode =>
-    row.step === fresh ? (
+  const recap = step === 'set';
+  // The record whole: each done row's words sweep in after the one above's, its disc popping with
+  // them, from stagger 5, once the card has risen (at 3).
+  const sweepOf = (index: number) => (5 + index) as Stagger;
+  // On "you're set", past every row.
+  const here = recap ? ROWS.length : ROWS.findIndex((row) => row.step === step);
+  const words = (row: Row, text: string): ReactNode => {
+    if (recap) {
+      return (
+        <Highlighter size="label" sweepAt={sweepOf(ROWS.indexOf(row))}>
+          {text}
+        </Highlighter>
+      );
+    }
+    return row.step === fresh ? (
       <Highlighter size="label" sweepAt={1}>
         {text}
       </Highlighter>
     ) : (
       text
     );
+  };
 
   /** Whether a row has what its step gives: the resume read, an AI, the profile checked, and so on. */
   const isDone = (row: Row, index: number): boolean => {
@@ -132,6 +157,14 @@ export function SoFar({
     const passed = index < here;
     switch (row.step) {
       case 'resume':
+        if (recap) {
+          if (resume.status === 'read') return words(row, countsText(resume.summary.counts));
+          if (resume.status === 'reading') return reading;
+          // In the muted white, as "Not now": the record says what happened, with nothing to do.
+          if (resume.status === 'error')
+            return <span className={styles['passed']}>Couldn’t read it</span>;
+          return notNow;
+        }
         return resumeShown(resume, index === here ? toCome(row) : undefined);
       case 'ai':
         if (ai !== undefined) return words(row, ai);
@@ -150,6 +183,9 @@ export function SoFar({
     }
   };
 
+  /** A disc pops in as its row is done on this visit, or, in the record whole, as its words sweep. */
+  const popsOf = (row: Row, index: number) => (recap ? isDone(row, index) : row.step === fresh);
+
   const stateOf = (row: Row, index: number): RowState =>
     isDone(row, index) ? 'done' : index === here ? 'current' : 'upcoming';
   const doneCount = ROWS.filter((row, index) => isDone(row, index)).length;
@@ -158,11 +194,12 @@ export function SoFar({
     <section
       aria-labelledby={title}
       className={styles['soFar']}
-      data-failed={resume.status === 'error' && step !== 'resume' ? '' : undefined}
+      data-failed={resume.status === 'error' && step !== 'resume' && !recap ? '' : undefined}
+      data-recap={recap ? '' : undefined}
     >
-      {/* The region is named "So far" alone: the count beside it changes as rows are done. */}
+      {/* The region is named by its title alone: the count beside it changes as rows are done. */}
       <p className={styles['title']}>
-        <span id={title}>So far</span>
+        <span id={title}>{recap ? 'Your setup' : 'So far'}</span>
         <span className={styles['count']}>
           {String(doneCount)} of {String(ROWS.length)}
         </span>
@@ -179,7 +216,8 @@ export function SoFar({
                   for each state, so a disc done on this visit pops in as it's done. */}
               <span
                 key={stateOf(row, index)}
-                className={`${styles['marker'] ?? ''} ${row.step === fresh ? (moment['pop'] ?? '') : ''}`}
+                className={`${styles['marker'] ?? ''} ${popsOf(row, index) ? (moment['pop'] ?? '') : ''}`}
+                {...(recap && isDone(row, index) ? at(sweepOf(index)) : {})}
                 data-state={stateOf(row, index)}
                 aria-hidden="true"
               >
@@ -201,8 +239,9 @@ export function SoFar({
         ))}
       </dl>
       {/* Always on the page, so a screen reader hears each change, not only what was there first;
-          but on step 1, where the resume's own box says each change. */}
-      {step !== 'resume' && (
+          but on step 1, where the resume's own box says each change, and on "you're set", where
+          nothing changes. */}
+      {step !== 'resume' && !recap && (
         <p role="status" className={styles['heard']}>
           {spokenOf(resume)}
         </p>

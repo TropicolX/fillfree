@@ -5,7 +5,8 @@ import { giveResume, putSetting, settled, storedSetting } from './onboarding-ste
 /*
  * Onboarding's last screen, "you're set" (SPEC 4.1, screen 9): the brand surface again, their name
  * as written, how many answers are saved, a line that fillfree asks before it works on a new site,
- * only the next steps that exist, and SPEC 4.1's biggest moment.
+ * only the next steps that exist, the record of what setup gave fillfree, and SPEC 4.1's biggest
+ * moment.
  */
 
 /** Alex Rivera's resume read, then two answers saved on "answer once". */
@@ -64,6 +65,17 @@ test('says they are set by the name they wrote, counts the answers saved, and go
   await expect(
     page.getByText('on a new site, fillfree asks before it does anything.'),
   ).toBeVisible();
+  // Beside the words, the record of what setup gave fillfree: the resume read, the answers, and
+  // "Not now" for the rest.
+  const record = page.getByRole('region', { name: 'Your setup' });
+  await expect(record.locator('p').first()).toHaveText('Your setup2 of 5');
+  await expect(record.locator('dd')).toHaveText([
+    '2 roles · 1 degree · 4 skills',
+    'Not now',
+    'Not now',
+    '2 saved',
+    'Not now',
+  ]);
   // Only the next steps that exist.
   await expect(page.getByRole('main').getByRole('button')).toHaveText(['open the dashboard']);
 
@@ -72,7 +84,7 @@ test('says they are set by the name they wrote, counts the answers saved, and go
   expect(await storedSetting(page, 'onboardingDone')).toContain('set');
 });
 
-test('its words and the drawing sit level, in the middle of the space under the header', async ({
+test('its words and the record sit level, in the middle of the space under the header', async ({
   page,
   extensionId,
 }) => {
@@ -90,13 +102,13 @@ test('its words and the drawing sit level, in the middle of the space under the 
   const above = first.y - (header.y + header.height);
   const below = 900 - (last.y + last.height);
   expect(Math.abs(above - below)).toBeLessThanOrEqual(80);
-  // The drawing beside them, whole in the window, its middle level with theirs.
-  const fields = await page.locator('svg[viewBox="0 0 560 416"]').boundingBox();
+  // The record beside them, whole in the window, its middle level with theirs.
+  const record = await page.locator('main + div').boundingBox();
   const words = await page.getByRole('main').boundingBox();
-  if (fields === null || words === null) throw new Error('Not on screen.');
-  expect(fields.y + fields.height).toBeLessThanOrEqual(900);
-  expect(fields.x).toBeGreaterThanOrEqual(words.x + words.width);
-  expect(Math.abs(fields.y + fields.height / 2 - (words.y + words.height / 2))).toBeLessThan(1);
+  if (record === null || words === null) throw new Error('Not on screen.');
+  expect(record.y + record.height).toBeLessThanOrEqual(900);
+  expect(record.x).toBeGreaterThanOrEqual(words.x + words.width);
+  expect(Math.abs(record.y + record.height / 2 - (words.y + words.height / 2))).toBeLessThan(1);
 });
 
 test('with no name and no answers saved, it says only that they are set', async ({
@@ -123,18 +135,17 @@ const playing = (page: Page, pattern: string) =>
 
 test('the biggest moment plays as it appears', async ({ page, extensionId }) => {
   await withMotion(page);
+  await withResumeAndAnswers(page, extensionId);
   await atSet(page, extensionId);
-  // SPEC 4.1: the welcome's three fields rise from the bottom edge, the middle one fills like the
-  // logo with its caret moving across, the check pops, and "set" gets the highlighter.
-  expect(await playing(page, '_rise_')).toBe(3);
-  expect(await playing(page, '_sweep_')).toBe(1);
-  expect(await playing(page, '_caret_')).toBe(1);
-  expect(await playing(page, '_pop_')).toBe(1);
-  expect(await playing(page, 'highlight-sweep')).toBe(1);
+  // SPEC 4.1: "set" gets the highlighter, and each row of the record that's done sweeps in on it,
+  // its disc popping: here the resume's and the answers'.
+  expect(await playing(page, 'highlight-sweep')).toBe(3);
+  expect(await playing(page, '_pop_')).toBe(2);
+  expect(await playing(page, '_rise_|_sweep_')).toBe(0);
 });
 
-/** The brand fields' middle one as drawn: how far its fill runs in the field's own units (420
-    wide), and how much of its caret shows. */
+/** The brand fields' middle one as drawn on the welcome: how far its fill runs in the field's own
+    units (420 wide), and how much of its caret shows. */
 const middleField = (page: Page) =>
   page.locator('svg[class*="_fields_"]').evaluate((svg) => {
     const [, field, fill, caret] = [...svg.querySelectorAll('rect')];
@@ -151,32 +162,20 @@ const middleField = (page: Page) =>
     };
   });
 
-test('the welcome’s field ends filled: here it fills to its end, and its caret goes', async ({
-  page,
-  extensionId,
-}) => {
+test('the welcome’s field is begun, its caret there to go on', async ({ page, extensionId }) => {
   await withMotion(page);
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
   await settled(page);
-  // On the welcome the field is begun, its caret there to go on.
   expect(await middleField(page)).toEqual({ filled: 250, caret: 1 });
-  await atSet(page, extensionId);
-  await settled(page);
-  expect(await middleField(page)).toEqual({ filled: 364, caret: 0 });
-  // With reduced motion it's full at once, with no caret.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  expect(await middleField(page)).toEqual({ filled: 364, caret: 0 });
 });
 
-test('its headline leads, and the fields rise after it, not before any words show', async ({
+test('its headline leads, and the record rises after it, not before any words show', async ({
   page,
   extensionId,
 }) => {
   await withMotion(page);
   await atSet(page, extensionId);
-  // Held 250 ms in: the headline is most of the way in, and no field has begun to rise.
+  // Held 250 ms in: the headline is most of the way in, and the record hasn't begun to rise.
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) {
       animation.pause();
@@ -187,24 +186,11 @@ test('its headline leads, and the fields rise after it, not before any words sho
     .getByRole('heading', { level: 1 })
     .evaluate((element) => Number(getComputedStyle(element).opacity));
   expect(headline).toBeGreaterThanOrEqual(0.6);
-  const risen = await page.evaluate(() =>
-    document
-      .getAnimations()
-      .filter((animation) => (animation as CSSAnimation).animationName.includes('_rise_'))
-      .map((animation) => {
-        const { delay = 0 } = animation.effect?.getTiming() ?? {};
-        return Number(animation.currentTime) > delay;
-      }),
-  );
-  expect(risen).toEqual([false, false, false]);
-  // And none of them shows yet: each waits under the drawing's foot, which hides what's under it.
-  const shown = await page.locator('svg[viewBox="0 0 560 416"]').evaluate((drawing) => {
-    const foot = drawing.getBoundingClientRect().bottom;
-    return [...drawing.querySelectorAll('rect')].filter(
-      (part) => part.getBoundingClientRect().top < foot - 1,
-    ).length;
-  });
-  expect(shown).toBe(0);
+  // The record hasn't begun to come in: it waits for the words and the button.
+  const record = await page
+    .locator('main + div')
+    .evaluate((element) => Number(getComputedStyle(element).opacity));
+  expect(record).toBe(0);
 });
 
 test('its count rolls as its line comes in, and the highlight and the button are in by 400 ms', async ({

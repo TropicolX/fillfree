@@ -184,6 +184,12 @@ const PAIRS: [string, string, number][] = [
   ['--accent', '--site', NON_TEXT],
   // A document's page, as it prints.
   ['--document-ink', '--document-paper', TEXT],
+  // The record on "you're set", in the brand fields' slab: its words, a done row's yellow disc, and
+  // an empty ring for a row passed over.
+  ['--brand-text', '--mark-caret', TEXT],
+  ['--slab-muted', '--mark-caret', TEXT],
+  ['--highlighter', '--mark-caret', NON_TEXT],
+  ['--slab-ring', '--mark-caret', NON_TEXT],
 ];
 
 /** Colours below 3:1 on purpose, and why that's allowed (DESIGN.md section 5.1, "Contrast"). */
