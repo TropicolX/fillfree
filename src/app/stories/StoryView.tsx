@@ -62,7 +62,7 @@ export function StoryView({
         <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
           <path d="M14.5 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        Back to your stories
+        <span data-words>Back to your stories</span>
       </a>
       {story === 'loading' ? (
         <div className={styles['loading']} aria-busy="true" aria-label="Loading the story">

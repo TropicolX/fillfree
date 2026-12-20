@@ -47,12 +47,34 @@
   outline-offset: var(--focus-offset);
 }
 
-/* A text link's ring has small corners, as every link's does, and room under the words for the
-   underline, which it would otherwise cover. Padding on a link in a line of text moves nothing. A
-   link that draws its own shape, such as a pill, keeps it: this rule weighs nothing. */
-:where(a[href]:focus-visible) {
-  padding-block: var(--space-0-75);
+/*
+ * A link shows focus highlighted, not ringed (DESIGN.md section 6, "Button states"): the
+ * highlighter behind its words and no wider, so the letter before it and a comma after are never
+ * covered, its room above and below drawn by shadows, which move nothing, with a 2px ink bar under
+ * it in the underline's place. Each line of a link run over two is highlighted with its own ends.
+ * A link that's a box round its words marks them `data-words`, and they take it; React Aria's
+ * links and buttons drawn as links (`data-rac`) always do. One that draws its own shape and focus
+ * (`data-own-focus`: a row, the rail's pages) keeps its own. Over a module's own colours, under
+ * the pointer too, so its words are never left light on yellow. The ring stays, with no colour,
+ * for forced-colour modes, which draw every outline.
+ */
+[data-rac][data-focus-visible] > [data-words],
+a[href]:not([data-rac], [data-own-focus], :has([data-words])):focus-visible,
+a[href]:not([data-rac], [data-own-focus]):focus-visible [data-words] {
   border-radius: var(--radius-stop);
+  background: var(--highlighter);
+  box-shadow:
+    0 calc(-1 * var(--space-0-75)) var(--highlighter),
+    0 var(--space-0-5) var(--highlighter),
+    0 var(--space-1) var(--on-highlighter);
+  box-decoration-break: clone;
+  color: var(--on-highlighter);
+}
+
+a[href]:not([data-rac], [data-own-focus]):focus-visible,
+[data-rac][data-focus-visible]:has(> [data-words]) {
+  outline-color: transparent;
+  text-decoration-line: none;
 }
 
 /* A brand ground (data-surface="brand") turns every ring inside it yellow: cobalt on cobalt can't be

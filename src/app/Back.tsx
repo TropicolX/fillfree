@@ -9,7 +9,7 @@ export function Back({ to, children }: { to: string; children: string }) {
       <svg className={feed['chevron']} viewBox="0 0 24 24" aria-hidden="true">
         <path d="M14.5 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      {children}
+      <span data-words>{children}</span>
     </a>
   );
 }

@@ -7,8 +7,8 @@ import { settled } from './onboarding-steps';
 /*
  * The accessibility checks the end-to-end specs share (SPEC 4.13 and section 5): axe's WCAG 2.2
  * A and AA rules, and the keyboard's walk through a page, where each stop draws a ring in the
- * focus colour that stands out from what's behind it and isn't hidden, and the walk leaves the
- * page at its end, caught nowhere.
+ * focus colour, or for a link its words highlighted (DESIGN.md section 6), that stands out from
+ * what's behind it and isn't hidden, and the walk leaves the page at its end, caught nowhere.
  */
 
 export const SCHEMES = ['light', 'dark'] as const;
@@ -301,8 +301,12 @@ interface Stop {
   readonly label: string;
   /** Where the walk has been here before: its first stop, or one after. */
   readonly again: 'first' | 'later' | null;
-  /** The ring its Tab drew in the focus colour, on it, a wrapper, a part or beside it, if any. */
-  readonly ring: { readonly colour: string; readonly behind: string } | null;
+  /**
+   * The ring its Tab drew in the focus colour, on it, a wrapper, a part or beside it, or for a
+   * link its words highlighted, if any: the ring's colour, or the highlight's fill and the ink bar
+   * under it, and what they're drawn on.
+   */
+  readonly ring: { readonly colours: readonly string[]; readonly behind: string } | null;
   /** Whether any of it can be seen: not wholly under something else. */
   readonly seen: boolean;
 }
@@ -343,6 +347,17 @@ function readStop(start: boolean): Stop | null {
         drawn(node)
       );
     });
+  /** A link's words highlighted, on it or its words' part: the highlighter, with the ink bar. */
+  const highlighted = (at: HTMLElement) =>
+    [at, ...at.querySelectorAll('[data-words]')].find((node) => {
+      const style = getComputedStyle(node);
+      const token = (name: string) => inRgb(style.getPropertyValue(name).trim());
+      return (
+        style.backgroundColor === token('--highlighter') &&
+        style.boxShadow.includes(token('--on-highlighter')) &&
+        drawn(node)
+      );
+    });
   try {
     if (start) {
       own.walked = [];
@@ -362,9 +377,11 @@ function readStop(start: boolean): Stop | null {
     own.walked.push(at);
     const already = own.before ?? [];
     const drawnNow = rings().filter((node) => !already.includes(node));
-    // Its ring: on it, a wrapper or a part of it where there's one, else the mark beside it.
-    const ring =
-      drawnNow.find((node) => node === at || node.contains(at) || at.contains(node)) ?? drawnNow[0];
+    // Its ring: on it, a wrapper or a part of it where there's one, else its words highlighted,
+    // else the mark beside it.
+    const onIt = drawnNow.find((node) => node === at || node.contains(at) || at.contains(node));
+    const lit = onIt === undefined ? highlighted(at) : undefined;
+    const ring = onIt ?? lit ?? drawnNow[0];
 
     const channels = (color: string) => {
       const [r = 0, g = 0, b = 0, a = 1] = (color.match(/[\d.]+/gu) ?? []).map(Number);
@@ -374,8 +391,9 @@ function readStop(start: boolean): Stop | null {
     if (ring !== undefined) {
       const style = getComputedStyle(ring);
       // An outline drawn outside the element sits on what's behind the element; one drawn
-      // inside, on the element itself. Fills seen through are laid over what's under them.
-      const inside = Number.parseFloat(style.outlineOffset) < 0;
+      // inside, on the element itself; a highlight, on what's behind it. Fills seen through are
+      // laid over what's under them.
+      const inside = ring !== lit && Number.parseFloat(style.outlineOffset) < 0;
       const layers: { r: number; g: number; b: number; a: number }[] = [];
       for (
         let under = inside ? ring : ring.parentElement;
@@ -396,7 +414,10 @@ function readStop(start: boolean): Stop | null {
         { r: 255, g: 255, b: 255, a: 1 },
       );
       colours = {
-        colour: style.outlineColor,
+        colours:
+          ring === lit
+            ? [style.backgroundColor, inRgb(style.getPropertyValue('--on-highlighter').trim())]
+            : [style.outlineColor],
         behind: `rgb(${String(r)}, ${String(g)}, ${String(b)})`,
       };
     }
@@ -460,9 +481,9 @@ async function walk(page: Page): Promise<{ stops: Stop[]; ended: string }> {
 }
 
 /**
- * Walks the page by keyboard, and expects every stop ringed, at 3:1 or more, not hidden, more
- * than `moreThan` of them, and the walk to leave the page at its end. Each is a soft expectation,
- * so one walk names every stop that falls short.
+ * Walks the page by keyboard, and expects every stop ringed, or a link highlighted, at 3:1 or
+ * more, not hidden, more than `moreThan` of them, and the walk to leave the page at its end. Each
+ * is a soft expectation, so one walk names every stop that falls short.
  */
 export async function expectKeyboardWalk(page: Page, where: string, moreThan: number) {
   const { stops, ended } = await walk(page);
@@ -470,8 +491,12 @@ export async function expectKeyboardWalk(page: Page, where: string, moreThan: nu
   expect.soft(stops.length, where).toBeGreaterThan(moreThan);
   const unringed = stops.filter(({ ring }) => ring === null).map(({ label }) => label);
   expect.soft(unringed, `${where}: no ring`).toEqual([]);
+  // A highlight stands out by its fill or its ink bar, whichever is further from what's behind.
   const faint = stops.flatMap(({ label, ring }) => {
-    const ratio = ring === null ? Infinity : contrast(ring.colour, ring.behind);
+    const ratio =
+      ring === null
+        ? Infinity
+        : Math.max(...ring.colours.map((colour) => contrast(colour, ring.behind)));
     return ratio < 3 ? [`${label} ${ratio.toFixed(2)}:1`] : [];
   });
   // WCAG 2.2's 1.4.11: 3:1 for what shows a control's state.

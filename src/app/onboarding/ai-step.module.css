@@ -146,12 +146,6 @@
   text-decoration-thickness: var(--link-underline-active);
 }
 
-.more[data-focus-visible] {
-  border-radius: var(--radius-stop);
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--space-0-5);
-}
-
 /* Its words wrap in the note's width and never set it. A connected card's note is as wide as its
    first line, at the end of its half, so words that widened it on opening would move that line,
    and the button just pressed, out from under the pointer. */

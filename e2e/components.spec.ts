@@ -64,7 +64,7 @@ for (const theme of ['light', 'dark'] as const) {
       }
     });
 
-    test('take keyboard focus in order, skip disabled ones and show a 2px ring', async ({
+    test('take keyboard focus in order, skip disabled ones and show a 2px ring, links their words highlighted', async ({
       page,
       extensionId,
     }) => {
@@ -82,14 +82,18 @@ for (const theme of ['light', 'dark'] as const) {
         await page.keyboard.press('Tab');
         const ring = await page.evaluate(() => {
           const element = document.activeElement as HTMLElement;
-          // A link button draws its ring round its words, and its own ring has no colour.
-          const words = element.firstElementChild;
-          const drawn =
-            getComputedStyle(element).outlineColor === 'rgba(0, 0, 0, 0)' && words !== null
-              ? words
-              : element;
-          const style = getComputedStyle(drawn);
+          // A link button shows focus on its words, highlighted, and its own ring has no colour.
+          const words = element.querySelector(':scope > [data-words]');
+          const style = getComputedStyle(element);
           return {
+            link:
+              words === null
+                ? undefined
+                : {
+                    ring: style.outlineColor,
+                    fill: getComputedStyle(words).backgroundColor,
+                    ink: getComputedStyle(words).color,
+                  },
             // A select's trigger is a field, tested with the fields, not a pill button.
             tag: element.getAttribute('aria-haspopup') === 'listbox' ? 'FIELD' : element.tagName,
             // Its name as screen readers have it: a pill answer's number is hidden from them.
@@ -110,6 +114,14 @@ for (const theme of ['light', 'dark'] as const) {
         });
         if (ring.tag !== 'BUTTON') continue;
         reached.push(ring.name);
+        if (ring.link !== undefined) {
+          expect(ring.link, ring.name).toEqual({
+            ring: 'rgba(0, 0, 0, 0)',
+            fill: 'rgb(255, 228, 92)',
+            ink: 'rgb(14, 15, 26)',
+          });
+          continue;
+        }
         expect(ring.outline, ring.name).toBe('solid 2px 2px');
         const expected = ON_BRAND.has(ring.name) ? focus.brand : focus.panel;
         expect(

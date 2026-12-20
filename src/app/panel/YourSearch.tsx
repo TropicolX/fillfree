@@ -88,6 +88,7 @@ function Row({
     <li>
       <a
         className={styles['row']}
+        data-own-focus
         href={`${dashboard}${hrefOf('applications', id)}`}
         target="_blank"
         rel="noreferrer"

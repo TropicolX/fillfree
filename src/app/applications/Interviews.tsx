@@ -159,7 +159,7 @@ export function InterviewCard({
       </p>
       {application !== undefined && (
         <a className={styles['interviewApplication']} href={hrefOf('applications', application.id)}>
-          {applicationWords(application)}
+          <span data-words>{applicationWords(application)}</span>
         </a>
       )}
       {title.trim() !== '' && <p className={styles['interviewTitle']}>{title}</p>}

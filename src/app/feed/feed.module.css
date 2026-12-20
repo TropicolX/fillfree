@@ -261,11 +261,6 @@
   stroke-width: 2.4;
 }
 
-.source:focus-visible {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
 .loading {
   display: flex;
   flex-direction: column;
