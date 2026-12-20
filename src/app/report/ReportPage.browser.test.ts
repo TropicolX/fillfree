@@ -31,6 +31,8 @@ function show(hash: string, browser: string | undefined) {
 }
 
 const box = () => page.getByRole('textbox', { name: 'Anything to add? (optional)' });
+const goes = () => page.getByRole('region', { name: 'What goes' });
+const title = () => goes().getByRole('heading', { level: 3 });
 const preview = () => page.getByRole('region', { name: 'What goes' }).getByRole('paragraph');
 const email = () => page.getByRole('link', { name: 'Email it' });
 const issue = () => page.getByRole('link', { name: 'Open a GitHub issue' });
@@ -51,12 +53,17 @@ describe('report a problem', () => {
       .toHaveTextContent(
         'Error code: E104 Where: Greenhouse, filling the form fillfree: 0.1.0 Browser: Chrome 150 on macOS',
       );
+    // Its title first, as the email's subject and the issue's title, and where their note goes.
+    await expect.element(title()).toHaveTextContent('fillfree problem E104');
+    const soon = goes().getByText('What you add shows here as you type.', { exact: true });
+    await expect.element(soon).toBeVisible();
     expect(email().element().getAttribute('href')).toBe(emailLink(report));
     expect(issue().element().getAttribute('href')).toBe(issueLink(report));
     expect(issue().element().getAttribute('target')).toBe('_blank');
 
     await userEvent.fill(box(), 'It stopped on the second page.\nTwice.');
     const noted = { ...report, note: 'It stopped on the second page.\nTwice.' };
+    await expect.element(soon).not.toBeInTheDocument();
     await expect
       .element(preview())
       .toHaveTextContent(
@@ -88,6 +95,7 @@ describe('report a problem', () => {
     show('#/report?step=settings', undefined);
 
     await expect.element(preview()).toHaveTextContent('Where: Settings fillfree: 0.1.0');
+    await expect.element(title()).toHaveTextContent('fillfree problem');
     expect((preview().element() as HTMLElement).innerText).toBe(
       ['Where: Settings', 'fillfree: 0.1.0'].join('\n'),
     );
@@ -138,6 +146,39 @@ describe('report a problem', () => {
     await userEvent.fill(box(), linesOf(30));
     await expect.poll(shown).toBe(10);
     expect(area.scrollHeight).toBeGreaterThan(area.clientHeight);
+  });
+
+  it('sets the report beside the note from 1280px, from the line’s top to the caption’s foot', async () => {
+    await page.viewport(1280, 900);
+    try {
+      show('#/report?code=E104&site=Greenhouse&step=form', 'Chrome 150 on macOS');
+      const at = (found: { element: () => Element }) => found.element().getBoundingClientRect();
+      const line = page.getByText(/^You see the whole report before it goes/u);
+      const caption = page.getByText(/^Email opens your own email app/u);
+      await expect.element(goes()).toBeVisible();
+      const sheet = title().element().parentElement;
+      const sheetBox = sheet?.getBoundingClientRect();
+      // Beside the note, past the rule and its room each side.
+      expect(at(goes()).left).toBeGreaterThanOrEqual(at(box()).right + 32);
+      expect(sheetBox?.left).toBeGreaterThanOrEqual(at(goes()).left + 32);
+      expect(at(goes()).top).toBeCloseTo(at(line).top, 0);
+      expect(sheetBox?.bottom).toBeCloseTo(at(caption).bottom, 0);
+      expect(sheet && getComputedStyle(sheet).backgroundColor).toBe('rgb(244, 245, 250)');
+
+      // At most a line of reading wide, on a wide window.
+      await page.viewport(1920, 900);
+      await expect.poll(() => at(goes()).width).toBeGreaterThan(900);
+      const wide = title().element().parentElement?.getBoundingClientRect().width ?? 0;
+      expect(wide).toBeGreaterThan(0);
+      expect(wide).toBeLessThan(at(goes()).width - 200);
+
+      // One column under it: write, see, send down the page.
+      await page.viewport(1279, 900);
+      await expect.poll(() => at(goes()).top).toBeGreaterThan(at(box()).bottom);
+      expect(at(email()).top).toBeGreaterThan(at(goes()).bottom);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('goes from the box to “Email it” to “Open a GitHub issue” from the keyboard', async () => {

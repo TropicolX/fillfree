@@ -143,12 +143,12 @@ const EMAIL = 'hello@fillfree.app';
 const ISSUES = 'https://github.com/TropicolX/fillfree/issues/new';
 
 /** The title an email or an issue takes: "fillfree problem E104". */
-const titleOf = ({ code }: Report) =>
+export const reportTitle = ({ code }: Report): string =>
   code === undefined ? 'fillfree problem' : `fillfree problem ${code}`;
 
 /** The report as an email to fillfree, in the person's own email app. */
 export function emailLink(report: Report): string {
-  const subject = encodeURIComponent(titleOf(report));
+  const subject = encodeURIComponent(reportTitle(report));
   return `mailto:${EMAIL}?subject=${subject}&body=${encodeURIComponent(reportText(report))}`;
 }
 
@@ -158,7 +158,7 @@ export function issueLink(report: Report): string {
   const kept = keptNote(note);
   const query = new URLSearchParams({
     template: 'bug-report.yml',
-    title: titleOf(report),
+    title: reportTitle(report),
     version,
     ...(browser === undefined ? {} : { browser }),
     ...(site === undefined ? {} : { site }),

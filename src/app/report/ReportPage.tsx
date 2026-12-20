@@ -5,6 +5,7 @@ import {
   issueLink,
   NOTE_MOST,
   reportText,
+  reportTitle,
   type Report,
 } from '../../report/report';
 import { ButtonLink } from '../../ui/components/Button';
@@ -26,7 +27,8 @@ const capped = (note: string) => Array.from(note).slice(0, NOTE_MOST).join('');
 /**
  * Report a problem (DESIGN.md section 7, SPEC 4.15): the report as it will be sent, from what the
  * address says of the error and what the person adds, and the two ways they send it themselves.
- * fillfree makes no request: each way is a link the person's browser opens.
+ * fillfree makes no request: each way is a link the person's browser opens. From 1280px the
+ * report is a sheet beside the note, changing beside the words that change it.
  */
 export function ReportPage({
   version,
@@ -54,7 +56,7 @@ export function ReportPage({
 
   return (
     <div className={styles['report']}>
-      <p className={shell['sectionText']}>
+      <p className={`${shell['sectionText'] ?? ''} ${styles['line'] ?? ''}`}>
         You see the whole report before it goes, and you send it yourself. fillfree sends nothing.
       </p>
       <div className={styles['note']}>
@@ -72,7 +74,14 @@ export function ReportPage({
         <h2 id={goes} className={styles['title']}>
           What goes
         </h2>
-        <p className={styles['preview']}>{reportText(report)}</p>
+        <div className={styles['sheet']}>
+          <h3 className={styles['subject']}>{reportTitle(report)}</h3>
+          <p className={styles['preview']}>{reportText(report)}</p>
+          {/* Where their note will go, till there's one: the box and the report are one thing. */}
+          {note.trim() === '' && (
+            <span className={styles['soon']}>What you add shows here as you type.</span>
+          )}
+        </div>
       </section>
       <div className={styles['send']}>
         <div className={styles['ways']}>
