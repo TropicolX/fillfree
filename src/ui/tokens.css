@@ -403,6 +403,7 @@
   --moment-sweep: 560ms; /* the highlighter sweeping in behind its word */
   --moment-grow: 700ms; /* a field filling, and its caret */
   --moment-segment: 480ms; /* a progress segment filling */
+  --moment-tick: 240ms; /* added: a ticked box's check drawing in */
   --moment-pick: 360ms; /* a chosen answer filling from the left */
   --moment-count: 900ms; /* a number rolling up from zero */
   --moment-count-quick: 500ms; /* added: practice done's numbers, done as its stamp lands */
