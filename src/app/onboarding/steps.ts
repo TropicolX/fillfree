@@ -31,7 +31,7 @@ export function stepOf(hash: string): StepId | undefined {
 export const addressOf = (step: StepId): string => `#/${step}`;
 
 /**
- * In onboarding's address when settings opened it to connect an AI: "pick your ai" then leads back
+ * In onboarding's address when settings opened it to connect an AI: the AI step then leads back
  * to settings, not on through setup.
  */
 export const FROM_SETTINGS = 'from=settings';

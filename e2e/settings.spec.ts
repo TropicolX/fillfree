@@ -302,7 +302,7 @@ test('“Remove” asks first, then forgets the connection, and what’s left is
   await expect(rows).toHaveText(['OllamaThe model llama-local ChangeTest itRemoveIn use']);
 });
 
-test('“Connect another AI” opens setup’s “pick your ai”, which leads back to settings', async ({
+test('“Connect another AI” opens setup’s AI step, which leads back to settings', async ({
   page,
   extensionId,
 }) => {
@@ -333,6 +333,8 @@ test('“Connect another AI” opens setup’s “pick your ai”, which leads b
   await page.reload();
   await section.getByRole('button', { name: 'Connect another AI' }).click();
   await expect(page).toHaveURL(/\/onboarding\.html\?from=settings#\/ai$/);
+  // The title says what's true; the cards under it are where another is added.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your ai is connected.');
   const back = page.getByRole('main').getByRole('button', { name: 'Back to settings' });
   await expect(back).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
