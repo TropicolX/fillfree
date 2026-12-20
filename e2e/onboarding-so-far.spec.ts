@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
 import { giveResume, holdReads, MORE_ABOUT_YOU as MORE, releaseReads } from './onboarding-steps';
 
-/* What setup has given fillfree so far, beside step 2's title (SPEC 4.1): the resume read as it
-   goes, the AI, and the steps to come. */
+/* What setup has given fillfree so far, beside the title from step 1 on (SPEC 4.1): the resume read
+   as it goes, the AI, and the steps to come. */
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -20,6 +20,9 @@ const row = (page: Page, label: string) =>
     .locator('dt', { hasText: new RegExp(`^${label}$`) })
     .locator('+ dd');
 
+/** The row of the step on screen, by its label: the form is beside every step from 1 to 5. */
+const current = (page: Page) => soFar(page).locator('[data-current] > dt');
+
 const giveBroken = (page: Page) =>
   page
     .locator('input[type=file]')
@@ -29,6 +32,39 @@ const giveBroken = (page: Page) =>
       mimeType: 'application/pdf',
       buffer: Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(4000, 0x41)]),
     });
+
+test('on step 1, beside the title: the resume to add, then read and counted', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await expect(row(page, 'Resume')).toHaveText('To add');
+  await expect(row(page, 'AI')).toHaveText('To pick');
+  await expect(current(page)).toHaveText('Resume');
+  await expect(soFar(page).locator('p').first()).toHaveText('So far0 of 5');
+  const box = await soFar(page).boundingBox();
+  const lead = await page.getByRole('main').locator('h1 + p').boundingBox();
+  const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+  expect(box?.x).toBeGreaterThan((lead?.x ?? 0) + (lead?.width ?? 0));
+  expect(Math.abs((box?.y ?? 0) - (title?.y ?? 0))).toBeLessThanOrEqual(8);
+
+  // Read, it's counted; the box under the title says it aloud, so the form doesn't too.
+  await giveResume(page);
+  await expect(row(page, 'Resume')).toHaveText('2 roles · 1 degree · 4 skills');
+  await expect(soFar(page).locator('p').first()).toHaveText('So far1 of 5');
+  await expect(page.getByRole('status')).toHaveCount(1);
+});
+
+test('on step 1, a read that failed says so with no way back: the box under the title has one', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId);
+  await giveBroken(page);
+  await expect(row(page, 'Resume')).toHaveText('Couldn’t read it');
+  await expect(soFar(page).getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Choose a different file' })).toBeVisible();
+});
 
 test('says on step 2 what the resume read found, beside the title, and what’s still to come', async ({
   page,
@@ -51,7 +87,7 @@ test('says on step 2 what the resume read found, beside the title, and what’s 
   ] as const) {
     await expect(row(page, label)).toHaveText(words);
   }
-  await expect(soFar(page).locator('[data-current] > dt')).toHaveText('AI');
+  await expect(current(page)).toHaveText('AI');
 
   // Beside the title and its lead, and above the choices, so it never pushes the step down.
   const box = await soFar(page).boundingBox();
@@ -72,6 +108,7 @@ test('read on step 1, the resume’s row on step 2 is settled: nothing played ag
   await giveResume(page);
   // They saw it read on step 1 ("Read. Found 2 roles…"), so step 2 doesn't roll it up again.
   await page.getByRole('button', { name: 'continue' }).click();
+  await expect(current(page)).toHaveText('AI');
   await expect(row(page, 'Resume')).toHaveText('2 roles · 1 degree · 4 skills');
   expect(
     await row(page, 'Resume').evaluate((words) => words.getAnimations({ subtree: true }).length),
@@ -222,6 +259,7 @@ test('on the steps after, it says what each gave as it’s finished, beside each
   await open(page, extensionId);
   await giveResume(page);
   await button('Continue').click();
+  await expect(current(page)).toHaveText('AI');
   await expect(row(page, 'AI')).toHaveText('To pick');
   const onAi = await titleAndLead(page);
   await button('Go on without AI').click();
@@ -230,7 +268,7 @@ test('on the steps after, it says what each gave as it’s finished, beside each
   await expect(page).toHaveURL(/#\/profile$/);
   await expect(row(page, 'AI')).toHaveText('Not now');
   await expect(row(page, 'Profile')).toHaveText('To check');
-  await expect(soFar(page).locator('[data-current] > dt')).toHaveText('Profile');
+  await expect(current(page)).toHaveText('Profile');
   // Taller than the title and a one-line lead, it takes its room under the lead, not between.
   const onProfile = await titleAndLead(page);
   expect(onProfile.gap).toBe(onAi.gap);
@@ -288,12 +326,17 @@ test('on the steps after, it says what each gave as it’s finished, beside each
   await expect(row(page, 'Answers')).toHaveText('13 saved');
   await expect(soFar(page).locator('[data-sweep]')).toHaveCount(0);
   await expect(row(page, 'Toolbar')).toHaveText('To pin');
-  await expect(soFar(page).locator('[data-current] > dt')).toHaveText('Toolbar');
+  await expect(current(page)).toHaveText('Toolbar');
 });
 
 test('isn’t there on a visit from settings, only on first setup', async ({ page, extensionId }) => {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html?from=settings#/ai`);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await expect(page.getByRole('group', { name: 'Your ChatGPT plan' })).toBeVisible();
+  await expect(soFar(page)).toHaveCount(0);
+  // Nor on a visit to add a resume, from Profiles.
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html?from=profiles#/resume`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Choose a file' })).toBeVisible();
   await expect(soFar(page)).toHaveCount(0);
 });
