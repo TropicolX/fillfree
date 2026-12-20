@@ -101,6 +101,8 @@ describe('what setup has so far', () => {
     expect(getComputedStyle(answers).borderTopWidth).toBe('3px');
     expect(getComputedStyle(answers).borderTopColor).toBe('rgb(201, 204, 220)');
     expect(host.querySelector('p')?.textContent).toBe('So far2 of 5');
+    // Named "So far" alone, whatever the count says.
+    expect(page.getByRole('region', { name: 'So far', exact: true }).elements()).toHaveLength(1);
   });
 
   it('says what each finished step gave, and "Not now" for the ones passed over', () => {

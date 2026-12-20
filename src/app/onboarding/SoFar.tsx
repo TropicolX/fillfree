@@ -156,8 +156,9 @@ export function SoFar({
 
   return (
     <section aria-labelledby={title} className={styles['soFar']} data-resume={resume.status}>
-      <p id={title} className={styles['title']}>
-        So far
+      {/* The region is named "So far" alone: the count beside it changes as rows are done. */}
+      <p className={styles['title']}>
+        <span id={title}>So far</span>
         <span className={styles['count']}>
           {String(doneCount)} of {String(ROWS.length)}
         </span>
