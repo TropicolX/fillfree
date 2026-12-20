@@ -1143,6 +1143,15 @@ describe('a job’s detail', () => {
     expect(scrollY).toBe(down);
   });
 
+  it('starts its line with its boards where it has no company, place or way of working', async () => {
+    const bare = job(1, 100, { title: 'Harbour Pilot', company: '', place: '' });
+    history.replaceState(null, '', '#/jobs/j1');
+    show(() => Promise.resolve([bare]));
+
+    const line = article().getByText(/^via /);
+    await expect.element(line).toMatchTextContent(/^via Remote OK \(job board\)$/);
+  });
+
   it('names where a job saved from a page was found by that page’s site', async () => {
     const saved = job(1, 100, {
       title: 'Harbour Pilot',

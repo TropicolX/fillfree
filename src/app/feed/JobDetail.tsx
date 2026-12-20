@@ -143,6 +143,8 @@ export function JobDetail({
     return asks && fit.of(asks);
   }, [job, fit, parts]);
   const score = jobFit?.score;
+  // Who, where and how, where any is known, then the boards: no dot before them with none.
+  const meta = job === 'gone' ? '' : metaOf(job);
   // Its resume and letter, where there's a posting with words and a profile to make them from.
   const toMake = fit !== undefined && parts !== undefined && parts.length > 0;
   // The side, only where it has something: with nothing in it, the job is one column.
@@ -189,8 +191,7 @@ export function JobDetail({
                   {job.title}
                 </h2>
                 <p className={styles['detailMeta']}>
-                  {metaOf(job)}
-                  {`${DOT}via `}
+                  {meta === '' ? 'via ' : `${meta}${DOT}via `}
                   <FoundOn job={job} />
                 </p>
                 {factsOf(job, readAt) !== '' && (
