@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApplicationRecord, Stage } from '../../tracker/record';
-import { trackOf } from './stage-track';
+import { goesFurther, trackOf } from './stage-track';
 
 /* An application's stage track: the way from Saved to Offer, each stage with its day. */
 
@@ -140,5 +140,22 @@ describe('an application’s stage track', () => {
     ]);
     const sent = kept({ stage: 'withdrawn', sentAt: KEPT + DAY, moves: [moved('withdrawn', 3)] });
     expect(read(sent)).toEqual(['saved done +0', 'applied done +1', 'withdrawn current +3']);
+  });
+});
+
+describe('a move that goes further along the way', () => {
+  it('is one to a later stage on it, or to Offer from anywhere', () => {
+    expect(goesFurther('saved', 'applied')).toBe(true);
+    expect(goesFurther('screening', 'interviewing')).toBe(true);
+    expect(goesFurther('applied', 'offer')).toBe(true);
+    expect(goesFurther('rejected', 'offer')).toBe(true);
+  });
+
+  it('isn’t a step back, an end, a way back from one, or Offer to Offer', () => {
+    expect(goesFurther('interviewing', 'screening')).toBe(false);
+    expect(goesFurther('applied', 'rejected')).toBe(false);
+    expect(goesFurther('screening', 'withdrawn')).toBe(false);
+    expect(goesFurther('rejected', 'interviewing')).toBe(false);
+    expect(goesFurther('offer', 'offer')).toBe(false);
   });
 });

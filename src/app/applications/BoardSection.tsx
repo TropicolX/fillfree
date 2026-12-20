@@ -84,7 +84,14 @@ export function BoardSection({
       ? undefined
       : cards.find(({ id }) => id === returning);
   const focusOn = settled ?? (back === undefined ? undefined : { id: back.id, stage: back.stage });
+  // The card just moved to Offer, for its pop (DESIGN 7, "A move to Offer"): set by a move alone,
+  // so Undo putting one back there is quiet, and cleared by the next move or once it's run.
+  const [offered, setOffered] = useState<string>();
+  const popDone = useCallback(() => {
+    setOffered(undefined);
+  }, []);
   const onMove = (id: string, to: Stage) => {
+    setOffered(to === 'offer' ? id : undefined);
     void moveCard(moving, id, to, { say: showToast, settled: settle });
   };
   return (
@@ -120,6 +127,7 @@ export function BoardSection({
                   onMove={onMove}
                   settled={focusOn}
                   onFocused={focused}
+                  offered={offered === undefined ? undefined : { id: offered, onDone: popDone }}
                   welcome={welcome ? WELCOMES[column.stage] : undefined}
                 />
               ))}

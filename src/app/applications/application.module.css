@@ -74,6 +74,7 @@
 }
 
 .trackSegment {
+  position: relative;
   height: var(--segment-height);
   margin-bottom: var(--space-1);
   border-radius: var(--radius-pill);
@@ -103,6 +104,33 @@
 .trackStage[data-end] .trackSegment {
   background: var(--panel-muted);
   box-shadow: none;
+}
+
+/* Just reached by a move from the page: the track's tint, the highlighter filling it from the left
+   (DESIGN, "The stage track"). */
+.trackStage[data-state='current'] .trackSegment[data-filling] {
+  background: var(--upcoming-segment);
+  box-shadow: none;
+}
+
+.trackFill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--highlighter);
+  box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
+}
+
+/* Offer reached: once its segment has filled, the stage swells a little and settles, as the board's
+   card does; with reduced motion it's still. */
+.trackStage[data-offered] {
+  animation: track-offered var(--moment-pop) var(--ease-out) var(--moment-segment);
+}
+
+@keyframes track-offered {
+  40% {
+    transform: scale(1.08);
+  }
 }
 
 .trackStage[data-state='current'] .trackName {

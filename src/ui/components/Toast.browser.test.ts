@@ -158,3 +158,13 @@ describe('a toast, once the person starts writing something else', () => {
     await expect.poll(up(DONE)).toBe(false);
   });
 });
+
+it('sets a marked part of its words on the highlighter, swept in, and reads them once', async () => {
+  besidePage();
+  showToast({ text: 'Moved to Offer.', marked: 'Offer', undo: () => undefined });
+  const words = page.getByText('Moved to Offer.');
+  await expect.element(words).toBeVisible();
+  const marked = words.element().querySelector('[data-sweep]');
+  expect(marked?.textContent).toBe('Offer');
+  expect(words.element().textContent).toBe('Moved to Offer.');
+});

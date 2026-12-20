@@ -53,5 +53,10 @@ export async function moveCard(
       say({ text: withCode(ERRORS.moveUndone), undo });
     }
   };
-  say({ text: `Moved to ${STAGE_NAMES[to]}.`, undo });
+  // An offer is the search's best day: its word on the highlighter (DESIGN 7, "A move to Offer").
+  say({
+    text: `Moved to ${STAGE_NAMES[to]}.`,
+    undo,
+    ...(to === 'offer' && { marked: STAGE_NAMES[to] }),
+  });
 }

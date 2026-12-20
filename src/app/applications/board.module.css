@@ -202,6 +202,19 @@
   }
 }
 
+/* Moved to Offer, the search's best day: once it's glided in, the card swells a little and settles,
+   as a check pops (DESIGN 7, "A move to Offer"). Never held, so it takes no transform while the
+   glide is moving the card; with reduced motion it's still. */
+.card[data-offered] {
+  animation: offered var(--moment-pop) var(--ease-out) var(--duration-slow);
+}
+
+@keyframes offered {
+  40% {
+    transform: scale(1.05);
+  }
+}
+
 /* A step due today or overdue on it: its edge in the highlighter's yellow, a little heavier. */
 .card.due {
   border: var(--border-control) solid var(--highlighter);

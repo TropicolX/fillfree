@@ -447,6 +447,48 @@ describe('an application’s page', () => {
     await expect.element(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   });
 
+  it('fills the stage a move from the page reaches, and Offer then pops; a step back or Undo draws nothing', async () => {
+    location.hash = '#/applications/a1';
+    let now = PLANNER;
+    const reading = changing<Reading>({ record: now, job: JOB });
+    const standing = (record: ApplicationRecord) => {
+      now = record;
+      reading.set({ record, job: JOB });
+    };
+    const move = vi.fn<Moving['move']>((_id, stage) => {
+      const before = now;
+      standing({ ...now, stage, moves: [...now.moves, { to: stage, at: Date.now() }] });
+      return Promise.resolve({ before, after: now });
+    });
+    const putBack = vi.fn<Moving['putBack']>(({ before }) => {
+      standing(before);
+      return Promise.resolve(true);
+    });
+    show({ application: () => reading.live, moving: { move, putBack } });
+    const moveTo = async (stage: string) => {
+      await detail('Fleet Planner').getByRole('button', { name: 'Move: Fleet Planner' }).click();
+      await page.getByRole('menuitem', { name: stage }).click();
+    };
+    // The stage it's at, whether its segment fills, and whether it pops as Offer.
+    const at = () => {
+      const stage = detail('Fleet Planner').element().querySelector('[aria-current="step"]');
+      return [
+        stage?.children[1]?.textContent,
+        stage?.firstElementChild?.hasAttribute('data-filling'),
+        stage?.hasAttribute('data-offered'),
+      ];
+    };
+
+    await moveTo('Interviewing');
+    await expect.poll(at).toEqual(['Interviewing', true, false]);
+    await moveTo('Offer');
+    await expect.poll(at).toEqual(['Offer', true, true]);
+    await moveTo('Applied');
+    await expect.poll(at).toEqual(['Applied', false, false]);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(at).toEqual(['Offer', false, false]);
+  });
+
   it('holds its heading while it’s read, and keeps focus on it once it is', async () => {
     const reading = changing<Reading>(undefined);
     show({ application: () => reading.live });
