@@ -17,6 +17,7 @@ import type { KeptPosting } from '../../jobs/postings';
 import { KeptLetters } from '../../letters/kept-letters';
 import { FLOOD, PARTS, PLANNER } from '../../letters/letter.fixture';
 import { AGAIN_TASK, LETTER_TASK, type ModelLetter } from '../../letters/request';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
@@ -335,7 +336,7 @@ describe('their AI writing a job’s cover letter', () => {
     render();
     await typeAtEnd('Paragraph 1', 'I plan routes.');
     await userEvent.click(writeButton('Write my cover letter'));
-    await expect.element(page.getByText(/Code E\d+\./u)).toBeVisible();
+    await expectReportIt('E208', 'documents');
     await expect.element(writeButton('Try again')).toHaveFocus();
     await expect.element(part('Paragraph 1')).toHaveValue('I plan routes.');
     expect(logged).toContainEqual({
