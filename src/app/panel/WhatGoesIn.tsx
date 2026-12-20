@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from '../../ui/components/Button';
 import { cameWords } from '../applications/answer-words';
 import { detailsIn } from './details';
@@ -29,19 +29,28 @@ function readable(value: string): string {
  * form's words over what goes in. What fillfree isn't sure of is on the highlighter, as on
  * "check your profile", with a line saying so; an answer kept from an earlier form has a line
  * saying that. "Fill it" under it is the yes. Once they've had fillfree fill a form (`fold`),
- * what it takes from their contact details is one row, "Your details", until "Show them" (DESIGN
- * 7, "What goes in, folded once they've filled a form").
+ * what it takes from their contact details is one row, "Your details", until "Show them", and
+ * again at "Hide them" (DESIGN 7, "What goes in, folded once they've filled a form").
  */
 export function WhatGoesIn({ rows, fold = false }: { rows: readonly Row[]; fold?: boolean }) {
   const heading = useId();
   const [shown, setShown] = useState(false);
-  // Shown at their press, the rows take the keyboard from the link that's gone, at the first.
+  // At their press the keyboard goes with the link: shown, to the first of the rows, whose line
+  // ends in "Hide them"; folded again, to "Show them".
+  const pressed = useRef(false);
   const first = useRef<HTMLLIElement>(null);
+  const show = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    if (!pressed.current) return;
     if (shown) first.current?.focus();
+    else show.current?.focus();
   }, [shown]);
   if (rows.length === 0) return null;
   const details = fold ? detailsIn(rows) : undefined;
+  const toggle = (to: boolean) => {
+    pressed.current = true;
+    setShown(to);
+  };
   return (
     <section className={styles['left']} aria-labelledby={heading}>
       <h2 id={heading} className={styles['leftTitle']}>
@@ -51,8 +60,23 @@ export function WhatGoesIn({ rows, fold = false }: { rows: readonly Row[]; fold?
         {rows.map((row) => {
           if (details?.ids.has(row.id) !== true) return <Value key={row.id} {...row} />;
           if (shown) {
+            if (row.id !== details.at) return <Value key={row.id} {...row} />;
             return (
-              <Value key={row.id} {...row} {...(row.id === details.at ? { at: first } : {})} />
+              <Value
+                key={row.id}
+                {...row}
+                at={first}
+                end={
+                  <Button
+                    variant="link"
+                    onPress={() => {
+                      toggle(false);
+                    }}
+                  >
+                    Hide them
+                  </Button>
+                }
+              />
             );
           }
           if (row.id !== details.at) return null;
@@ -64,9 +88,10 @@ export function WhatGoesIn({ rows, fold = false }: { rows: readonly Row[]; fold?
                 <span className={styles['why']}>Your details</span>
                 <span className={styles['showThem']}>
                   <Button
+                    ref={show}
                     variant="link"
                     onPress={() => {
-                      setShown(true);
+                      toggle(true);
                     }}
                   >
                     Show them
@@ -82,7 +107,10 @@ export function WhatGoesIn({ rows, fold = false }: { rows: readonly Row[]; fold?
   );
 }
 
-/** One field's row: its question over what goes in, and what's said of it. */
+/**
+ * One field's row: its question over what goes in, and what's said of it; the first of the
+ * details shown ends its question's line in "Hide them" (`end`).
+ */
 function Value({
   asked,
   value,
@@ -91,12 +119,21 @@ function Value({
   company,
   said,
   at,
-}: Row & { at?: RefObject<HTMLLIElement | null> }) {
+  end,
+}: Row & { at?: RefObject<HTMLLIElement | null>; end?: ReactNode }) {
+  // The question whole, as "Still to do on the page" shows it: on a row it's the label, and a cut
+  // can drop what the answer means.
+  const question = <span className={styles['why']}>{asked}</span>;
   return (
     <li ref={at} tabIndex={at === undefined ? undefined : -1} className={styles['leftItem']}>
-      {/* The question whole, as "Still to do on the page" shows it: on a row it's the label, and
-          a cut can drop what the answer means. */}
-      <span className={styles['why']}>{asked}</span>
+      {end === undefined ? (
+        question
+      ) : (
+        <span className={styles['detailsHead']}>
+          {question}
+          <span className={styles['showThem']}>{end}</span>
+        </span>
+      )}
       <span className={styles['question']}>
         <span className={sure ? undefined : styles['doubt']}>{readable(value)}</span>
       </span>

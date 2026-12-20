@@ -89,7 +89,7 @@ describe('what goes in', () => {
     expect(page.getByText('Your details').query()).toBeNull();
   });
 
-  it('folds the contact details into one row once they have, until “Show them”', async () => {
+  it('folds the contact details into one row once they have, until “Show them”, and again at “Hide them”', async () => {
     show(FORM, true);
     const rows = page.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
     await expect
@@ -110,11 +110,26 @@ describe('what goes in', () => {
     expect(head?.height).toBe(line?.height);
 
     await userEvent.click(page.getByRole('button', { name: 'Show them' }));
-    // Each in its place, the first taking the keyboard from the link that's gone.
+    // Each in its place, the first taking the keyboard from the link that's gone, its line ending
+    // in "Hide them" where "Show them" was, no taller for it.
     expect(rows.elements().map((row) => row.firstElementChild?.textContent)).toEqual(
-      FORM.map(({ asked }) => asked),
+      FORM.map(({ asked }, at) => (at === 0 ? `${asked}Hide them` : asked)),
     );
     await expect.element(rows.first()).toHaveFocus();
+    const shownHead = rows.first().element().firstElementChild?.getBoundingClientRect();
+    expect(shownHead?.height).toBe(line?.height);
+    const hide = page.getByRole('button', { name: 'Hide them' }).element().getBoundingClientRect();
+    const row = rows.first().element().getBoundingClientRect();
+    expect(Math.round(hide.right)).toBe(Math.round(row.right));
+
+    await userEvent.click(page.getByRole('button', { name: 'Hide them' }));
+    expect(rows.elements().map((row) => row.firstElementChild?.textContent)).toEqual([
+      'Your detailsShow them',
+      'Resume/CV',
+      'City',
+      'Notice period',
+    ]);
+    await expect.element(page.getByRole('button', { name: 'Show them' })).toHaveFocus();
   });
 
   it('folds nothing where only one row is a contact detail', async () => {

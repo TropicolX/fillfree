@@ -10,8 +10,8 @@ import { DOT } from '../../lib/text';
  * The jobs a profile has a resume tailored to or a cover letter written for, under the Documents
  * page's lead: each a way to its own page, newest first, with how its resume stands and whether
  * there's a letter ("5 of 7 changes in use · Cover letter"). A job with only a letter opens it.
- * The newest few show, and the rest at a press, so the resume stays near the top. Nothing where
- * there are none.
+ * The newest few show, and the rest at a press, which folds them again ("Show fewer"), so the
+ * resume stays near the top. Nothing where there are none.
  */
 
 /** As many as show before the rest are asked for. */
@@ -67,15 +67,15 @@ export function ForJobs({ jobs }: { jobs: readonly JobRow[] }) {
           );
         })}
       </ul>
-      {!all && jobs.length > NEWEST && (
+      {jobs.length > NEWEST && (
         <div>
           <Button
             variant="link"
             onPress={() => {
-              setAll(true);
+              setAll(!all);
             }}
           >
-            Show all {jobs.length}
+            {all ? 'Show fewer' : `Show all ${String(jobs.length)}`}
           </Button>
         </div>
       )}

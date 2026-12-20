@@ -129,7 +129,7 @@ describe('the jobs a resume is tailored to', () => {
     expect(page.getByRole('heading', { name: 'For a job' }).elements()).toHaveLength(0);
   });
 
-  it('shows the newest few, and the rest at a press, taking the keyboard to them', async () => {
+  it('shows the newest few, and the rest at a press, taking the keyboard to them, and folds them again', async () => {
     show(planners(8));
     await expect.element(rows().nth(NEWEST - 1)).toMatchTextContent('Planner 5, Practice Studio');
     expect(rows().elements()).toHaveLength(NEWEST);
@@ -140,6 +140,11 @@ describe('the jobs a resume is tailored to', () => {
       .toHaveFocus();
     expect(rows().elements()).toHaveLength(8);
     expect(page.getByRole('button', { name: /^Show all/u }).elements()).toHaveLength(0);
+
+    // Folded again where it opened, the keyboard staying on the press.
+    await userEvent.click(page.getByRole('button', { name: 'Show fewer' }));
+    expect(rows().elements()).toHaveLength(NEWEST);
+    await expect.element(page.getByRole('button', { name: 'Show all 8' })).toHaveFocus();
   });
 
   it('asks for no press where the newest are all there are', async () => {
