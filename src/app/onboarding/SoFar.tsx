@@ -159,6 +159,7 @@ export function SoFar({
       case 'resume':
         if (recap) {
           if (resume.status === 'read') return words(row, countsText(resume.summary.counts));
+          if (resume.status === 'reading') return reading;
           // In the muted white, as "Not now": the record says what happened, with nothing to do.
           if (resume.status === 'error')
             return <span className={styles['passed']}>Couldn’t read it</span>;

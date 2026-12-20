@@ -33,7 +33,8 @@ export function answersLine(count: number): string {
 
 /** What setup gave fillfree, for the record beside the words: as So far takes it. */
 export interface SetRecord {
-  resume: ResumeState;
+  /** Left out where a read was still going when the record was read: it's shown as it goes. */
+  resume?: ResumeState | undefined;
   ai?: string | undefined;
   /** Every answer saved, what they want next from the practice run among them. */
   answers: number;
@@ -54,11 +55,14 @@ export function YouAreSet({
   settings,
   profiles,
   readRecord,
+  resume,
   onDashboard,
 }: {
   settings: Pick<SettingsRepository, 'get'>;
   profiles: Pick<ProfilesRepository, 'get'>;
   readRecord: () => Promise<SetRecord>;
+  /** The resume as it's read now, for a record read while its read was still going. */
+  resume: ResumeState;
   onDashboard: () => void;
 }) {
   // Read before anything shows, so the moment plays with the screen, and every number is real.
@@ -129,7 +133,7 @@ export function YouAreSet({
         <div className={`${set['record'] ?? ''} ${moment['up'] ?? ''}`} {...at(3)}>
           <SoFar
             step="set"
-            resume={record.resume}
+            resume={record.resume ?? resume}
             ai={record.ai}
             answers={record.answers}
             done={record.done}

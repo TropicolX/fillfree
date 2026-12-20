@@ -251,6 +251,16 @@ describe('what setup has so far', () => {
     expect(host.querySelector('[data-state="done"]')).toBeNull();
   });
 
+  it('on “you’re set”, runs over a resume’s bar while it’s still read, as So far does', () => {
+    const host = show({
+      step: 'set',
+      resume: { status: 'reading', file: { name: 'resume.pdf', size: 4009 } },
+      done: [],
+    });
+    expect(rowsOf(host)[0]).toEqual(['Resume', 'Reading']);
+    expect(host.querySelector('dd [aria-hidden="true"]')).not.toBeNull();
+  });
+
   it('ends a long name in an ellipsis, so the form keeps its width', () => {
     const host = show({
       step: 'profile',

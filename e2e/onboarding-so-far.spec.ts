@@ -212,6 +212,28 @@ test('a read still going when they reach “you’re set” is waited for: the r
   await expect(row(page, 'Resume', record(page))).toHaveText('2 roles · 1 degree · 4 skills');
 });
 
+test('a read that outlasts the wait doesn’t hold “you’re set” back: the record shows it as it goes', async ({
+  page,
+  extensionId,
+}) => {
+  await holdReads(page);
+  await open(page, extensionId);
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await expect(row(page, 'Resume')).toHaveText('Reading');
+  await page.evaluate(() => {
+    location.hash = '#/set';
+  });
+  // The reader still held: the screen comes up all the same, its way on there.
+  await expect(page.getByRole('button', { name: 'open the dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(row(page, 'Resume', record(page))).toHaveText('Reading');
+  await releaseReads(page);
+  await expect(row(page, 'Resume', record(page))).toHaveText('2 roles · 1 degree · 4 skills');
+});
+
 test('a read that failed is said on “you’re set” as it went, not as passed over', async ({
   page,
   extensionId,

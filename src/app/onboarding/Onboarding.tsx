@@ -55,6 +55,12 @@ const connecting = (hash: string) => /^#\/connect\/([a-z-]+)$/.exec(hash)?.[1];
 /** Resumes are rarely over 1 MB; past this, a file is something else. */
 const LARGEST_RESUME = 20_000_000;
 
+/**
+ * How long "you're set" waits for a resume read still going, so its record plays whole; a read
+ * takes under a second, and past this the screen comes up with the read shown as it goes.
+ */
+const READ_WAIT_MS = 2000;
+
 /** Whether the address names nothing yet, as when onboarding opens by itself. */
 const isBare = (hash: string) => hash === '' || hash === '#' || hash === '#/';
 
@@ -364,22 +370,35 @@ export function Onboarding({
    * The record whole for "you're set", from what's stored rather than this visit's state, so it's
    * read all at once before the screen shows: the resume read into the profile in use, the steps
    * finished, the AI and the answers. A resume read still going is waited for first, so the record
-   * says what it found, or that it couldn't read it.
+   * says what it found, or that it couldn't read it; but only for a while, so the screen always
+   * comes up, with the read then shown as it goes.
    */
   const readRecord = useCallback(async (): Promise<SetRecord> => {
-    // Never rejects: each read catches its own failure.
-    await reads.current.queue;
+    const settled = await Promise.race([
+      // Never rejects: each read catches its own failure.
+      reads.current.queue.then(() => true),
+      new Promise<false>((resolve) => {
+        setTimeout(() => {
+          resolve(false);
+        }, READ_WAIT_MS);
+      }),
+    ]);
     const [given, finished, summary, inUse] = await Promise.all([
       readSoFar().catch(() => ({ ai: undefined, answers: 0 })),
       settings.get('onboardingDone').catch(() => []),
       settings.get('resumeImport').catch(() => null),
       settings.get('profileInUse').catch(() => null),
     ]);
-    const resume: ResumeState =
+    const stored = (): ResumeState =>
       summary?.profileId === inUse
         ? { status: 'read', file: { name: summary.fileName, size: summary.size }, summary }
         : (reads.current.failed ?? { status: 'empty' });
-    return { resume, ai: given.ai, answers: given.answers, done: finished };
+    return {
+      ...(settled && { resume: stored() }),
+      ai: given.ai,
+      answers: given.answers,
+      done: finished,
+    };
   }, [readSoFar, settings]);
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
@@ -765,6 +784,7 @@ export function Onboarding({
         settings={settings}
         profiles={profiles}
         readRecord={readRecord}
+        resume={resume}
         onDashboard={() => {
           // Saved before leaving, so leaving straight away never loses the step.
           void finish('set').then(openDashboard);

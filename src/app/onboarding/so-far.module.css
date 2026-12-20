@@ -229,6 +229,11 @@
   color: var(--slab-muted);
 }
 
+/* A read still going when the screen came up runs over its bar on the ink, in the ring's colour. */
+.soFar[data-recap] .bar {
+  background: var(--slab-ring);
+}
+
 .soFar[data-recap] .marker {
   width: var(--recap-marker);
   height: var(--recap-marker);
