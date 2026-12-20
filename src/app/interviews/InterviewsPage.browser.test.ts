@@ -1872,7 +1872,7 @@ describe('the Interviews head', () => {
     );
 
     // Tomorrow's and the later one on the board, and two of the three off it; not last week's.
-    const number = page.getByText('4', { exact: true });
+    const number = page.getByText('4 coming up.').getByText('4', { exact: true });
     await expect.element(number).toBeVisible();
     expect(headText()).toBe(
       'Interviews' +
@@ -1992,5 +1992,63 @@ describe('the Interviews head', () => {
     await expect
       .element(readyOf('Coming up', 'Fleet Planner interview'))
       .toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('the months beside the list', () => {
+  it('marks the days they fall on beside the list from 1280px, and isn’t there below it', async () => {
+    await page.viewport(1280, 900);
+    try {
+      show(
+        fixed({
+          listed: [LAST_WEEK, TOMORROW, LATER],
+          unplaced: [PANEL, SCREEN],
+          applications: [],
+          calendars: 1,
+        }),
+      );
+      const name = page.getByText('December', { exact: true });
+      await expect.element(name).toBeVisible();
+      const month = name.element().parentElement;
+      const months = month?.parentElement;
+      // Hidden from screen readers: the list says each one.
+      expect(months?.getAttribute('aria-hidden')).toBe('true');
+      const days = [...(month?.querySelectorAll('[data-mark]') ?? [])].map((day) => [
+        day.textContent,
+        day.getAttribute('data-mark'),
+      ]);
+      expect(days).toEqual([
+        ['5', 'done'],
+        ['13', 'coming'],
+        ['14', 'needs'],
+        ['16', 'coming'],
+        ['18', 'needs'],
+      ]);
+      expect(month?.querySelector('[data-today]')?.textContent).toBe('12');
+      const fill = (day: string) => {
+        const found = [...(month?.querySelectorAll('[data-mark]') ?? [])].find(
+          (each) => each.textContent === day,
+        );
+        return found ? getComputedStyle(found).backgroundColor : undefined;
+      };
+      expect(fill('5')).toBe('rgb(43, 59, 255)');
+      expect(fill('14')).toBe('rgb(255, 228, 92)');
+      expect(fill('13')).toBe('rgba(0, 0, 0, 0)');
+      await expect.element(page.getByText('Say which application', { exact: true })).toBeVisible();
+
+      // Beside the list from its top, past the rule and its room.
+      const list = part('Coming up').element().parentElement?.getBoundingClientRect();
+      const box = months?.getBoundingClientRect();
+      expect(box && list && box.left - list.right).toBeGreaterThanOrEqual(32);
+      expect(box?.top).toBeCloseTo(list?.top ?? 0, 0);
+      expect(name.element().getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        (box?.left ?? 0) + 32,
+      );
+
+      await page.viewport(1279, 900);
+      await expect.element(name).not.toBeVisible();
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 });

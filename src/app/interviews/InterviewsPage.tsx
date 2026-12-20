@@ -15,6 +15,8 @@ import { EmptyInterviews } from './EmptyInterviews';
 import { PAST_DAYS } from './head-words';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
 import { InterviewsHead } from './InterviewsHead';
+import { InterviewMonths } from './InterviewMonths';
+import type { Marked } from './months';
 import styles from './interviews.module.css';
 import { NotOnYourBoard } from './NotOnYourBoard';
 import { OnTheBoard } from './OnTheBoard';
@@ -25,7 +27,7 @@ import { OnTheBoard } from './OnTheBoard';
  * "Past", the last 30 days', latest first, each card naming its application, which "Change
  * application" changes; then "Not on your board", those whose titles say they're interviews but
  * that name no application. A heading with nothing under it isn't shown; with nothing at all, the
- * head is the page's empty state.
+ * head is the page's empty state. From 1280px the months they fall in are beside the list.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -352,6 +354,12 @@ export function InterviewsPage({
     readyChange(uid, true);
   };
   const empty = coming.length === 0 && past.length === 0 && unplaced.length === 0;
+  // Each one on the months beside the list: over, to come, or on no application yet.
+  const marked: readonly Marked[] = [
+    ...past.map(({ interview }): Marked => ({ at: interview.start, mark: 'done' })),
+    ...coming.map(({ interview }): Marked => ({ at: interview.start, mark: 'coming' })),
+    ...unplaced.map(({ start }): Marked => ({ at: start, mark: 'needs' })),
+  ];
   const unplacedComing = unplaced.filter(({ end }) => end > current).length;
   return (
     <div ref={whole} className={styles['whole']}>
@@ -374,19 +382,22 @@ export function InterviewsPage({
         {empty ? (
           <EmptyInterviews />
         ) : (
-          <div ref={page} className={styles['page']}>
-            {coming.length > 0 && onBoard('Coming up', coming)}
-            {past.length > 0 && onBoard('Past', past)}
-            {unplaced.length > 0 && (
-              <NotOnYourBoard
-                interviews={unplaced}
-                applications={read.applications}
-                now={current}
-                failed={failedIn(unplaced.map(({ uid }) => uid))}
-                onChoose={(interview, application) => void choose(interview, application)}
-                onDismiss={(interview) => void dismiss(interview)}
-              />
-            )}
+          <div className={styles['body']}>
+            <div ref={page} className={styles['page']}>
+              {coming.length > 0 && onBoard('Coming up', coming)}
+              {past.length > 0 && onBoard('Past', past)}
+              {unplaced.length > 0 && (
+                <NotOnYourBoard
+                  interviews={unplaced}
+                  applications={read.applications}
+                  now={current}
+                  failed={failedIn(unplaced.map(({ uid }) => uid))}
+                  onChoose={(interview, application) => void choose(interview, application)}
+                  onDismiss={(interview) => void dismiss(interview)}
+                />
+              )}
+            </div>
+            <InterviewMonths marked={marked} now={current} />
           </div>
         )}
       </PageBody>
