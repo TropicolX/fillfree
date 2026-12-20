@@ -131,9 +131,7 @@ describe('the panel’s LinkedIn states, once used', () => {
   it('on a job’s page, explains itself until they’ve read a form there, and keeps that they have', async () => {
     const { use, kept } = useOf([]);
     draw(JOB_PAGE, use);
-    await expect
-      .element(state())
-      .toMatchTextContent(/fillfree reads a page here only when you ask/);
+    await expect.element(state()).toMatchTextContent(/Open Easy.Apply on the job, then press/);
 
     await userEvent.click(page.getByRole('button', { name: 'Read Easy Apply' }));
     expect([...kept]).toEqual(['job']);
@@ -145,9 +143,7 @@ describe('the panel’s LinkedIn states, once used', () => {
     const { use, answer } = useOf([], { held: true });
     const { see } = draw(JOB_PAGE, use);
     answer();
-    await expect
-      .element(state())
-      .toMatchTextContent(/fillfree reads a page here only when you ask/);
+    await expect.element(state()).toMatchTextContent(/Open Easy.Apply on the job, then press/);
     await userEvent.click(page.getByRole('button', { name: 'Save this job' }));
     expect(sentence()).not.toBeNull();
 
@@ -160,9 +156,7 @@ describe('the panel’s LinkedIn states, once used', () => {
   it('on the next job’s page after a use in another window, no sentence', async () => {
     const { use, kept } = useOf([]);
     const { see } = draw(JOB_PAGE, use);
-    await expect
-      .element(state())
-      .toMatchTextContent(/fillfree reads a page here only when you ask/);
+    await expect.element(state()).toMatchTextContent(/Open Easy.Apply on the job, then press/);
 
     kept.add('job');
     see({ is: 'ask', tabId: 7, page: OTHER_JOB });

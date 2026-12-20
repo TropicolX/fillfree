@@ -91,7 +91,7 @@ describe('the Stories head', () => {
 
     expect(words()).toEqual([
       'tell it once.',
-      'fillfree answers “tell us about a time” questions from your stories, in your words. Start from a line of your resume: what’s the story behind it?',
+      'From your stories, fillfree answers “tell us about a time” questions in your words. Start from a line of your resume: what’s the story behind it?',
       'Start from your resume',
       'Interview practice',
       'From a letter or review',
@@ -108,7 +108,7 @@ describe('the Stories head', () => {
 
     expect(words()).toEqual([
       'tell it once.',
-      'fillfree answers “tell us about a time” questions from your stories, in your words. Say or type what happened, a question at a time.',
+      'From your stories, fillfree answers “tell us about a time” questions in your words. Say or type what happened, a question at a time.',
       'Start interview practice',
       'From a letter or review',
       '',

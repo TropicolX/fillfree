@@ -331,7 +331,7 @@ describe('the Interviews page', () => {
     await expect.element(page.getByText(EMPTY)).toBeVisible();
     expect(headText()).toBe(
       `Interviews${EMPTY}` +
-        'fillfree reads your calendar every hour. Interviews with companies on your board show ' +
+        'Every hour, fillfree reads your calendar. Interviews with companies on your board show ' +
         'up here.',
     );
     expect(page.getByRole('link').elements()).toHaveLength(0);

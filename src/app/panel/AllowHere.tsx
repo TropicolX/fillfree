@@ -67,7 +67,6 @@ export function AllowHere({
             error={ERRORS.siteUnasked}
             role="status"
             className={styles['unasked']}
-            lowercase
             step="form"
           />
         )
@@ -81,7 +80,7 @@ export function AllowHere({
             say yes when your browser asks.
           </>
         ) : (
-          <>fillfree can read this form once you allow {host}. You can take it back in Settings.</>
+          <>Once you allow {host}, fillfree can read this form. You can take it back in Settings.</>
         )}
       </span>
     </EmptyState>

@@ -197,7 +197,7 @@ describe('a job saved from the page’s menu, beside a page fillfree can’t see
     await expect
       .poll(() => document.body.textContent)
       .toContain(
-        'to save a job from any site, right-click its page and choose “Save this job to fillfree”.',
+        'To save a job from any site, right-click its page and choose “Save this job to fillfree”.',
       );
   });
 });

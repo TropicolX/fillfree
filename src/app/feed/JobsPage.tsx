@@ -419,7 +419,7 @@ export function JobsPage({
               no jobs <Highlighter size="step">yet.</Highlighter>
             </>
           }
-          sentence="fillfree fills this from the job boards you pick, every 20 minutes."
+          sentence="Every 20 minutes, fillfree fills this from the job boards you pick."
           picture={<BrandFields still />}
         />
         <PageBody>

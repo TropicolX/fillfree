@@ -36,7 +36,7 @@ export function ErrorCode({
   lowercase = false,
 }: Shown & {
   error: Pick<ErrorEntry, 'code'>;
-  /** On a brand surface, whose words are all in lower case: "code E401 · report it". */
+  /** On the Welcome page, whose words are all in lower case: "code E401 · report it" (DESIGN 4). */
   lowercase?: boolean;
 }) {
   // Shown, it's counted in the day's totals (SPEC 2.9), by its code and the site.
@@ -72,7 +72,7 @@ export function Failure({
 }: Shown & {
   error: Pick<ErrorEntry, 'words'> & { code?: string | undefined };
   className?: string | undefined;
-  /** On a brand surface, whose words are all in lower case. */
+  /** On the Welcome page, whose words are all in lower case (DESIGN 4). */
   lowercase?: boolean;
   /** A status where the words come in the place of what was there, said when the reader's free. */
   role?: 'alert' | 'status';

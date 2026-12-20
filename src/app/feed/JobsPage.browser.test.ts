@@ -529,7 +529,7 @@ describe('the feed’s page', () => {
     expect(page.getByRole('banner').element().hasAttribute('data-band')).toBe(false);
     await expect
       .element(
-        page.getByText('fillfree fills this from the job boards you pick, every 20 minutes.'),
+        page.getByText('Every 20 minutes, fillfree fills this from the job boards you pick.'),
       )
       .toBeVisible();
     root?.unmount();

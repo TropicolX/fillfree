@@ -44,7 +44,7 @@ test('asks to be allowed on an employer’s site at the icon’s press, and read
   await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
   await expect(
     panel.getByText(
-      'fillfree can read this form once you allow careers.practice-studio.example. You can take it back in Settings.',
+      'Once you allow careers.practice-studio.example, fillfree can read this form. You can take it back in Settings.',
     ),
   ).toBeVisible();
   // Counted, not read: nothing of fillfree's answers on the page yet.

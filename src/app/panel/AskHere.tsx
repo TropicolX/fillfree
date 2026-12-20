@@ -18,11 +18,11 @@ import { useSaveJob } from './use-save-job';
  */
 export const READ_EASY_APPLY = 'Read Easy Apply';
 
-// The name held together: "Easy" never ends a line without "Apply".
-const ASK = 'fillfree reads a form here only when you ask, so open Easy Apply first.';
-const OR_SAVE =
-  'fillfree reads a page here only when you ask: open Easy Apply to fill it in, or save ' +
-  'the job for later.';
+// In the order the person does it (DESIGN 7, "Where"), and none opens with "fillfree" on the
+// brand ground (DESIGN 4). The names held together: "Easy" never ends a line without "Apply",
+// nor the button's name a line in its middle.
+const ASK = 'Open Easy Apply on the job, then press “Read Easy Apply” here.';
+const OR_SAVE = `${ASK} Or save the job for later.`;
 
 /**
  * The panel on LinkedIn, where fillfree reads a page only when asked (SPEC 2.6): "Read Easy Apply"

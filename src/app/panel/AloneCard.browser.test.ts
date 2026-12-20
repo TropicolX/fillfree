@@ -27,7 +27,7 @@ afterEach(() => {
 /** The agent at rest, one snapshot, as `useSyncExternalStore` needs. */
 const READY = { state: { is: 'ready' }, title: TITLE } as const;
 
-const SENTENCE = 'on a job page, fillfree reads the form when you ask, and fills it in with you.';
+const SENTENCE = 'On a job page, fillfree reads the form when you ask, and fills it in with you.';
 
 /** A use kept as `used`, or one whose read never ends. */
 const kept = (used: boolean | 'reading'): Use => ({
@@ -52,7 +52,7 @@ describe('the panel’s opening card', () => {
     await expect.element(page.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
     await expect.element(page.getByText(SENTENCE)).toBeVisible();
     await expect
-      .element(page.getByText('to save a job from any site,', { exact: false }))
+      .element(page.getByText('To save a job from any site,', { exact: false }))
       .toBeVisible();
   });
 
