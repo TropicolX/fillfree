@@ -46,8 +46,9 @@ const startOf = (day: string): number => {
 };
 
 /**
- * When a step is due: "Due 18 Dec", or past that day and not done, "Overdue since 18 Dec"; and
- * whether it's due by today and not done, the next thing to do. Nothing for one with no day.
+ * When a step is due: "Due 18 Dec", "Due today" or "Due tomorrow" on those days, as an interview
+ * beside it says "Tomorrow", or past that day and not done, "Overdue since 18 Dec"; and whether
+ * it's due by today and not done, the next thing to do. Nothing for one with no day.
  */
 export function dueOf(
   { due, doneAt }: Pick<Step, 'due' | 'doneAt'>,
@@ -55,8 +56,12 @@ export function dueOf(
   locale?: string,
 ): { words: string; overdue: boolean; byToday: boolean } | undefined {
   if (due === undefined) return undefined;
-  const day = shortDay(startOf(due), now, locale);
   const today = dayOf(now);
+  const next = new Date(startOf(today));
+  next.setDate(next.getDate() + 1);
+  const tomorrow = dayOf(next.getTime());
+  const day =
+    due === today ? 'today' : due === tomorrow ? 'tomorrow' : shortDay(startOf(due), now, locale);
   const overdue = doneAt === undefined && due < today;
   return {
     words: `${overdue ? 'Overdue since' : 'Due'} ${day}`,

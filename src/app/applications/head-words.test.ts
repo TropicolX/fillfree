@@ -75,11 +75,28 @@ describe('the Applications head’s words', () => {
   it('names the soonest next step with a day, as its row says the day', () => {
     const cards = [
       card('a1', [step('s1', 'Send the references', '2026-12-18')]),
-      card('a2', [step('s2', 'Follow up about the role.', '2026-12-15')]),
+      card('a2', [step('s2', 'Follow up about the role.', '2026-12-17')]),
     ];
     expect(nextWords(cards, NOW, 'play', 'en-GB')).toBe(
-      'Next: Follow up about the role. Due 15\u00a0Dec.',
+      'Next: Follow up about the role. Due 17\u00a0Dec.',
     );
+    // On its day and the one before, said as today and tomorrow.
+    expect(
+      nextWords(
+        [card('a4', [step('s4', 'Call the harbour master', '2026-12-15')])],
+        NOW,
+        'play',
+        'en-GB',
+      ),
+    ).toBe('Next: Call the harbour master. Due today.');
+    expect(
+      nextWords(
+        [card('a5', [step('s5', 'Call the harbour master', '2026-12-16')])],
+        NOW,
+        'play',
+        'en-GB',
+      ),
+    ).toBe('Next: Call the harbour master. Due tomorrow.');
     expect(
       nextWords(
         [card('a3', [step('s3', 'Call the crewing office', '2026-12-12')])],
@@ -91,21 +108,21 @@ describe('the Applications head’s words', () => {
   });
 
   it('adds no stop after a step that ends in its own question or exclamation mark', () => {
-    const asked = [card('a1', [step('s1', 'Ask about the salary?', '2026-12-15')])];
+    const asked = [card('a1', [step('s1', 'Ask about the salary?', '2026-12-17')])];
     expect(nextWords(asked, NOW, 'play', 'en-GB')).toBe(
-      'Next: Ask about the salary? Due 15\u00a0Dec.',
+      'Next: Ask about the salary? Due 17\u00a0Dec.',
     );
-    const said = [card('a1', [step('s1', 'Say thank you!', '2026-12-15')])];
-    expect(nextWords(said, NOW, 'play', 'en-GB')).toBe('Next: Say thank you! Due 15\u00a0Dec.');
+    const said = [card('a1', [step('s1', 'Say thank you!', '2026-12-17')])];
+    expect(nextWords(said, NOW, 'play', 'en-GB')).toBe('Next: Say thank you! Due 17\u00a0Dec.');
   });
 
   it('cuts a long step at a word', () => {
     const long =
       'Write to the crewing manager about the winter rota, the radar course and the start day ' +
       'they asked about';
-    const said = nextWords([card('a1', [step('s1', long, '2026-12-16')])], NOW, 'play', 'en-GB');
+    const said = nextWords([card('a1', [step('s1', long, '2026-12-17')])], NOW, 'play', 'en-GB');
     expect(said).toBe(
-      'Next: Write to the crewing manager about the winter rota, the radar course and the… Due 16\u00a0Dec.',
+      'Next: Write to the crewing manager about the winter rota, the radar course and the… Due 17\u00a0Dec.',
     );
   });
 

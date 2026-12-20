@@ -51,10 +51,16 @@ describe('when a next step is due', () => {
       overdue: false,
       byToday: false,
     });
+    // On its day, and the day before it, said as today and tomorrow.
     expect(dueOf({ due: '2026-12-12' }, NOW, 'en-GB')).toEqual({
-      words: 'Due 12\u00a0Dec',
+      words: 'Due today',
       overdue: false,
       byToday: true,
+    });
+    expect(dueOf({ due: '2026-12-13' }, NOW, 'en-GB')).toEqual({
+      words: 'Due tomorrow',
+      overdue: false,
+      byToday: false,
     });
     expect(dueOf({ due: '2026-12-11' }, NOW, 'en-GB')).toEqual({
       words: 'Overdue since 11\u00a0Dec',

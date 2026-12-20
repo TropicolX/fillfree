@@ -184,7 +184,7 @@ describe('the next steps due across applications', () => {
     const fill = (words: string) =>
       getComputedStyle(section().getByText(words, { exact: true }).element()).backgroundColor;
     expect(fill(`Overdue since ${day(15)}`)).not.toBe(CLEAR);
-    expect(fill(`Due ${day(16)}`)).not.toBe(CLEAR);
+    expect(fill('Due today')).not.toBe(CLEAR);
     expect(fill(`Due ${day(18)}`)).toBe(CLEAR);
     await expect
       .element(section().getByRole('link', { name: 'Harbour Pilot · Practice Studio' }))

@@ -78,7 +78,8 @@ describe('the Applications head', () => {
     await expect.element(head().getByRole('heading', { name: 'Applications' })).toBeVisible();
     expect(words()).toEqual([
       '3 in play.',
-      `Next: Follow up about the role. Due ${new Date(2026, 11, 17).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).replace(/ /g, '\u00a0')}.`,
+      // Due the day after: said as tomorrow, as an interview beside it would be.
+      'Next: Follow up about the role. Due tomorrow.',
       '2 sent this week',
       'Add an application',
       'Import a CSV',
