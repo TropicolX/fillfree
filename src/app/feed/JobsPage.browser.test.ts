@@ -238,6 +238,20 @@ describe('the feed’s page', () => {
     expect(seen()).toBe(1);
   });
 
+  it('puts a dot in a row’s line only between what it has', async () => {
+    const nowhere = job(4, 400, { company: '', place: '' });
+    const placeOnly = job(3, 300, { company: '' });
+    show(() => Promise.resolve([nowhere, placeOnly]));
+
+    await expect.element(page.getByText('2 jobs')).toBeVisible();
+    await expect
+      .element(rows().first())
+      .toMatchTextContent(/Fleet Planner 4via Remote OK \(job board\)/);
+    await expect
+      .element(rows().nth(1))
+      .toMatchTextContent(/Fleet Planner 3Ystad, Sweden · via Remote OK \(job board\)/);
+  });
+
   it('puts each job’s fit first, on the highlighter where it’s strong, and none with no posting or no profile', async () => {
     // A posting asking for tidal modelling is a strong fit; any other, a weak one.
     const posting = (jobId: string, line: string): KeptPosting => ({
