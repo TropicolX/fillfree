@@ -161,12 +161,15 @@ export function FeedList({
                 </a>
               </p>
               <p className={styles['meta']}>
-                <span className={styles['where']}>
-                  <span className={styles['company']}>{job.company}</span>
-                  {job.place !== '' && `${DOT}${job.place}`}
-                </span>
+                {/* Who and where, each where it's known, a dot only between what's there. */}
+                {(job.company !== '' || job.place !== '') && (
+                  <span className={styles['where']}>
+                    {job.company !== '' && <span className={styles['company']}>{job.company}</span>}
+                    {job.place !== '' && `${job.company === '' ? '' : DOT}${job.place}`}
+                  </span>
+                )}
                 <span className={styles['via']}>
-                  {`${DOT}via `}
+                  {`${job.company === '' && job.place === '' ? '' : DOT}via `}
                   <FoundOn job={job} />
                 </span>
               </p>
