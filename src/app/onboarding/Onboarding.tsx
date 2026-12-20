@@ -485,19 +485,20 @@ export function Onboarding({
           />
         }
         // Once an AI is connected, the title says so, as the pin step's does once pinned (DESIGN,
-        // "The AI step's title, once connected"): swept in when it's connected on this visit.
+        // "The AI step's title, once connected"): swept in when it's connected on this visit, on a
+        // highlighter of its own, as the one "ai." was drawn on has finished its sweep.
         title={
           !aiConnected ? (
             <>
               pick your{' '}
-              <Highlighter size="step" sweepAt={0}>
+              <Highlighter key="pick" size="step" sweepAt={0}>
                 ai.
               </Highlighter>
             </>
           ) : (
             <>
               your ai is{' '}
-              <Highlighter size="step" {...(aiJustFinished ? { sweepAt: 0 } : {})}>
+              <Highlighter key="connected" size="step" {...(aiJustFinished ? { sweepAt: 0 } : {})}>
                 connected.
               </Highlighter>
             </>

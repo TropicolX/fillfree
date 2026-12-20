@@ -69,6 +69,10 @@ async function momentOn(page: Page, title: string) {
   };
 }
 
+/** The title's highlighter sweeping: the copies of its word it draws only while it does. */
+const titleSweep = (page: Page) =>
+  page.getByRole('heading', { level: 1 }).locator('[data-sweep] > [aria-hidden="true"]');
+
 const PLAYS = { fills: 1, pops: 1, sweeps: true };
 const STILL = { fills: 0, pops: 0, sweeps: false };
 
@@ -77,10 +81,13 @@ test('an AI connected here plays the moment, and coming back later shows it stil
   extensionId,
 }) => {
   await openAiStep(page, extensionId);
+  // "ai." swept in first, as a person reads before choosing: the sweep that's done can't carry on.
+  await expect(titleSweep(page)).toHaveCount(0);
   await connectOpenRouter(page);
   expect(await momentOn(page, OPENROUTER)).toEqual(PLAYS);
-  // The title says it's done, as the pin step's does once pinned.
+  // The title says it's done, as the pin step's does once pinned, "connected." sweeping in.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('your ai is connected.');
+  await expect(titleSweep(page)).toHaveCount(1);
 
   await page.keyboard.press('Enter');
   // The profile step on screen, not only in the address: going back before the page has followed
@@ -91,6 +98,7 @@ test('an AI connected here plays the moment, and coming back later shows it stil
     page.getByRole('heading', { level: 1, name: 'your ai is connected.' }),
   ).toBeFocused();
   expect(await momentOn(page, OPENROUTER)).toEqual(STILL);
+  await expect(titleSweep(page)).toHaveCount(0);
   // Finished on an earlier visit, the step on screen is marked as where the person is.
   await expect(aiSegment(page)).toHaveAttribute('data-state', 'current');
 });
