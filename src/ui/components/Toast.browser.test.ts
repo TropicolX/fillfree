@@ -1,8 +1,8 @@
-import { createElement } from 'react';
+import { type ChangeEvent, createElement, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { showToast, Toasts } from './Toast';
 import { splitAtHyphens } from './whole.fixture';
 
@@ -51,4 +51,110 @@ it('keeps a hyphen-joined word on one line, at every width', async () => {
     split.push(...splitAtHyphens().map((word) => `${word} at ${String(width)}px`));
   }
   expect(split).toEqual([]);
+});
+
+const DONE = 'Next step done.';
+const ADDED = 'Next step added.';
+const undone: string[] = [];
+const up = (text: string) => () => page.getByText(text).elements().length > 0;
+const field = () => page.getByRole('textbox', { name: 'Next step' });
+
+/** A field as the pages have one: what's typed is kept in the page's state. */
+function Field() {
+  const [value, setValue] = useState('');
+  return createElement('input', {
+    'aria-label': 'Next step',
+    value,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setValue(event.target.value);
+    },
+  });
+}
+
+/**
+ * The toasts, beside what a page has: a field, an "Edit" that opens it, an "Add" whose act shows
+ * its own toast and gives the field back, and a "Show done steps" that opens nothing to write in.
+ */
+function besidePage() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const focusField = () => {
+    field().element().focus();
+  };
+  const button = (name: string, onClick: () => void) =>
+    createElement('button', { key: name, type: 'button', onClick }, name);
+  flushSync(() => {
+    shown.render(
+      createElement('main', null, [
+        createElement(Field, { key: 'field' }),
+        button('Edit', focusField),
+        button('Add', () => {
+          showToast({ text: ADDED, undo: () => undefined });
+          focusField();
+        }),
+        button('Show done steps', () => undefined),
+        createElement(Toasts, { key: 'toasts' }),
+      ]),
+    );
+  });
+}
+
+async function done() {
+  showToast({ text: DONE, undo: () => void undone.push('undone') });
+  await expect.element(page.getByText(DONE)).toBeVisible();
+}
+
+describe('a toast, once the person starts writing something else', () => {
+  it('goes as a press opens a field to write in, as “Edit” does', async () => {
+    besidePage();
+    await done();
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await expect.element(field()).toHaveFocus();
+    await expect.poll(up(DONE)).toBe(false);
+  });
+
+  it('goes at something typed or entered in a field outside it, and all of it is kept', async () => {
+    besidePage();
+    field().element().focus();
+    await done();
+    await userEvent.keyboard('Moon');
+    await expect.poll(up(DONE)).toBe(false);
+    await expect.element(field()).toHaveValue('Moon');
+
+    await done();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(up(DONE)).toBe(false);
+  });
+
+  it('stays as they look about: a press that opens nothing to write in, Tab into a field, the arrows, Escape, a shortcut held, the pointer passing', async () => {
+    besidePage();
+    await done();
+    await page.getByRole('button', { name: 'Show done steps' }).click();
+    await userEvent.keyboard('{Shift>}{Tab}{Tab}{Tab}{/Shift}');
+    await expect.element(field()).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{ArrowUp}{Escape}{Control>}c{/Control}');
+    await page.getByRole('button', { name: 'Edit' }).hover();
+    await new Promise((settled) => setTimeout(settled, 100));
+    expect(up(DONE)()).toBe(true);
+  });
+
+  it('keeps the toast the new act shows, though that act gives the field back', async () => {
+    besidePage();
+    await done();
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect.element(field()).toHaveFocus();
+    await expect.element(page.getByText(ADDED)).toBeVisible();
+    expect(up(DONE)()).toBe(false);
+  });
+
+  it('takes a press on its own “Undo” as its own', async () => {
+    undone.length = 0;
+    besidePage();
+    await done();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    expect(undone).toEqual(['undone']);
+    await expect.poll(up(DONE)).toBe(false);
+  });
 });

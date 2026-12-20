@@ -217,11 +217,10 @@ test('adds a language and a link where the lists had none, each a line of its ow
   });
 });
 
-test('"Undo" brings back a removed entry though another was added in its place', async ({
+test('a removed entry’s “Undo” goes once another is added, as that’s something else, and the new one is kept', async ({
   page,
   extensionId,
 }) => {
-  // The new entry mustn't take the id the removed one had, or "Undo" loses it.
   const id = await checkProfile(page, extensionId);
   const add = async (name: string) => {
     await addMissing(page, 'Add a project');
@@ -235,13 +234,14 @@ test('"Undo" brings back a removed entry though another was added in its place',
   const toasts = page.getByRole('region', { name: 'notifications' });
   await expect(toasts.getByText('Removed Tide Tables.')).toBeVisible();
 
+  // The toast is about the removal: an "Undo" beside the new entry would read as undoing the add
+  // (DESIGN.md section 6, "Toasts"). Undone straight after, it's back: the edit spec's.
   await add('Moon Charts');
-  await toasts.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'Edit Tide Tables' })).toBeFocused();
+  await expect(toasts.getByText('Removed Tide Tables.')).toHaveCount(0);
   const stored = (await readStore(page, 'fillfree', 'profiles', id)) as {
     projects: { name: string }[];
   };
-  expect(stored.projects.map(({ name }) => name)).toEqual(['Tide Tables', 'Moon Charts']);
+  expect(stored.projects.map(({ name }) => name)).toEqual(['Moon Charts']);
 });
 
 test('adds a role where fillfree found none, with its dates, as a line of its own', async ({
