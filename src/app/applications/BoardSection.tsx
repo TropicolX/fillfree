@@ -208,23 +208,26 @@ const FILLED_WHILE_LOADING = new Set<Stage>(['saved', 'applied']);
 function BoardLoading() {
   return (
     <Loading label="Loading your applications">
-      <div className={styles['board']}>
-        {STAGES.map((stage) => (
-          <div key={stage} className={styles['column']}>
-            <p className={styles['columnTitle']}>{STAGE_NAMES[stage]}</p>
-            {FILLED_WHILE_LOADING.has(stage) && (
-              <div className={styles['cards']}>
-                {[0, 1].map((each) => (
-                  <div key={each} className={styles['card']}>
-                    <Skeleton type="body" width="long" />
-                    <Skeleton type="small" width="medium" />
-                    <Skeleton type="small" width="short" />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+      {/* In the same box the board is, so its wells are the width the board's will be. */}
+      <div className={styles['sideways']}>
+        <div className={styles['board']}>
+          {STAGES.map((stage) => (
+            <div key={stage} className={styles['column']}>
+              <p className={styles['columnTitle']}>{STAGE_NAMES[stage]}</p>
+              {FILLED_WHILE_LOADING.has(stage) && (
+                <div className={styles['cards']}>
+                  {[0, 1].map((each) => (
+                    <div key={each} className={styles['card']}>
+                      <Skeleton type="body" width="long" />
+                      <Skeleton type="small" width="medium" />
+                      <Skeleton type="small" width="short" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
     </Loading>
   );

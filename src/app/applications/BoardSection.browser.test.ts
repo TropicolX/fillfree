@@ -548,18 +548,38 @@ describe('the tracker’s board', () => {
   });
 
   it('holds the seven wells while it’s read, and says where it can’t be', async () => {
-    show(undefined, [sent]);
-    await expect.element(page.getByRole('status')).toHaveTextContent('Loading your applications');
-    await expect.element(page.getByText('Interviewing')).toBeInTheDocument();
-    root?.unmount();
-    document.body.replaceChildren();
+    try {
+      await page.viewport(1024, 768);
+      show(undefined, [sent]);
+      await expect.element(page.getByRole('status')).toHaveTextContent('Loading your applications');
+      await expect.element(page.getByText('Interviewing')).toBeInTheDocument();
+      // As wide as the board's wells will be once it's read, so nothing moves as it arrives.
+      const loading = page
+        .getByText('Interviewing')
+        .element()
+        .parentElement?.getBoundingClientRect();
+      root?.unmount();
+      document.body.replaceChildren();
+      show([...BOARD]);
+      const read = page
+        .getByRole('heading', { level: 3, name: /^Interviewing/ })
+        .element()
+        .parentElement?.getBoundingClientRect();
+      expect(loading?.width).toBe(read?.width);
+      root?.unmount();
+      document.body.replaceChildren();
 
-    show('unread', [sent]);
-    await expect
-      .element(page.getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t read your applications. Reload the page to try again.');
-    await expect.element(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
-    await expectReportIt('E153', 'applications');
+      show('unread', [sent]);
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent(
+          'fillfree couldn’t read your applications. Reload the page to try again.',
+        );
+      await expect.element(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
+      await expectReportIt('E153', 'applications');
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('waits on the board for whether the page is empty, while nothing is queued', async () => {
