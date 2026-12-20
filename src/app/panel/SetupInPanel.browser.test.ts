@@ -75,14 +75,18 @@ async function shown(form: boolean, agent = READY, settings = leftAt('profile', 
   return { opened };
 }
 
-const STRIP = 'Finish setting up, Step 3 of 6 · Your profile';
+const ROW = 'Finish setting up Check your profile 2 of 6 done';
+
+/** Each segment's state on the row. */
+const statesOn = (row: Element) =>
+  [...row.querySelectorAll('[data-state]')].map((each) => each.getAttribute('data-state'));
 
 describe('what’s left of setting up, in the side panel', () => {
-  it('is one row at the foot of the panel, its step in its name, that opens the step', async () => {
+  it('is one row at the foot of the panel saying the step to do next and how far, that opens it', async () => {
     const { opened } = await shown(false);
-    const strip = page.getByRole('button', { name: STRIP });
-    await expect.element(strip).toBeVisible();
-    const row = strip.element();
+    const button = page.getByRole('button', { name: ROW });
+    await expect.element(button).toBeVisible();
+    const row = button.element();
     const body = row.closest('main');
     if (body === null) throw new Error('No body.');
 
@@ -91,39 +95,70 @@ describe('what’s left of setting up, in the side panel', () => {
     expect(row.getBoundingClientRect().top).toBeGreaterThan(empty.getBoundingClientRect().bottom);
     expect(body.lastElementChild?.contains(row)).toBe(true);
 
-    // One line a target high, across the body inside its gutters, the words and the segments on it.
+    // Across the body inside its gutters: what it is, the step in bold, then the segments and the
+    // count, a line each, and the chevron at its end.
     const gutter = Number.parseFloat(getComputedStyle(body).paddingLeft);
-    expect(row.getBoundingClientRect().height).toBe(44);
     expect(row.getBoundingClientRect().width).toBe(body.clientWidth - 2 * gutter);
-    const states = [...row.querySelectorAll('[data-state]')].map((each) =>
-      each.getAttribute('data-state'),
+    const lines = ['Finish setting up', 'Check your profile', '2 of 6 done'].map((words) =>
+      page.getByText(words, { exact: true }).element().getBoundingClientRect(),
     );
-    expect(states).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming', 'upcoming']);
-    const words = document.createRange();
-    const text = row.firstChild;
-    if (text === null) throw new Error('No words.');
-    words.selectNode(text);
-    const segments = row.querySelector('[data-state]')?.parentElement;
-    if (segments == null) throw new Error('No segments.');
-    expect(words.getBoundingClientRect().right).toBeLessThan(segments.getBoundingClientRect().left);
-    expect(words.getClientRects()).toHaveLength(1);
+    expect(lines.map(({ top }) => top)).toEqual(
+      [...lines.map(({ top }) => top)].sort((a, b) => a - b),
+    );
+    expect(lines[0]?.bottom).toBeLessThanOrEqual(lines[1]?.top ?? 0);
+    expect(lines[1]?.bottom).toBeLessThanOrEqual(lines[2]?.top ?? 0);
+    expect(getComputedStyle(page.getByText('Check your profile').element()).fontWeight).toBe('700');
+    expect(statesOn(row)).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming', 'upcoming']);
+    const chevron = row.querySelector('svg');
+    if (chevron === null) throw new Error('No chevron.');
+    expect(chevron.getBoundingClientRect().left).toBeGreaterThan(lines[1]?.right ?? Infinity);
 
-    await userEvent.click(strip);
+    await userEvent.click(button);
     expect(opened).toEqual(['#/profile']);
   });
 
-  it('with setup not begun, says how much there is, all six to do, and opens its start', async () => {
+  it('with setup not begun, says how much there is and opens the resume, the first step', async () => {
     const { opened } = await shown(false, READY, leftAt());
-    const strip = page.getByRole('button', {
-      name: 'Finish setting up, 6 steps, a couple of minutes',
+    const button = page.getByRole('button', {
+      name: 'Finish setting up Add your resume 6 steps, a couple of minutes',
     });
-    await expect.element(strip).toBeVisible();
-    const states = [...strip.element().querySelectorAll('[data-state]')].map((each) =>
-      each.getAttribute('data-state'),
+    await expect.element(button).toBeVisible();
+    expect(statesOn(button.element())).toEqual([
+      'current',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ]);
+    // At the panel's narrowest, the count goes under the segments whole, never broken.
+    const count = page.getByText('6 steps, a couple of minutes').element().firstChild;
+    if (count === null) throw new Error('No count.');
+    const words = document.createRange();
+    words.selectNode(count);
+    expect(words.getClientRects()).toHaveLength(1);
+    await userEvent.click(button);
+    expect(opened).toEqual(['#/resume']);
+  });
+
+  it('left at a step since finished, opens the next one not finished', async () => {
+    const { opened } = await shown(false, READY, leftAt('ai', ['resume', 'ai', 'profile']));
+    const button = page.getByRole('button', {
+      name: 'Finish setting up Answer the usual questions 3 of 6 done',
+    });
+    await expect.element(button).toBeVisible();
+    await userEvent.click(button);
+    expect(opened).toEqual(['#/answers']);
+  });
+
+  it('isn’t there with every step finished', async () => {
+    await shown(
+      false,
+      READY,
+      leftAt('practice', ['resume', 'ai', 'profile', 'answers', 'pin', 'practice']),
     );
-    expect(states).toEqual(Array.from({ length: 6 }, () => 'upcoming'));
-    await userEvent.click(strip);
-    expect(opened).toEqual(['#/welcome']);
+    await expect.element(page.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+    expect(document.body.textContent).not.toContain('Finish setting up');
   });
 
   it('isn’t there while a form is open', async () => {

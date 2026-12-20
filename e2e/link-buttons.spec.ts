@@ -141,8 +141,14 @@ test("every link's focus is its words highlighted, with small corners, and moves
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
   await settled(page);
+  // "Finish setting up"'s steps after the next one are links in a line, highlighted themselves.
   const finish = page.getByRole('region', { name: 'Finish setting up' });
-  const yourAi = finish.getByRole('link', { name: 'Your AI' });
+  const yourAi = finish.getByRole('link', { name: 'Your AI', exact: true });
   await tabTo(page, yourAi);
-  await marksItsWords(yourAi);
+  expect(await ring(yourAi)).toMatchObject({
+    corners: '3px',
+    fill: HIGHLIGHTER,
+    ink: INK,
+    underline: 'none',
+  });
 });

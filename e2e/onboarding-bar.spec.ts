@@ -169,8 +169,9 @@ test('skip setup lands on the dashboard, whose short list leads back to each ste
 
   await expect(page).toHaveURL(new RegExp(`chrome-extension://${extensionId}/dashboard.html`));
   const left = page.getByRole('region', { name: 'Finish setting up' });
+  // The step to do next first, where setup was left, then the others in order.
   await expect(left.getByRole('link')).toHaveText([
-    'Your AI',
+    'Pick your AI',
     'Your profile',
     'Answer once',
     'Pin it',
@@ -190,9 +191,9 @@ test('the side panel picks up at the step the person left', async ({
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   const finish = panel.getByRole('button', {
-    name: 'Finish setting up, Step 3 of 6 · Your profile',
+    name: 'Finish setting up Check your profile 6 steps, a couple of minutes',
   });
-  await expect(finish).toHaveText('Finish setting up');
+  await expect(finish).toContainText('Check your profile');
   const opened = context.waitForEvent('page');
   await finish.click();
 
@@ -235,9 +236,11 @@ test('two onboarding tabs each finishing a step keep both', async ({
   await giveResume(page);
   await page.getByRole('button', { name: 'continue' }).click();
   await expect(page).toHaveURL(/#\/ai$/);
+  // Kept as the step shows; leaving at once could cut that short, which no person does.
+  await expect.poll(() => storedSetting(page, 'onboardingStep')).toBe('ai');
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
   await expect(
     page.getByRole('region', { name: 'Finish setting up' }).getByRole('link'),
-  ).toHaveText(['Your AI', 'Answer once', 'Pin it', 'Practice run']);
+  ).toHaveText(['Pick your AI', 'Answer once', 'Pin it', 'Practice run']);
 });

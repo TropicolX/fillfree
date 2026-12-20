@@ -1,14 +1,21 @@
-/* "finish setting up" on the dashboard: a short list of the onboarding steps left (SPEC 4.1). */
+/* "Finish setting up" on the dashboard (DESIGN 7, "Finish setting up" on the Jobs page): how far
+   setup has come, then the step to do next as a button and the others after it as links. */
 
 .finish {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
-  align-items: center;
+  flex-direction: column;
+  gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
   border: var(--border-control) solid var(--control-border);
   border-radius: var(--radius-card);
   background: var(--panel);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
 }
 
 .title {
@@ -16,32 +23,117 @@
   font: var(--type-card-title);
 }
 
-.steps {
+/* The six segments at their width, and the count after them. */
+.count {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
   margin: 0;
-  padding: 0;
-  list-style: none;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.count .segments {
+  flex: 0 0 var(--setup-strip-segments);
+}
+
+/* The next step's button, then the others in a line that wraps under it when narrow. */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+
+.then {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
 }
 
 .step {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target);
-  color: var(--accent);
-  font: var(--type-button);
+  color: var(--panel-text);
   text-underline-offset: var(--link-underline-offset);
 }
 
+.chevron {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-inline-end: calc(-1 * var(--space-1));
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
 /* In the side panel: one row at the foot of its body, below whatever the page beside it shows, so
-   the page's own thing comes first. The segments keep to their width and give way before the
-   words do. */
+   the page's own thing comes first. Drawn as "Your search"'s rows are: what it is, the step to do
+   next in bold, how far setup has come, and the chevron at its end. */
 .foot {
   margin-top: auto;
 }
 
-.segments {
-  flex: 0 1 var(--setup-strip-segments);
-  min-width: 0;
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-0-5) var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: var(--border-control) solid var(--control-border);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: var(--panel-text);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease-out);
+}
+
+.row[data-hovered] {
+  background: var(--row-hover);
+}
+
+.kind {
+  grid-column: 1;
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+.what {
+  grid-column: 1;
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+.far {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  margin-top: var(--space-1);
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.far .segments {
+  flex: 0 0 var(--setup-strip-segments);
+}
+
+/* Kept whole: where it doesn't fit beside the segments, it goes under them. */
+.counted {
+  white-space: nowrap;
+}
+
+.row .chevron {
+  grid-row: 1 / span 3;
+  grid-column: 2;
+  margin: 0;
+  stroke: var(--panel-muted);
 }

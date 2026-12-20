@@ -6,14 +6,17 @@ import {
   FROM_PROFILES,
   FROM_SETTINGS,
   nextStep,
+  nextToFinish,
   profilesShowing,
   resumeVisit,
   segmentOf,
   segmentsOn,
+  setupCount,
   shownFirst,
   stepOf,
   STEPS,
   stepWords,
+  TO_DO,
   unfinished,
   visitFrom,
   visitInto,
@@ -115,5 +118,37 @@ describe('onboarding steps', () => {
       'answers',
       'practice',
     ]);
+  });
+
+  it('picks up setup where it was left, or at the next step after it not finished', () => {
+    const next = (left: Parameters<typeof nextToFinish>[0], done: string[]) =>
+      nextToFinish(left, done)?.id;
+    expect(next(undefined, [])).toBe('resume');
+    expect(next('welcome', [])).toBe('resume');
+    expect(next('profile', ['resume', 'ai'])).toBe('profile');
+    // Gone back to a finished step and left there: the next one after it not finished.
+    expect(next('ai', ['resume', 'ai', 'profile'])).toBe('answers');
+    // Nothing left after it: the first one not finished, as a step skipped.
+    expect(next('practice-done', ['ai', 'profile', 'answers', 'pin', 'practice'])).toBe('resume');
+    expect(next('set', ['resume', 'pin'])).toBe('ai');
+    expect(next('profile', ['resume', 'ai', 'profile', 'answers', 'pin', 'practice'])).toBe(
+      undefined,
+    );
+  });
+
+  it('says each step as a thing to do, and how far setup has come', () => {
+    expect(TO_DO).toEqual({
+      resume: 'Add your resume',
+      ai: 'Pick your AI',
+      profile: 'Check your profile',
+      answers: 'Answer the usual questions',
+      pin: 'Pin fillfree',
+      practice: 'Watch a practice run',
+      'practice-done': 'Watch a practice run',
+    });
+    expect(setupCount([])).toBe('6 steps, a couple of minutes');
+    expect(setupCount(['resume', 'ai'])).toBe('2 of 6 done');
+    // What isn't a numbered step isn't counted.
+    expect(setupCount(['resume', 'welcome', 'practice-done'])).toBe('1 of 6 done');
   });
 });
