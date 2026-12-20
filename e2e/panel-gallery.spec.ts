@@ -33,7 +33,9 @@ import { PRESSABLE_ICON, pressIcon } from './toolbar';
  *
  * or with every other gallery, built first: `GALLERY_DIR=<folder> pnpm gallery`.
  *
- * Each picture is the whole panel, its name the state and the width, in a folder for the theme.
+ * Each picture is the panel's window as it rests, its name the state and the width, in a folder
+ * for the theme; where the view runs on past the window, a second one, ending `-end`, is the
+ * window scrolled to the view's end.
  */
 
 const OUT = process.env['GALLERY_DIR'];
@@ -44,19 +46,35 @@ test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 
 type Scheme = (typeof SCHEMES)[number];
 
-/** Pictures of the panel as it rests now, at each width, the pointer out of the way. */
+/**
+ * Pictures of the panel as a person sees it now, at each width, the pointer out of the way: the
+ * window as it rests and, where the view runs on past it, the window scrolled to the view's end
+ * (`-end`). Not the whole page in one picture: that draws the pinned footer partway down, with the
+ * view carrying on under it, a place nobody ever sees it.
+ */
 async function shoot(panel: Page, scheme: Scheme, name: string) {
   const folder = join(OUT ?? '', 'panel', scheme);
   await mkdir(folder, { recursive: true });
   for (const width of WIDTHS) {
+    const path = (part: string) => join(folder, `${name}-${String(width)}${part}.png`);
     await panel.setViewportSize({ width, height: 900 });
     await panel.mouse.move(width - 4, 896);
     await settled(panel);
-    await panel.screenshot({
-      path: join(folder, `${name}-${String(width)}.png`),
-      fullPage: true,
-      animations: 'disabled',
+    await panel.screenshot({ path: path(''), animations: 'disabled' });
+    const rest = await panel.evaluate(() => scrollY);
+    const runsOn = await panel.evaluate(() => {
+      const end = document.documentElement.scrollHeight - innerHeight;
+      if (scrollY >= end) return false;
+      scrollTo({ top: end, behavior: 'instant' });
+      return true;
     });
+    if (!runsOn) continue;
+    await settled(panel);
+    await panel.screenshot({ path: path('-end'), animations: 'disabled' });
+    await panel.evaluate((top) => {
+      scrollTo({ top, behavior: 'instant' });
+    }, rest);
+    await settled(panel);
   }
 }
 
