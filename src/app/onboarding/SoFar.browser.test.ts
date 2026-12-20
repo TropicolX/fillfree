@@ -38,6 +38,12 @@ const READ: ResumeState = {
   },
 };
 
+const FAILED: ResumeState = {
+  status: 'error',
+  file: { name: 'resume.pdf', size: 4_000 },
+  message: 'It couldn’t be read.',
+};
+
 function show({
   step,
   resume = READ,
@@ -149,6 +155,48 @@ describe('what setup has so far', () => {
     const swept = host.querySelectorAll('[data-sweep]');
     expect(swept).toHaveLength(1);
     expect(swept[0]?.closest('dd')?.previousElementSibling?.textContent).toBe('AI');
+  });
+
+  it('on step 1, says the resume is to add before a file, and counts it once it’s read', () => {
+    const before = show({ step: 'resume', resume: { status: 'empty' } });
+    expect(rowsOf(before)).toEqual([
+      ['Resume', 'To add'],
+      ['AI', 'To pick'],
+      ['Profile', 'To check'],
+      ['Answers', 'To answer'],
+      ['Toolbar', 'To pin'],
+    ]);
+    expect(before.querySelector('[data-current] dt')?.textContent).toBe('Resume');
+    expect(before.querySelector('p')?.textContent).toBe('So far0 of 5');
+    root?.unmount();
+    document.body.replaceChildren();
+    const after = show({ step: 'resume' });
+    expect(rowsOf(after)[0]).toEqual(['Resume', '2 roles · 1 degree · 4 skills']);
+    expect(after.querySelector('dt [data-state]')?.getAttribute('data-state')).toBe('done');
+    expect(after.querySelector('p')?.textContent).toBe('So far1 of 5');
+  });
+
+  it('on step 1, says a read failed with no way back and nothing aloud: the step’s box has both', () => {
+    const onIt = show({ step: 'resume', resume: FAILED });
+    expect(rowsOf(onIt)[0]).toEqual(['Resume', 'Couldn’t read it']);
+    expect(onIt.querySelector('a')).toBeNull();
+    expect(onIt.querySelector('[role="status"]')).toBeNull();
+    root?.unmount();
+    document.body.replaceChildren();
+    // From a later step, the way back to step 1, and the failure said aloud.
+    const later = show({ step: 'ai', resume: FAILED });
+    expect(rowsOf(later)[0]).toEqual(['Resume', 'Couldn’t read it · Try another']);
+    expect(later.querySelector('[role="status"]')?.textContent).toBe('Couldn’t read your resume');
+  });
+
+  it('in a narrow window, shows a failed read from a later step, not on step 1, where the box says it', async () => {
+    await page.viewport(900, 800);
+    const onIt = show({ step: 'resume', resume: FAILED });
+    expect(onIt.querySelector('section')?.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    root?.unmount();
+    document.body.replaceChildren();
+    const later = show({ step: 'ai', resume: FAILED });
+    expect(later.querySelector('dd')?.getBoundingClientRect().width).toBeGreaterThan(100);
   });
 
   it('ends a long name in an ellipsis, so the form keeps its width', () => {

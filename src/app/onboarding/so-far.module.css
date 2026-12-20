@@ -161,9 +161,10 @@
 }
 
 /* Narrower, the step's own words and choices take the width, and the bar says where the person is:
-   the form is heard, not seen, but for a read that failed, which they need to know before going on. */
+   the form is heard, not seen, but for a read that failed, which they need to know before going on
+   (on step 1, the resume's own box says it). */
 @media (width <= 1000px) {
-  .soFar:not([data-resume='error']) {
+  .soFar:not([data-failed]) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -172,8 +173,8 @@
     clip-path: inset(50%);
   }
 
-  .soFar[data-resume='error'] .title,
-  .soFar[data-resume='error'] .row:not(:first-child) {
+  .soFar[data-failed] .title,
+  .soFar[data-failed] .row:not(:first-child) {
     display: none;
   }
 }

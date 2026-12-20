@@ -67,7 +67,8 @@ test('in a 320px window, the resume step’s words and what a read found stay in
   await giveResume(page);
   expect(await pastWindow(page)).toBeLessThanOrEqual(0);
   // The drop zone is the box around what a read found: each box ends inside its padding.
-  const past = await page.locator('dl').evaluate((list) => {
+  const found = page.getByRole('region', { name: 'Your resume file' }).locator('dl');
+  const past = await found.evaluate((list) => {
     const zone = list.parentElement;
     if (zone === null) throw new Error('The found boxes have no zone around them');
     const edge =

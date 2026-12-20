@@ -8,8 +8,8 @@ import moment from '../../ui/components/moment.module.css';
 import styles from './so-far.module.css';
 import { addressOf } from './steps';
 
-/** The steps it's beside: the ones between the resume and the practice run. */
-export type SoFarStep = 'ai' | 'profile' | 'answers' | 'pin';
+/** The steps it's beside: the resume and the ones after it, up to the practice run. */
+export type SoFarStep = 'resume' | 'ai' | 'profile' | 'answers' | 'pin';
 
 /** Each row: its label, and the step that fills it, in setup's order. */
 const ROWS = [
@@ -56,16 +56,15 @@ const reading = (
 );
 
 /** What's to come in a row not reached yet, in its words (DESIGN 7, "So far"). */
-const TO_COME: Record<Exclude<Row['step'], 'resume'>, string> = {
+const TO_COME: Record<Row['step'], string> = {
+  resume: 'To add',
   ai: 'To pick',
   profile: 'To check',
   answers: 'To answer',
   pin: 'To pin',
 };
 
-const toCome = (row: Row) => (
-  <span className={styles['toCome']}>{row.step === 'resume' ? 'Not now' : TO_COME[row.step]}</span>
-);
+const toCome = (row: Row) => <span className={styles['toCome']}>{TO_COME[row.step]}</span>;
 
 /** Where a row stands, as its marker shows it in the panel's code. */
 type RowState = 'done' | 'current' | 'upcoming';
@@ -73,13 +72,14 @@ type RowState = 'done' | 'current' | 'upcoming';
 const notNow = <span className={styles['passed']}>Not now</span>;
 
 /**
- * What setup has given fillfree so far (SPEC 4.1), beside the title of steps 2 to 5: a short form
+ * What setup has given fillfree so far (SPEC 4.1), beside the title of steps 1 to 5: a short form
  * of its own, as the resume step's box is, a row each for the resume, the AI, the profile, the
  * answers and the toolbar. A row not reached holds a bar; a row done says what's there; a row passed
  * over says "Not now". The step done on this visit takes the highlighter, swept in behind its words.
  * The resume's row says the read as it goes, as the top bar's pill did: its bar with the highlighter
- * running while it's read, its counts rolling up when it's read on this step, and a way back to
- * step 1 when it couldn't be read. One status line says each change aloud.
+ * running while it's read, its counts rolling up when it's read on this step, and, from a later
+ * step, a way back to step 1 when it couldn't be read. One status line says each change aloud, but
+ * on step 1, where the resume's own box says it.
  */
 export function SoFar({
   step,
@@ -132,7 +132,7 @@ export function SoFar({
     const passed = index < here;
     switch (row.step) {
       case 'resume':
-        return resumeShown(resume);
+        return resumeShown(resume, index === here ? toCome(row) : undefined);
       case 'ai':
         if (ai !== undefined) return words(row, ai);
         return passed ? notNow : toCome(row);
@@ -155,7 +155,11 @@ export function SoFar({
   const doneCount = ROWS.filter((row, index) => isDone(row, index)).length;
 
   return (
-    <section aria-labelledby={title} className={styles['soFar']} data-resume={resume.status}>
+    <section
+      aria-labelledby={title}
+      className={styles['soFar']}
+      data-failed={resume.status === 'error' && step !== 'resume' ? '' : undefined}
+    >
       {/* The region is named "So far" alone: the count beside it changes as rows are done. */}
       <p className={styles['title']}>
         <span id={title}>So far</span>
@@ -196,10 +200,13 @@ export function SoFar({
           </div>
         ))}
       </dl>
-      {/* Always on the page, so a screen reader hears each change, not only what was there first. */}
-      <p role="status" className={styles['heard']}>
-        {spokenOf(resume)}
-      </p>
+      {/* Always on the page, so a screen reader hears each change, not only what was there first;
+          but on step 1, where the resume's own box says each change. */}
+      {step !== 'resume' && (
+        <p role="status" className={styles['heard']}>
+          {spokenOf(resume)}
+        </p>
+      )}
     </section>
   );
 }
@@ -207,11 +214,15 @@ export function SoFar({
 /**
  * The resume's row: its bar, with the highlighter running while it's read; what the read found,
  * rolling up the first time ("2 roles · 1 degree · 4 skills"); passed over, "Not now"; or the read
- * failed, and a way back to step 1 for another file.
+ * failed, and a way back to step 1 for another file. On step 1 itself, `here` is what's to come,
+ * "To add", before a file; a failed read there has no way back, as the step's box has its own.
  */
-function resumeShown(resume: ResumeState): ReactNode {
-  if (resume.status === 'empty') return notNow;
+function resumeShown(resume: ResumeState, here?: ReactNode): ReactNode {
+  if (resume.status === 'empty') return here ?? notNow;
   if (resume.status === 'reading') return reading;
+  if (resume.status === 'error' && here !== undefined) {
+    return <span className={styles['failed']}>Couldn’t read it</span>;
+  }
   if (resume.status === 'error') {
     return (
       <>

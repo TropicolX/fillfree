@@ -449,6 +449,7 @@ export function Onboarding({
             It stays on this device unless you connect an AI.
           </>
         }
+        {...soFarBeside('resume', resumeJustFinished)}
       >
         <ResumeStep
           state={resume}
