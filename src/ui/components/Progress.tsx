@@ -97,13 +97,15 @@ const SEGMENTS_MOST = 15;
 
 /**
  * A bar toward a target, as a head's progress and the panel's week draw it: a segment for each of
- * it, done ones filled; past 15, one bar filled to its share. It only repeats the words beside it,
- * so screen readers skip it.
+ * it, done ones filled; past 15, one bar filled to its share. `filling` is a done segment just
+ * come, which fills from the left, as `Segments` has it. It only repeats the words beside it, so
+ * screen readers skip it.
  */
-export function TargetBar({ done, of }: { done: number; of: number }) {
+export function TargetBar({ done, of, filling }: { done: number; of: number; filling?: number }) {
   return of <= SEGMENTS_MOST ? (
     <Segments
       states={Array.from({ length: of }, (_, index) => (index < done ? 'done' : 'upcoming'))}
+      {...(filling === undefined ? {} : { filling })}
     />
   ) : (
     <span

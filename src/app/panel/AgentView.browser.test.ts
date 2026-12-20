@@ -11,6 +11,7 @@ import { plan } from '../../engine/plan';
 import type { AgentShown } from './agent-panel';
 import { field, PERSON } from './application-world';
 import { AgentView } from './AgentView';
+import type { FinishSends } from './finish-week';
 import { finishLayout, shownOf, stampOf } from './finish.fixture';
 
 /* The agent's run in the side panel, as a person sees it in each state, in a real browser. */
@@ -37,17 +38,21 @@ const ended = (ending: Extract<AgentShown['state'], { is: 'ended' }>['ending']):
   state: { is: 'ended', ending, lines: [] },
 });
 
-/** The view in a state, drawn again in place as `draw` is called; what was pressed is kept. */
-function show(first: AgentShown) {
+/**
+ * The view in a state, drawn again in place as `draw` is called, with the finish card's week
+ * where it's given; what was pressed is kept.
+ */
+function show(first: AgentShown, sends?: FinishSends) {
   const pressed: string[] = [];
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  const draw = (shown: AgentShown) => {
+  const draw = (shown: AgentShown, week = sends) => {
     flushSync(() => {
       root?.render(
         createElement(AgentView, {
           shown,
+          ...(week === undefined ? {} : { sends: week }),
           onBack: () => pressed.push('back'),
           onAgain: () => pressed.push('again'),
           onConnect: () => pressed.push('connect'),
@@ -162,6 +167,45 @@ describe('the agent’s run in the side panel', () => {
     await page.getByRole('button', { name: 'Back to the form' }).click();
     expect(pressed).toEqual(['back']);
     expect(page.getByRole('button').elements()).toHaveLength(1);
+  });
+
+  it('at the submit, offers “I sent it” with the week on its card, and pressed, says it went; once the page has said it went, the week with no pill', async () => {
+    const READY = ended({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', action: { action: 'click', id: 'e9' } },
+    });
+    const sentIt = () => page.getByRole('button', { name: 'I sent it' });
+    const { pressed, draw } = show(READY, {
+      week: { sent: 1, goal: 5 },
+      onSent: () => pressed.push('sent it'),
+      sent: false,
+    });
+    const card = page.getByRole('status').element().closest('[data-finish]');
+    await expect.element(sentIt()).toBeVisible();
+    expect(card?.contains(sentIt().element())).toBe(true);
+    await expect.element(page.getByText('1 of 5 sent this week')).toBeVisible();
+
+    await sentIt().click();
+    expect(pressed).toEqual(['sent it']);
+    expect(document.activeElement).toBe(page.getByRole('heading', { level: 1 }).element());
+
+    // Kept so: the card says it went, and the week has it.
+    draw(READY, { week: { sent: 2, goal: 5 }, sent: true });
+    const status = page.getByRole('status');
+    await expect.element(status).toHaveTextContent('Sent. It counts toward this week.');
+    expect(shownOf(status.element())).toEqual({ line: 'sent.', marked: 'sent.' });
+    expect(sentIt().elements()).toHaveLength(0);
+    await expect.element(page.getByText('2 of 5 sent this week')).toBeVisible();
+
+    // Sent by the run: the page said so, and there's nothing to press.
+    draw(ended({ why: 'sent' }), {
+      week: { sent: 2, goal: 5 },
+      onSent: () => pressed.push('sent it'),
+      sent: false,
+    });
+    await expect.element(status).toHaveTextContent('Sent. The page said it went through.');
+    expect(sentIt().elements()).toHaveLength(0);
+    await expect.element(page.getByText('2 of 5 sent this week')).toBeVisible();
   });
 
   it('at the submit, and once sent, ends on the brand’s finish card with the stamp; where its AI stopped by itself, on none', async () => {

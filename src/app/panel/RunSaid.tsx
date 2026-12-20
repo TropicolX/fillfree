@@ -15,11 +15,14 @@ export function RunSaid({
   said,
   marked,
   className,
+  children,
 }: {
   said: string | Finish;
   /** The part of the line on the highlighter, where it has one (`markedOf`). */
   marked?: string | undefined;
   className?: string;
+  /** At a finish, what goes on the card under its words: the week (`FinishWeek`). */
+  children?: ReactNode;
 }) {
   const finish = typeof said === 'string' ? undefined : said;
   return (
@@ -45,6 +48,7 @@ export function RunSaid({
           </>
         )}
       </p>
+      {finish !== undefined && children}
     </div>
   );
 }

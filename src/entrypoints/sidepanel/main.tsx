@@ -13,6 +13,7 @@ import { answersOf, profileInUse } from '../../app/answers';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { searchView } from '../../app/panel/search-glance';
 import { YourSearch } from '../../app/panel/YourSearch';
+import { sendsFrom } from '../../app/panel/finish-week';
 import { KeptInterviews } from '../../calendars/kept-interviews';
 import { addressOf } from '../../app/onboarding/steps';
 import { browserLanguageModel, readyOnDevice } from '../../ai/adapters/chrome-ai';
@@ -195,6 +196,8 @@ async function start() {
   // The person's search, for the panel's quiet pages: the applications with their interviews,
   // and the weekly goal, kept read.
   const search = searchView(records, jobs, new KeptInterviews(getDb(), totals), settings);
+  // The week on a finish's card, and "I sent it" for the page's application (DESIGN 7).
+  const sends = sendsFrom(records, search);
   const application = createApplication({
     look: (at, asked) => lookBeside({ at, asked }),
     watch: (changed) => watchBeside(changed),
@@ -586,6 +589,7 @@ async function start() {
                   formUse={formUse}
                   menu={menu}
                   handSent={handSent}
+                  sends={sends}
                   onAllowMicrophone={() => {
                     // Settings, at its "Microphone": the browser can ask there, as it can't here.
                     void browser.tabs.create({

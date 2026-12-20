@@ -24,6 +24,7 @@ import { useHandSent } from './panel/use-hand-sent';
 import { useTypedOffers } from './panel/use-typed-offers';
 import { useMenuSave } from './panel/use-menu-save';
 import { useSaveJob } from './panel/use-save-job';
+import { useFinishSends, type Sends } from './panel/finish-week';
 import styles from './panel.module.css';
 import savingStyles from './panel/saving.module.css';
 
@@ -52,6 +53,7 @@ export function SidePanel({
   formUse,
   menu,
   handSent,
+  sends,
 }: {
   /** What's left of setting up, at the foot of the body while no form is open. */
   notice?: ReactNode;
@@ -87,6 +89,8 @@ export function SidePanel({
   menu?: MenuSavesBeside;
   /** Applications the person just sent by hand on the boards' pages, as the panel says them. */
   handSent?: HandSentsBeside;
+  /** The week on a finish's card, and "I sent it" for the page's application (`sendsFrom`). */
+  sends?: Sends;
 }) {
   const seen = useSyncExternalStore(application.subscribe, application.seen);
   // Where this browser would hear the person, for the capture cards' "Say it", and their yes to
@@ -107,6 +111,14 @@ export function SidePanel({
   // what its runs put in, where the panel looks at the run's tab and frame (DESIGN 7, "The agent's
   // run has a fill's ways back"). Taken out, the form's view says how that went.
   const onRunsTab = seen.is === 'application' && seen.tabId === applying.tabId;
+  // The week on a finish's card, and "I sent it" for the page the finish is on: the form's, or
+  // the run's where the panel looks at its tab.
+  const finishSends = useFinishSends(
+    sends,
+    seen.is === 'application' && (applying.state.is === 'ready' || onRunsTab)
+      ? seen.address
+      : undefined,
+  );
   const runPut = agent?.put();
   const undoRun =
     runPut !== undefined && onRunsTab && seen.frame === runPut.frame
@@ -247,6 +259,7 @@ export function SidePanel({
             shown={applying}
             {...(onRunsTab ? { steps: seen.steps } : {})}
             {...(undoRun === undefined ? {} : { onUndo: undoRun })}
+            sends={finishSends}
             onBack={agent.back}
             onAgain={agent.again}
             onConnect={onConnectAi}
@@ -327,6 +340,7 @@ export function SidePanel({
                   }
                 : {})}
               sentByHand={sentHere}
+              sends={finishSends}
               {...(tabHere === undefined || sentHere === undefined
                 ? {}
                 : {

@@ -14,6 +14,8 @@ import { AskedFields } from './AskedFields';
 import { PanelFooter } from './PanelFooter';
 import { jobNamed, overJob } from './job-named';
 import { RunSaid } from './RunSaid';
+import { FinishWeek } from './FinishWeek';
+import { SENT_BY_THEM, type FinishSends } from './finish-week';
 import { withLeft } from './sections-left';
 import styles from './application.module.css';
 import own from './agent-view.module.css';
@@ -38,6 +40,7 @@ export function AgentView({
   onShow,
   steps,
   onUndo,
+  sends,
 }: {
   shown: AgentShown;
   onBack: () => void;
@@ -64,6 +67,11 @@ export function AgentView({
   steps?: readonly Step[];
   /** Takes out what the runs put into the page, where anything went in (`AgentPanel.put`). */
   onUndo?: () => void;
+  /**
+   * The week on the finish card, and "I sent it" where the run's page has an application not yet
+   * sent (DESIGN 7, "The finish").
+   */
+  sends?: FinishSends | undefined;
 }) {
   const heading = useId();
   const name = useRef<HTMLHeadingElement>(null);
@@ -101,6 +109,12 @@ export function AgentView({
     over && handOver === undefined && steps !== undefined && steps.length > 0
       ? withLeft(sectionsOf(steps, agentFinishOf(state) === undefined ? 'stopped' : 'finished'))
       : undefined;
+  // At the submit, or sent (DESIGN 7, "The finish"). Once "I sent it" has kept it so, the card
+  // says it went; not offered once the page has said so, as it's sent and the week moved with it.
+  const ended = agentFinishOf(state);
+  const pageSent = state.is === 'ended' && state.ending.why === 'sent';
+  const finish = ended !== undefined && !pageSent && sends?.sent === true ? SENT_BY_THEM : ended;
+  const sentIt = pageSent ? undefined : sends?.onSent;
   const view = (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
@@ -118,7 +132,20 @@ export function AgentView({
       {/* Where the run is, and a failure's code close under it (DESIGN 7). The status is always
           there, so each change is heard. At the submit, or sent, it's a finish, with the stamp. */}
       <div className={own['said']}>
-        <RunSaid said={agentFinishOf(state) ?? agentStatus(state)} className={styles['status']} />
+        <RunSaid said={finish ?? agentStatus(state)} className={styles['status']}>
+          <FinishWeek
+            week={sends?.week}
+            onSent={
+              sentIt === undefined
+                ? undefined
+                : () => {
+                    // The pill goes as it's pressed, so focus goes to the page's name.
+                    sentIt();
+                    name.current?.focus();
+                  }
+            }
+          />
+        </RunSaid>
         {state.is === 'failed' && state.said.code !== undefined && (
           <ErrorCode error={{ code: state.said.code }} step="form" site={where} />
         )}

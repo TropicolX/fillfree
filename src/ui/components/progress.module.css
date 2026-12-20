@@ -122,10 +122,11 @@
   box-shadow: inset 0 0 0 var(--border-control) var(--input-border);
 }
 
-/* A segment's step just finished: the done colour sweeps in over the current look it had. */
+/* A segment's step just finished: the done colour sweeps in over the current look it had. A bar
+   with no current segment, as a week's, sets the look it had as an empty slot's. */
 .segment[data-filling] {
-  background: var(--highlighter);
-  box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
+  background: var(--filling-from, var(--highlighter));
+  box-shadow: inset 0 0 0 var(--border-control) var(--filling-edge, var(--current-ring));
 }
 
 .fill {
