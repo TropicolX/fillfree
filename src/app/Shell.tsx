@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { AskCard } from '../asks/AskCard';
+import { Back } from './Back';
 import type { RailAsk } from '../asks/rail-ask';
 import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
@@ -71,6 +72,7 @@ export function Shell({
   ask?: RailAsk;
 }) {
   const route = useRoute();
+  const partOf = PART_OF[route];
   const newJobs = useSyncExternalStore(fresh.subscribe, fresh.count);
   const { due, coming } = useWaiting(waiting, clock);
   // Each page's count, and what it says to screen readers after its number. New jobs aren't
@@ -165,9 +167,7 @@ export function Shell({
                     className={styles['link']}
                     data-own-focus
                     // The page shown, or the one it's part of: where they are, not the page.
-                    aria-current={
-                      page === route ? 'page' : page === PART_OF[route] ? 'true' : undefined
-                    }
+                    aria-current={page === route ? 'page' : page === partOf ? 'true' : undefined}
                   >
                     {TITLES[page]}
                     {/* Named from what it shows, count and all, so a voice press of the
@@ -193,6 +193,9 @@ export function Shell({
         </main>
       ) : (
         <main className={styles['page']}>
+          {/* A page opened from another has its way back, as a job's detail has: the report
+              from Settings. */}
+          {partOf !== undefined && <Back to={hrefOf(partOf)}>{`Back to ${TITLES[partOf]}`}</Back>}
           <h1 ref={heading} tabIndex={-1} className={styles['heading']}>
             {TITLES[route]}
           </h1>

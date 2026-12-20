@@ -216,6 +216,30 @@ describe('the rail’s look', () => {
     }
   });
 
+  it('gives the report its way back to Settings, over its title, and Settings none', async () => {
+    location.hash = '#/report';
+    const pages = Object.fromEntries(ROUTES.map((each) => [each, null])) as Record<
+      Route,
+      ReactNode
+    >;
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+    });
+    const back = page.getByRole('main').getByRole('link', { name: 'Back to Settings' });
+    await expect.element(back).toHaveAttribute('href', '#/settings');
+    const title = page.getByRole('heading', { level: 1, name: 'Report a problem' });
+    expect(back.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      title.element().getBoundingClientRect().top,
+    );
+
+    location.hash = '#/settings';
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect.element(back).not.toBeInTheDocument();
+  });
+
   it('ends a page on its own panel under its last line, not at the window’s foot', async () => {
     await page.viewport(1280, 900);
     try {

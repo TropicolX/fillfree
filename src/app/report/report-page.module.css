@@ -8,6 +8,46 @@
   max-width: var(--measure);
 }
 
+/* From 1280px, the report beside the rest, after a hairline rule, as a sheet from the line's top
+   to the caption's foot: the line, the note and the ways at the lead's measure, in the order
+   they're read and tabbed through. */
+@media (width >= 1280px) {
+  .report {
+    display: grid;
+    grid-template:
+      'line goes' auto
+      'note goes' auto
+      'send goes' 1fr / minmax(0, var(--measure-lead)) minmax(0, 1fr);
+    gap: var(--space-6) var(--space-8);
+    max-width: none;
+  }
+
+  .line {
+    grid-area: line;
+  }
+
+  .note {
+    grid-area: note;
+  }
+
+  .goes {
+    grid-area: goes;
+    padding-inline-start: var(--space-8);
+    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+  }
+
+  /* Down to the caption's foot, at most a line of reading wide, as a wide window would otherwise
+     stretch three short lines across 1000px. */
+  .sheet {
+    flex: 1;
+    max-width: var(--measure);
+  }
+
+  .send {
+    grid-area: send;
+  }
+}
+
 /* The note's box shows four lines to start with, and grows with what's typed to ten, past which
    it scrolls. */
 .note textarea {
@@ -26,14 +66,34 @@
   font: var(--type-body-strong);
 }
 
-/* The report as it will be sent, line for line, the note's own lines kept: on the canvas's ground
-   with a hairline, so it reads as the thing that goes rather than as the page's words. */
-.preview {
-  margin: 0;
+/* The report as it will be sent, its title, then line for line, the note's own lines kept: on
+   the canvas's ground with a hairline, so it reads as the thing that goes rather than as the
+   page's words. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border: var(--border-hairline) solid var(--panel-divider);
   border-radius: var(--radius-input);
   background: var(--canvas);
+}
+
+.subject {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body-strong);
+  overflow-wrap: anywhere;
+}
+
+/* Where their note will go, in the muted small type, till they've added one. */
+.soon {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.preview {
+  margin: 0;
   color: var(--panel-text);
   font: var(--type-body-wrap);
   white-space: pre-wrap;
