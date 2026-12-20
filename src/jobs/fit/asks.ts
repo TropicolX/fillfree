@@ -1,6 +1,14 @@
 import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
-import { CUT_AT, isAdverb, LANGUAGES, placeWords, saysLittleAlone, SMALL_WORDS } from './words';
+import {
+  CUT_AT,
+  isAdverb,
+  isTimeSpan,
+  LANGUAGES,
+  placeWords,
+  saysLittleAlone,
+  SMALL_WORDS,
+} from './words';
 
 /*
  * What a posting asks of whoever applies, read in code from its words: its key terms,
@@ -237,6 +245,7 @@ export function asksOf(
     own.has(word) ||
     named.has(word) ||
     /^[\d.,%$€£+/-]+$/.test(word) ||
+    isTimeSpan(word) ||
     isAdverb(word) ||
     /['’]/.test(word) ||
     (word.length === 1 && !/[+#]$/.test(word));

@@ -104,6 +104,33 @@ describe('what a posting asks for', () => {
     ).toEqual(['Distributed systems']);
   });
 
+  it('takes a number, a count or a span of time for no term, and keeps a number in a phrase', () => {
+    expect(
+      termsOf([
+        part(
+          'Requirements',
+          'Five years planning freight',
+          'Two+ years with AIS, at least twenty-five on the water',
+          'Several seasons crewing, a dozen vessels, hundreds of sailings a week',
+          'Six Sigma and first aid',
+          'A five-year record of chartering, a 24-hour rota and two-factor sign-in',
+        ),
+      ])?.map(([shown]) => shown),
+    ).toEqual([
+      'planning freight',
+      'seasons crewing',
+      'Six Sigma',
+      'first aid',
+      'two-factor sign-in',
+      'AIS',
+      'water',
+      'vessels',
+      'sailings',
+      'chartering',
+      'rota',
+    ]);
+  });
+
   it('keeps C++, Node.js and CI/CD whole, and counts a term written two ways as one', () => {
     expect(
       termsOf([
