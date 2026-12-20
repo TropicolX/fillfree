@@ -49,6 +49,8 @@ const SETTINGS = {
   workIn: { schema: z.array(CountryCode).nullable(), fallback: null },
   /** The onboarding steps the person finished, for the top bar and "finish setting up". */
   onboardingDone: { schema: z.array(z.string()), fallback: [] },
+  /** "Finish setting up" put away from the side panel; the dashboard's stays (DESIGN 7). */
+  setupHiddenInPanel: { schema: z.boolean(), fallback: false },
   /** The AIs the person connected (SPEC 2.3); their keys are in the secret store. */
   aiConnections: { schema: ConnectionListSchema, fallback: [] },
   /** The connection fillfree uses unless a task needs another. */

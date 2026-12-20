@@ -72,19 +72,23 @@
 
 /* In the side panel: one row at the foot of its body, below whatever the page beside it shows, so
    the page's own thing comes first. Drawn as "Your search"'s rows are: what it is, the step to do
-   next in bold, how far setup has come, and the chevron at its end. */
+   next in bold and how far setup has come, then, in place of a chevron, the × that puts it away,
+   a target of its own over the row's top right corner, its words kept clear of it. */
 .foot {
   margin-top: auto;
 }
 
+.box {
+  position: relative;
+}
+
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-0-5) var(--space-3);
+  gap: var(--space-0-5);
   align-items: center;
   width: 100%;
   min-height: var(--target);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--target) var(--space-3) var(--space-4);
   border: var(--border-control) solid var(--control-border);
   border-radius: var(--radius-card);
   background: var(--panel);
@@ -99,13 +103,11 @@
 }
 
 .kind {
-  grid-column: 1;
   color: var(--panel-muted);
   font: var(--type-label);
 }
 
 .what {
-  grid-column: 1;
   font: var(--type-body-strong);
   overflow-wrap: anywhere;
 }
@@ -113,7 +115,6 @@
 .far {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1;
   gap: var(--space-1) var(--space-2);
   align-items: center;
   margin-top: var(--space-1);
@@ -131,9 +132,57 @@
   white-space: nowrap;
 }
 
-.row .chevron {
-  grid-row: 1 / span 3;
-  grid-column: 2;
+/* As the toast's dismiss is: a veil of its own colour under the pointer and as it's pressed. */
+.hide {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--panel-muted);
+  cursor: pointer;
+}
+
+.hide::after {
+  content: '';
+  position: absolute;
+  inset: var(--space-1);
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.hide[data-hovered]::after {
+  opacity: var(--veil-hover);
+}
+
+.hide[data-pressed]::after {
+  opacity: var(--veil-press);
+}
+
+/* The ring on the veil's edge, inside the target, so it stays inside the box as the veil does. */
+.hide:focus-visible {
+  outline-offset: calc(-1 * (var(--space-1) + var(--focus-width)));
+}
+
+.hide svg {
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+}
+
+/* Put away: one line where the row was, and "Undo" after it. */
+.putAway {
   margin: 0;
-  stroke: var(--panel-muted);
+  color: var(--panel-muted);
+  font: var(--type-small);
 }

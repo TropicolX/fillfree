@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { SCHEMES } from './accessibility';
 import { idsOn, setUp, test } from './agent-setup';
 import { expect } from './fixtures';
-import { giveResume, putSetting, settled } from './onboarding-steps';
+import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
 import { beside, card, SPONSORSHIP, WHY, withResume, withSearch } from './panel-page';
 import {
   answerBoards,
@@ -106,6 +106,12 @@ for (const scheme of SCHEMES) {
     await alone.goto(`chrome-extension://${extensionId}/sidepanel.html`);
     await expect(alone.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
     await shoot(alone, scheme, 'alone');
+    // "Finish setting up" put away, the line in its place; then back, for the pictures after.
+    await alone.getByRole('button', { name: 'Hide Finish setting up' }).click();
+    await expect(alone.getByText('Hidden here.')).toBeFocused();
+    await shoot(alone, scheme, 'alone-put-away');
+    await alone.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => storedSetting(alone, 'setupHiddenInPanel')).toBe(false);
     // With applications on the go, the search under the head card; someone with applications has
     // used the panel, so the card is its line (DESIGN 7, "The panel's opening card, once used").
     await withSearch(page);

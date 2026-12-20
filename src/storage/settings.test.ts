@@ -56,6 +56,7 @@ describe('SettingsRepository', () => {
       onboardingCompletedAt: 1_764_268_800_000,
       onboardingStep: null,
       onboardingDone: [],
+      setupHiddenInPanel: false,
       aiConnections: [],
       answersAskLater: [],
       workIn: null,
