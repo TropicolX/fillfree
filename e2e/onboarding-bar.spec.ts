@@ -27,13 +27,16 @@ const segments = (page: Page) =>
     .evaluateAll((all) => all.map((segment) => segment.getAttribute('data-state')));
 
 /** The room above a step, under the bar, and below it, over its footer or the page's foot. */
-const roomOf = (page: Page) =>
+/** How far under the bar the step's column and its headline start. */
+const startOf = (page: Page) =>
   page.getByRole('main').evaluate((main) => {
-    const { top, bottom } = main.getBoundingClientRect();
     const bar = main.parentElement?.querySelector(':scope > header')?.getBoundingClientRect();
-    const footer = main.parentElement?.querySelector(':scope > footer')?.getBoundingClientRect();
-    const foot = footer?.top ?? document.documentElement.scrollHeight - scrollY;
-    return { above: top - (bar?.bottom ?? 0), below: foot - bottom };
+    const title = main.querySelector('h1')?.getBoundingClientRect();
+    const under = bar?.bottom ?? 0;
+    return {
+      column: Math.round(main.getBoundingClientRect().top - under),
+      headline: Math.round((title?.top ?? 0) - under),
+    };
   });
 
 test('screens 2 to 8 share the bar, with the logo and the step in words, and the welcome and “you’re set” have none', async ({
@@ -123,7 +126,7 @@ test('keeps where the person is in one place on every step', async ({ page, exte
   }
 });
 
-test('names each step once, in the bar, and sits it in the middle of the room under it', async ({
+test('names each step once, in the bar, and starts every step at the same line under it', async ({
   page,
   extensionId,
 }) => {
@@ -135,20 +138,23 @@ test('names each step once, in the bar, and sits it in the middle of the room un
     ['pin', 'Pin it'],
     ['practice', 'Practice run'],
   ] as const;
-  const rooms: { step: string; above: number; below: number }[] = [];
+  const starts: { step: string; column: number; headline: number }[] = [];
   for (const [step, name] of steps) {
     await at(page, extensionId, step);
     await expect(page.getByRole('banner')).toContainText(name);
     await expect(page.getByRole('main').getByText(name, { exact: true })).toHaveCount(0);
     // Where it ends up, not where it is as the step rises in.
     await settled(page);
-    rooms.push({ step, ...(await roomOf(page)) });
+    starts.push({ step, ...(await startOf(page)) });
   }
-  // A step shorter than the room sits in its middle, and a taller one starts under the bar, its
-  // headline where every other tall step's is.
-  expect(rooms.filter(({ above, below }) => Math.abs(above - below) > 1)).toEqual([]);
-  // In this window the profile, with nothing read, is the one shorter than the room.
-  expect(rooms.filter(({ above }) => above > 1).map(({ step }) => step)).toEqual(['profile']);
+  // Short or tall, each starts where the first does, so nothing jumps between steps (DESIGN 7,
+  // "A step starts at one line"): right under the bar, its headline under the column's padding.
+  const [first] = starts;
+  expect(starts.filter(({ column }) => column !== first?.column)).toEqual([]);
+  expect(starts.filter(({ headline }) => Math.abs(headline - (first?.headline ?? 0)) > 1)).toEqual(
+    [],
+  );
+  expect(first?.column).toBe(0);
 });
 
 test('skip setup lands on the dashboard, whose short list leads back to each step left', async ({

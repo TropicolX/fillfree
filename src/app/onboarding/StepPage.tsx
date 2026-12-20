@@ -1,11 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useSettle } from './settle';
 import styles from './step.module.css';
 
 /**
  * One onboarding step's page (SPEC 4.1, built to the onboarding reference): the canvas, one column,
- * the step's title and lead, then what the step asks; in the window's middle where it's shorter
- * than the window, and never moving under the person (`useSettle`). The bar above names the step,
+ * the step's title and lead, then what the step asks, starting at the same line under the bar on
+ * every step, so nothing moves between steps (DESIGN 7). The bar above names the step,
  * so the page doesn't name it again. Focus moves to the title when the step shows, so the keyboard
  * starts there and screen readers announce the step. Something can sit beside the step, as the
  * side panel does on the practice run: to the right of the title and what follows it on a wide
@@ -48,7 +47,6 @@ export function StepPage({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const column = useRef<HTMLElement>(null);
-  useSettle(column);
   useEffect(() => {
     heading.current?.focus();
   }, []);
