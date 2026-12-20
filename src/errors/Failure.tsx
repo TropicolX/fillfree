@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { reportAddress, type SiteName, type Step } from '../report/report';
 import { useErrorShown } from '../totals/shown';
 import type { ErrorEntry } from './errors';
@@ -66,12 +66,15 @@ export function ErrorCode({
 export function Failure({
   error,
   className,
+  details,
   lowercase = false,
   role = 'alert',
   ...shown
 }: Shown & {
   error: Pick<ErrorEntry, 'words'> & { code?: string | undefined };
   className?: string | undefined;
+  /** What the words name, set out under them and over the code: the fields an undo left in. */
+  details?: ReactNode;
   /** On the Welcome page, whose words are all in lower case (DESIGN 4). */
   lowercase?: boolean;
   /** A status where the words come in the place of what was there, said when the reader's free. */
@@ -80,9 +83,13 @@ export function Failure({
   const { code } = error;
   return (
     <div className={styles['failure']}>
-      <p role={role} className={className}>
+      <p
+        role={role}
+        className={className === undefined ? styles['words'] : `${styles['words']} ${className}`}
+      >
         {error.words}
       </p>
+      {details}
       {code !== undefined && <ErrorCode error={{ code }} lowercase={lowercase} {...shown} />}
     </div>
   );

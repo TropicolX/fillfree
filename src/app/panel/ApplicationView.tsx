@@ -609,8 +609,19 @@ function Run({
               <Failure
                 error={named(
                   NAMED_ERRORS.notTakenOut,
-                  undone.map((asked) => `“${quoted(asked)}”`).join(', '),
+                  undone.length === 1
+                    ? `“${quoted(undone[0] ?? '')}”`
+                    : `these ${String(undone.length)} fields`,
                 )}
+                details={
+                  undone.length > 1 && (
+                    <ul className={styles['leftIn']} aria-label="Fields it couldn’t take out">
+                      {undone.map((asked, at) => (
+                        <li key={`${String(at)} ${asked}`}>{quoted(asked)}</li>
+                      ))}
+                    </ul>
+                  )
+                }
                 role="status"
                 className={styles['refused']}
                 step="form"
