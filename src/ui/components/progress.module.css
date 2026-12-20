@@ -220,9 +220,11 @@
   fill: none;
 }
 
+/* As thick as the arcs, in the old marker's ring colour: a thin ring beside a name reads as a
+   radio button. It's the ring's ground: what's to come is said by no arc over it. */
 .track {
-  stroke: var(--input-border);
-  stroke-width: var(--border-control);
+  stroke: var(--upcoming-ring);
+  stroke-width: 3;
 }
 
 /* Each arc grows to its share as a run fills. */

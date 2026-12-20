@@ -107,10 +107,12 @@ describe('the side panel’s steps beside a form', () => {
     const [track, theirs, done] = [...(rows().elements()[0]?.querySelectorAll('circle') ?? [])];
     if (track === undefined || theirs === undefined || done === undefined)
       throw new Error('no ring');
-    // One code: done in the done colour, the person's on the highlighter, the rest a 3:1 track.
+    // One code: done in the done colour, the person's on the highlighter, over a track as thick
+    // as they are, so it reads as a ring filling, not a radio button.
     expect(getComputedStyle(done).stroke).toBe('rgb(43, 59, 255)');
     expect(getComputedStyle(theirs).stroke).toBe('rgb(255, 228, 92)');
-    expect(getComputedStyle(track).stroke).toBe('rgb(128, 132, 158)');
+    expect(getComputedStyle(track).stroke).toBe('rgb(201, 204, 220)');
+    expect(getComputedStyle(track).strokeWidth).toBe(getComputedStyle(done).strokeWidth);
     // No bar over the rows.
     const list = page.getByRole('list', { name: 'The form’s sections' }).element();
     expect(list.parentElement?.previousElementSibling).toBeNull();
