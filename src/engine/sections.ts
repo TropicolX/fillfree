@@ -57,7 +57,8 @@ export type RunPhase = 'ready' | 'filling' | 'over';
  * Each says its fields as shares of them, 0 to 1: `done`, those with nothing left to do (filled,
  * answered or locked), and `ready`, those left that a run will fill, given as `fills`, their IDs on
  * the page. And `left`, how many of its fields are still to do, `needed` of them those the form
- * marks as required.
+ * marks as required, and `theirs`, those left that no run will fill, the person's, with
+ * `theirsShare` their share.
  */
 export function sectionsOf(
   steps: readonly Step[],
@@ -71,6 +72,8 @@ export function sectionsOf(
   ready: number;
   left: number;
   needed: number;
+  theirs: number;
+  theirsShare: number;
 }[] {
   const present = ORDER.filter((section) =>
     steps.some((step) => sectionOf(step.topic) === section),
@@ -93,6 +96,7 @@ export function sectionsOf(
         : phase === 'over'
           ? present.find((section) => left(section))
           : undefined;
+  const isTheirs = (step: Step) => step.by !== 'nobody' && !fills.has(step.field.id);
   // The section a card asks in is current, though its field was answered before: the person is
   // changing it.
   return present.map((label) => ({
@@ -102,5 +106,7 @@ export function sectionsOf(
     ready: share(label, (step) => step.by !== 'nobody' && fills.has(step.field.id)),
     left: its(label).filter((step) => step.by !== 'nobody').length,
     needed: its(label).filter((step) => step.by !== 'nobody' && step.field.required).length,
+    theirs: its(label).filter((step) => isTheirs(step)).length,
+    theirsShare: share(label, isTheirs),
   }));
 }

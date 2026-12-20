@@ -5,7 +5,7 @@ import { Button } from '../../ui/components/Button';
 import { ActivityLog, type LogEntry } from '../../ui/components/ActivityLog';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
-import { Segments, Steps, type StepState } from '../../ui/components/Progress';
+import { Steps, type Step } from '../../ui/components/Progress';
 import { finishOf, markedOf, statusOf, type RunState } from '../panel/run-words';
 import { RunSaid } from '../panel/RunSaid';
 import { PRACTICE_EMPLOYER } from './practice';
@@ -35,8 +35,8 @@ export function PracticePanel({
 }: {
   job: string;
   run: PracticeRun;
-  /** The form's sections as its steps, each done, current or still to come. */
-  sections: readonly { label: Section; state: StepState }[];
+  /** The form's sections as its steps, each done, current or still to come, with its shares. */
+  sections: readonly (Step & { label: Section })[];
   /** What it did on this visit, as its log tells it. */
   entries: readonly LogEntry[];
   /** A question left for the person, such as the why card, under the steps. */
@@ -48,17 +48,6 @@ export function PracticePanel({
   onUndo: () => void;
   onAddResume: () => void;
 }) {
-  // A section done since its states last changed: its segment fills from the left as its check
-  // pops. Kept from one render to the next as React keeps what a render saw.
-  const states = sections.map(({ state }) => state);
-  const key = states.join(' ');
-  const [seen, setSeen] = useState({ key, states, justDone: -1 });
-  if (seen.key !== key) {
-    const justDone = states.findIndex(
-      (state, index) => state === 'done' && (seen.states[index] ?? 'done') !== 'done',
-    );
-    setSeen({ key, states, justDone });
-  }
   // Whether a card has been here, so steps that come back as it goes fade in, not jump in.
   const [hadCard, setHadCard] = useState(card !== undefined);
   if (card !== undefined && !hadCard) setHadCard(true);
@@ -108,14 +97,11 @@ export function PracticePanel({
             className={styles['status']}
           />
           <div className={styles['progress']}>
-            <Segments
-              states={states}
-              {...(seen.justDone === -1 ? {} : { filling: seen.justDone })}
-            />
-            {/* While a card waits on the person, the steps make way for it: the line above and the
-                segments say where the run is, and the card needs the room. They leave the flow
-                at once, so nothing moves, but stay to be seen
-                while the check that ended the run pops, and fade before the card rises in. */}
+            {/* Each section's marker is its progress, as on the real panel (DESIGN 7, "The
+                form's steps carry its progress"). While a card waits on the person, the steps
+                make way for it: the line above says where the run is, and the card needs the
+                room. They leave the flow at once, so nothing moves, but stay to be seen while the
+                check that ended the run pops, and fade before the card rises in. */}
             <div
               className={styles['steps']}
               data-leaving={card === undefined ? undefined : ''}

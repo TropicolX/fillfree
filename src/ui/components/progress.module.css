@@ -104,7 +104,7 @@
   box-shadow: none;
 }
 
-/* The current segment's ring, over the shares inside it. */
+/* The current segment's ring. */
 .segment[data-state='current']::after {
   position: absolute;
   inset: 0;
@@ -120,27 +120,6 @@
   border-radius: var(--radius-pill);
   background: linear-gradient(to right, var(--done) var(--share), transparent var(--share));
   box-shadow: inset 0 0 0 var(--border-control) var(--input-border);
-}
-
-/* A share of the segment's step, from the left: what's done, over what's ready to be. It grows
-   as the run fills. */
-.share {
-  position: absolute;
-  inset: 0;
-  transform: scaleX(var(--share));
-  transform-origin: left;
-  transition: transform var(--moment-segment) var(--ease-out);
-}
-
-/* What a run will fill: a line of the done colour through the middle, pencilled in where done is
-   inked. Told from done by its height, as no shade is 3:1 from both done and the ground. */
-.shareReady {
-  inset: calc((var(--segment-height) - var(--space-0-5)) / 2) 0;
-  background: var(--done);
-}
-
-.shareDone {
-  background: var(--done);
 }
 
 /* A segment's step just finished: the done colour sweeps in over the current look it had. */
@@ -220,6 +199,47 @@
 .step[data-state='current'] .marker {
   border-color: var(--current-ring);
   background: var(--highlighter);
+}
+
+/* A form's section: its marker is its progress, a ring drawn inside the marker's room in place of
+   the marker's own ring and number (DESIGN 7, "The form's steps carry its progress"). */
+.step[data-ring]:not([data-state='done']) .marker {
+  border: none;
+  background: none;
+}
+
+.step[data-ring][data-state='upcoming'] .marker::before {
+  content: none;
+}
+
+/* From the top, clockwise. */
+.ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+}
+
+.track {
+  stroke: var(--input-border);
+  stroke-width: var(--border-control);
+}
+
+/* Each arc grows to its share as a run fills. */
+.arcDone,
+.arcTheirs {
+  stroke-width: 3;
+  transition:
+    stroke-dasharray var(--moment-segment) var(--ease-out),
+    stroke-dashoffset var(--moment-segment) var(--ease-out);
+}
+
+.arcDone {
+  stroke: var(--done);
+}
+
+.arcTheirs {
+  stroke: var(--highlighter);
 }
 
 .check {

@@ -102,11 +102,12 @@ test('“Fill it” fills it from their profile, and says what is left for them'
   await expect(panel.getByText('Practice · Practice Studio')).toBeVisible();
   await expect(panel.getByText('Senior Product Designer')).toBeVisible();
   await expect(statusOf(panel)).toHaveText('Ready to fill 8 of 10 fields.');
-  // The form's sections, as the panel's steps, all still to do.
+  // The form's sections, as the panel's steps, all still to do: Questions with the two only they
+  // can answer, as "8 of 10" leaves them.
   await expect(sectionsOf(panel)).toHaveText([
     'Contact details, to do',
     'Experience, to do',
-    'Questions, to do',
+    'Questions, to do, 2 for you',
   ]);
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
@@ -944,7 +945,7 @@ test('when the why card is the first thing left, it arrives with focus', async (
   await expect(nextRole).toBeFocused();
 });
 
-test('the segments mark Questions while the why card asks, and fill once its answer is the last one in', async ({
+test('the steps make way while the why card asks, and the line says the run is whole once its answer is in', async ({
   page,
   extensionId,
 }) => {
@@ -953,11 +954,12 @@ test('the segments mark Questions while the why card asks, and fill once its ans
   await form.getByLabel(QUESTIONS[8] ?? '').selectOption('No');
   const panel = panelOf(page);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  // The segments stay in view while the card is there; the steps under them make way.
-  const segments = panel.locator('[aria-hidden="true"] > span[data-state]');
-  const states = () =>
-    segments.evaluateAll((all) => all.map((segment) => segment.getAttribute('data-state')));
-  await expect.poll(states).toEqual(['done', 'done', 'current']);
+  // While the card is there the steps make way for it, and no bar stands in for them: the line
+  // says the count (DESIGN 7, "The form's steps carry its progress").
+  const steps = panel.getByRole('list', { name: 'The form’s sections' });
+  await expect(cardOf(panel)).toBeVisible();
+  await expect(steps).toBeHidden();
+  await expect(panel.locator('[aria-hidden="true"] > span[data-state]')).toHaveCount(0);
 
   const card = cardOf(panel);
   await card.getByRole('button', { name: 'Growth' }).click();
@@ -968,7 +970,6 @@ test('the segments mark Questions while the why card asks, and fill once its ans
     'Saved. fillfree will use this when a form asks what you want.',
   );
   await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. Check it before you go on.');
-  await expect.poll(states).toEqual(['done', 'done', 'done']);
   // The finish, as the real panel's: what it filled in bold, and the stamp beside the line.
   await expect(statusOf(panel).locator('strong')).toHaveText('Filled 8 of 10 fields.');
   await expect(

@@ -16,3 +16,17 @@ export const withLeft = <T extends { left: number; needed: number; state: string
         }
       : section,
   );
+
+/**
+ * The form's sections before a run, each with fields no run will fill saying how many are the
+ * person's ("1 for you"), as its ring marks them on the highlighter (DESIGN 7, "The form's steps
+ * carry its progress"). A section a run fills whole says nothing.
+ */
+export const withTheirs = <T extends { theirs: number; state: string }>(
+  sections: readonly T[],
+): (T & { note?: string })[] =>
+  sections.map((section) =>
+    section.theirs > 0 && section.state !== 'done'
+      ? { ...section, note: `${String(section.theirs)} for you` }
+      : section,
+  );
