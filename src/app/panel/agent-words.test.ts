@@ -241,19 +241,25 @@ describe('what the panel says of the agent’s run', () => {
     );
   });
 
-  it('is a finish at the submit and once sent, what’s done over what’s theirs, and nowhere else', () => {
+  it('is a finish at the submit and once sent, what’s done over what’s theirs, as the card shows it too, and nowhere else', () => {
     expect(
       agentFinishOf(ended({ why: 'paused', pause: { why: 'ready-to-submit', action: CLICK } })),
-    ).toEqual({ done: 'Ready to submit.', next: 'Check it, then submit it yourself.' });
+    ).toEqual({
+      done: 'Ready to submit.',
+      next: 'Check it, then submit it yourself.',
+      shown: { words: 'ready to ', marked: 'submit.' },
+    });
     expect(
       agentFinishOf(ended({ why: 'paused', pause: { why: 'daily-cap', action: CLICK } })),
     ).toEqual({
       done: 'Ready to submit.',
       next: 'That’s today’s limit of applications fillfree sends for you, so check this one, then submit it yourself.',
+      shown: { words: 'ready to ', marked: 'submit.' },
     });
     expect(agentFinishOf(ended({ why: 'sent' }))).toEqual({
       done: 'Sent.',
       next: 'The page said it went through.',
+      shown: { words: '', marked: 'sent.' },
     });
     // The model's own stop says nothing is done; every other way a run is gets no finish.
     const finishes = EVERY.filter((state) => agentFinishOf(state) !== undefined);

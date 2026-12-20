@@ -11,7 +11,7 @@ import { plan } from '../../engine/plan';
 import type { AgentShown } from './agent-panel';
 import { field, PERSON } from './application-world';
 import { AgentView } from './AgentView';
-import { finishLayout, stampOf } from './finish.fixture';
+import { finishLayout, shownOf, stampOf } from './finish.fixture';
 
 /* The agent's run in the side panel, as a person sees it in each state, in a real browser. */
 
@@ -164,7 +164,7 @@ describe('the agent’s run in the side panel', () => {
     expect(page.getByRole('button').elements()).toHaveLength(1);
   });
 
-  it('at the submit, and once sent, ends on a finish with the stamp; where its AI stopped by itself, on none', async () => {
+  it('at the submit, and once sent, ends on the brand’s finish card with the stamp; where its AI stopped by itself, on none', async () => {
     const CLICK = { action: 'click' as const, id: 'e9' };
     const { draw } = show({ title: TITLE, state: { is: 'working', lines: [] } });
     // The same status element from the run to its end, so the change is heard.
@@ -177,20 +177,26 @@ describe('the agent’s run in the side panel', () => {
       .element(status)
       .toHaveTextContent('Ready to submit. Check it, then submit it yourself.');
     expect(status.element()).toBe(before);
-    expect(status.element().querySelector('strong')?.textContent).toBe('Ready to submit.');
+    expect(shownOf(status.element())).toEqual({ line: 'ready to submit.', marked: 'submit.' });
     expect(stampOf(status.element())).toBeDefined();
-    const { offCentre, room, nextUnder } = await finishLayout(status.element());
-    expect(offCentre).toBeLessThan(1);
+    const { brand, fromCorner, room, nextUnder } = await finishLayout(status.element());
+    expect(brand).toBe(true);
+    expect(fromCorner).toBeLessThanOrEqual(24);
     expect(room).toBeGreaterThan(8);
     expect(nextUnder).toBeGreaterThanOrEqual(0);
 
     draw(ended({ why: 'paused', pause: { why: 'daily-cap', action: CLICK } }));
-    await expect.element(status.getByText('Ready to submit.', { exact: true })).toBeVisible();
+    await expect
+      .element(status)
+      .toHaveTextContent(
+        'Ready to submit. That’s today’s limit of applications fillfree sends for you, so check this one, then submit it yourself.',
+      );
+    expect(shownOf(status.element())?.line).toBe('ready to submit.');
     expect(stampOf(status.element())).toBeDefined();
 
     draw(ended({ why: 'sent' }));
     await expect.element(status).toHaveTextContent('Sent. The page said it went through.');
-    expect(status.element().querySelector('strong')?.textContent).toBe('Sent.');
+    expect(shownOf(status.element())).toEqual({ line: 'sent.', marked: 'sent.' });
     expect(stampOf(status.element())).toBeDefined();
 
     // Nothing in code says the form is done where the model stopped: no finish.
@@ -201,7 +207,7 @@ describe('the agent’s run in the side panel', () => {
         'It stopped, saying “This job is closed.” Check the page before you submit it yourself.',
       );
     expect(stampOf(status.element())).toBeUndefined();
-    expect(status.element().querySelector('strong')).toBeNull();
+    expect(shownOf(status.element())).toBeUndefined();
   });
 
   it('once over, keeps its way on at the panel’s bottom edge, however long the log above it', async () => {

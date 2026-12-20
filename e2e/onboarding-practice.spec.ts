@@ -970,11 +970,12 @@ test('the steps make way while the why card asks, and the line says the run is w
     'Saved. fillfree will use this when a form asks what you want.',
   );
   await expect(statusOf(panel)).toHaveText('Filled 8 of 10 fields. Check it before you go on.');
-  // The finish, as the real panel's: what it filled in bold, and the stamp beside the line.
-  await expect(statusOf(panel).locator('strong')).toHaveText('Filled 8 of 10 fields.');
-  await expect(
-    statusOf(panel).locator('xpath=preceding-sibling::*[@aria-hidden="true"]'),
-  ).toBeVisible();
+  // The finish, as the real panel's: the brand's card, its line with the word on the highlighter,
+  // and the stamp in its corner.
+  const finish = statusOf(panel).locator('xpath=ancestor::*[@data-finish]');
+  await expect(finish).toHaveAttribute('data-surface', 'brand');
+  await expect(finish.locator('p[aria-hidden="true"]')).toHaveText('8 of 10 filled.');
+  await expect(finish.locator(':scope > [aria-hidden="true"]').first()).toBeVisible();
 });
 
 test('an answer taken out of the form brings the why card back to ask again', async ({
