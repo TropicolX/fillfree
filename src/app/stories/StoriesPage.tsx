@@ -242,7 +242,7 @@ export function StoriesPage({
                   const { id, title, meta, on } = storyRow(entry);
                   return (
                     <li key={id}>
-                      <a className={styles['open']} href={hrefOf('stories', id)}>
+                      <a className={styles['open']} href={hrefOf('stories', id)} data-own-focus>
                         <span className={styles['text']}>
                           <span className={styles['story']}>{title}</span>
                           {meta !== '' && <span className={styles['meta']}>{meta}</span>}

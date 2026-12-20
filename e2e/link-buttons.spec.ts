@@ -69,7 +69,7 @@ test('text links and a card note answer the pointer too: their underline thicken
   expect(await thickness(more)).toBe('2px');
 });
 
-/** Where a focus ring is drawn: the box's height, and its outline and corners. */
+/** How focus is drawn on it: its box's height, its outline, corners, fill, ink and underline. */
 const ring = (target: Locator) =>
   target.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -77,8 +77,15 @@ const ring = (target: Locator) =>
       outline: `${style.outlineStyle} ${style.outlineColor}`,
       corners: style.borderRadius,
       height: element.getBoundingClientRect().height,
+      fill: style.backgroundColor,
+      ink: style.color,
+      underline: style.textDecorationLine,
     };
   });
+
+/** The highlighter, and the ink on it. */
+const HIGHLIGHTER = 'rgb(255, 228, 92)';
+const INK = 'rgb(14, 15, 26)';
 
 /** Focus from the keyboard, as someone tabbing would, so the ring shows. */
 const tabTo = async (page: Page, target: Locator) => {
@@ -88,18 +95,23 @@ const tabTo = async (page: Page, target: Locator) => {
   await expect(target).toBeFocused();
 };
 
-/** A link standing alone keeps its 44px target, and its ring goes round its words only. */
-const ringsItsWords = async (link: Locator) => {
+/**
+ * A link standing alone keeps its 44px target, with a ring of no colour, and only its words are
+ * highlighted, the underline gone for the ink bar under them.
+ */
+const marksItsWords = async (link: Locator) => {
   const target = await ring(link);
   expect(target.outline).toBe('solid rgba(0, 0, 0, 0)');
   expect(target.height).toBe(44);
-  const words = await ring(link.locator('span').first());
-  expect(words.outline).toMatch(/^solid rgb\(/);
+  expect(target.underline).toBe('none');
+  const words = await ring(link.locator('[data-words]'));
+  expect(words.fill).toBe(HIGHLIGHTER);
+  expect(words.ink).toBe(INK);
   expect(words.corners).toBe('3px');
   expect(words.height).toBeLessThan(32);
 };
 
-test("every link's focus ring goes round its words, with small corners, and moves nothing", async ({
+test("every link's focus is its words highlighted, with small corners, and moves nothing", async ({
   page,
   extensionId,
 }) => {
@@ -113,15 +125,18 @@ test("every link's focus ring goes round its words, with small corners, and move
   await at('ai');
   const skip = page.getByRole('button', { name: 'Skip setup' });
   await tabTo(page, skip);
-  await ringsItsWords(skip);
+  await marksItsWords(skip);
 
-  // A link in a line of text takes the same corners, and focusing it moves nothing below it.
+  // A link in a line of text is highlighted itself, with the same corners, and focusing it moves
+  // nothing: not the line, not what's below it.
   await at('resume');
   const basics = page.getByRole('link', { name: 'type the basics' });
   const below = page.getByRole('button', { name: 'Go on without a resume' });
-  const before = await below.boundingBox();
+  const [before, line] = [await below.boundingBox(), await basics.boundingBox()];
   await tabTo(page, basics);
-  expect((await ring(basics)).corners).toBe('3px');
+  const inLine = await ring(basics);
+  expect(inLine).toMatchObject({ corners: '3px', fill: HIGHLIGHTER, ink: INK, underline: 'none' });
+  expect(await basics.boundingBox()).toEqual(line);
   expect(await below.boundingBox()).toEqual(before);
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
@@ -129,5 +144,5 @@ test("every link's focus ring goes round its words, with small corners, and move
   const finish = page.getByRole('region', { name: 'Finish setting up' });
   const yourAi = finish.getByRole('link', { name: 'Your AI' });
   await tabTo(page, yourAi);
-  await ringsItsWords(yourAi);
+  await marksItsWords(yourAi);
 });

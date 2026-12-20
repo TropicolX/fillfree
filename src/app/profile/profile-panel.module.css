@@ -261,12 +261,6 @@
   text-decoration-thickness: var(--link-underline-active);
 }
 
-.fix[data-focus-visible] {
-  border-radius: var(--radius-stop);
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
 /*
  * "Edit", after a line or a list with nothing in doubt: every line has one, so it's the system's
  * quiet link, muted until it's hovered or pressed, as "Remove" and "Add to queue" are elsewhere. The
@@ -452,12 +446,6 @@
 .addOne {
   align-self: flex-start;
   margin-left: 0;
-}
-
-.more[data-focus-visible] {
-  border-radius: var(--radius-stop);
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
 }
 
 /* Among chips, "17 more" takes a chip's room and sits on their middle, as the reference draws it. */

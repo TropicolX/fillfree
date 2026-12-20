@@ -43,7 +43,7 @@ export function FinishSetup({ settings }: { settings: Pick<SettingsRepository, '
               className={styles['step']}
               href={browser.runtime.getURL(`/onboarding.html#/${step.id}`)}
             >
-              <span className={styles['words']}>{step.name}</span>
+              <span data-words>{step.name}</span>
             </a>
           </li>
         ))}

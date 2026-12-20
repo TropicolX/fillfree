@@ -98,8 +98,8 @@ export function Button({
           <rect x="1" y="1" width="10" height="10" rx="3" />
         </svg>
       )}
-      {/* A link's focus ring hugs its words, so they get a box of their own. */}
-      {variant === 'link' ? <span className={styles['words']}>{children}</span> : children}
+      {/* A link shows focus on its words, not round its 44px target (base.css), so they get a box. */}
+      {variant === 'link' ? <span data-words>{children}</span> : children}
     </AriaButton>
   );
 }
@@ -123,7 +123,7 @@ export function ButtonLink({ variant, children, inLine = false, ...props }: Butt
       {...props}
       className={[styles['button'], styles[variant], inLine ? styles['inLine'] : ''].join(' ')}
     >
-      {variant === 'link' ? <span className={styles['words']}>{children}</span> : children}
+      {variant === 'link' ? <span data-words>{children}</span> : children}
     </Link>
   );
 }

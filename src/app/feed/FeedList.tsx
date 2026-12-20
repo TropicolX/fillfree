@@ -187,6 +187,7 @@ export function FeedList({
                 <a
                   href={addressOf(job.id)}
                   className={styles['open']}
+                  data-own-focus
                   aria-current={job.id === current ? 'page' : undefined}
                 >
                   {job.title}

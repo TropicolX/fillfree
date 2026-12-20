@@ -163,6 +163,7 @@ export function Shell({
                   <a
                     href={hrefOf(page)}
                     className={styles['link']}
+                    data-own-focus
                     // The page shown, or the one it's part of: where they are, not the page.
                     aria-current={
                       page === route ? 'page' : page === PART_OF[route] ? 'true' : undefined

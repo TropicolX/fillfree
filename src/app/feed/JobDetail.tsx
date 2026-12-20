@@ -165,7 +165,7 @@ export function JobDetail({
             strokeLinejoin="round"
           />
         </svg>
-        {beside ? 'Close' : 'Back to jobs'}
+        <span data-words>{beside ? 'Close' : 'Back to jobs'}</span>
       </a>
       {job === 'gone' ? (
         <div className={styles['named']}>
@@ -243,7 +243,7 @@ export function JobDetail({
                       rel="noreferrer"
                       className={styles['listing']}
                     >
-                      See it on {foundOnName(listed)}
+                      <span data-words>See it on {foundOnName(listed)}</span>
                     </a>
                   </li>
                 ))}
@@ -270,7 +270,7 @@ export function JobDetail({
                     in titles and other companies' names too. */}
                 {atCompany.length > MORE_SHOWN && (
                   <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
-                    Search for {job.company}
+                    <span data-words>Search for {job.company}</span>
                   </a>
                 )}
               </section>

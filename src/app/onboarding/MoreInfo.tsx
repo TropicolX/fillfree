@@ -19,7 +19,7 @@ export function MoreInfo({ label, children }: { label: string; children: ReactNo
           setOpen((shown) => !shown);
         }}
       >
-        {label}
+        <span data-words>{label}</span>
       </Button>
       <span id={id} className={styles['moreText']} hidden={!open}>
         {children}

@@ -34,23 +34,6 @@
   text-underline-offset: var(--link-underline-offset);
 }
 
-/* Its ring hugs its words, as a link button's does, and the 44px target keeps a ring with no
-   colour for forced-colour modes. */
-.step:focus-visible {
-  outline-color: transparent;
-}
-
-/* The words' box, with room under them for the underline inside the ring. */
-.words {
-  padding-block: var(--space-0-75);
-}
-
-.step:focus-visible .words {
-  border-radius: var(--radius-stop);
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
 /* In the side panel: one row at the foot of its body, below whatever the page beside it shows, so
    the page's own thing comes first. The segments keep to their width and give way before the
    words do. */

@@ -138,7 +138,7 @@ export function StoryCoverage({
               ) : (
                 <span className={styles['coveredBy']}>
                   <a className={styles['newest']} href={hrefOf('stories', newest.id)}>
-                    {storyRow(newest).title}
+                    <span data-words>{storyRow(newest).title}</span>
                   </a>
                   {on.length > 1 && (
                     <span className={styles['meta']}>and {figure(on.length - 1)} more</span>

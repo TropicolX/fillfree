@@ -57,7 +57,7 @@ export function ProfileSwitch({
               setRenaming(true);
             }}
           >
-            Rename
+            <span data-words>Rename</span>
           </AriaButton>
           <AriaButton
             className={`${panel['fix'] ?? ''} ${panel['edit'] ?? ''}`}
@@ -65,7 +65,7 @@ export function ProfileSwitch({
               void onDelete();
             }}
           >
-            Delete
+            <span data-words>Delete</span>
           </AriaButton>
         </div>
       </div>
@@ -95,7 +95,7 @@ export function ProfileSwitch({
                 });
               }}
             >
-              Use this one instead
+              <span data-words>Use this one instead</span>
             </AriaButton>
           </>
         )}

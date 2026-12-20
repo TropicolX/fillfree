@@ -193,26 +193,6 @@
 }
 
 /*
- * A link's ring hugs its words with a text link's small corners, as every link's does: round the
- * whole 44px target it would be a tall oval around a short word like "stop". The target keeps its
- * own ring with no colour, so forced-colour modes, which draw every outline, still show one.
- */
-.link[data-focus-visible] {
-  outline-color: transparent;
-}
-
-/* The words' box, with room under them for the underline inside the ring. */
-.words {
-  padding-block: var(--space-0-75);
-}
-
-.link[data-focus-visible] .words {
-  border-radius: var(--radius-stop);
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
-}
-
-/*
  * Unavailable, a button keeps its own look, faded, in either theme, so a card's "Fill it in" reads
  * as itself not ready yet rather than as a third kind of button. Each kind of button names its own
  * colours (`--own-fill` and the rest) for it.

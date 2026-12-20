@@ -407,7 +407,7 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
             if (entry.field !== undefined) fixing.start(entry.field);
           }}
         >
-          Edit
+          <span data-words>Edit</span>
         </AriaButton>
       )}
     </span>
@@ -462,7 +462,7 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
                     fixing.start(field);
                   }}
                 >
-                  Fix
+                  <span data-words>Fix</span>
                 </AriaButton>
               )}
             </span>
@@ -538,7 +538,7 @@ function Missing({ profile, fixing }: { profile: Profile; fixing?: Fixing | unde
           <span>{`${names.charAt(0).toUpperCase()}${names.slice(1)}`}</span>
           <MenuTrigger>
             <AriaButton className={styles['fix']} data-adds aria-label="Add what wasn’t found">
-              Add
+              <span data-words>Add</span>
             </AriaButton>
             <Menu
               label="Add what wasn’t found"
@@ -642,7 +642,7 @@ function Row({
               setOpen(!open);
             }}
           >
-            {open ? 'Show fewer' : `${String(more)} more`}
+            <span data-words>{open ? 'Show fewer' : `${String(more)} more`}</span>
           </AriaButton>
         )}
         {chips?.doubt !== undefined && (
@@ -657,7 +657,7 @@ function Row({
                     fixing.start(chips.field);
                   }}
                 >
-                  Fix
+                  <span data-words>Fix</span>
                 </AriaButton>
               )}
             </span>
@@ -675,7 +675,7 @@ function Row({
               fixing.start(chips.field);
             }}
           >
-            Edit
+            <span data-words>Edit</span>
           </AriaButton>
         )}
         {adds !== undefined &&
@@ -698,7 +698,7 @@ function Row({
                 fixing.start(field);
               }}
             >
-              {`Add ${adds.name}`}
+              <span data-words>{`Add ${adds.name}`}</span>
             </AriaButton>
           ))}
       </div>
