@@ -139,11 +139,14 @@ function room() {
   return { above: top - bar.bottom, below: footer.top - bottom, top, column };
 }
 
-it('sits a short step in the middle of the window, between the bar and the footer', async () => {
+it('starts a short step under the bar, its footer at the window’s foot', async () => {
   await showStep(200);
   const { above, below } = room();
-  expect(above).toBeGreaterThan(100);
-  expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+  expect(above).toBe(0);
+  expect(below).toBeGreaterThan(100);
+  expect(Math.round(document.querySelector('footer')?.getBoundingClientRect().bottom ?? 0)).toBe(
+    window.innerHeight,
+  );
 });
 
 it('starts a step taller than the window under the bar', async () => {
@@ -151,83 +154,37 @@ it('starts a step taller than the window under the bar', async () => {
   expect(room().above).toBe(0);
 });
 
-it('keeps a step in the middle as its content comes in, before the person acts', async () => {
+it('starts every step at the same line, short or tall, so nothing moves between them', async () => {
   await showStep(200);
-  await tallAs(400);
-  const { above, below } = room();
-  expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+  const short = room().top;
+  root?.unmount();
+  document.body.replaceChildren();
+  await showStep(700);
+  expect(room().top).toBe(short);
 });
 
-it('grows a step down from where it is, and back to the middle as that folds', async () => {
-  await showStep(200);
-  const { top } = room();
-  press();
-  await tallAs(400);
-  expect(room().top).toBe(top);
-  // Folded away: the middle again, at once with reduced motion.
-  await tallAs(100);
-  const { above, below, column } = room();
-  expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
-  expect(column.getAnimations()).toEqual([]);
-});
-
-it('glides a step back to the middle as something folds away', async () => {
+it('grows a step down from where it is, keeping its top as that folds, and the footer at the foot', async () => {
   await withMotion();
-  await showStep(400);
+  await showStep(200);
   const { top } = room();
+  const foot = () => document.querySelector('footer')?.getBoundingClientRect().top;
+  const footer = foot();
   press();
-  await tallAs(200);
-  const [glide] = room().column.getAnimations();
-  if (glide === undefined) throw new Error('No glide.');
-  // It glides from where it was down to the middle.
-  expect(room().top).toBeLessThan(top + 50);
-  await glide.finished;
-  const { above, below } = room();
-  expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
-  expect(room().top).toBeGreaterThan(top + 90);
-});
-
-it.each([
-  ['gliding', true],
-  ['with reduced motion', false],
-])('takes what opens on its way back to the middle there with it, %s', async (_, moving) => {
-  if (moving) await withMotion();
-  await showStep(400);
-  press();
-  await tallAs(200);
-  // What comes in a frame after the fold, as an AI's line does after its ways fold away.
-  await tallAs(250);
-  await Promise.all(
-    room()
-      .column.getAnimations()
-      .map(async (glide) => glide.finished),
-  );
-  const { above, below } = room();
-  expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
-});
-
-it('holds what opens once a step is back in the middle', async () => {
-  await showStep(400);
-  press();
-  await tallAs(200);
-  // Longer than the way back takes.
-  await new Promise((resolve) => {
-    setTimeout(resolve, 400);
-  });
-  const { top } = room();
-  await tallAs(250);
+  await tallAs(400);
   expect(room().top).toBe(top);
+  expect(foot()).toBe(footer);
+  await tallAs(100);
+  expect(room().top).toBe(top);
+  expect(foot()).toBe(footer);
+  // Nothing glides: there's no middle to go back to.
+  expect(room().column.getAnimations()).toEqual([]);
 });
 
-it('puts a held step back in the middle at once as the window changes size', async () => {
+it('keeps its line as the window changes size', async () => {
   await showStep(200);
   press();
   await tallAs(400);
-  // Held: the room it took came off the room under it.
-  const { above, below } = room();
-  expect(above).toBeGreaterThan(below + 100);
   await page.viewport(1440, 1000);
   await drawn();
-  const after = room();
-  expect(Math.abs(after.above - after.below)).toBeLessThanOrEqual(1);
+  expect(room().above).toBe(0);
 });
